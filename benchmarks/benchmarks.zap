@@ -60,7 +60,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/a.act
 ; Action!:     522      = 10.44s
-; Zap! $0152 = 338 / 50 =  6.76s
+; Zap! $0151 = 337 / 50 =  6.62s
 proc test_a()
   word I
 
@@ -75,7 +75,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/b.act
 ; Action!: 5 = 0.1s
-; Zap! $0004 = 4 / 50 = 0.08s
+; Zap! $0004 = 3 / 50 = 0.06s
 proc test_b()
     word i,x
 
@@ -105,7 +105,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/d.act
 ; Action!: 167 = 3.34s; 
-; Zap! $0022 = 34 / 50 = 0.68s
+; Zap! $0021 = 33 / 50 = 0.66s
 proc test_d()
     word a,b,x,c 
 
@@ -126,7 +126,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/e.act
 ; Action!: 76 = 1.52s
-; Zap! $0029 =  41 / 50 = 0.82s
+; Zap! $0033 =  51 / 50 = 1.03s
 proc test_e()
     const word max = 8192
     byte flags[max]
