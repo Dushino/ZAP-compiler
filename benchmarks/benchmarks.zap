@@ -8,10 +8,10 @@
 .endif
 
 
-.include "../work/lib/stdio.zap"
-.include "../work/lib/types.zap"
-.include "../work/lib/string.zap"
-.include "../work/lib/atari/atari_gtia.zap"
+.include "../lib/stdio.zap"
+.include "../lib/types.zap"
+.include "../lib/string.zap"
+.include "../lib/atari/atari_gtia.zap"
 
 
 ; ---------------------------------------------------
