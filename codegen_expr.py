@@ -9808,6 +9808,253 @@ class CodeGen:
                 self.emit(f"\tLDA {addr(k)}")
                 self.emit(f"\tSTA MATH0{'' if k == 0 else f'+{k}'}")
 
+    # Byte operands (low → high) of an addressable value, zero-extended / truncated to `width`.
+    def _wide_operand_bytes(self, expr: Expr, width: int,
+                            allow_volatile: bool = False) -> tuple[list[str], tuple[Expr, int] | None] | None:
+        """Returns (operands, index): operands are '#$xx' or 'label+k' strings; when index
+        (var, scale) is not None they contain '{R}' to be replaced by the index register.
+        Handles constants, scalar variables, fields of struct variables and elements /
+        fields of small arrays.  None when the value needs evaluation."""
+        c: int | None = self._try_eval_const(expr)
+        if c is not None:
+            return [f"#${(c >> (8 * k)) & 0xFF:02X}" for k in range(width)], None
+        if isinstance(expr, Identifier):
+            try:
+                sym: Symbol = self.current_symtab.lookup(expr.name)
+            except KeyError:
+                return None
+            if sym.is_array or sym.is_const or (sym.type.is_struct and not sym.type.is_pointer):
+                return None
+            if not allow_volatile and (sym.is_port or sym.is_volatile or sym.address is not None):
+                return None
+            w: int = 2 if sym.type.is_pointer else sym.type.width
+            asm: str = sym.asm_name()
+            return [self._label_plus(asm, k) if k < w else "#$00" for k in range(width)], None
+        if isinstance(expr, FieldAccess) and not expr.is_deref:
+            try:
+                ft: SemType = self.tc_check(expr, read_check_enabled=False).sem_type
+                off, base = self._calculate_nested_field_offset(expr)
+            except SemanticError:
+                return None
+            if isinstance(base, Identifier) and not (ft.is_struct and not ft.is_pointer):
+                try:
+                    bsym: Symbol = self.current_symtab.lookup(base.name)
+                except KeyError:
+                    bsym = None  # type: ignore[assignment]
+                if (bsym is not None and not bsym.is_array and bsym.type.is_struct
+                        and not bsym.type.is_pointer and not bsym.is_const
+                        and (allow_volatile or not (bsym.is_port or bsym.is_volatile or bsym.address is not None))):
+                    fw: int = 2 if ft.is_pointer else ft.width
+                    basm: str = bsym.asm_name()
+                    return [self._label_plus(basm, off + k) if k < fw else "#$00" for k in range(width)], None
+        if isinstance(expr, (SubscriptExpr, FieldAccess)):
+            acc = self._small_element_access(expr)
+            if acc is None:
+                return None
+            label, ew, eoff, var, scale, asym = acc
+            if not allow_volatile and (asym.is_volatile or asym.address is not None):
+                return None
+            sfx: str = "" if var is None else ",{R}"
+            ops = [self._label_plus(label, eoff + k) + sfx if k < ew else "#$00" for k in range(width)]
+            return ops, (None if var is None else (var, scale))
+        return None
+
+    # Assign index registers (Y first, then X) to up to two distinct index specs; emit their loads.
+    def _setup_wide_indices(self, specs: list[tuple[Expr, int] | None]) -> list[str] | None:
+        """Returns the register name per spec ('' when not indexed) or None if > 2 distinct
+        indices are needed.  Y is computed first: an X computation never touches Y."""
+        distinct: list[tuple[Expr, int]] = []
+        for sp in specs:
+            if sp is not None and not any(sp[0] is d[0] and sp[1] == d[1] for d in distinct):
+                distinct.append(sp)
+        if len(distinct) > 2:
+            return None
+        regs: dict[int, str] = {}
+        for n, sp in enumerate(distinct):
+            reg: str = "Y" if n == 0 else "X"
+            self._emit_index_to_reg(sp[0], sp[1], reg)
+            regs[id(sp)] = reg
+        out: list[str] = []
+        for sp in specs:
+            if sp is None:
+                out.append("")
+            else:
+                match = next(d for d in distinct if sp[0] is d[0] and sp[1] == d[1])
+                out.append(regs[id(match)])
+        return out
+
+    # WORD/LONG assignment without MATH0: byte copy, or inline + - & | ^ of addressable operands.
+    def _try_wide_assign(self, lhs: Expr, lhs_t: ExprType, rhs: Expr) -> bool:
+        """Inline arithmetic only for WORD/LONG-typed results (BYTE-result expressions keep
+        their existing width rules) and never for pointer arithmetic (element scaling)."""
+        t: SemType = lhs_t.sem_type
+        if t.is_struct and not t.is_pointer:
+            return False
+        width: int = 2 if t.is_pointer else t.width
+        if width not in (2, 4):
+            return False
+        if self._emit_wide_copy(lhs, rhs, width):
+            return True
+        if t.is_pointer or not isinstance(rhs, BinaryExpr) or rhs.op not in self._WIDE_ALU:
+            return False
+        try:
+            types = [self.tc_check(x) for x in (rhs, rhs.left, rhs.right)]
+        except SemanticError:
+            return False
+        if any(x.sem_type.is_pointer or x.sem_type.is_struct or x.kind == ExprKind.ADDR for x in types):
+            return False
+        if types[0].sem_type.width < 2:
+            return False
+        return self._emit_wide_alu(lhs, rhs, width)
+
+    # True when a source byte would be read after the same cell was written as an earlier
+    # destination byte (partially overlapping union fields) — byte-wise code would be wrong.
+    @staticmethod
+    def _wide_overlap_conflict(d_ops: list[str], srcs: list[list[str]]) -> bool:
+        """Exact-operand check; indexed operands with different registers never overlap
+        partially (array elements are aligned)."""
+        for src in srcs:
+            for k, o in enumerate(src):
+                if not o.startswith("#") and o in d_ops[:k]:
+                    return True
+        return False
+
+    # Copy an addressable value into an addressable destination byte by byte (no MATH0).
+    def _emit_wide_copy(self, dst_expr: Expr, src_expr: Expr, width: int) -> bool:
+        """dst = src for width 2 or 4 (zero-extension of narrower sources).  False when
+        one side is not addressable."""
+        dst = self._wide_operand_bytes(dst_expr, width, allow_volatile=True)
+        if dst is None or dst[0][0].startswith("#"):
+            return False
+        return self._emit_wide_store(dst, src_expr, width)
+
+    # Store an addressable source into destination operands (see _wide_operand_bytes).
+    def _emit_wide_store(self, dst: tuple[list[str], tuple[Expr, int] | None], src_expr: Expr, width: int) -> bool:
+        """Shared by assignments and memory parameters of calls."""
+        src = self._wide_operand_bytes(src_expr, width, allow_volatile=True)
+        if src is None:
+            return False
+        if src[1] is not None and dst[1] is not None and not (src[1][0] is dst[1][0] and src[1][1] == dst[1][1]):
+            pass  # two different index registers: elements are aligned, no partial overlap
+        elif self._wide_overlap_conflict(dst[0], [src[0]]):
+            return False
+        regs = self._setup_wide_indices([src[1], dst[1]])
+        if regs is None:
+            return False
+        s_ops = [o.replace("{R}", regs[0]) for o in src[0]]
+        d_ops = [o.replace("{R}", regs[1]) for o in dst[0]]
+        last: str | None = None
+        for k in range(width):
+            if (s_ops[k] == "#$00" and self.is_65c02
+                    and not d_ops[k].endswith(",Y")):
+                self.emit(f"\tSTZ {d_ops[k]}")
+                continue
+            if s_ops[k] != last or not s_ops[k].startswith("#"):
+                self.emit(f"\tLDA {s_ops[k]}")
+                last = s_ops[k]
+            self.emit(f"\tSTA {d_ops[k]}")
+        return True
+
+    _WIDE_ALU: dict = {BinOp.ADD: ("CLC", "ADC"), BinOp.SUB: ("SEC", "SBC"),
+                       BinOp.BAND: (None, "AND"), BinOp.BOR: (None, "ORA"), BinOp.BXOR: (None, "EOR")}
+
+    # dst = a op b inline for width 2/4 when all three are addressable (no ADD32 / MATH0).
+    def _emit_wide_alu(self, dst_expr: Expr, rhs: BinaryExpr, width: int) -> bool:
+        """CLC / LDA a+k / ADC b+k / STA d+k for k = 0..width-1 (carry chains through)."""
+        if rhs.op not in self._WIDE_ALU:
+            return False
+        dst = self._wide_operand_bytes(dst_expr, width, allow_volatile=False)
+        a = self._wide_operand_bytes(rhs.left, width)
+        b = self._wide_operand_bytes(rhs.right, width)
+        if dst is None or a is None or b is None or dst[0][0].startswith("#"):
+            return False
+        if self._wide_overlap_conflict(dst[0], [a[0], b[0]]):
+            return False
+        regs = self._setup_wide_indices([a[1], b[1], dst[1]])
+        if regs is None:
+            return False
+        a_ops = [o.replace("{R}", regs[0]) for o in a[0]]
+        b_ops = [o.replace("{R}", regs[1]) for o in b[0]]
+        d_ops = [o.replace("{R}", regs[2]) for o in dst[0]]
+        carry_op, alu = self._WIDE_ALU[rhs.op]
+        if carry_op:
+            self.emit(f"\t{carry_op}")
+        for k in range(width):
+            self.emit(f"\tLDA {a_ops[k]}")
+            self.emit(f"\t{alu} {b_ops[k]}")
+            self.emit(f"\tSTA {d_ops[k]}")
+        return True
+
+    # Truth test of an addressable WORD/LONG value: LDA b0 / ORA b1 ... (Z set when zero).
+    def _emit_wide_or_test(self, expr: Expr, width: int) -> bool:
+        """False when the value is not addressable."""
+        ops = self._wide_operand_bytes(expr, width)
+        if ops is None:
+            return False
+        regs = self._setup_wide_indices([ops[1]])
+        if regs is None:
+            return False
+        o = [x.replace("{R}", regs[0]) for x in ops[0]]
+        self.emit(f"\tLDA {o[0]}")
+        for k in range(1, width):
+            self.emit(f"\tORA {o[k]}")
+        return True
+
+    # Wide (WORD/LONG) relational branch with addressable operands, compared byte by byte.
+    def _emit_wide_relational_branch(self, cond: BinaryExpr, width: int, *, lbl_true: str, lbl_false: str) -> bool:
+        """EQ/NE: byte compares (high → low).  <, >=, >, <=: compare from the most
+        significant byte, decide on the first difference (CMP sets C/Z)."""
+        left = self._wide_operand_bytes(cond.left, width)
+        right = self._wide_operand_bytes(cond.right, width)
+        if left is None or right is None:
+            return False
+        if left[0][0].startswith("#") and right[0][0].startswith("#"):
+            return False  # both constant: let constant folding / generic code handle it
+        regs = self._setup_wide_indices([left[1], right[1]])
+        if regs is None:
+            return False
+        l_ops = [o.replace("{R}", regs[0]) for o in left[0]]
+        r_ops = [o.replace("{R}", regs[1]) for o in right[0]]
+        order = list(range(width - 1, -1, -1))
+        if cond.op in (BinOp.EQ, BinOp.NE):
+            lbl_ne: str = lbl_true if cond.op == BinOp.NE else self.new_label("REL_ELSE_TMP")
+            for k in order:
+                self.emit(f"\tLDA {l_ops[k]}")
+                self.emit(f"\tCMP {r_ops[k]}")
+                self.emit(f"\tBNE {lbl_ne}")
+            if cond.op == BinOp.NE:
+                self.emit(f"\tJMP {lbl_false}")
+            else:
+                self.emit(f"\tJMP {lbl_true}")
+                self.emit(f"{lbl_ne}:")
+                self.emit(f"\tJMP {lbl_false}")
+            return True
+        lbl_decide: str = self.new_label("CMP32_DECIDE")
+        for k in order[:-1]:
+            self.emit(f"\tLDA {l_ops[k]}")
+            self.emit(f"\tCMP {r_ops[k]}")
+            self.emit(f"\tBNE {lbl_decide}")
+        self.emit(f"\tLDA {l_ops[0]}")
+        self.emit(f"\tCMP {r_ops[0]}")
+        self.emit(f"{lbl_decide}:")
+        if cond.op == BinOp.LT:
+            self.emit(f"\tBCC {lbl_true}")
+            self.emit(f"\tJMP {lbl_false}")
+        elif cond.op == BinOp.GE:
+            self.emit(f"\tBCS {lbl_true}")
+            self.emit(f"\tJMP {lbl_false}")
+        elif cond.op == BinOp.GT:
+            lbl_le: str = self.new_label("REL_ELSE_TMP")
+            self.emit(f"\tBEQ {lbl_le}")
+            self.emit(f"\tBCS {lbl_true}")
+            self.emit(f"{lbl_le}:")
+            self.emit(f"\tJMP {lbl_false}")
+        else:  # LE
+            self.emit(f"\tBCC {lbl_true}")
+            self.emit(f"\tBEQ {lbl_true}")
+            self.emit(f"\tJMP {lbl_false}")
+        return True
+
     # Load byte k of a small-array element into A (used by low()/high()).
     def _emit_small_array_byte(self, acc: tuple[str, int, int, Expr | None, int, Symbol], k: int) -> None:
         """LDA label+off+k[,Y] — only the requested byte is read."""
@@ -9912,6 +10159,8 @@ class CodeGen:
             return True
 
         # --- computed value ---
+        if width in (2, 4) and self._try_wide_assign(lhs, lhs_t, rhs):
+            return True
         if width == 1:
             self._gen_store_value(lhs_t, rhs, rhs_t)
             _ck = self._index_cache_key(var, scale)
@@ -14856,6 +15105,10 @@ class CodeGen:
                     self.assign_target_type = _prev_at
                 return
 
+        # WORD/LONG copies and + - & | ^ of addressable operands: byte-wise, no MATH0 / ADD32
+        if isinstance(lhs, (Identifier, FieldAccess, SubscriptExpr)) and self._try_wide_assign(lhs, lhs_t, rhs):
+            return
+
         # vygeneruj RHS (BYTE → A, WORD/pointer → A/X, LONG → MATH0)
         _store_target_sym: Symbol | None = None
         if isinstance(lhs, Identifier):
@@ -15913,6 +16166,11 @@ class CodeGen:
                 finally:
                     self.suppress_byte_return_x = prev_suppress
                 self.emit(f"\tSTA {asm}")
+                continue
+
+            # WORD/LONG parameter from an addressable value: copy the bytes directly
+            if width in (2, 4) and self._emit_wide_store(
+                    ([self._label_plus(asm, k) for k in range(width)], None), arg, width):
                 continue
 
             if width == 4:
@@ -17114,7 +17372,9 @@ class CodeGen:
         cond_t: ExprType = self.tc_check(cond)
         is_word_cond: bool = cond_t.sem_type.base == "WORD" or cond_t.sem_type.is_pointer
         is_long_cond: bool = cond_t.sem_type.width == 4 and not cond_t.sem_type.is_pointer
-        if isinstance(cond, Identifier) and (is_long_cond or is_word_cond):
+        if (is_long_cond or is_word_cond) and self._emit_wide_or_test(cond, 4 if is_long_cond else 2):
+            pass  # addressable value: LDA b0 / ORA b1 ...
+        elif isinstance(cond, Identifier) and (is_long_cond or is_word_cond):
             # Simple variable: OR its bytes directly
             asm: str = self.current_symtab.lookup(cond.name).asm_name()
             self.emit(f"\tLDA {asm}")
@@ -17213,91 +17473,10 @@ class CodeGen:
                 return
 
         if is_32bit:
-            # --- Fast path: direct 32-bit comparison for simple operands (no MATH0/MATH1) ---
-            # Mirrors the WORD fast path (lines 12032–12185): when both operands are simple
-            # scalar identifiers (or the right operand is an IntLiteral), compare the four
-            # bytes directly — no spill to MATH0/MATH1 needed.
-            if isinstance(cond.left, Identifier):
-                fp32_left_sym = self.current_symtab.lookup(cond.left.name)
-                if (not fp32_left_sym.is_array and fp32_left_sym.address is None
-                        and not fp32_left_sym.is_volatile and not fp32_left_sym.is_port):
-
-                    fp32_r_bytes: list[str] | None = None
-                    if isinstance(cond.right, IntLiteral):
-                        _v32 = cond.right.value
-                        fp32_r_bytes = [
-                            f"#${(_v32 >> 24) & 0xFF:02X}",
-                            f"#${(_v32 >> 16) & 0xFF:02X}",
-                            f"#${(_v32 >>  8) & 0xFF:02X}",
-                            f"#${_v32 & 0xFF:02X}",
-                        ]
-                    elif isinstance(cond.right, Identifier):
-                        fp32_right_sym = self.current_symtab.lookup(cond.right.name)
-                        if (not fp32_right_sym.is_array and fp32_right_sym.address is None
-                                and not fp32_right_sym.is_volatile and not fp32_right_sym.is_port):
-                            _r32 = fp32_right_sym.asm_name()
-                            if right_width == 4:
-                                fp32_r_bytes = [f"{_r32}+3", f"{_r32}+2", f"{_r32}+1", _r32]
-                            elif right_width == 2:
-                                fp32_r_bytes = ["#$00", "#$00", f"{_r32}+1", _r32]
-                            else:
-                                fp32_r_bytes = ["#$00", "#$00", "#$00", _r32]
-
-                    if fp32_r_bytes is not None:
-                        # Build left-side byte load specs [byte3, byte2, byte1, byte0]
-                        _l32 = fp32_left_sym.asm_name()
-                        if left_width == 4:
-                            fp32_l_loads: list[str] = [f"{_l32}+3", f"{_l32}+2", f"{_l32}+1", _l32]
-                        elif left_width == 2:
-                            fp32_l_loads = ["#$00", "#$00", f"{_l32}+1", _l32]
-                        else:
-                            fp32_l_loads = ["#$00", "#$00", "#$00", _l32]
-
-                        if cond.op == BinOp.EQ:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            for _bi32 in range(4):
-                                self.emit(f"\tLDA {fp32_l_loads[_bi32]}")
-                                self.emit(f"\tCMP {fp32_r_bytes[_bi32]}")
-                                self.emit(f"\tBNE {lbl_else_tmp}")
-                            self.emit(f"\tJMP {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-
-                        if cond.op == BinOp.NE:
-                            for _bi32 in range(4):
-                                self.emit(f"\tLDA {fp32_l_loads[_bi32]}")
-                                self.emit(f"\tCMP {fp32_r_bytes[_bi32]}")
-                                self.emit(f"\tBNE {lbl_true}")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-
-                        # Relational: compare high-to-low; branch to decide on first difference
-                        fp32_lbl_decide: str = self.new_label("CMP32_DECIDE")
-                        for _bi32 in range(3):  # bytes 3, 2, 1
-                            self.emit(f"\tLDA {fp32_l_loads[_bi32]}")
-                            self.emit(f"\tCMP {fp32_r_bytes[_bi32]}")
-                            self.emit(f"\tBNE {fp32_lbl_decide}")
-                        self.emit(f"\tLDA {fp32_l_loads[3]}")  # byte 0 — fall-through sets flags
-                        self.emit(f"\tCMP {fp32_r_bytes[3]}")
-                        self.emit(f"{fp32_lbl_decide}:")
-                        if cond.op == BinOp.LT:
-                            self.emit(f"\tBCC {lbl_true}")
-                            self.emit(f"\tJMP {lbl_false}")
-                        elif cond.op == BinOp.GE:
-                            self.emit(f"\tBCS {lbl_true}")
-                            self.emit(f"\tJMP {lbl_false}")
-                        elif cond.op == BinOp.GT:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            self.emit(f"\tBEQ {lbl_else_tmp}")
-                            self.emit(f"\tBCS {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                        elif cond.op == BinOp.LE:
-                            self.emit(f"\tBCC {lbl_true}")
-                            self.emit(f"\tBEQ {lbl_true}")
-                            self.emit(f"\tJMP {lbl_false}")
-                        return
+            # --- Fast path: compare addressable operands byte by byte (no MATH0/MATH1) ---
+            # Constants, scalar variables, struct-variable fields and small-array elements.
+            if self._emit_wide_relational_branch(cond, 4, lbl_true=lbl_true, lbl_false=lbl_false):
+                return
             # --- End fast path ---
 
             # 32-bit comparison using MATH0/MATH1
