@@ -2,6 +2,24 @@
 
 [ ] check if HIGH(BYTE) or HIGHW(BYTE) or HIGHW(WORD) allways results in 0 - issue a warning
 
+## Follow-ups of optimisation C1 — indexed addressing of small arrays (2026-12-10)
+
+[ ] WORD index into a small array (<= 256 B) still uses the TMP0 pointer path; could use the low byte in Y (changes only out-of-bounds behaviour)
+[ ] Pointer-variable subscripts `p[i]` (p in zero page, byte element, BYTE index) → `LDY i / LDA (p),Y` instead of TMP0 arithmetic (rare in current code: 6 uses)
+[ ] PORT arrays keep the TMP0 path (deliberately; revisit if indexed port access is needed)
+[ ] Multiplication by a constant is inefficient: `i * $100` → 8× ASL/ROL instead of a byte move; `i * 10` goes through TMP3/TMP4 in 16 bit; several variable indices of a multi-dim array with an odd stride call `__MUL8_A`
+[ ] `switch arr[i]` is rejected ("SWITCH expression must be a value" — array element is an LVALUE); `switch` of any element expression should be allowed
+[ ] `_gen_field_access`: the `ptr^.array_field` branch emits `INC A+1` (not valid code); currently unreachable because `p^.arr` is rejected earlier — remove or fix together with supporting `p^.arr`
+[ ] Struct base memo slots (`__SBM_n`, `_predeclare_struct_base_memos`) are still declared for small struct arrays that no longer use them (harmless shared slot, but dead locals)
+[ ] Loop strength reduction (running pointer, arrays > 256 B) costs +2 cycles/iteration on 6502 after the Y=0 / hoisted-constant fixes (`LDY #0` and `LDA #k` per access); a correct hoisting needs a register the loop condition does not clobber
+[ ] Index register cache treats only `__ZAP_(then|else|endif|REL_*|while_body|endwhile|CMP_*|INC_WORD)_N` labels as forward-only; extend carefully when new label kinds appear
+
+## Follow-ups of optimisation C2 — conditions as jump code (2026-12-10)
+
+[ ] Boolean values assigned to a LONG target (`l = a && b`, `l = a < b`) and booleans nested inside arithmetic (`x = (a<b) + 1`) still go through the RPN / `_gen_logical` LAND/LOR code; route them through `_gen_bool_value` (+ zero-extension into MATH0) and remove the duplicate logic
+[ ] `_emit_relational_branch_impl` emits `CPX #$00` / `BCC` for constants with a zero high byte; fixed only by the -O1 peephole `_drop_never_taken_bcc` — emit the short form directly (also helps the default variant)
+[ ] Single relation as a value could be branchless (e.g. `a < b` → `LDA a / CMP b / LDA #0 / ROL / EOR #1`)
+
 Here is the full audit report with implementation plan.
 
 ZAP! Compiler — Datatype Coverage Audit

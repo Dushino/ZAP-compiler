@@ -62,75 +62,54 @@ _MAIN:
 	STA _R
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 28:     if arr[0] || arr[1]
 	LDA _ARR
-	BNE __ZAP_LOR_TRUE_5
+	BNE __ZAP_then_4
 	LDA _ARR+1
-	BNE __ZAP_LOR_TRUE_5
-	LDA #$00
-	JMP __ZAP_LOR_END_6
-__ZAP_LOR_TRUE_5:
-	LDA #1
-__ZAP_LOR_END_6:
 	BEQ __ZAP_else_2
+__ZAP_then_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 29:         result = result + 1
 	INC _RESULT
 __ZAP_else_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 33:     if arr[0] || arr[2]
 	LDA _ARR
-	BNE __ZAP_LOR_TRUE_10
+	BNE __ZAP_then_9
 	LDA _ARR+2
-	BNE __ZAP_LOR_TRUE_10
-	LDA #$00
-	JMP __ZAP_LOR_END_11
-__ZAP_LOR_TRUE_10:
-	LDA #1
-__ZAP_LOR_END_11:
 	BNE __ZAP_endif_8
+	JMP __ZAP_else_7
+__ZAP_then_9:
+	JMP __ZAP_endif_8
+__ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 35:         result = result + 1
 	INC _RESULT
 __ZAP_endif_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 39:     if warr[0] || warr[1]
 	LDA _WARR
+	LDX _WARR+1
 	STA __TMP4
-	LDA _WARR+1
+	TXA
 	ORA __TMP4
-	BNE __ZAP_LOR_TRUE_15
+	BNE __ZAP_then_14
 	LDA _WARR+2
 	LDX _WARR+3
 	STA __TMP4
 	TXA
 	ORA __TMP4
-	BNE __ZAP_LOR_TRUE_15
-	LDA #$00
-	JMP __ZAP_LOR_END_16
-__ZAP_LOR_TRUE_15:
-	LDA #1
-__ZAP_LOR_END_16:
 	BEQ __ZAP_else_12
+__ZAP_then_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 40:         result = result + 1
 	INC _RESULT
 __ZAP_else_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 44:     if r.flag || 0
 	LDA _R
-	BNE __ZAP_LOR_TRUE_20
-	LDA #$00
-	BEQ __ZAP_LOR_END_21
-__ZAP_LOR_TRUE_20:
-	LDA #1
-__ZAP_LOR_END_21:
-	BEQ __ZAP_else_17
+	BNE __ZAP_then_19
+	JMP __ZAP_else_17
+__ZAP_then_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 45:         result = result + 1
 	INC _RESULT
 __ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 49:     if arr[1] && arr[1]
 	LDA _ARR+1
-	BEQ __ZAP_LAND_FALSE_25
+	BEQ __ZAP_else_22
 	LDA _ARR+1
-	BEQ __ZAP_LAND_FALSE_25
-	LDA #1
-	JMP __ZAP_LAND_END_26
-__ZAP_LAND_FALSE_25:
-	LDA #$00
-__ZAP_LAND_END_26:
 	BEQ __ZAP_else_22
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 50:         result = result + 1
 	INC _RESULT

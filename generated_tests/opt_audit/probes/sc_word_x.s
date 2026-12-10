@@ -70,23 +70,11 @@ _MAIN$X                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/generated_tests/opt_audit/probes/sc_word.zap 16:     if x == 1 && wf()
 	LDA _MAIN$X
 	CMP #$01
-	BEQ __ZAP_CMP_TRUE_6
-	LDA #$00
-	JMP __ZAP_CMP_END_7
-__ZAP_CMP_TRUE_6:
-	LDA #$01
-__ZAP_CMP_END_7:
-	BEQ __ZAP_LAND_FALSE_4
+	BNE __ZAP_else_1
 	JSR _WF
 	STA __TMP4
 	TXA
 	ORA __TMP4
-	BEQ __ZAP_LAND_FALSE_4
-	LDA #1
-	JMP __ZAP_LAND_END_5
-__ZAP_LAND_FALSE_4:
-	LDA #$00
-__ZAP_LAND_END_5:
 	BEQ __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/generated_tests/opt_audit/probes/sc_word.zap 17:         result = 1
 	LDA #$01
@@ -96,59 +84,35 @@ __ZAP_else_1:
 __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/generated_tests/opt_audit/probes/sc_word.zap 19:     if x == 0 || wf()
 	LDA _MAIN$X
-	CMP #$00
-	BEQ __ZAP_CMP_TRUE_13
-	LDA #$00
-	JMP __ZAP_CMP_END_14
-__ZAP_CMP_TRUE_13:
-	LDA #$01
-__ZAP_CMP_END_14:
-	BNE __ZAP_LOR_TRUE_11
+	BEQ __ZAP_then_7
 	JSR _WF
 	STA __TMP4
 	TXA
 	ORA __TMP4
-	BNE __ZAP_LOR_TRUE_11
-	LDA #$00
-	JMP __ZAP_LOR_END_12
-__ZAP_LOR_TRUE_11:
-	LDA #1
-__ZAP_LOR_END_12:
-	BEQ __ZAP_else_8
+	BEQ __ZAP_else_5
+__ZAP_then_7:
 ; /home/dusan/src/ZAP-compiler/generated_tests/opt_audit/probes/sc_word.zap 20:         r2 = 1
 	LDA #$01
 	STA _R2
-	JMP __ZAP_endif_9
-__ZAP_else_8:
-__ZAP_endif_9:
+	JMP __ZAP_endif_6
+__ZAP_else_5:
+__ZAP_endif_6:
 ; /home/dusan/src/ZAP-compiler/generated_tests/opt_audit/probes/sc_word.zap 22:     if x == 1 && bf(1)
 	LDA _MAIN$X
 	CMP #$01
-	BEQ __ZAP_CMP_TRUE_20
-	LDA #$00
-	JMP __ZAP_CMP_END_21
-__ZAP_CMP_TRUE_20:
-	LDA #$01
-__ZAP_CMP_END_21:
-	BEQ __ZAP_LAND_FALSE_18
+	BNE __ZAP_else_10
 	LDA #$01
 	JSR _BF
-	BEQ __ZAP_LAND_FALSE_18
-	LDA #1
-	JMP __ZAP_LAND_END_19
-__ZAP_LAND_FALSE_18:
-	LDA #$00
-__ZAP_LAND_END_19:
-	BEQ __ZAP_else_15
+	BEQ __ZAP_else_10
 ; /home/dusan/src/ZAP-compiler/generated_tests/opt_audit/probes/sc_word.zap 23:         r3 = 7
 	LDA #$07
 	STA _R3
-	JMP __ZAP_endif_16
-__ZAP_else_15:
+	JMP __ZAP_endif_11
+__ZAP_else_10:
 ; /home/dusan/src/ZAP-compiler/generated_tests/opt_audit/probes/sc_word.zap 25:         r3 = 9
 	LDA #$09
 	STA _R3
-__ZAP_endif_16:
+__ZAP_endif_11:
 	RTS
 ; ---------------------------------------------------------------------------
 

@@ -200,19 +200,12 @@ _MAIN:
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 93:    a = ~a && 5
 	EOR #$FF
-	STA __MATH0
-	LDA #$05
-	STA __MATH1
-	LDA __MATH0
-	BEQ __ZAP_AND_ZERO_3
-	LDA __MATH1
-	BEQ __ZAP_AND_ZERO_3
+	BEQ __ZAP_bool_false_4
 	LDA #$01
-	JMP __ZAP_AND_END_4
-__ZAP_AND_ZERO_3:
+	JMP __ZAP_bool_end_5
+__ZAP_bool_false_4:
 	LDA #$00
-__ZAP_AND_END_4:
-	STA __MATH0
+__ZAP_bool_end_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 116:    a = !ca
 	LDA #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 138:    a = 0
@@ -246,19 +239,14 @@ __ZAP_AND_END_4:
 	EOR #$FF
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 153:    a = a && b
-	STA __MATH0
+	BEQ __ZAP_bool_false_8
 	LDA _B
-	STA __MATH1
-	LDA __MATH0
-	BEQ __ZAP_AND_ZERO_5
-	LDA __MATH1
-	BEQ __ZAP_AND_ZERO_5
+	BEQ __ZAP_bool_false_8
 	LDA #$01
-	JMP __ZAP_AND_END_6
-__ZAP_AND_ZERO_5:
+	JMP __ZAP_bool_end_9
+__ZAP_bool_false_8:
 	LDA #$00
-__ZAP_AND_END_6:
-	STA __MATH0
+__ZAP_bool_end_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 158:    a = 1 + 2 * 3     ; expression to RPN
 	LDA #$07
 	STA _A

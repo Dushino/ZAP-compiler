@@ -10,17 +10,10 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_1
-__MATH0                 = __LVSLOT_2
-__MATH1                 = __LVSLOT_3
 ; Fixed-address variables
 _RESULT                 = $9C40
 _MAIN$EXPR              = $9C41
-; Shared slots (for aliased locals)
-__LVSLOT_1:	.res 32
-__LVSLOT_2:	.res 4
-__LVSLOT_3:	.res 4
-; ZP usage: 40 of 256 bytes ($00-$27), 216 free
+; ZP usage: 0 of 256 bytes ($00-$00), 256 free
 
 
 .segment "CODE"
@@ -41,58 +34,15 @@ _MAIN:
 	STA _MAIN$EXPR
 ; /home/dusan/src/ZAP-compiler/tests/pass/063-expressions-complex/063-expressions-complex.zap 6:     if ((expr > 5) && (expr < 20)) || (expr == 0) 
 	CMP #$05
-	BCC __ZAP_CMP_END_5
-	BNE __ZAP_CMP_TRUE_4
-	LDA #$00
-	JMP __ZAP_CMP_END_5
-__ZAP_CMP_TRUE_4:
-	LDA #$01
-__ZAP_CMP_END_5:
-	STA __MATH0
-	STA __MATH_STACK+0
+	BEQ __ZAP_cond_next_5
+	BCC __ZAP_cond_next_5
 	LDA _MAIN$EXPR
 	CMP #$14
-	BCC __ZAP_CMP_TRUE_6
-	LDA #$00
-	JMP __ZAP_CMP_END_7
-__ZAP_CMP_TRUE_6:
-	LDA #$01
-__ZAP_CMP_END_7:
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
-	BEQ __ZAP_AND_ZERO_8
-	LDA __MATH1
-	BEQ __ZAP_AND_ZERO_8
-	LDA #$01
-	JMP __ZAP_AND_END_9
-__ZAP_AND_ZERO_8:
-	LDA #$00
-__ZAP_AND_END_9:
-	STA __MATH0
-	STA __MATH_STACK+0
+	BCC __ZAP_then_3
+__ZAP_cond_next_5:
 	LDA _MAIN$EXPR
-	BEQ __ZAP_CMP_TRUE_10
-	LDA #$00
-	JMP __ZAP_CMP_END_11
-__ZAP_CMP_TRUE_10:
-	LDA #$01
-__ZAP_CMP_END_11:
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
-	BNE __ZAP_OR_ONE_12
-	LDA __MATH1
-	BNE __ZAP_OR_ONE_12
-	LDA #$00
-	JMP __ZAP_OR_END_13
-__ZAP_OR_ONE_12:
-	LDA #$01
-__ZAP_OR_END_13:
-	STA __MATH0
-	BEQ __ZAP_else_1
+	BNE __ZAP_else_1
+__ZAP_then_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/063-expressions-complex/063-expressions-complex.zap 7:         result = 1
 	LDA #$01
 	STA _RESULT

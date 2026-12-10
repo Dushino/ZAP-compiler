@@ -11,19 +11,15 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 4
 __LVSLOT_2:	.res 4
 __LVSLOT_3:	.res 1
-__LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
 ; Byte variables
 ; Long variables
-; ZP usage: 17 of 256 bytes ($00-$10), 239 free
+; ZP usage: 9 of 256 bytes ($00-$08), 247 free
 
 
 .segment "CODE"
@@ -59,52 +55,36 @@ _MAIN$FLAG              = __LVSLOT_3
 	LDA #$01
 	STA _MAIN$B+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 25:     flag = (a == b)
-	LDA _MAIN$B
-	STA __MATH1
-	LDA _MAIN$B+1
-	STA __MATH1+1
-	LDA _MAIN$B+2
-	STA __MATH1+2
-	LDA _MAIN$B+3
-	STA __MATH1+3
-	LDA _MAIN$A
-	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$A+2
-	STA __MATH0+2
 	LDA _MAIN$A+3
-	STA __MATH0+3
-	LDA __MATH0
-	CMP __MATH1
-	BNE __ZAP_CMP32V_NEQ_3
-	LDA __MATH0+1
-	CMP __MATH1+1
-	BNE __ZAP_CMP32V_NEQ_3
-	LDA __MATH0+2
-	CMP __MATH1+2
-	BNE __ZAP_CMP32V_NEQ_3
-	LDA __MATH0+3
-	CMP __MATH1+3
-	BEQ __ZAP_CMP32V_TRUE_1
-__ZAP_CMP32V_NEQ_3:
-	LDA #$00
-	JMP __ZAP_CMP32V_END_2
-__ZAP_CMP32V_TRUE_1:
+	CMP _MAIN$B+3
+	BNE __ZAP_REL_ELSE_TMP_4
+	LDA _MAIN$A+2
+	CMP _MAIN$B+2
+	BNE __ZAP_REL_ELSE_TMP_4
+	LDA _MAIN$A+1
+	CMP _MAIN$B+1
+	BNE __ZAP_REL_ELSE_TMP_4
+	LDA _MAIN$A
+	CMP _MAIN$B
+	BEQ __ZAP_bool_true_1
+__ZAP_REL_ELSE_TMP_4:
+	JMP __ZAP_bool_false_2
+__ZAP_bool_true_1:
 	LDA #$01
-__ZAP_CMP32V_END_2:
-	STA __MATH0
-	LDA __MATH0
+	JMP __ZAP_bool_end_3
+__ZAP_bool_false_2:
+	LDA #$00
+__ZAP_bool_end_3:
 	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 26:     if flag == 1
 	LDA _MAIN$FLAG
 	CMP #$01
-	BNE __ZAP_else_4
+	BNE __ZAP_else_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 27:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_5
-__ZAP_else_4:
-__ZAP_endif_5:
+	JMP __ZAP_endif_6
+__ZAP_else_5:
+__ZAP_endif_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 31:     a = 65536
 	LDA #$00
 	STA _MAIN$A
@@ -120,193 +100,126 @@ __ZAP_endif_5:
 	STA _MAIN$B+1
 	STA _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 33:     flag = (a == b)
-	LDA _MAIN$B
-	STA __MATH1
-	LDA _MAIN$B+1
-	STA __MATH1+1
-	LDA _MAIN$B+2
-	STA __MATH1+2
-	LDA _MAIN$B+3
-	STA __MATH1+3
-	LDA _MAIN$A
-	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$A+2
-	STA __MATH0+2
 	LDA _MAIN$A+3
-	STA __MATH0+3
-	LDA __MATH0
-	CMP __MATH1
-	BNE __ZAP_CMP32V_NEQ_9
-	LDA __MATH0+1
-	CMP __MATH1+1
-	BNE __ZAP_CMP32V_NEQ_9
-	LDA __MATH0+2
-	CMP __MATH1+2
-	BNE __ZAP_CMP32V_NEQ_9
-	LDA __MATH0+3
-	CMP __MATH1+3
-	BEQ __ZAP_CMP32V_TRUE_7
-__ZAP_CMP32V_NEQ_9:
-	LDA #$00
-	JMP __ZAP_CMP32V_END_8
-__ZAP_CMP32V_TRUE_7:
+	CMP _MAIN$B+3
+	BNE __ZAP_REL_ELSE_TMP_11
+	LDA _MAIN$A+2
+	CMP _MAIN$B+2
+	BNE __ZAP_REL_ELSE_TMP_11
+	LDA _MAIN$A+1
+	CMP _MAIN$B+1
+	BNE __ZAP_REL_ELSE_TMP_11
+	LDA _MAIN$A
+	CMP _MAIN$B
+	BEQ __ZAP_bool_true_8
+__ZAP_REL_ELSE_TMP_11:
+	JMP __ZAP_bool_false_9
+__ZAP_bool_true_8:
 	LDA #$01
-__ZAP_CMP32V_END_8:
-	STA __MATH0
-	LDA __MATH0
+	JMP __ZAP_bool_end_10
+__ZAP_bool_false_9:
+	LDA #$00
+__ZAP_bool_end_10:
 	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 34:     if flag == 0
 	LDA _MAIN$FLAG
-	BNE __ZAP_else_10
+	BNE __ZAP_else_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 35:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_11
-__ZAP_else_10:
-__ZAP_endif_11:
+	JMP __ZAP_endif_13
+__ZAP_else_12:
+__ZAP_endif_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 39:     flag = (a != b)
-	LDA _MAIN$B
-	STA __MATH1
-	LDA _MAIN$B+1
-	STA __MATH1+1
-	LDA _MAIN$B+2
-	STA __MATH1+2
-	LDA _MAIN$B+3
-	STA __MATH1+3
-	LDA _MAIN$A
-	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$A+2
-	STA __MATH0+2
 	LDA _MAIN$A+3
-	STA __MATH0+3
-	LDA __MATH0
-	CMP __MATH1
-	BNE __ZAP_CMP32V_TRUE_13
-	LDA __MATH0+1
-	CMP __MATH1+1
-	BNE __ZAP_CMP32V_TRUE_13
-	LDA __MATH0+2
-	CMP __MATH1+2
-	BNE __ZAP_CMP32V_TRUE_13
-	LDA __MATH0+3
-	CMP __MATH1+3
-	BNE __ZAP_CMP32V_TRUE_13
-	LDA #$00
-	JMP __ZAP_CMP32V_END_14
-__ZAP_CMP32V_TRUE_13:
+	CMP _MAIN$B+3
+	BNE __ZAP_bool_true_15
+	LDA _MAIN$A+2
+	CMP _MAIN$B+2
+	BNE __ZAP_bool_true_15
+	LDA _MAIN$A+1
+	CMP _MAIN$B+1
+	BNE __ZAP_bool_true_15
+	LDA _MAIN$A
+	CMP _MAIN$B
+	BEQ __ZAP_bool_false_16
+__ZAP_bool_true_15:
 	LDA #$01
-__ZAP_CMP32V_END_14:
-	STA __MATH0
-	LDA __MATH0
+	JMP __ZAP_bool_end_17
+__ZAP_bool_false_16:
+	LDA #$00
+__ZAP_bool_end_17:
 	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 40:     if flag == 1
 	LDA _MAIN$FLAG
 	CMP #$01
-	BNE __ZAP_else_15
+	BNE __ZAP_else_18
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 41:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_16
-__ZAP_else_15:
-__ZAP_endif_16:
+	JMP __ZAP_endif_19
+__ZAP_else_18:
+__ZAP_endif_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 45:     flag = (b > a)
-	LDA _MAIN$A
-	STA __MATH1
-	LDA _MAIN$A+1
-	STA __MATH1+1
-	LDA _MAIN$A+2
-	STA __MATH1+2
-	LDA _MAIN$A+3
-	STA __MATH1+3
-	LDA _MAIN$B
-	STA __MATH0
-	LDA _MAIN$B+1
-	STA __MATH0+1
-	LDA _MAIN$B+2
-	STA __MATH0+2
 	LDA _MAIN$B+3
-	STA __MATH0+3
-	LDA __MATH0+3
-	CMP __MATH1+3
-	BNE __ZAP_CMP32V_DECIDE_20
-	LDA __MATH0+2
-	CMP __MATH1+2
-	BNE __ZAP_CMP32V_DECIDE_20
-	LDA __MATH0+1
-	CMP __MATH1+1
-	BNE __ZAP_CMP32V_DECIDE_20
-	LDA __MATH0
-	CMP __MATH1
-__ZAP_CMP32V_DECIDE_20:
-	BEQ __ZAP_CMP32V_NGT_21
-	BCS __ZAP_CMP32V_TRUE_18
-__ZAP_CMP32V_NGT_21:
-	LDA #$00
-	JMP __ZAP_CMP32V_END_19
-__ZAP_CMP32V_TRUE_18:
+	CMP _MAIN$A+3
+	BNE __ZAP_CMP32_DECIDE_24
+	LDA _MAIN$B+2
+	CMP _MAIN$A+2
+	BNE __ZAP_CMP32_DECIDE_24
+	LDA _MAIN$B+1
+	CMP _MAIN$A+1
+	BNE __ZAP_CMP32_DECIDE_24
+	LDA _MAIN$B
+	CMP _MAIN$A
+__ZAP_CMP32_DECIDE_24:
+	BEQ __ZAP_REL_ELSE_TMP_25
+	BCS __ZAP_bool_true_21
+__ZAP_REL_ELSE_TMP_25:
+	JMP __ZAP_bool_false_22
+__ZAP_bool_true_21:
 	LDA #$01
-__ZAP_CMP32V_END_19:
-	STA __MATH0
-	LDA __MATH0
+	JMP __ZAP_bool_end_23
+__ZAP_bool_false_22:
+	LDA #$00
+__ZAP_bool_end_23:
 	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 46:     if flag == 1
 	LDA _MAIN$FLAG
 	CMP #$01
-	BNE __ZAP_else_22
+	BNE __ZAP_else_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 47:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_23
-__ZAP_else_22:
-__ZAP_endif_23:
+	JMP __ZAP_endif_27
+__ZAP_else_26:
+__ZAP_endif_27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 51:     flag = (a < b)
-	LDA _MAIN$B
-	STA __MATH1
-	LDA _MAIN$B+1
-	STA __MATH1+1
-	LDA _MAIN$B+2
-	STA __MATH1+2
-	LDA _MAIN$B+3
-	STA __MATH1+3
-	LDA _MAIN$A
-	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$A+2
-	STA __MATH0+2
 	LDA _MAIN$A+3
-	STA __MATH0+3
-	LDA __MATH0+3
-	CMP __MATH1+3
-	BNE __ZAP_CMP32V_DECIDE_27
-	LDA __MATH0+2
-	CMP __MATH1+2
-	BNE __ZAP_CMP32V_DECIDE_27
-	LDA __MATH0+1
-	CMP __MATH1+1
-	BNE __ZAP_CMP32V_DECIDE_27
-	LDA __MATH0
-	CMP __MATH1
-__ZAP_CMP32V_DECIDE_27:
-	BCC __ZAP_CMP32V_TRUE_25
-	LDA #$00
-	JMP __ZAP_CMP32V_END_26
-__ZAP_CMP32V_TRUE_25:
+	CMP _MAIN$B+3
+	BNE __ZAP_CMP32_DECIDE_32
+	LDA _MAIN$A+2
+	CMP _MAIN$B+2
+	BNE __ZAP_CMP32_DECIDE_32
+	LDA _MAIN$A+1
+	CMP _MAIN$B+1
+	BNE __ZAP_CMP32_DECIDE_32
+	LDA _MAIN$A
+	CMP _MAIN$B
+__ZAP_CMP32_DECIDE_32:
+	BCS __ZAP_bool_false_30
 	LDA #$01
-__ZAP_CMP32V_END_26:
-	STA __MATH0
-	LDA __MATH0
+	JMP __ZAP_bool_end_31
+__ZAP_bool_false_30:
+	LDA #$00
+__ZAP_bool_end_31:
 	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 52:     if flag == 1
 	LDA _MAIN$FLAG
 	CMP #$01
-	BNE __ZAP_else_28
+	BNE __ZAP_else_33
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 53:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_29
-__ZAP_else_28:
-__ZAP_endif_29:
+	JMP __ZAP_endif_34
+__ZAP_else_33:
+__ZAP_endif_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 57:     a = $FF000000
 	LDA #$00
 	STA _MAIN$A
@@ -322,52 +235,36 @@ __ZAP_endif_29:
 	LDA #$FF
 	STA _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 59:     flag = (a == b)
-	LDA _MAIN$B
-	STA __MATH1
-	LDA _MAIN$B+1
-	STA __MATH1+1
-	LDA _MAIN$B+2
-	STA __MATH1+2
-	LDA _MAIN$B+3
-	STA __MATH1+3
-	LDA _MAIN$A
-	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$A+2
-	STA __MATH0+2
 	LDA _MAIN$A+3
-	STA __MATH0+3
-	LDA __MATH0
-	CMP __MATH1
-	BNE __ZAP_CMP32V_NEQ_33
-	LDA __MATH0+1
-	CMP __MATH1+1
-	BNE __ZAP_CMP32V_NEQ_33
-	LDA __MATH0+2
-	CMP __MATH1+2
-	BNE __ZAP_CMP32V_NEQ_33
-	LDA __MATH0+3
-	CMP __MATH1+3
-	BEQ __ZAP_CMP32V_TRUE_31
-__ZAP_CMP32V_NEQ_33:
-	LDA #$00
-	JMP __ZAP_CMP32V_END_32
-__ZAP_CMP32V_TRUE_31:
+	CMP _MAIN$B+3
+	BNE __ZAP_REL_ELSE_TMP_39
+	LDA _MAIN$A+2
+	CMP _MAIN$B+2
+	BNE __ZAP_REL_ELSE_TMP_39
+	LDA _MAIN$A+1
+	CMP _MAIN$B+1
+	BNE __ZAP_REL_ELSE_TMP_39
+	LDA _MAIN$A
+	CMP _MAIN$B
+	BEQ __ZAP_bool_true_36
+__ZAP_REL_ELSE_TMP_39:
+	JMP __ZAP_bool_false_37
+__ZAP_bool_true_36:
 	LDA #$01
-__ZAP_CMP32V_END_32:
-	STA __MATH0
-	LDA __MATH0
+	JMP __ZAP_bool_end_38
+__ZAP_bool_false_37:
+	LDA #$00
+__ZAP_bool_end_38:
 	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 60:     if flag == 1
 	LDA _MAIN$FLAG
 	CMP #$01
-	BNE __ZAP_else_34
+	BNE __ZAP_else_40
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 61:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_35
-__ZAP_else_34:
-__ZAP_endif_35:
+	JMP __ZAP_endif_41
+__ZAP_else_40:
+__ZAP_endif_41:
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 65:     a = $FF000000
 	LDA #$00
 	STA _MAIN$A
@@ -383,51 +280,34 @@ __ZAP_endif_35:
 	LDA #$FE
 	STA _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 67:     flag = (a != b)
-	LDA _MAIN$B
-	STA __MATH1
-	LDA _MAIN$B+1
-	STA __MATH1+1
-	LDA _MAIN$B+2
-	STA __MATH1+2
-	LDA _MAIN$B+3
-	STA __MATH1+3
-	LDA _MAIN$A
-	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$A+2
-	STA __MATH0+2
 	LDA _MAIN$A+3
-	STA __MATH0+3
-	LDA __MATH0
-	CMP __MATH1
-	BNE __ZAP_CMP32V_TRUE_37
-	LDA __MATH0+1
-	CMP __MATH1+1
-	BNE __ZAP_CMP32V_TRUE_37
-	LDA __MATH0+2
-	CMP __MATH1+2
-	BNE __ZAP_CMP32V_TRUE_37
-	LDA __MATH0+3
-	CMP __MATH1+3
-	BNE __ZAP_CMP32V_TRUE_37
-	LDA #$00
-	JMP __ZAP_CMP32V_END_38
-__ZAP_CMP32V_TRUE_37:
+	CMP _MAIN$B+3
+	BNE __ZAP_bool_true_43
+	LDA _MAIN$A+2
+	CMP _MAIN$B+2
+	BNE __ZAP_bool_true_43
+	LDA _MAIN$A+1
+	CMP _MAIN$B+1
+	BNE __ZAP_bool_true_43
+	LDA _MAIN$A
+	CMP _MAIN$B
+	BEQ __ZAP_bool_false_44
+__ZAP_bool_true_43:
 	LDA #$01
-__ZAP_CMP32V_END_38:
-	STA __MATH0
-	LDA __MATH0
+	JMP __ZAP_bool_end_45
+__ZAP_bool_false_44:
+	LDA #$00
+__ZAP_bool_end_45:
 	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 68:     if flag == 1
 	LDA _MAIN$FLAG
 	CMP #$01
-	BNE __ZAP_else_39
+	BNE __ZAP_else_46
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 69:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_40
-__ZAP_else_39:
-__ZAP_endif_40:
+	JMP __ZAP_endif_47
+__ZAP_else_46:
+__ZAP_endif_47:
 	RTS
 ; ---------------------------------------------------------------------------
 

@@ -1,5 +1,39 @@
 # Progress Tracker
 
+## Optimisation C2: conditions as jump code (2026-12-10)
+
+### Summary
+
+Conditions of `if`, `while` and `repeat … until` branch directly to the target block:
+relations, `&&`, `||` and `!` no longer compute a 0/1 value (previously `&&`/`||` of
+RPN-safe operands evaluated both sides, stored 0/1 results on the MATH stack and then
+tested them). `&&`/`||` always short-circuit. A boolean used as a value is produced by
+the same jump code and `LDA #1` / `LDA #0` at the end.
+Example: `if wv > 250 && i != 3` — about 45 instructions before, 10 now.
+Test suite (215 original tests, -O1, cumulative with C1): −6.5 % bytes, −1.9 % cycles;
+probe programs −12 %, examples −4.7 % on top of C1.
+
+### Changes
+
+- **codegen_expr.py**
+  - `_emit_cond_branch` (jump code for &&, ||, !, relations, literals),
+    `_negate_condition` (relation inversion, De Morgan, `!!x`), `_emit_truth_branch`
+    (BYTE/WORD/LONG test; replaces three copies in if/while/repeat), `_gen_bool_value`
+    (value context; LONG targets keep the MATH0 path), `_long_target_ctx`.
+  - `gen_stmt` If/While/RepeatUntil use `_emit_cond_branch`; redundant local imports
+    of `BinaryExpr` removed.
+  - Peephole `_drop_never_taken_bcc`: `BCC` after `CMP/CPX/CPY #$00` is never taken
+    (e.g. WORD compared with a constant whose high byte is 0).
+  - Index register cache: `cond_next` / `cond_true` labels are forward-only.
+
+### Tests
+
+- New: `258-condition-jump-code` (45 checks: short-circuit order through side effects,
+  negations, mixed widths, long `||` chains, loops, value contexts).
+- `make tests`: 224 pass tests (all 4 variants) + 150 fail tests, 0 errors.
+
+---
+
 ## Optimisation C1: indexed addressing for small arrays (2026-12-10)
 
 ### Summary

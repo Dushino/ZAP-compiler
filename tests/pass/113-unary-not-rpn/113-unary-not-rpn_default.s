@@ -11,14 +11,12 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_3
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_3:	.res 4
 ; Byte variables
-; ZP usage: 5 of 256 bytes ($00-$04), 251 free
+; ZP usage: 1 of 256 bytes ($00-$00), 255 free
 
 
 .segment "CODE"
@@ -41,15 +39,7 @@ _MAIN$X                 = __LVSLOT_1
 	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/113-unary-not-rpn/113-unary-not-rpn.zap 5:     if !x
 	LDA _MAIN$X
-	BNE __ZAP_NOT_NONZERO_4
-	LDA #$01
-	JMP __ZAP_NOT_END_5
-__ZAP_NOT_NONZERO_4:
-	LDA #$00
-__ZAP_NOT_END_5:
-	STA __MATH0
-	LDA __MATH0
-	BEQ __ZAP_else_1
+	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/113-unary-not-rpn/113-unary-not-rpn.zap 6:         result = 1
 	LDA #$01
 	STA _RESULT

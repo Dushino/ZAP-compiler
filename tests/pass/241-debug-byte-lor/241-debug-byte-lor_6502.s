@@ -11,16 +11,11 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_2
-__MATH1                 = __LVSLOT_3
 ; Fixed-address variables
 _RESULT                 = $0200
-; Shared slots (for aliased locals)
-__LVSLOT_2:	.res 4
-__LVSLOT_3:	.res 4
 ; Byte variables
 _FLAG:	.res 1
-; ZP usage: 9 of 256 bytes ($00-$08), 247 free
+; ZP usage: 1 of 256 bytes ($00-$00), 255 free
 
 
 .segment "CODE"
@@ -43,20 +38,6 @@ _MAIN:
 	STA _FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/241-debug-byte-lor/241-debug-byte-lor.zap 7:     if flag || 0
 	LDA _FLAG
-	STA __MATH0
-	LDA #$00
-	STA __MATH1
-	LDA __MATH0
-	BNE __ZAP_OR_ONE_4
-	LDA __MATH1
-	BNE __ZAP_OR_ONE_4
-	LDA #$00
-	JMP __ZAP_OR_END_5
-__ZAP_OR_ONE_4:
-	LDA #$01
-__ZAP_OR_END_5:
-	STA __MATH0
-	LDA __MATH0
 	BEQ __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/241-debug-byte-lor/241-debug-byte-lor.zap 8:         result = 1
 	LDA #$01

@@ -1636,6 +1636,38 @@ LDA (TMP0),Y        ; indirect indexed load
 `for` loops over such large byte arrays (`for i = 0 to N`, step 1) may use a running
 pointer instead of recomputing the address each iteration.
 
+### How Conditions Are Compiled
+
+Conditions of `if`, `while` and `repeat … until` are compiled as **jump code**: relations,
+`&&`, `||` and `!` branch directly to the target block; no `0`/`1` value is computed.
+
+```zap
+if w > 250 && i != 3        ; word w, byte i
+    result = result + 1
+end
+```
+
+```asm
+    LDX _W+1
+    BNE next            ; high byte ≠ 0 → w > 250
+    LDA _W
+    CMP #$FA
+    BEQ skip
+    BCC skip
+next:
+    LDA _I
+    CMP #$03
+    BEQ skip
+    INC _RESULT
+skip:
+```
+
+- `&&` and `||` always short-circuit (the right operand is evaluated only when needed).
+- `!` is folded into the test: `!(a < b)` becomes `a >= b`, `!(a && b)` becomes
+  `!a || !b`, `!x` tests `x` for zero.
+- A boolean used as a value (`flag = a < b && c != 0`) is evaluated the same way and
+  `1`/`0` is loaded only at the end.
+
 ### Binary Number Literals
 
 ```zap

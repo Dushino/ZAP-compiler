@@ -39,13 +39,9 @@ _MAIN:
 	LDA #$01
 	STA _R
 ; /home/dusan/src/ZAP-compiler/tests/pass/240-debug-struct-lor/240-debug-struct-lor.zap 11:     if r.flag || 0
-	BNE __ZAP_LOR_TRUE_4
-	LDA #$00
-	BEQ __ZAP_LOR_END_5
-__ZAP_LOR_TRUE_4:
-	LDA #1
-__ZAP_LOR_END_5:
-	BEQ __ZAP_else_1
+	BNE __ZAP_then_3
+	JMP __ZAP_else_1
+__ZAP_then_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/240-debug-struct-lor/240-debug-struct-lor.zap 12:         result = 1
 	LDA #$01
 	STA _RESULT

@@ -243,18 +243,8 @@ __ZAP_then_20:
 __ZAP_else_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 54:     if !ptr_word
 	LDA _MAIN$PTR_WORD
-	LDX _MAIN$PTR_WORD+1
-	STA __MATH0
-	TXA
-	ORA __MATH0
-	BNE __ZAP_NOT_NONZERO_25
-	LDA #$01
-	JMP __ZAP_NOT_END_26
-__ZAP_NOT_NONZERO_25:
-	LDA #$00
-__ZAP_NOT_END_26:
-	STA __MATH0
-	BEQ __ZAP_else_22
+	ORA _MAIN$PTR_WORD+1
+	BNE __ZAP_else_22
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 55:         byte_var = 3
 	LDA #$03
 	STA _MAIN$BYTE_VAR
@@ -280,25 +270,25 @@ __ZAP_else_22:
 	LDX __MATH0+1
 	STA _MAIN$FOR_END_1
 	STX _MAIN$FOR_END_1+1
-__ZAP_while_27:
+__ZAP_while_25:
 	LDA _MAIN$PTR_VAR
 	LDX _MAIN$PTR_VAR+1
 	CPX _MAIN$FOR_END_1+1
-	BCC __ZAP_while_body_29
-	BNE __ZAP_endwhile_28
+	BCC __ZAP_while_body_27
+	BNE __ZAP_endwhile_26
 	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endwhile_28
-__ZAP_while_body_29:
+	BCS __ZAP_endwhile_26
+__ZAP_while_body_27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 61:         result_word = result_word + 1
 	INC _MAIN$RESULT_WORD
-	BNE __ZAP_INC_WORD_31
+	BNE __ZAP_INC_WORD_29
 	INC _MAIN$RESULT_WORD+1
-__ZAP_INC_WORD_31:
+__ZAP_INC_WORD_29:
 	INC _MAIN$PTR_VAR
-	BNE __ZAP_while_27
+	BNE __ZAP_while_25
 	INC _MAIN$PTR_VAR+1
-	JMP __ZAP_while_27
-__ZAP_endwhile_28:
+	JMP __ZAP_while_25
+__ZAP_endwhile_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 65:     result = 1
 	LDA #$01
 	STA _RESULT

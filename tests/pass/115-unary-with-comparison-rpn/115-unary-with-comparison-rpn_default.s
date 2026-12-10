@@ -11,15 +11,13 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_4
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
-__LVSLOT_4:	.res 4
 ; Byte variables
-; ZP usage: 6 of 256 bytes ($00-$05), 250 free
+; ZP usage: 2 of 256 bytes ($00-$01), 254 free
 
 
 .segment "CODE"
@@ -47,23 +45,7 @@ _MAIN$B                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/115-unary-with-comparison-rpn/115-unary-with-comparison-rpn.zap 7:     if !(a < b)
 	LDA _MAIN$A
 	CMP _MAIN$B
-	BCC __ZAP_CMP_TRUE_4
-	LDA #$00
-	JMP __ZAP_CMP_END_5
-__ZAP_CMP_TRUE_4:
-	LDA #$01
-__ZAP_CMP_END_5:
-	STA __MATH0
-	LDA __MATH0
-	BNE __ZAP_NOT_NONZERO_6
-	LDA #$01
-	JMP __ZAP_NOT_END_7
-__ZAP_NOT_NONZERO_6:
-	LDA #$00
-__ZAP_NOT_END_7:
-	STA __MATH0
-	LDA __MATH0
-	BEQ __ZAP_else_1
+	BCC __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/115-unary-with-comparison-rpn/115-unary-with-comparison-rpn.zap 8:         result = 1
 	LDA #$01
 	STA _RESULT

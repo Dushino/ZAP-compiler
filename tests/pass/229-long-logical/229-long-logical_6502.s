@@ -12,16 +12,14 @@
 .segment "ZEROPAGE"
 ; System variables
 __MATH0                 = __LVSLOT_4
-__MATH1                 = __LVSLOT_5
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 4
 __LVSLOT_2:	.res 4
 __LVSLOT_4:	.res 4
-__LVSLOT_5:	.res 4
 ; Long variables
-; ZP usage: 16 of 256 bytes ($00-$0F), 240 free
+; ZP usage: 12 of 256 bytes ($00-$0B), 244 free
 ; ---------------------------------------------------------------------------
 
 
@@ -73,38 +71,14 @@ _MAIN$Z                 = __LVSLOT_2
 	STA _MAIN$Z+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 24:     if a && a
 	LDA _MAIN$A
-	STA __MATH1
-	LDA _MAIN$A+1
-	STA __MATH1+1
-	LDA _MAIN$A+2
-	STA __MATH1+2
-	LDA _MAIN$A+3
-	STA __MATH1+3
+	ORA _MAIN$A+1
+	ORA _MAIN$A+2
+	ORA _MAIN$A+3
+	BEQ __ZAP_else_1
 	LDA _MAIN$A
-	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$A+2
-	STA __MATH0+2
-	LDA _MAIN$A+3
-	STA __MATH0+3
-	LDA __MATH0
-	ORA __MATH0+1
-	ORA __MATH0+2
-	ORA __MATH0+3
-	BEQ __ZAP_LAND32_BRANCH_4
-	LDA __MATH1
-	ORA __MATH1+1
-	ORA __MATH1+2
-	ORA __MATH1+3
-	BEQ __ZAP_LAND32_BRANCH_4
-	LDA #$01
-	JMP __ZAP_LAND32_END_5
-__ZAP_LAND32_BRANCH_4:
-	LDA #$00
-__ZAP_LAND32_END_5:
-	STA __MATH0
-	LDA __MATH0
+	ORA _MAIN$A+1
+	ORA _MAIN$A+2
+	ORA _MAIN$A+3
 	BEQ __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 25:         result = result + 1
 	INC _RESULT
@@ -112,121 +86,54 @@ __ZAP_LAND32_END_5:
 __ZAP_else_1:
 __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 29:     if z && a
-	LDA _MAIN$A
-	STA __MATH1
-	LDA _MAIN$A+1
-	STA __MATH1+1
-	LDA _MAIN$A+2
-	STA __MATH1+2
-	LDA _MAIN$A+3
-	STA __MATH1+3
 	LDA _MAIN$Z
-	STA __MATH0
-	LDA _MAIN$Z+1
-	STA __MATH0+1
-	LDA _MAIN$Z+2
-	STA __MATH0+2
-	LDA _MAIN$Z+3
-	STA __MATH0+3
-	LDA __MATH0
-	ORA __MATH0+1
-	ORA __MATH0+2
-	ORA __MATH0+3
-	BEQ __ZAP_LAND32_BRANCH_9
-	LDA __MATH1
-	ORA __MATH1+1
-	ORA __MATH1+2
-	ORA __MATH1+3
-	BEQ __ZAP_LAND32_BRANCH_9
-	LDA #$01
-	JMP __ZAP_LAND32_END_10
-__ZAP_LAND32_BRANCH_9:
-	LDA #$00
-__ZAP_LAND32_END_10:
-	STA __MATH0
-	LDA __MATH0
-	BNE __ZAP_endif_7
+	ORA _MAIN$Z+1
+	ORA _MAIN$Z+2
+	ORA _MAIN$Z+3
+	BEQ __ZAP_else_5
+	LDA _MAIN$A
+	ORA _MAIN$A+1
+	ORA _MAIN$A+2
+	ORA _MAIN$A+3
+	BNE __ZAP_endif_6
+__ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 31:         result = result + 1
 	INC _RESULT
-__ZAP_endif_7:
+__ZAP_endif_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 35:     if a || z
-	LDA _MAIN$Z
-	STA __MATH1
-	LDA _MAIN$Z+1
-	STA __MATH1+1
-	LDA _MAIN$Z+2
-	STA __MATH1+2
-	LDA _MAIN$Z+3
-	STA __MATH1+3
 	LDA _MAIN$A
-	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$A+2
-	STA __MATH0+2
-	LDA _MAIN$A+3
-	STA __MATH0+3
-	LDA __MATH0
-	ORA __MATH0+1
-	ORA __MATH0+2
-	ORA __MATH0+3
-	BNE __ZAP_LOR32_BRANCH_14
-	LDA __MATH1
-	ORA __MATH1+1
-	ORA __MATH1+2
-	ORA __MATH1+3
-	BNE __ZAP_LOR32_BRANCH_14
-	LDA #$00
-	JMP __ZAP_LOR32_END_15
-__ZAP_LOR32_BRANCH_14:
-	LDA #$01
-__ZAP_LOR32_END_15:
-	STA __MATH0
-	LDA __MATH0
-	BEQ __ZAP_else_11
+	ORA _MAIN$A+1
+	ORA _MAIN$A+2
+	ORA _MAIN$A+3
+	BNE __ZAP_then_11
+	LDA _MAIN$Z
+	ORA _MAIN$Z+1
+	ORA _MAIN$Z+2
+	ORA _MAIN$Z+3
+	BEQ __ZAP_else_9
+__ZAP_then_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 36:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_12
-__ZAP_else_11:
-__ZAP_endif_12:
+	JMP __ZAP_endif_10
+__ZAP_else_9:
+__ZAP_endif_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 40:     if z || z
 	LDA _MAIN$Z
-	STA __MATH1
-	LDA _MAIN$Z+1
-	STA __MATH1+1
-	LDA _MAIN$Z+2
-	STA __MATH1+2
-	LDA _MAIN$Z+3
-	STA __MATH1+3
+	ORA _MAIN$Z+1
+	ORA _MAIN$Z+2
+	ORA _MAIN$Z+3
+	BNE __ZAP_then_16
 	LDA _MAIN$Z
-	STA __MATH0
-	LDA _MAIN$Z+1
-	STA __MATH0+1
-	LDA _MAIN$Z+2
-	STA __MATH0+2
-	LDA _MAIN$Z+3
-	STA __MATH0+3
-	LDA __MATH0
-	ORA __MATH0+1
-	ORA __MATH0+2
-	ORA __MATH0+3
-	BNE __ZAP_LOR32_BRANCH_19
-	LDA __MATH1
-	ORA __MATH1+1
-	ORA __MATH1+2
-	ORA __MATH1+3
-	BNE __ZAP_LOR32_BRANCH_19
-	LDA #$00
-	JMP __ZAP_LOR32_END_20
-__ZAP_LOR32_BRANCH_19:
-	LDA #$01
-__ZAP_LOR32_END_20:
-	STA __MATH0
-	LDA __MATH0
-	BNE __ZAP_endif_17
+	ORA _MAIN$Z+1
+	ORA _MAIN$Z+2
+	ORA _MAIN$Z+3
+	BEQ __ZAP_else_14
+__ZAP_then_16:
+	JMP __ZAP_endif_15
+__ZAP_else_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 42:         result = result + 1
 	INC _RESULT
-__ZAP_endif_17:
+__ZAP_endif_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 46:     if larr[0] || larr[1]
 	LDA _LARR
 	STA __MATH0
@@ -240,7 +147,7 @@ __ZAP_endif_17:
 	ORA __MATH0+1
 	ORA __MATH0+2
 	ORA __MATH0+3
-	BNE __ZAP_LOR_TRUE_24
+	BNE __ZAP_then_21
 	LDA _LARR+4
 	STA __MATH0
 	LDA _LARR+5
@@ -253,18 +160,13 @@ __ZAP_endif_17:
 	ORA __MATH0+1
 	ORA __MATH0+2
 	ORA __MATH0+3
-	BNE __ZAP_LOR_TRUE_24
-	LDA #$00
-	JMP __ZAP_LOR_END_25
-__ZAP_LOR_TRUE_24:
-	LDA #1
-__ZAP_LOR_END_25:
-	BEQ __ZAP_else_21
+	BEQ __ZAP_else_19
+__ZAP_then_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 47:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_22
-__ZAP_else_21:
-__ZAP_endif_22:
+	JMP __ZAP_endif_20
+__ZAP_else_19:
+__ZAP_endif_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 53:     if larr[1] && larr[1]
 	LDA _LARR+4
 	STA __MATH0
@@ -278,7 +180,7 @@ __ZAP_endif_22:
 	ORA __MATH0+1
 	ORA __MATH0+2
 	ORA __MATH0+3
-	BEQ __ZAP_LAND_FALSE_29
+	BEQ __ZAP_else_24
 	LDA _LARR+4
 	STA __MATH0
 	LDA _LARR+5
@@ -291,18 +193,12 @@ __ZAP_endif_22:
 	ORA __MATH0+1
 	ORA __MATH0+2
 	ORA __MATH0+3
-	BEQ __ZAP_LAND_FALSE_29
-	LDA #1
-	JMP __ZAP_LAND_END_30
-__ZAP_LAND_FALSE_29:
-	LDA #$00
-__ZAP_LAND_END_30:
-	BEQ __ZAP_else_26
+	BEQ __ZAP_else_24
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 54:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_27
-__ZAP_else_26:
-__ZAP_endif_27:
+	JMP __ZAP_endif_25
+__ZAP_else_24:
+__ZAP_endif_25:
 	RTS
 ; ---------------------------------------------------------------------------
 

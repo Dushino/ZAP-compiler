@@ -233,8 +233,6 @@ __ZAP_endwhile_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 63:     while w <= 8
 __ZAP_while_15:
 	LDX _MAIN$W+1
-	CPX #$00
-	BCC __ZAP_while_body_17
 	BNE __ZAP_endwhile_16
 	LDA _MAIN$W
 	CMP #$08

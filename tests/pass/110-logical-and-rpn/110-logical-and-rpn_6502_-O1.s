@@ -10,9 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_5
-__MATH0                 = __LVSLOT_6
-__MATH1                 = __LVSLOT_7
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
@@ -20,11 +17,8 @@ __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
-__LVSLOT_5:	.res 32
-__LVSLOT_6:	.res 4
-__LVSLOT_7:	.res 4
 ; Byte variables
-; ZP usage: 44 of 256 bytes ($00-$2B), 212 free
+; ZP usage: 4 of 256 bytes ($00-$03), 252 free
 
 
 .segment "CODE"
@@ -60,36 +54,15 @@ _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/110-logical-and-rpn/110-logical-and-rpn.zap 9:     byte r = (a < b) && (c == d)
 	LDA _MAIN$A
 	CMP _MAIN$B
-	BCC __ZAP_CMP_TRUE_1
-	LDA #$00
-	JMP __ZAP_CMP_END_2
-__ZAP_CMP_TRUE_1:
-	LDA #$01
-__ZAP_CMP_END_2:
-	STA __MATH0
-	STA __MATH_STACK+0
+	BCS __ZAP_bool_false_2
 	LDA _MAIN$C
 	CMP _MAIN$D
-	BEQ __ZAP_CMP_TRUE_3
-	LDA #$00
-	JMP __ZAP_CMP_END_4
-__ZAP_CMP_TRUE_3:
+	BNE __ZAP_bool_false_2
 	LDA #$01
-__ZAP_CMP_END_4:
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
-	BEQ __ZAP_AND_ZERO_5
-	LDA __MATH1
-	BEQ __ZAP_AND_ZERO_5
-	LDA #$01
-	JMP __ZAP_AND_END_6
-__ZAP_AND_ZERO_5:
+	JMP __ZAP_bool_end_3
+__ZAP_bool_false_2:
 	LDA #$00
-__ZAP_AND_END_6:
-	STA __MATH0
-	LDX #$00
+__ZAP_bool_end_3:
 	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/110-logical-and-rpn/110-logical-and-rpn.zap 10:     result = r
 	STA _RESULT

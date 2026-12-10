@@ -232,6 +232,12 @@
 - Index register cache (`_idx_reg_cache`, `_index_reg_holds`) scans emitted code with a small dataflow; only `__ZAP_(then|else|endif|REL_*|while_body|endwhile|CMP_*|INC_WORD)_N` labels are treated as forward-only — loop-head labels end the scan. Adding new forward-only label kinds needs care
 - Value evaluation for stores goes through `_gen_store_value` (also the general assignment path): non-BinaryExpr non-LONG values into LONG targets are evaluated in their own type and zero-extended
 
+## C2 conditions as jump code (2026-12-10)
+- `_emit_cond_branch(cond, lbl_true, lbl_false)`: contract = caller places lbl_true right after the emitted code (fall-through / short branches); lbl_false only via JMP. `&&`: cond(a,M,F) M: cond(b,T,F); `||`: cond(a,T1,N) T1: JMP T N: cond(b,T,F). Keep this contract in any new leaf (branch-range safety)
+- `!` handled by `_negate_condition` (relation inversion, De Morgan) or `_emit_truth_branch(when_zero=True)`
+- Value context: gen_expr routes &&, ||, !, relations to `_gen_bool_value` unless the assignment target is LONG (`_long_target_ctx`) — LONG targets still use RPN/_gen_logical expecting MATH0
+- Byte functions returning a boolean rely on Z from `LDA #0/#1` (no trailing LDX when suppress_byte_return_x)
+
 ## Known fixed bugs
 - `codegen_expr.py` (was ~5168): `val & 0xFFFF` mask before LONG init was removed — it truncated bytes 2-3 for values > 65535
 - `compiler_pipeline.py:_predeclare_for_loop_temps`: `declare_temp` now takes `type_base: str` (was `is_word: bool`); end/step temps declared as LONG when loop var or bound is LONG; `RepeatUntilStmt` added to `scan_stmts` recursion

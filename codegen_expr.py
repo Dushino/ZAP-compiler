@@ -2626,6 +2626,33 @@ class CodeGen:
             return True
         return False
 
+    # Drop BCC directly after a compare with #0 (C is always set, the branch is never taken).
+    @staticmethod
+    def _drop_never_taken_bcc(code: list[str]) -> list[str]:
+        """CMP/CPX/CPY #$00 sets C=1, so a following BCC (before any label or other
+        instruction) can be removed.  ASM blocks are left untouched."""
+        out: list[str] = []
+        after_cmp0: bool = False
+        in_asm: bool = False
+        cmp0 = re.compile(r"^(CMP|CPX|CPY)\s+#(\$0+|0+)$", re.IGNORECASE)
+        for line in code:
+            stripped: str = line.strip()
+            if stripped == "; ASM_BLOCK_BEGIN":
+                in_asm = True
+            elif stripped == "; ASM_BLOCK_END":
+                in_asm = False
+            instr: str = stripped.split(";", 1)[0].strip()
+            if in_asm or not instr:
+                if in_asm:
+                    after_cmp0 = False
+                out.append(line)
+                continue
+            if after_cmp0 and instr.upper().startswith("BCC "):
+                continue  # never taken
+            after_cmp0 = bool(cmp0.match(instr))
+            out.append(line)
+        return out
+
     def peephole_optimize(self) -> None:
         """Apply peephole optimizations to emitted code.
         
@@ -2643,6 +2670,7 @@ class CodeGen:
         - STZ addr followed by STZ addr → single STZ addr  (duplicate zero store)
         - LDA #imm / LDX #imm / STA addr / STX addr+1 → LDA #imm / STA addr / STA addr+1  (drop redundant LDX when same immediate)
         """
+        self.code = self._drop_never_taken_bcc(self.code)
         optimized: list[str] = []
         i = 0
         in_asm_block = False
@@ -9656,7 +9684,7 @@ class CodeGen:
 
     # Labels that are only targets of forward jumps (never loop heads).
     _FWD_ONLY_LABEL_RE = re.compile(
-        r"__ZAP_(then|else|endif|REL_ELSE_TMP|REL_TRUE|REL_END|while_body|endwhile|"
+        r"__ZAP_(then|else|endif|REL_ELSE_TMP|REL_TRUE|REL_END|while_body|endwhile|cond_next|cond_true|"
         r"CMP_TRUE|CMP_END|INC_WORD)_\d+$")
     _BRANCH_OPS_ALL: set[str] = {"BEQ", "BNE", "BCC", "BCS", "BMI", "BPL", "BVC", "BVS", "BRA"}
 
@@ -13346,6 +13374,11 @@ class CodeGen:
                 self.emit("\tLDX #$00     ; widen byte call result")
 
         elif isinstance(expr, BinaryExpr):
+            # Boolean-valued operators (&&, ||, relations): jump code, 0/1 materialised once
+            if (expr.op in (BinOp.LAND, BinOp.LOR) or expr.op in self._REL_OPS) and not self._long_target_ctx():
+                self._gen_bool_value(expr)
+                return
+
             # Conservative TMP usage check before generating potentially large expressions
             needed: int = self._estimate_temp_slots(expr)
             max_temps: int = 16  # Hard limit: TMP0..TMP15 available (can dynamically allocate up to 16)
@@ -13451,6 +13484,9 @@ class CodeGen:
                 self._gen_binary(expr, force_left_tmp)
 
         elif isinstance(expr, UnaryExpr):
+            if expr.op == UnOp.NOT and not self._long_target_ctx():
+                self._gen_bool_value(expr)
+                return
             if self.rpn_enabled and self._is_rpn_safe(expr):
                 rpn_sequence = self.ast_to_rpn(expr)
                 self.rpn_eval_to_code(rpn_sequence, target_16bit=self.force_word_result)
@@ -16519,74 +16555,8 @@ class CodeGen:
             lbl_end: str  = self.new_label("endif")
             lbl_then: str = self.new_label("then")
 
-            # Fast-path for relational comparisons: generate direct compare/branches
-            if isinstance(cond, BinaryExpr) and cond.op in {BinOp.EQ, BinOp.NE, BinOp.LT, BinOp.LE, BinOp.GT, BinOp.GE}:
-                self._emit_relational_branch(cond, lbl_true=lbl_then, lbl_false=lbl_else)
-
-                # THEN block label
-                self.emit(f"{lbl_then}:")
-                for s in stmt.then_body:
-                    self.gen_stmt(s)
-
-                self.emit(f"\tJMP {lbl_end}")
-                self.emit(f"{lbl_else}:")
-
-                if stmt.else_body:
-                    for s in stmt.else_body:
-                        self.gen_stmt(s)
-
-                self.emit(f"{lbl_end}:")
-                return
-
-            # Default path: evaluate condition to boolean and branch on zero
-            cond_t: ExprType = self.tc_check(cond)
-            is_word_cond: bool = cond_t.sem_type.base == "WORD" or cond_t.sem_type.is_pointer
-            is_long_cond: bool = cond_t.sem_type.width == 4
-            
-            # Optimization: if condition is a simple identifier, ORA directly without copying to MATH0
-            if isinstance(cond, Identifier) and is_long_cond:
-                sym = self.current_symtab.lookup(cond.name)
-                asm = sym.asm_name()
-                self.emit(f"\tLDA {asm}")
-                self.emit(f"\tORA {asm}+1")
-                self.emit(f"\tORA {asm}+2")
-                self.emit(f"\tORA {asm}+3")
-                self.emit(f"\tBNE {lbl_then}")
-                self.emit(f"\tJMP {lbl_else}")
-            elif isinstance(cond, Identifier) and is_word_cond:
-                sym = self.current_symtab.lookup(cond.name)
-                asm = sym.asm_name()
-                self.emit(f"\tLDA {asm}")
-                self.emit(f"\tORA {asm}+1")
-                self.emit(f"\tBNE {lbl_then}")
-                self.emit(f"\tJMP {lbl_else}")
-            else:
-                # General case: evaluate condition expression
-                prev_suppress: bool = self.suppress_byte_return_x
-                if not is_word_cond and not is_long_cond:
-                    self.suppress_byte_return_x = True
-                try:
-                    self.gen_expr(cond)
-                finally:
-                    self.suppress_byte_return_x = prev_suppress
-                if is_long_cond:
-                    self.emit("\tLDA MATH0")
-                    self.emit("\tORA MATH0+1")
-                    self.emit("\tORA MATH0+2")
-                    self.emit("\tORA MATH0+3")
-                    self.emit(f"\tBNE {lbl_then}")
-                    self.emit(f"\tJMP {lbl_else}")
-                elif is_word_cond:
-                    self.used_temps.add("TMP4")
-                    # Merge A/X to test non-zero (WORD-safe)
-                    self.emit("\tSTA TMP4")
-                    self.emit("\tTXA")
-                    self.emit("\tORA TMP4")
-                    self.emit(f"\tBNE {lbl_then}")
-                    self.emit(f"\tJMP {lbl_else}")
-                else:
-                    self.emit(f"\tBNE {lbl_then}")
-                    self.emit(f"\tJMP {lbl_else}")
+            # Jump code: relations, &&, || and ! branch directly (no 0/1 value)
+            self._emit_cond_branch(cond, lbl_true=lbl_then, lbl_false=lbl_else)
 
             self.emit(f"{lbl_then}:")
 
@@ -16632,56 +16602,8 @@ class CodeGen:
                 self.break_stack.pop()
                 return
 
-            if isinstance(cond, BinaryExpr) and cond.op in {BinOp.EQ, BinOp.NE, BinOp.LT, BinOp.LE, BinOp.GT, BinOp.GE}:
-                self._emit_relational_branch(cond, lbl_true=lbl_body, lbl_false=lbl_end)
-            else:
-                cond_t: ExprType = self.tc_check(cond)
-                is_word_cond: bool = cond_t.sem_type.base == "WORD" or cond_t.sem_type.is_pointer
-                is_long_cond: bool = cond_t.sem_type.width == 4
-                
-                # Optimization: if condition is a simple identifier, ORA directly without copying to MATH0
-                if isinstance(cond, Identifier) and is_long_cond:
-                    sym = self.current_symtab.lookup(cond.name)
-                    asm = sym.asm_name()
-                    self.emit(f"\tLDA {asm}")
-                    self.emit(f"\tORA {asm}+1")
-                    self.emit(f"\tORA {asm}+2")
-                    self.emit(f"\tORA {asm}+3")
-                    self.emit(f"\tBNE {lbl_body}")
-                    self.emit(f"\tJMP {lbl_end}")
-                elif isinstance(cond, Identifier) and is_word_cond:
-                    sym = self.current_symtab.lookup(cond.name)
-                    asm = sym.asm_name()
-                    self.emit(f"\tLDA {asm}")
-                    self.emit(f"\tORA {asm}+1")
-                    self.emit(f"\tBNE {lbl_body}")
-                    self.emit(f"\tJMP {lbl_end}")
-                else:
-                    # General case: evaluate condition expression
-                    prev_suppress: bool = self.suppress_byte_return_x
-                    if not is_word_cond and not is_long_cond:
-                        self.suppress_byte_return_x = True
-                    try:
-                        self.gen_expr(cond)
-                    finally:
-                        self.suppress_byte_return_x = prev_suppress
-                    if is_long_cond:
-                        self.emit("\tLDA MATH0")
-                        self.emit("\tORA MATH0+1")
-                        self.emit("\tORA MATH0+2")
-                        self.emit("\tORA MATH0+3")
-                        self.emit(f"\tBNE {lbl_body}")
-                        self.emit(f"\tJMP {lbl_end}")
-                    elif is_word_cond:
-                        self.used_temps.add("TMP4")
-                        self.emit("\tSTA TMP4")
-                        self.emit("\tTXA")
-                        self.emit("\tORA TMP4")
-                        self.emit(f"\tBNE {lbl_body}")
-                        self.emit(f"\tJMP {lbl_end}")
-                    else:
-                        self.emit(f"\tBNE {lbl_body}")
-                        self.emit(f"\tJMP {lbl_end}")
+            # Jump code: relations, &&, || and ! branch directly (no 0/1 value)
+            self._emit_cond_branch(cond, lbl_true=lbl_body, lbl_false=lbl_end)
 
             self.emit(f"{lbl_body}:")
 
@@ -16725,56 +16647,8 @@ class CodeGen:
                 self.break_stack.pop()
                 return
 
-            if isinstance(cond, BinaryExpr) and cond.op in {BinOp.EQ, BinOp.NE, BinOp.LT, BinOp.LE, BinOp.GT, BinOp.GE}:
-                self._emit_relational_branch(cond, lbl_true=lbl_end, lbl_false=lbl_start)
-            else:
-                cond_t: ExprType = self.tc_check(cond)
-                is_word_cond: bool = cond_t.sem_type.base == "WORD" or cond_t.sem_type.is_pointer
-                is_long_cond: bool = cond_t.sem_type.width == 4
-                
-                # Optimization: if condition is a simple identifier, ORA directly without copying to MATH0
-                if isinstance(cond, Identifier) and is_long_cond:
-                    sym = self.current_symtab.lookup(cond.name)
-                    asm = sym.asm_name()
-                    self.emit(f"\tLDA {asm}")
-                    self.emit(f"\tORA {asm}+1")
-                    self.emit(f"\tORA {asm}+2")
-                    self.emit(f"\tORA {asm}+3")
-                    self.emit(f"\tBNE {lbl_end}")
-                    self.emit(f"\tJMP {lbl_start}")
-                elif isinstance(cond, Identifier) and is_word_cond:
-                    sym = self.current_symtab.lookup(cond.name)
-                    asm = sym.asm_name()
-                    self.emit(f"\tLDA {asm}")
-                    self.emit(f"\tORA {asm}+1")
-                    self.emit(f"\tBNE {lbl_end}")
-                    self.emit(f"\tJMP {lbl_start}")
-                else:
-                    # General case: evaluate condition expression
-                    prev_suppress: bool = self.suppress_byte_return_x
-                    if not is_word_cond and not is_long_cond:
-                        self.suppress_byte_return_x = True
-                    try:
-                        self.gen_expr(cond)
-                    finally:
-                        self.suppress_byte_return_x = prev_suppress
-                    if is_long_cond:
-                        self.emit("\tLDA MATH0")
-                        self.emit("\tORA MATH0+1")
-                        self.emit("\tORA MATH0+2")
-                        self.emit("\tORA MATH0+3")
-                        self.emit(f"\tBNE {lbl_end}")
-                        self.emit(f"\tJMP {lbl_start}")
-                    elif is_word_cond:
-                        self.used_temps.add("TMP4")
-                        self.emit("\tSTA TMP4")
-                        self.emit("\tTXA")
-                        self.emit("\tORA TMP4")
-                        self.emit(f"\tBNE {lbl_end}")
-                        self.emit(f"\tJMP {lbl_start}")
-                    else:
-                        self.emit(f"\tBNE {lbl_end}")
-                        self.emit(f"\tJMP {lbl_start}")
+            # Jump code: exit when the condition holds, otherwise loop again
+            self._emit_cond_branch(cond, lbl_true=lbl_end, lbl_false=lbl_start)
 
             self.emit(f"{lbl_end}:")
 
@@ -17081,6 +16955,134 @@ class CodeGen:
         self.emit(f"{lbl_end}:")
         if self.force_word_result:
             self.emit("\tLDX #$00")
+
+    _REL_OPS: frozenset = frozenset({BinOp.EQ, BinOp.NE, BinOp.LT, BinOp.LE, BinOp.GT, BinOp.GE})
+    _REL_NEGATED: dict = {BinOp.EQ: BinOp.NE, BinOp.NE: BinOp.EQ, BinOp.LT: BinOp.GE,
+                          BinOp.GE: BinOp.LT, BinOp.GT: BinOp.LE, BinOp.LE: BinOp.GT}
+
+    # Branch on a condition as jump code (no 0/1 value for &&, ||, ! and relations).
+    def _emit_cond_branch(self, cond: Expr, *, lbl_true: str, lbl_false: str) -> None:
+        """Emit code that continues at lbl_true or lbl_false.
+
+        Contract (same as _emit_relational_branch): the caller places lbl_true directly
+        after the emitted code — it is reached by fall-through or short branches;
+        lbl_false is reached by JMP.  && and || always short-circuit:
+            a && b  →  cond(a, M, F)  M: cond(b, T, F)
+            a || b  →  cond(a, T1, N) T1: JMP T  N: cond(b, T, F)
+        """
+        if isinstance(cond, IntLiteral):
+            if cond.value == 0:
+                self.emit(f"\tJMP {lbl_false}")
+            return  # non-zero: fall through to lbl_true
+        if isinstance(cond, BinaryExpr) and cond.op == BinOp.LAND:
+            lbl_mid: str = self.new_label("cond_next")
+            self._emit_cond_branch(cond.left, lbl_true=lbl_mid, lbl_false=lbl_false)
+            self.emit(f"{lbl_mid}:")
+            self._emit_cond_branch(cond.right, lbl_true=lbl_true, lbl_false=lbl_false)
+            return
+        if isinstance(cond, BinaryExpr) and cond.op == BinOp.LOR:
+            lbl_left_true: str = self.new_label("cond_true")
+            lbl_next: str = self.new_label("cond_next")
+            self._emit_cond_branch(cond.left, lbl_true=lbl_left_true, lbl_false=lbl_next)
+            self.emit(f"{lbl_left_true}:")
+            self.emit(f"\tJMP {lbl_true}")
+            self.emit(f"{lbl_next}:")
+            self._emit_cond_branch(cond.right, lbl_true=lbl_true, lbl_false=lbl_false)
+            return
+        if isinstance(cond, UnaryExpr) and cond.op == UnOp.NOT:
+            negated: Expr | None = self._negate_condition(cond.expr)
+            if negated is not None:
+                self._emit_cond_branch(negated, lbl_true=lbl_true, lbl_false=lbl_false)
+            else:
+                self._emit_truth_branch(cond.expr, lbl_true=lbl_true, lbl_false=lbl_false, when_zero=True)
+            return
+        if isinstance(cond, BinaryExpr) and cond.op in self._REL_OPS:
+            self._emit_relational_branch(cond, lbl_true=lbl_true, lbl_false=lbl_false)
+            return
+        self._emit_truth_branch(cond, lbl_true=lbl_true, lbl_false=lbl_false)
+
+    # True when the expression being generated must leave its result in MATH0 (LONG target).
+    def _long_target_ctx(self) -> bool:
+        """LONG assignment / argument context (see _gen_store_value)."""
+        att = self.assign_target_type
+        return att is not None and not att.is_pointer and att.base == "LONG"
+
+    # Boolean value (0/1 in A; X cleared for 16-bit consumers) of a condition via jump code.
+    def _gen_bool_value(self, cond: Expr) -> None:
+        """cond(T, F)  T: LDA #1 / JMP E  F: LDA #0  E:  — Z reflects the result unless
+        X must be cleared for a 16-bit consumer."""
+        lbl_t: str = self.new_label("bool_true")
+        lbl_f: str = self.new_label("bool_false")
+        lbl_e: str = self.new_label("bool_end")
+        need_x: bool = self._byte_load_needs_x() or self.force_word_result
+        saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
+        self.assign_target_type = None
+        self.suppress_byte_return_x = False
+        self.force_word_result = False
+        try:
+            self._emit_cond_branch(cond, lbl_true=lbl_t, lbl_false=lbl_f)
+        finally:
+            self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
+        self.emit(f"{lbl_t}:")
+        self.emit("\tLDA #$01")
+        self.emit(f"\tJMP {lbl_e}")
+        self.emit(f"{lbl_f}:")
+        self.emit("\tLDA #$00")
+        self.emit(f"{lbl_e}:")
+        if need_x:
+            self.emit("\tLDX #$00")
+
+    # Logical negation of a condition without materialising a value, or None (→ test for zero).
+    def _negate_condition(self, cond: Expr) -> Expr | None:
+        """!(a<b) → a>=b, !!x → x, De Morgan for && / ||, !K → literal."""
+        if isinstance(cond, IntLiteral):
+            return IntLiteral(0 if cond.value else 1)
+        if isinstance(cond, UnaryExpr) and cond.op == UnOp.NOT:
+            return cond.expr
+        if isinstance(cond, BinaryExpr):
+            if cond.op in self._REL_NEGATED:
+                return BinaryExpr(cond.left, self._REL_NEGATED[cond.op], cond.right,
+                                  line=cond.line, col=cond.col, filename=cond.filename)
+            if cond.op in (BinOp.LAND, BinOp.LOR):
+                new_op: BinOp = BinOp.LOR if cond.op == BinOp.LAND else BinOp.LAND
+                return BinaryExpr(UnaryExpr(UnOp.NOT, cond.left), new_op, UnaryExpr(UnOp.NOT, cond.right),
+                                  line=cond.line, col=cond.col, filename=cond.filename)
+        return None
+
+    # Branch on the truth value (non-zero) of an expression of any width.
+    def _emit_truth_branch(self, cond: Expr, *, lbl_true: str, lbl_false: str, when_zero: bool = False) -> None:
+        """Value test: BYTE → Z of A, WORD → lo|hi, LONG → OR of 4 bytes.  With
+        when_zero the condition is true when the value is zero (logical NOT)."""
+        cond_t: ExprType = self.tc_check(cond)
+        is_word_cond: bool = cond_t.sem_type.base == "WORD" or cond_t.sem_type.is_pointer
+        is_long_cond: bool = cond_t.sem_type.width == 4 and not cond_t.sem_type.is_pointer
+        if isinstance(cond, Identifier) and (is_long_cond or is_word_cond):
+            # Simple variable: OR its bytes directly
+            asm: str = self.current_symtab.lookup(cond.name).asm_name()
+            self.emit(f"\tLDA {asm}")
+            for k in range(1, 4 if is_long_cond else 2):
+                self.emit(f"\tORA {asm}+{k}")
+        else:
+            prev_suppress: bool = self.suppress_byte_return_x
+            if not is_word_cond and not is_long_cond:
+                self.suppress_byte_return_x = True
+            try:
+                self.gen_expr(cond)
+            finally:
+                self.suppress_byte_return_x = prev_suppress
+            if is_long_cond:
+                self.emit("\tLDA MATH0")
+                self.emit("\tORA MATH0+1")
+                self.emit("\tORA MATH0+2")
+                self.emit("\tORA MATH0+3")
+            elif is_word_cond:
+                # Merge A/X to test non-zero (WORD-safe)
+                self.used_temps.add("TMP4")
+                self.emit("\tSTA TMP4")
+                self.emit("\tTXA")
+                self.emit("\tORA TMP4")
+        self.emit(f"\t{'BEQ' if when_zero else 'BNE'} {lbl_true}")
+        self.emit(f"\tJMP {lbl_false}")
 
     def _emit_relational_branch(self, cond: BinaryExpr, *, lbl_true: str, lbl_false: str) -> None:
         """Emit relational test that jumps to lbl_true or lbl_false.

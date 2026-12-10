@@ -74,79 +74,58 @@ _MAIN:
 	STA _R
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 20:     if arr[0] || arr[1]
 	LDA _ARR
-	BNE __ZAP_LOR_TRUE_5
+	BNE __ZAP_then_4
 	LDA _ARR+1
-	BNE __ZAP_LOR_TRUE_5
-	LDA #$00
-	JMP __ZAP_LOR_END_6
-__ZAP_LOR_TRUE_5:
-	LDA #1
-__ZAP_LOR_END_6:
 	BEQ __ZAP_else_2
+__ZAP_then_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 21:         r1 = 1
 	LDA #$01
 	STA _R1
 __ZAP_else_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 24:     if arr[0] || arr[2]
 	LDA _ARR
-	BNE __ZAP_LOR_TRUE_10
+	BNE __ZAP_then_9
 	LDA _ARR+2
-	BNE __ZAP_LOR_TRUE_10
-	LDA #$00
-	JMP __ZAP_LOR_END_11
-__ZAP_LOR_TRUE_10:
-	LDA #1
-__ZAP_LOR_END_11:
 	BNE __ZAP_endif_8
+	JMP __ZAP_else_7
+__ZAP_then_9:
+	JMP __ZAP_endif_8
+__ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 26:         r2 = 1
 	LDA #$01
 	STA _R2
 __ZAP_endif_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 29:     if warr[0] || warr[1]
 	LDA _WARR
+	LDX _WARR+1
 	STA __TMP4
-	LDA _WARR+1
+	TXA
 	ORA __TMP4
-	BNE __ZAP_LOR_TRUE_15
+	BNE __ZAP_then_14
 	LDA _WARR+2
 	LDX _WARR+3
 	STA __TMP4
 	TXA
 	ORA __TMP4
-	BNE __ZAP_LOR_TRUE_15
-	LDA #$00
-	JMP __ZAP_LOR_END_16
-__ZAP_LOR_TRUE_15:
-	LDA #1
-__ZAP_LOR_END_16:
 	BEQ __ZAP_else_12
+__ZAP_then_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 30:         r3 = 1
 	LDA #$01
 	STA _R3
 __ZAP_else_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 33:     if r.flag || 0
 	LDA _R
-	BNE __ZAP_LOR_TRUE_20
-	LDA #$00
-	BEQ __ZAP_LOR_END_21
-__ZAP_LOR_TRUE_20:
-	LDA #1
-__ZAP_LOR_END_21:
-	BEQ __ZAP_else_17
+	BNE __ZAP_then_19
+	JMP __ZAP_else_17
+__ZAP_then_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 34:         r4 = 1
 	LDA #$01
 	STA _R4
 __ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 37:     if arr[1] && arr[1]
 	LDA _ARR+1
-	BEQ __ZAP_LAND_FALSE_25
+	BEQ __ZAP_else_22
 	LDA _ARR+1
-	BEQ __ZAP_LAND_FALSE_25
-	LDA #1
-	JMP __ZAP_LAND_END_26
-__ZAP_LAND_FALSE_25:
-	LDA #$00
-__ZAP_LAND_END_26:
 	BEQ __ZAP_else_22
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 38:         r5 = 1
 	LDA #$01

@@ -10,7 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP0                  = __LVSLOT_9
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
@@ -19,7 +18,6 @@ __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 2
 __LVSLOT_4:	.res 2
 __LVSLOT_5:	.res 2
-__LVSLOT_9:	.res 2
 ; Pointer variables
 ; Byte variables
 _BVAL1:	.res 1
@@ -27,7 +25,7 @@ _BVAL2:	.res 1
 ; Word variables
 _WVAL1:	.res 2
 _WVAL2:	.res 2
-; ZP usage: 16 of 256 bytes ($00-$0F), 240 free
+; ZP usage: 14 of 256 bytes ($00-$0D), 242 free
 
 
 .segment "CODE"
@@ -98,23 +96,23 @@ _MAIN$LEGACY            = __LVSLOT_3
 	STX _MAIN$PTR2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 30:     check(ptr1^ == 11)    ; 1
 	LDA (_MAIN$PTR1)
-	CMP #11
-	BEQ __ZAP_REL_TRUE_5
+	CMP #$0B
+	BNE __ZAP_bool_false_6
+	LDA #$01
+	JMP __ZAP_bool_end_7
+__ZAP_bool_false_6:
 	LDA #$00
-	JMP __ZAP_REL_END_6
-__ZAP_REL_TRUE_5:
-	LDA #1
-__ZAP_REL_END_6:
+__ZAP_bool_end_7:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 31:     check(ptr2^ == 22)    ; 2
 	LDA (_MAIN$PTR2)
-	CMP #22
-	BEQ __ZAP_REL_TRUE_7
+	CMP #$16
+	BNE __ZAP_bool_false_9
+	LDA #$01
+	JMP __ZAP_bool_end_10
+__ZAP_bool_false_9:
 	LDA #$00
-	JMP __ZAP_REL_END_8
-__ZAP_REL_TRUE_7:
-	LDA #1
-__ZAP_REL_END_8:
+__ZAP_bool_end_10:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 34:     wp1 = @wval1
 	LDA #<_WVAL1
@@ -127,42 +125,34 @@ __ZAP_REL_END_8:
 	STA _MAIN$WP2
 	STX _MAIN$WP2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 36:     check(wp1^ == $1234)  ; 3
-	LDA #$34
-	LDX #$12
-	STA __TMP0
-	STX __TMP0+1
 	LDY #1
 	LDA (_MAIN$WP1),Y
 	TAX
 	LDA (_MAIN$WP1)
-	CPX __TMP0+1
-	BNE __ZAP_REL_END_10
-	CMP __TMP0
-	BEQ __ZAP_REL_TRUE_9
+	CMP #$34
+	BNE __ZAP_bool_false_12
+	CPX #$12
+	BNE __ZAP_bool_false_12
+	LDA #$01
+	JMP __ZAP_bool_end_13
+__ZAP_bool_false_12:
 	LDA #$00
-	JMP __ZAP_REL_END_10
-__ZAP_REL_TRUE_9:
-	LDA #1
-__ZAP_REL_END_10:
+__ZAP_bool_end_13:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 37:     check(wp2^ == $5678)  ; 4
-	LDA #$78
-	LDX #$56
-	STA __TMP0
-	STX __TMP0+1
 	LDY #1
 	LDA (_MAIN$WP2),Y
 	TAX
 	LDA (_MAIN$WP2)
-	CPX __TMP0+1
-	BNE __ZAP_REL_END_12
-	CMP __TMP0
-	BEQ __ZAP_REL_TRUE_11
+	CMP #$78
+	BNE __ZAP_bool_false_16
+	CPX #$56
+	BNE __ZAP_bool_false_16
+	LDA #$01
+	JMP __ZAP_bool_end_17
+__ZAP_bool_false_16:
 	LDA #$00
-	JMP __ZAP_REL_END_12
-__ZAP_REL_TRUE_11:
-	LDA #1
-__ZAP_REL_END_12:
+__ZAP_bool_end_17:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 40:     ptr3 = @bval1
 	LDA #<_BVAL1
@@ -174,23 +164,23 @@ __ZAP_REL_END_12:
 	STA _MAIN$PLAIN
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 42:     check(ptr3^ == 11)    ; 5
 	LDA (_MAIN$PTR3)
-	CMP #11
-	BEQ __ZAP_REL_TRUE_13
+	CMP #$0B
+	BNE __ZAP_bool_false_20
+	LDA #$01
+	JMP __ZAP_bool_end_21
+__ZAP_bool_false_20:
 	LDA #$00
-	JMP __ZAP_REL_END_14
-__ZAP_REL_TRUE_13:
-	LDA #1
-__ZAP_REL_END_14:
+__ZAP_bool_end_21:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 43:     check(plain == 99)    ; 6
 	LDA _MAIN$PLAIN
 	CMP #$63
-	BEQ __ZAP_CMP_TRUE_15
-	LDA #$00
-	JMP __ZAP_CMP_END_16
-__ZAP_CMP_TRUE_15:
+	BNE __ZAP_bool_false_23
 	LDA #$01
-__ZAP_CMP_END_16:
+	JMP __ZAP_bool_end_24
+__ZAP_bool_false_23:
+	LDA #$00
+__ZAP_bool_end_24:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 46:     pa = @bval1
 	LDA #<_BVAL1
@@ -209,33 +199,33 @@ __ZAP_CMP_END_16:
 	STX _MAIN$PC+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 49:     check(pa^ == 11)      ; 7
 	LDA (_MAIN$PA)
-	CMP #11
-	BEQ __ZAP_REL_TRUE_17
+	CMP #$0B
+	BNE __ZAP_bool_false_26
+	LDA #$01
+	JMP __ZAP_bool_end_27
+__ZAP_bool_false_26:
 	LDA #$00
-	JMP __ZAP_REL_END_18
-__ZAP_REL_TRUE_17:
-	LDA #1
-__ZAP_REL_END_18:
+__ZAP_bool_end_27:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 50:     check(pb^ == 22)      ; 8
 	LDA (_MAIN$PB)
-	CMP #22
-	BEQ __ZAP_REL_TRUE_19
+	CMP #$16
+	BNE __ZAP_bool_false_29
+	LDA #$01
+	JMP __ZAP_bool_end_30
+__ZAP_bool_false_29:
 	LDA #$00
-	JMP __ZAP_REL_END_20
-__ZAP_REL_TRUE_19:
-	LDA #1
-__ZAP_REL_END_20:
+__ZAP_bool_end_30:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 51:     check(pc^ == 11)      ; 9
 	LDA (_MAIN$PC)
-	CMP #11
-	BEQ __ZAP_REL_TRUE_21
+	CMP #$0B
+	BNE __ZAP_bool_false_32
+	LDA #$01
+	JMP __ZAP_bool_end_33
+__ZAP_bool_false_32:
 	LDA #$00
-	JMP __ZAP_REL_END_22
-__ZAP_REL_TRUE_21:
-	LDA #1
-__ZAP_REL_END_22:
+__ZAP_bool_end_33:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 54:     legacy = @bval2
 	LDA #<_BVAL2
@@ -244,12 +234,12 @@ __ZAP_REL_END_22:
 	STX _MAIN$LEGACY+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 55:     check(legacy^ == 22)  ; 10
 	LDA (_MAIN$LEGACY)
-	CMP #22
-	BEQ __ZAP_REL_TRUE_23
-	LDA #$00
+	CMP #$16
+	BNE __ZAP_bool_false_35
+	LDA #$01
 	JMP _CHECK
-__ZAP_REL_TRUE_23:
-	LDA #1
+__ZAP_bool_false_35:
+	LDA #$00
 	JMP _CHECK
 
 
