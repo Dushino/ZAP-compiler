@@ -10,7 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP1:	.res 2
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
@@ -20,7 +19,7 @@ __LVSLOT_4:	.res 1
 __LVSLOT_5:	.res 2
 ; Byte variables
 ; Word variables
-; ZP usage: 7 of 256 bytes ($00-$06), 249 free
+; ZP usage: 5 of 256 bytes ($00-$04), 251 free
 ; ---------------------------------------------------------------------------
 
 
@@ -125,14 +124,11 @@ __ZAP_while_19:
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endwhile_20
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 66:         sum = sum + items[j].val
-	LDA _MAIN$SUM
-	STA __TMP1
-	LDA _MAIN$J
 	ASL A
 	TAY
 	LDA _MAIN$ITEMS,Y
 	CLC
-	ADC __TMP1
+	ADC _MAIN$SUM
 	STA _MAIN$SUM
 	INC _MAIN$J
 	JMP __ZAP_while_19

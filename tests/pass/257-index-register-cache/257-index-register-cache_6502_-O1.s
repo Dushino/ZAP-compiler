@@ -112,11 +112,9 @@ __ZAP_endwhile_2:
 	STA _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 34:     r[3] = a[i] + b[j]      ; 05+49 = 4E  (other index in between)
 	LDA _A,Y
-	STA __TMP1
 	LDY _MAIN$J
-	LDA _B,Y
 	CLC
-	ADC __TMP1
+	ADC _B,Y
 	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 35:     r[4] = a[i]             ; 05  (Y reloaded after b[j])
 	LDY _MAIN$I
@@ -158,11 +156,9 @@ __ZAP_while_7:
 	BCS __ZAP_endwhile_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 46:         k = k + a[i]        ; i constant inside loop, Y re-used? must still be right
 	LDA _MAIN$K
-	STA __TMP1
 	LDY _MAIN$I
-	LDA _A,Y
 	CLC
-	ADC __TMP1
+	ADC _A,Y
 	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 47:         i = i + 1
 	INC _MAIN$I
@@ -202,10 +198,8 @@ __ZAP_case_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 57:             r[10] = a[i] + 1    ; 02
 	LDY _MAIN$I
 	LDA _A,Y
-	STA __TMP1
-	LDA #$01
 	CLC
-	ADC __TMP1
+	ADC #$01
 	STA _R+10
 __ZAP_case_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 59:             r[11] = 9           ; fall-through: 09
@@ -261,10 +255,8 @@ __ZAP_endswitch_10:
 	STA _R+14
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 69:     a[i] = b[idx2() + 1]        ; a[2] = b[3] = 43
 	JSR _IDX2
-	STA __TMP1
-	LDA #$01
 	CLC
-	ADC __TMP1
+	ADC #$01
 	TAY
 	LDA _B,Y
 	LDY _MAIN$I
@@ -282,10 +274,8 @@ __ZAP_while_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 73:         a[i] = a[i] + $10
 	TAY
 	LDA _A,Y
-	STA __TMP1
-	LDA #$10
 	CLC
-	ADC __TMP1
+	ADC #$10
 	STA _A,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 74:         i += 1
 	INC _MAIN$I

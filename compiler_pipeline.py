@@ -546,10 +546,11 @@ def _liveness_block(
             uses: set[str] = set()
             for a in st.args:
                 uses |= _expr_used_locals(a, name_to_id)
-            for callee in [st.name]:
+            # The statement's own callee and every call nested in its arguments
+            # (e.g. f(a, g(b))): locals live after the statement and the argument
+            # variables must not share slots with any of their locals.
+            for callee in _stmt_call_names(st):
                 if callee in valid_callees:
-                    # Include argument variables: they are live AT the call, so they
-                    # must not share slots with callee locals.
                     call_live_across.setdefault((caller_name, callee), set()).update(live | uses)
             live = live | uses
             _add_interference(live, graph, class_key)

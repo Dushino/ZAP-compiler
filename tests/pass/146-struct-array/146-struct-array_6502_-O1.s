@@ -11,7 +11,6 @@
 .segment "ZEROPAGE"
 ; System variables
 __TMP0                  = __LVSLOT_11
-__TMP1:	.res 2
 __TMP3                  = __LVSLOT_13
 __TMP4                  = __LVSLOT_14
 ; Fixed-address variables
@@ -26,7 +25,7 @@ __LVSLOT_6:	.res 1
 __LVSLOT_7:	.res 2
 ; Byte variables
 ; Word variables
-; ZP usage: 13 of 256 bytes ($00-$0C), 243 free
+; ZP usage: 11 of 256 bytes ($00-$0A), 245 free
 ; ---------------------------------------------------------------------------
 
 
@@ -172,14 +171,11 @@ __ZAP_while_28:
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endwhile_29
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 89:         sum = sum + src[j].x
-	LDA _MAIN$SUM
-	STA __TMP1
-	LDA _MAIN$J
 	ASL A
 	TAY
 	LDA _MAIN$SRC,Y
 	CLC
-	ADC __TMP1
+	ADC _MAIN$SUM
 	STA _MAIN$SUM
 	INC _MAIN$J
 	JMP __ZAP_while_28

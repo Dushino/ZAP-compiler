@@ -84,9 +84,7 @@ _MAIN$FOR_END_5         = __LVSLOT_9
 __ZAP_while_1:
 	LDA _MAIN$I
 	CMP #$03
-	BCC __ZAP_while_body_3
-	JMP __ZAP_endwhile_2
-__ZAP_while_body_3:
+	BCS __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 23:         for j = 0 to COLS
 	STZ _MAIN$J
 __ZAP_while_4:
@@ -121,19 +119,14 @@ __ZAP_while_4:
 	STA __TMP4+1
 	LDA __TMP4
 	LDX __TMP4+1
-	STA __MATH0
-	LDA _MAIN$J
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
+	ADC _MAIN$J
 	PHA
 	LDA _MAIN$I
 	ASL
 	ASL
 	CLC
 	ADC _MAIN$J
-	STA __MATH0
 	TAY
 	PLA
 	STA _M,Y
@@ -309,12 +302,8 @@ __ZAP_while_body_21:
 	LDA _MAIN$I
 	CLC
 	ADC _MAIN$J
-	STA __MATH0
-	LDA _MAIN$K
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
+	ADC _MAIN$K
 	PHA
 	LDA _MAIN$I
 	STA __TMP3
@@ -353,11 +342,10 @@ __ZAP_while_body_21:
 	LDA __MATH_STACK+0
 	LDX __MATH_STACK+0+1
 	JSR __ADD16_AX
-	LDA _MAIN$K
-	LDX #$00
-	JSR __ADD16_AX
 	LDA __MATH0
 	LDX __MATH0+1
+	CLC
+	ADC _MAIN$K
 	TAY
 	PLA
 	STA _CUBE,Y
@@ -483,11 +471,8 @@ __ZAP_endwhile_14:
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
-	LDX #$00
-	STA __TMP1
-	LDA #$01
 	CLC
-	ADC __TMP1
+	ADC #$01
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 49:     r[0] = m[0][0]          ; 00
 	LDA _M
@@ -512,7 +497,6 @@ __ZAP_endwhile_14:
 	ASL
 	ASL
 	ADC _MAIN$J
-	STA __MATH0
 	TAY
 	LDA _M,Y
 	STA _R+4
@@ -612,10 +596,9 @@ __ZAP_endwhile_14:
 	LDA __MATH_STACK+0
 	LDX __MATH_STACK+0+1
 	JSR __ADD16_AX
-	LDA _MAIN$K
-	LDX #$00
-	JSR __ADD16_AX
 	LDA __MATH0
+	CLC
+	ADC _MAIN$K
 	TAY
 	LDA _CUBE,Y
 	STA _R+11
@@ -644,13 +627,8 @@ __ZAP_endwhile_14:
 	ADC __TMP4+1
 	STA __TMP4+1
 	LDA __TMP4
-	STA __MATH0
-	LDA __TMP4+1
-	STA __MATH0+1
-	LDA _MAIN$J
-	LDX #$00
-	JSR __ADD16_AX
-	LDA __MATH0
+	CLC
+	ADC _MAIN$J
 	TAY
 	LDA __ARRAY_DATA_1,Y
 	STA _R+13
@@ -678,18 +656,15 @@ __ZAP_while_25:
 	CMP #$04
 	BCS __ZAP_endwhile_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 72:             s = s + m[i][j]
-	LDA _MAIN$S
-	STA __TMP1
 	LDA _MAIN$I
 	ASL
 	ASL
 	CLC
 	ADC _MAIN$J
-	STA __MATH0
 	TAY
 	LDA _M,Y
 	CLC
-	ADC __TMP1
+	ADC _MAIN$S
 	STA _MAIN$S
 	INC _MAIN$J
 	JMP __ZAP_while_25

@@ -11,16 +11,12 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_3
-__MATH1                 = __LVSLOT_4
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_3:	.res 4
-__LVSLOT_4:	.res 4
 ; Byte variables
-; ZP usage: 9 of 256 bytes ($00-$08), 247 free
+; ZP usage: 1 of 256 bytes ($00-$00), 255 free
 
 
 .segment "CODE"
@@ -47,15 +43,8 @@ _MAIN$Y                 = __LVSLOT_1
 	LDA _MAIN$X
 	CLC
 	ADC _MAIN$X
-	STA __MATH0
-	LDA _MAIN$X
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0
-	LDX #$00
+	ADC _MAIN$X
 	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/026-operator-precedence/026-operator-precedence.zap 6:     result = y
 	LDA _MAIN$Y

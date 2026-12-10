@@ -52,7 +52,7 @@ _MAIN$SUM               = __LVSLOT_2
 	LDA #$1E
 	STA _MAIN$ARR+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/005-simple-array/005-simple-array.zap 9:     sum = arr[0] + arr[1] + arr[2] + arr[1] - arr[0] - arr[0]  ; 60
-	LDA _MAIN$ARR+0
+	LDA _MAIN$ARR
 	CLC
 	ADC _MAIN$ARR+1
 	CLC
@@ -60,9 +60,9 @@ _MAIN$SUM               = __LVSLOT_2
 	CLC
 	ADC _MAIN$ARR+1
 	SEC
-	SBC _MAIN$ARR+0
+	SBC _MAIN$ARR
 	SEC
-	SBC _MAIN$ARR+0
+	SBC _MAIN$ARR
 	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/005-simple-array/005-simple-array.zap 10:     result = sum
 	LDA _MAIN$SUM

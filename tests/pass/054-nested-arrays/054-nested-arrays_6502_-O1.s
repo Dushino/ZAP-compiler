@@ -52,7 +52,7 @@ _MAIN$SUM               = __LVSLOT_2
 	LDA #$3C
 	STA _MAIN$ARR+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/054-nested-arrays/054-nested-arrays.zap 12:     sum = arr[0] + arr[5]
-	LDA _MAIN$ARR+0
+	LDA _MAIN$ARR
 	CLC
 	ADC _MAIN$ARR+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/054-nested-arrays/054-nested-arrays.zap 13:     result = sum

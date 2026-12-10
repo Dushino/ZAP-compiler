@@ -55,6 +55,7 @@ _MAIN$B                 = __LVSLOT_2
 	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/088-default-param-usage/088-default-param-usage.zap 9:     byte b = add(4)     ; uses 4+3=7
 	LDA #$04
+	LDX #$03
 	JSR _ADD
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/088-default-param-usage/088-default-param-usage.zap 10:     result = a + b      ; expect 12

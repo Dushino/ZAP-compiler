@@ -143,14 +143,8 @@ __ZAP_while_1:
 	BNE __ZAP_else_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 41:             touch(1, 2, 3)
 	LDA #$01
-	PHA
-	LDA #$02
-	PHA
-	LDA #$03
-	TAY
-	PLA
-	TAX
-	PLA
+	LDX #$02
+	LDY #$03
 	JSR _TOUCH
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 42:             hits = hits + 1
 	INC _HITS

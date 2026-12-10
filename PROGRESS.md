@@ -1,5 +1,49 @@
 # Progress Tracker
 
+## Optimisation C3: register arguments and 8-bit memory operands (2026-12-11)
+
+### Summary
+
+- **Register arguments**: simple argument values (constants, scalar variables,
+  `@variable`) are loaded straight into A/X/Y at the end of argument setup; computed
+  ones are evaluated in argument order, the last stays in its register, the others are
+  parked on the stack. `add3(x, y, 1)` → `LDA x / LDX y / LDY #1 / JSR` (was 9
+  instructions through PHA/PLA).
+- **8-bit + - & | ^**: when one operand is directly addressable (constant, BYTE
+  variable, `low()/high()` of a variable, small-array element) the other is evaluated
+  into A and combined with `ADC/SBC/AND/ORA/EOR m` — no `__TMP1`/`__MATH0` spills.
+  Commutative operands are swapped only when this cannot change the order of side
+  effects. `result + low(ticks) + flags + mask + low(big)`: 18 → 10 instructions.
+- Test suite (215 original tests, -O1): −0.9 % bytes, −1.1 % cycles; cumulative
+  −11.4 % bytes / −3.6 % cycles. BIOS user code 732 → 634 B (−13.4 %).
+
+### Bugs fixed
+
+- `store2(x, arr[i])` (two BYTE register arguments, the second not a plain variable)
+  passed `arr[i]` in A as well — the X argument was evaluated after A without saving it.
+- Liveness slot sharing ignored calls nested in the arguments of a call statement
+  (`pw1(@arr, id(4))`): a caller local live after the statement could share a slot with
+  the nested callee's parameter and be overwritten.
+- Peephole "repeated `LDX/LDY #imm`" looked across `JSR` (a call may change X/Y).
+- `_gen_deref` evaluates the pointer in a neutral context (a BYTE assignment target
+  must not narrow `(p + 1)^` pointer arithmetic).
+
+### Changes
+
+- **codegen_expr.py**: `_reg_arg_simple_load`, `_gen_reg_arg_value`, unified register
+  handling in `_emit_call_args` (replaces the four per-register paths and the
+  `_can_reorder_regs` special case); `_byte_expr_ctx_8bit`, `_byte_mem_operand`,
+  `_gen_byte_op_with_mem_operand` (hooked into `gen_expr` before the RPN path).
+- **compiler_pipeline.py**: `_liveness_block` records nested calls of `CallStmt`.
+- **docs/ARCHITECTURE.md**: calling convention description updated.
+
+### Tests
+
+- New: `260-register-arguments`, `261-byte-memory-operands`.
+- `make tests`: 227 pass tests (all 4 variants) + 150 fail tests, 0 errors.
+
+---
+
 ## Optimisation step 3: register value tracking pass `regopt.py` (2026-12-11)
 
 ### Summary

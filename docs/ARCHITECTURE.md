@@ -245,7 +245,9 @@ Both the `COPY_BYTES` and `COPY_BYTES16` routines are used for struct copy when 
 
 ### Parameter Passing
 
-Procedures and functions pass arguments via dedicated local variables (`_PROCNAME$PARAM`). Up to two byte-wide parameters may be passed through A and X registers when the optimizer detects no intervening usage (fast-path calling convention). Return values are passed in A (byte) or X:A (word/pointer).
+Procedures and functions pass arguments via dedicated local variables (`_PROCNAME$PARAM`). The first parameters travel in registers: up to three BYTE parameters in A, X, Y, or a WORD/pointer first parameter in A/X followed by an optional BYTE in Y (see the Language Reference, *Register Calling Convention*). Return values are passed in A (byte) or X:A (word/pointer).
+
+At the call site (`_emit_call_args`), simple register arguments (constants, scalar variables, `@variable`) are loaded straight into their registers after everything else; computed ones are evaluated in argument order — the last one stays in its register when nothing is emitted after it, the others are parked on the hardware stack. A simple argument is not deferred past a later argument that contains a call (the call could change it).
 
 For struct-returning functions, the compiler generates a global BSS buffer `__RETBUF_FUNCNAME` after dead-code pruning. The function writes its result there before `RTS`; the caller copies from the buffer to the destination variable.
 

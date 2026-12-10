@@ -679,7 +679,7 @@ __ZAP_while_body_111:
 	JMP __ZAP_while_109
 __ZAP_endwhile_110:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 150:     sum = arr[0] + arr[1] + arr[2] + arr[3]
-	LDA _MAIN$ARR+0
+	LDA _MAIN$ARR
 	CLC
 	ADC _MAIN$ARR+1
 	CLC

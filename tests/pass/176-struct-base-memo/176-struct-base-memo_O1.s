@@ -10,7 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP1:	.res 2
 ; Fixed-address variables
 _VECS                   = $9C40
 ; Shared slots (for aliased locals)
@@ -18,7 +17,7 @@ __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 2
 ; Byte variables
 ; Word variables
-; ZP usage: 5 of 256 bytes ($00-$04), 251 free
+; ZP usage: 3 of 256 bytes ($00-$02), 253 free
 
 
 .segment "CODE"
@@ -62,10 +61,8 @@ __ZAP_else_1:
 	ASL A
 	TAY
 	LDA _VECS,Y
-	STA __TMP1
-	LDA #$01
 	CLC
-	ADC __TMP1
+	ADC #$01
 	STA _VECS,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/176-struct-base-memo/176-struct-base-memo.zap 32:     i = 5
 	LDA #$05

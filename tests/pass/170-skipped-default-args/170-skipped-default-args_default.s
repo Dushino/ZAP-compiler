@@ -11,8 +11,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_6
-__MATH1                 = __LVSLOT_7
 ; Fixed-address variables
 _RESULT                 = $9C40
 _OUT                    = $9C41
@@ -21,10 +19,8 @@ __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
-__LVSLOT_6:	.res 4
-__LVSLOT_7:	.res 4
 ; Byte variables
-; ZP usage: 12 of 256 bytes ($00-$0B), 244 free
+; ZP usage: 4 of 256 bytes ($00-$03), 252 free
 
 
 .segment "CODE"
@@ -53,14 +49,8 @@ _ADD3$C                 = __LVSLOT_3
 	LDA _ADD3$A
 	CLC
 	ADC _ADD3$B
-	STA __MATH0
-	LDA _ADD3$C
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0
+	ADC _ADD3$C
 	STA _OUT
 	RTS
 
@@ -80,20 +70,10 @@ _ADD4$D                 = __LVSLOT_4
 	LDA _ADD4$A
 	CLC
 	ADC _ADD4$B
-	STA __MATH0
-	LDA _ADD4$C
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA _ADD4$D
-	STA __MATH1
-	LDA __MATH0
+	ADC _ADD4$C
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0
+	ADC _ADD4$D
 	STA _OUT
 	RTS
 
@@ -111,14 +91,8 @@ _FADD$C                 = __LVSLOT_4
 	LDA _FADD$A
 	CLC
 	ADC _FADD$B
-	STA __MATH0
-	LDA _FADD$C
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0
+	ADC _FADD$C
 	RTS
 
 
@@ -129,14 +103,8 @@ _MAIN:
 _MAIN$TMP               = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 35:     add3(1,,3)
 	LDA #$01
-	PHA
-	LDA #$14
-	PHA
-	LDA #$03
-	TAY
-	PLA
-	TAX
-	PLA
+	LDX #$14
+	LDY #$03
 	JSR _ADD3
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 36:     if out == 24
 	LDA _OUT
@@ -149,14 +117,8 @@ __ZAP_else_1:
 __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 41:     add3(,5,6)
 	LDA #$0A
-	PHA
-	LDA #$05
-	PHA
-	LDA #$06
-	TAY
-	PLA
-	TAX
-	PLA
+	LDX #$05
+	LDY #$06
 	JSR _ADD3
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 42:     if out == 21
 	LDA _OUT
@@ -169,14 +131,8 @@ __ZAP_else_4:
 __ZAP_endif_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 47:     add3(1,2)
 	LDA #$01
-	PHA
-	LDA #$02
-	PHA
-	LDA #$1E
-	TAY
-	PLA
-	TAX
-	PLA
+	LDX #$02
+	LDY #$1E
 	JSR _ADD3
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 48:     if out == 33
 	LDA _OUT
@@ -188,19 +144,11 @@ __ZAP_endif_5:
 __ZAP_else_7:
 __ZAP_endif_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 53:     add4(1,,,4)
-	LDA #$01
-	PHA
-	LDA #$02
-	PHA
-	LDA #$03
-	PHA
 	LDA #$04
 	STA _ADD4$D
-	PLA
-	TAY
-	PLA
-	TAX
-	PLA
+	LDA #$01
+	LDX #$02
+	LDY #$03
 	JSR _ADD4
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 54:     if out == 10
 	LDA _OUT
@@ -213,14 +161,8 @@ __ZAP_else_10:
 __ZAP_endif_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 59:     tmp = fadd(1,,3)
 	LDA #$01
-	PHA
-	LDA #$14
-	PHA
-	LDA #$03
-	TAY
-	PLA
-	TAX
-	PLA
+	LDX #$14
+	LDY #$03
 	JSR _FADD
 	STA _MAIN$TMP
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 60:     if tmp == 24
@@ -234,14 +176,8 @@ __ZAP_else_13:
 __ZAP_endif_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 65:     tmp = fadd(,5,6)
 	LDA #$0A
-	PHA
-	LDA #$05
-	PHA
-	LDA #$06
-	TAY
-	PLA
-	TAX
-	PLA
+	LDX #$05
+	LDY #$06
 	JSR _FADD
 	STA _MAIN$TMP
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 66:     if tmp == 21
@@ -255,14 +191,8 @@ __ZAP_else_16:
 __ZAP_endif_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 71:     add3(1,2,3)
 	LDA #$01
-	PHA
-	LDA #$02
-	PHA
-	LDA #$03
-	TAY
-	PLA
-	TAX
-	PLA
+	LDX #$02
+	LDY #$03
 	JSR _ADD3
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 72:     if out == 6
 	LDA _OUT
@@ -275,14 +205,8 @@ __ZAP_else_19:
 __ZAP_endif_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 77:     add3()
 	LDA #$0A
-	PHA
-	LDA #$14
-	PHA
-	LDA #$1E
-	TAY
-	PLA
-	TAX
-	PLA
+	LDX #$14
+	LDY #$1E
 	JSR _ADD3
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 78:     if out == 60
 	LDA _OUT

@@ -10,8 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
 __TMP0                  = __LVSLOT_7
 ; Fixed-address variables
 _RESULT                 = $9C40
@@ -20,11 +18,9 @@ _X                      = $9C41
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
-__LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 2
 ; Byte variables
-; ZP usage: 13 of 256 bytes ($00-$0C), 243 free
+; ZP usage: 5 of 256 bytes ($00-$04), 251 free
 
 
 .segment "CODE"
@@ -60,16 +56,12 @@ _TEST2$A                = __LVSLOT_1
 _TEST2$B                = __LVSLOT_2
 _TEST2$C                = __LVSLOT_3
 	STX _TEST2$B
+	STY _TEST2$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/079-default-params/079-default-params.zap 12:     result = a + b + c
 	CLC
 	ADC _TEST2$B
-	STA __MATH0
-	TYA
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
-	STA __MATH0
+	ADC _TEST2$C
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/079-default-params/079-default-params.zap 13:     return result   
 	RTS
@@ -124,14 +116,8 @@ _MAIN:
 	LDA _RESULT
 	PHA
 	LDA #$01
-	PHA
-	LDA #$02
-	PHA
-	LDA #$03
-	TAY
-	PLA
-	TAX
-	PLA
+	LDX #$02
+	LDY #$03
 	JSR _TEST2
 	STA __TMP0
 	PLA
@@ -141,14 +127,8 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/079-default-params/079-default-params.zap 42:     result = result + test2(4, 5)           ; 18 + 39 = 57  $39
 	PHA
 	LDA #$04
-	PHA
-	LDA #$05
-	PHA
-	LDA #$1E
-	TAY
-	PLA
-	TAX
-	PLA
+	LDX #$05
+	LDY #$1E
 	JSR _TEST2
 	STA __TMP0
 	PLA

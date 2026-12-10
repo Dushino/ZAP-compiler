@@ -266,10 +266,8 @@ __ZAP_ADD16C_NC_1:
 	LDY #$00
 	LDA (__MATH0),Y
 	LDX #$00
-	STA _RESULT
-	LDA #$01
 	CLC
-	ADC _RESULT
+	ADC #$01
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 58:     result = PEEK(addr) + val
 	LDA _ADDR
@@ -279,10 +277,8 @@ __ZAP_ADD16C_NC_1:
 	LDY #$00
 	LDA (__MATH0),Y
 	LDX #$00
-	STA _RESULT
-	LDA _VAL
 	CLC
-	ADC _RESULT
+	ADC _VAL
 	STA _RESULT
 	RTS
 ; ---------------------------------------------------------------------------

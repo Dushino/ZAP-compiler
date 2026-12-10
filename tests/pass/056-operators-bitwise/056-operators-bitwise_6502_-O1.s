@@ -10,8 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_7
-__MATH1                 = __LVSLOT_8
 __TMP2                  = __LVSLOT_10
 __TMP3                  = __LVSLOT_11
 ; Fixed-address variables
@@ -24,10 +22,8 @@ __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
 __LVSLOT_5:	.res 1
-__LVSLOT_7:	.res 4
-__LVSLOT_8:	.res 4
 ; Byte variables
-; ZP usage: 17 of 256 bytes ($00-$10), 239 free
+; ZP usage: 9 of 256 bytes ($00-$08), 247 free
 
 
 .segment "CODE"
@@ -82,25 +78,12 @@ _MAIN$SHR               = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 13:     result = orv + xorv + notv + shl + shr   ; aggregated byte math -> $62
 	LDA _MAIN$ORV
 	ADC _MAIN$XORV
-	STA __MATH0
-	LDA _MAIN$NOTV
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA _MAIN$SHL
-	STA __MATH1
-	LDA __MATH0
+	ADC _MAIN$NOTV
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA _MAIN$SHR
-	STA __MATH1
-	LDA __MATH0
+	ADC _MAIN$SHL
 	CLC
-	ADC __MATH1
-	STA __MATH0
+	ADC _MAIN$SHR
 	STA _RESULT
 	RTS
 

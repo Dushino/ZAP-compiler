@@ -69,18 +69,12 @@ _MAIN$SUM               = __LVSLOT_2
 	STA _MAIN$CUBE+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/015-arrays-multidim-3d/015-arrays-multidim-3d.zap 21:     sum = cube[0][0][0] + cube[0][1][1] + cube[1][0][0] + cube[1][1][1]
 	LDA _MAIN$CUBE
-	STA _MAIN$SUM
-	LDA _MAIN$CUBE+5
 	CLC
-	ADC _MAIN$SUM
-	STA _MAIN$SUM
-	LDA _MAIN$CUBE+12
+	ADC _MAIN$CUBE+5
 	CLC
-	ADC _MAIN$SUM
-	STA _MAIN$SUM
-	LDA _MAIN$CUBE+17
+	ADC _MAIN$CUBE+12
 	CLC
-	ADC _MAIN$SUM
+	ADC _MAIN$CUBE+17
 	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/015-arrays-multidim-3d/015-arrays-multidim-3d.zap 22:     result = sum
 	LDA _MAIN$SUM

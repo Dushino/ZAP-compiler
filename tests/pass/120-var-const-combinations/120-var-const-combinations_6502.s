@@ -70,7 +70,7 @@ _MAIN$ARR               = __LVSLOT_3
 	LDA #$02
 	STA _MAIN$ARR+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/120-var-const-combinations/120-var-const-combinations.zap 18:     res_array = arr[0] + arr[4]
-	LDA _MAIN$ARR+0
+	LDA _MAIN$ARR
 	CLC
 	ADC _MAIN$ARR+4
 	STA _RES_ARRAY

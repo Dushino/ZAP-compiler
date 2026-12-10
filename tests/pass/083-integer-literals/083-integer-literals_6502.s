@@ -11,17 +11,13 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_4
-__MATH1                 = __LVSLOT_5
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
-__LVSLOT_4:	.res 4
-__LVSLOT_5:	.res 4
 ; Byte variables
-; ZP usage: 10 of 256 bytes ($00-$09), 246 free
+; ZP usage: 2 of 256 bytes ($00-$01), 254 free
 
 
 .segment "CODE"
@@ -52,27 +48,12 @@ _MAIN$C                 = __LVSLOT_1
 	LDA _MAIN$A
 	CLC
 	ADC _MAIN$B
-	STA __MATH0
-	LDA #$41
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA #$10
-	STA __MATH1
-	LDA __MATH0
+	ADC #$41
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA #$02
-	STA __MATH1
-	LDA __MATH0
+	ADC #$10
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0
-	LDX #$00
+	ADC #$02
 	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/083-integer-literals/083-integer-literals.zap 9:     result = c
 	LDA _MAIN$C

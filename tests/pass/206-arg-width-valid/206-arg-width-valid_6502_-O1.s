@@ -206,6 +206,7 @@ _MAIN$RW                = __LVSLOT_3
 	JSR _TAKE_WORD
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 60:     take_word(255)
 	LDA #$FF
+	LDX #$00
 	JSR _TAKE_WORD
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 61:     take_word(256)
 	LDA #$00
@@ -291,6 +292,7 @@ _MAIN$RW                = __LVSLOT_3
 	JSR _TAKE_WORD
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 92:     take_word(lb)
 	LDA _MAIN$LB
+	LDX #$00
 	JSR _TAKE_WORD
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 95:     take_long(gb)
 	LDA _GB

@@ -65,7 +65,7 @@ __ZAP_ARR_COPY_1:
 	LDA #$32
 	STA _MAIN$ARR+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 11:     sum = arr[0] + arr[1] + arr[2] + arr[3] + arr[4]
-	LDA _MAIN$ARR+0
+	LDA _MAIN$ARR
 	CLC
 	ADC _MAIN$ARR+1
 	CLC

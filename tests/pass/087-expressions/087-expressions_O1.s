@@ -56,12 +56,8 @@ _MAIN$C                 = __LVSLOT_1
 	JSR __MUL8_A
 	CLC
 	ADC _MAIN$A
-	STA __MATH0
-	LDA #$01
-	STA __MATH1
-	DEC __MATH0
-	LDA __MATH0
-	LDX #$00
+	SEC
+	SBC #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/087-expressions/087-expressions.zap 7:     result = c
 	STA _RESULT
 	RTS

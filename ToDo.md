@@ -28,6 +28,13 @@
 [ ] Remaining audit findings are codegen-level: copies through `__MATH0` (LONG, ~170), PHA/PLA of constants for 3 register arguments (~130) — see plan C3/C5
 [ ] Example `examples/advanced/adv_03_inline_asm.zap`: local `total` referenced from an ASM block is not allocated (`_COMPUTE$TOTAL` undefined at assembly) — pre-existing
 
+## Follow-ups of optimisation C3 — register arguments, 8-bit memory operands (2026-12-11)
+
+[ ] `global + f()` (left operand a global that the call might change) still keeps the left value on the stack (`LDA g / PHA / JSR f / STA TMP0 / PLA / CLC / ADC TMP0`); evaluating f() first and using `ADC g` needs per-function side-effect information (which globals a function may write)
+[ ] 16-bit `+ - & | ^` with an addressable operand still goes through ADD16/SUB16 or TMP spills in some paths (`LDA lo / CLC / ADC m / TAY / TXA / ADC m+1 / TAX / TYA` would avoid MATH0)
+[ ] SUB with a computed right operand and an addressable left (`3 - f(x)`) needs a temporary; `EOR #$FF / SEC / ADC m` (negate-and-add) would avoid it
+[ ] Several variable indices of a multi-dim array with an odd stride build the offset via `__MUL8_A` (expression MUL); use `_gen_index_multiply` per term
+
 Here is the full audit report with implementation plan.
 
 ZAP! Compiler — Datatype Coverage Audit

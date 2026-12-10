@@ -51,7 +51,7 @@ __ZAP_ARR_COPY_1:
 	CPX #5
 	BNE __ZAP_ARR_COPY_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/019-arrays-inferred-size/019-arrays-inferred-size.zap 8:     sum = arr[0] + arr[1] + arr[2] + arr[3] + arr[4]
-	LDA _MAIN$ARR+0
+	LDA _MAIN$ARR
 	CLC
 	ADC _MAIN$ARR+1
 	CLC

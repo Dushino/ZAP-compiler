@@ -95,10 +95,8 @@ _WRITE_DATA$LEN         = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 25:     return buf^ + len
 	LDY #$00
 	LDA (_WRITE_DATA$BUF),Y
-	STA __TMP1
-	LDA _WRITE_DATA$LEN
 	CLC
-	ADC __TMP1
+	ADC _WRITE_DATA$LEN
 	RTS
 
 

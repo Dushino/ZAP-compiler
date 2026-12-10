@@ -13,7 +13,6 @@
 ; System variables
 __MATH0                 = __LVSLOT_11
 __MATH1                 = __LVSLOT_12
-__TMP1:	.res 2
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
@@ -30,7 +29,7 @@ __LVSLOT_9:	.res 2
 ; Pointer variables
 ; Byte variables
 ; Word variables
-; ZP usage: 23 of 256 bytes ($00-$16), 233 free
+; ZP usage: 21 of 256 bytes ($00-$14), 235 free
 ; ---------------------------------------------------------------------------
 
 
@@ -92,10 +91,8 @@ _COMBINE$EXTRA          = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 26:     return data^ + extra
 	LDY #$00
 	LDA (_COMBINE$DATA),Y
-	STA __TMP1
-	LDA _COMBINE$EXTRA
 	CLC
-	ADC __TMP1
+	ADC _COMBINE$EXTRA
 	RTS
 
 

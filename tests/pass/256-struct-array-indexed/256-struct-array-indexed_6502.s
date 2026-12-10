@@ -289,10 +289,8 @@ __ZAP_endwhile_9:
 	STA _MAIN$__SBM_5+1
 	LDY #$00
 	LDA (__TMP0),Y
-	STA __TMP1
-	LDA #$03
 	CLC
-	ADC __TMP1
+	ADC #$03
 	STA __TMP2
 	LDA __TMP2
 	LDY #$00

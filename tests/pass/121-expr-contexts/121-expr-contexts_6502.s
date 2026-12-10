@@ -144,9 +144,8 @@ __ZAP_endwhile_6:
 	LDA _MAIN$B
 	LDX #$00
 	JSR __MUL8_A
-	STA __MATH0
-	INC __MATH0
-	LDA __MATH0
+	CLC
+	ADC #$01
 	STA _MAIN$__ZAP_SWITCH_VAL_8
 	LDA _MAIN$__ZAP_SWITCH_VAL_8
 	CMP #$07
@@ -170,9 +169,8 @@ __ZAP_endswitch_9:
 	LDA _MAIN$B
 	LDX #$00
 	JSR __MUL8_A
-	STA __MATH0
-	INC __MATH0
-	LDA __MATH0
+	CLC
+	ADC #$01
 	TAY
 	LDA _MAIN$ARR,Y
 	STA _RES_ARR
@@ -184,8 +182,6 @@ __ZAP_endswitch_9:
 	JSR __MUL8_A
 	CLC
 	ADC _MAIN$A
-	STA __MATH0
-	LDA __MATH0
 	CMP #$0E
 	BNE __ZAP_else_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 48:          res_precedence = 1

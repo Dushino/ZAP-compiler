@@ -2902,7 +2902,12 @@ class CodeGen:
                         if look_u.endswith(":"):
                             intervening_safe = False
                             break
-                        
+
+                        # Calls and jumps may change any register (the callee), stop here
+                        if look_u.split()[0] in ("JSR", "JMP", "RTS", "RTI", "BRK", "BRA"):
+                            intervening_safe = False
+                            break
+
                         if look_u.startswith(f"LD{reg} #"):
                             imm2 = _parse_imm(look_u.split(maxsplit=1)[1])
                             if imm2 is not None and imm1 == imm2:
@@ -9009,7 +9014,15 @@ class CodeGen:
             self.emit("\tLDA MATH1+3")
             self.emit("\tPHA")
 
-        self.gen_expr(expr.pointer)
+        # The pointer is always a full 16-bit address, whatever the surrounding context
+        # (a BYTE assignment target must not narrow pointer arithmetic such as (p + 1)^).
+        _saved_ctx = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
+        self.assign_target_type = None
+        self.suppress_byte_return_x = False
+        try:
+            self.gen_expr(expr.pointer)
+        finally:
+            self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = _saved_ctx
 
         # 2) store address (word temp uses contiguous bytes)
         self.emit("\tSTA TMP0")
@@ -13378,6 +13391,9 @@ class CodeGen:
             if (expr.op in (BinOp.LAND, BinOp.LOR) or expr.op in self._REL_OPS) and not self._long_target_ctx():
                 self._gen_bool_value(expr)
                 return
+            # 8-bit + - & | ^ with a directly addressable operand: ADC/SBC/AND/ORA/EOR memory
+            if expr.op in self._BYTE_MEM_OPS and self._gen_byte_op_with_mem_operand(expr):
+                return
 
             # Conservative TMP usage check before generating potentially large expressions
             needed: int = self._estimate_temp_slots(expr)
@@ -15512,6 +15528,66 @@ class CodeGen:
                     asm2 = sym2.asm_name()
                     self.emit(f"\tSTY {asm2}")
 
+    # Code that loads a simple argument into its register(s) touching nothing else, or None.
+    def _reg_arg_simple_load(self, arg: Expr, reg: str) -> list[str] | None:
+        """reg is "A", "X", "Y" (BYTE parameter) or "AX" (WORD/pointer parameter).
+        Simple = constant, non-volatile scalar variable, or @variable (AX only)."""
+        c: int | None = self._try_eval_const(arg)
+        if c is None:
+            c = self._try_eval_const_word(arg)
+        if c is not None:
+            if reg == "AX":
+                return [f"\tLDA #${c & 0xFF:02X}", f"\tLDX #${(c >> 8) & 0xFF:02X}"]
+            return [f"\tLD{reg} #${c & 0xFF:02X}"]
+        if isinstance(arg, Identifier):
+            try:
+                sym: Symbol = self.current_symtab.lookup(arg.name)
+            except KeyError:
+                return None
+            if (sym.is_array or sym.is_const or sym.is_port or sym.is_volatile
+                    or sym.type.is_struct or sym.address is not None):
+                return None
+            asm: str = sym.asm_name()
+            width: int = 2 if sym.type.is_pointer else sym.type.width
+            if reg == "AX":
+                if width == 1:
+                    return ["\tLDA " + asm, "\tLDX #$00"]
+                if width == 2:
+                    return ["\tLDA " + asm, f"\tLDX {asm}+1"]
+                return None
+            if width == 1:
+                return [f"\tLD{reg} {asm}"]
+            return None
+        if (reg == "AX" and isinstance(arg, UnaryExpr) and arg.op == UnOp.ADDROF
+                and isinstance(arg.expr, Identifier)):
+            try:
+                asym: Symbol = self.current_symtab.lookup(arg.expr.name)
+            except KeyError:
+                return None
+            if asym.is_const or asym.is_port:
+                return None
+            asm2: str = asym.asm_name()
+            return [f"\tLDA #<{asm2}", f"\tLDX #>{asm2}"]
+        return None
+
+    # Evaluate a register argument: BYTE → A, WORD/pointer → A/X.
+    def _gen_reg_arg_value(self, arg: Expr, reg: str) -> None:
+        """Same evaluation context as the previous per-register code paths."""
+        if reg == "AX":
+            prev_force: bool = self.force_word_result
+            self.force_word_result = True
+            try:
+                self.gen_expr(arg)
+            finally:
+                self.force_word_result = prev_force
+        else:
+            prev_suppress: bool = self.suppress_byte_return_x
+            self.suppress_byte_return_x = True
+            try:
+                self.gen_expr(arg)
+            finally:
+                self.suppress_byte_return_x = prev_suppress
+
     def _emit_call_args(self, callee_name: str, args: list[Expr | None], specs: list[tuple[str, int, object, SemType]]) -> None:
         """Emit call args.
         Internal helper used during code generation.
@@ -15571,67 +15647,6 @@ class CodeGen:
 
         restore_ops: list[str] = []
 
-        def _simple_arg(e: Expr) -> bool:
-            """Helper for simple arg.
-            Internal helper used during code generation.
-            """
-            return isinstance(e, (IntLiteral, Identifier, SubscriptExpr, FieldAccess)) or (
-                isinstance(e, UnaryExpr) and e.op == UnOp.ADDROF
-            )
-
-        def _y_simple_loadable(e: Expr) -> bool:
-            """Return True when e can be loaded into Y via LDY without touching A or X."""
-            if isinstance(e, IntLiteral):
-                return True
-            if isinstance(e, Identifier):
-                sym = self.current_symtab.lookup(e.name)
-                return (sym.type.base == "BYTE" and not sym.type.is_pointer and
-                        not sym.is_array and not sym.is_volatile)
-            # Compile-time constants such as low(sizeof(T)) or high(sizeof(T))
-            return self._try_eval_const_word(e) is not None
-
-        def _emit_load_y_simple(e: Expr) -> None:
-            """Emit LDY for a y-simple-loadable expression (never touches A or X)."""
-            if isinstance(e, IntLiteral):
-                self.emit(f"\tLDY #${e.value & 0xFF:02X}")
-                return
-            if isinstance(e, Identifier):
-                sym = self.current_symtab.lookup(e.name)
-                self.emit(f"\tLDY {sym.asm_name()}")
-                return
-            const_val = self._try_eval_const_word(e)
-            if const_val is not None:
-                self.emit(f"\tLDY #${const_val & 0xFF:02X}")
-                return
-
-        def _can_reorder_regs() -> bool:
-            """Helper for can reorder regs.
-            Internal helper used during code generation.
-            """
-            if reg_case == "word0_byte1":
-                if reg_a_index is None or reg_y_index is None:
-                    return False
-                arg_a = next((a for i, _, _, _, a in resolved if i == reg_a_index), None)
-                arg_y = next((a for i, _, _, _, a in resolved if i == reg_y_index), None)
-                if arg_a is None or arg_y is None:
-                    return False
-                return _simple_arg(arg_a) and _y_simple_loadable(arg_y)
-            if reg_case == "three_bytes":
-                return False
-            if reg_case == "word0":
-                for i, _, _, _, arg in resolved:
-                    if i == reg_a_index and not _simple_arg(arg):
-                        return False
-            if reg_case in {"byte0", "two_bytes"}:
-                for i, _, _, _, arg in resolved:
-                    if i == reg_a_index and not _simple_arg(arg):
-                        return False
-                    if reg_case == "two_bytes" and i == reg_x_index and not _simple_arg(arg):
-                        return False
-            return True
-
-        reorder_regs = _can_reorder_regs()
-
         # -- Deferred-store detection --
         # When a later argument expression contains a function call, the callee's
         # parameter slots (shared via __LVSLOT) may collide with this callee's
@@ -15658,6 +15673,36 @@ class CodeGen:
                 # Memory param needs deferral if any LATER arg contains a call
                 if any(c > idx for c in has_call_at):
                     needs_defer.add(idx)
+
+        # -- Register arguments (A, X, Y; a WORD first parameter uses A/X) --
+        # A "simple" value (constant, scalar variable, @variable) is loaded straight into
+        # its register at the very end — unless a later argument contains a call, which
+        # in source order is evaluated after it (it could change the variable).
+        # Other register values are evaluated in argument order; the last one stays in
+        # its register when nothing else is emitted after it, the others are parked on
+        # the hardware stack and pulled back (A last, so 6502 PLA/TAX cannot clobber it).
+        reg_of: dict[int, str] = {}
+        if reg_case in ("word0", "word0_byte1"):
+            reg_of[0] = "AX"
+        if reg_case == "word0_byte1":
+            reg_of[1] = "Y"
+        if reg_case in ("byte0", "two_bytes", "three_bytes"):
+            reg_of[0] = "A"
+        if reg_case in ("two_bytes", "three_bytes"):
+            reg_of[1] = "X"
+        if reg_case == "three_bytes":
+            reg_of[2] = "Y"
+        arg_at: dict[int, Expr] = {i: a for i, _, _, _, a in resolved}
+        deferred_regs: set[int] = {
+            i for i, reg in reg_of.items()
+            if i in arg_at and self._reg_arg_simple_load(arg_at[i], reg) is not None
+            and (self._try_eval_const(arg_at[i]) is not None or not any(c > i for c in has_call_at))
+        }
+        evaluated_regs: list[int] = [i for i in sorted(reg_of) if i in arg_at and i not in deferred_regs]
+        mem_param_indices: set[int] = indices - set(reg_of)
+        last_eval: int | None = evaluated_regs[-1] if evaluated_regs else None
+        keep_last_in_reg: bool = (last_eval is not None and not needs_defer
+                                  and not any(j > last_eval for j in mem_param_indices))
 
         for index, pname, width, sem_type, arg in resolved:
             asm: str = f"_{callee_name}${pname}"
@@ -15744,69 +15789,24 @@ class CodeGen:
 
                 self._raise_error(f"Struct parameter '{pname}' requires a struct value or literal")
 
-            if reg_case in {"word0", "word0_byte1"} and index == reg_a_index:
-                if reorder_regs:
+            if index in reg_of:
+                reg: str = reg_of[index]
+                if index in deferred_regs:
                     continue
-                prev_force: bool = self.force_word_result
-                self.force_word_result = True
-                try:
-                    self.gen_expr(arg)
-                finally:
-                    self.force_word_result = prev_force
+                self._gen_reg_arg_value(arg, reg)
+                if keep_last_in_reg and index == last_eval:
+                    if reg in ("X", "Y"):
+                        self.emit(f"\tTA{reg}")
+                    continue  # A / A-X already hold the value
                 self.emit("\tPHA")
-                restore_ops.append("A")
-                if self.is_65c02:
-                    self.emit("\tPHX")
-                    restore_ops.append("X_native")
-                else:
-                    self.emit("\tTXA")
-                    self.emit("\tPHA")
-                    restore_ops.append("X")
+                if reg == "AX":
+                    if self.is_65c02:
+                        self.emit("\tPHX")
+                    else:
+                        self.emit("\tTXA")
+                        self.emit("\tPHA")
+                restore_ops.append(reg)
                 continue
-
-            if reg_case in {"byte0", "two_bytes", "three_bytes"} and index == reg_a_index:
-                if reorder_regs:
-                    continue
-                prev_suppress: bool = self.suppress_byte_return_x
-                self.suppress_byte_return_x = True
-                try:
-                    self.gen_expr(arg)
-                finally:
-                    self.suppress_byte_return_x = prev_suppress
-                self.emit("\tPHA")
-                restore_ops.append("A")
-                continue
-
-            if reg_case in {"two_bytes", "three_bytes"} and index == reg_x_index:
-                if reorder_regs:
-                    continue
-                prev_suppress: bool = self.suppress_byte_return_x
-                self.suppress_byte_return_x = True
-                try:
-                    self.gen_expr(arg)
-                finally:
-                    self.suppress_byte_return_x = prev_suppress
-                self.emit("\tPHA")
-                restore_ops.append("X")
-                continue
-
-            if reg_case in {"word0_byte1", "three_bytes"} and index == reg_y_index:
-                if reorder_regs:
-                    continue
-                prev_suppress: bool = self.suppress_byte_return_x
-                self.suppress_byte_return_x = True
-                try:
-                    self.gen_expr(arg)
-                finally:
-                    self.suppress_byte_return_x = prev_suppress
-                if index == last_index:
-                    # Y is the last argument — no later args can clobber Y, so set it directly.
-                    self.emit("\tTAY")
-                else:
-                    self.emit("\tPHA")
-                    restore_ops.append("Y")
-                continue
-
             # -- Deferred store: a later arg has a call that may clobber this slot --
             if index in needs_defer:
                 if isinstance(arg, IntLiteral):
@@ -16059,73 +16059,22 @@ class CodeGen:
                     self.emit(f"\tSTA {d_asm}")
                     self.emit(f"\tSTX {d_asm}+1")
 
-        if reorder_regs:
-            if reg_case == "word0" and reg_a_index is not None:
-                arg = next(a for i, _, _, _, a in resolved if i == reg_a_index)
-                prev_force: bool = self.force_word_result
-                self.force_word_result = True
-                try:
-                    self.gen_expr(arg)
-                finally:
-                    self.force_word_result = prev_force
-            elif reg_case == "word0_byte1" and reg_a_index is not None and reg_y_index is not None:
-                arg_a = next(a for i, _, _, _, a in resolved if i == reg_a_index)
-                prev_force = self.force_word_result
-                self.force_word_result = True
-                try:
-                    self.gen_expr(arg_a)
-                finally:
-                    self.force_word_result = prev_force
-                arg_y = next(a for i, _, _, _, a in resolved if i == reg_y_index)
-                _emit_load_y_simple(arg_y)
-            elif reg_case in {"byte0", "two_bytes"} and reg_a_index is not None:
-                # Evaluate arg_a into A FIRST — arg_a may clobber X (e.g. pointer field access).
-                # After that, load X = arg_x (IntLiteral/simple Identifier: never touches A).
-                arg_a = next(a for i, _, _, _, a in resolved if i == reg_a_index)
-                prev_suppress = self.suppress_byte_return_x
-                self.suppress_byte_return_x = True
-                try:
-                    self.gen_expr(arg_a)
-                finally:
-                    self.suppress_byte_return_x = prev_suppress
-                if reg_case == "two_bytes" and reg_x_index is not None:
-                    arg_x = next(a for i, _, _, _, a in resolved if i == reg_x_index)
-                    # Load X directly — these forms don't touch A.
-                    if isinstance(arg_x, IntLiteral):
-                        self.emit(f"\tLDX #${arg_x.value & 0xFF:02X}")
-                    elif isinstance(arg_x, Identifier):
-                        _ax_sym: Symbol = self.current_symtab.lookup(arg_x.name)
-                        if _ax_sym.type.base == "BYTE" and not _ax_sym.type.is_pointer and not _ax_sym.is_array:
-                            self.emit(f"\tLDX {_ax_sym.asm_name()}")
-                        else:
-                            prev_suppress: bool = self.suppress_byte_return_x
-                            self.suppress_byte_return_x = True
-                            try:
-                                self.gen_expr(arg_x)
-                            finally:
-                                self.suppress_byte_return_x = prev_suppress
-                            self.emit("\tTAX")
-                    else:
-                        prev_suppress = self.suppress_byte_return_x
-                        self.suppress_byte_return_x = True
-                        try:
-                            self.gen_expr(arg_x)
-                        finally:
-                            self.suppress_byte_return_x = prev_suppress
-                        self.emit("\tTAX")
-        else:
-            while restore_ops:
-                op = restore_ops.pop()
-                if op == "X_native":
-                    self.emit("\tPLX")
-                elif op == "Y_native":
-                    self.emit("\tPLY")
+        # Pull parked register values (reverse order; A-carrying entries come last).
+        while restore_ops:
+            reg_r: str = restore_ops.pop()
+            if reg_r in ("X", "Y", "AX"):
+                target: str = "X" if reg_r == "AX" else reg_r
+                if self.is_65c02:
+                    self.emit(f"\tPL{target}")
                 else:
                     self.emit("\tPLA")
-                    if op == "X":
-                        self.emit("\tTAX")
-                    elif op == "Y":
-                        self.emit("\tTAY")
+                    self.emit(f"\tTA{target}")
+            if reg_r in ("A", "AX"):
+                self.emit("\tPLA")
+        # Load the simple register values directly (each touches only its own register).
+        for i in sorted(deferred_regs):
+            for line in self._reg_arg_simple_load(arg_at[i], reg_of[i]) or []:
+                self.emit(line)
 
     def _emit_struct_literal_store(
         self,
@@ -17000,6 +16949,115 @@ class CodeGen:
             self._emit_relational_branch(cond, lbl_true=lbl_true, lbl_false=lbl_false)
             return
         self._emit_truth_branch(cond, lbl_true=lbl_true, lbl_false=lbl_false)
+
+    _BYTE_MEM_OPS: dict = {BinOp.ADD: ("CLC", "ADC"), BinOp.SUB: ("SEC", "SBC"),
+                           BinOp.BAND: (None, "AND"), BinOp.BOR: (None, "ORA"),
+                           BinOp.BXOR: (None, "EOR")}
+
+    # True when expr is computed as an 8-bit value in the current context (BYTE type, no
+    # WORD/LONG/pointer target, no forced 16-bit evaluation).
+    def _byte_expr_ctx_8bit(self, expr: Expr) -> bool:
+        """Mirrors the result-width decision of _gen_binary for BYTE expressions."""
+        if self.force_word_result:
+            return False
+        att = self.assign_target_type
+        if att is not None and (att.is_pointer or att.base != "BYTE"):
+            return False
+        try:
+            t: SemType = self.tc_check(expr).sem_type
+        except SemanticError:
+            return False
+        return t.base == "BYTE" and not t.is_pointer and not t.is_struct
+
+    # Memory/immediate operand of a BYTE value that needs no code (index setup aside), or None.
+    def _byte_mem_operand(self, e: Expr, allow_volatile: bool = True) -> tuple[str, Expr | None] | None:
+        """(operand, index_var): index_var (plain BYTE variable) must be loaded into Y
+        with _emit_index_to_reg before the operand is used.  Covers constants, BYTE
+        scalars, low()/high() of a variable and BYTE elements of small arrays."""
+        c: int | None = self._try_eval_const(e)
+        if c is not None:
+            return f"#${c & 0xFF:02X}", None
+        if isinstance(e, Identifier):
+            try:
+                sym: Symbol = self.current_symtab.lookup(e.name)
+            except KeyError:
+                return None
+            if sym.is_array or sym.is_const or sym.type.is_struct:
+                return None
+            if not allow_volatile and (sym.is_port or sym.is_volatile or sym.address is not None):
+                return None
+            if sym.type.base != "BYTE" or sym.type.is_pointer:
+                return None
+            return sym.asm_name(), None
+        if (isinstance(e, CallExpr) and e.name.upper() in ("LOW", "HIGH") and len(e.args) == 1
+                and isinstance(e.args[0], Identifier)):
+            try:
+                vsym: Symbol = self.current_symtab.lookup(e.args[0].name)
+            except KeyError:
+                return None
+            if vsym.is_array or vsym.is_const or vsym.type.is_struct:
+                return None
+            if not allow_volatile and (vsym.is_port or vsym.is_volatile or vsym.address is not None):
+                return None
+            vw: int = 2 if vsym.type.is_pointer else vsym.type.width
+            if e.name.upper() == "LOW":
+                return vsym.asm_name(), None
+            return (f"{vsym.asm_name()}+1" if vw >= 2 else "#$00"), None
+        if isinstance(e, (SubscriptExpr, FieldAccess)):
+            acc = self._small_element_access(e)
+            if acc is None or acc[1] != 1:
+                return None
+            label, _w, off, var, scale, asym = acc
+            if not allow_volatile and (asym.is_volatile or asym.address is not None):
+                return None
+            if var is None:
+                return self._label_plus(label, off), None
+            if self._index_is_plain_ldy(var, scale):
+                return f"{self._label_plus(label, off)},Y", var
+        return None
+
+    # 8-bit ADD/SUB/AND/ORA/EOR: other operand into A, then the memory operand (no temps).
+    def _gen_byte_op_with_mem_operand(self, expr: BinaryExpr) -> bool:
+        """Right operand addressable: left → A, OP right.  Commutative op with an
+        addressable left operand: right → A, OP left — only when this cannot change the
+        observable order (left is constant, or right contains no call; no PORT left)."""
+        if not self._byte_expr_ctx_8bit(expr):
+            return False
+        try:
+            lt: SemType = self.tc_check(expr.left).sem_type
+            rt: SemType = self.tc_check(expr.right).sem_type
+        except SemanticError:
+            return False
+        if any(t.base != "BYTE" or t.is_pointer or t.is_struct for t in (lt, rt)):
+            return False
+        carry_op, alu_op = self._BYTE_MEM_OPS[expr.op]
+        other: Expr | None = None
+        mem = self._byte_mem_operand(expr.right)
+        if mem is not None:
+            other = expr.left
+        elif expr.op != BinOp.SUB:
+            lmem = self._byte_mem_operand(expr.left, allow_volatile=False)
+            if lmem is not None and (lmem[0].startswith("#") or not self._expr_has_calls(expr.right)):
+                other, mem = expr.right, lmem
+        if other is None or mem is None:
+            return False
+        # Same as _gen_binary: the 8-bit decision is taken here, sub-expressions are
+        # generated without the outer assignment context (keeps pointer math 16-bit).
+        saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
+        self.assign_target_type = None
+        self.suppress_byte_return_x = True
+        self.force_word_result = False
+        try:
+            self.gen_expr(other)
+        finally:
+            self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
+        operand, index_var = mem
+        if index_var is not None:
+            self._emit_index_to_reg(index_var, 1, "Y")   # LDY var — A untouched
+        if carry_op:
+            self.emit(f"\t{carry_op}")
+        self.emit(f"\t{alu_op} {operand}")
+        return True
 
     # True when the expression being generated must leave its result in MATH0 (LONG target).
     def _long_target_ctx(self) -> bool:

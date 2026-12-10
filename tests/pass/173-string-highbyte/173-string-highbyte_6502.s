@@ -118,27 +118,13 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/173-string-highbyte/173-string-highbyte.zap 34:     out5 = byte_at("X\x9B", 0)   ; expect $58 ('X')
 	LDA #<__STR_DATA_1
 	LDX #>__STR_DATA_1
-	PHA
-	TXA
-	PHA
-	LDA #$00
-	TAY
-	PLA
-	TAX
-	PLA
+	LDY #$00
 	JSR _BYTE_AT
 	STA _OUT5
 ; /home/dusan/src/ZAP-compiler/tests/pass/173-string-highbyte/173-string-highbyte.zap 35:     out6 = byte_at("X\x9B", 1)   ; expect $9B
 	LDA #<__STR_DATA_1
 	LDX #>__STR_DATA_1
-	PHA
-	TXA
-	PHA
-	LDA #$01
-	TAY
-	PLA
-	TAX
-	PLA
+	LDY #$01
 	JSR _BYTE_AT
 	STA _OUT6
 	RTS

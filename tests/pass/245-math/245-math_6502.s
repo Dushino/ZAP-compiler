@@ -156,12 +156,7 @@ _MAIN$L2                = __LVSLOT_12
 	LDA _MAIN$B1
 	CLC
 	ADC _MAIN$B1
-	PHA
-	LDA #$00
-	PHA
-	PLA
-	TAX
-	PLA
+	LDX #$00
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 38:     checkw(b1+b2, 0)    ; 2
 	LDA _MAIN$B1
@@ -209,12 +204,7 @@ _MAIN$L2                = __LVSLOT_12
 	LDA _MAIN$B1
 	CLC
 	ADC _MAIN$B2
-	PHA
-	LDA #$01
-	PHA
-	PLA
-	TAX
-	PLA
+	LDX #$01
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 44:     checkw(b1+b2, 1)    ; 5
 	LDA _MAIN$B1
@@ -264,12 +254,7 @@ _MAIN$L2                = __LVSLOT_12
 	LDA _MAIN$B1
 	CLC
 	ADC _MAIN$B2
-	PHA
-	LDA #$FF
-	PHA
-	PLA
-	TAX
-	PLA
+	LDX #$FF
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 50:     checkw(b1+b2,255)   ; 8
 	LDA _MAIN$B1
@@ -319,12 +304,7 @@ _MAIN$L2                = __LVSLOT_12
 	LDA _MAIN$B1
 	CLC
 	ADC _MAIN$B2
-	PHA
-	LDA #$00
-	PHA
-	PLA
-	TAX
-	PLA
+	LDX #$00
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 56:     checkw(b1+b2,0)     ; 11
 	LDA _MAIN$B1
@@ -371,16 +351,9 @@ _MAIN$L2                = __LVSLOT_12
 	STA _MAIN$B1
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 61:     checkb(low(w1)+b1, 255)  ; 13
 	LDA _MAIN$W1
-	STA __TMP1
-	LDA _MAIN$B1
 	CLC
-	ADC __TMP1
-	PHA
-	LDA #$FF
-	PHA
-	PLA
-	TAX
-	PLA
+	ADC _MAIN$B1
+	LDX #$FF
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 62:     checkw(low(w1)+b1, 255)  ; 14
 	LDA _MAIN$W1
@@ -471,16 +444,9 @@ _MAIN$L2                = __LVSLOT_12
 	STA _MAIN$B1
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 67:     checkb(low(w1)+b1,  $FE)    ; $10
 	LDA _MAIN$W1
-	STA __TMP1
-	LDA _MAIN$B1
 	CLC
-	ADC __TMP1
-	PHA
-	LDA #$FE
-	PHA
-	PLA
-	TAX
-	PLA
+	ADC _MAIN$B1
+	LDX #$FE
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 68:     checkw(low(w1)+b1, $1FE)    ; $11
 	LDA _MAIN$W1
@@ -576,16 +542,9 @@ _MAIN$L2                = __LVSLOT_12
 	STA _MAIN$B1
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 74:     checkb(low(w1)+b1,  $FE)    ; $14
 	LDA _MAIN$W1
-	STA __TMP1
-	LDA _MAIN$B1
 	CLC
-	ADC __TMP1
-	PHA
-	LDA #$FE
-	PHA
-	PLA
-	TAX
-	PLA
+	ADC _MAIN$B1
+	LDX #$FE
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 75:     checkw(low(w1)+b1, $1FE)    ; $15
 	LDA _MAIN$W1
@@ -681,16 +640,9 @@ _MAIN$L2                = __LVSLOT_12
 	STA _MAIN$B1
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 81:     checkb(low(w1)+b1,  $FE)    ; $18
 	LDA _MAIN$W1
-	STA __TMP1
-	LDA _MAIN$B1
 	CLC
-	ADC __TMP1
-	PHA
-	LDA #$FE
-	PHA
-	PLA
-	TAX
-	PLA
+	ADC _MAIN$B1
+	LDX #$FE
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 82:     checkw(low(w1)+b1, $1FE)    ; $19
 	LDA _MAIN$W1
@@ -794,16 +746,9 @@ _MAIN$L2                = __LVSLOT_12
 	STA _MAIN$B2
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 90:     checkb(low(w1)+low(w2),   $00)      ; $1c
 	LDA _MAIN$W1
-	STA __TMP1
-	LDA _MAIN$W2
 	CLC
-	ADC __TMP1
-	PHA
-	LDA #$00
-	PHA
-	PLA
-	TAX
-	PLA
+	ADC _MAIN$W2
+	LDX #$00
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 91:     checkw(low(w1)+low(w2),  $100)      ; $1d
 	LDA _MAIN$W1
@@ -1126,12 +1071,7 @@ _MAIN$L2                = __LVSLOT_12
 	TXA
 	CLC
 	ADC __TMP1
-	PHA
-	LDA #$79
-	PHA
-	PLA
-	TAX
-	PLA
+	LDX #$79
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 102:     checkw(low(loww(l1)) + high(loww(l1)), $79) ; $25
 	LDA _MAIN$L1

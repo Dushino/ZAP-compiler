@@ -24,10 +24,10 @@ proc start()
 
     ; wait for VBI to have solid measurement start
     asm
-            lda 18
+            lda 20
         _start_loop:
-            cmp 18
-            bne _start_loop
+            cmp 20
+            beq _start_loop
     end
 
     time[0] = 0
@@ -132,9 +132,9 @@ proc test_e()
     byte flags[max]
     word count = 0
     word i, prime, k
-
-    SDMCTL = 0
+    
     start()
+    SDMCTL = 0
     for i=0 to max
         flags[i] = 1
     end

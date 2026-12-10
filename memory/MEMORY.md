@@ -245,6 +245,12 @@
 - Stores removed only for locals/temps (`$` in name or __LVSLOT/__BSSSLOT/__TMP/__MATH base); slot-shared locals of the current proc are dead at RTS (statics have own labels → kept); globals' stores never removed; global LOADS may be reused inside a segment (ISR-updated globals: see ToDo `volatile`)
 - Debug helpers in scratch: replay with logging by monkeypatching `regopt.optimize_registers`; A/B by replacing it with identity
 
+## C3 register arguments + 8-bit memory operands (2026-12-11)
+- `_emit_call_args`: `reg_of` maps arg index → "A"/"X"/"Y"/"AX"; simple args (`_reg_arg_simple_load`) are deferred to the end unless a LATER arg contains a call; computed args evaluated in order, last kept in register (`keep_last_in_reg` only when no memory params follow and nothing is deferred-stored), others PHA'd and pulled A-last
+- `_gen_byte_op_with_mem_operand` (gen_expr hook before RPN): 8-bit only (`_byte_expr_ctx_8bit`); sub-expressions generated with assign_target_type=None like `_gen_binary` — otherwise a BYTE target narrowed `(p+1)^` pointer math (found by test 167, 6502 -O1)
+- Commutative swap only if left operand is constant, or right has no calls, and left is not volatile
+- Liveness: `CallStmt` now records nested calls in its args (`_stmt_call_names`) — slot-sharing bug otherwise
+
 ## Known fixed bugs
 - `codegen_expr.py` (was ~5168): `val & 0xFFFF` mask before LONG init was removed — it truncated bytes 2-3 for values > 65535
 - `compiler_pipeline.py:_predeclare_for_loop_temps`: `declare_temp` now takes `type_base: str` (was `is_word: bool`); end/step temps declared as LONG when loop var or bound is LONG; `RepeatUntilStmt` added to `scan_stmts` recursion

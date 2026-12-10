@@ -13,7 +13,6 @@
 ; System variables
 __MATH0                 = __LVSLOT_9
 __MATH1                 = __LVSLOT_10
-__TMP1:	.res 2
 ; Fixed-address variables
 _R                      = $9C40
 ; Constants
@@ -32,7 +31,7 @@ __LVSLOT_9:	.res 4
 _MAIN$X:	.res 1
 ; Word variables
 ; Long variables
-; ZP usage: 26 of 256 bytes ($00-$19), 230 free
+; ZP usage: 24 of 256 bytes ($00-$17), 232 free
 ; ---------------------------------------------------------------------------
 
 
@@ -226,7 +225,7 @@ __ZAP_ARR_COPY_1:
 	TXA
 	STA _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 53:     r[14] = lb[lb[0] - 4]   ; lb[1] = 06  nested subscript index
-	LDA _MAIN$LB+0
+	LDA _MAIN$LB
 	SEC
 	SBC #$04
 	TAY
@@ -271,11 +270,9 @@ __ZAP_ARR_COPY_1:
 	STA _R+18
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 59:     r[19] = cb[3] + cb[i]   ; 28 + 1E = 46
 	LDA __ARRAY_DATA_2+3
-	STA __TMP1
 	LDY _MAIN$I
-	LDA __ARRAY_DATA_2,Y
 	CLC
-	ADC __TMP1
+	ADC __ARRAY_DATA_2,Y
 	STA _R+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 60:     if gb[j] == $AB
 	LDY _MAIN$J

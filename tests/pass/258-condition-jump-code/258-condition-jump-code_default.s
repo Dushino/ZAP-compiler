@@ -75,8 +75,6 @@ _T$V                    = __LVSLOT_2
 	ASL
 	CLC
 	ADC _T$V
-	STA __MATH0
-	LDA __MATH0
 	STA _CALLS
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 14:     return v
 	LDA _T$V

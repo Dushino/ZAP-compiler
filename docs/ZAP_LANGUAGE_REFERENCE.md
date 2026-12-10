@@ -2025,7 +2025,7 @@ ZAP uses a lightweight register convention for the first parameters, with the re
 - **WORD + BYTE (first two parameters)**: WORD in `A`/`X`, BYTE in `Y`
 - **More parameters**: first parameters follow the rules above; remaining parameters are passed via `_PROC$PARAM` / `_FUNC$PARAM` locals as before.
 
-At function/procedure entry, register-passed values are stored into the usual parameter locals so existing code sees the same variables.
+At function/procedure entry, register-passed values are stored into the usual parameter locals so existing code sees the same variables. With `-O1` such a store may be omitted when the parameter local is never read afterwards (the value is used directly from the register); `asm` blocks and `@param` always see the stored parameter.
 
 #### Return Values
 

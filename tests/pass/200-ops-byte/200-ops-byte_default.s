@@ -197,16 +197,14 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 79:    a = ~a + 1  ; INC
 	LDA _A
 	EOR #$FF
-	STA __MATH0
-	INC __MATH0
-	LDA __MATH0
+	CLC
+	ADC #$01
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 80:    a = ~a - 1  ; DEC
 	LDA _A
 	EOR #$FF
-	STA __MATH0
-	DEC __MATH0
-	LDA __MATH0
+	SEC
+	SBC #$01
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 81:    a = a * 2   ; << 1
 	LDA _A
@@ -221,16 +219,12 @@ _MAIN:
 	EOR #$FF
 	CLC
 	ADC #$05
-	STA __MATH0
-	LDA __MATH0
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 84:    a = ~a - 5
 	LDA _A
 	EOR #$FF
 	SEC
 	SBC #$05
-	STA __MATH0
-	LDA __MATH0
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 85:    a = ~a * 5
 	LDA _A
@@ -299,22 +293,16 @@ _MAIN:
 	LDA _A
 	EOR #$FF
 	AND #$05
-	STA __MATH0
-	LDA __MATH0
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 91:    a = ~a | 5
 	LDA _A
 	EOR #$FF
 	ORA #$05
-	STA __MATH0
-	LDA __MATH0
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 92:    a = ~a ^ 5
 	LDA _A
 	EOR #$FF
 	EOR #$05
-	STA __MATH0
-	LDA __MATH0
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 93:    a = ~a && 5
 	LDA _A

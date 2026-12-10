@@ -262,10 +262,8 @@ __ZAP_endwhile_9:
 	STA _MAIN$__SBM_5+1
 	LDY #$00
 	LDA (__TMP0),Y
-	STA __TMP1
-	LDA #$03
 	CLC
-	ADC __TMP1
+	ADC #$03
 	STA __TMP2
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 67:     r[0] = sprites[0].x                 ; 02

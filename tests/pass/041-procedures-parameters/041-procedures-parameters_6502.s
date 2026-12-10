@@ -11,7 +11,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP1:	.res 2
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
@@ -20,7 +19,7 @@ __LVSLOT_2:	.res 1
 ; Pointer variables
 ; Byte variables
 _MAIN$X:	.res 1
-; ZP usage: 6 of 256 bytes ($00-$05), 250 free
+; ZP usage: 4 of 256 bytes ($00-$03), 252 free
 
 
 .segment "CODE"
@@ -46,10 +45,8 @@ _ADD$V                  = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/041-procedures-parameters/041-procedures-parameters.zap 2:     dst^ = dst^ + v
 	LDY #$00
 	LDA (_ADD$DST),Y
-	STA __TMP1
-	LDA _ADD$V
 	CLC
-	ADC __TMP1
+	ADC _ADD$V
 	LDY #$00
 	STA (_ADD$DST),Y
 	RTS

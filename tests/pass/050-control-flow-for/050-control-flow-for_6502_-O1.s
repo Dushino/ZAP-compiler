@@ -10,7 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP1:	.res 2
 __TMP2                  = __LVSLOT_9
 __TMP3                  = __LVSLOT_10
 ; Fixed-address variables
@@ -22,7 +21,7 @@ __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
 __LVSLOT_9:	.res 2
 ; Byte variables
-; ZP usage: 9 of 256 bytes ($00-$08), 247 free
+; ZP usage: 7 of 256 bytes ($00-$06), 249 free
 ; ---------------------------------------------------------------------------
 
 
@@ -78,10 +77,8 @@ __ZAP_while_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 12:         arr[i] = arr[i] + 1
 	TAY
 	LDA _MAIN$ARR,Y
-	STA __TMP1
-	LDA #$01
 	CLC
-	ADC __TMP1
+	ADC #$01
 	STA _MAIN$ARR,Y
 	INC _MAIN$I
 	INC _MAIN$I

@@ -10,7 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_6
 __TMP0                  = __LVSLOT_8
 __TMP2                  = __LVSLOT_9
 __TMP3                  = __LVSLOT_10
@@ -24,12 +23,11 @@ __LVSLOT_11:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
-__LVSLOT_6:	.res 4
 __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Byte variables
 _VAL:	.res 1
-; ZP usage: 17 of 256 bytes ($00-$10), 239 free
+; ZP usage: 13 of 256 bytes ($00-$0C), 243 free
 ; ---------------------------------------------------------------------------
 
 
@@ -233,7 +231,6 @@ __ZAP_endswitch_32:
 	ASL
 	SEC
 	SBC #$02
-	STA __MATH0
 	CMP #$0C
 	BNE __ZAP_else_36
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 104:         result = result + 1     ; 9
@@ -244,7 +241,6 @@ __ZAP_else_36:
 	ASL
 	SEC
 	SBC #$02
-	STA __MATH0
 	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 109:     if x == 12
 	CMP #$0C
@@ -257,7 +253,6 @@ __ZAP_else_39:
 	ASL
 	SEC
 	SBC #$02
-	STA __MATH0
 	JSR _ID
 	CMP #$0C
 	BNE __ZAP_else_42
@@ -269,7 +264,6 @@ __ZAP_else_42:
 	ASL
 	SEC
 	SBC #$02
-	STA __MATH0
 	STA _MAIN$__ZAP_SWITCH_VAL_45
 	CMP #$0C
 	BNE __ZAP_case_48

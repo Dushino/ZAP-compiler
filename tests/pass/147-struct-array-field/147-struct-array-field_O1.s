@@ -234,8 +234,6 @@ __ZAP_while_19:
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endwhile_20
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 75:         sum = sum + p.data[j]
-	LDA _MAIN$SUM
-	STA __TMP1
 	LDA #<_MAIN$P
 	LDX #>_MAIN$P
 	STA __TMP0
@@ -249,7 +247,7 @@ __ZAP_while_19:
 	STA __TMP0+1
 	LDA (__TMP0)
 	CLC
-	ADC __TMP1
+	ADC _MAIN$SUM
 	STA _MAIN$SUM
 	INC _MAIN$J
 	JMP __ZAP_while_19

@@ -105,6 +105,8 @@ Source text
   │
   ├─ codegen_expr.py    Code generation (~18 k lines — see below)
   │
+  ├─ regopt.py          -O1 only: register/flag/memory value tracking after the peephole
+  │                     (redundant/dead loads & stores, transfers, STZ; see docs/ARCHITECTURE.md)
   ├─ jump_threading.py  } -O1 only: post-process generated assembly
   ├─ dce.py             }
   └─ label_cleanup.py   }
