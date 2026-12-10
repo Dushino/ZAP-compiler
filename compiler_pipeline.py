@@ -883,6 +883,38 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
     func_names = {af.ast.name for af in analyzed_funcs}
     valid_callees = proc_names | func_names
 
+    # Locals whose address is taken (@x, @arr[i], @s.field) can be accessed through
+    # a pointer at any time (also inside callees), so they never share a slot.
+    def _address_taken_names(routine) -> set[str]:
+        """Return upper-case names of locals used as the root of an @ operand."""
+        from ast_nodes import UnOp, Identifier, SubscriptExpr, FieldAccess
+        names: set[str] = set()
+
+        def _on_unary(node) -> None:
+            if node.op != UnOp.ADDROF:
+                return
+            cur = node.expr
+            while True:
+                if isinstance(cur, Identifier):
+                    names.add(cur.name.upper())
+                    return
+                if isinstance(cur, SubscriptExpr):
+                    cur = cur.array
+                elif isinstance(cur, FieldAccess) and not getattr(cur, "is_deref", False):
+                    cur = cur.object
+                else:
+                    return
+
+        for st in routine.ast.body:
+            walk_stmt(st, on_unary_expr=_on_unary)
+        for sym in routine.locals:
+            walk_initializer(getattr(sym, "init", None), on_unary_expr=_on_unary)
+        return names
+
+    addr_taken: dict[str, set[str]] = {
+        r.ast.name: _address_taken_names(r) for r in list(analyzed_procs) + list(analyzed_funcs)
+    }
+
     # Local identity mapping
     local_info: dict[str, Symbol] = {}
     local_class: dict[str, tuple] = {}
@@ -891,6 +923,8 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
     def _add_local(sym: Symbol, routine_name: str, ids: list[str]) -> None:
         """Register an eligible local symbol for liveness analysis."""
         if not is_eligible(sym):
+            return
+        if sym.name.upper() in addr_taken.get(routine_name, set()):
             return
         key = class_for(sym)
         if key is None:

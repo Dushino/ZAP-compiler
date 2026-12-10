@@ -1038,7 +1038,7 @@ for a repeated-add loop.
 
 **Compile-time constant indexes** — when the array index is a compile-time constant
 expression (e.g., `SCREEN_Y_SIZE - 1` where `SCREEN_Y_SIZE` is a `const`), the compiler
-evaluates the entire byte offset at compile time and emits a direct two-instruction load.
+evaluates the entire byte offset at compile time and addresses the element directly.
 This works for simple arrays, struct arrays, and multi-dimensional arrays:
 
 ```zap
@@ -1047,9 +1047,12 @@ word vlstart[ROWS] @50000
 
 proc update()
     word ptr = vlstart[ROWS - 1]   ; offset = (ROWS-1)*2 = 46 = $2E — compile-time
-    ; Emits:  LDA #$2E / LDX #$00  — no runtime multiply needed
+    ; Emits:  LDA _VLSTART+46 / LDX _VLSTART+47  — no runtime multiply needed
 end
 ```
+
+For struct arrays that fit in 256 bytes the index multiply above is done in 8 bits and the
+result goes straight to `Y` (see *How Arrays Are Accessed*).
 
 ### Multiply by Small Constant (Shift-Add)
 
@@ -1586,23 +1589,52 @@ Pointers are treated as WORD for type-compatibility purposes, so `func word f()`
 
 ### How Arrays Are Accessed
 
+**Small arrays (whole storage ≤ 256 bytes) with a `byte` (or constant) index** use
+indexed absolute addressing — no pointer arithmetic, no temporaries:
+
 ```zap
 byte arr[5]
-byte index = 2
-byte value = arr[index]
+word warr[10]
+byte m[3][4]
+byte i = 2
+byte v = arr[i]       ; LDY _I / LDA _ARR,Y
+word w = warr[i]      ; LDA _I / ASL A / TAY / LDA _WARR,Y / LDX _WARR+1,Y
+arr[i] = v            ; LDY _I / LDA _V / STA _ARR,Y
+v = m[2][i]           ; LDY _I / LDA _M+8,Y        (constant indices fold into the address)
+v = arr[3]            ; LDA _ARR+3                 (all indices constant: absolute address)
 ```
 
-Compiles to:
+This applies to 1-D and multi-dimensional arrays of `byte`, `word`, `long` and pointers,
+to `const` arrays, and to scalar fields of struct arrays (`sprites[i].x` → `LDA _SPRITES,Y`
+with `Y = i * sizeof(Sprite)`).  `low()`/`high()` of such an element read only the one byte.
+Stores into zero-page arrays use `X` (`STA zp,X`).  While the index register provably still
+holds the same `index * element size` (no label merge, call, write to the index variable
+or to the register in between), it is not recomputed — e.g. all field accesses of
+`sprites[i]` inside one loop body share a single `TAY`.
+
+Because the offset is computed in 8 bits, an **out-of-bounds index** wraps within the
+first 256 bytes of the array instead of reaching memory behind it (out-of-bounds access is
+undefined behaviour either way).
+
+**Other accesses** — arrays larger than 256 bytes, `word` indices, subscripts of pointer
+variables (`p[i]`) and `PORT` arrays — compute the element address into `TMP0` and use
+`(TMP0),Y`:
+
 ```asm
-; Calculate: base + index
-LDA #<ARR           ; Low byte of array address
+LDA _I              ; index (× element size)
+LDX #$00
 CLC
-ADC _INDEX          ; Add index
-STA TMP0            ; Store in temp
-; Load value
-LDY #0
-LDA (TMP0),Y        ; Indirect addressing
+ADC #<_BIG          ; + base address
+STA TMP0
+TXA
+ADC #>_BIG
+STA TMP0+1
+LDY #$00
+LDA (TMP0),Y        ; indirect indexed load
 ```
+
+`for` loops over such large byte arrays (`for i = 0 to N`, step 1) may use a running
+pointer instead of recomputing the address each iteration.
 
 ### Binary Number Literals
 

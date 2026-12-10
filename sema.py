@@ -673,7 +673,11 @@ class DeclarationAnalyzer:
                         if size_expr is not None:
                             raise SemanticError("Array initializer size mismatch", node=size_expr)
                         raise SemanticError("Array initializer size mismatch", node=d)
-                    
+
+                    # Resolve inferred dimension (same rule as non-const arrays)
+                    if array_dims and None in array_dims:
+                        array_dims[-1] = len(d.initializer.values)
+
                 # Use effective rd/wr computed earlier
                 
                     sym = Symbol(
@@ -743,7 +747,11 @@ class DeclarationAnalyzer:
                 
                 if array_len is None:
                     array_len: int = len(d.initializer.value) + 1
-                
+
+                # Resolve inferred dimension (string length + NUL terminator)
+                if array_dims and None in array_dims:
+                    array_dims[-1] = len(d.initializer.value) + 1
+
                 # Use effective rd/wr computed earlier
                 sym = Symbol(
                     name=d.name,

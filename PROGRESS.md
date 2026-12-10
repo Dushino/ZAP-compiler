@@ -1,5 +1,66 @@
 # Progress Tracker
 
+## Optimisation C1: indexed addressing for small arrays (2026-12-10)
+
+### Summary
+
+Element accesses of arrays whose whole storage fits in 256 bytes no longer build a
+pointer in `TMP0`. With a `byte` index they use indexed absolute addressing
+(`LDY i / LDA arr,Y`, `STA arr,Y`), constant indices fold into the address
+(`LDA arr+K`, `m[2][j]` → `LDA m+8,Y`). Covers 1-D and multi-dimensional arrays of
+byte/word/long/pointer elements, const arrays, scalar fields of struct arrays
+(`sprites[i].x` → `LDA _SPRITES,Y`, `Y = i*sizeof`) and `low()/high()` of elements.
+The index register is reused while it provably still holds the same value.
+Measured on the test suite (215 original tests, -O1): −4.1 % bytes; on the BIOS
+project −8.9 % user-code bytes; copy loop body 21 → 3 instructions.
+
+Several pre-existing bugs found while testing were fixed (see below).
+
+### Changes
+
+- **codegen_expr.py**
+  - New helpers: `_small_array_layout`, `_small_array_access`,
+    `_small_struct_field_access`, `_small_element_access`, `_emit_index_to_reg`
+    (+ index register cache `_index_cache_key` / `_index_reg_holds`),
+    `_emit_small_array_load`, `_emit_small_array_byte`, `_byte_source_operands`,
+    `_gen_indexed_array_store`, `_const_array_data_label`, `_byte_load_needs_x`,
+    `_emit_tmp0_element_access`, `_emit_indirect_load_zero`, `_label_plus`.
+  - `_gen_subscript` / `_gen_field_access` / `gen_assign` / `low()` / `high()` use the
+    indexed path; the special X-indexed pointer-array store path was merged into it.
+  - `_gen_store_value`: shared RHS evaluation for stores (scalar and element targets).
+  - Loop strength reduction (running pointer) is no longer used for small arrays.
+- **compiler_pipeline.py**: locals whose address is taken (`@x`) are excluded from
+  liveness slot sharing.
+- **ast_walker.py**: new `on_unary_expr` callback.
+- **sema.py**: inferred size of `const` arrays is stored in `array_dims` too.
+
+### Bugs fixed
+
+- for-loop strength reduction assumed Y = 0 for the whole body (a call passing a 3rd
+  argument in Y broke `arr[i]` reads) and hoisted a constant into A although the loop
+  condition reloads A (`big[i] = 5` stored `i`).
+- while-loop strength reduction (`while v <= K / arr[v] = c / v += s`) read `v+1` of a
+  BYTE variable and never updated `v`; removed.
+- An address-taken local (`p = @x`) could share its slot with a callee's local.
+- Indexing an inferred-size `const word` array crashed the compiler.
+- `la[i] = w` (WORD into a LONG element, variable index) crashed (`rhs_t` unbound).
+- BYTE/WORD call, subscript, field, deref, builtin or unary results assigned to a
+  LONG kept stale `MATH0` bytes.
+- `func word f(byte v) return $1000 + v` used the caller's X as high byte.
+- Multi-dimensional arrays (> 256 B) with a variable index and a non-power-of-two
+  stride: the offset accumulator `TMP4` was clobbered by the multiply helper; LONG
+  element loads/stores with variable indices read/wrote one byte only.
+- Peephole `TXA/STA → STX`, `TYA/STA → STY` produced `STX abs,Y` / `STY abs,X`.
+
+### Tests
+
+- New: `250-loop-strength-reduction`, `251-addr-taken-local`, `252-indexed-array-read`,
+  `253-indexed-array-write`, `254-store-widening`, `255-multidim-array-access`,
+  `256-struct-array-indexed`, `257-index-register-cache`.
+- `make tests`: 223 pass tests (all 4 variants) + 150 fail tests, 0 errors.
+
+---
+
 ## Feature: Struct `==` and `!=` operators (2026-06-26)
 
 ### Summary

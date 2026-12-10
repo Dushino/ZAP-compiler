@@ -220,6 +220,18 @@
 - **Bug fixed (symbols.py)**: `StructFieldInfo.width` property compared lowercase but `base_type` is stored uppercase → returned 0 for all primitive fields; fixed with `.upper()` normalisation
 - **Bug fixed (codegen_expr.py)**: struct `ListInit` codegen used `sym.type.base == "WORD"` (always False for struct types) → WORD/pointer fields only stored low byte; replaced with `_build_struct_init_layout(fields)` helper that uses actual `(offset, width)` per field; const path emits `LDA #byte / STA dest+offset` per byte (user-requested pattern); removes spurious `LDX #$00` for byte fields
 
+## Optimisation audit (2026-12-10)
+- Tooling in `generated_tests/opt_audit/`: `opt_audit.py` (CFG value-numbering + reg/flag/memory liveness over a `.s`; reports redundant loads/stores, dead code, STZ/transfer chances), `codegen_patterns.py` (multi-instruction anti-patterns), `ngrams.py`, `report_metrics.py` (bytes/cycles per test from `tests/tests_report.txt`), `probes/*.zap` (realistic code samples)
+- Invariant: callers rely on N/Z after `JSR` of a BYTE function (`JSR _F ; BEQ`), so a BYTE function must return with N/Z reflecting A — epilogue optimisations must keep this
+- Hazard: there is no `volatile` for globals written by an ISR (e.g. BIOS `SYS_TMR`, ACIA ring indexes); only PORT/fixed-address vars are treated as volatile. Any cross-statement/loop memory caching needs such a qualifier first
+
+## C1 small-array indexed addressing (2026-12-10)
+- Entry point: `_small_element_access(expr)` → (label, width, const_off, var_index, scale, sym); used by `_gen_subscript` (load), `_gen_field_access` (load), `gen_assign` → `_gen_indexed_array_store`, `low()/high()`
+- Eligibility: whole array storage ≤ 256 B (`_small_array_layout`), every non-constant index BYTE-typed, not PORT; struct arrays only for scalar fields
+- Loads always index with Y (X may carry the high byte / callers may expect X preserved); stores into ZP arrays use X
+- Index register cache (`_idx_reg_cache`, `_index_reg_holds`) scans emitted code with a small dataflow; only `__ZAP_(then|else|endif|REL_*|while_body|endwhile|CMP_*|INC_WORD)_N` labels are treated as forward-only — loop-head labels end the scan. Adding new forward-only label kinds needs care
+- Value evaluation for stores goes through `_gen_store_value` (also the general assignment path): non-BinaryExpr non-LONG values into LONG targets are evaluated in their own type and zero-extended
+
 ## Known fixed bugs
 - `codegen_expr.py` (was ~5168): `val & 0xFFFF` mask before LONG init was removed — it truncated bytes 2-3 for values > 65535
 - `compiler_pipeline.py:_predeclare_for_loop_temps`: `declare_temp` now takes `type_base: str` (was `is_word: bool`); end/step temps declared as LONG when loop var or bound is LONG; `RepeatUntilStmt` added to `scan_stmts` recursion

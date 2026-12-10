@@ -11,9 +11,9 @@ expression, statement, or initializer tree.  Callers supply callbacks for
 the semantically-interesting nodes; this module handles all structural
 recursion.
 
-    walk_expr(expr, *, on_identifier=None, on_call_expr=None)
-    walk_stmt(stmt, *, on_call_stmt=None, on_identifier=None, on_call_expr=None)
-    walk_initializer(init, *, on_identifier=None, on_call_expr=None)
+    walk_expr(expr, *, on_identifier=None, on_call_expr=None, on_unary_expr=None)
+    walk_stmt(stmt, *, on_call_stmt=None, on_identifier=None, on_call_expr=None, on_unary_expr=None)
+    walk_initializer(init, *, on_identifier=None, on_call_expr=None, on_unary_expr=None)
 
 Callback signatures
 -------------------
@@ -25,6 +25,9 @@ on_call_expr(node: CallExpr) -> None
 
 on_call_stmt(node: CallStmt) -> None
     Called for every CallStmt before its argument list is walked.
+
+on_unary_expr(node: UnaryExpr) -> None
+    Called for every UnaryExpr (e.g. @x address-of) before its operand is walked.
 
 All callbacks default to None (no-op).  The walker always recurses fully
 regardless of which callbacks are provided.
@@ -45,6 +48,7 @@ def walk_expr(
     *,
     on_identifier: Callable | None = None,
     on_call_expr: Callable | None = None,
+    on_unary_expr: Callable | None = None,
 ) -> None:
     """Recursively visit every node in an expression tree.
 
@@ -66,6 +70,8 @@ def walk_expr(
     if expr is None:
         return
 
+    kw = dict(on_identifier=on_identifier, on_call_expr=on_call_expr, on_unary_expr=on_unary_expr)
+
     if isinstance(expr, (IntLiteral, StringLiteral)):
         return
 
@@ -76,32 +82,34 @@ def walk_expr(
 
     if isinstance(expr, FieldAccess):
         # Recurse into the object (e.g. the struct variable in global.field).
-        walk_expr(expr.object, on_identifier=on_identifier, on_call_expr=on_call_expr)
+        walk_expr(expr.object, **kw)
         return
 
     if isinstance(expr, CallExpr):
         if on_call_expr is not None:
             on_call_expr(expr)
         for a in expr.args:
-            walk_expr(a, on_identifier=on_identifier, on_call_expr=on_call_expr)
+            walk_expr(a, **kw)
         return
 
     if isinstance(expr, BinaryExpr):
-        walk_expr(expr.left, on_identifier=on_identifier, on_call_expr=on_call_expr)
-        walk_expr(expr.right, on_identifier=on_identifier, on_call_expr=on_call_expr)
+        walk_expr(expr.left, **kw)
+        walk_expr(expr.right, **kw)
         return
 
     if isinstance(expr, UnaryExpr):
-        walk_expr(expr.expr, on_identifier=on_identifier, on_call_expr=on_call_expr)
+        if on_unary_expr is not None:
+            on_unary_expr(expr)
+        walk_expr(expr.expr, **kw)
         return
 
     if isinstance(expr, DerefExpr):
-        walk_expr(expr.pointer, on_identifier=on_identifier, on_call_expr=on_call_expr)
+        walk_expr(expr.pointer, **kw)
         return
 
     if isinstance(expr, SubscriptExpr):
-        walk_expr(expr.array, on_identifier=on_identifier, on_call_expr=on_call_expr)
-        walk_expr(expr.index, on_identifier=on_identifier, on_call_expr=on_call_expr)
+        walk_expr(expr.array, **kw)
+        walk_expr(expr.index, **kw)
         return
 
 
@@ -111,6 +119,7 @@ def walk_stmt(
     on_call_stmt: Callable | None = None,
     on_identifier: Callable | None = None,
     on_call_expr: Callable | None = None,
+    on_unary_expr: Callable | None = None,
 ) -> None:
     """Recursively visit every node in a statement tree.
 
@@ -134,7 +143,7 @@ def walk_stmt(
     )
 
     # Keyword arguments forwarded to every recursive call.
-    kw_expr = dict(on_identifier=on_identifier, on_call_expr=on_call_expr)
+    kw_expr = dict(on_identifier=on_identifier, on_call_expr=on_call_expr, on_unary_expr=on_unary_expr)
     kw_stmt = dict(on_call_stmt=on_call_stmt, **kw_expr)
 
     if isinstance(stmt, (BreakStmt, ContinueStmt)):
@@ -204,6 +213,7 @@ def walk_initializer(
     *,
     on_identifier: Callable | None = None,
     on_call_expr: Callable | None = None,
+    on_unary_expr: Callable | None = None,
 ) -> None:
     """Recursively visit every expression node reachable from an initializer.
 
@@ -220,7 +230,7 @@ def walk_initializer(
     if init is None:
         return
 
-    kw = dict(on_identifier=on_identifier, on_call_expr=on_call_expr)
+    kw = dict(on_identifier=on_identifier, on_call_expr=on_call_expr, on_unary_expr=on_unary_expr)
 
     if isinstance(init, ExprInit):
         walk_expr(init.expr, **kw)

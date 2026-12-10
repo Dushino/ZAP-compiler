@@ -4,6 +4,7 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
+import re
 import sys
 from typing import Any, Callable, Literal, NoReturn, Sequence, cast
 from version import __version__
@@ -120,7 +121,8 @@ class CodeGen:
         self.assign_target_blocked: bool = False
         # Loop strength reduction: (array_asm, index_var_name) → ptr_asm for running pointers
         self._loop_strength_ptr: dict[tuple[str, str], str] = {}
-        self._loop_strength_const: int | None = None  # hoisted constant value (A preloaded)
+        # Index register cache for small-array accesses: reg → ((var_asm, scale), code_pos, last_line)
+        self._idx_reg_cache: dict[str, tuple[tuple[str, int], int, str | None]] = {}
         # Control-flow stacks
         self.loop_stack: list[tuple[str, str]] = []
         self.break_stack: list[str] = []
@@ -1968,6 +1970,15 @@ class CodeGen:
             self.emit("\tLDA #$00")
             for op in operands:
                 self.emit(f"\tSTA {op}")
+
+    # Load A from (ptr) without relying on the current value of Y.
+    def _emit_indirect_load_zero(self, ptr: str) -> None:
+        """Emit LDA (ptr) — 65C02 zero-page indirect, 6502 LDY #0 / LDA (ptr),Y."""
+        if self.is_65c02:
+            self.emit(f"\tLDA ({ptr})")
+        else:
+            self.emit("\tLDY #$00")
+            self.emit(f"\tLDA ({ptr}),Y")
 
     def _emit_indirect_store_zero(self, ptr: str) -> None:
         """Emit indirect store zero.
@@ -4812,14 +4823,16 @@ class CodeGen:
             return parts[0].upper(), (parts[1].strip() if len(parts) > 1 else "")
 
         def _sty_compatible(operand: str) -> bool:
-            """True if STA operand is valid for STY (no ,Y and no indirect)."""
-            op = operand.upper()
-            return "(" not in op and not op.endswith(",Y")
+            """True if STA operand is valid for STY: zp/abs only.  STY zp,X exists but
+            abs,X does not, and zero-page placement is unknown here → no indexing."""
+            op = operand.upper().replace(" ", "")
+            return "(" not in op and not op.endswith(",Y") and not op.endswith(",X")
 
         def _stx_compatible(operand: str) -> bool:
-            """True if STA operand is valid for STX (no ,X and no indirect)."""
-            op = operand.upper()
-            return "(" not in op and not op.endswith(",X")
+            """True if STA operand is valid for STX: zp/abs only.  STX zp,Y exists but
+            abs,Y does not, and zero-page placement is unknown here → no indexing."""
+            op = operand.upper().replace(" ", "")
+            return "(" not in op and not op.endswith(",X") and not op.endswith(",Y")
 
         def _a_dead_after(code: list[str], idx: int) -> bool:
             """Return True if A is definitely dead at position idx (first real instruction reloads A)."""
@@ -9091,177 +9104,103 @@ class CodeGen:
         # Default BYTE
         return 1
 
-    def _gen_multidim_subscript(self, indices: list, sym: Symbol, 
+    def _gen_multidim_subscript(self, indices: list, sym: Symbol,
                                 load_only: bool, calc_addr_only: bool = False) -> None:
-        """Generate code for multi-dimensional subscript with known dimensions.
-        
+        """Generate code for a multi-dimensional subscript through a pointer in TMP0.
+
+        Used for arrays that are not accessed with indexed absolute addressing
+        (storage > 256 bytes, pointer parameters, non-BYTE indices).
         For arr[i][j][k] with dimensions [d1, d2, d3] and element width E:
-        Strides: [d2*d3*E, d3*E, E]
-        Offset = i*s[0] + j*s[1] + k*s[2]
-        
-        OPTIMIZATION: If all indices are compile-time constants (IntLiteral),
-        compute the offset at compile time rather than runtime.
+            strides = [d2*d3*E, d3*E, E],  offset = i*s0 + j*s1 + k*s2
+        Constant indices are folded at compile time.  Each variable term index*stride
+        is parked on the hardware stack, so neither the multiply helper (TMP3/TMP4)
+        nor later index expressions can clobber a running sum; the terms are added
+        to the base address only after all indices have been evaluated.
         """
         dims = self._get_array_dimensions_for_codegen(sym)
         if not dims:
             self._raise_error("Multi-dimensional array dimensions must be known")
-        
+
         element_width: int = self._calculate_element_width(sym)
-        
-        # Calculate strides (least significant to most)
-        strides = []
+
+        strides: list[int] = []
         stride: int = element_width
         for i in range(len(dims) - 1, -1, -1):
             strides.insert(0, stride)
             stride *= dims[i]
-        
-        # OPTIMIZATION: Try to evaluate all indices as compile-time constants
-        # (handles IntLiteral, const identifiers, and constant expressions like CONST-1).
+
         _folded_indices: list[int | None] = [self._try_eval_const(idx) for idx in indices]
-        all_indices_const: bool = all(v is not None for v in _folded_indices)
+        const_off: int = sum((f or 0) * st for f, st in zip(_folded_indices, strides))
+        var_terms: list[tuple[Expr, int]] = [
+            (idx, st) for idx, st, f in zip(indices, strides, _folded_indices) if f is None
+        ]
 
-        if all_indices_const:
-            # Compile-time address calculation - OPTIMIZED
-            # Calculate offset: offset = i*stride[0] + j*stride[1] + k*stride[2] + ...
-            compile_time_offset = 0
-            for folded_val, stride_val in zip(_folded_indices, strides):
-                compile_time_offset += (folded_val or 0) * stride_val
-            
-            # Get offset as low and high bytes
-            offset_low = compile_time_offset & 0xFF
-            offset_high = (compile_time_offset >> 8) & 0xFF
-            
-            # Load base address into A/X (handles both static arrays and pointer parameters)
-            self._load_sym_base_addr(sym)
-            if compile_time_offset == 0:
-                # No offset — store base address directly into TMP0/TMP0+1
-                self.emit("\tSTA TMP0")
-                self.emit("\tSTX TMP0+1")
-            else:
-                # Add compile-time offset: A/X += offset (with carry between bytes)
-                self.emit("\tCLC")
-                self.emit(f"\tADC #${offset_low:02X}")
-                self.emit("\tSTA TMP0")
-                self.emit("\tTXA")
-                self.emit(f"\tADC #${offset_high:02X}")
-                self.emit("\tSTA TMP0+1")
-            
-            # If only calculating address, stop here
-            if calc_addr_only:
-                return
+        # A LONG value to store lives in MATH0, which index expressions may use: keep it on the stack.
+        save_long: bool = bool(var_terms) and not load_only and not calc_addr_only and element_width == 4
+        if save_long:
+            for k in range(4):
+                self.emit(f"\tLDA MATH0{'' if k == 0 else f'+{k}'}")
+                self.emit("\tPHA")
 
-            if load_only:
-                if element_width == 4:
-                    # LONG element: load 4 bytes into MATH0
-                    self.emit("\tLDY #$00")
-                    self.emit("\tLDA (TMP0),Y")
-                    self.emit("\tSTA MATH0")
-                    self.emit("\tINY")
-                    self.emit("\tLDA (TMP0),Y")
-                    self.emit("\tSTA MATH0+1")
-                    self.emit("\tINY")
-                    self.emit("\tLDA (TMP0),Y")
-                    self.emit("\tSTA MATH0+2")
-                    self.emit("\tINY")
-                    self.emit("\tLDA (TMP0),Y")
-                    self.emit("\tSTA MATH0+3")
-                elif element_width == 2:
-                    self.emit("\tLDY #1")
-                    self.emit("\tLDA (TMP0),Y")
-                    self.emit("\tTAX")  # X = high byte
-                    self.emit("\tDEY")
-                    self.emit("\tLDA (TMP0),Y")
-                else:
-                    self.emit("\tLDY #$00")
-                    self.emit("\tLDA (TMP0),Y")
-                    # For BYTE element, only set X if final target is not BYTE
-                    # If target is BYTE, we only need the low byte in A
-                    need_x = True
-                    if self.assign_target_type:
-                        if hasattr(self.assign_target_type, 'base'):
-                            if (self.assign_target_type.base == "BYTE" and
-                                not getattr(self.assign_target_type, 'is_pointer', False)):
-                                need_x = False
-                    if need_x:
-                        self.emit("\tLDX #$00")
-            else:
-                # Store RHS value (in TMP2/TMP2+1 for WORD/BYTE, MATH0 for LONG)
-                if element_width == 4:
-                    # LONG element: store 4 bytes from MATH0
-                    self.emit("\tLDY #$00")
-                    self.emit("\tLDA MATH0")
-                    self.emit("\tSTA (TMP0),Y")
-                    self.emit("\tINY")
-                    self.emit("\tLDA MATH0+1")
-                    self.emit("\tSTA (TMP0),Y")
-                    self.emit("\tINY")
-                    self.emit("\tLDA MATH0+2")
-                    self.emit("\tSTA (TMP0),Y")
-                    self.emit("\tINY")
-                    self.emit("\tLDA MATH0+3")
-                    self.emit("\tSTA (TMP0),Y")
-                elif element_width == 2:
-                    self.emit("\tLDA TMP2")
-                    self.emit("\tLDY #$00")
-                    self.emit("\tSTA (TMP0),Y")
-                    self.emit("\tINY")
-                    self.emit("\tLDA TMP2+1")
-                    self.emit("\tSTA (TMP0),Y")
-                else:
-                    self.emit("\tLDA TMP2")
-                    self._emit_indirect_store_zero("TMP0")
-            return
-        
-        # Runtime address calculation (for non-constant indices)
-        # Note: RHS value is already in TMP2/TMP2+1 (saved by gen_assign before calling this method)
-        
-        # Calculate total offset for address: TMP4/TMP4+1 will accumulate
-        self.emit("\tLDA #$00")
-        self.emit("\tSTA TMP4")
-        self.emit("\tSTA TMP4+1")
-        
-        # Add each index * stride to offset
-        for idx_expr, stride_val, _fidx in zip(indices, strides, _folded_indices):
-            # If the index is a compile-time constant, emit the pre-scaled value directly.
-            if _fidx is not None:
-                const_off_part: int = _fidx * stride_val
-                self.emit(f"\tLDA #${const_off_part & 0xFF:02X}")
-                self.emit(f"\tLDX #${(const_off_part >> 8) & 0xFF:02X}")
-            else:
-                # Evaluate index expression -> A, then multiply by stride -> A (low) / X (high)
-                self.gen_expr(idx_expr)
-                _idx_t: ExprType = self.tc_check(idx_expr)
-                _idx_is_word: bool = _idx_t.sem_type.base != "BYTE" or _idx_t.sem_type.is_pointer
-                self._gen_index_multiply(stride_val, word_index=_idx_is_word)
-            # Now A/X has (index * stride), add to TMP4
-            self.emit("\tCLC")
-            self.emit("\tADC TMP4")
-            self.emit("\tSTA TMP4")
+        for idx_expr, stride_val in var_terms:
+            # index → A (/X), × stride → A (low) / X (high), parked on the stack
+            self.gen_expr(idx_expr)
+            _idx_t: ExprType = self.tc_check(idx_expr)
+            _idx_is_word: bool = _idx_t.sem_type.base != "BYTE" or _idx_t.sem_type.is_pointer
+            self._gen_index_multiply(stride_val, word_index=_idx_is_word)
+            self.emit("\tPHA")
             self.emit("\tTXA")
-            self.emit("\tADC TMP4+1")
-            self.emit("\tSTA TMP4+1")
-        
-        # Load base address -> TMP0/TMP0+1 (handles static arrays and pointer parameters)
+            self.emit("\tPHA")
+
+        # TMP0 = base (+ constant offset) (+ every stacked term)
         self._load_sym_base_addr(sym)
-        self.emit("\tSTA TMP0")
-        self.emit("\tSTX TMP0+1")
-        
-        # TMP4/TMP4+1 now has total offset, add to base address in TMP0
-        self.emit("\tLDA TMP4")
-        self.emit("\tCLC")
-        self.emit("\tADC TMP0")
-        self.emit("\tSTA TMP0")
-        self.emit("\tLDA TMP4+1")
-        self.emit("\tADC TMP0+1")
-        self.emit("\tSTA TMP0+1")
-        
-        # If only calculating address, stop here
+        if const_off == 0:
+            self.emit("\tSTA TMP0")
+            self.emit("\tSTX TMP0+1")
+        else:
+            self.emit("\tCLC")
+            self.emit(f"\tADC #${const_off & 0xFF:02X}")
+            self.emit("\tSTA TMP0")
+            self.emit("\tTXA")
+            self.emit(f"\tADC #${(const_off >> 8) & 0xFF:02X}")
+            self.emit("\tSTA TMP0+1")
+        for _ in var_terms:
+            self.emit("\tPLA")          # term high byte
+            self.emit("\tTAX")
+            self.emit("\tPLA")          # term low byte
+            self.emit("\tCLC")
+            self.emit("\tADC TMP0")
+            self.emit("\tSTA TMP0")
+            self.emit("\tTXA")
+            self.emit("\tADC TMP0+1")
+            self.emit("\tSTA TMP0+1")
+
         if calc_addr_only:
             return
-        
-        # Load or store element at TMP0
+        if save_long:
+            # stacked MATH0+3 .. MATH0+0 → element bytes 3 .. 0
+            self.emit("\tLDY #$03")
+            for k in range(4):
+                self.emit("\tPLA")
+                self.emit("\tSTA (TMP0),Y")
+                if k < 3:
+                    self.emit("\tDEY")
+            return
+        self._emit_tmp0_element_access(element_width, load_only)
+
+    # Load or store the element addressed by TMP0 (store value: TMP2 for BYTE/WORD, MATH0 for LONG).
+    def _emit_tmp0_element_access(self, element_width: int, load_only: bool) -> None:
+        """Shared tail of the pointer-based subscript paths (1-D and multi-dimensional)."""
         if load_only:
-            if element_width == 2:
+            if element_width == 4:
+                # LONG element: load 4 bytes into MATH0
+                self.emit("\tLDY #$00")
+                for k in range(4):
+                    if k:
+                        self.emit("\tINY")
+                    self.emit("\tLDA (TMP0),Y")
+                    self.emit(f"\tSTA MATH0{'' if k == 0 else f'+{k}'}")
+            elif element_width == 2:
                 self.emit("\tLDY #1")
                 self.emit("\tLDA (TMP0),Y")
                 self.emit("\tTAX")  # X = high byte
@@ -9270,18 +9209,28 @@ class CodeGen:
             else:
                 self.emit("\tLDY #$00")
                 self.emit("\tLDA (TMP0),Y")
-                self.emit("\tLDX #$00")
+                # For BYTE element, only set X if the consumer needs a 16-bit value
+                if self._byte_load_needs_x():
+                    self.emit("\tLDX #$00")
         else:
-            # Store RHS value (in TMP2/TMP2+1)
-            self.emit("\tLDA TMP2")
-            if element_width == 2:
+            if element_width == 4:
+                # LONG store: write 4 bytes from MATH0 via (TMP0),Y
                 self.emit("\tLDY #$00")
-                self.emit("\tSTA (TMP0),Y")
-                self.emit("\tINY")
-                self.emit("\tLDA TMP2+1")
-                self.emit("\tSTA (TMP0),Y")
+                for k in range(4):
+                    if k:
+                        self.emit("\tINY")
+                    self.emit(f"\tLDA MATH0{'' if k == 0 else f'+{k}'}")
+                    self.emit("\tSTA (TMP0),Y")
             else:
-                self._emit_indirect_store_zero("TMP0")
+                self.emit("\tLDA TMP2")
+                if element_width == 2:
+                    self.emit("\tLDY #$00")
+                    self.emit("\tSTA (TMP0),Y")
+                    self.emit("\tINY")
+                    self.emit("\tLDA TMP2+1")
+                    self.emit("\tSTA (TMP0),Y")
+                else:
+                    self._emit_indirect_store_zero("TMP0")
 
     def _gen_index_multiply(self, n: int, offset_fits_byte: bool = False, word_index: bool = False) -> None:
         """Multiply index by compile-time constant n.  Result in A (low) / X (high).
@@ -9475,6 +9424,501 @@ class CodeGen:
         except Exception:
             return None
 
+    # Return the ROM data label (__ARRAY_DATA_n) holding the initialiser of a const array.
+    def _const_array_data_label(self, sym: Symbol) -> str:
+        """Register (if needed) and return the data label of const array `sym`."""
+        if sym.init and isinstance(sym.init, ListInit):
+            values: list[int] = [ex.value for ex in sym.init.values if isinstance(ex, IntLiteral)]
+            data_key: tuple[tuple[int, ...], str] = (tuple(values), sym.type.base)
+        elif sym.init and isinstance(sym.init, StringInit):
+            if sym.type.base != "BYTE":
+                self._raise_error("String init only supported for byte arrays")
+            data_key = (tuple([ord(ch) for ch in sym.init.value] + [0]), "BYTE")
+        else:
+            self._raise_error(f"Const array '{sym.name}' has no initialization")
+        if data_key not in self.array_literals:
+            self.array_id += 1
+            self.array_literals[data_key] = f"__ARRAY_DATA_{self.array_id}"
+        return self.array_literals[data_key]
+
+    # Storage of a small static array: (base_label, element_width, dims) when it fits in 256 bytes.
+    def _small_array_layout(self, sym: Symbol) -> tuple[str, int, list[int]] | None:
+        """Indexed absolute addressing (LDA base+off,Y) is used for arrays whose whole
+        storage fits in 256 bytes, so every in-bounds byte offset fits in an index
+        register.  Elements must be BYTE, WORD, LONG or pointers (struct elements go
+        through field access).  PORT arrays keep the generic pointer path.
+        """
+        if not sym.is_array or sym.is_port:
+            return None
+        dims: list = self._get_array_dimensions_for_codegen(sym)
+        if not dims or any(d is None or d <= 0 for d in dims):
+            return None
+        if sym.type.is_struct and not sym.type.is_pointer:
+            return None
+        width: int = self._calculate_element_width(sym)
+        total: int = width
+        for d in dims:
+            total *= d
+        if width not in (1, 2, 4) or total > 256:
+            return None
+        if sym.is_const:
+            if not sym.init:
+                return None
+            return self._const_array_data_label(sym), width, list(dims)
+        return sym.asm_name(), width, list(dims)
+
+    # (base_label, element_width) for a small 1-D array (used by loop strength reduction checks).
+    def _indexed_array_base(self, sym: Symbol) -> tuple[str, int] | None:
+        """1-D view of _small_array_layout."""
+        lay = self._small_array_layout(sym)
+        if lay is None or len(lay[2]) != 1:
+            return None
+        return lay[0], lay[1]
+
+    # Describe an element access of a small static array, or None.
+    def _small_array_access(self, expr: SubscriptExpr) -> tuple[str, int, int, Expr | None, int, Symbol] | None:
+        """Return (label, width, const_off, var_index, var_scale, sym):
+        byte k of the element is at label+const_off+k, plus var_index*var_scale in an
+        index register when var_index is not None.  Constant indices are folded into
+        const_off; every non-constant index must be BYTE-typed.
+        """
+        indices: list[Expr] = []
+        cur: Expr = expr
+        while isinstance(cur, SubscriptExpr):
+            indices.append(cur.index)
+            cur = cur.array
+        if not isinstance(cur, Identifier):
+            return None
+        indices.reverse()
+        try:
+            sym: Symbol = self.current_symtab.lookup(cur.name)
+        except KeyError:
+            return None
+        lay = self._small_array_layout(sym)
+        if lay is None:
+            return None
+        label, width, dims = lay
+        if len(indices) != len(dims):
+            return None  # partial subscript (row address) — not an element access
+        strides: list[int] = []
+        stride: int = width
+        for d in reversed(dims):
+            strides.insert(0, stride)
+            stride *= d
+        const_off: int = 0
+        var_terms: list[tuple[Expr, int]] = []
+        for idx, st in zip(indices, strides):
+            c: int | None = self._try_eval_const(idx)
+            if c is not None:
+                const_off += c * st
+            elif self._is_byte_index(idx):
+                var_terms.append((idx, st))
+            else:
+                return None
+        if not var_terms:
+            return label, width, const_off, None, 1, sym
+        if len(var_terms) == 1:
+            return label, width, const_off, var_terms[0][0], var_terms[0][1], sym
+        # Several variable indices (or an odd stride): byte offset as an 8-bit expression.
+        off_expr: Expr | None = None
+        for idx, st in var_terms:
+            term: Expr = idx if st == 1 else BinaryExpr(idx, BinOp.MUL, IntLiteral(st))
+            off_expr = term if off_expr is None else BinaryExpr(off_expr, BinOp.ADD, term)
+        return label, width, const_off, off_expr, 1, sym
+
+    # Describe a scalar field of an element of a small 1-D struct array (arr[i].f, arr[i].a.b).
+    def _small_struct_field_access(self, expr: FieldAccess) -> tuple[str, int, int, Expr | None, int, Symbol] | None:
+        """Same tuple as _small_array_access; the element is the field itself and the
+        variable index is scaled by the struct size.  Requires the whole struct array
+        to fit in 256 bytes and a constant or BYTE index."""
+        if expr.is_deref:
+            return None
+        try:
+            field_off, base = self._calculate_nested_field_offset(expr)
+            parent_t: SemType = self.tc_check(expr.object, read_check_enabled=False).sem_type
+            field_t: SemType = self.tc_check(expr, read_check_enabled=False).sem_type
+        except SemanticError:
+            return None
+        if not isinstance(base, SubscriptExpr) or not isinstance(base.array, Identifier):
+            return None
+        if parent_t.struct_info is not None:
+            for f in parent_t.struct_info.fields:
+                if f.name == expr.field.upper() and f.array_sizes:
+                    return None  # array field: its address is the value
+        if field_t.is_struct and not field_t.is_pointer:
+            return None
+        try:
+            sym: Symbol = self.current_symtab.lookup(base.array.name)
+        except KeyError:
+            return None
+        if (not sym.is_array or sym.is_const or sym.is_port or not sym.type.is_struct
+                or sym.type.is_pointer or sym.type.struct_info is None):
+            return None
+        dims: list = self._get_array_dimensions_for_codegen(sym)
+        if len(dims) != 1 or dims[0] is None:
+            return None
+        size: int = sym.type.struct_info.size
+        if dims[0] * size > 256:
+            return None
+        width: int = field_t.width
+        if width not in (1, 2, 4):
+            return None
+        c: int | None = self._try_eval_const(base.index)
+        if c is not None:
+            return sym.asm_name(), width, c * size + field_off, None, 1, sym
+        if not self._is_byte_index(base.index):
+            return None
+        return sym.asm_name(), width, field_off, base.index, size, sym
+
+    # Element access descriptor for arr[...] or arr[i].field of a small static array, or None.
+    def _small_element_access(self, expr: Expr) -> tuple[str, int, int, Expr | None, int, Symbol] | None:
+        """Dispatch to the array / struct-field variant."""
+        if isinstance(expr, SubscriptExpr):
+            return self._small_array_access(expr)
+        if isinstance(expr, FieldAccess):
+            return self._small_struct_field_access(expr)
+        return None
+
+    # True when `expr` is a BYTE-typed (non-pointer) value usable directly as an 8-bit index.
+    def _is_byte_index(self, expr: Expr) -> bool:
+        """Check the semantic type of an index expression."""
+        try:
+            t: SemType = self.tc_check(expr).sem_type
+        except SemanticError:
+            return False
+        return t.base == "BYTE" and not t.is_pointer and not t.is_struct
+
+    # True when the BYTE index is loaded with a single LDX/LDY (A untouched).
+    def _index_is_plain_ldy(self, index: Expr | None, scale: int) -> bool:
+        """Plain scalar BYTE variable used with scale 1."""
+        if index is None or scale != 1 or not isinstance(index, Identifier):
+            return False
+        try:
+            isym: Symbol = self.current_symtab.lookup(index.name)
+        except KeyError:
+            return False
+        return not isym.is_array and not isym.type.is_struct
+
+    # Evaluate a BYTE index expression into X or Y, multiplied by a constant scale (8-bit result).
+    def _emit_index_to_reg(self, index: Expr, scale: int, reg: str = "Y") -> None:
+        """Leaves reg = index * scale (8-bit).  Clobbers A (and for scales that are not
+        powers of two also X, TMP3, TMP4) unless the index is a plain BYTE variable and
+        scale is 1 (then only LDX/LDY is emitted)."""
+        cache_key = self._index_cache_key(index, scale)
+        if cache_key is not None and self._index_reg_holds(reg, cache_key):
+            return  # reg still holds index*scale from an earlier access
+        self._emit_index_to_reg_uncached(index, scale, reg)
+        if cache_key is not None:
+            self._idx_reg_cache[reg] = (cache_key, len(self.code), self.code[-1] if self.code else None)
+
+    # Emit the index computation (no cache lookup).
+    def _emit_index_to_reg_uncached(self, index: Expr, scale: int, reg: str) -> None:
+        """See _emit_index_to_reg."""
+        if self._index_is_plain_ldy(index, scale):
+            isym: Symbol = self.current_symtab.lookup(cast(Identifier, index).name)
+            self.emit(f"\tLD{reg} {self._sym_operand(isym, low_byte=True)}")
+            return
+        saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
+        self.assign_target_type = None
+        self.suppress_byte_return_x = True
+        self.force_word_result = False
+        try:
+            self.gen_expr(index)
+        finally:
+            self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
+        if scale & (scale - 1) == 0:
+            for _ in range(scale.bit_length() - 1):
+                self.emit("\tASL A")
+        else:
+            self._gen_index_multiply(scale, offset_fits_byte=True)  # A = index*scale (8-bit)
+        self.emit(f"\tTA{reg}")
+
+    # Cache key (asm name, scale) for a plain-variable index whose value can be tracked, else None.
+    def _index_cache_key(self, index: Expr | None, scale: int) -> tuple[str, int] | None:
+        """Only ordinary (non-port, non-fixed-address) scalar variables are cached."""
+        if not isinstance(index, Identifier):
+            return None
+        try:
+            isym: Symbol = self.current_symtab.lookup(index.name)
+        except KeyError:
+            return None
+        if (isym.is_array or isym.is_const or isym.is_port or isym.is_volatile
+                or isym.address is not None or isym.type.is_struct):
+            return None
+        return isym.asm_name().upper(), scale
+
+    _IDX_REG_WRITERS: dict[str, set[str]] = {
+        "Y": {"LDY", "TAY", "INY", "DEY", "PLY"},
+        "X": {"LDX", "TAX", "INX", "DEX", "PLX", "TSX"},
+    }
+    _MEM_WRITERS: set[str] = {"STA", "STX", "STY", "STZ", "INC", "DEC", "ASL", "LSR",
+                              "ROL", "ROR", "TRB", "TSB"}
+
+    # Labels that are only targets of forward jumps (never loop heads).
+    _FWD_ONLY_LABEL_RE = re.compile(
+        r"__ZAP_(then|else|endif|REL_ELSE_TMP|REL_TRUE|REL_END|while_body|endwhile|"
+        r"CMP_TRUE|CMP_END|INC_WORD)_\d+$")
+    _BRANCH_OPS_ALL: set[str] = {"BEQ", "BNE", "BCC", "BCS", "BMI", "BPL", "BVC", "BVS", "BRA"}
+
+    # True when the code emitted since the cached index computation provably left reg = key intact.
+    def _index_reg_holds(self, reg: str, key: tuple[str, int]) -> bool:
+        """Forward scan of self.code from the cache point with a tiny dataflow:
+        state is valid / invalid / dead (after JMP/BRA/RTS).  Branches record the state
+        for their target label; a forward-only label is valid only if the fall-through
+        and every recorded branch into it are valid and no code before the cache point
+        refers to it.  Writes to reg, JSR, writes to the index variable and indirect
+        stores invalidate; other labels and ASM blocks end the scan (not valid)."""
+        entry = self._idx_reg_cache.get(reg)
+        if entry is None or entry[0] != key:
+            return False
+        _key, pos, last_line = entry
+        if pos > len(self.code) or pos == 0 or self.code[pos - 1] is not last_line:
+            return False
+        var_name: str = key[0]
+        writers: set[str] = self._IDX_REG_WRITERS[reg]
+        state: str = "valid"
+        preds: dict[str, bool] = {}
+        for line in self.code[pos:]:
+            code: str = line.split(";", 1)[0].strip()
+            if not code:
+                if "ASM_BLOCK" in line:
+                    return False
+                continue
+            first: str = code.split()[0]
+            if code.endswith(":") or first.endswith(":"):
+                lbl: str = code.split(":", 1)[0]
+                if self._FWD_ONLY_LABEL_RE.match(lbl) is None:
+                    return False
+                reached: bool = state != "dead" or lbl in preds
+                ok: bool = (state != "invalid" and preds.get(lbl, True)
+                            and not self._label_is_referenced(lbl, upto=pos))
+                state = ("valid" if ok else "invalid") if reached else "dead"
+                continue
+            parts = code.split(None, 1)
+            op: str = parts[0].upper()
+            if op.startswith(".") or "=" in code:
+                continue  # directive / equate
+            if op in self._BRANCH_OPS_ALL or op == "JMP":
+                if len(parts) < 2 or parts[1].strip().startswith("("):
+                    return False
+                if state != "dead":
+                    tgt: str = parts[1].strip()
+                    preds[tgt] = preds.get(tgt, True) and state == "valid"
+                if op in ("JMP", "BRA"):
+                    state = "dead"
+                continue
+            if state == "dead":
+                continue
+            if op in ("RTS", "RTI"):
+                state = "dead"
+                continue
+            if op in writers or op in ("JSR", "BRK"):
+                state = "invalid"
+                continue
+            if op in self._MEM_WRITERS and len(parts) > 1:
+                operand: str = parts[1].upper().replace(" ", "")
+                if operand.startswith("(") or operand.split(",")[0] == var_name:
+                    state = "invalid"
+        return state == "valid"
+
+    # True when an instruction in self.code[:upto] refers to label `lbl`.
+    def _label_is_referenced(self, lbl: str, upto: int | None = None) -> bool:
+        """Word-boundary search over the emitted code (labels are unique)."""
+        pat = re.compile(r"(?<![\w$])" + re.escape(lbl) + r"(?![\w$])")
+        for line in (self.code if upto is None else self.code[:upto]):
+            code: str = line.split(";", 1)[0]
+            if pat.search(code) and not code.strip().startswith(lbl + ":"):
+                return True
+        return False
+
+    # True when a BYTE value loaded into A must also clear X (16-bit consumer).
+    def _byte_load_needs_x(self) -> bool:
+        """X must be zeroed unless the consumer is known to use only A."""
+        if self.suppress_byte_return_x:
+            return False
+        if self.assign_target_type and hasattr(self.assign_target_type, 'base'):
+            if (self.assign_target_type.base == "BYTE"
+                    and not getattr(self.assign_target_type, 'is_pointer', False)):
+                return False
+        return True
+
+    # Load an element of a small array (indexed via Y, or absolute when all indices are constant).
+    def _emit_small_array_load(self, acc: tuple[str, int, int, Expr | None, int, Symbol]) -> None:
+        """Result: BYTE → A (X cleared if needed), WORD/pointer → A/X, LONG → MATH0.
+        Flags after a WORD load reflect X (as for WORD variable loads)."""
+        label, width, off, var, scale, _sym = acc
+        suffix: str = ""
+        if var is not None:
+            self._emit_index_to_reg(var, scale, "Y")
+            suffix = ",Y"
+
+        def addr(k: int) -> str:
+            return self._label_plus(label, off + k) + suffix
+        if width == 1:
+            self.emit(f"\tLDA {addr(0)}")
+            if self._byte_load_needs_x():
+                self.emit("\tLDX #$00")
+        elif width == 2:
+            # Same order as WORD variable loads (LDA lo / LDX hi)
+            self.emit(f"\tLDA {addr(0)}")
+            self.emit(f"\tLDX {addr(1)}")
+        else:
+            for k in range(4):
+                self.emit(f"\tLDA {addr(k)}")
+                self.emit(f"\tSTA MATH0{'' if k == 0 else f'+{k}'}")
+
+    # Load byte k of a small-array element into A (used by low()/high()).
+    def _emit_small_array_byte(self, acc: tuple[str, int, int, Expr | None, int, Symbol], k: int) -> None:
+        """LDA label+off+k[,Y] — only the requested byte is read."""
+        label, _width, off, var, scale, _sym = acc
+        if var is None:
+            self.emit(f"\tLDA {self._label_plus(label, off + k)}")
+        else:
+            self._emit_index_to_reg(var, scale, "Y")
+            self.emit(f"\tLDA {self._label_plus(label, off + k)},Y")
+
+    # Per-byte source operands when rhs can be copied byte by byte (literal / scalar variable).
+    def _byte_source_operands(self, rhs: Expr, width: int) -> list[str] | None:
+        """Return width operands ('#$xx' or 'label+k'); None if rhs needs evaluation.
+        Narrower sources are zero-extended, wider ones truncated (as assignments do)."""
+        folded = fold_expr(subst_const(rhs, cast(SymbolTable, self.current_symtab)))
+        if isinstance(folded, IntLiteral):
+            v: int = folded.value & ((1 << (8 * width)) - 1)
+            return [f"#${(v >> (8 * k)) & 0xFF:02X}" for k in range(width)]
+        if isinstance(folded, Identifier):
+            try:
+                ssym: Symbol = self.current_symtab.lookup(folded.name)
+            except KeyError:
+                return None
+            if ssym.is_array or ssym.is_const or (ssym.type.is_struct and not ssym.type.is_pointer):
+                return None
+            src_w: int = ssym.type.width
+            base: str = ssym.asm_name()
+            return [self._label_plus(base, k) if k < src_w else "#$00" for k in range(width)]
+        return None
+
+    # Store rhs into an element of a small array via base+off,X/Y; False if not applicable.
+    def _gen_indexed_array_store(self, lhs: Expr, rhs: Expr, lhs_t: ExprType) -> bool:
+        """Element stores without a TMP0 pointer:
+             arr[i] = v      →  <v → A> / LDY i / STA arr,Y
+             warr[i] = w     →  LDA i / ASL A / TAY / LDA w / STA warr,Y / LDA w+1 / STA warr+1,Y
+             m[2][j] = v     →  <v → A> / LDY j / STA m+2*cols,Y
+             arr[K] = v      →  <v> / STA arr+K*w
+        Zero-page arrays use X as index when X is not needed for the value (STA zp,X).
+        If the value is neither a literal nor a plain variable, it is evaluated first and
+        kept on the hardware stack while the index is computed (order: value, index).
+        """
+        acc = self._small_element_access(lhs)
+        if acc is None:
+            return False
+        label, width, off, var, scale, sym = acc
+        if sym.is_const:
+            return False
+        rhs_t: ExprType = self.tc_check(rhs)
+        if rhs_t.sem_type.is_struct and not rhs_t.sem_type.is_pointer:
+            return False
+        zp_reg: str = "X" if sym.in_zeropage else "Y"
+
+        def addr_for(reg: str | None) -> Callable[[int], str]:
+            sfx: str = f",{reg}" if reg else ""
+            return lambda k: self._label_plus(label, off + k) + sfx
+
+        def emit_byte_copy(src: list[str], addr: Callable[[int], str], allow_stz: bool) -> None:
+            last: str | None = None
+            for k, op in enumerate(src):
+                if op == "#$00" and allow_stz and self.is_65c02:
+                    self.emit(f"\tSTZ {addr(k)}")
+                    continue
+                if op != last or not op.startswith("#"):
+                    self.emit(f"\tLDA {op}")
+                    last = op
+                self.emit(f"\tSTA {addr(k)}")
+
+        def store_math0(addr: Callable[[int], str]) -> None:
+            for k in range(4):
+                self.emit(f"\tLDA MATH0{'' if k == 0 else f'+{k}'}")
+                self.emit(f"\tSTA {addr(k)}")
+
+        src: list[str] | None = self._byte_source_operands(rhs, width)
+
+        # --- all indices constant: absolute addressing ---
+        if var is None:
+            addr_abs = addr_for(None)
+            if src is not None and src[0].startswith("#") and width == 2:
+                # LDA lo / LDX hi / STA / STX keeps the value in A/X (like WORD variables)
+                self.emit(f"\tLDA {src[0]}")
+                self.emit(f"\tLDX {src[1]}")
+                self.emit(f"\tSTA {addr_abs(0)}")
+                self.emit(f"\tSTX {addr_abs(1)}")
+                return True
+            if src is not None and width != 2:
+                emit_byte_copy(src, addr_abs, allow_stz=True)
+                return True
+            self._gen_store_value(lhs_t, rhs, rhs_t)
+            if width == 1:
+                self.emit(f"\tSTA {addr_abs(0)}")
+            elif width == 2:
+                self.emit(f"\tSTA {addr_abs(0)}")
+                self.emit(f"\tSTX {addr_abs(1)}")
+            else:
+                store_math0(addr_abs)
+            return True
+
+        # --- literal / plain variable value: index first, then copy byte by byte via A ---
+        if src is not None and not self._expr_has_calls(var):
+            self._emit_index_to_reg(var, scale, zp_reg)
+            emit_byte_copy(src, addr_for(zp_reg), allow_stz=(zp_reg == "X"))
+            return True
+
+        # --- computed value ---
+        if width == 1:
+            self._gen_store_value(lhs_t, rhs, rhs_t)
+            _ck = self._index_cache_key(var, scale)
+            if self._index_is_plain_ldy(var, scale) or (_ck is not None and self._index_reg_holds(zp_reg, _ck)):
+                self._emit_index_to_reg(var, scale, zp_reg)
+            else:
+                self.emit("\tPHA")
+                self._emit_index_to_reg(var, scale, zp_reg)
+                self.emit("\tPLA")
+            self.emit(f"\tSTA {addr_for(zp_reg)(0)}")
+            return True
+
+        if width == 4:
+            if not isinstance(var, Identifier):
+                return False  # a computed index expression could clobber MATH0: keep the generic path
+            self._gen_store_value(lhs_t, rhs, rhs_t)     # value → MATH0
+            self._emit_index_to_reg(var, scale, zp_reg)
+            store_math0(addr_for(zp_reg))
+            return True
+
+        # width == 2: value in A/X → keep it on the stack while Y is computed
+        self._gen_store_value(lhs_t, rhs, rhs_t)
+        _ck2 = self._index_cache_key(var, scale)
+        if _ck2 is not None and self._index_reg_holds("Y", _ck2):
+            addr_y2 = addr_for("Y")
+            self.emit(f"\tSTA {addr_y2(0)}")
+            self.emit("\tTXA")
+            self.emit(f"\tSTA {addr_y2(1)}")
+            return True
+        self.emit("\tPHA")
+        self.emit("\tTXA")
+        self.emit("\tPHA")
+        self._emit_index_to_reg(var, scale, "Y")
+        addr_y = addr_for("Y")
+        self.emit("\tPLA")
+        self.emit(f"\tSTA {addr_y(1)}")
+        self.emit("\tPLA")
+        self.emit(f"\tSTA {addr_y(0)}")
+        return True
+
+    # Format "label+off" (omits +0, uses label-n for negative offsets).
+    @staticmethod
+    def _label_plus(label: str, off: int) -> str:
+        """Return an assembler address expression label+off."""
+        if off == 0:
+            return label
+        return f"{label}+{off}" if off > 0 else f"{label}-{-off}"
+
     def _gen_subscript(self, expr: SubscriptExpr, load_only: bool, calc_addr_only: bool = False) -> None:
         """Generate subscript.
         Internal helper used during code generation.
@@ -9489,23 +9933,16 @@ class CodeGen:
                     try:
                         arr_sym_check: Symbol = self.current_symtab.lookup(expr.array.name)
                         if arr_sym_check.asm_name() == arr_asm:
-                            # Match! Use the running pointer directly
-                            # Y is already 0 (set before loop, not modified in body)
+                            # Match! Use the running pointer directly.
+                            # Y is NOT assumed to be preserved across the loop body
+                            # (calls / indexed accesses may change it).
                             # For dedicated slots (TMP2), only handle reads — writes use TMP0.
                             if not load_only and ptr_asm != "TMP0":
                                 break  # skip LSR for writes on non-TMP0 slots
                             if load_only:
-                                self.emit(f"\tLDA ({ptr_asm}),Y")
-                                # For BYTE elements, X = 0
-                                need_x = True
-                                if self.suppress_byte_return_x:
-                                    need_x = False
-                                elif self.assign_target_type:
-                                    if hasattr(self.assign_target_type, 'base'):
-                                        if (self.assign_target_type.base == "BYTE"
-                                                and not getattr(self.assign_target_type, 'is_pointer', False)):
-                                            need_x = False
-                                if need_x:
+                                self._emit_indirect_load_zero(ptr_asm)
+                                # For BYTE elements, X = 0 unless the consumer uses only A
+                                if self._byte_load_needs_x():
                                     self.emit("\tLDX #$00")
                             else:
                                 # Store: value should already be in TMP2 (from gen_assign)
@@ -9515,6 +9952,16 @@ class CodeGen:
                     except KeyError:
                         pass
 
+        # Indexed absolute addressing for small arrays (whole array <= 256 bytes):
+        #   arr[i]     →  LDY i / LDA arr,Y          (WORD: LDA arr,Y / LDX arr+1,Y)
+        #   m[2][j]    →  LDY j / LDA m+2*cols,Y
+        #   arr[K]     →  LDA arr+K*w                (all indices constant, also const arrays)
+        if load_only and not calc_addr_only:
+            _acc = self._small_array_access(expr)
+            if _acc is not None:
+                self._emit_small_array_load(_acc)
+                return
+
         # Check if this is a multi-dimensional subscript
         indices, base = self._collect_subscript_indices(expr)
 
@@ -9523,7 +9970,7 @@ class CodeGen:
             sym: Symbol = self.current_symtab.lookup(base.name)
             self._gen_multidim_subscript(indices, sym, load_only, calc_addr_only)
             return
-        
+
         # OPTIMIZATION: Direct load for compile-time constant indices.
         # Pattern: arr[1] or arr[CONST] or arr[CONST+N] etc.
         _fast_idx: int | None = self._try_eval_const(expr.index) if isinstance(base, Identifier) else None
@@ -9570,53 +10017,10 @@ class CodeGen:
             # Calculate element width based on array element type
             element_width: int = self._calculate_element_width(sym)
 
-            # For const arrays, load address of ROM data (ARRAY_DATA_*) instead of RAM variable
+            # For const arrays, load address of ROM data (ARRAY_DATA_*) instead of RAM variable.
+            # (Small const arrays with a BYTE index are read via the indexed path above.)
             if sym.is_const and sym.is_array:
-                arr_label: str | None = None
-                # Generate the ARRAY_DATA label from the const values
-                if sym.init and isinstance(sym.init, ListInit):
-                    values: list[int] = [ex.value for ex in sym.init.values if isinstance(ex, IntLiteral)]
-                    dtype: str = sym.type.base  # "BYTE", "WORD", or "LONG"
-                    data_key: tuple[tuple[int, ...], str] = (tuple(values), dtype)
-                    if data_key not in self.array_literals:
-                        self.array_id += 1
-                        self.array_literals[data_key] = f"__ARRAY_DATA_{self.array_id}"
-                    arr_label = self.array_literals[data_key]
-                elif sym.init and isinstance(sym.init, StringInit):
-                    if sym.type.base != "BYTE":
-                        self._raise_error("String init only supported for byte arrays")
-                    values = [ord(ch) for ch in sym.init.value] + [0]
-                    data_key = (tuple(values), "BYTE")
-                    if data_key not in self.array_literals:
-                        self.array_id += 1
-                        self.array_literals[data_key] = f"__ARRAY_DATA_{self.array_id}"
-                    arr_label = self.array_literals[data_key]
-                else:
-                    self._raise_error(f"Const array '{sym.name}' has no initialization")
-
-                # Optimization: direct indexed load for const BYTE arrays
-                if (load_only and not calc_addr_only and element_width == 1 and arr_label is not None):
-                    idx_type: ExprType = self.tc_check(expr.index)
-                    if idx_type.sem_type.base == "BYTE" and not idx_type.sem_type.is_pointer:
-                        self.gen_expr(expr.index)
-                        self.emit("\tTAY")
-                        self.emit(f"\tLDA {arr_label},Y")
-                        # For BYTE element, only set X if final target is not BYTE
-                        need_x = True
-                        if self.suppress_byte_return_x:
-                            # When passing single byte to function, X is not needed
-                            need_x = False
-                        elif self.assign_target_type:
-                            if hasattr(self.assign_target_type, 'base'):
-                                if (self.assign_target_type.base == "BYTE" and
-                                    not getattr(self.assign_target_type, 'is_pointer', False)):
-                                    need_x = False
-                        if need_x:
-                            self.emit("\tLDX #$00")
-                        return
-
-                if arr_label is None:
-                    self._raise_error(f"Const array '{sym.name}' has no initialization")
+                arr_label: str = self._const_array_data_label(sym)
                 self._load_sym_addr(arr_label)
                 self.emit("\tSTA TMP0")
                 self.emit("\tSTX TMP0+1")
@@ -9817,70 +10221,7 @@ class CodeGen:
         # If only calculating address, stop here - TMP0 has the address
         if calc_addr_only:
             return
-
-        if load_only:
-            if element_width == 4:
-                # LONG element: load 4 bytes into MATH0
-                self.emit("\tLDY #$00")
-                self.emit("\tLDA (TMP0),Y")
-                self.emit("\tSTA MATH0")
-                self.emit("\tINY")
-                self.emit("\tLDA (TMP0),Y")
-                self.emit("\tSTA MATH0+1")
-                self.emit("\tINY")
-                self.emit("\tLDA (TMP0),Y")
-                self.emit("\tSTA MATH0+2")
-                self.emit("\tINY")
-                self.emit("\tLDA (TMP0),Y")
-                self.emit("\tSTA MATH0+3")
-            elif element_width == 2:
-                self.emit("\tLDY #1")
-                self.emit("\tLDA (TMP0),Y")
-                self.emit("\tTAX")  # X = high byte
-                self.emit("\tDEY")
-                self.emit("\tLDA (TMP0),Y")
-            else:
-                self.emit("\tLDY #$00")
-                self.emit("\tLDA (TMP0),Y")
-                # For BYTE element, only set X if final target is not BYTE
-                # If target is BYTE, we only need the low byte in A
-                need_x = True
-                if self.suppress_byte_return_x:
-                    # When passing single byte to function, X is not needed
-                    need_x = False
-                elif self.assign_target_type:
-                    if hasattr(self.assign_target_type, 'base'):
-                        if (self.assign_target_type.base == "BYTE" and
-                            not getattr(self.assign_target_type, 'is_pointer', False)):
-                            need_x = False
-                if need_x:
-                    self.emit("\tLDX #$00")
-        else:
-            # RHS value in TMP2/TMP2+1 for BYTE/WORD; in MATH0 for LONG
-            if element_width == 4:
-                # LONG store: write 4 bytes from MATH0 via (TMP0),Y
-                self.emit("\tLDY #$00")
-                self.emit("\tLDA MATH0")
-                self.emit("\tSTA (TMP0),Y")
-                self.emit("\tINY")
-                self.emit("\tLDA MATH0+1")
-                self.emit("\tSTA (TMP0),Y")
-                self.emit("\tINY")
-                self.emit("\tLDA MATH0+2")
-                self.emit("\tSTA (TMP0),Y")
-                self.emit("\tINY")
-                self.emit("\tLDA MATH0+3")
-                self.emit("\tSTA (TMP0),Y")
-            else:
-                self.emit("\tLDA TMP2")
-                if element_width == 2:
-                    self.emit("\tLDY #$00")
-                    self.emit("\tSTA (TMP0),Y")
-                    self.emit("\tINY")
-                    self.emit("\tLDA TMP2+1")
-                    self.emit("\tSTA (TMP0),Y")
-                else:
-                    self._emit_indirect_store_zero("TMP0")
+        self._emit_tmp0_element_access(element_width, load_only)
 
     def _calculate_nested_field_offset(self, expr: FieldAccess) -> tuple:
         """Calculate total offset for potentially nested field access.
@@ -10038,6 +10379,14 @@ class CodeGen:
         When rhs_asm/rhs_hi_asm are provided (store path only), the store
         loads from the original source variable instead of TMP2.
         """
+        # Field of an element of a small struct array: arr[i].f → LDA arr+off,Y
+        if load_only and rhs_asm is None:
+            _sacc = self._small_struct_field_access(expr)
+            if _sacc is not None:
+                self.tc_check(expr)  # keep read checks identical to the generic path
+                self._emit_small_array_load(_sacc)
+                return
+
         t: ExprType = self.tc_check(expr, read_check_enabled=load_only)
         field_type = t.sem_type
         
@@ -12867,6 +13216,9 @@ class CodeGen:
                     self.emit(f"\tLDA {sym.asm_name()}")
             elif isinstance(arg, IntLiteral):
                 self.emit(f"\tLDA #${arg.value & 0xFF:02X}")
+            elif isinstance(arg, SubscriptExpr) and self._small_array_access(arg) is not None:
+                # Element of a small array: load just byte 0 (LDA arr+off,Y)
+                self._emit_small_array_byte(cast(tuple, self._small_array_access(arg)), 0)
             else:
                 # For complex expressions, evaluate then take low byte
                 self.gen_expr(arg)
@@ -12892,6 +13244,9 @@ class CodeGen:
                         self.emit(f"\tLDA {sym.asm_name()}+1")
                 elif isinstance(arg, IntLiteral):
                     self.emit(f"\tLDA #${(arg.value >> 8) & 0xFF:02X}")
+                elif isinstance(arg, SubscriptExpr) and self._small_array_access(arg) is not None:
+                    # Element of a small array: load just byte 1 (LDA arr+off+1,Y)
+                    self._emit_small_array_byte(cast(tuple, self._small_array_access(arg)), 1)
                 elif isinstance(arg, SubscriptExpr):
                     # For array subscripts, we need the address first
                     self._gen_subscript(arg, load_only=True, calc_addr_only=True)
@@ -13102,6 +13457,60 @@ class CodeGen:
                 return
             self._gen_unary(expr)
 
+    # Evaluate rhs for a store into a location of type lhs_t: BYTE → A, WORD/pointer → A/X, LONG → MATH0.
+    def _gen_store_value(self, lhs_t: ExprType, rhs: Expr, rhs_t: ExprType,
+                         target_sym: Symbol | None = None) -> None:
+        """Shared RHS evaluation for assignments (scalar, array element, ...).
+
+        A non-LONG BinaryExpr stored into a LONG target is evaluated in LONG context
+        (32-bit promotion, result in MATH0).  Any other non-LONG RHS is evaluated in
+        its own type (A/X) and zero-extended into MATH0.
+        """
+        lhs_is_long: bool = lhs_t.sem_type.base == "LONG" and not lhs_t.sem_type.is_pointer
+        rhs_is_long: bool = rhs_t.sem_type.base == "LONG" and not rhs_t.sem_type.is_pointer
+        widen_from_ax: bool = lhs_is_long and not rhs_is_long and not isinstance(rhs, BinaryExpr)
+        ctx_type: SemType = cast(SemType, rhs_t.sem_type if widen_from_ax else lhs_t.sem_type)
+
+        prev_assign_type: SemType | None = self.assign_target_type
+        prev_assign_sym: Symbol | None = self.assign_target_sym
+        prev_assign_blocked: bool = self.assign_target_blocked
+        prev_suppress_return_x: bool = self.suppress_byte_return_x
+        self.assign_target_type = ctx_type
+        self.assign_target_sym = None if widen_from_ax else target_sym
+        self.assign_target_blocked = False
+        if ctx_type.base == "BYTE" and not ctx_type.is_pointer:
+            self.suppress_byte_return_x = True
+        try:
+            self.gen_expr(rhs)
+        finally:
+            self.assign_target_type = prev_assign_type
+            self.assign_target_sym = prev_assign_sym
+            self.assign_target_blocked = prev_assign_blocked
+            self.suppress_byte_return_x = prev_suppress_return_x
+
+        # Narrowing: LONG RHS (in MATH0) into a smaller target
+        if rhs_is_long and not lhs_is_long:
+            self.emit("\tLDA MATH0")
+            if lhs_t.sem_type.base == "WORD" or lhs_t.sem_type.is_pointer:
+                self.emit("\tLDX MATH0+1")
+        # Widening: value in A (/X) zero-extended into MATH0
+        elif widen_from_ax:
+            self.emit("\tSTA MATH0")
+            if rhs_t.sem_type.base == "WORD" or rhs_t.sem_type.is_pointer:
+                self.emit("\tSTX MATH0+1")
+            else:
+                self._stz("MATH0+1")
+            self._stz("MATH0+2")
+            self._stz("MATH0+3")
+
+        # BYTE → WORD: clear X unless gen_expr already produced a 16-bit value
+        # (arithmetic may carry into X; simple identifiers/literals are widened by gen_expr).
+        is_arith: bool = isinstance(rhs, BinaryExpr) and rhs.op in {BinOp.ADD, BinOp.SUB, BinOp.MUL, BinOp.DIV, BinOp.MOD}
+        is_simple_rhs: bool = isinstance(rhs, (Identifier, IntLiteral))
+        if (rhs_t.sem_type.base == "BYTE" and not rhs_t.sem_type.is_pointer and
+                lhs_t.sem_type.base == "WORD" and not is_arith and not is_simple_rhs):
+            self.emit("\tLDX #$00")
+
     def gen_assign(self, lhs: Expr, rhs: Expr) -> None:
         """Generate assignment code for an lvalue and rhs.
         Handles arrays, structs, and scalar stores.
@@ -13170,6 +13579,11 @@ class CodeGen:
                 if sym.is_const:
                     self._raise_error(f"Cannot assign to element of const array '{lhs.array.name}'")
                     
+            # Small arrays (whole storage <= 256 bytes, constant or BYTE indices, any number
+            # of dimensions): direct base+offset,X/Y stores without a TMP0 pointer.
+            if self._gen_indexed_array_store(lhs, rhs, lhs_t):
+                return
+
             # EARLY OPTIMIZATION: Handle array subscript assignment with optimizations
             # This must be done BEFORE the general gen_expr(rhs) call to avoid duplicate code generation
             if isinstance(lhs.array, Identifier):
@@ -13181,56 +13595,6 @@ class CodeGen:
                     arr_addr: str = arr_sym.asm_name()
                     element_width: int = self._calculate_element_width(arr_sym)
 
-                    # Pointer arrays can be in ZP or BSS; direct indexed stores work for both.
-                    # Only use X-indexed path when max offset fits in 8-bit X register.
-                    _ptr_max_off: int | None = None
-                    if arr_sym.array_dims and len(arr_sym.array_dims) > 0:
-                        _ptr_max_off = arr_sym.array_dims[0] * element_width
-                    elif arr_sym.array_len is not None:
-                        _ptr_max_off = arr_sym.array_len * element_width
-                    _ptr_offset_fits_x: bool = _ptr_max_off is not None and _ptr_max_off <= 255
-                    if arr_sym.type.is_pointer and _ptr_offset_fits_x:
-                        # Constant index path uses direct store below
-                        if not isinstance(lhs.index, IntLiteral):
-                            # If RHS is complex, evaluate it first since X is used for index
-                            if not isinstance(rhs, (Identifier, IntLiteral)):
-                                self.gen_expr(rhs)
-                                self.emit("\tSTA TMP2")
-                                self.emit("\tSTX TMP2+1")
-
-                            # Compute index*element_width into X (element_width is 2 for pointers)
-                            self.gen_expr(lhs.index)
-                            if element_width == 2:
-                                self.emit("\tASL A")
-                            self.emit("\tTAX")
-
-                            if isinstance(rhs, Identifier):
-                                rhs_sym: Symbol = self.current_symtab.lookup(rhs.name)
-                                rhs_addr: str = rhs_sym.asm_name()
-                                self.emit(f"\tLDA {rhs_addr}")
-                                self.emit(f"\tSTA {arr_addr},X")
-                                self.emit("\tINX")
-                                self.emit(f"\tLDA {rhs_addr}+1")
-                                self.emit(f"\tSTA {arr_addr},X")
-                                return
-                            if isinstance(rhs, IntLiteral):
-                                lo: int = rhs.value & 0xFF
-                                hi: int = (rhs.value >> 8) & 0xFF
-                                self.emit(f"\tLDA #${lo:02X}")
-                                self.emit(f"\tSTA {arr_addr},X")
-                                self.emit("\tINX")
-                                self.emit(f"\tLDA #${hi:02X}")
-                                self.emit(f"\tSTA {arr_addr},X")
-                                return
-
-                            # Complex RHS saved in TMP2
-                            self.emit("\tLDA TMP2")
-                            self.emit(f"\tSTA {arr_addr},X")
-                            self.emit("\tINX")
-                            self.emit("\tLDA TMP2+1")
-                            self.emit(f"\tSTA {arr_addr},X")
-                            return
-                    
                     # Case 1: Immediate index - calculate offset at compile time
                     if isinstance(lhs.index, IntLiteral):
                         index_val: int = lhs.index.value
@@ -13267,18 +13631,15 @@ class CodeGen:
                         return
                     
                     # Loop strength reduction: if running pointer exists, use it directly
-                    # Y is already 0 (set before loop), suppress LDX for byte stores
+                    # (suppress LDX for byte stores; Y is not assumed to be 0).
                     if (isinstance(lhs.index, Identifier) and element_width == 1):
                         for (lsr_arr, lsr_idx), lsr_ptr in self._loop_strength_ptr.items():
                             if lsr_idx == lhs.index.name.upper() and lsr_arr == arr_addr:
-                                # If constant was hoisted before loop, A already has value
-                                if self._loop_strength_const is None:
-                                    prev_suppress = self.suppress_byte_return_x
-                                    self.suppress_byte_return_x = True
-                                    self.gen_expr(rhs)
-                                    self.suppress_byte_return_x = prev_suppress
-                                # else: A already has the constant (hoisted before loop)
-                                self.emit(f"\tSTA ({lsr_ptr}),Y")  # Y already 0
+                                prev_suppress = self.suppress_byte_return_x
+                                self.suppress_byte_return_x = True
+                                self.gen_expr(rhs)
+                                self.suppress_byte_return_x = prev_suppress
+                                self._emit_indirect_store_zero(lsr_ptr)
                                 return
 
                     # Case 2a: Constant RHS — compute address first, then store constant directly
@@ -13404,10 +13765,11 @@ class CodeGen:
                         # _gen_subscript(load_only=False) reads from MATH0.
                         # If RHS is non-LONG (byte/word), gen_expr left A/X in TMP2;
                         # promote TMP2 into MATH0 with zero-extension before the store.
-                        if rhs_t.sem_type.base != "LONG":
+                        _rhs_t_2b: ExprType = self.tc_check(rhs)
+                        if _rhs_t_2b.sem_type.base != "LONG":
                             self.emit("\tLDA TMP2")
                             self.emit("\tSTA MATH0")
-                            if rhs_t.sem_type.base == "WORD" or rhs_t.sem_type.is_pointer:
+                            if _rhs_t_2b.sem_type.base == "WORD" or _rhs_t_2b.sem_type.is_pointer:
                                 self.emit("\tLDA TMP2+1")
                                 self.emit("\tSTA MATH0+1")
                             else:
@@ -13435,6 +13797,9 @@ class CodeGen:
                 sym: Symbol = self.current_symtab.lookup(lhs.object.name)
                 if sym.is_const:
                     self._raise_error(f"Cannot assign to field of const struct '{lhs.object.name}'")
+            # Field of an element of a small struct array: arr[i].f = v → STA arr+off,X/Y
+            if self._gen_indexed_array_store(lhs, rhs, lhs_t):
+                return
 
         if isinstance(rhs, StructLiteral):
             if not lhs_t.sem_type.is_struct or lhs_t.sem_type.is_pointer:
@@ -14439,20 +14804,8 @@ class CodeGen:
                     self.assign_target_type = _prev_at
                 return
 
-        # vygeneruj RHS
-        # Set assignment target context for optimizations
-        prev_assign_type: SemType | None = self.assign_target_type
-        prev_assign_sym: Symbol | None = self.assign_target_sym
-        prev_assign_blocked: bool = self.assign_target_blocked
-        prev_suppress_return_x: bool = self.suppress_byte_return_x
-
-        self.assign_target_type = cast(SemType, lhs_t.sem_type)
-        self.assign_target_sym = None
-        self.assign_target_blocked = False
-
-        if lhs_t.sem_type.base == "BYTE" and not lhs_t.sem_type.is_pointer:
-            self.suppress_byte_return_x = True
-
+        # vygeneruj RHS (BYTE → A, WORD/pointer → A/X, LONG → MATH0)
+        _store_target_sym: Symbol | None = None
         if isinstance(lhs, Identifier):
             try:
                 target_sym: Symbol | None = self.current_symtab.lookup(lhs.name)
@@ -14460,47 +14813,8 @@ class CodeGen:
                 target_sym = None
             if target_sym is not None and not target_sym.is_const and not target_sym.is_array and target_sym.address is None:
                 if not self._is_fixed_address(target_sym.asm_name()) and not self._is_port_variable(target_sym.asm_name()):
-                    self.assign_target_sym = target_sym
-        try:
-            self.gen_expr(rhs)
-        finally:
-            self.assign_target_type = prev_assign_type
-            self.assign_target_sym = prev_assign_sym
-            self.assign_target_blocked = prev_assign_blocked
-            self.suppress_byte_return_x = prev_suppress_return_x
-
-        # Handle type narrowing: if RHS is LONG and LHS is smaller, load from MATH0
-        if rhs_t.sem_type.base == "LONG" and lhs_t.sem_type.base != "LONG":
-            self.emit("\tLDA MATH0")
-            if lhs_t.sem_type.base == "WORD" or lhs_t.sem_type.is_pointer:
-                self.emit("\tLDX MATH0+1")
-        # LONG widening: when LHS is LONG and RHS is a simple (non-LONG) Identifier or
-        # IntLiteral, gen_expr left the value in A (low) / X (high) — not in MATH0.
-        # Promote A/X into MATH0 with zero-extension so that the LONG store paths
-        # (Identifier and FieldAccess) can read it correctly.
-        # BinaryExpr with a LONG target go through _long_target_widen → ADD32/etc.
-        # and already place the result in MATH0, so they are excluded here.
-        elif (lhs_t.sem_type.base == "LONG" and not lhs_t.sem_type.is_pointer
-                and rhs_t.sem_type.base != "LONG"
-                and isinstance(rhs, (Identifier, IntLiteral))):
-            self.emit("\tSTA MATH0")
-            if rhs_t.sem_type.base == "WORD" or rhs_t.sem_type.is_pointer:
-                self.emit("\tSTX MATH0+1")
-            else:
-                self._stz("MATH0+1")
-            self._stz("MATH0+2")
-            self._stz("MATH0+3")
-
-        # Handle type widening: if RHS is smaller than LHS, extend with zeros
-        # This is needed when assigning a BYTE to a WORD target
-        # BUT: Don't clear X if the RHS is a multiply (MUL8 returns 16-bit result in A,X)
-        # Also: Don't clear X for any arithmetic expression since ADD/SUB/DIV/MOD may have carry
-        # Also: Don't clear X if RHS is a simple identifier/literal - gen_expr already handled widening
-        is_arith: bool = isinstance(rhs, BinaryExpr) and rhs.op in {BinOp.ADD, BinOp.SUB, BinOp.MUL, BinOp.DIV, BinOp.MOD}
-        is_simple_rhs: bool = isinstance(rhs, (Identifier, IntLiteral))
-        if (rhs_t.sem_type.base == "BYTE" and not rhs_t.sem_type.is_pointer and
-            lhs_t.sem_type.base == "WORD" and not is_arith and not is_simple_rhs):
-            self.emit("\tLDX #$00")  # Clear X for BYTE to WORD conversion
+                    _store_target_sym = target_sym
+        self._gen_store_value(lhs_t, rhs, rhs_t, _store_target_sym)
 
         if isinstance(lhs, Identifier):
 
@@ -14691,21 +15005,14 @@ class CodeGen:
 
         if _lsr_key:
             arr_asm, _idx_name = _lsr_key
-            # Initialize running pointer and Y = 0 before the loop
+            # Initialize the running pointer before the loop.  Accesses through it
+            # do not rely on Y or A being preserved across the loop body.
             self.emit(f"\tLDA #<{arr_asm}")
             self.emit(f"\tSTA {_lsr_slot}")
             self.emit(f"\tLDA #>{arr_asm}")
             self.emit(f"\tSTA {_lsr_slot}+1")
-            self.emit("\tLDY #$00")
-            # Detect constant RHS: if all arr[i] stores in the body use the same
-            # constant value, hoist LDA #const before the loop.
-            _lsr_const_val: int | None = self._detect_lsr_const_rhs(stmt.var.name, stmt.body)
-            if _lsr_const_val is not None:
-                self.emit(f"\tLDA #${_lsr_const_val & 0xFF:02X}")
             # Register the running pointer mapping
             self._loop_strength_ptr[_lsr_key] = _lsr_slot
-            # Track hoisted constant so store handler skips gen_expr
-            self._loop_strength_const = _lsr_const_val
 
         # WHILE condition (C-like: end bound is exclusive)
         if step_expr.value > 0:
@@ -14759,133 +15066,11 @@ class CodeGen:
             self.emit(f"{lbl_end}:")
             self.break_stack.pop()
             self.loop_stack.pop()
-            # Unregister the running pointer mapping and hoisted constant
+            # Unregister the running pointer mapping
             del self._loop_strength_ptr[_lsr_key]
-            self._loop_strength_const = None
         else:
             while_stmt = WhileStmt(cond, body)
             self.gen_stmt(while_stmt)
-
-    def _detect_lsr_const_rhs(self, loop_var: str, body: list) -> int | None:
-        """Check if all arr[loop_var] stores in the body use the same constant RHS.
-        Returns the constant value if so, None otherwise."""
-        from ast_nodes import AssignStmt, SubscriptExpr
-        from constsubst import subst_const
-        loop_var_upper = loop_var.upper()
-        const_val: int | None = None
-        for s in body:
-            if isinstance(s, AssignStmt) and isinstance(s.lhs, SubscriptExpr):
-                if (isinstance(s.lhs.index, Identifier)
-                        and s.lhs.index.name.upper() == loop_var_upper):
-                    rhs_folded = fold_expr(subst_const(s.rhs, cast(SymbolTable, self.current_symtab)))
-                    if isinstance(rhs_folded, IntLiteral):
-                        if const_val is None:
-                            const_val = rhs_folded.value & 0xFF
-                        elif const_val != (rhs_folded.value & 0xFF):
-                            return None  # different constants
-                    else:
-                        return None  # non-constant RHS
-        return const_val
-
-    def _detect_while_lsr(self, cond: Expr, body: list) -> tuple[str, str, int, Expr, int, str] | None:
-        """Detect while-loop strength reduction pattern for pointer walking.
-
-        Pattern: while VAR <= CONST; ARR[VAR] = VALUE; VAR += STRIDE; end
-        Returns (arr_asm, var_name, end_addr, stride_expr, store_value, cond_op) or None.
-        end_addr is the absolute address (arr_base + limit) for the pointer comparison.
-        cond_op is 'LE' or 'LT' to determine end_addr calculation.
-        """
-        from ast_nodes import AssignStmt, SubscriptExpr, BreakStmt, ContinueStmt
-
-        # 1. Condition: VAR <= CONST or VAR < CONST
-        if not isinstance(cond, BinaryExpr):
-            return None
-        if cond.op not in {BinOp.LE, BinOp.LT}:
-            return None
-        if not isinstance(cond.left, Identifier):
-            return None
-
-        var_name = cond.left.name.upper()
-
-        # Evaluate right side as constant
-        right_folded = fold_expr(subst_const(cond.right, cast(SymbolTable, self.current_symtab)))
-        if not isinstance(right_folded, IntLiteral):
-            return None
-        limit_val = right_folded.value
-
-        # 2. Body: exactly 2 statements, no break/continue
-        if len(body) != 2:
-            return None
-        for s in body:
-            if isinstance(s, (BreakStmt, ContinueStmt)):
-                return None
-
-        stmt_store = body[0]
-        stmt_incr = body[1]
-
-        # 3. First statement: ARR[VAR] = VALUE
-        if not isinstance(stmt_store, AssignStmt):
-            return None
-        if not isinstance(stmt_store.lhs, SubscriptExpr):
-            return None
-        lhs_sub = stmt_store.lhs
-        if not isinstance(lhs_sub.array, Identifier) or not isinstance(lhs_sub.index, Identifier):
-            return None
-        if lhs_sub.index.name.upper() != var_name:
-            return None
-
-        # Verify array is static byte array
-        try:
-            arr_sym: Symbol = self.current_symtab.lookup(lhs_sub.array.name)
-        except KeyError:
-            return None
-        if not arr_sym.is_array:
-            return None
-        elem_w = self._calculate_element_width(arr_sym)
-        if elem_w != 1:
-            return None
-        if arr_sym.type.is_pointer and not arr_sym.is_array:
-            return None
-        if arr_sym.address is not None:
-            return None
-        arr_asm = arr_sym.asm_name()
-
-        # Evaluate store value as constant
-        rhs_folded = fold_expr(subst_const(stmt_store.rhs, cast(SymbolTable, self.current_symtab)))
-        if not isinstance(rhs_folded, IntLiteral):
-            return None
-        store_val = rhs_folded.value & 0xFF
-
-        # 4. Second statement: VAR += STRIDE (i.e., VAR = VAR + STRIDE)
-        if not isinstance(stmt_incr, AssignStmt):
-            return None
-        if not isinstance(stmt_incr.lhs, Identifier):
-            return None
-        if stmt_incr.lhs.name.upper() != var_name:
-            return None
-        if not isinstance(stmt_incr.rhs, BinaryExpr):
-            return None
-        if stmt_incr.rhs.op != BinOp.ADD:
-            return None
-        if not isinstance(stmt_incr.rhs.left, Identifier):
-            return None
-        if stmt_incr.rhs.left.name.upper() != var_name:
-            return None
-        stride_expr = stmt_incr.rhs.right
-
-        # 5. Verify TMP0 is not used by an outer LSR (would conflict)
-        for ptr_asm in self._loop_strength_ptr.values():
-            if ptr_asm == "TMP0":
-                return None  # TMP0 is taken by outer loop
-
-        # 6. Compute end address
-        if cond.op == BinOp.LE:
-            end_offset = limit_val
-        else:  # LT
-            end_offset = limit_val - 1
-
-        cond_op_str = "LE" if cond.op == BinOp.LE else "LT"
-        return (arr_asm, var_name, end_offset, stride_expr, store_val, cond_op_str)
 
     def _detect_lsr_complex(self, loop_var: str, body: list) -> tuple[str, str] | None:
         """Detect loop strength reduction for complex bodies (if/while inside).
@@ -14943,6 +15128,10 @@ class CodeGen:
                         return False
                     if not arr_sym.is_array:
                         return False
+                    # Small arrays read with a BYTE index use LDA arr,Y — cheaper than
+                    # a running pointer, so they are not strength-reduced.
+                    if self._indexed_array_base(arr_sym) is not None and self._is_byte_index(expr.index):
+                        return True
                     elem_w = self._calculate_element_width(arr_sym)
                     if elem_w != 1:
                         return False
@@ -15009,6 +15198,9 @@ class CodeGen:
                         except KeyError:
                             return None
                         if not arr_sym.is_array:
+                            return None
+                        # Small arrays with a BYTE index use STA arr,Y (cheaper than a running pointer)
+                        if self._indexed_array_base(arr_sym) is not None and self._is_byte_index(lhs.index):
                             return None
                         elem_w = self._calculate_element_width(arr_sym)
                         if elem_w != 1:
@@ -16158,15 +16350,21 @@ class CodeGen:
                 else:
                     prev_suppress: bool = self.suppress_byte_return_x
                     prev_force: bool = self.force_word_result
+                    prev_att: SemType | None = self.assign_target_type
                     if self.current_func_return_type == "BYTE" and not self.current_func_return_is_pointer:
                         self.suppress_byte_return_x = True
                     elif self.current_func_return_type == "WORD" or self.current_func_return_is_pointer:
                         self.force_word_result = True
+                        # Same target context as an assignment to a WORD variable, so BYTE
+                        # operands of the returned expression are zero-extended (X is not
+                        # left over from the caller).
+                        self.assign_target_type = SemType("WORD", self.current_func_return_is_pointer)
                     try:
                         self.gen_expr(stmt.expr)
                     finally:
                         self.suppress_byte_return_x = prev_suppress
                         self.force_word_result = prev_force
+                        self.assign_target_type = prev_att
             
             # If function expects BYTE but expression is WORD, use only lower byte (A register already has it)
             # X register will be ignored on return
@@ -16322,7 +16520,6 @@ class CodeGen:
             lbl_then: str = self.new_label("then")
 
             # Fast-path for relational comparisons: generate direct compare/branches
-            from ast_nodes import BinaryExpr
             if isinstance(cond, BinaryExpr) and cond.op in {BinOp.EQ, BinOp.NE, BinOp.LT, BinOp.LE, BinOp.GT, BinOp.GE}:
                 self._emit_relational_branch(cond, lbl_true=lbl_then, lbl_false=lbl_else)
 
@@ -16417,92 +16614,6 @@ class CodeGen:
 
             cond: Expr = subst_const(stmt.cond, cast(SymbolTable, self.current_symtab))
             cond: Expr = fold_expr(cond)
-
-            # --- While-loop strength reduction (LSR Step 3) ---
-            # Detect: while var <= const; arr[var] = val; var += stride; end
-            # Replace with pointer-walking: TMP0 as running pointer, no addr calc per iter.
-            from ast_nodes import BinaryExpr
-            _wlsr = self._detect_while_lsr(cond, stmt.body)
-            if _wlsr is not None:
-                _w_arr_asm, _w_var_name, _w_end_offset, _w_stride, _w_store_val, _w_cond_op = _wlsr
-                _w_end_label = f"{_w_arr_asm}+{_w_end_offset}"
-                _w_stride_folded = fold_expr(subst_const(_w_stride, cast(SymbolTable, self.current_symtab)))
-                try:
-                    _w_var_sym: Symbol = self.current_symtab.lookup(_w_var_name)
-                except KeyError:
-                    _wlsr = None
-
-            if _wlsr is not None:
-                _w_var_asm = _w_var_sym.asm_name()
-
-                # Initialize TMP0 = arr_base + var BEFORE loop start label
-                self.emit(f"\tLDA {_w_var_asm}")
-                self.emit("\tCLC")
-                self.emit(f"\tADC #<{_w_arr_asm}")
-                self.emit("\tSTA TMP0")
-                self.emit(f"\tLDA {_w_var_asm}+1")
-                self.emit(f"\tADC #>{_w_arr_asm}")
-                self.emit("\tSTA TMP0+1")
-                # Hoist constants before loop
-                self.emit("\tLDY #$00")
-                self.emit(f"\tLDA #${_w_store_val:02X}")
-
-                # Loop start
-                self.emit(f"{lbl_start}:")
-
-                # Condition: TMP0 <= end_label (16-bit LE comparison)
-                # hi < end_hi → body; hi > end_hi → end; hi == end_hi → check lo
-                _w_end_hi = f"#>({_w_end_label})"
-                _w_end_lo = f"#<({_w_end_label})"
-                self.emit(f"\tLDX TMP0+1")
-                self.emit(f"\tCPX {_w_end_hi}")
-                self.emit(f"\tBCC {lbl_body}")
-                self.emit(f"\tBNE {lbl_end}")
-                self.emit(f"\tLDX TMP0")
-                self.emit(f"\tCPX {_w_end_lo}")
-                self.emit(f"\tBCC {lbl_body}")
-                self.emit(f"\tBEQ {lbl_body}")
-                self.emit(f"\tJMP {lbl_end}")
-
-                # Body
-                self.emit(f"{lbl_body}:")
-                self.emit(f"\tSTA (TMP0),Y")
-
-                # TMP0 += stride
-                if isinstance(_w_stride_folded, IntLiteral):
-                    _s_lo = _w_stride_folded.value & 0xFF
-                    _s_hi = (_w_stride_folded.value >> 8) & 0xFF
-                    self.emit("\tCLC")
-                    self.emit(f"\tLDA TMP0")
-                    self.emit(f"\tADC #${_s_lo:02X}")
-                    self.emit(f"\tSTA TMP0")
-                    if _s_hi == 0:
-                        _nc_lbl = self.new_label("WLSR_NC")
-                        self.emit(f"\tBCC {_nc_lbl}")
-                        self.emit(f"\tINC TMP0+1")
-                        self.emit(f"{_nc_lbl}:")
-                    else:
-                        self.emit(f"\tLDA TMP0+1")
-                        self.emit(f"\tADC #${_s_hi:02X}")
-                        self.emit(f"\tSTA TMP0+1")
-                elif isinstance(_w_stride_folded, Identifier):
-                    _s_sym: Symbol = self.current_symtab.lookup(_w_stride_folded.name)
-                    _s_asm = _s_sym.asm_name()
-                    self.emit("\tCLC")
-                    self.emit(f"\tLDA TMP0")
-                    self.emit(f"\tADC {_s_asm}")
-                    self.emit(f"\tSTA TMP0")
-                    self.emit(f"\tLDA TMP0+1")
-                    self.emit(f"\tADC {_s_asm}+1")
-                    self.emit(f"\tSTA TMP0+1")
-
-                # Reload A with store value (clobbered by pointer add)
-                self.emit(f"\tLDA #${_w_store_val:02X}")
-                self.emit(f"\tJMP {lbl_start}")
-                self.emit(f"{lbl_end}:")
-                self.loop_stack.pop()
-                self.break_stack.pop()
-                return
 
             self.emit(f"{lbl_start}:")
 
@@ -16614,7 +16725,6 @@ class CodeGen:
                 self.break_stack.pop()
                 return
 
-            from ast_nodes import BinaryExpr
             if isinstance(cond, BinaryExpr) and cond.op in {BinOp.EQ, BinOp.NE, BinOp.LT, BinOp.LE, BinOp.GT, BinOp.GE}:
                 self._emit_relational_branch(cond, lbl_true=lbl_end, lbl_false=lbl_start)
             else:
