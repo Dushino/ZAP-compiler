@@ -72,9 +72,9 @@ _BYTE_AT$IDX            = __LVSLOT_2
 	STY _BYTE_AT$IDX
 ; /home/dusan/src/ZAP-compiler/tests/pass/173-string-highbyte/173-string-highbyte.zap 12:     return (ptr + idx)^
 	STA __MATH0
-	LDA _BYTE_AT$PTR+1
+	TXA
 	STA __MATH0+1
-	LDA _BYTE_AT$IDX
+	TYA
 	LDX #$00
 	JSR __ADD16_AX
 	LDA __MATH0

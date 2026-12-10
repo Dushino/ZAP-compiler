@@ -58,7 +58,6 @@ _MAIN$LL                = __LVSLOT_3
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _MAIN$AA
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2

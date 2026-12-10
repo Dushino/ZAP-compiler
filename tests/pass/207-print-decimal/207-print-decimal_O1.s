@@ -47,7 +47,6 @@ GLOBAL_START:
 ; -- Procedure PUTX --
 _PUTX:
 _PUTX$VALUE             = __LVSLOT_2
-	STA _PUTX$VALUE
 	RTS
 
 
@@ -139,8 +138,6 @@ _PRINTL$RALIGN          = __LVSLOT_3
 ; -- Procedure PUTXW --
 _PUTXW:
 _PUTXW$VALUE            = __LVSLOT_6
-	STA _PUTXW$VALUE
-	STX _PUTXW$VALUE+1
 	RTS
 
 
@@ -243,8 +240,7 @@ _MAIN$L                 = __LVSLOT_8
 	LDY #$00
 	JSR _PRINTW
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 86:     printw(w, 0, 0)
-	LDA #$00
-	STA _PRINTW$RALIGN
+	STZ _PRINTW$RALIGN
 	LDA _MAIN$W
 	LDX _MAIN$W+1
 	LDY #$00
@@ -301,8 +297,7 @@ _MAIN$L                 = __LVSLOT_8
 	STA _PRINTL$ARG+2
 	LDA __MATH0+3
 	STA _PRINTL$ARG+3
-	LDA #$00
-	STA _PRINTL$LZERO
+	STZ _PRINTL$LZERO
 	LDA #$01
 	STA _PRINTL$RALIGN
 	JSR _PRINTL
@@ -324,8 +319,8 @@ _MAIN$L                 = __LVSLOT_8
 	LDA __MATH0+3
 	STA _PRINTL$ARG+3
 	LDA #$00
-	STA _PRINTL$LZERO
-	STA _PRINTL$RALIGN
+	STZ _PRINTL$LZERO
+	STZ _PRINTL$RALIGN
 	JSR _PRINTL
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 94:     printl(0)
 	STZ _PRINTL$ARG

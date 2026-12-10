@@ -44,7 +44,7 @@ _MAIN$FOR_END_1         = __LVSLOT_3
 	LDA #$01
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 15:     if i < 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCS __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 16:         result += 1     ; +1
@@ -55,7 +55,7 @@ __ZAP_else_1:
 	LDA #$03
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 21:     if i < 767
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCC __ZAP_then_7
 	BNE __ZAP_else_5
@@ -74,7 +74,7 @@ __ZAP_else_5:
 	LDA #$02
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 27:     if i < 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCS __ZAP_else_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 28:         result += 100
@@ -89,7 +89,7 @@ __ZAP_else_9:
 	LDA #$01
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 33:     if i < 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCS __ZAP_else_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 34:         result += 1     ; +2
@@ -100,7 +100,7 @@ __ZAP_else_13:
 	LDA #$02
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 40:     if i <= 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCC __ZAP_then_19
 	BNE __ZAP_else_17
@@ -113,7 +113,7 @@ __ZAP_else_17:
 	LDA #$02
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 46:     if i <= 511
-	LDX _MAIN$I+1
+	TAX
 	CPX #$01
 	BCC __ZAP_then_22
 	BNE __ZAP_else_20
@@ -134,7 +134,7 @@ __ZAP_else_20:
 	LDA #$01
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 52:     if i <= 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCC __ZAP_then_26
 	BNE __ZAP_else_24
@@ -147,7 +147,7 @@ __ZAP_else_24:
 	LDA #$03
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 59:     if i > 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCC __ZAP_else_27
 	BNE __ZAP_then_29
@@ -162,7 +162,7 @@ __ZAP_else_27:
 	LDA #$01
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 65:     if i > 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCC __ZAP_else_31
 	BNE __ZAP_then_33
@@ -180,7 +180,7 @@ __ZAP_else_31:
 	LDA #$02
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 71:     if i > 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCC __ZAP_else_35
 	BNE __ZAP_then_37
@@ -199,7 +199,7 @@ __ZAP_else_35:
 	LDA #$02
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 77:     if i > 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCC __ZAP_else_39
 	BNE __ZAP_then_41
@@ -214,7 +214,7 @@ __ZAP_else_39:
 	LDA #$02
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 84:     if i >= 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCC __ZAP_else_43
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 85:         result += 1     ; +7
@@ -225,12 +225,11 @@ __ZAP_else_43:
 	LDA #$01
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 90:     if i >= 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCC __ZAP_else_46
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 91:         result += 100
 	LDA _RESULT
-	CLC
 	ADC #$64
 	STA _RESULT
 __ZAP_else_46:
@@ -240,7 +239,7 @@ __ZAP_else_46:
 	LDA #$02
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 96:     if i >= 512
-	LDX _MAIN$I+1
+	TAX
 	CPX #$02
 	BCC __ZAP_else_49
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 97:         result += 1     ; +8

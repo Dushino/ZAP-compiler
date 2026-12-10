@@ -37,7 +37,6 @@ GLOBAL_START:
 _ADD:
 _ADD$X                  = __LVSLOT_3
 _ADD$Y                  = __LVSLOT_4
-	STA _ADD$X
 	STX _ADD$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/088-default-param-usage/088-default-param-usage.zap 4:     return x + y
 	CLC

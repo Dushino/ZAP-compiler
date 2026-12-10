@@ -56,16 +56,12 @@ _MAIN$LL                = __LVSLOT_3
 	STZ _MAIN$WB
 	STA _MAIN$WB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/221-long-target-word-add/221-long-target-word-add.zap 17:     ll = wa + wb
-	LDA _MAIN$WB
-	STA __MATH1
-	LDA _MAIN$WB+1
+	STZ __MATH1
 	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _MAIN$WA
-	LDX _MAIN$WA+1
-	STA __MATH0
-	TXA
+	TAX
+	STZ __MATH0
 	STA __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
@@ -100,15 +96,12 @@ __ZAP_else_1:
 	LDA #$40
 	STA _MAIN$WB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/221-long-target-word-add/221-long-target-word-add.zap 25:     ll = wa - wb
-	LDA _MAIN$WB
-	STA __MATH1
-	LDA _MAIN$WB+1
+	STZ __MATH1
 	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _MAIN$WA
 	LDX _MAIN$WA+1
-	STA __MATH0
+	STZ __MATH0
 	TXA
 	STA __MATH0+1
 	STZ __MATH0+2
@@ -143,16 +136,12 @@ __ZAP_else_5:
 	STZ _MAIN$WB
 	STA _MAIN$WB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/221-long-target-word-add/221-long-target-word-add.zap 33:     ll = wa * wb
-	LDA _MAIN$WB
-	STA __MATH1
-	LDA _MAIN$WB+1
+	STZ __MATH1
 	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _MAIN$WA
-	LDX _MAIN$WA+1
-	STA __MATH0
-	TXA
+	TAX
+	STZ __MATH0
 	STA __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3

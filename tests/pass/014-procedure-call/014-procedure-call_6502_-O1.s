@@ -35,13 +35,11 @@ GLOBAL_START:
 _ADD:
 _ADD$A                  = __LVSLOT_1
 _ADD$B                  = __LVSLOT_2
-	STA _ADD$A
 	STX _ADD$B
 _ADD$RES                = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/014-procedure-call/014-procedure-call.zap 4:     byte res = a + b
 	CLC
 	ADC _ADD$B
-	STA _ADD$RES
 ; /home/dusan/src/ZAP-compiler/tests/pass/014-procedure-call/014-procedure-call.zap 5:     result = res
 	STA _RESULT
 	RTS

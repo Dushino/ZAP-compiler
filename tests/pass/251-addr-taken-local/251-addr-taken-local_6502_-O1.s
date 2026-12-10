@@ -43,7 +43,6 @@ GLOBAL_START:
 ; -- Function PICK --
 _PICK:
 _PICK$V                 = __LVSLOT_2
-	STA _PICK$V
 ; /home/dusan/src/ZAP-compiler/tests/pass/251-addr-taken-local/251-addr-taken-local.zap 9:     return v + 1
 	CLC
 	ADC #$01

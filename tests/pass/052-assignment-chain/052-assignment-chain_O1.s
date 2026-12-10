@@ -35,9 +35,7 @@ _MAIN$A                 = __LVSLOT_1
 _MAIN$B                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/052-assignment-chain/052-assignment-chain.zap 4:     byte a = 5
 	LDA #$05
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/052-assignment-chain/052-assignment-chain.zap 5:     byte b = a
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/052-assignment-chain/052-assignment-chain.zap 6:     result = b
 	STA _RESULT
 	RTS

@@ -80,14 +80,12 @@ _BF:
 ; -- Function WPICK --
 _WPICK:
 _WPICK$V                = __LVSLOT_2
-	STA _WPICK$V
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 33:     return $1000 + v
 	LDX #$00
-	STX __MATH0+1
 	CLC
 	ADC #$00
 	STA __MATH0
-	LDA __MATH0+1
+	TXA
 	ADC #$10
 	STA __MATH0+1
 	LDA __MATH0
@@ -143,11 +141,10 @@ _MAIN$P                 = __LVSLOT_3
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _R0
-	LDA __MATH0+1
+	TXA
 	STA _R0+1
 	LDA __MATH0+2
 	STA _R0+2
-	LDA __MATH0+3
 	STA _R0+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 46:     r1 = gw[i]          ; 00005678
 	LDA _MAIN$I
@@ -155,57 +152,39 @@ _MAIN$P                 = __LVSLOT_3
 	TAY
 	LDA _GW,Y
 	LDX _GW+1,Y
-	STA __MATH0
-	STX __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _R1
-	LDA __MATH0+1
+	TXA
 	STA _R1+1
 	LDA __MATH0+2
 	STA _R1+2
-	LDA __MATH0+3
 	STA _R1+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 48:     r2 = ~b             ; 00000011
 	LDA _MAIN$B
 	EOR #$FF
-	STA __MATH0
 	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _R2
 	LDA __MATH0+1
 	STA _R2+1
-	LDA __MATH0+2
 	STA _R2+2
-	LDA __MATH0+3
 	STA _R2+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 50:     r3 = high(w)        ; 000000AB
 	LDA _MAIN$W+1
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _R3
 	LDA __MATH0+1
 	STA _R3+1
-	LDA __MATH0+2
 	STA _R3+2
-	LDA __MATH0+3
 	STA _R3+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 52:     r4 = gs.wf          ; 00004321
 	LDA _GS+1
 	LDX _GS+1+1
 	STA __MATH0
 	STX __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _R4
-	LDA __MATH0+1
+	TXA
 	STA _R4+1
 	LDA __MATH0+2
 	STA _R4+2
-	LDA __MATH0+3
 	STA _R4+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 54:     r5 = p^             ; 0000ABCD
 	LDY #1
@@ -214,27 +193,19 @@ _MAIN$P                 = __LVSLOT_3
 	LDA (_MAIN$P)
 	STA __MATH0
 	STX __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _R5
-	LDA __MATH0+1
+	TXA
 	STA _R5+1
 	LDA __MATH0+2
 	STA _R5+2
-	LDA __MATH0+3
 	STA _R5+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 56:     r6 = bf()           ; 00000077
 	JSR _BF
-	STA __MATH0
 	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _R6
 	LDA __MATH0+1
 	STA _R6+1
-	LDA __MATH0+2
 	STA _R6+2
-	LDA __MATH0+3
 	STA _R6+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 58:     r7 = b + 1          ; 000000EF (BYTE arithmetic wraps)
 	LDA #$01
@@ -244,7 +215,6 @@ _MAIN$P                 = __LVSLOT_3
 	STZ __MATH1+3
 	LDA _MAIN$B
 	STA __MATH0
-	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	JSR ADD32
@@ -266,10 +236,8 @@ _MAIN$P                 = __LVSLOT_3
 	LDX _MAIN$W+1
 	STA __TMP2
 	STX __TMP2+1
-	LDA _MAIN$I
-	LDA __TMP2
 	STA __MATH0
-	LDA __TMP2+1
+	TXA
 	STA __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3

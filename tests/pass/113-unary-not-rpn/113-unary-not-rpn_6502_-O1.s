@@ -35,7 +35,6 @@ _MAIN:
 _MAIN$X                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/113-unary-not-rpn/113-unary-not-rpn.zap 4:     byte x = 5
 	LDA #$05
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/113-unary-not-rpn/113-unary-not-rpn.zap 5:     if !x
 	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/113-unary-not-rpn/113-unary-not-rpn.zap 6:         result = 1

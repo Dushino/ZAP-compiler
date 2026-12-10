@@ -238,6 +238,13 @@
 - Value context: gen_expr routes &&, ||, !, relations to `_gen_bool_value` unless the assignment target is LONG (`_long_target_ctx`) — LONG targets still use RPN/_gen_logical expecting MATH0
 - Byte functions returning a boolean rely on Z from `LDA #0/#1` (no trailing LDX when suppress_byte_return_x)
 
+## regopt.py — register value tracking pass (2026-12-11)
+- Runs after `peephole_optimize()` (-O1). Forward value numbering is segment-local (segments end at labels/ASM/directives, not at conditional branches); liveness (regs, flags, memory) is global over all nodes
+- Rounds: global liveness → at most one rewrite per segment → repeat. Valid because a rewrite only relies on values defined inside its segment, so it never enlarges liveness at the segment entry
+- Pitfalls found while writing it: `ASL A` must not be treated as a memory RMW; every indirect access `(zp),Y` READS its pointer (stores through TMP0 kept `STA __TMP0` alive only after this was modelled)
+- Stores removed only for locals/temps (`$` in name or __LVSLOT/__BSSSLOT/__TMP/__MATH base); slot-shared locals of the current proc are dead at RTS (statics have own labels → kept); globals' stores never removed; global LOADS may be reused inside a segment (ISR-updated globals: see ToDo `volatile`)
+- Debug helpers in scratch: replay with logging by monkeypatching `regopt.optimize_registers`; A/B by replacing it with identity
+
 ## Known fixed bugs
 - `codegen_expr.py` (was ~5168): `val & 0xFFFF` mask before LONG init was removed — it truncated bytes 2-3 for values > 65535
 - `compiler_pipeline.py:_predeclare_for_loop_temps`: `declare_temp` now takes `type_base: str` (was `is_word: bool`); end/step temps declared as LONG when loop var or bound is LONG; `RepeatUntilStmt` added to `scan_stmts` recursion

@@ -56,7 +56,8 @@ Source file (.zap)
 8. Post-processing
    ├── Jump Threading   jump_threading.py   Eliminates redundant branch/jump chains
    ├── Label Cleanup    label_cleanup.py    Removes unreferenced labels
-   └── Peephole Opt.    codegen_expr.py     Pattern-based assembly optimization (-O1 flag)
+   ├── Peephole Opt.    codegen_expr.py     Pattern-based assembly optimization (-O1 flag)
+   └── Register Opt.    regopt.py           Register/flag/memory value tracking (-O1 flag)
      │
      ▼
 Output assembly (.s)    ca65 format
@@ -87,6 +88,7 @@ Output assembly (.s)    ca65 format
 | `dce.py` | ~100 | Dead code elimination |
 | `jump_threading.py` | ~90 | Jump chain threading |
 | `label_cleanup.py` | ~85 | Unused label removal |
+| `regopt.py` | ~750 | Register / flag / memory value tracking pass (-O1) |
 | `codegen_expr.py` | ~13670 | Code generation + peephole optimizer |
 | `errors.py` | ~60 | `SemanticError` with file/line/col context |
 | `identifier.py` | ~145 | Identifier validation helpers |
@@ -260,6 +262,26 @@ The peephole optimizer runs over the generated assembly string before output. It
 - **INC/DEC pairs**: `INC addr; DEC addr` → eliminated.
 - **Redundant LDA #0**: Multiple consecutive `STA` of zero share a single `LDA #$00`.
 - **IF condition optimization**: `CMP; BNE tmp; BEQ then` → `CMP; BEQ then`.
+
+### Register value tracking (`regopt.py`, -O1)
+
+Runs after the pattern-based peephole. The code is split into segments between barriers
+(labels, ASM blocks, directives); conditional branches do not end a segment. Inside a
+segment the values held by A/X/Y, memory cells, the stack, N/Z and C are tracked by value
+numbering (numeric and symbolic immediates, direct and `(zp),Y` reads). Liveness of
+registers, flags and memory is computed over the whole program (branch targets are known
+labels; RTS/JSR/unknown targets/ASM keep everything live, except that slot-shared locals of
+a procedure are dead at its RTS). Rewrites, applied in rounds until nothing changes:
+
+- redundant load / transfer removed; load of a value another register holds → `TAX/TAY/TXA/TYA`;
+- dead register-only instruction removed; load that only re-creates valid N/Z removed;
+- `CMP/CPX/CPY #0` with N/Z already set and redundant `CLC`/`SEC` removed;
+- store of the value a cell already holds, or store overwritten before it is read,
+  removed (locals and compiler temporaries only — never globals);
+- `STA` of a known zero → `STZ` (65C02) or `STX`/`STY` of a register holding zero (6502).
+
+Nothing is carried across a label, so loops that poll a variable changed by an interrupt
+handler keep their reloads. PORT and fixed-address operands are never tracked.
 
 ---
 

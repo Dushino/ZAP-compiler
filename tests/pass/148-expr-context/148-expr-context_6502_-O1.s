@@ -57,7 +57,6 @@ GLOBAL_START:
 ; -- Function ID --
 _ID:
 _ID$X                   = __LVSLOT_1
-	STA _ID$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 32:     return x
 	RTS
 

@@ -63,7 +63,6 @@ GLOBAL_START:
 _FUNC1:
 _FUNC1$A                = __LVSLOT_10
 _FUNC1$B                = __LVSLOT_11
-	STA _FUNC1$A
 	STX _FUNC1$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/144-array-copy/144-array-copy.zap 17:     return a + b
 	CLC
@@ -76,8 +75,6 @@ _FUNC1$B                = __LVSLOT_11
 _PROC1:
 _PROC1$X                = __LVSLOT_1
 _PROC1$Y                = __LVSLOT_2
-	STA _PROC1$X
-	STX _PROC1$X+1
 	RTS
 
 
@@ -289,16 +286,11 @@ __ZAP_else_24:
 	LDX #$10
 	JSR __COPY_BYTES
 ; /home/dusan/src/ZAP-compiler/tests/pass/144-array-copy/144-array-copy.zap 97:     if dst_l4[0] == 65536
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
 	LDA #$01
 	STA __MATH0+2
 	LDA #$00
 	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
 	STA __MATH1+1
 	LDA __MATH0+2
 	STA __MATH1+2
@@ -327,16 +319,11 @@ __ZAP_else_24:
 	INC _RESULT
 __ZAP_else_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/144-array-copy/144-array-copy.zap 100:     if dst_l4[3] == 262144
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
 	LDA #$04
 	STA __MATH0+2
 	LDA #$00
 	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
 	STA __MATH1+1
 	LDA __MATH0+2
 	STA __MATH1+2

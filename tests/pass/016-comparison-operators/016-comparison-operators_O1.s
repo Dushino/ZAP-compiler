@@ -43,12 +43,10 @@ _MAIN$SUM               = __LVSLOT_3
 	LDA #$32
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/016-comparison-operators/016-comparison-operators.zap 6:     byte sum = 0
-	STZ _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/016-comparison-operators/016-comparison-operators.zap 8:     sum = a + b
 	LDA _MAIN$A
 	CLC
 	ADC _MAIN$B
-	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/016-comparison-operators/016-comparison-operators.zap 9:     result = sum
 	STA _RESULT
 	RTS

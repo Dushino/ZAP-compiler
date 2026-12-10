@@ -46,7 +46,6 @@ _MAIN$Z                 = __LVSLOT_1
 	LDA _MAIN$X
 	SEC
 	SBC _MAIN$Y
-	STA _MAIN$Z
 ; /home/dusan/src/ZAP-compiler/tests/pass/044-bitwise-operations/044-bitwise-operations.zap 7:     result = z
 	STA _RESULT
 	RTS

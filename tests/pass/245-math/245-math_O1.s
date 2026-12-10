@@ -78,7 +78,6 @@ _CHECKW$B2              = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 16:     if b1 == b2
 	CPX _CHECKW$B2+1
 	BNE __ZAP_else_5
-	LDA _CHECKW$B1
 	CMP _CHECKW$B2
 	BNE __ZAP_else_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 17:         result += 1
@@ -264,7 +263,6 @@ _MAIN$L2                = __LVSLOT_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 54:     b2 = 128    
 	STA _MAIN$B2
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 55:     checkb(b1+b2,0)     ; 10
-	LDA _MAIN$B1
 	CLC
 	ADC _MAIN$B2
 	PHA
@@ -308,9 +306,7 @@ _MAIN$L2                = __LVSLOT_12
 	LDA #$FF
 	STA _MAIN$B1
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 61:     checkb(low(w1)+b1, 255)  ; 13
-	LDA _MAIN$W1
-	STA __TMP1
-	LDA _MAIN$B1
+	STZ __TMP1
 	CLC
 	ADC __TMP1
 	PHA
@@ -330,8 +326,8 @@ _MAIN$L2                = __LVSLOT_12
 	STX __MATH1+1
 	LDA __TMP1
 	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
+	TXA
+	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
 	LDX __MATH0+1
@@ -345,17 +341,10 @@ _MAIN$L2                = __LVSLOT_12
 	JSR _CHECKW
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 63:     checkl(low(w1)+b1, 255)  ; 15
 	LDA _MAIN$W1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
+	STZ __MATH_STACK+1
+	STZ __MATH_STACK+2
+	STZ __MATH_STACK+3
 	LDA _MAIN$B1
 	LDX #$00
 	STA __MATH1
@@ -364,17 +353,15 @@ _MAIN$L2                = __LVSLOT_12
 	STZ __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
+	STZ __MATH0+1
+	STZ __MATH0+2
+	TXA
+	STZ __MATH0+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA _CHECKL$B1
-	LDA __MATH0+1
+	TXA
 	STA _CHECKL$B1+1
 	LDA __MATH0+2
 	STA _CHECKL$B1+2
@@ -393,9 +380,7 @@ _MAIN$L2                = __LVSLOT_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 66:     b1 = 255
 	STA _MAIN$B1
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 67:     checkb(low(w1)+b1,  $FE)    ; $10
-	LDA _MAIN$W1
 	STA __TMP1
-	LDA _MAIN$B1
 	CLC
 	ADC __TMP1
 	PHA
@@ -415,8 +400,8 @@ _MAIN$L2                = __LVSLOT_12
 	STX __MATH1+1
 	LDA __TMP1
 	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
+	TXA
+	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
 	LDX __MATH0+1
@@ -486,9 +471,7 @@ _MAIN$L2                = __LVSLOT_12
 	LDA #$FF
 	STA _MAIN$B1
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 74:     checkb(low(w1)+b1,  $FE)    ; $14
-	LDA _MAIN$W1
 	STA __TMP1
-	LDA _MAIN$B1
 	CLC
 	ADC __TMP1
 	PHA
@@ -508,8 +491,8 @@ _MAIN$L2                = __LVSLOT_12
 	STX __MATH1+1
 	LDA __TMP1
 	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
+	TXA
+	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
 	LDX __MATH0+1
@@ -579,9 +562,7 @@ _MAIN$L2                = __LVSLOT_12
 	LDA #$FF
 	STA _MAIN$B1
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 81:     checkb(low(w1)+b1,  $FE)    ; $18
-	LDA _MAIN$W1
 	STA __TMP1
-	LDA _MAIN$B1
 	CLC
 	ADC __TMP1
 	PHA
@@ -601,8 +582,8 @@ _MAIN$L2                = __LVSLOT_12
 	STX __MATH1+1
 	LDA __TMP1
 	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
+	TXA
+	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
 	LDX __MATH0+1
@@ -702,8 +683,8 @@ _MAIN$L2                = __LVSLOT_12
 	STX __MATH1+1
 	LDA __TMP1
 	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
+	TXA
+	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
 	LDX __MATH0+1
@@ -735,17 +716,10 @@ _MAIN$L2                = __LVSLOT_12
 	JSR _CHECKW
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 93:     checkl(low(w1)+low(w2),  $100)      ; $1f
 	LDA _MAIN$W1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
+	STZ __MATH_STACK+1
+	STZ __MATH_STACK+2
+	STZ __MATH_STACK+3
 	LDA _MAIN$W2
 	STA __MATH1
 	STZ __MATH1+1
@@ -753,17 +727,15 @@ _MAIN$L2                = __LVSLOT_12
 	STZ __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
+	STZ __MATH0+1
+	STZ __MATH0+2
 	LDA __MATH_STACK+3
-	STA __MATH0+3
+	STZ __MATH0+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA _CHECKL$B1
-	LDA __MATH0+1
+	TXA
 	STA _CHECKL$B1+1
 	LDA __MATH0+2
 	STA _CHECKL$B1+2
@@ -778,17 +750,10 @@ _MAIN$L2                = __LVSLOT_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 94:     checkl(b1 + low(w1), $10E)          ; $20
 	LDA _MAIN$B1
 	LDX #$00
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
+	STZ __MATH_STACK+1
+	STZ __MATH_STACK+2
+	STZ __MATH_STACK+3
 	LDA _MAIN$W1
 	STA __MATH1
 	STZ __MATH1+1
@@ -796,17 +761,15 @@ _MAIN$L2                = __LVSLOT_12
 	STZ __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
+	STZ __MATH0+1
+	STZ __MATH0+2
+	TXA
+	STZ __MATH0+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA _CHECKL$B1
-	LDA __MATH0+1
+	TXA
 	STA _CHECKL$B1+1
 	LDA __MATH0+2
 	STA _CHECKL$B1+2
@@ -821,17 +784,10 @@ _MAIN$L2                = __LVSLOT_12
 	JSR _CHECKL
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 95:     checkl(low(w1) + b1, $10E)          ; $21
 	LDA _MAIN$W1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
+	STZ __MATH_STACK+1
+	STZ __MATH_STACK+2
+	STZ __MATH_STACK+3
 	LDA _MAIN$B1
 	LDX #$00
 	STA __MATH1
@@ -840,17 +796,15 @@ _MAIN$L2                = __LVSLOT_12
 	STZ __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
+	STZ __MATH0+1
+	STZ __MATH0+2
+	TXA
+	STZ __MATH0+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA _CHECKL$B1
-	LDA __MATH0+1
+	TXA
 	STA _CHECKL$B1+1
 	LDA __MATH0+2
 	STA _CHECKL$B1+2
@@ -953,9 +907,7 @@ _MAIN$L2                = __LVSLOT_12
 	STA _MAIN$L2+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 101:     checkb(low(loww(l1)) + high(loww(l1)), $79) ; $24
 	LDA _MAIN$L1
-	LDX _MAIN$L1+1
 	STA __TMP1
-	LDA _MAIN$L1
 	LDA _MAIN$L1+1
 	CLC
 	ADC __TMP1
@@ -971,14 +923,13 @@ _MAIN$L2                = __LVSLOT_12
 	LDX _MAIN$L1+1
 	STA __TMP1
 	STZ __TMP1+1
-	LDA _MAIN$L1
-	LDA _MAIN$L1+1
+	TXA
 	STA __MATH1
 	STZ __MATH1+1
 	LDA __TMP1
 	STA __MATH0
 	LDA __TMP1+1
-	STA __MATH0+1
+	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
 	LDX __MATH0+1
@@ -992,19 +943,10 @@ _MAIN$L2                = __LVSLOT_12
 	JSR _CHECKW
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 103:     checkl(low(loww(l1)) + high(loww(l1)), $79) ; $26
 	LDA _MAIN$L1
-	LDX _MAIN$L1+1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
-	LDA _MAIN$L1
+	STZ __MATH_STACK+1
+	STZ __MATH_STACK+2
+	STZ __MATH_STACK+3
 	LDX _MAIN$L1+1
 	TXA
 	STA __MATH1
@@ -1013,17 +955,15 @@ _MAIN$L2                = __LVSLOT_12
 	STZ __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
+	STZ __MATH0+1
+	STZ __MATH0+2
 	LDA __MATH_STACK+3
-	STA __MATH0+3
+	STZ __MATH0+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA _CHECKL$B1
-	LDA __MATH0+1
+	TXA
 	STA _CHECKL$B1+1
 	LDA __MATH0+2
 	STA _CHECKL$B1+2
@@ -1063,17 +1003,11 @@ _MAIN$L2                = __LVSLOT_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 106:     checkl(loww(l1) + highw(l1) + loww(l2) + highw(l2), $1f722)     ; $28
 	LDA _MAIN$L1
 	LDX _MAIN$L1+1
-	STA __MATH0
-	STX __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA __MATH_STACK+0
-	LDA __MATH0+1
+	TXA
 	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
+	STZ __MATH_STACK+2
+	STZ __MATH_STACK+3
 	LDA _MAIN$L1+2
 	LDX _MAIN$L1+3
 	STA __MATH1
@@ -1084,13 +1018,11 @@ _MAIN$L2                = __LVSLOT_12
 	STA __MATH0
 	LDA __MATH_STACK+1
 	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
+	STZ __MATH0+2
 	LDA __MATH_STACK+3
-	STA __MATH0+3
+	STZ __MATH0+3
 	JSR ADD32
 	LDA __MATH0
-	LDX __MATH0+1
 	STA __MATH_STACK+0
 	LDA __MATH0+1
 	STA __MATH_STACK+1
@@ -1104,17 +1036,9 @@ _MAIN$L2                = __LVSLOT_12
 	STX __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
 	LDA __MATH_STACK+3
-	STA __MATH0+3
 	JSR ADD32
 	LDA __MATH0
-	LDX __MATH0+1
 	STA __MATH_STACK+0
 	LDA __MATH0+1
 	STA __MATH_STACK+1
@@ -1128,19 +1052,12 @@ _MAIN$L2                = __LVSLOT_12
 	STX __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
 	LDA __MATH_STACK+3
-	STA __MATH0+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA _CHECKL$B1
-	LDA __MATH0+1
+	TXA
 	STA _CHECKL$B1+1
 	LDA __MATH0+2
 	STA _CHECKL$B1+2

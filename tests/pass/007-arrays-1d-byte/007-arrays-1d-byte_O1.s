@@ -74,7 +74,6 @@ __ZAP_ARR_COPY_1:
 	ADC _MAIN$ARR+3
 	CLC
 	ADC _MAIN$ARR+4
-	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 12:     result = sum
 	STA _RESULT
 	RTS

@@ -112,25 +112,20 @@ _MAIN:
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 83:    a = ~a + 5
 	EOR #$FF
-	CLC
 	ADC #$05
-	STA __MATH0
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 84:    a = ~a - 5
 	EOR #$FF
 	SEC
 	SBC #$05
-	STA __MATH0
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 85:    a = ~a * 5
 	EOR #$FF
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
+	STZ __TMP3+1
+	STZ __TMP4
+	STZ __TMP4+1
 	CLC
-	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
 	LDA __TMP3+1
@@ -181,12 +176,10 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 90:    a = ~a & 5
 	EOR #$FF
 	AND #$05
-	STA __MATH0
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 91:    a = ~a | 5
 	EOR #$FF
 	ORA #$05
-	STA __MATH0
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 92:    a = ~a ^ 5
 	EOR #$FF
@@ -199,7 +192,6 @@ _MAIN:
 	LDA #$01
 	JMP __ZAP_bool_end_5
 __ZAP_bool_false_4:
-	LDA #$00
 __ZAP_bool_end_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 116:    a = !ca
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 138:    a = 0
@@ -208,7 +200,7 @@ __ZAP_bool_end_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 141:    a = a * 2   ; << 1
 	LDA _A
 	ASL
-	STA _A
+	STZ _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 147:    a = b % 10
 	LDA _B
 	STA __MATH0
@@ -239,7 +231,6 @@ __ZAP_bool_end_5:
 	LDA #$01
 	JMP __ZAP_bool_end_9
 __ZAP_bool_false_8:
-	LDA #$00
 __ZAP_bool_end_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 158:    a = 1 + 2 * 3     ; expression to RPN
 	LDA #$07
@@ -252,7 +243,6 @@ __ZAP_bool_end_9:
 	LSR
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 163:    a = a + b         ; should use ADD
-	CLC
 	ADC _B
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 164:    a = a - b         ; should use SUB

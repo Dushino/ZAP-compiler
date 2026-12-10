@@ -72,12 +72,9 @@ _MAIN:
 	STZ _B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/133-long/133-long.zap 10:   c = a + b     ; 123556
 	STA __MATH1
-	LDA _B+1
-	STA __MATH1+1
-	LDA _B+2
-	STA __MATH1+2
-	LDA _B+3
-	STA __MATH1+3
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	LDA _A
 	STA __MATH0
 	LDA _A+1
@@ -179,9 +176,8 @@ _MAIN:
 	LDX #$9C
 	STA __MATH1
 	STX __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	STA __MATH1+3
+	STZ __MATH1+2
+	STZ __MATH1+3
 	LDA _C
 	STA __MATH0
 	LDA _C+1

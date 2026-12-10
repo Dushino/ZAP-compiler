@@ -49,7 +49,6 @@ _MAIN$X1                = __LVSLOT_3
 	LDA #$0A
 	STA _MAIN$X1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 8:     if x <= y 
-	LDA _MAIN$X
 	CMP _MAIN$Y
 	BCC __ZAP_then_3
 	BNE __ZAP_else_1

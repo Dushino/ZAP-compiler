@@ -76,8 +76,6 @@ _MAIN$C                 = __LVSLOT_3
 	INC __MATH0+1
 __ZAP_ADD16C_NC_1:
 	STA __MATH0
-	LDA __MATH0+1
-	STA __MATH0+1
 	LDA _MAIN$B
 	LDX _MAIN$B+1
 	JSR __MUL16_AX

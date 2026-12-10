@@ -54,7 +54,6 @@ __ZAP_ARR_COPY_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/027-pointers-arithmetic/027-pointers-arithmetic.zap 5:     byte ^p = @arr[0]
 	LDA #<_MAIN$ARR
 	LDX #>_MAIN$ARR
-	STA _MAIN$P
 	STX _MAIN$P+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/027-pointers-arithmetic/027-pointers-arithmetic.zap 9:     p = p + 2
 	CLC
@@ -65,7 +64,6 @@ __ZAP_ARR_COPY_1:
 __ZAP_CARRY_ADD_PTR_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/027-pointers-arithmetic/027-pointers-arithmetic.zap 10:     value = p^
 	LDA (_MAIN$P)
-	STA _MAIN$VALUE
 ; /home/dusan/src/ZAP-compiler/tests/pass/027-pointers-arithmetic/027-pointers-arithmetic.zap 11:     result = value
 	STA _RESULT
 	STZ _RESULT+1

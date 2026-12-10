@@ -45,13 +45,9 @@ _MAIN$Y                 = __LVSLOT_1
 	STA _MAIN$X+2
 	STA _MAIN$X+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 20:     y = -x
-	LDA _MAIN$X
 	STA __MATH0
-	LDA _MAIN$X+1
 	STA __MATH0+1
-	LDA _MAIN$X+2
 	STA __MATH0+2
-	LDA _MAIN$X+3
 	STA __MATH0+3
 	JSR NEG32
 	LDA __MATH0
@@ -86,9 +82,7 @@ __ZAP_else_1:
 	STA __MATH0
 	LDA _MAIN$X+1
 	STA __MATH0+1
-	LDA _MAIN$X+2
 	STA __MATH0+2
-	LDA _MAIN$X+3
 	STA __MATH0+3
 	JSR NEG32
 	LDA __MATH0
@@ -121,13 +115,9 @@ __ZAP_else_5:
 	STA _MAIN$X+2
 	STA _MAIN$X+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 34:     y = -x
-	LDA _MAIN$X
 	STA __MATH0
-	LDA _MAIN$X+1
 	STA __MATH0+1
-	LDA _MAIN$X+2
 	STA __MATH0+2
-	LDA _MAIN$X+3
 	STA __MATH0+3
 	JSR NEG32
 	LDA __MATH0

@@ -313,25 +313,15 @@ __ZAP_else_15:
 __ZAP_else_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 71:     if (lptr + 2)^ == $33333333
 	LDA #$33
-	STA __MATH0
-	STA __MATH0+1
 	STA __MATH0+2
 	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
 	STA __MATH1+1
-	LDA __MATH0+2
 	STA __MATH1+2
-	LDA __MATH0+3
 	STA __MATH1+3
-	LDA __MATH1
 	PHA
-	LDA __MATH1+1
 	PHA
-	LDA __MATH1+2
 	PHA
-	LDA __MATH1+3
 	PHA
 	LDA #$02
 	ASL

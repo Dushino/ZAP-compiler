@@ -43,7 +43,7 @@ _ADD$V                  = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/041-procedures-parameters/041-procedures-parameters.zap 2:     dst^ = dst^ + v
 	LDA (_ADD$DST)
 	STA __TMP1
-	LDA _ADD$V
+	TYA
 	CLC
 	ADC __TMP1
 	STA (_ADD$DST)

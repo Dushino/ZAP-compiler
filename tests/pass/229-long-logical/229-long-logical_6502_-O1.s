@@ -67,7 +67,6 @@ _MAIN$Z                 = __LVSLOT_2
 	STA _MAIN$Z+2
 	STA _MAIN$Z+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 24:     if a && a
-	LDA _MAIN$A
 	ORA _MAIN$A+1
 	ORA _MAIN$A+2
 	ORA _MAIN$A+3
@@ -173,14 +172,6 @@ __ZAP_else_19:
 	ORA __MATH0+2
 	ORA __MATH0+3
 	BEQ __ZAP_else_24
-	LDA _LARR+4
-	STA __MATH0
-	LDA _LARR+5
-	STA __MATH0+1
-	LDA _LARR+6
-	STA __MATH0+2
-	LDA _LARR+7
-	STA __MATH0+3
 	LDA __MATH0
 	ORA __MATH0+1
 	ORA __MATH0+2

@@ -62,7 +62,6 @@ _MAIN$FLAG              = __LVSLOT_3
 	LDA _MAIN$A+1
 	CMP _MAIN$B+1
 	BNE __ZAP_bool_false_2
-	LDA _MAIN$A
 	CMP _MAIN$B
 	BNE __ZAP_bool_false_2
 	LDA #$01
@@ -91,7 +90,6 @@ __ZAP_else_5:
 	STA _MAIN$B+1
 	STA _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 33:     flag = (a == b)
-	LDA _MAIN$A+3
 	CMP _MAIN$B+3
 	BNE __ZAP_bool_false_9
 	LDA _MAIN$A+2
@@ -100,7 +98,6 @@ __ZAP_else_5:
 	LDA _MAIN$A+1
 	CMP _MAIN$B+1
 	BNE __ZAP_bool_false_9
-	LDA _MAIN$A
 	CMP _MAIN$B
 	BNE __ZAP_bool_false_9
 	LDA #$01
@@ -208,16 +205,13 @@ __ZAP_else_33:
 	LDA #$FF
 	STA _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 59:     flag = (a == b)
-	LDA _MAIN$A+3
 	CMP _MAIN$B+3
 	BNE __ZAP_bool_false_37
 	LDA _MAIN$A+2
 	CMP _MAIN$B+2
 	BNE __ZAP_bool_false_37
-	LDA _MAIN$A+1
 	CMP _MAIN$B+1
 	BNE __ZAP_bool_false_37
-	LDA _MAIN$A
 	CMP _MAIN$B
 	BNE __ZAP_bool_false_37
 	LDA #$01
@@ -253,10 +247,8 @@ __ZAP_else_40:
 	LDA _MAIN$A+2
 	CMP _MAIN$B+2
 	BNE __ZAP_bool_true_43
-	LDA _MAIN$A+1
 	CMP _MAIN$B+1
 	BNE __ZAP_bool_true_43
-	LDA _MAIN$A
 	CMP _MAIN$B
 	BEQ __ZAP_bool_false_44
 __ZAP_bool_true_43:

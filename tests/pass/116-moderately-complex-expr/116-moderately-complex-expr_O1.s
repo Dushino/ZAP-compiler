@@ -77,7 +77,6 @@ _MAIN$F                 = __LVSLOT_6
 	LDA _MAIN$A
 	CLC
 	ADC _MAIN$B
-	STA __MATH0
 	STA __MATH_STACK+0
 	LDA _MAIN$C
 	CLC
@@ -89,7 +88,6 @@ _MAIN$F                 = __LVSLOT_6
 	LDA _MAIN$E
 	CLC
 	ADC _MAIN$F
-	STA __MATH0
 	ASL
 	STA __MATH0
 	LDA __MATH_STACK+0

@@ -56,7 +56,6 @@ GLOBAL_START:
 ; -- Function ID --
 _ID:
 _ID$X                   = __LVSLOT_1
-	STA _ID$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 32:     return x
 	RTS
 
@@ -155,12 +154,10 @@ __ZAP_else_16:
 	STA _MAIN$I
 	LDA _VAL
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
+	STZ __TMP3+1
+	STZ __TMP4
+	STZ __TMP4+1
 	CLC
-	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
 	LDA __TMP3+1

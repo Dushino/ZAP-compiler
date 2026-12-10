@@ -55,9 +55,7 @@ _MAIN$BV                = __LVSLOT_3
 	LDA #$00
 	STA _MAIN$BV
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 23:     if lv == wv
-	LDA _MAIN$LV+3
 	BNE __ZAP_else_1
-	LDA _MAIN$LV+2
 	BNE __ZAP_else_1
 	LDA _MAIN$LV+1
 	CMP _MAIN$WV+1
@@ -73,10 +71,8 @@ __ZAP_else_1:
 	CMP #$00
 	BNE __ZAP_CMP32_DECIDE_8
 	LDA _MAIN$LV+2
-	CMP #$00
 	BNE __ZAP_CMP32_DECIDE_8
 	LDA _MAIN$LV+1
-	CMP #$00
 	BNE __ZAP_CMP32_DECIDE_8
 	LDA _MAIN$LV
 	CMP _MAIN$BV
@@ -147,12 +143,10 @@ __ZAP_else_16:
 	CMP #$00
 	BNE __ZAP_CMP32_DECIDE_23
 	LDA _MAIN$LV+2
-	CMP #$00
 	BNE __ZAP_CMP32_DECIDE_23
 	LDA _MAIN$LV+1
 	CMP _MAIN$WV+1
 	BNE __ZAP_CMP32_DECIDE_23
-	LDA _MAIN$LV
 	CMP _MAIN$WV
 __ZAP_CMP32_DECIDE_23:
 	BEQ __ZAP_else_20
@@ -169,13 +163,9 @@ __ZAP_else_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 58:     bv = 0
 	STA _MAIN$BV
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 59:     if lv == bv
-	LDA _MAIN$LV+3
 	BNE __ZAP_else_25
-	LDA _MAIN$LV+2
 	BNE __ZAP_else_25
-	LDA _MAIN$LV+1
 	BNE __ZAP_else_25
-	LDA _MAIN$LV
 	CMP _MAIN$BV
 	BNE __ZAP_else_25
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 60:         result = result + 1

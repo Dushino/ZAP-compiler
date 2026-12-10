@@ -82,7 +82,6 @@ _MAIN$ARR               = __LVSLOT_3
 _ADD_CONST:
 _ADD_CONST$A            = __LVSLOT_1
 _ADD_CONST$B            = __LVSLOT_2
-	STA _ADD_CONST$A
 	STX _ADD_CONST$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/120-var-const-combinations/120-var-const-combinations.zap 25:     return a + b
 	CLC

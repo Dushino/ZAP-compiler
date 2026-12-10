@@ -38,7 +38,6 @@ _MAIN:
 _MAIN$P                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/031-structs-simple/031-structs-simple.zap 9:     p.age = 42
 	LDA #$2A
-	STA _MAIN$P
 ; /home/dusan/src/ZAP-compiler/tests/pass/031-structs-simple/031-structs-simple.zap 10:     result = p.age
 	STA _RESULT
 	RTS

@@ -145,7 +145,6 @@ __ZAP_else_22:
 	BNE __ZAP_endswitch_25
 	LDA _MAIN$LVAL+1
 	BNE __ZAP_endswitch_25
-	LDA _MAIN$LVAL
 	BNE __ZAP_endswitch_25
 ; /home/dusan/src/ZAP-compiler/tests/pass/150-switch-no-default/150-switch-no-default.zap 83:             hit = 1
 	LDA #$01
@@ -176,7 +175,6 @@ __ZAP_else_28:
 	BNE __ZAP_endswitch_31
 	LDA _MAIN$LVAL+1
 	BNE __ZAP_endswitch_31
-	LDA _MAIN$LVAL
 	BNE __ZAP_endswitch_31
 ; /home/dusan/src/ZAP-compiler/tests/pass/150-switch-no-default/150-switch-no-default.zap 95:             hit = 1
 	LDA #$01
@@ -197,7 +195,6 @@ __ZAP_else_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/150-switch-no-default/150-switch-no-default.zap 105:     switch bval
 	CMP #$0A
 	BEQ __ZAP_case_38
-	LDA _MAIN$BVAL
 	CMP #$14
 	BNE __ZAP_endswitch_37
 __ZAP_case_38:
@@ -221,7 +218,6 @@ __ZAP_else_41:
 ; /home/dusan/src/ZAP-compiler/tests/pass/150-switch-no-default/150-switch-no-default.zap 118:     switch bval
 	CMP #$0A
 	BEQ __ZAP_case_45
-	LDA _MAIN$BVAL
 	CMP #$14
 	BNE __ZAP_endswitch_44
 __ZAP_case_45:
@@ -245,7 +241,6 @@ __ZAP_else_48:
 ; /home/dusan/src/ZAP-compiler/tests/pass/150-switch-no-default/150-switch-no-default.zap 131:     switch bval
 	CMP #$0A
 	BEQ __ZAP_case_52
-	LDA _MAIN$BVAL
 	CMP #$14
 	BNE __ZAP_endswitch_51
 __ZAP_case_52:
@@ -268,7 +263,6 @@ __ZAP_else_55:
 ; /home/dusan/src/ZAP-compiler/tests/pass/150-switch-no-default/150-switch-no-default.zap 144:     switch bval
 	CMP #$01
 	BEQ __ZAP_case_59
-	LDA _MAIN$BVAL
 	CMP #$02
 	BNE __ZAP_endswitch_58
 	JMP __ZAP_case_60
@@ -295,7 +289,6 @@ __ZAP_else_63:
 ; /home/dusan/src/ZAP-compiler/tests/pass/150-switch-no-default/150-switch-no-default.zap 158:     switch bval
 	CMP #$01
 	BEQ __ZAP_case_67
-	LDA _MAIN$BVAL
 	CMP #$02
 	BNE __ZAP_endswitch_66
 	JMP __ZAP_case_68
@@ -322,7 +315,6 @@ __ZAP_else_71:
 ; /home/dusan/src/ZAP-compiler/tests/pass/150-switch-no-default/150-switch-no-default.zap 172:     switch bval
 	CMP #$01
 	BEQ __ZAP_case_75
-	LDA _MAIN$BVAL
 	CMP #$02
 	BNE __ZAP_endswitch_74
 	JMP __ZAP_case_76

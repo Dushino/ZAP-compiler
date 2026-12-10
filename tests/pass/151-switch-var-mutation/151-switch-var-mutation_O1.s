@@ -46,7 +46,6 @@ _MAIN$WVAL              = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 30:     switch bval
 	CMP #$01
 	BEQ __ZAP_case_2
-	LDA _MAIN$BVAL
 	CMP #$02
 	BNE __ZAP_endswitch_1
 	JMP __ZAP_case_3
@@ -76,7 +75,6 @@ __ZAP_else_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 45:     switch bval
 	CMP #$01
 	BEQ __ZAP_case_10
-	LDA _MAIN$BVAL
 	CMP #$02
 	BNE __ZAP_endswitch_9
 	JMP __ZAP_case_11

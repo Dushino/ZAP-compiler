@@ -41,7 +41,7 @@ _SET42$VAR1             = __LVSLOT_2
 	STX _SET42$DEST+1
 	STY _SET42$VAR1
 ; /home/dusan/src/ZAP-compiler/tests/pass/039-procedures-basic/039-procedures-basic.zap 2:     dest^ = var1
-	LDA _SET42$VAR1
+	TYA
 	LDY #$00
 	STA (_SET42$DEST),Y
 	RTS

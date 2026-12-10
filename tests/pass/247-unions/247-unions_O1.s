@@ -278,7 +278,7 @@ __ZAP_bool_end_51:
 	BNE __ZAP_bool_false_53
 	CPX #$56
 	BNE __ZAP_bool_false_53
-	LDA #$01
+	TYA
 	JMP __ZAP_bool_end_54
 __ZAP_bool_false_53:
 	LDA #$00

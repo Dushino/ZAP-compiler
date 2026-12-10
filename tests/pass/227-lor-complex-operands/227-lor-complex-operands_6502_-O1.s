@@ -47,7 +47,7 @@ __ZAP_ARR_COPY_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 17: word warr[2] = {0, $0100}
 	LDA #$00
 	TAX
-	STA _WARR+0
+	STX _WARR+0
 	STX _WARR+1
 	LDX #$01
 	STA _WARR+2
@@ -112,7 +112,6 @@ __ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 49:     if arr[1] && arr[1]
 	LDA _ARR+1
 	BEQ __ZAP_else_22
-	LDA _ARR+1
 	BEQ __ZAP_else_22
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 50:         result = result + 1
 	INC _RESULT

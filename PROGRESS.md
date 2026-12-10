@@ -1,5 +1,38 @@
 # Progress Tracker
 
+## Optimisation step 3: register value tracking pass `regopt.py` (2026-12-11)
+
+### Summary
+
+Instead of adding more local peephole patterns, one generic pass tracks the values of
+A/X/Y, memory cells, the stack, N/Z and C (value numbering inside segments between
+labels; conditional branches do not end a segment) and uses whole-program liveness of
+registers, flags and memory. It covers the planned cheap fixes in one place: symbolic
+immediates (`#<SYM`, `#>SYM`), `STY x / LDA x` → `TYA` (any load of a value another
+register holds becomes a transfer), loads that only re-create valid N/Z, `STZ` instead of
+`LDA #0 / STA`, dead stores (now also stores of locals never read before RTS), plus
+redundant loads after branches (e.g. the `switch` selector reload), redundant
+transfers, `CMP #0`, `CLC`/`SEC` and dead register instructions — iterated to a fixpoint.
+Test suite (215 original tests, -O1): −4.7 % bytes, −1.6 % cycles on top of C1+C2;
+cumulative −10.7 % bytes / −3.2 % cycles. BIOS user code 667 → 641 B (−12.4 % vs. start).
+
+### Changes
+
+- **regopt.py** (new): `optimize_registers(code, is_65c02=, volatile_labels=)`.
+  Safety: nothing is carried across a label (loops polling interrupt-updated variables
+  keep their reloads); PORT / fixed-address operands are never tracked; stores are only
+  removed for locals and compiler temporaries, never for globals; ASM blocks are opaque;
+  every indirect access counts as a read of its zero-page pointer.
+- **compiler_pipeline.py**: runs the pass after `peephole_optimize()` (-O1 only).
+- **docs/ARCHITECTURE.md**: pass described.
+
+### Tests
+
+- New: `259-register-value-tracking` (25 checks).
+- `make tests`: 225 pass tests (all 4 variants) + 150 fail tests, 0 errors.
+
+---
+
 ## Optimisation C2: conditions as jump code (2026-12-10)
 
 ### Summary

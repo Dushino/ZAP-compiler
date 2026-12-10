@@ -57,7 +57,6 @@ GLOBAL_START:
 ; -- Function PICK --
 _PICK:
 _PICK$V                 = __LVSLOT_4
-	STA _PICK$V
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 14:     return v + 1
 	CLC
 	ADC #$01
@@ -136,7 +135,7 @@ __ZAP_ARR_COPY_1:
 	LDA _GB,Y
 	STA _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 37:     r[2] = gb[i + 1]        ; 22  expression index
-	LDA _MAIN$I
+	TYA
 	CLC
 	ADC #$01
 	TAY
@@ -153,17 +152,15 @@ __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_2,Y
 	STA _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 41:     w = cw[i]               ; 9ABC const word array
-	LDA _MAIN$I
+	TYA
 	ASL A
 	TAY
 	LDA __ARRAY_DATA_3,Y
 	LDX __ARRAY_DATA_3+1,Y
-	STA _MAIN$W
-	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 42:     r[6] = low(w)           ; BC
 	STA _R+6
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 43:     r[7] = high(w)          ; 9A
-	LDA _MAIN$W+1
+	TXA
 	STA _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 44:     w = gw[127]             ; BEEF boundary index 127
 	LDA _GW+254
@@ -173,7 +170,7 @@ __ZAP_ARR_COPY_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 45:     r[8] = low(w)           ; EF
 	STA _R+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 46:     r[9] = high(w)          ; BE
-	LDA _MAIN$W+1
+	TXA
 	STA _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 47:     w = gb[i]               ; byte element into word: X must be 0
 	LDY _MAIN$I
@@ -182,14 +179,13 @@ __ZAP_ARR_COPY_1:
 	STA _MAIN$W
 	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 48:     r[10] = high(w)         ; 00
-	LDA _MAIN$W+1
+	TXA
 	STA _R+10
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 49:     r[11] = low(w)          ; 11
 	LDA _MAIN$W
 	STA _R+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 50:     l = gl[i + 5]           ; 11223344
-	LDA _MAIN$I
-	CLC
+	TYA
 	ADC #$05
 	ASL A
 	ASL A
@@ -212,10 +208,8 @@ __ZAP_ARR_COPY_1:
 	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 51:     r[12] = low(loww(l))    ; 44
 	LDA _MAIN$L
-	LDX _MAIN$L+1
 	STA _R+12
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 52:     r[13] = high(highw(l))  ; 11
-	LDA _MAIN$L+2
 	LDX _MAIN$L+3
 	STX _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 53:     r[14] = lb[lb[0] - 4]   ; lb[1] = 06  nested subscript index

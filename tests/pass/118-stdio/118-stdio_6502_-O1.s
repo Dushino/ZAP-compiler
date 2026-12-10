@@ -88,7 +88,6 @@ __ZAP_while_2:
 	LDA _PUTS$CH
 	BEQ __ZAP_endwhile_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 43:         putchar(ch)
-	LDA _PUTS$CH
 	JSR _PUTCHAR
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 44:         str = str + 1
 	INC _PUTS$STR

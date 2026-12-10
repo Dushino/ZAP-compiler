@@ -133,7 +133,7 @@ __ZAP_bool_end_10:
 	BNE __ZAP_bool_false_12
 	CPX #$12
 	BNE __ZAP_bool_false_12
-	LDA #$01
+	TYA
 	JMP __ZAP_bool_end_13
 __ZAP_bool_false_12:
 	LDA #$00
@@ -148,7 +148,7 @@ __ZAP_bool_end_13:
 	BNE __ZAP_bool_false_16
 	CPX #$56
 	BNE __ZAP_bool_false_16
-	LDA #$01
+	TYA
 	JMP __ZAP_bool_end_17
 __ZAP_bool_false_16:
 	LDA #$00

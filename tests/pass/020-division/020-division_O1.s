@@ -50,7 +50,6 @@ _MAIN$Z                 = __LVSLOT_1
 	STA __MATH0
 	LDA _MAIN$Y
 	JSR __DIV8_A
-	STA _MAIN$Z
 ; /home/dusan/src/ZAP-compiler/tests/pass/020-division/020-division.zap 7:     result = z
 	STA _RESULT
 	RTS

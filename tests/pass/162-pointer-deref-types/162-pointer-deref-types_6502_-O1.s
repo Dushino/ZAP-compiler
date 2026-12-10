@@ -136,7 +136,6 @@ __ZAP_else_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 55:     wptr = @warr
 	LDA #<_WARR
 	LDX #>_WARR
-	STA _MAIN$WPTR
 	STX _MAIN$WPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 56:     wptr = wptr + 1
 	CLC
@@ -161,7 +160,6 @@ __ZAP_else_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 62:     wptr = @warr
 	LDA #<_WARR
 	LDX #>_WARR
-	STA _MAIN$WPTR
 	STX _MAIN$WPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 63:     wptr = wptr + 2
 	CLC
@@ -186,7 +184,6 @@ __ZAP_else_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 69:     bptr = @barr
 	LDA #<_BARR
 	LDX #>_BARR
-	STA _MAIN$BPTR
 	STX _MAIN$BPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 70:     bptr = bptr + 2
 	CLC

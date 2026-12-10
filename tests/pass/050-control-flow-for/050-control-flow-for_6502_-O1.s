@@ -60,7 +60,6 @@ __ZAP_while_1:
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 8:         arr[i] = i * 2
-	LDA _MAIN$I
 	ASL
 	LDY _MAIN$I
 	STA _MAIN$ARR,Y
@@ -77,7 +76,7 @@ __ZAP_while_4:
 	CMP _MAIN$FOR_END_2
 	BCS __ZAP_endwhile_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 12:         arr[i] = arr[i] + 1
-	LDY _MAIN$I
+	TAY
 	LDA _MAIN$ARR,Y
 	STA __TMP1
 	LDA #$01

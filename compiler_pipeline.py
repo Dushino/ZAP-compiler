@@ -2119,6 +2119,10 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     if enable_peephole:
         cg._pre_optimize_reorder_stores()
         cg.peephole_optimize()
+        # Register / flag / memory value tracking (redundant & dead loads, stores, transfers)
+        from regopt import optimize_registers
+        cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02,
+                                     volatile_labels=cg.port_labels | cg.fixed_address_labels)
     # Branch inversion: Bxx skip; JMP target; skip: → B~xx target (always safe,
     # runs unconditionally — saves 3 bytes per inverted branch).
     cg.code = cg._branch_inversion(cg.code)

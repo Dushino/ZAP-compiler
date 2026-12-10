@@ -35,7 +35,6 @@ _MAIN:
 _MAIN$FLAG              = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/046-control-flow-if-else/046-control-flow-if-else.zap 4:     byte flag = 0
 	LDA #$00
-	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/046-control-flow-if-else/046-control-flow-if-else.zap 6:     if flag == 1 
 	CMP #$01
 	BNE __ZAP_else_1

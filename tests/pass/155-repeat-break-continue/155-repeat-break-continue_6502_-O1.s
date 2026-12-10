@@ -88,7 +88,6 @@ __ZAP_repeat_cond_11:
 	CMP #$04
 	BNE __ZAP_repeat_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 33:     if j == 4
-	LDA _MAIN$J
 	CMP #$04
 	BNE __ZAP_else_16
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 34:         result = result + 1     ; 2: loop ran to condition
@@ -135,7 +134,6 @@ __ZAP_endwhile_26:
 	CMP #$02
 	BNE __ZAP_repeat_22
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 55:     if i == 2
-	LDA _MAIN$I
 	CMP #$02
 	BNE __ZAP_else_31
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 56:         result = result + 1     ; 4: repeat ran twice (inner break didn't exit repeat)
@@ -179,7 +177,6 @@ __ZAP_endwhile_41:
 	CMP #$02
 	BNE __ZAP_repeat_37
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 78:     if i == 2
-	LDA _MAIN$I
 	CMP #$02
 	BNE __ZAP_else_46
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 79:         result = result + 1     ; 6: outer repeat ran twice

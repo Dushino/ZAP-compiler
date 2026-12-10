@@ -46,38 +46,20 @@ _MAIN$SUM               = __LVSLOT_2
 	LDA #$01
 	STA _MAIN$MATRIX
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 9:     matrix[0][1] = 2
-	LDA #$02
-	STA _MAIN$MATRIX+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 10:     matrix[0][2] = 3
-	LDA #$03
-	STA _MAIN$MATRIX+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 11:     matrix[0][3] = 4
-	LDA #$04
-	STA _MAIN$MATRIX+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 13:     matrix[1][0] = 5
-	LDA #$05
-	STA _MAIN$MATRIX+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 14:     matrix[1][1] = 6
 	LDA #$06
 	STA _MAIN$MATRIX+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 15:     matrix[1][2] = 7
-	LDA #$07
-	STA _MAIN$MATRIX+6
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 16:     matrix[1][3] = 8
-	LDA #$08
-	STA _MAIN$MATRIX+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 18:     matrix[2][0] = 9
-	LDA #$09
-	STA _MAIN$MATRIX+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 19:     matrix[2][1] = 10
-	LDA #$0A
-	STA _MAIN$MATRIX+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 20:     matrix[2][2] = 11
 	LDA #$0B
 	STA _MAIN$MATRIX+10
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 21:     matrix[2][3] = 12
-	LDA #$0C
-	STA _MAIN$MATRIX+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 24:     sum = matrix[0][0] + matrix[1][1] + matrix[2][2]  ; 1 + 6 + 11 = 18 (0x12)
 	LDA _MAIN$MATRIX
 	STA _MAIN$SUM
@@ -88,7 +70,6 @@ _MAIN$SUM               = __LVSLOT_2
 	LDA _MAIN$MATRIX+10
 	CLC
 	ADC _MAIN$SUM
-	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 25:     result = sum
 	LDX #$00
 	STA _RESULT

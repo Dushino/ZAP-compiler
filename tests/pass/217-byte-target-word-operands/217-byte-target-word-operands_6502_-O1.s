@@ -41,24 +41,12 @@ _MAIN$W2                = __LVSLOT_2
 _MAIN$B                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/217-byte-target-word-operands/217-byte-target-word-operands.zap 11:     w1 = $0180
 	LDA #$80
-	STA _MAIN$W1
-	LDA #$01
-	STA _MAIN$W1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/217-byte-target-word-operands/217-byte-target-word-operands.zap 12:     w2 = $0180
-	LDA #$80
-	STA _MAIN$W2
-	LDA #$01
-	STA _MAIN$W2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/217-byte-target-word-operands/217-byte-target-word-operands.zap 13:     b = w1 + w2     ; BYTE target -> low byte of $0300 = $00
-	LDA _MAIN$W1
-	STA __MATH0
-	LDA _MAIN$W2
 	STA __MATH1
-	LDA __MATH0
 	CLC
 	ADC __MATH1
 	STA __MATH0
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/217-byte-target-word-operands/217-byte-target-word-operands.zap 14:     result = b
 	STA _RESULT
 	RTS

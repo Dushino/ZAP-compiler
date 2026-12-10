@@ -51,8 +51,7 @@ _MAIN$W                 = __LVSLOT_1
 	STZ _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 20:     w *= 3
 	STA __MATH0
-	LDA _MAIN$W+1
-	STA __MATH0+1
+	STZ __MATH0+1
 	LDA #$03
 	LDX #$00
 	JSR __MUL16_AX

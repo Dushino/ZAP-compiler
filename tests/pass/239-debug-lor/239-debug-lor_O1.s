@@ -56,10 +56,10 @@ __ZAP_ARR_COPY_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 10: word warr[2] = {0, $0100}
 	LDA #$00
 	TAX
-	STA _WARR+0
+	STZ _WARR+0
 	STX _WARR+1
 	LDX #$01
-	STA _WARR+2
+	STZ _WARR+2
 	STX _WARR+3
 ; Call MAIN
 	JSR _MAIN
@@ -125,7 +125,6 @@ __ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 37:     if arr[1] && arr[1]
 	LDA _ARR+1
 	BEQ __ZAP_else_22
-	LDA _ARR+1
 	BEQ __ZAP_else_22
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 38:         r5 = 1
 	LDA #$01

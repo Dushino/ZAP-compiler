@@ -83,7 +83,6 @@ __ZAP_while_2:
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endwhile_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 17:         vlstart[i] = data
-	LDA _MAIN$I
 	ASL A
 	TAX
 	LDA _MAIN$DATA
@@ -125,7 +124,6 @@ __ZAP_while_5:
 	CMP _MAIN$FOR_END_2
 	BCS __ZAP_endwhile_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 25:         vlstart[i] = data
-	LDA _MAIN$I
 	ASL A
 	TAX
 	LDA _MAIN$DATA

@@ -88,7 +88,7 @@ _COMBINE$EXTRA          = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 26:     return data^ + extra
 	LDA (_COMBINE$DATA)
 	STA __TMP1
-	LDA _COMBINE$EXTRA
+	TYA
 	CLC
 	ADC __TMP1
 	RTS
@@ -116,8 +116,6 @@ _ADD_W$B                = __LVSLOT_7
 ; -- Function GET_VAL --
 _GET_VAL:
 _GET_VAL$X              = __LVSLOT_7
-	STA _GET_VAL$X
-	STX _GET_VAL$X+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 36:     return x + 100
 	STX __MATH0+1
 	CLC
@@ -149,8 +147,6 @@ __ZAP_ARR_COPY_6:
 	LDX #>_MAIN$BUF
 	PHA
 	PHX
-	LDA #<_MAIN$BUF
-	LDX #>_MAIN$BUF
 	LDY #$03
 	JSR _WALK_PTR
 	TAY
@@ -188,8 +184,6 @@ __ZAP_else_10:
 	LDX #>_MAIN$BUF
 	PHA
 	PHX
-	LDA #<_MAIN$BUF
-	LDX #>_MAIN$BUF
 	LDY #$01
 	JSR _WALK_PTR
 	TAY

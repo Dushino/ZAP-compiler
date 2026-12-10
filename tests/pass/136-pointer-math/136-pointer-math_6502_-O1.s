@@ -84,7 +84,6 @@ _MAIN$FOR_END_1         = __LVSLOT_2
 	STA _MAIN$RESULT_WORD+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 14:     if ptr_long == @long_var
 	LDA #<$9C44
-	LDX #>$9C44
 	STA __TMP0
 	STX __TMP0+1
 	LDA _MAIN$PTR_LONG
@@ -132,7 +131,7 @@ __ZAP_CARRY_SUB_PTR_7:
 	STA __TMP1
 	STX __TMP1+1
 	STA __MATH0
-	LDA __TMP1+1
+	TXA
 	STA __MATH0+1
 	LDA #$04
 	STA __MATH1
@@ -254,12 +253,10 @@ __ZAP_else_22:
 	LDX #>$9C41
 	STA _MAIN$PTR_VAR
 	STX _MAIN$PTR_VAR+1
-	LDA #<$9C41
-	LDX #>$9C41
 	STA _MAIN$FOR_END_1
 	STX _MAIN$FOR_END_1+1
 	STA __MATH0
-	LDA _MAIN$FOR_END_1+1
+	TXA
 	STA __MATH0+1
 	LDA #$0A
 	STA __MATH1

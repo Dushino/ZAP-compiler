@@ -45,14 +45,12 @@ _ADD3:
 _ADD3$A                 = __LVSLOT_1
 _ADD3$B                 = __LVSLOT_2
 _ADD3$C                 = __LVSLOT_3
-	STA _ADD3$A
 	STX _ADD3$B
-	STY _ADD3$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 20:     out = a + b + c
 	CLC
 	ADC _ADD3$B
 	STA __MATH0
-	LDA _ADD3$C
+	TYA
 	STA __MATH1
 	LDA __MATH0
 	CLC
@@ -69,14 +67,12 @@ _ADD4$A                 = __LVSLOT_1
 _ADD4$B                 = __LVSLOT_2
 _ADD4$C                 = __LVSLOT_3
 _ADD4$D                 = __LVSLOT_4
-	STA _ADD4$A
 	STX _ADD4$B
-	STY _ADD4$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 24:     out = a + b + c + d
 	CLC
 	ADC _ADD4$B
 	STA __MATH0
-	LDA _ADD4$C
+	TYA
 	STA __MATH1
 	LDA __MATH0
 	CLC
@@ -98,14 +94,12 @@ _FADD:
 _FADD$A                 = __LVSLOT_2
 _FADD$B                 = __LVSLOT_3
 _FADD$C                 = __LVSLOT_4
-	STA _FADD$A
 	STX _FADD$B
-	STY _FADD$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 28:     return a + b + c
 	CLC
 	ADC _FADD$B
 	STA __MATH0
-	LDA _FADD$C
+	TYA
 	STA __MATH1
 	LDA __MATH0
 	CLC

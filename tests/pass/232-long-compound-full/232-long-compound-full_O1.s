@@ -55,10 +55,8 @@ _MAIN$L                 = __LVSLOT_1
 	STA __MATH0
 	LDA _MAIN$L+1
 	STA __MATH0+1
-	LDA _MAIN$L+2
-	STA __MATH0+2
-	LDA _MAIN$L+3
-	STA __MATH0+3
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA #1
 	JSR LSHIFT32
 	LDA __MATH0
@@ -161,9 +159,7 @@ __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/232-long-compound-full/232-long-compound-full.zap 39:     if l == $C8
 	LDA _MAIN$L+3
 	BNE __ZAP_else_13
-	LDA _MAIN$L+2
 	BNE __ZAP_else_13
-	LDA _MAIN$L+1
 	BNE __ZAP_else_13
 	LDA _MAIN$L
 	CMP #$C8

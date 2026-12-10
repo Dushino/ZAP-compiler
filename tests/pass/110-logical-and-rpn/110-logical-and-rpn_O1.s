@@ -62,7 +62,6 @@ _MAIN$R                 = __LVSLOT_1
 __ZAP_bool_false_2:
 	LDA #$00
 __ZAP_bool_end_3:
-	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/110-logical-and-rpn/110-logical-and-rpn.zap 10:     result = r
 	STA _RESULT
 	RTS

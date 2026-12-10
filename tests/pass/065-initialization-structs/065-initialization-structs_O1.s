@@ -37,10 +37,7 @@ GLOBAL_START:
 _MAIN:
 _MAIN$P                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/065-initialization-structs/065-initialization-structs.zap 9:     Point p = {10, 20}
-	LDA #$0A
-	STA _MAIN$P+0
 	LDA #$14
-	STA _MAIN$P+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/065-initialization-structs/065-initialization-structs.zap 10:     result = p.y
 	STA _RESULT
 	RTS

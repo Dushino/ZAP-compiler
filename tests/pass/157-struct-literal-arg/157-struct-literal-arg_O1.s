@@ -95,7 +95,7 @@ _ADD_BW$BW              = __LVSLOT_5
 	LDA __TMP1
 	STA __MATH0
 	LDA __TMP1+1
-	STA __MATH0+1
+	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
 	LDX __MATH0+1
@@ -193,8 +193,7 @@ __ZAP_else_7:
 	INC _RESULT
 __ZAP_else_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/157-struct-literal-arg/157-struct-literal-arg.zap 72:     ba = add_pair({0, 42})
-	LDA #$00
-	STA _ADD_PAIR$P+0
+	STZ _ADD_PAIR$P+0
 	LDA #$2A
 	STA _ADD_PAIR$P+1
 	JSR _ADD_PAIR

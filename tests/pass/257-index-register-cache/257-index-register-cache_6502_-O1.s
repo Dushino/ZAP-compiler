@@ -79,11 +79,9 @@ __ZAP_while_1:
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 24:         a[i] = i
-	LDY _MAIN$I
-	LDA _MAIN$I
+	TAY
 	STA _A,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 25:         b[i] = i + $40
-	LDA _MAIN$I
 	CLC
 	ADC #$40
 	STA _B,Y
@@ -94,7 +92,7 @@ __ZAP_endwhile_2:
 	LDA #$03
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 28:     r[0] = a[i]             ; 03
-	LDY _MAIN$I
+	TAY
 	LDA _A,Y
 	STA _R
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 29:     i = i + 1
@@ -197,7 +195,6 @@ __ZAP_endwhile_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 55:     switch k
 	CMP #$01
 	BEQ __ZAP_case_11
-	LDA _MAIN$K
 	CMP #$02
 	BNE __ZAP_case_13
 	JMP __ZAP_case_12
@@ -283,7 +280,7 @@ __ZAP_while_16:
 	CMP #$08
 	BCS __ZAP_endwhile_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 73:         a[i] = a[i] + $10
-	LDY _MAIN$I
+	TAY
 	LDA _A,Y
 	STA __TMP1
 	LDA #$10

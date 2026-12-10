@@ -77,8 +77,6 @@ _MAIN$SUM               = __LVSLOT_2
 	JSR __ADD16
 	LDA __MATH0
 	LDX __MATH0+1
-	STA _MAIN$SUM
-	STX _MAIN$SUM+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/009-arrays-1d-word/009-arrays-1d-word.zap 10:     result = sum
 	STA _RESULT
 	STX _RESULT+1

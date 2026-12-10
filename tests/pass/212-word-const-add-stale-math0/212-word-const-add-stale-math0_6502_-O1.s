@@ -47,7 +47,7 @@ _COMPUTE$Y              = __LVSLOT_2
 	STX _COMPUTE$Y
 _COMPUTE$PTR            = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/212-word-const-add-stale-math0/212-word-const-add-stale-math0.zap 13:     ptr = $7800 + 40*y + x
-	LDA _COMPUTE$Y
+	TXA
 	STA __TMP3
 	LDA #$00
 	STA __TMP3+1
@@ -79,26 +79,18 @@ _COMPUTE$PTR            = __LVSLOT_3
 	STA __TMP4+1
 	LDA __TMP4
 	LDX __TMP4+1
-	STX __MATH0+1
 	CLC
 	ADC #$00
 	STA __MATH0
-	LDA __MATH0+1
+	TXA
 	ADC #$78
-	STA __MATH0+1
-	LDA __MATH0
-	STA __MATH0
-	LDA __MATH0+1
 	STA __MATH0+1
 	LDA _COMPUTE$X
 	LDX #$00
 	JSR __ADD16_AX
-	LDA __MATH0
 	LDX __MATH0+1
-	STA _COMPUTE$PTR
-	STX _COMPUTE$PTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/212-word-const-add-stale-math0/212-word-const-add-stale-math0.zap 14:     result1 = high(ptr)
-	LDA _COMPUTE$PTR+1
+	TXA
 	STA _RESULT1
 	RTS
 

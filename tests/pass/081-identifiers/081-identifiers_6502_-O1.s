@@ -35,7 +35,6 @@ _MAIN:
 _MAIN$A1_AC             = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/081-identifiers/081-identifiers.zap 6:     byte a1_Ac = 1
 	LDA #$01
-	STA _MAIN$A1_AC
 ; /home/dusan/src/ZAP-compiler/tests/pass/081-identifiers/081-identifiers.zap 8:     resulT = A1_aC
 	STA _RESULT
 	RTS

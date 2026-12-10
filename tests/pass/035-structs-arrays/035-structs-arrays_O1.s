@@ -101,7 +101,6 @@ _MAIN$R                 = __LVSLOT_1
 	LDA (__TMP0),Y
 	STA __TMP1
 	LDA #<_MAIN$R
-	LDX #>_MAIN$R
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$01
@@ -116,7 +115,6 @@ _MAIN$R                 = __LVSLOT_1
 	ADC __TMP1
 	STA __TMP1
 	LDA #<_MAIN$R
-	LDX #>_MAIN$R
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$02

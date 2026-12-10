@@ -131,14 +131,6 @@ _MAIN:
 	LDA #$09
 	STA _S1+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 51:     if s1.val == $12345678
-	LDA #$78
-	STA __MATH0
-	LDA #$56
-	STA __MATH0+1
-	LDA #$34
-	STA __MATH0+2
-	LDA #$12
-	STA __MATH0+3
 	LDA __MATH0
 	STA __MATH1
 	LDA __MATH0+1
@@ -147,8 +139,6 @@ _MAIN:
 	STA __MATH1+2
 	LDA __MATH0+3
 	STA __MATH1+3
-	LDA _S1+1
-	STA __MATH0
 	LDA _S1+1+1
 	STA __MATH0+1
 	LDA _S1+1+2
@@ -201,14 +191,6 @@ __ZAP_else_1:
 	STA __MATH1+2
 	LDA __MATH0+3
 	STA __MATH1+3
-	LDA _FARR+7
-	STA __MATH0
-	LDA _FARR+8
-	STA __MATH0+1
-	LDA _FARR+9
-	STA __MATH0+2
-	LDA _FARR+10
-	STA __MATH0+3
 	CMP __MATH1+3
 	BNE __ZAP_else_5
 	LDA __MATH0+2
@@ -230,17 +212,9 @@ __ZAP_else_5:
 	STX _FPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 65:     pt.val = 0
 	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
 	STA _PT+1
-	LDA __MATH0+1
 	STA _PT+1+1
-	LDA __MATH0+2
 	STA _PT+1+2
-	LDA __MATH0+3
 	STA _PT+1+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 66:     fptr^.val = $11223344
 	LDA #$44
@@ -327,14 +301,6 @@ __ZAP_else_9:
 	LDA __MATH0+3
 	STA _OU+1+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 74:     if ou.sub.n == $0A0B0C0D
-	LDA #$0D
-	STA __MATH0
-	LDA #$0C
-	STA __MATH0+1
-	LDA #$0B
-	STA __MATH0+2
-	LDA #$0A
-	STA __MATH0+3
 	LDA __MATH0
 	STA __MATH1
 	LDA __MATH0+1
@@ -343,8 +309,6 @@ __ZAP_else_9:
 	STA __MATH1+2
 	LDA __MATH0+3
 	STA __MATH1+3
-	LDA _OU+1
-	STA __MATH0
 	LDA _OU+1+1
 	STA __MATH0+1
 	LDA _OU+1+2
@@ -394,14 +358,6 @@ __ZAP_else_13:
 	STA __MATH1+2
 	LDA __MATH0+3
 	STA __MATH1+3
-	LDA _OUARR+1
-	STA __MATH0
-	LDA _OUARR+2
-	STA __MATH0+1
-	LDA _OUARR+3
-	STA __MATH0+2
-	LDA _OUARR+4
-	STA __MATH0+3
 	CMP __MATH1+3
 	BNE __ZAP_else_17
 	LDA __MATH0+2

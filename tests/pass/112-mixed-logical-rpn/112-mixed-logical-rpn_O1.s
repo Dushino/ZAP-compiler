@@ -47,7 +47,6 @@ _MAIN$R                 = __LVSLOT_1
 	LDA #$05
 	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/112-mixed-logical-rpn/112-mixed-logical-rpn.zap 8:     byte r = ((a < b) && (b < c)) || (a == c)
-	LDA _MAIN$A
 	CMP _MAIN$B
 	BCS __ZAP_cond_next_5
 	LDA _MAIN$B
@@ -63,7 +62,6 @@ __ZAP_bool_true_1:
 __ZAP_bool_false_2:
 	LDA #$00
 __ZAP_bool_end_3:
-	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/112-mixed-logical-rpn/112-mixed-logical-rpn.zap 9:     result = r
 	STA _RESULT
 	RTS

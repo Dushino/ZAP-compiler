@@ -39,7 +39,6 @@ _MAIN$CNT               = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 4:     byte i = 0
 	LDA #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 5:     byte k = 0
-	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 6:     byte cnt = 0
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 11:     i = 0
 	STA _MAIN$I

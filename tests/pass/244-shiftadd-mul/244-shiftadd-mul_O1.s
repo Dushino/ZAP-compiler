@@ -65,10 +65,9 @@ _MAIN$Y8                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/244-shiftadd-mul/244-shiftadd-mul.zap 28:     result1 = 40 * y16   ; 640  = $0280  was $0180 before fix
 	LDA _MAIN$Y16
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
+	STZ __TMP3+1
+	STZ __TMP4
+	STZ __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	ASL __TMP3
@@ -100,10 +99,9 @@ _MAIN$Y8                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/244-shiftadd-mul/244-shiftadd-mul.zap 29:     result2 = 40 * y29   ; 1160 = $0488  was $0388 before fix
 	LDA _MAIN$Y29
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
+	STZ __TMP3+1
+	STZ __TMP4
+	STZ __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	ASL __TMP3
@@ -135,10 +133,9 @@ _MAIN$Y8                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/244-shiftadd-mul/244-shiftadd-mul.zap 30:     result3 = 24 * y8    ; 192  = $00C0  (8+16) * 8 = sanity check
 	LDA _MAIN$Y8
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
+	STZ __TMP3+1
+	STZ __TMP4
+	STZ __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	ASL __TMP3

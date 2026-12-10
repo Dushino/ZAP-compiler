@@ -67,7 +67,7 @@ _MAKE_VEC$V             = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/154-struct-func-field-access/154-struct-func-field-access.zap 39:     v.x = a
 	STA _MAKE_VEC$V
 ; /home/dusan/src/ZAP-compiler/tests/pass/154-struct-func-field-access/154-struct-func-field-access.zap 40:     v.y = b
-	LDA _MAKE_VEC$B
+	TXA
 	STA _MAKE_VEC$V+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/154-struct-func-field-access/154-struct-func-field-access.zap 41:     return v
 	LDA #<_MAKE_VEC$V

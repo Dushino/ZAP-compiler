@@ -53,7 +53,6 @@ _MAIN$R                 = __LVSLOT_1
 	LDA #$0A
 	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/109-comparison-rpn/109-comparison-rpn.zap 8:     byte r = (a < b) + (a == c) + (b > c) + (a >= c)
-	LDA _MAIN$A
 	CMP _MAIN$B
 	BCC __ZAP_CMP_TRUE_1
 	LDA #$00
@@ -61,7 +60,6 @@ _MAIN$R                 = __LVSLOT_1
 __ZAP_CMP_TRUE_1:
 	LDA #$01
 __ZAP_CMP_END_2:
-	STA __MATH0
 	STA __MATH_STACK+0
 	LDA _MAIN$A
 	CMP _MAIN$C
@@ -77,7 +75,6 @@ __ZAP_CMP_END_4:
 	LDA __MATH0
 	CLC
 	ADC __MATH1
-	STA __MATH0
 	STA __MATH_STACK+0
 	LDA _MAIN$B
 	CMP _MAIN$C
@@ -94,7 +91,6 @@ __ZAP_CMP_END_6:
 	LDA __MATH0
 	CLC
 	ADC __MATH1
-	STA __MATH0
 	STA __MATH_STACK+1
 	LDA _MAIN$A
 	CMP _MAIN$C
@@ -112,7 +108,6 @@ __ZAP_CMP_END_8:
 	ADC __MATH1
 	STA __MATH0
 	LDX #$00
-	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/109-comparison-rpn/109-comparison-rpn.zap 9:     result = r
 	STA _RESULT
 	RTS

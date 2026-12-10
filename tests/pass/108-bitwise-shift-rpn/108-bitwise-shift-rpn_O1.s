@@ -66,7 +66,6 @@ _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 9:     byte r = (a & b) + (a ^ b) + (a << c) + (b >> d) + (a | b)
 	LDA _MAIN$A
 	AND _MAIN$B
-	STA __MATH0
 	STA __MATH_STACK+0
 	LDA _MAIN$A
 	EOR _MAIN$B
@@ -76,12 +75,10 @@ _MAIN$R                 = __LVSLOT_1
 	LDA __MATH0
 	CLC
 	ADC __MATH1
-	STA __MATH0
 	STA __MATH_STACK+0
 	LDA _MAIN$A
 	STA __MATH0
 	LDA _MAIN$C
-	STA __MATH1
 	STA __TMP2
 	LDA __MATH0
 	STA __TMP0
@@ -99,12 +96,10 @@ __ZAP_LSHIFT8_END_2:
 	LDA __MATH0
 	CLC
 	ADC __MATH1
-	STA __MATH0
 	STA __MATH_STACK+1
 	LDA _MAIN$B
 	STA __MATH0
 	LDA _MAIN$D
-	STA __MATH1
 	STA __TMP2
 	LDA __MATH0
 	STA __TMP0
@@ -122,7 +117,6 @@ __ZAP_RSHIFT8_END_4:
 	LDA __MATH0
 	CLC
 	ADC __MATH1
-	STA __MATH0
 	STA __MATH_STACK+2
 	LDA _MAIN$A
 	ORA _MAIN$B
@@ -134,7 +128,6 @@ __ZAP_RSHIFT8_END_4:
 	ADC __MATH1
 	STA __MATH0
 	LDX #$00
-	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 10:     result = r
 	STA _RESULT
 	RTS

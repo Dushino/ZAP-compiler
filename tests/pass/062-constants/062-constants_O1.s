@@ -36,7 +36,6 @@ _MAIN:
 _MAIN$X                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/062-constants/062-constants.zap 5:     byte x = MAX_VALUE
 	LDA #$64
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/062-constants/062-constants.zap 6:     result = x
 	STA _RESULT
 	RTS

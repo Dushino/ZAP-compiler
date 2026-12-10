@@ -35,7 +35,6 @@ _MAIN:
 _MAIN$X                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/048-cast-operations/048-cast-operations.zap 4:     byte x = 100
 	LDA #$64
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/048-cast-operations/048-cast-operations.zap 5:     result = x
 	STA _RESULT
 	RTS

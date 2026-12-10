@@ -130,7 +130,7 @@ __ZAP_else_18:
 	STA _MAIN$TW
 	STX _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/160-low-high-loww-highw/160-low-high-loww-highw.zap 72:     if HIGH(tw) == $12
-	LDA _MAIN$TW+1
+	TXA
 	CMP #$12
 	BNE __ZAP_else_21
 ; /home/dusan/src/ZAP-compiler/tests/pass/160-low-high-loww-highw/160-low-high-loww-highw.zap 73:         result = result + 1
@@ -138,14 +138,12 @@ __ZAP_else_18:
 __ZAP_else_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/160-low-high-loww-highw/160-low-high-loww-highw.zap 77:     if LOW(sp.wx) == $BB
 	LDA _SP
-	LDX _SP+1
 	CMP #$BB
 	BNE __ZAP_else_24
 ; /home/dusan/src/ZAP-compiler/tests/pass/160-low-high-loww-highw/160-low-high-loww-highw.zap 78:         result = result + 1
 	INC _RESULT
 __ZAP_else_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/160-low-high-loww-highw/160-low-high-loww-highw.zap 82:     if HIGH(sp.wx) == $AA
-	LDA _SP
 	LDX _SP+1
 	TXA
 	CMP #$AA

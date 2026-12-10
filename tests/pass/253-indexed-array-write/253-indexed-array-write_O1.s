@@ -55,7 +55,6 @@ GLOBAL_START:
 ; -- Function PICK --
 _PICK:
 _PICK$V                 = __LVSLOT_5
-	STA _PICK$V
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 13:     return v + 1
 	CLC
 	ADC #$01
@@ -66,14 +65,12 @@ _PICK$V                 = __LVSLOT_5
 ; -- Function WPICK --
 _WPICK:
 _WPICK$V                = __LVSLOT_5
-	STA _WPICK$V
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 17:     return $1000 + v
 	LDX #$00
-	STX __MATH0+1
 	CLC
 	ADC #$00
 	STA __MATH0
-	LDA __MATH0+1
+	TXA
 	ADC #$10
 	STA __MATH0+1
 	LDA __MATH0
@@ -123,7 +120,7 @@ _MAIN$FOR_END_1         = __LVSLOT_2
 	LDA _MAIN$X
 	STA _GB,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 31:     gb[i + 1] = $CD         ; expr index, literal value (index first)
-	LDA _MAIN$I
+	TYA
 	CLC
 	ADC #$01
 	TAY
@@ -159,7 +156,7 @@ _MAIN$FOR_END_1         = __LVSLOT_2
 	STA _GW+254
 	STX _GW+255
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 37:     gw[i] = w               ; word identifier value
-	LDA _MAIN$I
+	TYA
 	ASL A
 	TAY
 	LDA _MAIN$W
@@ -259,7 +256,6 @@ __ZAP_while_1:
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 49:         lb[k] = k + $30     ; loop fill (no LSR for small arrays)
-	LDA _MAIN$K
 	CLC
 	ADC #$30
 	LDY _MAIN$K
@@ -323,26 +319,16 @@ __ZAP_endwhile_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 69:     l = gl[3]
 	LDA _GL+12
 	STA __MATH0
-	LDA _GL+13
-	STA __MATH0+1
-	LDA _GL+14
-	STA __MATH0+2
 	LDA _GL+15
 	STA __MATH0+3
 	LDA __MATH0
 	STA _MAIN$L
-	LDA __MATH0+1
-	STA _MAIN$L+1
-	LDA __MATH0+2
-	STA _MAIN$L+2
 	LDA __MATH0+3
 	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 70:     r[16] = low(loww(l))    ; 44
 	LDA _MAIN$L
-	LDX _MAIN$L+1
 	STA _R+16
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 71:     r[17] = high(highw(l))  ; 11
-	LDA _MAIN$L+2
 	LDA _MAIN$L+3
 	STA _R+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 72:     l = gl[4]
@@ -352,47 +338,24 @@ __ZAP_endwhile_2:
 	STA __MATH0+1
 	LDA _GL+18
 	STA __MATH0+2
-	LDA _GL+19
-	STA __MATH0+3
 	LDA __MATH0
 	STA _MAIN$L
 	LDA __MATH0+1
 	STA _MAIN$L+1
 	LDA __MATH0+2
 	STA _MAIN$L+2
-	LDA __MATH0+3
-	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 73:     r[18] = low(loww(l))    ; 34
 	LDA _MAIN$L
-	LDX _MAIN$L+1
 	STA _R+18
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 74:     r[19] = high(loww(l))   ; 12
-	LDA _MAIN$L
 	LDA _MAIN$L+1
 	STA _R+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 75:     r[20] = low(highw(l))   ; 00
 	LDA _MAIN$L+2
-	LDX _MAIN$L+3
 	STA _R+20
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 76:     l = gl[0]
-	LDA _GL
-	STA __MATH0
-	LDA _GL+1
-	STA __MATH0+1
-	LDA _GL+2
-	STA __MATH0+2
 	LDA _GL+3
-	STA __MATH0+3
-	LDA __MATH0
-	STA _MAIN$L
-	LDA __MATH0+1
-	LDA __MATH0+2
-	STA _MAIN$L+2
-	LDA __MATH0+3
-	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 77:     r[21] = high(highw(l))  ; FF
-	LDA _MAIN$L+2
-	LDA _MAIN$L+3
 	STA _R+21
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 78:     l = gl[7]
 	LDA _GL+28
@@ -413,7 +376,6 @@ __ZAP_endwhile_2:
 	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 79:     r[22] = low(loww(l))    ; 04
 	LDA _MAIN$L
-	LDX _MAIN$L+1
 	STA _R+22
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 80:     r[23] = (gp[3])^        ; 5A
 	LDX #$06    ; byte offset = index * element_width

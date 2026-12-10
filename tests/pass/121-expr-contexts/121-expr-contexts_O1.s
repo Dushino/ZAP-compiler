@@ -85,12 +85,10 @@ _MAIN$TMP_VAL           = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 11:     byte i = 0
 	STZ _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 13:     byte tmp_val = 0
-	STZ _MAIN$TMP_VAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 19:     tmp_val = (a + b) * 2
 	LDA _MAIN$A
 	CLC
 	ADC _MAIN$B
-	STA __MATH0
 	ASL
 	STA _MAIN$TMP_VAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 20:     if tmp_val > c + 5

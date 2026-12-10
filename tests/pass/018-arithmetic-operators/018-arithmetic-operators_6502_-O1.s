@@ -46,7 +46,6 @@ _MAIN$DIFF              = __LVSLOT_1
 	LDA _MAIN$A
 	SEC
 	SBC _MAIN$B
-	STA _MAIN$DIFF
 ; /home/dusan/src/ZAP-compiler/tests/pass/018-arithmetic-operators/018-arithmetic-operators.zap 12:     result = diff           ; Store diff = 50
 	STA _RESULT
 	RTS

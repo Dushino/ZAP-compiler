@@ -41,11 +41,9 @@ _MAIN$B                 = __LVSLOT_2
 _MAIN$C                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/083-integer-literals/083-integer-literals.zap 6:     byte a = 10
 	LDA #$0A
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/083-integer-literals/083-integer-literals.zap 7:     byte b = 0x0A
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/083-integer-literals/083-integer-literals.zap 8:     byte c = a + b + 'A' + $10 + 0b00000010 ; 10+10+65+16+2=103
-	LDA _MAIN$A
 	CLC
 	ADC _MAIN$B
 	STA __MATH0
@@ -68,7 +66,6 @@ _MAIN$C                 = __LVSLOT_1
 	ADC __MATH1
 	STA __MATH0
 	LDX #$00
-	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/083-integer-literals/083-integer-literals.zap 9:     result = c
 	STA _RESULT
 	RTS

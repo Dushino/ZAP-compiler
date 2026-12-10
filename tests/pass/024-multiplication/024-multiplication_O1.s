@@ -53,7 +53,6 @@ _MAIN$Z                 = __LVSLOT_1
 	STA __MATH0
 	LDA _MAIN$Y
 	JSR __MUL8_A
-	STA _MAIN$Z
 ; /home/dusan/src/ZAP-compiler/tests/pass/024-multiplication/024-multiplication.zap 7:     result = z
 	STA _RESULT
 	RTS

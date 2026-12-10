@@ -21,7 +21,15 @@ byte SDMCTL @559
 
 ; ---------------------------------------------------
 proc start()
-    
+
+    ; wait for VBI to have solid measurement start
+    asm
+            lda 18
+        _start_loop:
+            cmp 18
+            bne _start_loop
+    end
+
     time[0] = 0
     time[1] = 0
     time[2] = 0
@@ -82,7 +90,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/c.act
 ; Action!: 5 = 0.1s
-; Zap! $0004 = 3 / 50 = 0.06s
+; Zap! $0003 = 3 / 50 = 0.06s
 proc test_c()
     word i,x = 0
 

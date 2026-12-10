@@ -56,8 +56,7 @@ _MAIN$ARR               = __LVSLOT_1
 	LDX #>_MAIN$ARR
 	STA __TMP2
 	STX __TMP2+1
-	LDA #$00
-	STA __TMP4
+	STZ __TMP4
 	LDA #$01
 	STA __TMP4+1
 	JSR COPY_BYTES16

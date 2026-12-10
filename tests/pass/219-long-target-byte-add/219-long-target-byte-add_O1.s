@@ -51,7 +51,6 @@ _MAIN$L                 = __LVSLOT_3
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _MAIN$A
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -165,7 +164,6 @@ __ZAP_else_9:
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _MAIN$A
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2

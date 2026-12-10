@@ -125,7 +125,6 @@ _MAIN$TMP               = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 39:     lptr = @larr
 	LDA #<_LARR
 	LDX #>_LARR
-	STA _MAIN$LPTR
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 40:     lptr += 2
 	CLC
@@ -140,13 +139,9 @@ __ZAP_CARRY_ADD_PTR_4:
 	STA __MATH0+1
 	STA __MATH0+2
 	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
 	STA __MATH1+1
-	LDA __MATH0+2
 	STA __MATH1+2
-	LDA __MATH0+3
 	STA __MATH1+3
 	LDY #$00
 	LDA (_MAIN$LPTR),Y
@@ -179,7 +174,6 @@ __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 46:     sptr = @sarr
 	LDA #<_SARR
 	LDX #>_SARR
-	STA _MAIN$SPTR
 	STX _MAIN$SPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 47:     sptr += 1
 	CLC
@@ -208,7 +202,6 @@ __ZAP_else_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 54:     sptr = @sarr
 	LDA #<_SARR
 	LDX #>_SARR
-	STA _MAIN$SPTR
 	STX _MAIN$SPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 55:     sptr += 2
 	CLC
@@ -230,7 +223,6 @@ __ZAP_else_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 61:     wptr = @earr
 	LDA #<_EARR
 	LDX #>_EARR
-	STA _MAIN$WPTR
 	STX _MAIN$WPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 62:     wptr += 1
 	CLC
@@ -300,13 +292,9 @@ __ZAP_else_25:
 	STA __MATH0+1
 	STA __MATH0+2
 	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
 	STA __MATH1+1
-	LDA __MATH0+2
 	STA __MATH1+2
-	LDA __MATH0+3
 	STA __MATH1+3
 	LDY #$00
 	LDA (_MAIN$LPTR),Y

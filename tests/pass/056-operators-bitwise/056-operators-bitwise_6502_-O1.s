@@ -81,7 +81,6 @@ _MAIN$SHR               = __LVSLOT_4
 	STA _MAIN$SHR
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 13:     result = orv + xorv + notv + shl + shr   ; aggregated byte math -> $62
 	LDA _MAIN$ORV
-	CLC
 	ADC _MAIN$XORV
 	STA __MATH0
 	LDA _MAIN$NOTV

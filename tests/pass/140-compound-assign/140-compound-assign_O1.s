@@ -158,7 +158,6 @@ __ZAP_else_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 73:     b ^= 18
 	LDA _MAIN$B
 	EOR #$12
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 74:     b ^= 7
 	EOR #$07
 	STA _MAIN$B
@@ -310,7 +309,6 @@ __ZAP_else_56:
 	ROL _MAIN$L+2
 	ROL _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 131:     if l == 131072
-	LDA _MAIN$L+3
 	BNE __ZAP_else_60
 	LDA _MAIN$L+2
 	CMP #$02
@@ -354,7 +352,6 @@ __ZAP_else_68:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 150:     ptr = @arr
 	LDA #<_MAIN$ARR
 	LDX #>_MAIN$ARR
-	STA _MAIN$PTR
 	STX _MAIN$PTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 151:     ptr += 2                    ; advance by 2 byte elements -> points to arr[2]
 	CLC

@@ -108,16 +108,13 @@ _MAIN$FOR_END_2         = __LVSLOT_7
 	STA _MAIN$W
 	STZ _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 33:     big[0] = 0
-	LDA #$00
-	STA _BIG+0
+	STZ _BIG+0
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 34:     big[1] = 7
 	LDA #$07
 	STA _BIG+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 35:     big[2] = 0
-	LDA #$00
-	STA _BIG+2
+	STZ _BIG+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 36:     big[3] = 7
-	LDA #$07
 	STA _BIG+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 37:     big[4] = 7
 	STA _BIG+4

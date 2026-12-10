@@ -46,35 +46,27 @@ _MAIN$W                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 17:     b = $FF
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 18:     w = a & b
-	LDA _MAIN$A
 	AND _MAIN$B
 	LDX #$00
-	STA _MAIN$W
-	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 19:     result_and_lo = low(w)
 	STA _RESULT_AND_LO
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 20:     result_and_hi = high(w)
-	LDA _MAIN$W+1
+	TXA
 	STA _RESULT_AND_HI
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 22:     w = a | b
 	LDA _MAIN$A
 	ORA _MAIN$B
-	STA _MAIN$W
-	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 23:     result_or_lo = low(w)
 	STA _RESULT_OR_LO
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 24:     result_or_hi = high(w)
-	LDA _MAIN$W+1
+	TXA
 	STA _RESULT_OR_HI
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 26:     w = a ^ b
 	LDA _MAIN$A
 	EOR _MAIN$B
-	STA _MAIN$W
-	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 27:     result_xor_lo = low(w)
 	STA _RESULT_XOR_LO
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 28:     result_xor_hi = high(w)
-	LDA _MAIN$W+1
 	STA _RESULT_XOR_HI
 	RTS
 

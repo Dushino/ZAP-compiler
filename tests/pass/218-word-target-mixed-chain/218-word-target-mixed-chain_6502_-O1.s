@@ -100,16 +100,13 @@ _MAIN$W                 = __LVSLOT_3
 	JSR __ADD16_AX
 	LDA __MATH0
 	LDX __MATH0+1
-	STA _MAIN$W
-	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 29:     r1_lo = low(w)
 	STA _R1_LO
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 30:     r1_hi = high(w)
-	LDA _MAIN$W+1
+	TXA
 	STA _R1_HI
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 33:     a = 250
 	LDA #$FA
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 34:     w = a + 5
 	CLC
 	ADC #$05
@@ -125,7 +122,6 @@ _MAIN$W                 = __LVSLOT_3
 	STA _R2_HI
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 39:     a = 100
 	LDA #$64
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 40:     w = a + 300
 	CLC
 	ADC #$2C
@@ -141,7 +137,6 @@ _MAIN$W                 = __LVSLOT_3
 	STA _R3_HI
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 45:     a = 200
 	LDA #$C8
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 46:     w = a * 4
 	LDX #$00
 	STA __TMP0
@@ -152,12 +147,10 @@ _MAIN$W                 = __LVSLOT_3
 	ROL __TMP0+1
 	LDA __TMP0
 	LDX __TMP0+1
-	STA _MAIN$W
-	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 47:     r4_lo = low(w)
 	STA _R4_LO
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 48:     r4_hi = high(w)
-	LDA _MAIN$W+1
+	TXA
 	STA _R4_HI
 	RTS
 

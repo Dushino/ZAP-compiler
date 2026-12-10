@@ -63,50 +63,33 @@ _MAIN$A                 = __LVSLOT_1
 _MAIN$B                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 17:     a = 7
 	LDA #$07
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 18:     b = a * 3      ; 7 * 3  = 21 = $15
 	STA __TMP3
 	LDA #$00
 	STA __TMP3+1
 	STA __TMP4
-	STA __TMP4+1
 	CLC
 	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	CLC
 	LDA __TMP3
 	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 19:     out0 = b
 	STA _OUT0
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 21:     a = 5
 	LDA #$05
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 22:     b = a * 5      ; 5 * 5  = 25 = $19
 	STA __TMP3
 	LDA #$00
 	STA __TMP3+1
 	STA __TMP4
-	STA __TMP4+1
 	CLC
 	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	ASL __TMP3
@@ -114,65 +97,41 @@ _MAIN$B                 = __LVSLOT_1
 	CLC
 	LDA __TMP3
 	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 23:     out1 = b
 	STA _OUT1
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 25:     a = 4
 	LDA #$04
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 26:     b = a * 6      ; 4 * 6  = 24 = $18
 	STA __TMP3
 	LDA #$00
 	STA __TMP3+1
 	STA __TMP4
-	STA __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	CLC
 	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	CLC
 	LDA __TMP3
 	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 27:     out2 = b
 	STA _OUT2
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 29:     a = 3
 	LDA #$03
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 30:     b = a * 10     ; 3 * 10 = 30 = $1E
 	STA __TMP3
 	LDA #$00
 	STA __TMP3+1
 	STA __TMP4
-	STA __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	CLC
 	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	ASL __TMP3
@@ -180,24 +139,15 @@ _MAIN$B                 = __LVSLOT_1
 	CLC
 	LDA __TMP3
 	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 31:     out3 = b
 	STA _OUT3
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 33:     a = 2
 	LDA #$02
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 34:     b = a * 12     ; 2 * 12 = 24 = $18
 	STA __TMP3
 	LDA #$00
 	STA __TMP3+1
 	STA __TMP4
-	STA __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	ASL __TMP3
@@ -206,26 +156,15 @@ _MAIN$B                 = __LVSLOT_1
 	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	CLC
 	LDA __TMP3
 	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 35:     out4 = b
 	STA _OUT4
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 38:     a = 6
 	LDA #$06
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 39:     b = 3 * a      ; 3 * 6  = 18 = $12
 	STA __TMP3
 	LDA #$00
@@ -250,26 +189,21 @@ _MAIN$B                 = __LVSLOT_1
 	STA __TMP4+1
 	LDA __TMP4
 	LDX __TMP4+1
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 40:     out5 = b
 	STA _OUT5
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 43:     a = 7
 	LDA #$07
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 44:     b = a * 4      ; 7 * 4  = 28 = $1C
 	ASL
 	ASL
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 45:     out6 = b
 	STA _OUT6
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 47:     a = 7
 	LDA #$07
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 48:     b = a * 8      ; 7 * 8  = 56 = $38
 	ASL
 	ASL
 	ASL
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 49:     out7 = b
 	STA _OUT7
 	RTS

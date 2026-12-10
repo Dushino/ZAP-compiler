@@ -3,6 +3,7 @@ rm -f *.s
 rm -f *.o
 rm -f *.xex
 
+chmod a+rwx dir2atr
 python3 ../compiler.py -O1 -I lib -6502 -D AUTOSTART -cfg ../cfg/my_atari.cfg -o benchmarks.s benchmarks.zap || exit
 ca65 benchmarks.s -o benchmarks.o || exit
 ld65 -C ../cfg/my_atari.cfg -m benchmarks.map benchmarks.o -o benchmarks.xex || exit

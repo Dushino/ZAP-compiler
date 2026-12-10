@@ -55,15 +55,7 @@ _MAIN$HIGH              = __LVSLOT_3
 	LDA _MAIN$W
 	AND #$FF
 	TAY
-	LDA _MAIN$W+1
-	AND #$00
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
-	STA _MAIN$LOW
 ; /home/dusan/src/ZAP-compiler/tests/pass/090-char-word/090-char-word.zap 11:     byte high = (w >> 8) & $FF      ; $62
-	LDA _MAIN$W
 	LDX _MAIN$W+1
 	STA __TMP0
 	STX __TMP0+1
@@ -85,8 +77,6 @@ _MAIN$HIGH              = __LVSLOT_3
 	ROR __TMP0
 	LDA __TMP0
 	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
 	AND #$FF
 	STA __MATH0
 	TXA
@@ -96,7 +86,7 @@ _MAIN$HIGH              = __LVSLOT_3
 	LDX __MATH0+1
 	STA _MAIN$HIGH
 ; /home/dusan/src/ZAP-compiler/tests/pass/090-char-word/090-char-word.zap 12:     result = low + high             ; 0x61 + 0x62 = 97 + 98 = 195 = $C3
-	LDA _MAIN$LOW
+	TYA
 	CLC
 	ADC _MAIN$HIGH
 	STA _RESULT

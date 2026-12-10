@@ -45,7 +45,7 @@ _MAIN$Y                 = __LVSLOT_1
 	LDX _MAIN$X+1
 	STA __MATH0
 	TXA
-	STA __MATH0+1
+	STZ __MATH0+1
 	JSR NEG16
 	LDA __MATH0
 	LDX __MATH0+1
@@ -67,7 +67,7 @@ __ZAP_else_1:
 	LDX _MAIN$X+1
 	STA __MATH0
 	TXA
-	STA __MATH0+1
+	STZ __MATH0+1
 	JSR NEG16
 	LDA __MATH0
 	LDX __MATH0+1
@@ -86,10 +86,9 @@ __ZAP_else_5:
 	STZ _MAIN$X+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 34:     y = -x
 	LDA _MAIN$X
-	LDX _MAIN$X+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
+	TAX
+	STZ __MATH0
+	STZ __MATH0+1
 	JSR NEG16
 	LDA __MATH0
 	LDX __MATH0+1

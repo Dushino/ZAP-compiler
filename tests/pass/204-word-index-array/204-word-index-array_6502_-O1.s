@@ -127,7 +127,6 @@ __ZAP_else_7:
 	STA _MAIN$I
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 30:     if flags[i] == 0
-	LDA _MAIN$I
 	CLC
 	ADC #<_MAIN$FLAGS
 	STA __TMP0

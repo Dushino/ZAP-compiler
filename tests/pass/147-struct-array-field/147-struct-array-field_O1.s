@@ -320,7 +320,6 @@ __ZAP_else_28:
 	LDA #$00
 	TAX
 	ASL A
-	CLC
 	ADC __TMP0
 	STA __TMP0
 	TXA
@@ -340,13 +339,11 @@ __ZAP_else_28:
 	LDA #$00
 	TAX
 	ASL A
-	CLC
 	ADC __TMP0
 	STA __TMP0
 	TXA
 	ADC __TMP0+1
 	STA __TMP0+1
-	LDY #1
 	LDA (__TMP0),Y
 	TAX
 	DEY
@@ -373,7 +370,6 @@ __ZAP_else_31:
 	LDA _MAIN$K
 	LDX #$00
 	ASL A
-	CLC
 	ADC __TMP0
 	STA __TMP0
 	TXA
@@ -390,16 +386,14 @@ __ZAP_else_31:
 	LDX #>_MAIN$W
 	STA __TMP0
 	STX __TMP0+1
-	LDA #$01
+	TYA
 	LDX #$00
 	ASL A
-	CLC
 	ADC __TMP0
 	STA __TMP0
 	TXA
 	ADC __TMP0+1
 	STA __TMP0+1
-	LDY #1
 	LDA (__TMP0),Y
 	TAX
 	DEY

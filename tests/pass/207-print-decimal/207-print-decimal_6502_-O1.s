@@ -47,7 +47,6 @@ GLOBAL_START:
 ; -- Procedure PUTX --
 _PUTX:
 _PUTX$VALUE             = __LVSLOT_2
-	STA _PUTX$VALUE
 	RTS
 
 
@@ -140,8 +139,6 @@ _PRINTL$RALIGN          = __LVSLOT_3
 ; -- Procedure PUTXW --
 _PUTXW:
 _PUTXW$VALUE            = __LVSLOT_6
-	STA _PUTXW$VALUE
-	STX _PUTXW$VALUE+1
 	RTS
 
 

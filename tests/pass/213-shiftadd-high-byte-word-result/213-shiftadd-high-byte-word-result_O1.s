@@ -47,12 +47,11 @@ _TEST$Y                 = __LVSLOT_2
 	STX _TEST$Y
 _TEST$P1                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/213-shiftadd-high-byte-word-result/213-shiftadd-high-byte-word-result.zap 13:     p1 = 40*y + x       ; 40*7 + 3 = 283 = $011B
-	LDA _TEST$Y
+	TXA
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
+	STZ __TMP3+1
+	STZ __TMP4
+	STZ __TMP4+1
 	ASL __TMP3
 	ROL __TMP3+1
 	ASL __TMP3
@@ -86,12 +85,10 @@ _TEST$P1                = __LVSLOT_3
 	JSR __ADD16_AX
 	LDA __MATH0
 	LDX __MATH0+1
-	STA _TEST$P1
-	STX _TEST$P1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/213-shiftadd-high-byte-word-result/213-shiftadd-high-byte-word-result.zap 14:     result_lo = low(p1)
 	STA _RESULT_LO
 ; /home/dusan/src/ZAP-compiler/tests/pass/213-shiftadd-high-byte-word-result/213-shiftadd-high-byte-word-result.zap 15:     result_hi = high(p1)
-	LDA _TEST$P1+1
+	TXA
 	STA _RESULT_HI
 	RTS
 

@@ -70,7 +70,6 @@ __ZAP_while_1:
 	CMP _MOVE$FOR_END_1
 	BCS __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 34:         sprites[i].x = sprites[i].x + sprites[i].dx
-	LDA _MOVE$I
 	ASL A
 	ASL A
 	TAY
@@ -125,14 +124,12 @@ __ZAP_while_8:
 	CMP _MAIN$FOR_END_2
 	BCS __ZAP_endwhile_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 46:         sprites[i].x = i
-	LDA _MAIN$I
 	ASL A
 	ASL A
 	TAY
 	LDA _MAIN$I
 	STA _SPRITES,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 47:         sprites[i].y = i + 10
-	LDA _MAIN$I
 	CLC
 	ADC #$0A
 	STA _SPRITES+1,Y
@@ -165,7 +162,6 @@ __ZAP_endwhile_9:
 	CLC
 	LDA __TMP3
 	ADC __TMP4
-	STA __TMP4
 	TAY
 	LDA #$AA
 	STA _RECS,Y
@@ -308,7 +304,6 @@ __ZAP_endwhile_9:
 	STA __TMP3
 	LDA #$00
 	STA __TMP4
-	CLC
 	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
@@ -322,10 +317,8 @@ __ZAP_endwhile_9:
 	STA _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 75:     r[6] = low(recs[k].w)               ; 34
 	LDA _RECS+1,Y
-	LDX _RECS+2,Y
 	STA _R+6
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 76:     r[7] = high(recs[k].w)              ; 12
-	LDA _RECS+1,Y
 	LDA _RECS+2,Y
 	STA _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 77:     i = 3
@@ -345,7 +338,6 @@ __ZAP_endwhile_9:
 	ADC __TMP4
 	STA __TMP4
 	TAY
-	LDA _RECS+1,Y
 	LDA _RECS+2,Y
 	STA _R+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 79:     i = 2
@@ -375,13 +367,9 @@ __ZAP_endwhile_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 82:     r[11] = high(highw(objs[i].score))  ; 11
 	LDA _OBJS+3,Y
 	STA __MATH0
-	LDA _OBJS+4,Y
 	LDA _OBJS+5,Y
 	STA __MATH0+2
 	LDA _OBJS+6,Y
-	STA __MATH0+3
-	LDA __MATH0+2
-	LDA __MATH0+3
 	STA _R+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 83:     r[12] = low(loww(objs[2].score))    ; 44
 	LDA _OBJS+21
@@ -393,7 +381,6 @@ __ZAP_endwhile_9:
 	LDA _OBJS+24
 	STA __MATH0+3
 	LDA __MATH0
-	LDX __MATH0+1
 	STA _R+12
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 84:     r[13] = (objs[i].name)^             ; 4E
 	LDA _OBJS+7,Y
@@ -408,10 +395,8 @@ __ZAP_endwhile_9:
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 86:     r[14] = objs[i].pos.px              ; 66
 	STA __TMP3
-	TYA
-	STA __TMP4
+	STY __TMP4
 	CLC
-	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
 	ASL __TMP3
@@ -436,8 +421,6 @@ __ZAP_endwhile_9:
 	LDY #$02
 	LDA (__TMP0),Y
 	TAX
-	DEY
-	LDA (__TMP0),Y
 	STX _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 88:     r[16] = bigrecs[99].a               ; 03
 	LDA #$29

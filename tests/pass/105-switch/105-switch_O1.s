@@ -45,16 +45,12 @@ __ZAP_while_1:
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 7:         switch i
-	LDA _MAIN$I
 	CMP #$01
 	BEQ __ZAP_case_5
-	LDA _MAIN$I
 	CMP #$05
 	BEQ __ZAP_case_6
-	LDA _MAIN$I
 	CMP #$04
 	BEQ __ZAP_case_6
-	LDA _MAIN$I
 	CMP #$09
 	BNE __ZAP_case_8
 	JMP __ZAP_case_7

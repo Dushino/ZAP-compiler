@@ -62,13 +62,9 @@ _MAIN$Z                 = __LVSLOT_1
 	STA _MAIN$Y+2
 	STA _MAIN$Y+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 32:     z = x & y          ; $02040608
-	LDA _MAIN$Y
 	STA __MATH1
-	LDA _MAIN$Y+1
 	STA __MATH1+1
-	LDA _MAIN$Y+2
 	STA __MATH1+2
-	LDA _MAIN$Y+3
 	STA __MATH1+3
 	LDA _MAIN$X
 	STA __MATH0
@@ -129,13 +125,9 @@ __ZAP_else_1:
 	STA _MAIN$Y+2
 	STA _MAIN$Y+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 40:     z = x | y          ; $1F3F5F7F
-	LDA _MAIN$Y
 	STA __MATH1
-	LDA _MAIN$Y+1
 	STA __MATH1+1
-	LDA _MAIN$Y+2
 	STA __MATH1+2
-	LDA _MAIN$Y+3
 	STA __MATH1+3
 	LDA _MAIN$X
 	STA __MATH0
@@ -196,13 +188,9 @@ __ZAP_else_5:
 	STA _MAIN$Y+2
 	STA _MAIN$Y+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 48:     z = x ^ y          ; $1D3B5977
-	LDA _MAIN$Y
 	STA __MATH1
-	LDA _MAIN$Y+1
 	STA __MATH1+1
-	LDA _MAIN$Y+2
 	STA __MATH1+2
-	LDA _MAIN$Y+3
 	STA __MATH1+3
 	LDA _MAIN$X
 	STA __MATH0
@@ -320,10 +308,8 @@ __ZAP_else_13:
 	STA __MATH1
 	LDA _MAIN$Y+1
 	STA __MATH1+1
-	LDA _MAIN$Y+2
-	STA __MATH1+2
-	LDA _MAIN$Y+3
-	STA __MATH1+3
+	STZ __MATH1+2
+	STZ __MATH1+3
 	LDA _MAIN$X
 	STA __MATH0
 	LDA _MAIN$X+1
@@ -331,7 +317,7 @@ __ZAP_else_13:
 	LDA _MAIN$X+2
 	STA __MATH0+2
 	LDA _MAIN$X+3
-	STA __MATH0+3
+	STZ __MATH0+3
 	JSR MOD32
 	LDA __MATH0
 	STA _MAIN$Z
@@ -342,7 +328,6 @@ __ZAP_else_13:
 	LDA __MATH0+3
 	STA _MAIN$Z+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 64:     if z == 10000
-	CMP #$00
 	BNE __ZAP_else_17
 	LDA _MAIN$Z+2
 	BNE __ZAP_else_17
@@ -376,7 +361,6 @@ __ZAP_else_17:
 	LDA _MAIN$X+1
 	CMP _MAIN$Y+1
 	BNE __ZAP_else_21
-	LDA _MAIN$X
 	CMP _MAIN$Y
 	BNE __ZAP_else_21
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 72:         result = result + 1
@@ -403,7 +387,6 @@ __ZAP_else_21:
 	LDA _MAIN$X+1
 	CMP _MAIN$Y+1
 	BNE __ZAP_then_27
-	LDA _MAIN$X
 	CMP _MAIN$Y
 	BEQ __ZAP_else_25
 __ZAP_then_27:
@@ -431,7 +414,6 @@ __ZAP_else_25:
 	LDA _MAIN$X+1
 	CMP _MAIN$Y+1
 	BNE __ZAP_CMP32_DECIDE_31
-	LDA _MAIN$X
 	CMP _MAIN$Y
 __ZAP_CMP32_DECIDE_31:
 	BCS __ZAP_else_28
@@ -459,7 +441,6 @@ __ZAP_else_28:
 	LDA _MAIN$X+1
 	CMP _MAIN$Y+1
 	BNE __ZAP_CMP32_DECIDE_35
-	LDA _MAIN$X
 	CMP _MAIN$Y
 __ZAP_CMP32_DECIDE_35:
 	BCC __ZAP_then_34
@@ -518,7 +499,6 @@ __ZAP_else_36:
 	LDA _MAIN$X+1
 	CMP _MAIN$Y+1
 	BNE __ZAP_CMP32_DECIDE_44
-	LDA _MAIN$X
 	CMP _MAIN$Y
 __ZAP_CMP32_DECIDE_44:
 	BCC __ZAP_else_41

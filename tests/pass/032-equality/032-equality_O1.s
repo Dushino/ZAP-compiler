@@ -46,7 +46,6 @@ _MAIN$X1                = __LVSLOT_3
 	STA _MAIN$X1
 	STZ _MAIN$X1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/032-equality/032-equality.zap 8:     if x == y
-	LDA _MAIN$X
 	CMP _MAIN$Y
 	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/032-equality/032-equality.zap 9:         result = result + 1

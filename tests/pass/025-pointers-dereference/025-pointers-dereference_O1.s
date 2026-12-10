@@ -47,7 +47,6 @@ _MAIN$VALUE             = __LVSLOT_2
 	STX _MAIN$PTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/025-pointers-dereference/025-pointers-dereference.zap 8:     value = ptr^
 	LDA (_MAIN$PTR)
-	STA _MAIN$VALUE
 ; /home/dusan/src/ZAP-compiler/tests/pass/025-pointers-dereference/025-pointers-dereference.zap 9:     result = value
 	STA _RESULT
 	STZ _RESULT+1

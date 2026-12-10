@@ -40,7 +40,6 @@ __ZAP_while_1:
 	CMP #$0A
 	BCS __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/053-control-flow-break/053-control-flow-break.zap 7:         if i == 5
-	LDA _MAIN$I
 	CMP #$05
 	BEQ __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/053-control-flow-break/053-control-flow-break.zap 10:         i = i + 1

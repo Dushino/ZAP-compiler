@@ -64,7 +64,6 @@ GLOBAL_START:
 ; -- Procedure TAKE_BYTE --
 _TAKE_BYTE:
 _TAKE_BYTE$X            = __LVSLOT_2
-	STA _TAKE_BYTE$X
 	RTS
 
 
@@ -72,8 +71,6 @@ _TAKE_BYTE$X            = __LVSLOT_2
 ; -- Procedure TAKE_WORD --
 _TAKE_WORD:
 _TAKE_WORD$X            = __LVSLOT_3
-	STA _TAKE_WORD$X
-	STX _TAKE_WORD$X+1
 	RTS
 
 
@@ -88,8 +85,6 @@ _TAKE_LONG$X            = __LVSLOT_5
 ; -- Procedure TAKE_PTR --
 _TAKE_PTR:
 _TAKE_PTR$P             = __LVSLOT_7
-	STA _TAKE_PTR$P
-	STX _TAKE_PTR$P+1
 	RTS
 
 
@@ -98,7 +93,6 @@ _TAKE_PTR$P             = __LVSLOT_7
 _TAKE_TWO:
 _TAKE_TWO$A             = __LVSLOT_2
 _TAKE_TWO$B             = __LVSLOT_3
-	STA _TAKE_TWO$A
 	RTS
 
 
@@ -106,7 +100,6 @@ _TAKE_TWO$B             = __LVSLOT_3
 ; -- Function RET_BYTE --
 _RET_BYTE:
 _RET_BYTE$X             = __LVSLOT_1
-	STA _RET_BYTE$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 26:     return x
 	RTS
 
@@ -115,8 +108,6 @@ _RET_BYTE$X             = __LVSLOT_1
 ; -- Function RET_WORD --
 _RET_WORD:
 _RET_WORD$X             = __LVSLOT_3
-	STA _RET_WORD$X
-	STX _RET_WORD$X+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 30:     return x
 	RTS
 
@@ -255,7 +246,6 @@ _MAIN$RW                = __LVSLOT_3
 	LDX _GL+1
 	JSR _TAKE_BYTE
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 78:     take_byte(HIGH(LOWW(gl)))
-	LDA _GL
 	LDX _GL+1
 	TXA
 	JSR _TAKE_BYTE
@@ -264,7 +254,6 @@ _MAIN$RW                = __LVSLOT_3
 	LDX _GL+3
 	JSR _TAKE_BYTE
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 80:     take_byte(HIGH(HIGHW(gl)))
-	LDA _GL+2
 	LDX _GL+3
 	TXA
 	JSR _TAKE_BYTE

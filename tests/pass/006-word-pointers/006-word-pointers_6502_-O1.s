@@ -41,12 +41,7 @@ _MAIN$PTR               = __LVSLOT_1
 	LDA #$0B
 	STA _MAIN$TARGET+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/006-word-pointers/006-word-pointers.zap 5:     word ptr = 0
-	LDA #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/006-word-pointers/006-word-pointers.zap 6:     ptr = @target
-	LDA #<_MAIN$TARGET
-	LDX #>_MAIN$TARGET
-	STA _MAIN$PTR
-	STX _MAIN$PTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/006-word-pointers/006-word-pointers.zap 7:     result = target
 	LDA _MAIN$TARGET
 	LDX _MAIN$TARGET+1

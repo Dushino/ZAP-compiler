@@ -34,11 +34,9 @@ GLOBAL_START:
 _MAIN:
 _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/061-operators-logical/061-operators-logical.zap 4:     byte r = 0
-	LDA #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/061-operators-logical/061-operators-logical.zap 6:     if (!0) && (0 || 1) 
 ; /home/dusan/src/ZAP-compiler/tests/pass/061-operators-logical/061-operators-logical.zap 7:         r = 1
 	LDA #$01
-	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/061-operators-logical/061-operators-logical.zap 12:     result = r
 	STA _RESULT
 	RTS

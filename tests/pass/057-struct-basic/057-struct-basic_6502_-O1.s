@@ -38,11 +38,8 @@ GLOBAL_START:
 _MAIN:
 _MAIN$P                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/057-struct-basic/057-struct-basic.zap 10:     p.x = 75
-	LDA #$4B
-	STA _MAIN$P
 ; /home/dusan/src/ZAP-compiler/tests/pass/057-struct-basic/057-struct-basic.zap 11:     p.y = 25
 	LDA #$19
-	STA _MAIN$P+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/057-struct-basic/057-struct-basic.zap 12:     result = p.y
 	STA _RESULT
 	RTS

@@ -197,10 +197,7 @@ __ZAP_else_31:
 	STA __TMP0
 	TXA
 	ADC #>_MAIN$GRID
-	STA __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __TMP0
+	TAX
 	STX __TMP0+1
 	LDA #$02
 	LDX #$00
@@ -219,10 +216,7 @@ __ZAP_else_31:
 	STA __TMP0
 	TXA
 	ADC #>_MAIN$GRID
-	STA __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __TMP0
+	TAX
 	STX __TMP0+1
 	LDA #$02
 	CLC
@@ -240,10 +234,8 @@ __ZAP_else_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 100:     j = 0
 	STZ _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 101:     grid[j].col[1] = 88
-	LDA _MAIN$J
-	STA __TMP3
-	LDA #$00
-	STA __TMP4
+	STZ __TMP3
+	STZ __TMP4
 	CLC
 	LDA __TMP3
 	ADC __TMP4
@@ -259,10 +251,7 @@ __ZAP_else_34:
 	STA __TMP0
 	TXA
 	ADC #>_MAIN$GRID
-	STA __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __TMP0
+	TAX
 	STX __TMP0+1
 	LDA #$01
 	LDX #$00
@@ -277,10 +266,8 @@ __ZAP_else_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 102:     if grid[j].col[1] == 88
 	LDA _MAIN$J
 	STA __TMP3
-	TXA
-	STA __TMP4
+	STZ __TMP4
 	CLC
-	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
 	ASL __TMP3
@@ -293,10 +280,7 @@ __ZAP_else_34:
 	STA __TMP0
 	TXA
 	ADC #>_MAIN$GRID
-	STA __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __TMP0
+	TAX
 	STX __TMP0+1
 	LDA #$01
 	CLC

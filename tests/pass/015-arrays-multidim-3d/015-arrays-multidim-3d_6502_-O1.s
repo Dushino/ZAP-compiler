@@ -46,11 +46,7 @@ _MAIN$SUM               = __LVSLOT_2
 	LDA #$01
 	STA _MAIN$CUBE
 ; /home/dusan/src/ZAP-compiler/tests/pass/015-arrays-multidim-3d/015-arrays-multidim-3d.zap 9:     cube[0][0][1] = 2
-	LDA #$02
-	STA _MAIN$CUBE+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/015-arrays-multidim-3d/015-arrays-multidim-3d.zap 10:     cube[0][1][0] = 3
-	LDA #$03
-	STA _MAIN$CUBE+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/015-arrays-multidim-3d/015-arrays-multidim-3d.zap 11:     cube[0][1][1] = 4
 	LDA #$04
 	STA _MAIN$CUBE+5
@@ -58,11 +54,7 @@ _MAIN$SUM               = __LVSLOT_2
 	LDA #$0A
 	STA _MAIN$CUBE+12
 ; /home/dusan/src/ZAP-compiler/tests/pass/015-arrays-multidim-3d/015-arrays-multidim-3d.zap 15:     cube[1][0][1] = 20
-	LDA #$14
-	STA _MAIN$CUBE+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/015-arrays-multidim-3d/015-arrays-multidim-3d.zap 16:     cube[1][1][0] = 30
-	LDA #$1E
-	STA _MAIN$CUBE+16
 ; /home/dusan/src/ZAP-compiler/tests/pass/015-arrays-multidim-3d/015-arrays-multidim-3d.zap 17:     cube[1][1][1] = 40
 	LDA #$28
 	STA _MAIN$CUBE+17
@@ -80,7 +72,6 @@ _MAIN$SUM               = __LVSLOT_2
 	LDA _MAIN$CUBE+17
 	CLC
 	ADC _MAIN$SUM
-	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/015-arrays-multidim-3d/015-arrays-multidim-3d.zap 22:     result = sum
 	LDX #$00
 	STA _RESULT

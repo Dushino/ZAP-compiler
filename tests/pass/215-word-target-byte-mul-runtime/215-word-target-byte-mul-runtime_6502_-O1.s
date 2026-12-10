@@ -55,19 +55,16 @@ _MAIN$W                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/215-word-target-byte-mul-runtime/215-word-target-byte-mul-runtime.zap 13:     b = 200
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/215-word-target-byte-mul-runtime/215-word-target-byte-mul-runtime.zap 14:     w = a * b       ; WORD target -> __MUL16 -> 40000 = $9C40
-	LDA _MAIN$A
 	STA __MATH0
 	LDA #$00
 	STA __MATH0+1
 	LDA _MAIN$B
 	LDX #$00
 	JSR __MUL16_AX
-	STA _MAIN$W
-	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/215-word-target-byte-mul-runtime/215-word-target-byte-mul-runtime.zap 15:     result_lo = low(w)
 	STA _RESULT_LO
 ; /home/dusan/src/ZAP-compiler/tests/pass/215-word-target-byte-mul-runtime/215-word-target-byte-mul-runtime.zap 16:     result_hi = high(w)
-	LDA _MAIN$W+1
+	TXA
 	STA _RESULT_HI
 	RTS
 

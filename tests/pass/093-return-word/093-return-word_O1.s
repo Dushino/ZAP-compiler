@@ -57,7 +57,6 @@ _MAIN$LO                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/093-return-word/093-return-word.zap 8:     word v = getw()
 	JSR _GETW
 	STA _MAIN$V
-	STX _MAIN$V+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/093-return-word/093-return-word.zap 9:     byte hi = (v >> 8) & 0xFF
 	STA __TMP0
 	STX __TMP0+1
@@ -78,22 +77,13 @@ _MAIN$LO                = __LVSLOT_3
 	LSR __TMP0+1
 	ROR __TMP0
 	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
 	AND #$FF
-	STA __MATH0
-	TXA
-	AND #$00
-	STA __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
 	STA _MAIN$HI
 ; /home/dusan/src/ZAP-compiler/tests/pass/093-return-word/093-return-word.zap 10:     byte lo = v & 0xFF
 	LDA _MAIN$V
 	AND #$FF
 	TAY
-	LDA _MAIN$V+1
+	TXA
 	AND #$00
 	TAX
 	TYA

@@ -40,8 +40,6 @@ GLOBAL_START:
 ; -- Function LO --
 _LO:
 _LO$W                   = __LVSLOT_3
-	STA _LO$W
-	STX _LO$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/045-functions-return-values/045-functions-return-values.zap 2:     return w
 	RTS
 
@@ -50,7 +48,6 @@ _LO$W                   = __LVSLOT_3
 ; -- Function WIDEN --
 _WIDEN:
 _WIDEN$B                = __LVSLOT_2
-	STA _WIDEN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/045-functions-return-values/045-functions-return-values.zap 6:     return b
 	LDX #$00
 	RTS
@@ -70,7 +67,6 @@ _MAIN$W1                = __LVSLOT_3
 	LDA #$01
 	JSR _WIDEN
 	STA _MAIN$W1
-	STX _MAIN$W1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/045-functions-return-values/045-functions-return-values.zap 14:     result = r1 + w1          ; $ab + 1 -> $ac
 	LDA _MAIN$R1
 	STA __MATH0

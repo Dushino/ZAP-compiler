@@ -45,7 +45,6 @@ _MAIN$Z                 = __LVSLOT_1
 	LDA _MAIN$X
 	CLC
 	ADC _MAIN$Y
-	STA _MAIN$Z
 ; /home/dusan/src/ZAP-compiler/tests/pass/002-byte-type/002-byte-type.zap 13:     result = z
 	STA _RESULT
 	RTS

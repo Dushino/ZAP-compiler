@@ -44,7 +44,6 @@ GLOBAL_START:
 _TEST1:
 _TEST1$A                = __LVSLOT_1
 _TEST1$B                = __LVSLOT_2
-	STA _TEST1$A
 	STX _TEST1$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/079-default-params/079-default-params.zap 7:     result = a + b
 	CLC
@@ -60,14 +59,12 @@ _TEST2:
 _TEST2$A                = __LVSLOT_1
 _TEST2$B                = __LVSLOT_2
 _TEST2$C                = __LVSLOT_3
-	STA _TEST2$A
 	STX _TEST2$B
-	STY _TEST2$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/079-default-params/079-default-params.zap 12:     result = a + b + c
 	CLC
 	ADC _TEST2$B
 	STA __MATH0
-	LDA _TEST2$C
+	TYA
 	STA __MATH1
 	LDA __MATH0
 	CLC
@@ -83,7 +80,6 @@ _TEST2$C                = __LVSLOT_3
 _ADD:
 _ADD$X                  = __LVSLOT_1
 _ADD$Y                  = __LVSLOT_2
-	STA _ADD$X
 	STX _ADD$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/079-default-params/079-default-params.zap 17:     return x + y
 	CLC

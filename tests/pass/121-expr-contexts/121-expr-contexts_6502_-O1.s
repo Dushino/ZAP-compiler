@@ -91,7 +91,6 @@ _MAIN$TMP_VAL           = __LVSLOT_5
 	LDA _MAIN$A
 	CLC
 	ADC _MAIN$B
-	STA __MATH0
 	ASL
 	STA _MAIN$TMP_VAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 20:     if tmp_val > c + 5

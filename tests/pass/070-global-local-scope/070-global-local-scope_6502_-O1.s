@@ -39,7 +39,6 @@ _MAIN:
 _MAIN$VALUE             = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/070-global-local-scope/070-global-local-scope.zap 5:     byte value = 2
 	LDA #$02
-	STA _MAIN$VALUE
 ; /home/dusan/src/ZAP-compiler/tests/pass/070-global-local-scope/070-global-local-scope.zap 6:     result = value
 	STA _RESULT
 	RTS

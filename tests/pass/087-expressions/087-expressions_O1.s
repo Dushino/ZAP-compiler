@@ -62,7 +62,6 @@ _MAIN$C                 = __LVSLOT_1
 	DEC __MATH0
 	LDA __MATH0
 	LDX #$00
-	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/087-expressions/087-expressions.zap 7:     result = c
 	STA _RESULT
 	RTS

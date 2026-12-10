@@ -52,7 +52,6 @@ _MAIN$Y                 = __LVSLOT_1
 	ADC __MATH1
 	STA __MATH0
 	LDX #$00
-	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/026-operator-precedence/026-operator-precedence.zap 6:     result = y
 	STA _RESULT
 	RTS

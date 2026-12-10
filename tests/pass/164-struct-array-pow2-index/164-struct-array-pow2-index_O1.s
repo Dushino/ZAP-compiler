@@ -101,7 +101,6 @@ _MAIN$__SBM_3           = __LVSLOT_2
 	ASL A
 	ASL A
 	ASL A
-	TAY
 	LDA _ARR8,Y
 	STA _OUT2
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-array-pow2-index/164-struct-array-pow2-index.zap 71:     i = 2

@@ -69,7 +69,6 @@ __ZAP_else_1:
 	STA _VECS,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/176-struct-base-memo/176-struct-base-memo.zap 32:     i = 5
 	LDA #$05
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/176-struct-base-memo/176-struct-base-memo.zap 33:     vecs[i].x = 50
 	ASL A
 	TAY

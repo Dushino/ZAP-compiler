@@ -82,8 +82,6 @@ __ZAP_ARRAY_NO_CARRY_3:
 	BCC __ZAP_ARRAY_NO_CARRY_4
 	INX
 __ZAP_ARRAY_NO_CARRY_4:
-	STA _MAIN$SUM
-	STX _MAIN$SUM+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/021-arrays-string-init/021-arrays-string-init.zap 9:     result = sum
 	STA _RESULT
 	STX _RESULT+1

@@ -61,7 +61,6 @@ _MAIN$SUM               = __LVSLOT_2
 	SBC _MAIN$ARR+0
 	SEC
 	SBC _MAIN$ARR+0
-	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/005-simple-array/005-simple-array.zap 10:     result = sum
 	STA _RESULT
 	RTS

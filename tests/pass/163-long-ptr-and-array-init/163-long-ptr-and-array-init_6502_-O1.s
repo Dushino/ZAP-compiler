@@ -237,7 +237,6 @@ __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 42:     lptr = @larr
 	LDA #<_LARR
 	LDX #>_LARR
-	STA _MAIN$LPTR
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 43:     lptr = lptr + 1
 	CLC

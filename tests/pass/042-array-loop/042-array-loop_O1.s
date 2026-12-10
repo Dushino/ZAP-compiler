@@ -48,8 +48,7 @@ __ZAP_while_1:
 	CMP #$0A
 	BCS __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/042-array-loop/042-array-loop.zap 9:         arr[i] = i
-	LDY _MAIN$I
-	LDA _MAIN$I
+	TAY
 	STA _MAIN$ARR,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/042-array-loop/042-array-loop.zap 10:         i = i + 1
 	INC _MAIN$I

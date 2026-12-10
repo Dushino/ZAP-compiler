@@ -129,7 +129,6 @@ _DOUBLE$X               = __LVSLOT_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 35:     return x + x
 	STA __MATH0
 	STX __MATH0+1
-	LDA _DOUBLE$X
 	LDX _DOUBLE$X+1
 	JSR __ADD16_AX
 	LDA __MATH0
@@ -160,8 +159,7 @@ _MAIN$W                 = __LVSLOT_6
 	STA _MAIN$TEXT2+0
 	LDA #$42
 	STA _MAIN$TEXT2+1
-	LDA #$00
-	STA _MAIN$TEXT2+2
+	STZ _MAIN$TEXT2+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 48:     r = write_data(1, text, count_bytes(text))
 	LDA #<_MAIN$TEXT
 	LDX #>_MAIN$TEXT

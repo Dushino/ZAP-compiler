@@ -139,7 +139,6 @@ _MAIN$FOR_END_1         = __LVSLOT_6
 	LDA __MATH0+3
 	STA _MAIN$DIST+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 33:     if dist == 3
-	CMP #$00
 	BNE __ZAP_else_1
 	LDA _MAIN$DIST+2
 	BNE __ZAP_else_1
@@ -157,15 +156,11 @@ __ZAP_else_1:
 	STA _MAIN$LPTR
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 39:     lptr2 = @larr[1]
-	LDA #<(_LARR+4)
-	LDX #>(_LARR+4)
 	STA _MAIN$LPTR2
 	STX _MAIN$LPTR2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 40:     if lptr == lptr2
-	LDX _MAIN$LPTR+1
 	CPX _MAIN$LPTR2+1
 	BNE __ZAP_else_5
-	LDA _MAIN$LPTR
 	CMP _MAIN$LPTR2
 	BNE __ZAP_else_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 41:         result = result + 1
@@ -276,7 +271,7 @@ __ZAP_while_body_15:
 	LDA __MATH0
 	LDX __MATH0+1
 	STA _MAIN$SUM
-	LDA __MATH0+1
+	TXA
 	STA _MAIN$SUM+1
 	LDA __MATH0+2
 	STA _MAIN$SUM+2
