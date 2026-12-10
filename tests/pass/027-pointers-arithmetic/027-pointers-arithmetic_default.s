@@ -71,9 +71,8 @@ __ZAP_CARRY_ADD_PTR_2:
 	STA _MAIN$VALUE
 ; /home/dusan/src/ZAP-compiler/tests/pass/027-pointers-arithmetic/027-pointers-arithmetic.zap 11:     result = value
 	LDA _MAIN$VALUE
-	LDX #$00
 	STA _RESULT
-	STX _RESULT+1
+	STZ _RESULT+1
 	RTS
 ; ---------------------------------------------------------------------------
 

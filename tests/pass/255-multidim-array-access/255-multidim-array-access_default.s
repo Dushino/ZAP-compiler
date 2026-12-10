@@ -863,6 +863,7 @@ __ZAP_endwhile_23:
 	STA _R+16
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 82:     r[17] = high(highw(lbig[i][j]))   ; 11
 	LDA _MAIN$I
+	LDX #$00
 	STA __TMP3
 	LDA #$00
 	STA __TMP3+1
@@ -898,6 +899,7 @@ __ZAP_endwhile_23:
 	TXA
 	PHA
 	LDA _MAIN$J
+	LDX #$00
 	STA __TMP3
 	LDA #$00
 	ASL __TMP3

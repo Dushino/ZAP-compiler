@@ -35,6 +35,12 @@
 [ ] SUB with a computed right operand and an addressable left (`3 - f(x)`) needs a temporary; `EOR #$FF / SEC / ADC m` (negate-and-add) would avoid it
 [ ] Several variable indices of a multi-dim array with an odd stride build the offset via `__MUL8_A` (expression MUL); use `_gen_index_multiply` per term
 
+## Follow-ups of optimisation C5 — WORD/LONG without MATH0 copies (2026-12-11)
+
+[ ] Remaining copies through `__MATH0` (~100 in tests): elements of LARGE arrays (TMP0 pointer path), dereferences (`l + p^` — could use `(zp),Y` with Y = 0..3), `l *= 2` (shift chain `ASL / ROL ×3`), LONG function results
+[ ] BYTE arithmetic semantics are asymmetric: `w = b1 + b2` promotes with carry ($012C) but `w = b2 - b1` wraps in 8 bits and zero-extends ($009C, not $FF9C) — decide the intended rule and document it (docs "Expression Width and Promotion")
+[ ] Tests 206/207 dump a fixed zero-page window, so any change of temporary allocation shifts their expected output; dump the variables by label instead (simulator config) to make them layout-independent
+
 Here is the full audit report with implementation plan.
 
 ZAP! Compiler — Datatype Coverage Audit

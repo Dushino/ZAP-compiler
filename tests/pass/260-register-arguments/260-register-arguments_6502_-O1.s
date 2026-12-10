@@ -87,11 +87,14 @@ _P3$C                   = __LVSLOT_3
 _PW1:
 _PW1$W                  = __LVSLOT_8
 _PW1$B                  = __LVSLOT_3
+	STA _PW1$W
 	STY _PW1$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 18:     lastw = w
 	STA _LASTW
-	STX _LASTW+1
+	TXA
+	STA _LASTW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 19:     r[k] = low(w)
+	LDA _PW1$W
 	LDY _K
 	STA _R,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 20:     r[k + 1] = high(w)

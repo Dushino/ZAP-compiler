@@ -10,18 +10,14 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_8
-__MATH1                 = __LVSLOT_9
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_5:	.res 2
-__LVSLOT_8:	.res 4
-__LVSLOT_9:	.res 4
 ; Pointer variables
 ; Byte variables
-; ZP usage: 11 of 256 bytes ($00-$0A), 245 free
+; ZP usage: 3 of 256 bytes ($00-$02), 253 free
 ; ---------------------------------------------------------------------------
 
 
@@ -73,10 +69,11 @@ _MAIN$UPTR              = __LVSLOT_5
 _MAIN$UL                = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 59:     u.val = $1234
 	LDA #$34
-	LDX #$12
 	STA _MAIN$U
-	STX _MAIN$U+1
+	LDA #$12
+	STA _MAIN$U+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 60:     check(u.lo == $34)          ; low byte of $1234 is $34                  [1]
+	LDA _MAIN$U
 	CMP #$34
 	BNE __ZAP_bool_false_6
 	LDA #$01
@@ -167,9 +164,9 @@ __ZAP_bool_end_29:
 	STA _MAIN$F
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 75:     f.payload.val = $BEEF
 	LDA #$EF
-	LDX #$BE
 	STA _MAIN$F+1
-	STX _MAIN$F+1+1
+	LDA #$BE
+	STA _MAIN$F+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 76:     check(f.id == 7)                                                         ; [8]
 	LDA _MAIN$F
 	CMP #$07
@@ -296,20 +293,12 @@ __ZAP_bool_end_58:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 100:     ul.val = $12345678
 	LDA #$78
-	STA __MATH0
-	LDA #$56
-	STA __MATH0+1
-	LDA #$34
-	STA __MATH0+2
-	LDA #$12
-	STA __MATH0+3
-	LDA __MATH0
 	STA _MAIN$UL
-	LDA __MATH0+1
+	LDA #$56
 	STA _MAIN$UL+1
-	LDA __MATH0+2
+	LDA #$34
 	STA _MAIN$UL+2
-	LDA __MATH0+3
+	LDA #$12
 	STA _MAIN$UL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 101:     check(ul.lo == $78)         ; low byte of long                          ; [17]
 	LDA _MAIN$UL
@@ -335,40 +324,17 @@ __ZAP_bool_false_63:
 __ZAP_bool_end_64:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 103:     check(ul.val == $12345678)  ; full long value preserved                 ; [19]
-	LDA #$78
-	STA __MATH0
-	LDA #$56
-	STA __MATH0+1
-	LDA #$34
-	STA __MATH0+2
-	LDA #$12
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA _MAIN$UL
-	STA __MATH0
-	LDA _MAIN$UL+1
-	STA __MATH0+1
-	LDA _MAIN$UL+2
-	STA __MATH0+2
 	LDA _MAIN$UL+3
-	STA __MATH0+3
-	CMP __MATH1+3
+	CMP #$12
 	BNE __ZAP_bool_false_67
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _MAIN$UL+2
+	CMP #$34
 	BNE __ZAP_bool_false_67
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _MAIN$UL+1
+	CMP #$56
 	BNE __ZAP_bool_false_67
-	LDA __MATH0
-	CMP __MATH1
+	LDA _MAIN$UL
+	CMP #$78
 	BNE __ZAP_bool_false_67
 	LDA #$01
 	JMP __ZAP_bool_end_68

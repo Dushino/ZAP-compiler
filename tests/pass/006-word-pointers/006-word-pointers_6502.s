@@ -53,9 +53,9 @@ _MAIN$PTR               = __LVSLOT_1
 	STX _MAIN$PTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/006-word-pointers/006-word-pointers.zap 7:     result = target
 	LDA _MAIN$TARGET
-	LDX _MAIN$TARGET+1
 	STA _RESULT
-	STX _RESULT+1
+	LDA _MAIN$TARGET+1
+	STA _RESULT+1
 	RTS
 ; ---------------------------------------------------------------------------
 

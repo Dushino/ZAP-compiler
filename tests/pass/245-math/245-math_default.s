@@ -762,10 +762,10 @@ _MAIN$L2                = __LVSLOT_12
 	LDA __MATH0+3
 	STA _CHECKL$B1+3
 	STZ _CHECKL$B2
-	STZ _CHECKL$B2+2
-	STZ _CHECKL$B2+3
 	LDA #$01
 	STA _CHECKL$B2+1
+	STZ _CHECKL$B2+2
+	STZ _CHECKL$B2+3
 	JSR _CHECKL
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 94:     checkl(b1 + low(w1), $10E)          ; $20
 	LDA _MAIN$B1
@@ -884,10 +884,10 @@ _MAIN$L2                = __LVSLOT_12
 	LDA __MATH0+3
 	STA _CHECKL$B1+3
 	STZ _CHECKL$B2
-	STZ _CHECKL$B2+2
-	STZ _CHECKL$B2+3
 	LDA #$11
 	STA _CHECKL$B2+1
+	STZ _CHECKL$B2+2
+	STZ _CHECKL$B2+3
 	JSR _CHECKL
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 97:     checkl(w1 + w2 + b1 + b2, $1280)    ; $23
 	LDA _MAIN$W2

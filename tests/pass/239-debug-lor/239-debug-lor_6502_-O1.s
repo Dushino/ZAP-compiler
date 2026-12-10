@@ -10,16 +10,13 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP4                  = __LVSLOT_7
 ; Fixed-address variables
 _R1                     = $0200
 _R2                     = $0201
 _R3                     = $0202
 _R4                     = $0203
 _R5                     = $0204
-; Shared slots (for aliased locals)
-__LVSLOT_7:	.res 2
-; ZP usage: 2 of 256 bytes ($00-$01), 254 free
+; ZP usage: 0 of 256 bytes ($00-$00), 256 free
 ; ---------------------------------------------------------------------------
 
 
@@ -100,16 +97,10 @@ __ZAP_else_7:
 __ZAP_endif_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 29:     if warr[0] || warr[1]
 	LDA _WARR
-	LDX _WARR+1
-	STA __TMP4
-	TXA
-	ORA __TMP4
+	ORA _WARR+1
 	BNE __ZAP_then_14
 	LDA _WARR+2
-	LDX _WARR+3
-	STA __TMP4
-	TXA
-	ORA __TMP4
+	ORA _WARR+3
 	BEQ __ZAP_else_12
 __ZAP_then_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 30:         r3 = 1

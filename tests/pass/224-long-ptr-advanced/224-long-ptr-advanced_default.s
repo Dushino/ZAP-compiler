@@ -113,27 +113,28 @@ _MAIN$FOR_END_1         = __LVSLOT_6
 	STA _MAIN$LPTR2
 	STX _MAIN$LPTR2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 32:     dist = lptr - lptr2
-	LDA _MAIN$LPTR2
-	LDX _MAIN$LPTR2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _MAIN$LPTR
 	LDX _MAIN$LPTR+1
 	STA __MATH0
 	TXA
 	STA __MATH0+1
+	LDA _MAIN$LPTR2
+	LDX _MAIN$LPTR2+1
+	JSR __SUB16_AX
+	LDA __MATH0
+	LDX __MATH0+1
+	STA __TMP0
+	STX __TMP0+1
+	LSR __TMP0+1
+	ROR __TMP0
+	LSR __TMP0+1
+	ROR __TMP0
+	LDA __TMP0
+	LDX __TMP0+1
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	JSR SUB32
-	LDA #$04
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	JSR DIV32
 	LDA __MATH0
 	STA _MAIN$DIST
 	LDA __MATH0+1
@@ -363,6 +364,24 @@ COPY_BYTES_DONE:
 	RTS
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
+; __SUB16_AX: right operand (word) in A/X
+__SUB16_AX:
+	STA __MATH1
+	STX __MATH1+1
+; __SUB16: 16-bit subtraction (accumulator style)
+; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
+; Output: __MATH0=difference (32-bit, high word cleared)
+__SUB16:
+	LDA __MATH0
+	SEC
+	SBC __MATH1
+	STA __MATH0
+	LDA __MATH0+1
+	SBC __MATH1+1
+	STA __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
+	RTS
 ; ADD32: __MATH0 = __MATH0 + __MATH1
 ADD32:
 	LDA __MATH0
@@ -378,66 +397,6 @@ ADD32:
 	LDA __MATH0+3
 	ADC __MATH1+3
 	STA __MATH0+3
-	RTS
-; SUB32: __MATH0 = __MATH0 - __MATH1
-SUB32:
-	LDA __MATH0
-	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	SBC __MATH1+1
-	STA __MATH0+1
-	LDA __MATH0+2
-	SBC __MATH1+2
-	STA __MATH0+2
-	LDA __MATH0+3
-	SBC __MATH1+3
-	STA __MATH0+3
-	RTS
-; DIV32: __MATH0 = __MATH0 / __MATH1 (Unsigned)
-DIV32:
-	STZ __TMP0
-	STZ __TMP1
-	STZ __TMP2
-	STZ __TMP3
-	LDX #32
-DIV32_LOOP:
-	ASL __MATH0
-	ROL __MATH0+1
-	ROL __MATH0+2
-	ROL __MATH0+3
-	ROL __TMP0
-	ROL __TMP1
-	ROL __TMP2
-	ROL __TMP3
-	SEC
-	LDA __TMP0
-	SBC __MATH1
-	TAY
-	LDA __TMP1
-	SBC __MATH1+1
-	PHA
-	LDA __TMP2
-	SBC __MATH1+2
-	PHA
-	LDA __TMP3
-	SBC __MATH1+3
-	BCC DIV32_SKIP
-	STA __TMP3
-	PLA
-	STA __TMP2
-	PLA
-	STA __TMP1
-	STY __TMP0
-	INC __MATH0
-	JMP DIV32_NEXT
-DIV32_SKIP:
-	PLA
-	PLA
-DIV32_NEXT:
-	DEX
-	BNE DIV32_LOOP
 	RTS
 ; ---------------------------------------------------------------------------
 ; Constant Data

@@ -64,20 +64,12 @@ _MAIN:
 _MAIN$TW                = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 24:     ls.val = $AABB0011
 	LDA #$11
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA #$BB
-	STA __MATH0+2
-	LDA #$AA
-	STA __MATH0+3
-	LDA __MATH0
 	STA _LS
-	LDA __MATH0+1
+	LDA #$00
 	STA _LS+1
-	LDA __MATH0+2
+	LDA #$BB
 	STA _LS+2
-	LDA __MATH0+3
+	LDA #$AA
 	STA _LS+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 27:     tw = LOWW(la + lb)
 	LDA _LB

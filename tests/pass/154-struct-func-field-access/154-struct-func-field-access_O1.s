@@ -94,12 +94,13 @@ _MAKE_WVEC$B            = __LVSLOT_8
 _MAKE_WVEC$W            = __LVSLOT_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/154-struct-func-field-access/154-struct-func-field-access.zap 46:     w.wx = a
 	STA _MAKE_WVEC$W
-	STX _MAKE_WVEC$W+1
+	TXA
+	STA _MAKE_WVEC$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/154-struct-func-field-access/154-struct-func-field-access.zap 47:     w.wy = b
 	LDA _MAKE_WVEC$B
-	LDX _MAKE_WVEC$B+1
 	STA _MAKE_WVEC$W+2
-	STX _MAKE_WVEC$W+2+1
+	LDA _MAKE_WVEC$B+1
+	STA _MAKE_WVEC$W+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/154-struct-func-field-access/154-struct-func-field-access.zap 48:     return w
 	LDA #<_MAKE_WVEC$W
 	STA __TMP0

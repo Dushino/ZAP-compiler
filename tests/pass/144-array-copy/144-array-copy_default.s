@@ -11,8 +11,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_3
-__MATH1                 = __LVSLOT_4
 __TMP0                  = __LVSLOT_13
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_14
@@ -29,11 +27,9 @@ __LVSLOT_14:	.res 2
 __LVSLOT_15:	.res 2
 __LVSLOT_16:	.res 2
 __LVSLOT_2:	.res 2
-__LVSLOT_3:	.res 4
-__LVSLOT_4:	.res 4
 ; Byte variables
 ; Word variables
-; ZP usage: 24 of 256 bytes ($00-$17), 232 free
+; ZP usage: 16 of 256 bytes ($00-$0F), 240 free
 ; ---------------------------------------------------------------------------
 
 
@@ -314,41 +310,17 @@ __ZAP_endif_25:
 	LDX #$10
 	JSR __COPY_BYTES
 ; /home/dusan/src/ZAP-compiler/tests/pass/144-array-copy/144-array-copy.zap 97:     if dst_l4[0] == 65536
-	LDA #$00
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA #$01
-	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA _MAIN$DST_L4
-	STA __MATH0
-	LDA _MAIN$DST_L4+1
-	STA __MATH0+1
-	LDA _MAIN$DST_L4+2
-	STA __MATH0+2
 	LDA _MAIN$DST_L4+3
-	STA __MATH0+3
-	LDA __MATH0+3
-	CMP __MATH1+3
+	CMP #$00
 	BNE __ZAP_REL_ELSE_TMP_31
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _MAIN$DST_L4+2
+	CMP #$01
 	BNE __ZAP_REL_ELSE_TMP_31
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _MAIN$DST_L4+1
+	CMP #$00
 	BNE __ZAP_REL_ELSE_TMP_31
-	LDA __MATH0
-	CMP __MATH1
+	LDA _MAIN$DST_L4
+	CMP #$00
 	BEQ __ZAP_then_30
 __ZAP_REL_ELSE_TMP_31:
 	JMP __ZAP_else_28
@@ -359,41 +331,17 @@ __ZAP_then_30:
 __ZAP_else_28:
 __ZAP_endif_29:
 ; /home/dusan/src/ZAP-compiler/tests/pass/144-array-copy/144-array-copy.zap 100:     if dst_l4[3] == 262144
-	LDA #$00
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA #$04
-	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA _MAIN$DST_L4+12
-	STA __MATH0
-	LDA _MAIN$DST_L4+13
-	STA __MATH0+1
-	LDA _MAIN$DST_L4+14
-	STA __MATH0+2
 	LDA _MAIN$DST_L4+15
-	STA __MATH0+3
-	LDA __MATH0+3
-	CMP __MATH1+3
+	CMP #$00
 	BNE __ZAP_REL_ELSE_TMP_35
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _MAIN$DST_L4+14
+	CMP #$04
 	BNE __ZAP_REL_ELSE_TMP_35
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _MAIN$DST_L4+13
+	CMP #$00
 	BNE __ZAP_REL_ELSE_TMP_35
-	LDA __MATH0
-	CMP __MATH1
+	LDA _MAIN$DST_L4+12
+	CMP #$00
 	BEQ __ZAP_then_34
 __ZAP_REL_ELSE_TMP_35:
 	JMP __ZAP_else_32

@@ -239,20 +239,12 @@ __ZAP_else_1:
 __ZAP_CARRY_ADD_PTR_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 44:     if lptr^ == $AABBCCDD
 	LDA #$DD
-	STA __MATH0
-	LDA #$CC
-	STA __MATH0+1
-	LDA #$BB
-	STA __MATH0+2
-	LDA #$AA
-	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
+	LDA #$CC
 	STA __MATH1+1
-	LDA __MATH0+2
+	LDA #$BB
 	STA __MATH1+2
-	LDA __MATH0+3
+	LDA #$AA
 	STA __MATH1+3
 	LDA (_MAIN$LPTR)
 	STA __MATH0
@@ -280,212 +272,90 @@ __ZAP_CARRY_ADD_PTR_5:
 	INC _RESULT
 __ZAP_else_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 49:     if larr1[0] == $12345678
-	LDA #$78
-	STA __MATH0
-	LDA #$56
-	STA __MATH0+1
-	LDA #$34
-	STA __MATH0+2
-	LDA #$12
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA _MAIN$LARR1
-	STA __MATH0
-	LDA _MAIN$LARR1+1
-	STA __MATH0+1
-	LDA _MAIN$LARR1+2
-	STA __MATH0+2
 	LDA _MAIN$LARR1+3
-	STA __MATH0+3
-	CMP __MATH1+3
+	CMP #$12
 	BNE __ZAP_else_10
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _MAIN$LARR1+2
+	CMP #$34
 	BNE __ZAP_else_10
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _MAIN$LARR1+1
+	CMP #$56
 	BNE __ZAP_else_10
-	LDA __MATH0
-	CMP __MATH1
+	LDA _MAIN$LARR1
+	CMP #$78
 	BNE __ZAP_else_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 50:         result = result + 1
 	INC _RESULT
 __ZAP_else_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 54:     if larr2[1] == $DEADBEEF
-	LDA #$EF
-	STA __MATH0
-	LDA #$BE
-	STA __MATH0+1
-	LDA #$AD
-	STA __MATH0+2
-	LDA #$DE
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA _MAIN$LARR2+4
-	STA __MATH0
-	LDA _MAIN$LARR2+5
-	STA __MATH0+1
-	LDA _MAIN$LARR2+6
-	STA __MATH0+2
 	LDA _MAIN$LARR2+7
-	STA __MATH0+3
-	CMP __MATH1+3
+	CMP #$DE
 	BNE __ZAP_else_14
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _MAIN$LARR2+6
+	CMP #$AD
 	BNE __ZAP_else_14
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _MAIN$LARR2+5
+	CMP #$BE
 	BNE __ZAP_else_14
-	LDA __MATH0
-	CMP __MATH1
+	LDA _MAIN$LARR2+4
+	CMP #$EF
 	BNE __ZAP_else_14
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 55:         result = result + 1
 	INC _RESULT
 __ZAP_else_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 59:     if larr3[2] == $CAFEBABE
-	LDA #$BE
-	STA __MATH0
-	LDA #$BA
-	STA __MATH0+1
-	LDA #$FE
-	STA __MATH0+2
-	LDA #$CA
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA _MAIN$LARR3+8
-	STA __MATH0
-	LDA _MAIN$LARR3+9
-	STA __MATH0+1
-	LDA _MAIN$LARR3+10
-	STA __MATH0+2
 	LDA _MAIN$LARR3+11
-	STA __MATH0+3
-	CMP __MATH1+3
+	CMP #$CA
 	BNE __ZAP_else_18
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _MAIN$LARR3+10
+	CMP #$FE
 	BNE __ZAP_else_18
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _MAIN$LARR3+9
+	CMP #$BA
 	BNE __ZAP_else_18
-	LDA __MATH0
-	CMP __MATH1
+	LDA _MAIN$LARR3+8
+	CMP #$BE
 	BNE __ZAP_else_18
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 60:         result = result + 1
 	INC _RESULT
 __ZAP_else_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 64:     if larr10[9] == 10
-	LDA #$0A
-	LDX #$00
-	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
-	LDA _MAIN$LARR10+36
-	STA __MATH0
-	LDA _MAIN$LARR10+37
-	STA __MATH0+1
-	LDA _MAIN$LARR10+38
-	STA __MATH0+2
 	LDA _MAIN$LARR10+39
-	STA __MATH0+3
-	CMP __MATH1+3
 	BNE __ZAP_else_22
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _MAIN$LARR10+38
 	BNE __ZAP_else_22
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _MAIN$LARR10+37
 	BNE __ZAP_else_22
-	LDA __MATH0
-	CMP __MATH1
+	LDA _MAIN$LARR10+36
+	CMP #$0A
 	BNE __ZAP_else_22
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 65:         result = result + 1
 	INC _RESULT
 __ZAP_else_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 69:     if larr_nc[0] == $BABE0001
-	LDA #$01
-	STA __MATH0
-	LDA #$BE
-	STA __MATH0+2
-	LDA #$BA
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	STZ __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA _MAIN$LARR_NC
-	STA __MATH0
-	LDA _MAIN$LARR_NC+1
-	STA __MATH0+1
-	LDA _MAIN$LARR_NC+2
-	STA __MATH0+2
 	LDA _MAIN$LARR_NC+3
-	STA __MATH0+3
-	CMP __MATH1+3
+	CMP #$BA
 	BNE __ZAP_else_26
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _MAIN$LARR_NC+2
+	CMP #$BE
 	BNE __ZAP_else_26
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _MAIN$LARR_NC+1
 	BNE __ZAP_else_26
-	LDA __MATH0
-	CMP __MATH1
+	LDA _MAIN$LARR_NC
+	CMP #$01
 	BNE __ZAP_else_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 70:         result = result + 1
 	INC _RESULT
 __ZAP_else_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 74:     if larr64[63] == 63
-	LDA #$3F
-	LDX #$00
-	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
-	LDA _MAIN$LARR64+252
-	STA __MATH0
-	LDA _MAIN$LARR64+253
-	STA __MATH0+1
-	LDA _MAIN$LARR64+254
-	STA __MATH0+2
 	LDA _MAIN$LARR64+255
-	STA __MATH0+3
-	CMP __MATH1+3
 	BNE __ZAP_else_30
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _MAIN$LARR64+254
 	BNE __ZAP_else_30
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _MAIN$LARR64+253
 	BNE __ZAP_else_30
-	LDA __MATH0
-	CMP __MATH1
+	LDA _MAIN$LARR64+252
+	CMP #$3F
 	BNE __ZAP_else_30
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 75:         result = result + 1
 	INC _RESULT

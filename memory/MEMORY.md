@@ -251,6 +251,12 @@
 - Commutative swap only if left operand is constant, or right has no calls, and left is not volatile
 - Liveness: `CallStmt` now records nested calls in its args (`_stmt_call_names`) — slot-sharing bug otherwise
 
+## C5 WORD/LONG without MATH0 (2026-12-11)
+- `_wide_operand_bytes(expr, width)` → operands with '{R}' placeholder for an index register; `_setup_wide_indices` gives Y to the first distinct index, X to the second (X computation never touches Y)
+- Inline ALU only for WORD/LONG-typed results; existing semantics: BYTE+BYTE into WORD/LONG promotes with carry, but BYTE-BYTE into WORD is 8-bit wrapped and zero-extended (asymmetric!) — do not change silently
+- Pointer difference = elements (docs); pointer arithmetic is never routed to 32-bit (`_gen_store_value.ptr_arith`)
+- Tests that dump a fixed ZP window (206, 207) depend on variable layout — removing a temp shifts them
+
 ## Known fixed bugs
 - `codegen_expr.py` (was ~5168): `val & 0xFFFF` mask before LONG init was removed — it truncated bytes 2-3 for values > 65535
 - `compiler_pipeline.py:_predeclare_for_loop_temps`: `declare_temp` now takes `type_base: str` (was `is_word: bool`); end/step temps declared as LONG when loop var or bound is LONG; `RepeatUntilStmt` added to `scan_stmts` recursion

@@ -83,9 +83,9 @@ _MAIN$SUM               = __LVSLOT_2
 	STX _MAIN$SUM+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/009-arrays-1d-word/009-arrays-1d-word.zap 10:     result = sum
 	LDA _MAIN$SUM
-	LDX _MAIN$SUM+1
 	STA _RESULT
-	STX _RESULT+1
+	LDA _MAIN$SUM+1
+	STA _RESULT+1
 	RTS
 ; ---------------------------------------------------------------------------
 

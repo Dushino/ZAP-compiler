@@ -62,9 +62,9 @@ __ZAP_ARR_COPY_1:
 	CLC
 	ADC _MAIN$ARR+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/019-arrays-inferred-size/019-arrays-inferred-size.zap 11:     result = sum
-	LDX #$00
 	STA _RESULT
-	STX _RESULT+1
+	LDA #$00
+	STA _RESULT+1
 	RTS
 
 

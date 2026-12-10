@@ -15,7 +15,6 @@ __MATH_STACK            = __LVSLOT_1
 __MATH0                 = __LVSLOT_2
 __MATH1                 = __LVSLOT_3
 __TMP0                  = __LVSLOT_4
-__TMP1:	.res 2
 __TMP2                  = __LVSLOT_5
 __TMP3                  = __LVSLOT_6
 ; Fixed-address variables
@@ -27,7 +26,7 @@ __LVSLOT_3:	.res 4
 __LVSLOT_4:	.res 2
 __LVSLOT_5:	.res 2
 __LVSLOT_6:	.res 2
-; ZP usage: 48 of 256 bytes ($00-$2F), 208 free
+; ZP usage: 46 of 256 bytes ($00-$2D), 210 free
 ; ---------------------------------------------------------------------------
 
 
@@ -52,32 +51,21 @@ GLOBAL_START:
 _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 23:     r.x = 100
 	LDA #$64
-	LDX #$00
 	STA _R
-	STX _R+1
+	STZ _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 24:     r.y = 1000
 	LDA #$E8
-	LDX #$03
 	STA _R+2
-	STX _R+2+1
+	LDA #$03
+	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 27:     r.x += 50
+	CLC
 	LDA _R
-	LDX _R+1
-	STA __TMP1
-	STX __TMP1+1
-	LDA __TMP1
-	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
-	LDA #$32
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	ADC #$32
 	STA _R
-	STX _R+1
+	LDA _R+1
+	ADC #$00
+	STA _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 28:     if r.x == 150
 	LDA _R
 	LDX _R+1
@@ -120,23 +108,13 @@ __ZAP_then_7:
 __ZAP_else_5:
 __ZAP_endif_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 39:     r.y -= 5
+	SEC
 	LDA _R+2
-	LDX _R+2+1
-	STA __TMP1
-	STX __TMP1+1
-	LDA __TMP1
-	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
-	LDA #$05
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	JSR __SUB16
-	LDA __MATH0
-	LDX __MATH0+1
+	SBC #$05
 	STA _R+2
-	STX _R+2+1
+	LDA _R+3
+	SBC #$00
+	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 40:     if r.y == 995
 	LDA _R+2
 	LDX _R+2+1
@@ -201,34 +179,6 @@ __ZAP_endif_14:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
-; __SUB16: 16-bit subtraction (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=difference (32-bit, high word cleared)
-__SUB16:
-	LDA __MATH0
-	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	SBC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
 ; __DIV16_8: 16/8=16 divide
 ; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
 ; Output: __MATH0=quotient (low word)

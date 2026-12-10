@@ -213,12 +213,6 @@ __ZAP_CARRY_SUB_PTR_14:
 	STX _MAIN$RESULT_WORD+1
 	LDA #<$9C42
 	LDX #>$9C42
-	STA __TMP3
-	STX __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	LDA __TMP3
-	LDX __TMP3+1
 	STA __TMP2
 	STX __TMP2+1
 	SEC
@@ -229,6 +223,12 @@ __ZAP_CARRY_SUB_PTR_14:
 	SBC __TMP2+1
 	TAX
 	TYA
+	STA __TMP3
+	STX __TMP3+1
+	LSR __TMP3+1
+	ROR __TMP3
+	LDA __TMP3
+	LDX __TMP3+1
 	STA _MAIN$RESULT_WORD
 	STX _MAIN$RESULT_WORD+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 44:     if ptr_word == 0

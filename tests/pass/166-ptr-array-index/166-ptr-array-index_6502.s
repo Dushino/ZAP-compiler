@@ -135,20 +135,12 @@ _MAIN$TMP               = __LVSLOT_2
 __ZAP_CARRY_ADD_PTR_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 41:     if lptr^ == $33333333
 	LDA #$33
-	STA __MATH0
-	LDA #$33
-	STA __MATH0+1
-	LDA #$33
-	STA __MATH0+2
-	LDA #$33
-	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
+	LDA #$33
 	STA __MATH1+1
-	LDA __MATH0+2
+	LDA #$33
 	STA __MATH1+2
-	LDA __MATH0+3
+	LDA #$33
 	STA __MATH1+3
 	LDY #$00
 	LDA (_MAIN$LPTR),Y
@@ -324,20 +316,12 @@ __ZAP_endif_26:
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 81:     if lptr^ == $33333333
 	LDA #$33
-	STA __MATH0
-	LDA #$33
-	STA __MATH0+1
-	LDA #$33
-	STA __MATH0+2
-	LDA #$33
-	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
+	LDA #$33
 	STA __MATH1+1
-	LDA __MATH0+2
+	LDA #$33
 	STA __MATH1+2
-	LDA __MATH0+3
+	LDA #$33
 	STA __MATH1+3
 	LDY #$00
 	LDA (_MAIN$LPTR),Y

@@ -63,9 +63,9 @@ _MAIN$Z                 = __LVSLOT_1
 	STA _MAIN$Z+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/003-word-type/003-word-type.zap 7:     result = z
 	LDA _MAIN$Z
-	LDX _MAIN$Z+1
 	STA _RESULT
-	STX _RESULT+1
+	LDA _MAIN$Z+1
+	STA _RESULT+1
 	RTS
 
 

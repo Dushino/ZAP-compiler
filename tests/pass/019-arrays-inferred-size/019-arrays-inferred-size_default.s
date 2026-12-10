@@ -65,9 +65,8 @@ __ZAP_ARR_COPY_1:
 	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/019-arrays-inferred-size/019-arrays-inferred-size.zap 11:     result = sum
 	LDA _MAIN$SUM
-	LDX #$00
 	STA _RESULT
-	STX _RESULT+1
+	STZ _RESULT+1
 	RTS
 ; ---------------------------------------------------------------------------
 

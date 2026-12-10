@@ -10,8 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_3
-__MATH1                 = __LVSLOT_4
 __TMP0                  = __LVSLOT_13
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_14
@@ -28,11 +26,9 @@ __LVSLOT_14:	.res 2
 __LVSLOT_15:	.res 2
 __LVSLOT_16:	.res 2
 __LVSLOT_2:	.res 2
-__LVSLOT_3:	.res 4
-__LVSLOT_4:	.res 4
 ; Byte variables
 ; Word variables
-; ZP usage: 24 of 256 bytes ($00-$17), 232 free
+; ZP usage: 16 of 256 bytes ($00-$0F), 240 free
 ; ---------------------------------------------------------------------------
 
 
@@ -283,57 +279,27 @@ __ZAP_else_24:
 	LDX #$10
 	JSR __COPY_BYTES
 ; /home/dusan/src/ZAP-compiler/tests/pass/144-array-copy/144-array-copy.zap 97:     if dst_l4[0] == 65536
-	LDA #$01
-	STZ __MATH1
-	STZ __MATH1+1
-	STA __MATH1+2
-	STZ __MATH1+3
-	LDA _MAIN$DST_L4
-	STA __MATH0
-	LDA _MAIN$DST_L4+1
-	STA __MATH0+1
-	LDA _MAIN$DST_L4+2
-	STA __MATH0+2
 	LDA _MAIN$DST_L4+3
-	STA __MATH0+3
-	CMP __MATH1+3
 	BNE __ZAP_else_28
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _MAIN$DST_L4+2
+	CMP #$01
 	BNE __ZAP_else_28
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _MAIN$DST_L4+1
 	BNE __ZAP_else_28
-	LDA __MATH0
-	CMP __MATH1
+	LDA _MAIN$DST_L4
 	BNE __ZAP_else_28
 ; /home/dusan/src/ZAP-compiler/tests/pass/144-array-copy/144-array-copy.zap 98:         result = result + 1     ; 9
 	INC _RESULT
 __ZAP_else_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/144-array-copy/144-array-copy.zap 100:     if dst_l4[3] == 262144
-	LDA #$04
-	STZ __MATH1
-	STZ __MATH1+1
-	STA __MATH1+2
-	STZ __MATH1+3
-	LDA _MAIN$DST_L4+12
-	STA __MATH0
-	LDA _MAIN$DST_L4+13
-	STA __MATH0+1
-	LDA _MAIN$DST_L4+14
-	STA __MATH0+2
 	LDA _MAIN$DST_L4+15
-	STA __MATH0+3
-	CMP __MATH1+3
 	BNE __ZAP_else_32
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _MAIN$DST_L4+14
+	CMP #$04
 	BNE __ZAP_else_32
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _MAIN$DST_L4+13
 	BNE __ZAP_else_32
-	LDA __MATH0
-	CMP __MATH1
+	LDA _MAIN$DST_L4+12
 	BNE __ZAP_else_32
 ; /home/dusan/src/ZAP-compiler/tests/pass/144-array-copy/144-array-copy.zap 101:         result = result + 1     ; 10
 	INC _RESULT

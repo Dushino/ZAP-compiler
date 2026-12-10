@@ -52,9 +52,8 @@ _MAIN$VALUE             = __LVSLOT_2
 	STA _MAIN$VALUE
 ; /home/dusan/src/ZAP-compiler/tests/pass/025-pointers-dereference/025-pointers-dereference.zap 9:     result = value
 	LDA _MAIN$VALUE
-	LDX #$00
 	STA _RESULT
-	STX _RESULT+1
+	STZ _RESULT+1
 	RTS
 ; ---------------------------------------------------------------------------
 

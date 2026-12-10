@@ -1,5 +1,49 @@
 # Progress Tracker
 
+## Optimisation C5: WORD/LONG without MATH0 copies (2026-12-11)
+
+### Summary
+
+One helper (`_wide_operand_bytes`) describes an addressable WORD/LONG value as byte
+operands — constants, scalar variables (narrower ones zero-extended), fields of struct
+variables, elements / fields of small arrays (index in Y, a second one in X). On top:
+- compares (`==`, `!=`, `<`, `>=`, `>`, `<=`) byte by byte straight from memory:
+  `larr2[1] == $DEADBEEF` 37 → 12 instructions;
+- copies (assignments, WORD/LONG call parameters) byte by byte, no `__MATH0` round trip;
+- inline `+ - & | ^` for WORD/LONG-typed results (`CLC / LDA a / ADC b / STA d` × n)
+  instead of copies + `JSR ADD32` (BYTE-result expressions keep their width rules,
+  pointer arithmetic is excluded, partially overlapping union fields fall back);
+- truth tests `LDA b0 / ORA b1 ...`.
+Test suite (-O1): −4.1 % bytes, −2.4 % cycles; cumulative since the audit −15.5 % bytes,
+−6.1 % cycles. Tests 206 and 207 dump a fixed zero-page window; `__MATH0` is no longer
+allocated there, the variables moved by 4 bytes — their `.ref` files were regenerated
+(values verified at the variables' own addresses).
+
+### Bugs fixed (pre-existing)
+
+- Pointer difference `p - q` / `p - @arr` subtracted the right pointer scaled by the
+  element size; it now returns the distance in elements (as documented), also for
+  struct pointers of odd size (`DIV16_8`) and into LONG targets.
+- Pointer arithmetic assigned to a LONG took the stale `__MATH0` instead of A/X.
+- LONG compared with a negative constant (`n == -2`) zero-extended the constant to $0000FFFE.
+- `high(expr)` inside a BYTE assignment narrowed `expr` to 8 bits (X undefined).
+
+### Changes
+
+- **codegen_expr.py**: `_wide_operand_bytes`, `_setup_wide_indices`, `_wide_overlap_conflict`,
+  `_emit_wide_copy`, `_emit_wide_store`, `_emit_wide_alu`, `_emit_wide_or_test`,
+  `_emit_wide_relational_branch`, `_try_wide_assign`, `_emit_word_div_const`; hooks in the
+  32-bit relational branch, `_emit_truth_branch`, `gen_assign`, the small-array store and
+  `_emit_call_args`; `_gen_store_value` treats pointer arithmetic as 16-bit; `HIGH()`
+  evaluates its argument in its own width.
+
+### Tests
+
+- New: `262-long-word-direct`, `263-pointer-diff-long-const-high`.
+- `make tests`: 229 pass tests (all 4 variants) + 150 fail tests, 0 errors.
+
+---
+
 ## Optimisation C3: register arguments and 8-bit memory operands (2026-12-11)
 
 ### Summary

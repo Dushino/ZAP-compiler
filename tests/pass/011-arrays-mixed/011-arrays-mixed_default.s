@@ -82,9 +82,8 @@ _MAIN$SUM               = __LVSLOT_2
 	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/011-arrays-mixed/011-arrays-mixed.zap 10:     result = sum
 	LDA _MAIN$SUM
-	LDX #$00
 	STA _RESULT
-	STX _RESULT+1
+	STZ _RESULT+1
 	RTS
 ; ---------------------------------------------------------------------------
 

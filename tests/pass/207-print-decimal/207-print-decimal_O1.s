@@ -11,10 +11,8 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_10
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_10:	.res 4
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
@@ -25,7 +23,7 @@ __LVSLOT_8:	.res 4
 ; Byte variables
 ; Word variables
 ; Long variables
-; ZP usage: 20 of 256 bytes ($00-$13), 236 free
+; ZP usage: 16 of 256 bytes ($00-$0F), 240 free
 ; ---------------------------------------------------------------------------
 
 
@@ -229,20 +227,12 @@ _MAIN$L                 = __LVSLOT_8
 	JSR _PRINTW
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 91:     printl(l)
 	LDA _MAIN$L
-	STA __MATH0
-	LDA _MAIN$L+1
-	STA __MATH0+1
-	LDA _MAIN$L+2
-	STA __MATH0+2
-	LDA _MAIN$L+3
-	STA __MATH0+3
-	LDA __MATH0
 	STA _PRINTL$ARG
-	LDA __MATH0+1
+	LDA _MAIN$L+1
 	STA _PRINTL$ARG+1
-	LDA __MATH0+2
+	LDA _MAIN$L+2
 	STA _PRINTL$ARG+2
-	LDA __MATH0+3
+	LDA _MAIN$L+3
 	STA _PRINTL$ARG+3
 	LDA #$01
 	STA _PRINTL$LZERO
@@ -250,20 +240,12 @@ _MAIN$L                 = __LVSLOT_8
 	JSR _PRINTL
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 92:     printl(l, 0)
 	LDA _MAIN$L
-	STA __MATH0
-	LDA _MAIN$L+1
-	STA __MATH0+1
-	LDA _MAIN$L+2
-	STA __MATH0+2
-	LDA _MAIN$L+3
-	STA __MATH0+3
-	LDA __MATH0
 	STA _PRINTL$ARG
-	LDA __MATH0+1
+	LDA _MAIN$L+1
 	STA _PRINTL$ARG+1
-	LDA __MATH0+2
+	LDA _MAIN$L+2
 	STA _PRINTL$ARG+2
-	LDA __MATH0+3
+	LDA _MAIN$L+3
 	STA _PRINTL$ARG+3
 	STZ _PRINTL$LZERO
 	LDA #$01
@@ -271,20 +253,12 @@ _MAIN$L                 = __LVSLOT_8
 	JSR _PRINTL
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 93:     printl(l, 0, 0)
 	LDA _MAIN$L
-	STA __MATH0
-	LDA _MAIN$L+1
-	STA __MATH0+1
-	LDA _MAIN$L+2
-	STA __MATH0+2
-	LDA _MAIN$L+3
-	STA __MATH0+3
-	LDA __MATH0
 	STA _PRINTL$ARG
-	LDA __MATH0+1
+	LDA _MAIN$L+1
 	STA _PRINTL$ARG+1
-	LDA __MATH0+2
+	LDA _MAIN$L+2
 	STA _PRINTL$ARG+2
-	LDA __MATH0+3
+	LDA _MAIN$L+3
 	STA _PRINTL$ARG+3
 	LDA #$00
 	STZ _PRINTL$LZERO

@@ -10,27 +10,23 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_9
-__MATH1                 = __LVSLOT_10
 ; Fixed-address variables
 _R                      = $9C40
 ; Constants
 _IDX3                   = $03
 ; Shared slots (for aliased locals)
-__LVSLOT_10:	.res 4
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
 __LVSLOT_5:	.res 2
 __LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 6
-__LVSLOT_9:	.res 4
 ; Pointer variables
 ; Byte variables
 _MAIN$X:	.res 1
 ; Word variables
 ; Long variables
-; ZP usage: 24 of 256 bytes ($00-$17), 232 free
+; ZP usage: 16 of 256 bytes ($00-$0F), 240 free
 ; ---------------------------------------------------------------------------
 
 
@@ -155,30 +151,33 @@ __ZAP_ARR_COPY_1:
 	ASL A
 	TAY
 	LDA __ARRAY_DATA_3,Y
-	LDX __ARRAY_DATA_3+1,Y
+	STA _MAIN$W
+	LDA __ARRAY_DATA_3+1,Y
+	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 42:     r[6] = low(w)           ; BC
+	LDA _MAIN$W
 	STA _R+6
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 43:     r[7] = high(w)          ; 9A
-	TXA
+	LDA _MAIN$W+1
 	STA _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 44:     w = gw[127]             ; BEEF boundary index 127
 	LDA _GW+254
-	LDX _GW+255
 	STA _MAIN$W
-	STX _MAIN$W+1
+	LDA _GW+255
+	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 45:     r[8] = low(w)           ; EF
+	LDA _MAIN$W
 	STA _R+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 46:     r[9] = high(w)          ; BE
-	TXA
+	LDA _MAIN$W+1
 	STA _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 47:     w = gb[i]               ; byte element into word: X must be 0
 	LDY _MAIN$I
 	LDA _GB,Y
-	LDX #$00
 	STA _MAIN$W
-	STX _MAIN$W+1
+	STZ _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 48:     r[10] = high(w)         ; 00
-	TXA
+	LDA _MAIN$W+1
 	STA _R+10
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 49:     r[11] = low(w)          ; 11
 	LDA _MAIN$W
@@ -190,20 +189,12 @@ __ZAP_ARR_COPY_1:
 	ASL A
 	TAY
 	LDA _GL,Y
-	STA __MATH0
-	LDA _GL+1,Y
-	STA __MATH0+1
-	LDA _GL+2,Y
-	STA __MATH0+2
-	LDA _GL+3,Y
-	STA __MATH0+3
-	LDA __MATH0
 	STA _MAIN$L
-	LDA __MATH0+1
+	LDA _GL+1,Y
 	STA _MAIN$L+1
-	LDA __MATH0+2
+	LDA _GL+2,Y
 	STA _MAIN$L+2
-	LDA __MATH0+3
+	LDA _GL+3,Y
 	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 51:     r[12] = low(loww(l))    ; 44
 	LDA _MAIN$L
@@ -235,24 +226,18 @@ __ZAP_ARR_COPY_1:
 	LDA _MAIN$I
 	ASL A
 	TAY
+	LDA _MAIN$I
+	ASL A
+	TAX
+	CLC
 	LDA _GW,Y
-	LDX _GW+1,Y
+	ADC _GW,X
 	STA _MAIN$W
-	STX _MAIN$W+1
-	LDA _GW,Y
-	LDX _GW+1,Y
-	STA __MATH1
-	STX __MATH1+1
-	LDA _MAIN$W
-	STA __MATH0
-	LDA _MAIN$W+1
-	STA __MATH0+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
-	STA _MAIN$W
-	STX _MAIN$W+1
+	LDA _GW+1,Y
+	ADC _GW+1,X
+	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 58:     r[18] = low(w)          ; 04
+	LDA _MAIN$W
 	STA _R+18
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 59:     r[19] = cb[3] + cb[i]   ; 28 + 1E = 46
 	LDA __ARRAY_DATA_2+3
@@ -279,21 +264,7 @@ __ZAP_else_2:
 
 .segment "CODE"
 ; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
+; Constant Data
 __ARRAY_DATA_1:
 	.byte $05, $06, $07, $08, $09
 __ARRAY_DATA_2:

@@ -60,110 +60,64 @@ _MAIN$I                 = __LVSLOT_2
 _MAIN$__SBM_1           = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 35:     r1.val = 1000
 	LDA #$E8
-	LDX #$03
 	STA _R1
-	TXA
+	LDA #$03
 	STA _R1+1
 	STZ _R1+2
 	STZ _R1+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 36:     r1.val += 500
+	CLC
 	LDA _R1
-	STA __MATH_STACK+0
-	TXA
-	STA __MATH_STACK+1
-	STZ __MATH_STACK+2
-	STZ __MATH_STACK+3
-	LDA #$F4
-	LDX #$01
-	STA __MATH1
-	STX __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	LDA __MATH_STACK+3
-	STZ __MATH0+3
-	JSR ADD32
-	LDA __MATH0
+	ADC #$F4
 	STA _R1
-	LDA __MATH0+1
+	LDA _R1+1
+	ADC #$01
 	STA _R1+1
-	LDA __MATH0+2
+	LDA _R1+2
+	ADC #$00
 	STA _R1+2
-	LDA __MATH0+3
+	LDA _R1+3
+	ADC #$00
 	STA _R1+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 37:     if r1.val == 1500
-	LDA #$DC
-	LDX #$05
-	STA __MATH1
-	STX __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDA _R1+3
-	CMP __MATH1+3
 	BNE __ZAP_else_1
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _R1+2
 	BNE __ZAP_else_1
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _R1+1
+	CMP #$05
 	BNE __ZAP_else_1
-	LDA __MATH0
-	CMP __MATH1
+	LDA _R1
+	CMP #$DC
 	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 38:         result = result + 1
 	INC _RESULT
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 42:     r2.val = 60000
 	LDA #$60
-	LDX #$EA
 	STA _R2
-	TXA
+	LDA #$EA
 	STA _R2+1
 	STZ _R2+2
 	STZ _R2+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 43:     total = r1.val + r2.val
+	CLC
 	LDA _R1
-	STA __MATH0
-	LDA _R1+1
-	STA __MATH0+1
-	LDA _R1+2
-	STA __MATH0+2
-	LDA _R1+3
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
-	LDA _R2
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDA __MATH_STACK+3
-	JSR ADD32
-	LDA __MATH0
-	LDX __MATH0+1
+	ADC _R2
 	STA _MAIN$TOTAL
-	TXA
+	LDA _R1+1
+	ADC _R2+1
 	STA _MAIN$TOTAL+1
-	LDA __MATH0+2
+	LDA _R1+2
+	ADC _R2+2
 	STA _MAIN$TOTAL+2
-	LDA __MATH0+3
+	LDA _R1+3
+	ADC _R2+3
 	STA _MAIN$TOTAL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 44:     if total == 61500
 	BNE __ZAP_else_5
 	LDA _MAIN$TOTAL+2
 	BNE __ZAP_else_5
-	TXA
+	LDA _MAIN$TOTAL+1
 	CMP #$F0
 	BNE __ZAP_else_5
 	LDA _MAIN$TOTAL
@@ -173,88 +127,31 @@ __ZAP_else_1:
 	INC _RESULT
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 49:     r1.extra = $CAFE0000
-	STZ __MATH0+1
-	LDA #$FE
-	STA __MATH0+2
-	LDA #$CA
-	STA __MATH0+3
 	STZ _R1+5
-	LDA __MATH0+1
-	STA _R1+5+1
-	LDA __MATH0+2
-	STA _R1+5+2
-	LDA __MATH0+3
-	STA _R1+5+3
+	STZ _R1+6
+	LDA #$FE
+	STA _R1+7
+	LDA #$CA
+	STA _R1+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 50:     r2.extra = $0000BABE
 	LDA #$BE
-	LDX #$BA
-	STX __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _R2+5
-	TXA
-	STA _R2+5+1
-	LDA __MATH0+2
-	STA _R2+5+2
-	STA _R2+5+3
+	LDA #$BA
+	STA _R2+6
+	STZ _R2+7
+	STZ _R2+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 51:     combined = r1.extra | r2.extra
-	STZ __MATH0
-	LDA _R1+5+1
-	STA __MATH0+1
-	LDA _R1+5+2
-	STA __MATH0+2
-	LDA _R1+5+3
-	STA __MATH0+3
-	STZ __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
-	LDA _R2+5
-	STA __MATH0
-	LDA _R2+5+1
-	STA __MATH0+1
-	LDA _R2+5+2
-	STA __MATH0+2
-	LDA _R2+5+3
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	STZ __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
-	LDA __MATH0
-	ORA __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ORA __MATH1+1
-	STA __MATH0+1
-	LDA __MATH0+2
-	ORA __MATH1+2
-	STA __MATH0+2
-	LDA __MATH0+3
-	ORA __MATH1+3
-	STA __MATH0+3
-	LDA __MATH0
-	LDX __MATH0+1
+	LDA _R1+5
+	ORA _R2+5
 	STA _MAIN$COMBINED
-	TXA
+	LDA _R1+6
+	ORA _R2+6
 	STA _MAIN$COMBINED+1
-	LDA __MATH0+2
+	LDA _R1+7
+	ORA _R2+7
 	STA _MAIN$COMBINED+2
-	LDA __MATH0+3
+	LDA _R1+8
+	ORA _R2+8
 	STA _MAIN$COMBINED+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 52:     if combined == $CAFEBABE
 	CMP #$CA
@@ -262,7 +159,7 @@ __ZAP_else_5:
 	LDA _MAIN$COMBINED+2
 	CMP #$FE
 	BNE __ZAP_else_9
-	TXA
+	LDA _MAIN$COMBINED+1
 	CMP #$BA
 	BNE __ZAP_else_9
 	LDA _MAIN$COMBINED
@@ -299,78 +196,30 @@ __ZAP_else_9:
 	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
-	TAY
-	LDA _RARR,Y
-	STA __MATH0
-	LDA _RARR+1,Y
-	STA __MATH0+1
-	LDA _RARR+2,Y
-	STA __MATH0+2
-	LDA _RARR+3,Y
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
-	LDA #$05
 	LDX #$00
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDA __MATH_STACK+3
-	JSR ADD32
-	LDA _MAIN$I
-	STA __TMP3
-	STZ __TMP4
-	CLC
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	ASL __TMP3
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
 	TAY
-	LDA __MATH0
+	CLC
+	LDA _RARR,Y
+	ADC #$05
 	STA _RARR,Y
-	LDA __MATH0+1
+	LDA _RARR+1,Y
+	ADC #$00
 	STA _RARR+1,Y
-	LDA __MATH0+2
+	LDA _RARR+2,Y
+	ADC #$00
 	STA _RARR+2,Y
-	LDA __MATH0+3
+	LDA _RARR+3,Y
+	ADC #$00
 	STA _RARR+3,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 61:     if rarr[1].val == 25
-	LDA #$19
-	LDX #$00
-	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
-	LDA _RARR+9
-	STA __MATH0
-	LDA _RARR+10
-	STA __MATH0+1
-	LDA _RARR+11
-	STA __MATH0+2
 	LDA _RARR+12
-	STA __MATH0+3
-	CMP __MATH1+3
 	BNE __ZAP_else_13
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _RARR+11
 	BNE __ZAP_else_13
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _RARR+10
 	BNE __ZAP_else_13
-	LDA __MATH0
-	CMP __MATH1
+	LDA _RARR+9
+	CMP #$19
 	BNE __ZAP_else_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 62:         result = result + 1
 	INC _RESULT
@@ -432,77 +281,42 @@ __ZAP_else_13:
 	LDA __MATH0+3
 	STA _RARR+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 69:     if rarr[1].extra == $00000101
-	LDA #$01
-	STA __MATH1
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDA _RARR+17
-	CMP __MATH1+3
 	BNE __ZAP_else_17
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _RARR+16
 	BNE __ZAP_else_17
 	TXA
-	CMP __MATH1+1
+	CMP #$01
 	BNE __ZAP_else_17
-	LDA __MATH0
-	CMP __MATH1
+	LDA _RARR+14
+	CMP #$01
 	BNE __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 70:         result = result + 1
 	INC _RESULT
 __ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 74:     r1.val -= 500
+	SEC
 	LDA _R1
-	STA __MATH0
-	LDA _R1+1
-	STA __MATH0+1
-	LDA _R1+2
-	STA __MATH0+2
-	LDA _R1+3
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
-	LDA #$F4
-	LDX #$01
-	STA __MATH1
-	STX __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDA __MATH_STACK+3
-	JSR SUB32
-	LDA __MATH0
+	SBC #$F4
 	STA _R1
-	LDA __MATH0+1
+	LDA _R1+1
+	SBC #$01
 	STA _R1+1
-	LDA __MATH0+2
+	LDA _R1+2
+	SBC #$00
 	STA _R1+2
-	LDA __MATH0+3
+	LDA _R1+3
+	SBC #$00
 	STA _R1+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 75:     if r1.val == 1000
-	LDA #$E8
-	LDX #$03
-	STA __MATH1
-	STX __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDA _R1+3
-	CMP __MATH1+3
+	CMP #$00
 	BNE __ZAP_else_21
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _R1+2
 	BNE __ZAP_else_21
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _R1+1
+	CMP #$03
 	BNE __ZAP_else_21
-	LDA __MATH0
-	CMP __MATH1
+	LDA _R1
+	CMP #$E8
 	BNE __ZAP_else_21
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 76:         result = result + 1
 	INC _RESULT
@@ -527,20 +341,5 @@ ADD32:
 	STA __MATH0+2
 	LDA __MATH0+3
 	ADC __MATH1+3
-	STA __MATH0+3
-	RTS
-SUB32:
-	LDA __MATH0
-	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	SBC __MATH1+1
-	STA __MATH0+1
-	LDA __MATH0+2
-	SBC __MATH1+2
-	STA __MATH0+2
-	LDA __MATH0+3
-	SBC __MATH1+3
 	STA __MATH0+3
 	RTS

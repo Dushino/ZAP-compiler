@@ -173,9 +173,9 @@ _MAIN:
 	ROR _C
 ; /home/dusan/src/ZAP-compiler/tests/pass/133-long/133-long.zap 17:   if c > 40000
 	LDA #$40
-	LDX #$9C
 	STA __MATH1
-	STX __MATH1+1
+	LDA #$9C
+	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	LDA _C

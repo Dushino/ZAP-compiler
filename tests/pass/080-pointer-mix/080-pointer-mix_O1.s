@@ -31,9 +31,9 @@ GLOBAL_START:
 _INIT:
 ; /home/dusan/src/ZAP-compiler/tests/pass/080-pointer-mix/080-pointer-mix.zap 8:     dlstart = 40000
 	LDA #$40
-	LDX #$9C
 	STA _INIT$DLSTART
-	STX _INIT$DLSTART+1
+	LDA #$9C
+	STA _INIT$DLSTART+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/080-pointer-mix/080-pointer-mix.zap 9:     dlist[0] = $70       
 	LDA #$70
 	STA _INIT$DLIST
@@ -48,7 +48,8 @@ _INIT:
 	LDA #$48
 	STA _INIT$DLIST+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/080-pointer-mix/080-pointer-mix.zap 14:     dlist[5] = 40008 / 256  ; high byte of screen memory address
-	STX _INIT$DLIST+5
+	LDA #$9C
+	STA _INIT$DLIST+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/080-pointer-mix/080-pointer-mix.zap 15:     dlist[6] = $02
 	LDA #$02
 	STA _INIT$DLIST+6

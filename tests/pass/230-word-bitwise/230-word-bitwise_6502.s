@@ -12,7 +12,6 @@
 .segment "ZEROPAGE"
 ; System variables
 __MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
@@ -20,9 +19,8 @@ __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 2
 __LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
 ; Word variables
-; ZP usage: 14 of 256 bytes ($00-$0D), 242 free
+; ZP usage: 10 of 256 bytes ($00-$09), 246 free
 
 
 .segment "CODE"
@@ -55,29 +53,11 @@ _MAIN$C                 = __LVSLOT_3
 	STA _MAIN$B+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 21:     c = a & b
 	LDA _MAIN$A
-	LDX _MAIN$A+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA _MAIN$B
-	LDX _MAIN$B+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	LDA __MATH1
-	LDX __MATH1+1
-	AND __MATH0
-	TAY
-	TXA
-	AND __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	AND _MAIN$B
 	STA _MAIN$C
-	STX _MAIN$C+1
+	LDA _MAIN$A+1
+	AND _MAIN$B+1
+	STA _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 22:     if c == $0F00
 	LDA _MAIN$C
 	CMP #$00
@@ -95,29 +75,11 @@ __ZAP_else_1:
 __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 27:     c = a | b
 	LDA _MAIN$A
-	LDX _MAIN$A+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA _MAIN$B
-	LDX _MAIN$B+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	LDA __MATH1
-	LDX __MATH1+1
-	ORA __MATH0
-	TAY
-	TXA
-	ORA __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	ORA _MAIN$B
 	STA _MAIN$C
-	STX _MAIN$C+1
+	LDA _MAIN$A+1
+	ORA _MAIN$B+1
+	STA _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 28:     if c == $FFFF
 	LDA _MAIN$C
 	CMP #$FF
@@ -135,29 +97,11 @@ __ZAP_else_5:
 __ZAP_endif_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 33:     c = a ^ b
 	LDA _MAIN$A
-	LDX _MAIN$A+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA _MAIN$B
-	LDX _MAIN$B+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	LDA __MATH1
-	LDX __MATH1+1
-	EOR __MATH0
-	TAY
-	TXA
-	EOR __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	EOR _MAIN$B
 	STA _MAIN$C
-	STX _MAIN$C+1
+	LDA _MAIN$A+1
+	EOR _MAIN$B+1
+	STA _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 34:     if c == $F0FF
 	LDA _MAIN$C
 	CMP #$FF

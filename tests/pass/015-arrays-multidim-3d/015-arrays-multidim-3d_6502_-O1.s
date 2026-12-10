@@ -67,9 +67,9 @@ _MAIN$SUM               = __LVSLOT_2
 	CLC
 	ADC _MAIN$CUBE+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/015-arrays-multidim-3d/015-arrays-multidim-3d.zap 22:     result = sum
-	LDX #$00
 	STA _RESULT
-	STX _RESULT+1
+	LDA #$00
+	STA _RESULT+1
 	RTS
 
 

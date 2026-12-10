@@ -258,9 +258,9 @@ __ZAP_INC_WORD_19:
 __ZAP_endwhile_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 67:     ww = w
 	LDA _MAIN$W
-	LDX _MAIN$W+1
 	STA _WW
-	STX _WW+1
+	LDA _MAIN$W+1
+	STA _WW+1
 	RTS
 ; ---------------------------------------------------------------------------
 

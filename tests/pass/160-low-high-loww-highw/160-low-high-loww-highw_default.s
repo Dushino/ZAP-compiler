@@ -57,9 +57,9 @@ _MAIN:
 _MAIN$TW                = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/160-low-high-loww-highw/160-low-high-loww-highw.zap 35:     sp.wx   = $AABB
 	LDA #$BB
-	LDX #$AA
 	STA _SP
-	STX _SP+1
+	LDA #$AA
+	STA _SP+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/160-low-high-loww-highw/160-low-high-loww-highw.zap 36:     warr[0] = $CCDD
 	LDA #$DD
 	LDX #$CC

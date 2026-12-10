@@ -12305,6 +12305,10 @@ class CodeGen:
             self.emit("\tLDX MATH0+1")
         elif expr.op == BinOp.ADD:
             self._gen_add(result_16_adj, ptr_elem_size if (left_is_ptr or right_is_ptr) else 1, use_inc_opt, right_16, left_tmp)
+        elif expr.op == BinOp.SUB and left_is_ptr and right_is_ptr:
+            # PTR - PTR: byte distance / element size (distance in elements, WORD)
+            self._gen_sub(True, 1, False, left_tmp)
+            self._emit_word_div_const(ptr_elem_size)
         elif expr.op == BinOp.SUB:
             self._gen_sub(result_16_adj, ptr_elem_size if (left_is_ptr or right_is_ptr) else 1, use_dec_opt, left_tmp)
         elif expr.op == BinOp.MUL:
@@ -12433,6 +12437,28 @@ class CodeGen:
                 self.emit(f"\tLDA {left_tmp}")
                 self.emit("\tSBC TMP2")
     
+    # Divide the WORD in A/X by a constant (result in A/X): shifts for powers of two, else DIV16_8.
+    def _emit_word_div_const(self, n: int) -> None:
+        """Used for pointer differences (distance in elements)."""
+        if n <= 1:
+            return
+        if n & (n - 1) == 0:
+            self.emit("\tSTA TMP3")
+            self.emit("\tSTX TMP3+1")
+            for _ in range(n.bit_length() - 1):
+                self.emit("\tLSR TMP3+1")
+                self.emit("\tROR TMP3")
+            self.emit("\tLDA TMP3")
+            self.emit("\tLDX TMP3+1")
+            self.used_temps.add("TMP3")
+            return
+        self.math_routines_needed.add("DIV16_8")
+        self.emit("\tSTA MATH0")
+        self.emit("\tSTX MATH0+1")
+        self.emit(f"\tLDA #${n & 0xFF:02X}")
+        self.emit("\tSTA MATH1")
+        self.emit("\tJSR DIV16_8")
+
     def _gen_math_binop(self, expr: BinaryExpr, left_width: int, right_width: int, long_target: bool = False) -> None:
         """Generate MUL/DIV/MOD (and 32-bit ADD/SUB) using math stack.
 
@@ -13547,8 +13573,17 @@ class CodeGen:
                     self._gen_field_access(arg, load_only=True)
                     self.emit(f"\tTXA")
                 else:
-                    # For other expressions, evaluate and use high byte
-                    self.gen_expr(arg)
+                    # For other expressions, evaluate and use high byte.  The argument is
+                    # computed in its own width (a BYTE assignment target must not narrow
+                    # it to 8 bits — X would be undefined).
+                    _hs = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
+                    self.assign_target_type = cast(SemType, arg_t.sem_type)
+                    self.suppress_byte_return_x = False
+                    self.force_word_result = arg_t.sem_type.base != "LONG"
+                    try:
+                        self.gen_expr(arg)
+                    finally:
+                        self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = _hs
                     if arg_t.sem_type.base == "LONG":
                         # LONG result is in MATH0, byte 1 is the high byte
                         self.emit("\tLDA MATH0+1")
@@ -13769,7 +13804,15 @@ class CodeGen:
         """
         lhs_is_long: bool = lhs_t.sem_type.base == "LONG" and not lhs_t.sem_type.is_pointer
         rhs_is_long: bool = rhs_t.sem_type.base == "LONG" and not rhs_t.sem_type.is_pointer
-        widen_from_ax: bool = lhs_is_long and not rhs_is_long and not isinstance(rhs, BinaryExpr)
+        ptr_arith: bool = False
+        if isinstance(rhs, BinaryExpr):
+            try:
+                ptr_arith = any(x.sem_type.is_pointer or x.kind == ExprKind.ADDR
+                                for x in (self.tc_check(rhs.left), self.tc_check(rhs.right)))
+            except SemanticError:
+                ptr_arith = False
+        # Pointer arithmetic is always 16-bit (A/X), even with a LONG target.
+        widen_from_ax: bool = lhs_is_long and not rhs_is_long and (not isinstance(rhs, BinaryExpr) or ptr_arith)
         ctx_type: SemType = cast(SemType, rhs_t.sem_type if widen_from_ax else lhs_t.sem_type)
 
         prev_assign_type: SemType | None = self.assign_target_type
@@ -17493,6 +17536,12 @@ class CodeGen:
                 self.emit(f"\tSTA MATH1+2")
                 self.emit(f"\tLDA {right_asm}+3")
                 self.emit(f"\tSTA MATH1+3")
+            elif self._try_eval_const(cond.right) is not None:
+                # Constant: all four bytes of its 32-bit two's complement value
+                _rc32: int = cast(int, self._try_eval_const(cond.right))
+                for _k in range(4):
+                    self.emit(f"\tLDA #${(_rc32 >> (8 * _k)) & 0xFF:02X}")
+                    self.emit(f"\tSTA MATH1{'' if _k == 0 else f'+{_k}'}")
             else:
                 # General case: evaluate right operand (goes to MATH0 or A/X)
                 self.gen_expr(cond.right)

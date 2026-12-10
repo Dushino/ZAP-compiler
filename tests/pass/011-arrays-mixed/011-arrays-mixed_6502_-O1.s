@@ -77,10 +77,11 @@ _MAIN$SUM               = __LVSLOT_2
 	STX __MATH1+1
 	JSR __ADD16
 	LDA __MATH0
+	LDX __MATH0+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/011-arrays-mixed/011-arrays-mixed.zap 10:     result = sum
-	LDX #$00
 	STA _RESULT
-	STX _RESULT+1
+	LDA #$00
+	STA _RESULT+1
 	RTS
 
 

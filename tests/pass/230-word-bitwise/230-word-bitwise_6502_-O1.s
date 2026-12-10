@@ -11,7 +11,6 @@
 .segment "ZEROPAGE"
 ; System variables
 __MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
@@ -19,9 +18,8 @@ __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 2
 __LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
 ; Word variables
-; ZP usage: 14 of 256 bytes ($00-$0D), 242 free
+; ZP usage: 10 of 256 bytes ($00-$09), 246 free
 
 
 .segment "CODE"
@@ -52,26 +50,15 @@ _MAIN$C                 = __LVSLOT_3
 	LDA #$0F
 	STA _MAIN$B+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 21:     c = a & b
-	STA __MATH0
+	AND _MAIN$B
+	STA _MAIN$C
 	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$B
-	STA __MATH1
-	LDA _MAIN$B+1
-	STA __MATH1+1
-	LDA __MATH1
-	AND __MATH0
-	TAY
-	LDA __MATH1+1
-	AND __MATH0+1
-	TAX
-	TYA
-	STY __MATH0
-	STX __MATH0+1
-	STY _MAIN$C
-	STX _MAIN$C+1
+	AND _MAIN$B+1
+	STA _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 22:     if c == $0F00
+	LDA _MAIN$C
 	BNE __ZAP_else_1
+	LDX _MAIN$C+1
 	CPX #$0F
 	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 23:         result = result + 1
@@ -79,27 +66,16 @@ _MAIN$C                 = __LVSLOT_3
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 27:     c = a | b
 	LDA _MAIN$A
-	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$B
-	STA __MATH1
-	LDA _MAIN$B+1
-	STA __MATH1+1
-	LDA __MATH1
-	ORA __MATH0
-	TAY
-	LDA __MATH1+1
-	ORA __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	ORA _MAIN$B
 	STA _MAIN$C
-	STX _MAIN$C+1
+	LDA _MAIN$A+1
+	ORA _MAIN$B+1
+	STA _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 28:     if c == $FFFF
+	LDA _MAIN$C
 	CMP #$FF
 	BNE __ZAP_else_5
+	LDX _MAIN$C+1
 	CPX #$FF
 	BNE __ZAP_else_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 29:         result = result + 1
@@ -107,27 +83,16 @@ __ZAP_else_1:
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 33:     c = a ^ b
 	LDA _MAIN$A
-	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$B
-	STA __MATH1
-	LDA _MAIN$B+1
-	STA __MATH1+1
-	LDA __MATH1
-	EOR __MATH0
-	TAY
-	LDA __MATH1+1
-	EOR __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	EOR _MAIN$B
 	STA _MAIN$C
-	STX _MAIN$C+1
+	LDA _MAIN$A+1
+	EOR _MAIN$B+1
+	STA _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 34:     if c == $F0FF
+	LDA _MAIN$C
 	CMP #$FF
 	BNE __ZAP_else_9
+	LDX _MAIN$C+1
 	CPX #$F0
 	BNE __ZAP_else_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 35:         result = result + 1

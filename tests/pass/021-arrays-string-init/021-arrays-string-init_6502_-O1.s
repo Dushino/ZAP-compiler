@@ -85,7 +85,8 @@ __ZAP_ARRAY_NO_CARRY_3:
 __ZAP_ARRAY_NO_CARRY_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/021-arrays-string-init/021-arrays-string-init.zap 9:     result = sum
 	STA _RESULT
-	STX _RESULT+1
+	TXA
+	STA _RESULT+1
 	RTS
 
 

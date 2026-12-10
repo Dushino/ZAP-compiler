@@ -88,9 +88,8 @@ _MAIN$SUM               = __LVSLOT_2
 	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 25:     result = sum
 	LDA _MAIN$SUM
-	LDX #$00
 	STA _RESULT
-	STX _RESULT+1
+	STZ _RESULT+1
 	RTS
 ; ---------------------------------------------------------------------------
 

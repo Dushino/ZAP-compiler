@@ -240,41 +240,17 @@ __ZAP_endif_8:
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 56:     if larr[1] == $DEADBEEF
-	LDA #$EF
-	STA __MATH0
-	LDA #$BE
-	STA __MATH0+1
-	LDA #$AD
-	STA __MATH0+2
-	LDA #$DE
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA _LARR+4
-	STA __MATH0
-	LDA _LARR+5
-	STA __MATH0+1
-	LDA _LARR+6
-	STA __MATH0+2
 	LDA _LARR+7
-	STA __MATH0+3
-	LDA __MATH0+3
-	CMP __MATH1+3
+	CMP #$DE
 	BNE __ZAP_REL_ELSE_TMP_14
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _LARR+6
+	CMP #$AD
 	BNE __ZAP_REL_ELSE_TMP_14
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _LARR+5
+	CMP #$BE
 	BNE __ZAP_REL_ELSE_TMP_14
-	LDA __MATH0
-	CMP __MATH1
+	LDA _LARR+4
+	CMP #$EF
 	BEQ __ZAP_then_13
 __ZAP_REL_ELSE_TMP_14:
 	JMP __ZAP_else_11
@@ -344,20 +320,12 @@ __ZAP_else_19:
 __ZAP_endif_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 71:     if (lptr + 2)^ == $33333333
 	LDA #$33
-	STA __MATH0
-	LDA #$33
-	STA __MATH0+1
-	LDA #$33
-	STA __MATH0+2
-	LDA #$33
-	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
+	LDA #$33
 	STA __MATH1+1
-	LDA __MATH0+2
+	LDA #$33
 	STA __MATH1+2
-	LDA __MATH0+3
+	LDA #$33
 	STA __MATH1+3
 	LDA __MATH1
 	PHA

@@ -11,7 +11,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_9
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
@@ -20,7 +19,6 @@ __LVSLOT_4:	.res 2
 __LVSLOT_5:	.res 4
 __LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 2
-__LVSLOT_9:	.res 4
 ; Pointer variables
 _GP:	.res 2
 ; Byte variables
@@ -29,7 +27,7 @@ _GB:	.res 1
 _GW:	.res 2
 ; Long variables
 _GL:	.res 4
-; ZP usage: 29 of 256 bytes ($00-$1C), 227 free
+; ZP usage: 25 of 256 bytes ($00-$18), 231 free
 
 
 .segment "CODE"
@@ -171,38 +169,22 @@ _MAIN$RW                = __LVSLOT_3
 	JSR _TAKE_WORD
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 49:     take_long(gl)
 	LDA _GL
-	STA __MATH0
-	LDA _GL+1
-	STA __MATH0+1
-	LDA _GL+2
-	STA __MATH0+2
-	LDA _GL+3
-	STA __MATH0+3
-	LDA __MATH0
 	STA _TAKE_LONG$X
-	LDA __MATH0+1
+	LDA _GL+1
 	STA _TAKE_LONG$X+1
-	LDA __MATH0+2
+	LDA _GL+2
 	STA _TAKE_LONG$X+2
-	LDA __MATH0+3
+	LDA _GL+3
 	STA _TAKE_LONG$X+3
 	JSR _TAKE_LONG
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 50:     take_long(ll)
 	LDA _MAIN$LL
-	STA __MATH0
-	LDA _MAIN$LL+1
-	STA __MATH0+1
-	LDA _MAIN$LL+2
-	STA __MATH0+2
-	LDA _MAIN$LL+3
-	STA __MATH0+3
-	LDA __MATH0
 	STA _TAKE_LONG$X
-	LDA __MATH0+1
+	LDA _MAIN$LL+1
 	STA _TAKE_LONG$X+1
-	LDA __MATH0+2
+	LDA _MAIN$LL+2
 	STA _TAKE_LONG$X+2
-	LDA __MATH0+3
+	LDA _MAIN$LL+3
 	STA _TAKE_LONG$X+3
 	JSR _TAKE_LONG
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 53:     take_byte(0)
@@ -285,9 +267,9 @@ _MAIN$RW                = __LVSLOT_3
 	JSR _TAKE_PTR
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 86:     take_two(gb, gw)
 	LDA _GW
-	LDX _GW+1
 	STA _TAKE_TWO$B
-	STX _TAKE_TWO$B+1
+	LDA _GW+1
+	STA _TAKE_TWO$B+1
 	LDA _GB
 	JSR _TAKE_TWO
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 87:     take_two($42, $1234)
@@ -301,9 +283,9 @@ _MAIN$RW                = __LVSLOT_3
 	LDA _GW
 	PHA
 	LDA _GW
-	LDX _GW+1
 	STA _TAKE_TWO$B
-	STX _TAKE_TWO$B+1
+	LDA _GW+1
+	STA _TAKE_TWO$B+1
 	PLA
 	JSR _TAKE_TWO
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 91:     take_word(gb)
@@ -316,17 +298,16 @@ _MAIN$RW                = __LVSLOT_3
 	JSR _TAKE_WORD
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 95:     take_long(gb)
 	LDA _GB
-	LDX #$00
 	STA _TAKE_LONG$X
-	STX _TAKE_LONG$X+1
+	STZ _TAKE_LONG$X+1
 	STZ _TAKE_LONG$X+2
 	STZ _TAKE_LONG$X+3
 	JSR _TAKE_LONG
 ; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 96:     take_long(gw)
 	LDA _GW
-	LDX _GW+1
 	STA _TAKE_LONG$X
-	STX _TAKE_LONG$X+1
+	LDA _GW+1
+	STA _TAKE_LONG$X+1
 	STZ _TAKE_LONG$X+2
 	STZ _TAKE_LONG$X+3
 	JSR _TAKE_LONG

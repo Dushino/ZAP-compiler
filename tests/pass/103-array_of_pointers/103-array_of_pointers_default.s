@@ -56,10 +56,9 @@ __ZAP_ARR_COPY_1:
 	CPX #8
 	BNE __ZAP_ARR_COPY_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 12:     dlstart = $1000
-	LDA #$00
-	LDX #$10
-	STA _MAIN$DLSTART
-	STX _MAIN$DLSTART+1
+	STZ _MAIN$DLSTART
+	LDA #$10
+	STA _MAIN$DLSTART+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 14:     vram = dlstart + 4
 	LDA _MAIN$DLSTART
 	CLC

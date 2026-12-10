@@ -11,15 +11,13 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_4
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 4
 __LVSLOT_2:	.res 4
-__LVSLOT_4:	.res 4
 ; Long variables
-; ZP usage: 12 of 256 bytes ($00-$0B), 244 free
+; ZP usage: 8 of 256 bytes ($00-$07), 248 free
 ; ---------------------------------------------------------------------------
 
 
@@ -136,30 +134,14 @@ __ZAP_else_14:
 __ZAP_endif_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 46:     if larr[0] || larr[1]
 	LDA _LARR
-	STA __MATH0
-	LDA _LARR+1
-	STA __MATH0+1
-	LDA _LARR+2
-	STA __MATH0+2
-	LDA _LARR+3
-	STA __MATH0+3
-	LDA __MATH0
-	ORA __MATH0+1
-	ORA __MATH0+2
-	ORA __MATH0+3
+	ORA _LARR+1
+	ORA _LARR+2
+	ORA _LARR+3
 	BNE __ZAP_then_21
 	LDA _LARR+4
-	STA __MATH0
-	LDA _LARR+5
-	STA __MATH0+1
-	LDA _LARR+6
-	STA __MATH0+2
-	LDA _LARR+7
-	STA __MATH0+3
-	LDA __MATH0
-	ORA __MATH0+1
-	ORA __MATH0+2
-	ORA __MATH0+3
+	ORA _LARR+5
+	ORA _LARR+6
+	ORA _LARR+7
 	BEQ __ZAP_else_19
 __ZAP_then_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 47:         result = result + 1
@@ -169,30 +151,14 @@ __ZAP_else_19:
 __ZAP_endif_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 53:     if larr[1] && larr[1]
 	LDA _LARR+4
-	STA __MATH0
-	LDA _LARR+5
-	STA __MATH0+1
-	LDA _LARR+6
-	STA __MATH0+2
-	LDA _LARR+7
-	STA __MATH0+3
-	LDA __MATH0
-	ORA __MATH0+1
-	ORA __MATH0+2
-	ORA __MATH0+3
+	ORA _LARR+5
+	ORA _LARR+6
+	ORA _LARR+7
 	BEQ __ZAP_else_24
 	LDA _LARR+4
-	STA __MATH0
-	LDA _LARR+5
-	STA __MATH0+1
-	LDA _LARR+6
-	STA __MATH0+2
-	LDA _LARR+7
-	STA __MATH0+3
-	LDA __MATH0
-	ORA __MATH0+1
-	ORA __MATH0+2
-	ORA __MATH0+3
+	ORA _LARR+5
+	ORA _LARR+6
+	ORA _LARR+7
 	BEQ __ZAP_else_24
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 54:         result = result + 1
 	INC _RESULT

@@ -56,26 +56,20 @@ _MAIN$LL                = __LVSLOT_3
 	STZ _MAIN$WB
 	STA _MAIN$WB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/221-long-target-word-add/221-long-target-word-add.zap 17:     ll = wa + wb
-	STZ __MATH1
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	TAX
-	STZ __MATH0
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR ADD32
-	LDA __MATH0
+	CLC
+	LDA _MAIN$WA
+	ADC _MAIN$WB
 	STA _MAIN$LL
-	LDA __MATH0+1
+	LDA _MAIN$WA+1
+	ADC _MAIN$WB+1
 	STA _MAIN$LL+1
-	LDA __MATH0+2
+	LDA #$00
+	ADC #$00
 	STA _MAIN$LL+2
-	LDA __MATH0+3
+	LDA #$00
+	ADC #$00
 	STA _MAIN$LL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/221-long-target-word-add/221-long-target-word-add.zap 18:     if ll == 65536
-	CMP #$00
 	BNE __ZAP_else_1
 	LDA _MAIN$LL+2
 	CMP #$01
@@ -96,24 +90,18 @@ __ZAP_else_1:
 	LDA #$40
 	STA _MAIN$WB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/221-long-target-word-add/221-long-target-word-add.zap 25:     ll = wa - wb
-	STZ __MATH1
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDX _MAIN$WA+1
-	STZ __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR SUB32
-	LDA __MATH0
+	SEC
+	LDA _MAIN$WA
+	SBC _MAIN$WB
 	STA _MAIN$LL
-	LDA __MATH0+1
+	LDA _MAIN$WA+1
+	SBC _MAIN$WB+1
 	STA _MAIN$LL+1
-	LDA __MATH0+2
+	LDA #$00
+	SBC #$00
 	STA _MAIN$LL+2
-	LDA __MATH0+3
+	LDA #$00
+	SBC #$00
 	STA _MAIN$LL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/221-long-target-word-add/221-long-target-word-add.zap 26:     if ll == 32768
 	CMP #$00
@@ -173,37 +161,7 @@ __ZAP_else_9:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; ADD32: __MATH0 = __MATH0 + __MATH1
-ADD32:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	LDA __MATH0+2
-	ADC __MATH1+2
-	STA __MATH0+2
-	LDA __MATH0+3
-	ADC __MATH1+3
-	STA __MATH0+3
-	RTS
-SUB32:
-	LDA __MATH0
-	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	SBC __MATH1+1
-	STA __MATH0+1
-	LDA __MATH0+2
-	SBC __MATH1+2
-	STA __MATH0+2
-	LDA __MATH0+3
-	SBC __MATH1+3
-	STA __MATH0+3
-	RTS
+; MUL32: __MATH0 = __MATH0 * __MATH1
 MUL32:
 	LDA __MATH0
 	STA __TMP0

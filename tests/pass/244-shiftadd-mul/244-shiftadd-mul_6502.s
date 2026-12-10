@@ -176,9 +176,9 @@ _MAIN$Y8                = __LVSLOT_3
 	STX _RESULT3+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/244-shiftadd-mul/244-shiftadd-mul.zap 31:     result4 = 24 * 80    ; 1920 = $0780  constant fold, not shift-add
 	LDA #$80
-	LDX #$07
 	STA _RESULT4
-	STX _RESULT4+1
+	LDA #$07
+	STA _RESULT4+1
 	RTS
 ; ---------------------------------------------------------------------------
 

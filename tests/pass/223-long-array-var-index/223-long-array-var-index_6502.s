@@ -11,9 +11,7 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_4
 __MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
 __TMP0                  = __LVSLOT_7
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_8
@@ -24,16 +22,14 @@ _RESULT                 = $0200
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 4
-__LVSLOT_4:	.res 32
 __LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 2
 __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Byte variables
 ; Word variables
 ; Long variables
-; ZP usage: 55 of 256 bytes ($00-$36), 201 free
+; ZP usage: 19 of 256 bytes ($00-$12), 237 free
 ; ---------------------------------------------------------------------------
 
 
@@ -81,20 +77,12 @@ _MAIN$VAL               = __LVSLOT_3
 	ASL A
 	TAY
 	LDA _LARR,Y
-	STA __MATH0
-	LDA _LARR+1,Y
-	STA __MATH0+1
-	LDA _LARR+2,Y
-	STA __MATH0+2
-	LDA _LARR+3,Y
-	STA __MATH0+3
-	LDA __MATH0
 	STA _MAIN$VAL
-	LDA __MATH0+1
+	LDA _LARR+1,Y
 	STA _MAIN$VAL+1
-	LDA __MATH0+2
+	LDA _LARR+2,Y
 	STA _MAIN$VAL+2
-	LDA __MATH0+3
+	LDA _LARR+3,Y
 	STA _MAIN$VAL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 28:     if val == $44444444
 	LDA _MAIN$VAL+3
@@ -197,41 +185,17 @@ __ZAP_endif_6:
 	LDA #$AA
 	STA _LARR+3,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 42:     if larr[1] == $AABBCCDD
-	LDA #$DD
-	STA __MATH0
-	LDA #$CC
-	STA __MATH0+1
-	LDA #$BB
-	STA __MATH0+2
-	LDA #$AA
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA _LARR+4
-	STA __MATH0
-	LDA _LARR+5
-	STA __MATH0+1
-	LDA _LARR+6
-	STA __MATH0+2
 	LDA _LARR+7
-	STA __MATH0+3
-	LDA __MATH0+3
-	CMP __MATH1+3
+	CMP #$AA
 	BNE __ZAP_REL_ELSE_TMP_12
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _LARR+6
+	CMP #$BB
 	BNE __ZAP_REL_ELSE_TMP_12
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _LARR+5
+	CMP #$CC
 	BNE __ZAP_REL_ELSE_TMP_12
-	LDA __MATH0
-	CMP __MATH1
+	LDA _LARR+4
+	CMP #$DD
 	BEQ __ZAP_then_11
 __ZAP_REL_ELSE_TMP_12:
 	JMP __ZAP_else_9
@@ -284,41 +248,17 @@ __ZAP_endif_10:
 	LDA __MATH0+3
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 49:     if larr[2] == $11223344
-	LDA #$44
-	STA __MATH0
-	LDA #$33
-	STA __MATH0+1
-	LDA #$22
-	STA __MATH0+2
-	LDA #$11
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA _LARR+8
-	STA __MATH0
-	LDA _LARR+9
-	STA __MATH0+1
-	LDA _LARR+10
-	STA __MATH0+2
 	LDA _LARR+11
-	STA __MATH0+3
-	LDA __MATH0+3
-	CMP __MATH1+3
+	CMP #$11
 	BNE __ZAP_REL_ELSE_TMP_16
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _LARR+10
+	CMP #$22
 	BNE __ZAP_REL_ELSE_TMP_16
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _LARR+9
+	CMP #$33
 	BNE __ZAP_REL_ELSE_TMP_16
-	LDA __MATH0
-	CMP __MATH1
+	LDA _LARR+8
+	CMP #$44
 	BEQ __ZAP_then_15
 __ZAP_REL_ELSE_TMP_16:
 	JMP __ZAP_else_13
@@ -329,41 +269,17 @@ __ZAP_then_15:
 __ZAP_else_13:
 __ZAP_endif_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 54:     if larr[1+1] == $11223344
-	LDA #$44
-	STA __MATH0
-	LDA #$33
-	STA __MATH0+1
-	LDA #$22
-	STA __MATH0+2
-	LDA #$11
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA _LARR+8
-	STA __MATH0
-	LDA _LARR+9
-	STA __MATH0+1
-	LDA _LARR+10
-	STA __MATH0+2
 	LDA _LARR+11
-	STA __MATH0+3
-	LDA __MATH0+3
-	CMP __MATH1+3
+	CMP #$11
 	BNE __ZAP_REL_ELSE_TMP_20
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _LARR+10
+	CMP #$22
 	BNE __ZAP_REL_ELSE_TMP_20
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _LARR+9
+	CMP #$33
 	BNE __ZAP_REL_ELSE_TMP_20
-	LDA __MATH0
-	CMP __MATH1
+	LDA _LARR+8
+	CMP #$44
 	BEQ __ZAP_then_19
 __ZAP_REL_ELSE_TMP_20:
 	JMP __ZAP_else_17
@@ -377,60 +293,22 @@ __ZAP_endif_18:
 	LDA #$03
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 60:     val = larr[0] + larr[i]
-	LDA _LARR
-	STA __MATH0
-	LDA _LARR+1
-	STA __MATH0+1
-	LDA _LARR+2
-	STA __MATH0+2
-	LDA _LARR+3
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA _MAIN$I
 	ASL A
 	ASL A
 	TAY
-	LDA _LARR,Y
-	STA __MATH0
-	LDA _LARR+1,Y
-	STA __MATH0+1
-	LDA _LARR+2,Y
-	STA __MATH0+2
-	LDA _LARR+3,Y
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	LDA __MATH0+2
-	STA __MATH1+2
-	LDA __MATH0+3
-	STA __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
-	JSR ADD32
-	LDA __MATH0
-	LDX __MATH0+1
-	LDA __MATH0
+	CLC
+	LDA _LARR
+	ADC _LARR,Y
 	STA _MAIN$VAL
-	LDA __MATH0+1
+	LDA _LARR+1
+	ADC _LARR+1,Y
 	STA _MAIN$VAL+1
-	LDA __MATH0+2
+	LDA _LARR+2
+	ADC _LARR+2,Y
 	STA _MAIN$VAL+2
-	LDA __MATH0+3
+	LDA _LARR+3
+	ADC _LARR+3,Y
 	STA _MAIN$VAL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 61:     if val == $55555555
 	LDA _MAIN$VAL+3
@@ -476,24 +354,6 @@ COPY_BYTES_LOOP:
 	DEX
 	BNE COPY_BYTES_LOOP
 COPY_BYTES_DONE:
-	RTS
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; ADD32: __MATH0 = __MATH0 + __MATH1
-ADD32:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	LDA __MATH0+2
-	ADC __MATH1+2
-	STA __MATH0+2
-	LDA __MATH0+3
-	ADC __MATH1+3
-	STA __MATH0+3
 	RTS
 ; ---------------------------------------------------------------------------
 ; Constant Data

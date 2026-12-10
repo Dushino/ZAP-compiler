@@ -131,9 +131,9 @@ _MAIN$P                 = __LVSLOT_3
 ; [dead store eliminated: R8 overwritten by next statement]
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 41:     gs.wf = $4321
 	LDA #$21
-	LDX #$43
 	STA _GS+1
-	STX _GS+1+1
+	LDA #$43
+	STA _GS+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 42:     gw[1] = $5678
 	LDA #$78
 	LDX #$56
@@ -158,19 +158,11 @@ _MAIN$P                 = __LVSLOT_3
 	ASL A
 	TAY
 	LDA _GW,Y
-	LDX _GW+1,Y
-	STA __MATH0
-	STX __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	LDA __MATH0
 	STA _R1
-	LDA __MATH0+1
+	LDA _GW+1,Y
 	STA _R1+1
-	LDA __MATH0+2
-	STA _R1+2
-	LDA __MATH0+3
-	STA _R1+3
+	STZ _R1+2
+	STZ _R1+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 48:     r2 = ~b             ; 00000011
 	LDA _MAIN$B
 	EOR #$FF
@@ -202,19 +194,11 @@ _MAIN$P                 = __LVSLOT_3
 	STA _R3+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 52:     r4 = gs.wf          ; 00004321
 	LDA _GS+1
-	LDX _GS+1+1
-	STA __MATH0
-	STX __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	LDA __MATH0
 	STA _R4
-	LDA __MATH0+1
+	LDA _GS+2
 	STA _R4+1
-	LDA __MATH0+2
-	STA _R4+2
-	LDA __MATH0+3
-	STA _R4+3
+	STZ _R4+2
+	STZ _R4+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 54:     r5 = p^             ; 0000ABCD
 	LDY #1
 	LDA (_MAIN$P),Y

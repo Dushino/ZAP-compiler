@@ -88,9 +88,9 @@ __ZAP_ARRAY_NO_CARRY_4:
 	STX _MAIN$SUM+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/021-arrays-string-init/021-arrays-string-init.zap 9:     result = sum
 	LDA _MAIN$SUM
-	LDX _MAIN$SUM+1
 	STA _RESULT
-	STX _RESULT+1
+	LDA _MAIN$SUM+1
+	STA _RESULT+1
 	RTS
 ; ---------------------------------------------------------------------------
 

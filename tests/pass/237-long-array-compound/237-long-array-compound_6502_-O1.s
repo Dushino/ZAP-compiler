@@ -93,32 +93,24 @@ _MAIN$I                 = __LVSLOT_1
 	LDA __MATH_STACK+3
 	JSR ADD32
 	LDA __MATH0
+	LDX __MATH0+1
 	STA _LARR
-	LDA __MATH0+1
+	TXA
 	STA _LARR+1
 	LDA __MATH0+2
 	STA _LARR+2
 	LDA __MATH0+3
 	STA _LARR+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 20:     if larr[0] == 1000
-	LDA #$E8
-	LDX #$03
-	STA __MATH1
-	STX __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA _LARR+3
-	CMP __MATH1+3
+	CMP #$00
 	BNE __ZAP_else_1
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _LARR+2
 	BNE __ZAP_else_1
-	LDA __MATH0+1
-	CMP __MATH1+1
+	TXA
+	CMP #$03
 	BNE __ZAP_else_1
-	LDA __MATH0
-	CMP __MATH1
+	LDA _LARR
+	CMP #$E8
 	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 21:         result = result + 1
 	INC _RESULT
@@ -158,22 +150,16 @@ __ZAP_else_1:
 	LDA __MATH0+3
 	STA _LARR+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 26:     if larr[1] == $22222222
-	LDA #$22
-	STA __MATH1
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA _LARR+7
-	CMP __MATH1+3
+	CMP #$22
 	BNE __ZAP_else_5
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _LARR+6
+	CMP #$22
 	BNE __ZAP_else_5
 	TXA
-	CMP __MATH1+1
+	CMP #$22
 	BNE __ZAP_else_5
-	LDA __MATH0
-	CMP __MATH1
+	LDA _LARR+4
+	CMP #$22
 	BNE __ZAP_else_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 27:         result = result + 1
 	INC _RESULT
@@ -208,31 +194,16 @@ __ZAP_else_5:
 	LDA __MATH0+3
 	STA _LARR+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 32:     if larr[2] == $3333333F
-	LDA #$3F
-	STA __MATH0
-	LDA #$33
-	STA __MATH0+1
-	LDA __MATH0
-	STA __MATH1
-	LDA __MATH0+1
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA _LARR+8
-	STA __MATH0
+	CMP #$33
+	BNE __ZAP_else_9
+	LDA _LARR+10
+	CMP #$33
+	BNE __ZAP_else_9
 	LDA _LARR+9
-	STA __MATH0+1
-	LDA _LARR+11
-	CMP __MATH1+3
+	CMP #$33
 	BNE __ZAP_else_9
-	LDA __MATH0+2
-	CMP __MATH1+2
-	BNE __ZAP_else_9
-	LDA __MATH0+1
-	CMP __MATH1+1
-	BNE __ZAP_else_9
-	LDA __MATH0
-	CMP __MATH1
+	LDA _LARR+8
+	CMP #$3F
 	BNE __ZAP_else_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 33:         result = result + 1
 	INC _RESULT
@@ -284,31 +255,15 @@ __ZAP_while_13:
 	JMP __ZAP_while_13
 __ZAP_endwhile_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 42:     if larr[0] == 1003
-	LDA #$EB
-	LDX #$03
-	STA __MATH1
-	STX __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA _LARR
-	STA __MATH0
-	LDA _LARR+1
-	STA __MATH0+1
-	LDA _LARR+2
-	STA __MATH0+2
 	LDA _LARR+3
-	STA __MATH0+3
-	CMP __MATH1+3
 	BNE __ZAP_else_16
-	LDA __MATH0+2
-	CMP __MATH1+2
+	LDA _LARR+2
 	BNE __ZAP_else_16
-	LDA __MATH0+1
-	CMP __MATH1+1
+	LDA _LARR+1
+	CMP #$03
 	BNE __ZAP_else_16
-	LDA __MATH0
-	CMP __MATH1
+	LDA _LARR
+	CMP #$EB
 	BNE __ZAP_else_16
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 43:         result = result + 1
 	INC _RESULT

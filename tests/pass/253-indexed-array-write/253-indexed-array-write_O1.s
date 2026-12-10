@@ -318,12 +318,8 @@ __ZAP_endwhile_2:
 	STA _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 69:     l = gl[3]
 	LDA _GL+12
-	STA __MATH0
-	LDA _GL+15
-	STA __MATH0+3
-	LDA __MATH0
 	STA _MAIN$L
-	LDA __MATH0+3
+	LDA _GL+15
 	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 70:     r[16] = low(loww(l))    ; 44
 	LDA _MAIN$L
@@ -333,16 +329,10 @@ __ZAP_endwhile_2:
 	STA _R+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 72:     l = gl[4]
 	LDA _GL+16
-	STA __MATH0
-	LDA _GL+17
-	STA __MATH0+1
-	LDA _GL+18
-	STA __MATH0+2
-	LDA __MATH0
 	STA _MAIN$L
-	LDA __MATH0+1
+	LDA _GL+17
 	STA _MAIN$L+1
-	LDA __MATH0+2
+	LDA _GL+18
 	STA _MAIN$L+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 73:     r[18] = low(loww(l))    ; 34
 	LDA _MAIN$L
@@ -359,20 +349,12 @@ __ZAP_endwhile_2:
 	STA _R+21
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 78:     l = gl[7]
 	LDA _GL+28
-	STA __MATH0
-	LDA _GL+29
-	STA __MATH0+1
-	LDA _GL+30
-	STA __MATH0+2
-	LDA _GL+31
-	STA __MATH0+3
-	LDA __MATH0
 	STA _MAIN$L
-	LDA __MATH0+1
+	LDA _GL+29
 	STA _MAIN$L+1
-	LDA __MATH0+2
+	LDA _GL+30
 	STA _MAIN$L+2
-	LDA __MATH0+3
+	LDA _GL+31
 	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 79:     r[22] = low(loww(l))    ; 04
 	LDA _MAIN$L

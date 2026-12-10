@@ -46,7 +46,7 @@ proc main()
     u.l = u.l + u.h[1]              ; AABBCCDD + AABB = AABC7798 (overlapping union fields)
     r[9] = u.l
     wp = wp + 1                     ; pointer arithmetic: + 2 bytes
-    r[10] = wp - @wa                ; 2
+    r[10] = wp - @wa                ; 1 (distance in elements)
     keep(a, s.w)                    ; r[11] = 11223446
     if a == $11223344 && s.v != 0
         k = k | 1
@@ -69,7 +69,7 @@ proc main()
     if r[8] == -2
         k = k | $20
     end
-    rb[0] = k                       ; 3F
+    rb[0] = k                       ; 3D (la[i] > a is false)
     rb[1] = high(wa[2] + w)         ; 7F (16-bit wrap)
     w = wa[2] + wa[2]               ; 0000 (16-bit wrap)
     rb[2] = high(w)                 ; 00
