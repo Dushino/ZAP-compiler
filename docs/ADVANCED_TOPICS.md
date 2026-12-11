@@ -578,23 +578,38 @@ Other control flow prefixes:
 - `__ZAP_case_*` - CASE labels
 - `__ZAP_REL_TRUE_*` - Boolean short-circuit evaluation
 
-##### Loop Temporary Variables
+##### Loop Temporary Variables and Loop Shape
 
-FOR loops create temporary variables:
+A FOR loop gets a hidden temporary only for a bound or step that is an expression:
 
 ```zap
-proc count()
+proc count(byte n)
     byte i
-    for i = 0 to 10
-        ; Loop body
+    for i = 0 to 10        ; constant: compared as an immediate (CMP #$0A), no temp
+    end
+    for i = 0 to n         ; plain variable: compared directly, no temp
+    end
+    for i = 0 to n + 1     ; expression: evaluated once into _COUNT$FOR_END_1
     end
 end
 ```
 
-Generates:
+The test sits at the bottom of the loop, so each iteration runs one backward branch and
+no `JMP`:
+
 ```
-__COUNT_FOR_END_1    ; End value
-__COUNT_FOR_STEP_1   ; Step value
+        LDA #0 / STA i          ; i = start
+        [entry test]            ; omitted when start < end is known at compile time;
+                                ; a BYTE test is duplicated here, a WORD/LONG/pointer
+                                ; test is reached by JMP __ZAP_for_next_N
+__ZAP_for_body_N:
+        ...                     ; body
+__ZAP_for_cont_N:               ; continue lands here: step, then test
+        INC i                   ; i += step
+__ZAP_for_next_N:
+        LDA i / CMP #$0A
+        BCC __ZAP_for_body_N
+__ZAP_endfor_N:
 ```
 
 ##### String and Array Data Labels

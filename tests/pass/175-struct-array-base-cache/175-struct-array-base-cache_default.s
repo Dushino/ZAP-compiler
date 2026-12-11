@@ -16,11 +16,10 @@ _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
-__LVSLOT_4:	.res 1
-__LVSLOT_5:	.res 2
+__LVSLOT_4:	.res 2
 ; Byte variables
 ; Word variables
-; ZP usage: 5 of 256 bytes ($00-$04), 251 free
+; ZP usage: 4 of 256 bytes ($00-$03), 252 free
 ; ---------------------------------------------------------------------------
 
 
@@ -45,11 +44,10 @@ GLOBAL_START:
 ; -- Procedure MAIN --
 _MAIN:
 _MAIN$ITEMS             = __LVSLOT_1
-_MAIN$I                 = __LVSLOT_4
+_MAIN$I                 = __LVSLOT_3
 _MAIN$J                 = __LVSLOT_2
-_MAIN$SUM               = __LVSLOT_4
-_MAIN$FOR_END_1         = __LVSLOT_3
-_MAIN$__SBM_1           = __LVSLOT_5
+_MAIN$SUM               = __LVSLOT_3
+_MAIN$__SBM_1           = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 33:     items[0].val = 1
 	LDA #$01
 	STA _MAIN$ITEMS
@@ -132,12 +130,7 @@ __ZAP_endif_17:
 	STZ _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 65:     for j = 0 to 4
 	STZ _MAIN$J
-	LDA #$04
-	STA _MAIN$FOR_END_1
-__ZAP_while_19:
-	LDA _MAIN$J
-	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endwhile_20
+__ZAP_for_body_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 66:         sum = sum + items[j].val
 	LDA _MAIN$J
 	ASL A
@@ -147,26 +140,27 @@ __ZAP_while_19:
 	ADC _MAIN$SUM
 	STA _MAIN$SUM
 	INC _MAIN$J
-	JMP __ZAP_while_19
-__ZAP_endwhile_20:
+	LDA _MAIN$J
+	CMP #$04
+	BCC __ZAP_for_body_19
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 68:     if sum == 15
 	LDA _MAIN$SUM
 	CMP #$0F
-	BNE __ZAP_else_22
+	BNE __ZAP_else_23
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 69:         result = result + 1     ; 7
 	INC _RESULT
-	JMP __ZAP_endif_23
-__ZAP_else_22:
-__ZAP_endif_23:
+	JMP __ZAP_endif_24
+__ZAP_else_23:
+__ZAP_endif_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 73:     if items[2].val == 5
 	LDA _MAIN$ITEMS+4
 	CMP #$05
-	BNE __ZAP_else_25
+	BNE __ZAP_else_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 74:         result = result + 1     ; 8
 	INC _RESULT
-	JMP __ZAP_endif_26
-__ZAP_else_25:
-__ZAP_endif_26:
+	JMP __ZAP_endif_27
+__ZAP_else_26:
+__ZAP_endif_27:
 	RTS
 ; ---------------------------------------------------------------------------
 

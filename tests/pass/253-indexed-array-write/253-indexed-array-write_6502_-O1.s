@@ -10,7 +10,7 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_9
+__MATH0                 = __LVSLOT_8
 ; Fixed-address variables
 _R                      = $9C40
 ; Constants
@@ -19,17 +19,16 @@ _K2                     = $02
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
-__LVSLOT_5:	.res 1
-__LVSLOT_6:	.res 2
-__LVSLOT_7:	.res 4
-__LVSLOT_9:	.res 4
+__LVSLOT_5:	.res 2
+__LVSLOT_6:	.res 4
+__LVSLOT_8:	.res 4
 ; Pointer variables
 _GP:	.res 8
 ; Byte variables
 _MAIN$X:	.res 1
 ; Word variables
 ; Long variables
-; ZP usage: 23 of 256 bytes ($00-$16), 233 free
+; ZP usage: 22 of 256 bytes ($00-$15), 234 free
 ; ---------------------------------------------------------------------------
 
 
@@ -54,7 +53,7 @@ GLOBAL_START:
 ; ---------------------------------------------------------------------------
 ; -- Function PICK --
 _PICK:
-_PICK$V                 = __LVSLOT_5
+_PICK$V                 = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 13:     return v + 1
 	CLC
 	ADC #$01
@@ -64,7 +63,7 @@ _PICK$V                 = __LVSLOT_5
 ; ---------------------------------------------------------------------------
 ; -- Function WPICK --
 _WPICK:
-_WPICK$V                = __LVSLOT_5
+_WPICK$V                = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 17:     return $1000 + v
 	LDX #$00
 	CLC
@@ -82,12 +81,11 @@ _WPICK$V                = __LVSLOT_5
 ; -- Procedure MAIN --
 _MAIN:
 _MAIN$LB                = __LVSLOT_1
-_MAIN$I                 = __LVSLOT_3
-_MAIN$J                 = __LVSLOT_4
-_MAIN$W                 = __LVSLOT_6
-_MAIN$L                 = __LVSLOT_7
-_MAIN$K                 = __LVSLOT_3
-_MAIN$FOR_END_1         = __LVSLOT_2
+_MAIN$I                 = __LVSLOT_2
+_MAIN$J                 = __LVSLOT_3
+_MAIN$W                 = __LVSLOT_5
+_MAIN$L                 = __LVSLOT_6
+_MAIN$K                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 22:     byte i = 3
 	LDA #$03
 	STA _MAIN$I
@@ -250,20 +248,17 @@ _MAIN$FOR_END_1         = __LVSLOT_2
 	LDA #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 48:     for k = 0 to 6
 	STA _MAIN$K
-	LDA #$06
-	STA _MAIN$FOR_END_1
-__ZAP_while_1:
-	LDA _MAIN$K
-	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endwhile_2
+__ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 49:         lb[k] = k + $30     ; loop fill (no LSR for small arrays)
+	LDA _MAIN$K
 	CLC
 	ADC #$30
 	LDY _MAIN$K
 	STA _MAIN$LB,Y
 	INC _MAIN$K
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+	LDA _MAIN$K
+	CMP #$06
+	BCC __ZAP_for_body_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 51:     lb[5] += 2              ; compound
 	LDA _MAIN$LB+5
 	CLC

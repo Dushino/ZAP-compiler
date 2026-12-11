@@ -119,7 +119,7 @@ __ZAP_endif_6:
 	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 40:     if r.y == 995
 	LDA _R+2
-	LDX _R+2+1
+	LDX _R+3
 	CMP #$E3
 	BNE __ZAP_REL_ELSE_TMP_12
 	CPX #$03
@@ -134,7 +134,7 @@ __ZAP_else_9:
 __ZAP_endif_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 45:     r.y /= 5
 	LDA _R+2
-	LDX _R+2+1
+	LDX _R+3
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDX #$00
@@ -161,10 +161,10 @@ __ZAP_endif_10:
 	LDA __MATH0
 	LDX __MATH0+1
 	STA _R+2
-	STX _R+2+1
+	STX _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 46:     if r.y == 199
 	LDA _R+2
-	LDX _R+2+1
+	LDX _R+3
 	CMP #$C7
 	BNE __ZAP_REL_ELSE_TMP_16
 	CPX #$00

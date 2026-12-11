@@ -11,7 +11,6 @@
 .segment "ZEROPAGE"
 ; System variables
 __MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
 __TMP0                  = __LVSLOT_7
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_8
@@ -22,7 +21,6 @@ _RESULT                 = $9C40
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 4
 __LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 2
 __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
@@ -31,7 +29,7 @@ _FPTR:	.res 2
 ; Byte variables
 ; Long variables
 _RV:	.res 4
-; ZP usage: 27 of 256 bytes ($00-$1A), 229 free
+; ZP usage: 23 of 256 bytes ($00-$16), 233 free
 ; ---------------------------------------------------------------------------
 
 
@@ -189,14 +187,6 @@ __ZAP_else_5:
 	INY
 	STA (_FPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 67:     if fptr^.val == $11223344
-	LDA #$44
-	STA __MATH1
-	LDA #$33
-	STA __MATH1+1
-	LDA #$22
-	STA __MATH1+2
-	LDA #$11
-	STA __MATH1+3
 	LDY #$01
 	LDA (_FPTR),Y
 	STA __MATH0
@@ -209,16 +199,16 @@ __ZAP_else_5:
 	INY
 	LDA (_FPTR),Y
 	STA __MATH0+3
-	CMP __MATH1+3
+	CMP #$11
 	BNE __ZAP_else_9
 	LDA __MATH0+2
-	CMP __MATH1+2
+	CMP #$22
 	BNE __ZAP_else_9
 	LDA __MATH0+1
-	CMP __MATH1+1
+	CMP #$33
 	BNE __ZAP_else_9
 	LDA __MATH0
-	CMP __MATH1
+	CMP #$44
 	BNE __ZAP_else_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 68:         result = result + 1
 	INC _RESULT
@@ -288,11 +278,11 @@ __ZAP_else_17:
 	JSR _MAKE_FLAT
 	LDA __RETBUF_MAKE_FLAT+1
 	STA __MATH0
-	LDA __RETBUF_MAKE_FLAT+1+1
+	LDA __RETBUF_MAKE_FLAT+2
 	STA __MATH0+1
-	LDA __RETBUF_MAKE_FLAT+1+2
+	LDA __RETBUF_MAKE_FLAT+3
 	STA __MATH0+2
-	LDA __RETBUF_MAKE_FLAT+1+3
+	LDA __RETBUF_MAKE_FLAT+4
 	STA __MATH0+3
 	LDA __MATH0
 	STA _RV

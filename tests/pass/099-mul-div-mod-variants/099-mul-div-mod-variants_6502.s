@@ -199,6 +199,7 @@ _MAIN$D16B              = __LVSLOT_12
 	LDA _MAIN$D8B
 	LDX #$00
 	JSR __DIV16_AX
+	LDX #$00
 	STA _R3
 	STX _R3+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 34:     r4 = d8_2 / d16_1      ; 8x16 -> 200/50 = 4 (0x0004)
@@ -230,6 +231,7 @@ _MAIN$D16B              = __LVSLOT_12
 	LDA _MAIN$D8B
 	LDX #$00
 	JSR __MOD16_AX
+	LDX #$00
 	STA _R6
 	STX _R6+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 39:     r7 = d8_2 % d16_1      ; 8x16 -> 200 % 50 = 0 (0x0000)

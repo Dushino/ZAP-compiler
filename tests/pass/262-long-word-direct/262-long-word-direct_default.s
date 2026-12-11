@@ -222,11 +222,11 @@ _MAIN$WP                = __LVSLOT_7
 	STA __MATH_STACK+3
 	LDA _S+1
 	STA __MATH0
-	LDA _S+1+1
+	LDA _S+2
 	STA __MATH0+1
-	LDA _S+1+2
+	LDA _S+3
 	STA __MATH0+2
-	LDA _S+1+3
+	LDA _S+4
 	STA __MATH0+3
 	LDA __MATH0
 	STA __MATH1
@@ -304,11 +304,11 @@ _MAIN$WP                = __LVSLOT_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 40:     r[4] = s.v & $FFFF0000          ; 0A0B0000
 	LDA _S+1
 	STA __MATH0
-	LDA _S+1+1
+	LDA _S+2
 	STA __MATH0+1
-	LDA _S+1+2
+	LDA _S+3
 	STA __MATH0+2
-	LDA _S+1+3
+	LDA _S+4
 	STA __MATH0+3
 	LDA __MATH0
 	AND #$00
@@ -449,11 +449,11 @@ _MAIN$WP                = __LVSLOT_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 45:     r[7] = s.v | b                  ; 0A0B0C1C
 	LDA _S+1
 	STA __MATH0
-	LDA _S+1+1
+	LDA _S+2
 	STA __MATH0+1
-	LDA _S+1+2
+	LDA _S+3
 	STA __MATH0+2
-	LDA _S+1+3
+	LDA _S+4
 	STA __MATH0+3
 	LDA __MATH0
 	STA __MATH_STACK+0
@@ -780,14 +780,6 @@ __ZAP_then_21:
 __ZAP_else_19:
 __ZAP_endif_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 68:     if lt == $01020304
-	LDA #$04
-	STA __MATH1
-	LDA #$03
-	STA __MATH1+1
-	LDA #$02
-	STA __MATH1+2
-	LDA #$01
-	STA __MATH1+3
 	LDA _LT
 	STA __MATH0
 	LDA _LT+1
@@ -797,16 +789,16 @@ __ZAP_endif_20:
 	LDA _LT+3
 	STA __MATH0+3
 	LDA __MATH0+3
-	CMP __MATH1+3
+	CMP #$01
 	BNE __ZAP_REL_ELSE_TMP_26
 	LDA __MATH0+2
-	CMP __MATH1+2
+	CMP #$02
 	BNE __ZAP_REL_ELSE_TMP_26
 	LDA __MATH0+1
-	CMP __MATH1+1
+	CMP #$03
 	BNE __ZAP_REL_ELSE_TMP_26
 	LDA __MATH0
-	CMP __MATH1
+	CMP #$04
 	BEQ __ZAP_then_25
 __ZAP_REL_ELSE_TMP_26:
 	JMP __ZAP_else_23
@@ -819,14 +811,6 @@ __ZAP_then_25:
 __ZAP_else_23:
 __ZAP_endif_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 71:     if r[8] == -2
-	LDA #$FE
-	STA __MATH1
-	LDA #$FF
-	STA __MATH1+1
-	LDA #$FF
-	STA __MATH1+2
-	LDA #$FF
-	STA __MATH1+3
 	LDA _R+32
 	STA __MATH0
 	LDA _R+33
@@ -836,16 +820,16 @@ __ZAP_endif_24:
 	LDA _R+35
 	STA __MATH0+3
 	LDA __MATH0+3
-	CMP __MATH1+3
+	CMP #$FF
 	BNE __ZAP_REL_ELSE_TMP_30
 	LDA __MATH0+2
-	CMP __MATH1+2
+	CMP #$FF
 	BNE __ZAP_REL_ELSE_TMP_30
 	LDA __MATH0+1
-	CMP __MATH1+1
+	CMP #$FF
 	BNE __ZAP_REL_ELSE_TMP_30
 	LDA __MATH0
-	CMP __MATH1
+	CMP #$FE
 	BEQ __ZAP_then_29
 __ZAP_REL_ELSE_TMP_30:
 	JMP __ZAP_else_27

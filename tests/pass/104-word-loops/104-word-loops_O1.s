@@ -43,60 +43,61 @@ _MAIN$ENDV              = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 9:     for i = 0 to endv
 	STZ _MAIN$I
 	STZ _MAIN$I+1
-__ZAP_while_1:
-	LDX _MAIN$I+1
-	CPX _MAIN$ENDV+1
-	BCC __ZAP_while_body_3
-	BNE __ZAP_endwhile_2
-	LDA _MAIN$I
-	CMP _MAIN$ENDV
-	BCS __ZAP_endwhile_2
-__ZAP_while_body_3:
+	JMP __ZAP_for_next_3
+__ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 10:         result = result + 1
 	INC _MAIN$RESULT
 	BNE __ZAP_INC_WORD_5
 	INC _MAIN$RESULT+1
 __ZAP_INC_WORD_5:
 	INC _MAIN$I
-	BNE __ZAP_while_1
+	BNE __ZAP_INC_WORD_6
 	INC _MAIN$I+1
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+__ZAP_INC_WORD_6:
+__ZAP_for_next_3:
+	LDX _MAIN$I+1
+	CPX _MAIN$ENDV+1
+	BCC __ZAP_for_body_1
+	BNE __ZAP_endfor_4
+	LDA _MAIN$I
+	CMP _MAIN$ENDV
+	BCC __ZAP_for_body_1
+__ZAP_endfor_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 16:     i = 0
 	STZ _MAIN$I
 	STZ _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 17:     while i <= endv
-__ZAP_while_7:
+__ZAP_while_9:
 	LDX _MAIN$I+1
 	CPX _MAIN$ENDV+1
-	BCC __ZAP_while_body_9
-	BEQ __ZAP_LE_CHK_HI_11
-	BNE __ZAP_endwhile_8
-__ZAP_LE_CHK_HI_11:
+	BCC __ZAP_while_body_11
+	BEQ __ZAP_LE_CHK_HI_13
+	BNE __ZAP_endwhile_10
+__ZAP_LE_CHK_HI_13:
 	LDA _MAIN$I
 	CMP _MAIN$ENDV
-	BCC __ZAP_while_body_9
-	BNE __ZAP_endwhile_8
-__ZAP_while_body_9:
+	BCC __ZAP_while_body_11
+	BNE __ZAP_endwhile_10
+__ZAP_while_body_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 18:         result = result + 1
 	INC _MAIN$RESULT
-	BNE __ZAP_INC_WORD_12
+	BNE __ZAP_INC_WORD_14
 	INC _MAIN$RESULT+1
-__ZAP_INC_WORD_12:
+__ZAP_INC_WORD_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 19:         i = i + 1
 	INC _MAIN$I
-	BNE __ZAP_INC_WORD_13
+	BNE __ZAP_INC_WORD_15
 	INC _MAIN$I+1
-__ZAP_INC_WORD_13:
+__ZAP_INC_WORD_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 20:         if i == 100
 	LDA _MAIN$I
 	CMP #$64
-	BNE __ZAP_else_14
+	BNE __ZAP_else_16
 	LDX _MAIN$I+1
-	BEQ __ZAP_endwhile_8
-__ZAP_else_14:
-	JMP __ZAP_while_7
-__ZAP_endwhile_8:
+	BEQ __ZAP_endwhile_10
+__ZAP_else_16:
+	JMP __ZAP_while_9
+__ZAP_endwhile_10:
 	RTS
 
 

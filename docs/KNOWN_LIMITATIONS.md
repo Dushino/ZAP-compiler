@@ -236,23 +236,20 @@ end
 
 ## Control Flow
 
-### FOR Loops: Positive Step Only
+### FOR Loops: Negative Step Only as a Constant
 
-The `step` value must be a positive compile-time constant. Negative steps are not supported.
-
-**Workaround:** Use a `while` loop to count down:
+A constant negative step counts down. The bound is exclusive, so the loop runs while
+`i > end`:
 ```zap
-; Cannot do: for i = 10 to 0 step -1
-
 byte i
 proc count_down()
-    i = 10
-    while i > 0
+    for i = 10 to 0 step -1
         ; process i = 10, 9, 8, ... 1
-        i = i - 1
     end
 end
 ```
+A step held in a variable is always treated as positive (unsigned). To count down by a
+variable amount, use a `while` loop.
 
 ### FOR Loop Bound Is Exclusive
 

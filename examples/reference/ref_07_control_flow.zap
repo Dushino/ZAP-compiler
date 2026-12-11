@@ -266,8 +266,16 @@ proc continue_example()
     ; In while: skip even numbers
     while i < 10
         i = i + 1
-        if i & 1 == 0
+        if (i & 1) == 0     ; parentheses: & binds weaker than ==
             continue
+        end
+        sum = sum + i
+    end
+
+    ; In for: continue performs the step, then the condition check
+    for i = 1 to 10
+        if i % 3 == 0
+            continue        ; skips 3, 6, 9
         end
         sum = sum + i
     end

@@ -16,9 +16,8 @@ _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 2
-__LVSLOT_3:	.res 2
 ; Word variables
-; ZP usage: 6 of 256 bytes ($00-$05), 250 free
+; ZP usage: 4 of 256 bytes ($00-$03), 252 free
 
 
 .segment "CODE"
@@ -37,7 +36,6 @@ GLOBAL_START:
 _MAIN:
 _MAIN$I                 = __LVSLOT_1
 _MAIN$COUNT             = __LVSLOT_2
-_MAIN$FOR_END_1         = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 10:     word count = 0
 	STZ _MAIN$COUNT
 	STZ _MAIN$COUNT+1
@@ -337,21 +335,7 @@ __ZAP_endif_57:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 116:     for i = 0 to 300
 	STZ _MAIN$I
 	STZ _MAIN$I+1
-	LDA #$2C
-	STA _MAIN$FOR_END_1
-	LDA #$01
-	STA _MAIN$FOR_END_1+1
-__ZAP_while_59:
-	LDX _MAIN$I+1
-	CPX _MAIN$FOR_END_1+1
-	BCC __ZAP_while_body_61
-	BNE __ZAP_REL_ELSE_TMP_62
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_1
-	BCC __ZAP_while_body_61
-__ZAP_REL_ELSE_TMP_62:
-	JMP __ZAP_endwhile_60
-__ZAP_while_body_61:
+__ZAP_for_body_59:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 117:         count += 1
 	INC _MAIN$COUNT
 	BNE __ZAP_INC_WORD_63
@@ -361,23 +345,31 @@ __ZAP_INC_WORD_63:
 	BNE __ZAP_INC_WORD_64
 	INC _MAIN$I+1
 __ZAP_INC_WORD_64:
-	JMP __ZAP_while_59
-__ZAP_endwhile_60:
+	LDX _MAIN$I+1
+	CPX #$01
+	BCC __ZAP_REL_ELSE_TMP_65
+	BNE __ZAP_endfor_62
+	LDA _MAIN$I
+	CMP #$2C
+	BCS __ZAP_endfor_62
+__ZAP_REL_ELSE_TMP_65:
+	JMP __ZAP_for_body_59
+__ZAP_endfor_62:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 119:     if count == 300
 	LDA _MAIN$COUNT
 	CMP #$2C
-	BNE __ZAP_REL_ELSE_TMP_68
+	BNE __ZAP_REL_ELSE_TMP_70
 	LDX _MAIN$COUNT+1
 	CPX #$01
-	BEQ __ZAP_then_67
-__ZAP_REL_ELSE_TMP_68:
-	JMP __ZAP_else_65
-__ZAP_then_67:
+	BEQ __ZAP_then_69
+__ZAP_REL_ELSE_TMP_70:
+	JMP __ZAP_else_67
+__ZAP_then_69:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 120:         result += 1     ; +11
 	INC _RESULT
-	JMP __ZAP_endif_66
-__ZAP_else_65:
-__ZAP_endif_66:
+	JMP __ZAP_endif_68
+__ZAP_else_67:
+__ZAP_endif_68:
 	RTS
 ; ---------------------------------------------------------------------------
 

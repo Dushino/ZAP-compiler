@@ -596,20 +596,19 @@ proc count_by_tens()
 end
 ```
 
-**Backwards (using while):**
+**Backwards (constant negative step):**
 ```zap
 byte i
 
 proc count_down()
-    i = 10
-    while i > 0
-        ; i = 10, 9, 8, ... 1
-        i = i - 1
+    for i = 10 to 0 step -1
+        ; i = 10, 9, 8, ... 1   (the bound is exclusive: runs while i > 0)
     end
 end
 ```
 
-> **Note:** `for` loops only support positive step values. Use `while` for counting down.
+> **Note:** a negative step must be a constant. A step held in a variable is
+> always treated as positive.
 
 ### Example: Initialize Screen
 
@@ -867,13 +866,10 @@ for i = 10 to 5         ; Won't run - start > end
 end
 ```
 
-**Need to count down? Use while:**
+**Need to count down? Use a constant negative step:**
 ```zap
-; for loops only go up, use while to count down:
-i = 10
-while i > 5
+for i = 10 to 5 step -1
     ; Process i = 10, 9, 8, 7, 6
-    i = i - 1
 end
 ```
 

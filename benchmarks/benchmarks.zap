@@ -77,11 +77,11 @@ end
 ; Action!: 5 = 0.1s
 ; Zap! $0004 = 3 / 50 = 0.06s
 proc test_b()
-    word i,x
+    word I,X
 
     start()
     FOR I=1 TO 3001 
-        x=45
+        X=45
     end    
     finish('B')
 end
@@ -92,7 +92,7 @@ end
 ; Action!: 5 = 0.1s
 ; Zap! $0003 = 3 / 50 = 0.06s
 proc test_c()
-    word i,x = 0
+    word I,X = 0
 
     start()
     FOR I=1 TO 3001
@@ -107,7 +107,7 @@ end
 ; Action!: 167 = 3.34s; 
 ; Zap! $0021 = 33 / 50 = 0.66s
 proc test_d()
-    word a,b,x,c 
+    word A,B,X,C 
 
     start()
     FOR A=1 TO 16
@@ -161,15 +161,15 @@ end
 ; Action!: 26 = 0.52s
 ; Zap! $001D =  29 / 50 = 0.58s
 proc test_f()
-    byte I,J
+    byte i,j
     word scrstart @88
     word scr
 
     GRAPHICS(24)
     scr = scrstart
     start()    
-    FOR I=0 TO 32
-        FOR J=0 TO 240
+    FOR i=0 TO 32
+        FOR j=0 TO 240
             POKE(scr + j, 255)
         end
         scr += 240

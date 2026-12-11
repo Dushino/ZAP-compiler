@@ -34,8 +34,8 @@ _VAL:	.res 1
 
 .segment "BSS"
 ; Byte variables (BSS)
-_MAIN$__ZAP_SWITCH_VAL_31:	.res 1
-_MAIN$__ZAP_SWITCH_VAL_45:	.res 1
+_MAIN$__ZAP_SWITCH_VAL_33:	.res 1
+_MAIN$__ZAP_SWITCH_VAL_47:	.res 1
 
 
 .segment "CODE"
@@ -142,24 +142,26 @@ __ZAP_endif_11:
 	CLC
 	ADC #5
 	STA _MAIN$FOR_END_1
-__ZAP_while_13:
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endwhile_14
+	BCS __ZAP_endfor_16
+__ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 68:         cnt = cnt + 1
 	INC _MAIN$CNT
 	INC _MAIN$I
-	JMP __ZAP_while_13
-__ZAP_endwhile_14:
+	LDA _MAIN$I
+	CMP _MAIN$FOR_END_1
+	BCC __ZAP_for_body_13
+__ZAP_endfor_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 70:     if cnt == 12
 	LDA _MAIN$CNT
 	CMP #$0C
-	BNE __ZAP_else_16
+	BNE __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 71:         result = result + 1     ; 4
 	INC _RESULT
-	JMP __ZAP_endif_17
-__ZAP_else_16:
-__ZAP_endif_17:
+	JMP __ZAP_endif_18
+__ZAP_else_17:
+__ZAP_endif_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 75:     cnt = 0
 	LDA #$00
 	STA _MAIN$CNT
@@ -193,60 +195,62 @@ __ZAP_endif_17:
 	LDA __TMP4
 	LDX __TMP4+1
 	STA _MAIN$FOR_END_2
-__ZAP_while_19:
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_2
-	BCS __ZAP_endwhile_20
+	BCS __ZAP_endfor_23
+__ZAP_for_body_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 77:         cnt = cnt + 1
 	INC _MAIN$CNT
 	INC _MAIN$I
-	JMP __ZAP_while_19
-__ZAP_endwhile_20:
+	LDA _MAIN$I
+	CMP _MAIN$FOR_END_2
+	BCC __ZAP_for_body_20
+__ZAP_endfor_23:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 79:     if cnt == 9
 	LDA _MAIN$CNT
 	CMP #$09
-	BNE __ZAP_else_22
+	BNE __ZAP_else_24
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 80:         result = result + 1     ; 5
 	INC _RESULT
-	JMP __ZAP_endif_23
-__ZAP_else_22:
-__ZAP_endif_23:
+	JMP __ZAP_endif_25
+__ZAP_else_24:
+__ZAP_endif_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 84:     if id(val + 5) == 12
 	LDA _VAL
 	CLC
 	ADC #$05
 	JSR _ID
 	CMP #$0C
-	BNE __ZAP_else_25
+	BNE __ZAP_else_27
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 85:         result = result + 1     ; 6
 	INC _RESULT
-	JMP __ZAP_endif_26
-__ZAP_else_25:
-__ZAP_endif_26:
+	JMP __ZAP_endif_28
+__ZAP_else_27:
+__ZAP_endif_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 89:     if make_val() == 12
 	JSR _MAKE_VAL
 	CMP #$0C
-	BNE __ZAP_else_28
+	BNE __ZAP_else_30
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 90:         result = result + 1     ; 7
 	INC _RESULT
-	JMP __ZAP_endif_29
-__ZAP_else_28:
-__ZAP_endif_29:
+	JMP __ZAP_endif_31
+__ZAP_else_30:
+__ZAP_endif_31:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 94:     switch val + 5
 	LDA _VAL
 	CLC
 	ADC #5
-	STA _MAIN$__ZAP_SWITCH_VAL_31
-	LDA _MAIN$__ZAP_SWITCH_VAL_31
+	STA _MAIN$__ZAP_SWITCH_VAL_33
+	LDA _MAIN$__ZAP_SWITCH_VAL_33
 	CMP #$0C
-	BNE __ZAP_case_34
+	BNE __ZAP_case_36
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 96:             result = result + 1     ; 8
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 97:             break
-	JMP __ZAP_endswitch_32
-__ZAP_case_34:
+	JMP __ZAP_endswitch_34
+__ZAP_case_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 99:             break
-__ZAP_endswitch_32:
+__ZAP_endswitch_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 103:     if val * 2 - 2 == 12
 	LDA _VAL
 	LDX #$00
@@ -254,12 +258,12 @@ __ZAP_endswitch_32:
 	SEC
 	SBC #$02
 	CMP #$0C
-	BNE __ZAP_else_36
+	BNE __ZAP_else_38
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 104:         result = result + 1     ; 9
 	INC _RESULT
-	JMP __ZAP_endif_37
-__ZAP_else_36:
-__ZAP_endif_37:
+	JMP __ZAP_endif_39
+__ZAP_else_38:
+__ZAP_endif_39:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 108:     x = val * 2 - 2
 	LDA _VAL
 	LDX #$00
@@ -270,12 +274,12 @@ __ZAP_endif_37:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 109:     if x == 12
 	LDA _MAIN$X
 	CMP #$0C
-	BNE __ZAP_else_39
+	BNE __ZAP_else_41
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 110:         result = result + 1     ; 10
 	INC _RESULT
-	JMP __ZAP_endif_40
-__ZAP_else_39:
-__ZAP_endif_40:
+	JMP __ZAP_endif_42
+__ZAP_else_41:
+__ZAP_endif_42:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 114:     if id(val * 2 - 2) == 12
 	LDA _VAL
 	LDX #$00
@@ -284,29 +288,29 @@ __ZAP_endif_40:
 	SBC #$02
 	JSR _ID
 	CMP #$0C
-	BNE __ZAP_else_42
+	BNE __ZAP_else_44
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 115:         result = result + 1     ; 11
 	INC _RESULT
-	JMP __ZAP_endif_43
-__ZAP_else_42:
-__ZAP_endif_43:
+	JMP __ZAP_endif_45
+__ZAP_else_44:
+__ZAP_endif_45:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 119:     switch val * 2 - 2
 	LDA _VAL
 	LDX #$00
 	ASL
 	SEC
 	SBC #$02
-	STA _MAIN$__ZAP_SWITCH_VAL_45
-	LDA _MAIN$__ZAP_SWITCH_VAL_45
+	STA _MAIN$__ZAP_SWITCH_VAL_47
+	LDA _MAIN$__ZAP_SWITCH_VAL_47
 	CMP #$0C
-	BNE __ZAP_case_48
+	BNE __ZAP_case_50
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 121:             result = result + 1     ; 12
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 122:             break
-	JMP __ZAP_endswitch_46
-__ZAP_case_48:
+	JMP __ZAP_endswitch_48
+__ZAP_case_50:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 124:             break
-__ZAP_endswitch_46:
+__ZAP_endswitch_48:
 	RTS
 ; ---------------------------------------------------------------------------
 

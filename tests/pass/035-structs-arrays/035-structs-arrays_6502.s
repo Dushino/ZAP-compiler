@@ -101,6 +101,7 @@ _MAIN$R                 = __LVSLOT_1
 	STX __TMP0+1
 	LDA #$00
 	LDX #$00
+	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
@@ -115,6 +116,7 @@ _MAIN$R                 = __LVSLOT_1
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$01
+	LDX #$00
 	LDX #$00
 	CLC
 	ADC __TMP0
@@ -132,6 +134,7 @@ _MAIN$R                 = __LVSLOT_1
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$02
+	LDX #$00
 	LDX #$00
 	CLC
 	ADC __TMP0

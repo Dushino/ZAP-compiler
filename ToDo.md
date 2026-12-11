@@ -38,8 +38,27 @@
 ## Follow-ups of optimisation C5 — WORD/LONG without MATH0 copies (2026-12-11)
 
 [ ] Remaining copies through `__MATH0` (~100 in tests): elements of LARGE arrays (TMP0 pointer path), dereferences (`l + p^` — could use `(zp),Y` with Y = 0..3), `l *= 2` (shift chain `ASL / ROL ×3`), LONG function results
-[ ] BYTE arithmetic semantics are asymmetric: `w = b1 + b2` promotes with carry ($012C) but `w = b2 - b1` wraps in 8 bits and zero-extends ($009C, not $FF9C) — decide the intended rule and document it (docs "Expression Width and Promotion")
+[x] BYTE arithmetic semantics are asymmetric — resolved 2026-12-10: ADD/SUB promotion is symmetric in every wider context (WORD/LONG target, element, field, argument, return, pointer offset, array index, WORD-typed operand); see PROGRESS "Symmetric ADD/SUB promotion"
+[x] A comparison is evaluated in the width of its wider side (C-like) — user decision 2026-12-11, implemented (`_promote_compare_operands`)
+[ ] Promoted BYTE index/argument arithmetic: `LDA i / ASL / LDA #0 / ROL` would be shorter than the generic 16-bit `STA TMP0 / STZ TMP0+1 / ASL TMP0 / ROL TMP0+1` for byte × 2^k
 [ ] Tests 206/207 dump a fixed zero-page window, so any change of temporary allocation shifts their expected output; dump the variables by label instead (simulator config) to make them layout-independent
+
+## Follow-ups of the mixed-width expression audit (2026-12-11)
+
+[ ] Full matrix check: `python3 generated_tests/combo/combo.py [context-filter]` (205 expressions × 30 contexts × 4 variants, ~1 min on 16 cores); run it after every change to expression codegen. `--suite` regenerates tests/pass/267–276 (do not edit those by hand)
+[ ] BYTE operands promoted to LONG use the ADD32 / SUB32 routines (`l = b1 + b2`); the C5 inline ALU could handle zero-extended byte operands too (`CLC / LDA b1 / ADC b2 / STA d / LDA #0 / ADC #0 / STA d+1 …`)
+[ ] 8/16-bit compare with a computed right operand and a plain left one stores the right one in TMP0; swapping the operands (mirrored relation) would CMP the plain one directly
+[ ] `MUL16_8` is documented as "16x8=24 multiply" but shifts the multiplicand only within 16 bits (bits beyond 16 are lost); it is used only where the low 16 bits matter — fix the routine or the comment
+[ ] gen_assign still has many store paths for array elements / derefs (Case 1, 2a, 2b, ZP pointer, pointer arrays, small arrays); all now evaluate the RHS through `_gen_store_value`, the address part could be unified as well
+[ ] Peephole rules compare instruction text; check the remaining rules for whole-line comparisons like the `"JSR DIV32" in {"JSR", …}` bug
+
+## Follow-ups of optimisation C6 — FOR loops: constant bounds, loop rotation (2026-12-10)
+
+[x] `continue` in a `for` performs the step, then the test (C-like) — user decision 2026-12-11, implemented (`for_cont` label)
+[x] Variable step uses the same rotated loop (`_gen_for`; `_gen_for_general` removed); a variable step is treated as positive (documented)
+[ ] BYTE loops counting up to a constant could count a hidden register (`LDX #n / … / DEX / BNE`) when the variable is not used after the loop; this needs liveness of the loop variable
+[ ] After `STZ i` the entry test reloads `LDA i` (regopt could use `LDA #0`); `0 < n` could be `LDA n / BEQ`
+[ ] `high(big[299])` with a constant index into a large array builds the pointer at run time (`LDA #$56 / LDX #$02 / ADC #<_BIG …`); a constant index should give `LDA _BIG+599`
 
 Here is the full audit report with implementation plan.
 

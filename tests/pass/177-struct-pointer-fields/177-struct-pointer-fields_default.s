@@ -66,12 +66,12 @@ _MAIN:
 	LDA #<$9C41
 	LDX #>$9C41
 	STA _H+2
-	STX _H+2+1
+	STX _H+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 31:     h.sptr = @tdata
 	LDA #<$9C43
 	LDX #>$9C43
 	STA _H+4
-	STX _H+4+1
+	STX _H+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 34:     h.bptr^ = 20
 	LDA #$14
 	STA __TMP2
@@ -87,7 +87,7 @@ _MAIN:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _H+2
-	LDX _H+2+1
+	LDX _H+3
 	STA __TMP0
 	STX __TMP0+1
 	LDA __TMP2
@@ -98,7 +98,7 @@ _MAIN:
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 36:     h.sptr^.val1 = 77
 	LDA _H+4
-	LDX _H+4+1
+	LDX _H+5
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$4D
@@ -114,7 +114,7 @@ _MAIN:
 	STA _READ_B
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 40:     read_w    = h.wptr^
 	LDA _H+2
-	LDX _H+2+1
+	LDX _H+3
 	STA __TMP0
 	STX __TMP0+1
 	LDY #1
@@ -126,7 +126,7 @@ _MAIN:
 	STX _READ_W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 41:     read_s    = h.sptr^.val1
 	LDA _H+4
-	LDX _H+4+1
+	LDX _H+5
 	STA __TMP0
 	STX __TMP0+1
 	LDY #$00
@@ -134,7 +134,7 @@ _MAIN:
 	STA _READ_S
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 42:     read_wval = h.sptr^.wval
 	LDA _H+4
-	LDX _H+4+1
+	LDX _H+5
 	STA __TMP0
 	STX __TMP0+1
 	LDY #$02

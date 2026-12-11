@@ -14,9 +14,8 @@
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_2:	.res 1
 ; Byte variables
-; ZP usage: 2 of 256 bytes ($00-$01), 254 free
+; ZP usage: 1 of 256 bytes ($00-$00), 255 free
 
 
 .segment "CODE"
@@ -36,27 +35,22 @@ GLOBAL_START:
 ; -- Procedure MAIN --
 _MAIN:
 _MAIN$I                 = __LVSLOT_1
-_MAIN$FOR_END_1         = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 6:     for i = 0 to 10
 	LDA #$00
 	STA _MAIN$I
-	LDA #$0A
-	STA _MAIN$FOR_END_1
-__ZAP_while_1:
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endwhile_2
+__ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 7:         switch i
+	LDA _MAIN$I
 	CMP #$01
-	BEQ __ZAP_case_5
+	BEQ __ZAP_case_6
 	CMP #$05
-	BEQ __ZAP_case_6
+	BEQ __ZAP_case_7
 	CMP #$04
-	BEQ __ZAP_case_6
+	BEQ __ZAP_case_7
 	CMP #$09
-	BNE __ZAP_case_8
-	JMP __ZAP_case_7
-__ZAP_case_5:
+	BNE __ZAP_case_9
+	JMP __ZAP_case_8
+__ZAP_case_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 9:                 result = result - 10
 	LDA _RESULT
 	SEC
@@ -66,44 +60,45 @@ __ZAP_case_5:
 	SBC #$00
 	STA _RESULT+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 10:                 break
-	JMP __ZAP_endswitch_4
-__ZAP_case_6:
+	JMP __ZAP_endswitch_5
+__ZAP_case_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 14:                 result = result + 2
 	INC _RESULT
-	BNE __ZAP_INC_WORD_13
+	BNE __ZAP_INC_WORD_14
 	INC _RESULT+1
-__ZAP_INC_WORD_13:
+__ZAP_INC_WORD_14:
 	INC _RESULT
-	BNE __ZAP_endswitch_4
+	BNE __ZAP_endswitch_5
 	INC _RESULT+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 15:                 break
-	JMP __ZAP_endswitch_4
-__ZAP_case_7:
+	JMP __ZAP_endswitch_5
+__ZAP_case_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 18:                 result = result + 3
-	INC _RESULT
-	BNE __ZAP_INC_WORD_15
-	INC _RESULT+1
-__ZAP_INC_WORD_15:
 	INC _RESULT
 	BNE __ZAP_INC_WORD_16
 	INC _RESULT+1
 __ZAP_INC_WORD_16:
 	INC _RESULT
-	BNE __ZAP_endswitch_4
+	BNE __ZAP_INC_WORD_17
+	INC _RESULT+1
+__ZAP_INC_WORD_17:
+	INC _RESULT
+	BNE __ZAP_endswitch_5
 	INC _RESULT+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 19:                 break       
-	JMP __ZAP_endswitch_4
-__ZAP_case_8:
+	JMP __ZAP_endswitch_5
+__ZAP_case_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 22:                 result = result + 1
 	INC _RESULT
-	BNE __ZAP_INC_WORD_18
+	BNE __ZAP_INC_WORD_19
 	INC _RESULT+1
-__ZAP_INC_WORD_18:
+__ZAP_INC_WORD_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 23:                 break
-__ZAP_endswitch_4:
+__ZAP_endswitch_5:
 	INC _MAIN$I
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+	LDA _MAIN$I
+	CMP #$0A
+	BCC __ZAP_for_body_1
 	RTS
 
 

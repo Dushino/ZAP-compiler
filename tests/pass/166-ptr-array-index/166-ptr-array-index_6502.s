@@ -12,7 +12,6 @@
 .segment "ZEROPAGE"
 ; System variables
 __MATH0                 = __LVSLOT_4
-__MATH1                 = __LVSLOT_5
 __TMP0                  = __LVSLOT_6
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_7
@@ -23,13 +22,12 @@ _RESULT                 = $9C40
 __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_4:	.res 4
-__LVSLOT_5:	.res 4
 __LVSLOT_6:	.res 2
 __LVSLOT_7:	.res 2
 __LVSLOT_8:	.res 2
 ; Pointer variables
 ; Byte variables
-; ZP usage: 19 of 256 bytes ($00-$12), 237 free
+; ZP usage: 15 of 256 bytes ($00-$0E), 241 free
 ; ---------------------------------------------------------------------------
 
 
@@ -134,14 +132,6 @@ _MAIN$TMP               = __LVSLOT_2
 	INC _MAIN$LPTR+1
 __ZAP_CARRY_ADD_PTR_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 41:     if lptr^ == $33333333
-	LDA #$33
-	STA __MATH1
-	LDA #$33
-	STA __MATH1+1
-	LDA #$33
-	STA __MATH1+2
-	LDA #$33
-	STA __MATH1+3
 	LDY #$00
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0
@@ -155,16 +145,16 @@ __ZAP_CARRY_ADD_PTR_4:
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+3
 	LDA __MATH0+3
-	CMP __MATH1+3
+	CMP #$33
 	BNE __ZAP_REL_ELSE_TMP_8
 	LDA __MATH0+2
-	CMP __MATH1+2
+	CMP #$33
 	BNE __ZAP_REL_ELSE_TMP_8
 	LDA __MATH0+1
-	CMP __MATH1+1
+	CMP #$33
 	BNE __ZAP_REL_ELSE_TMP_8
 	LDA __MATH0
-	CMP __MATH1
+	CMP #$33
 	BEQ __ZAP_then_7
 __ZAP_REL_ELSE_TMP_8:
 	JMP __ZAP_else_5
@@ -315,14 +305,6 @@ __ZAP_endif_26:
 	STA _MAIN$LPTR
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 81:     if lptr^ == $33333333
-	LDA #$33
-	STA __MATH1
-	LDA #$33
-	STA __MATH1+1
-	LDA #$33
-	STA __MATH1+2
-	LDA #$33
-	STA __MATH1+3
 	LDY #$00
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0
@@ -336,16 +318,16 @@ __ZAP_endif_26:
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+3
 	LDA __MATH0+3
-	CMP __MATH1+3
+	CMP #$33
 	BNE __ZAP_REL_ELSE_TMP_32
 	LDA __MATH0+2
-	CMP __MATH1+2
+	CMP #$33
 	BNE __ZAP_REL_ELSE_TMP_32
 	LDA __MATH0+1
-	CMP __MATH1+1
+	CMP #$33
 	BNE __ZAP_REL_ELSE_TMP_32
 	LDA __MATH0
-	CMP __MATH1
+	CMP #$33
 	BEQ __ZAP_then_31
 __ZAP_REL_ELSE_TMP_32:
 	JMP __ZAP_else_29

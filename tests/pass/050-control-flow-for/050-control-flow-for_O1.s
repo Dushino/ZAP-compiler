@@ -10,18 +10,16 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP2                  = __LVSLOT_9
-__TMP3                  = __LVSLOT_10
+__TMP2                  = __LVSLOT_7
+__TMP3                  = __LVSLOT_8
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
-__LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 1
-__LVSLOT_3:	.res 1
-__LVSLOT_4:	.res 1
-__LVSLOT_9:	.res 2
+__LVSLOT_7:	.res 2
+__LVSLOT_8:	.res 2
 ; Byte variables
-; ZP usage: 7 of 256 bytes ($00-$06), 249 free
+; ZP usage: 5 of 256 bytes ($00-$04), 251 free
 ; ---------------------------------------------------------------------------
 
 
@@ -46,41 +44,32 @@ GLOBAL_START:
 _MAIN:
 _MAIN$ARR               = __LVSLOT_1
 _MAIN$I                 = __LVSLOT_2
-_MAIN$FOR_END_1         = __LVSLOT_3
-_MAIN$FOR_END_2         = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 7:     for i = 0 to 5
 	STZ _MAIN$I
-	LDA #$05
-	STA _MAIN$FOR_END_1
-__ZAP_while_1:
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endwhile_2
+__ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 8:         arr[i] = i * 2
+	LDA _MAIN$I
 	ASL
 	LDY _MAIN$I
 	STA _MAIN$ARR,Y
 	INC _MAIN$I
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+	LDA _MAIN$I
+	CMP #$05
+	BCC __ZAP_for_body_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 11:     for i = 0 to 5 STEP 2
 	STZ _MAIN$I
-	LDA #$05
-	STA _MAIN$FOR_END_2
-__ZAP_while_4:
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_2
-	BCS __ZAP_endwhile_5
+__ZAP_for_body_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 12:         arr[i] = arr[i] + 1
-	TAY
+	LDY _MAIN$I
 	LDA _MAIN$ARR,Y
 	CLC
 	ADC #$01
 	STA _MAIN$ARR,Y
 	INC _MAIN$I
 	INC _MAIN$I
-	JMP __ZAP_while_4
-__ZAP_endwhile_5:
+	LDA _MAIN$I
+	CMP #$05
+	BCC __ZAP_for_body_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 15:     result = arr[4]
 	LDA _MAIN$ARR+4
 	STA _RESULT

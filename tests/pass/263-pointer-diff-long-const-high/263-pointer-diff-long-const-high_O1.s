@@ -193,12 +193,6 @@ __ZAP_CARRY_ADD_PTR_2:
 	STA _N0+2
 	STA _N0+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 31:     if n0 == -2
-	LDA #$FE
-	STA __MATH1
-	LDA #$FF
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	LDA _N0
 	STA __MATH0
 	LDA _N0+1
@@ -207,16 +201,16 @@ __ZAP_CARRY_ADD_PTR_2:
 	STA __MATH0+2
 	LDA _N0+3
 	STA __MATH0+3
-	CMP __MATH1+3
+	CMP #$FF
 	BNE __ZAP_else_3
 	LDA __MATH0+2
-	CMP __MATH1+2
+	CMP #$FF
 	BNE __ZAP_else_3
 	LDA __MATH0+1
-	CMP __MATH1+1
+	CMP #$FF
 	BNE __ZAP_else_3
 	LDA __MATH0
-	CMP __MATH1
+	CMP #$FE
 	BNE __ZAP_else_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 32:         k = 1
 	LDA #$01

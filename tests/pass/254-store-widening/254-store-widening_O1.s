@@ -13,7 +13,6 @@
 __MATH0                 = __LVSLOT_5
 __MATH1                 = __LVSLOT_6
 __TMP0                  = __LVSLOT_7
-__TMP2                  = __LVSLOT_8
 __TMP3                  = __LVSLOT_9
 ; Fixed-address variables
 _R0                     = $9C40
@@ -33,13 +32,12 @@ __LVSLOT_3:	.res 2
 __LVSLOT_5:	.res 4
 __LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 2
-__LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Pointer variables
 ; Byte variables
 ; Word variables
 _MAIN$W:	.res 2
-; ZP usage: 20 of 256 bytes ($00-$13), 236 free
+; ZP usage: 18 of 256 bytes ($00-$11), 238 free
 ; ---------------------------------------------------------------------------
 
 
@@ -156,10 +154,15 @@ _MAIN$P                 = __LVSLOT_3
 	STA _R1+1
 	STZ _R1+2
 	STZ _R1+3
-; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 48:     r2 = ~b             ; 00000011
+; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 48:     r2 = ~b             ; FFFFFF11 (~ is computed in the target width, like -b)
 	LDA _MAIN$B
-	EOR #$FF
 	STZ __MATH0+1
+	EOR #$FF
+	STA __MATH0
+	LDA __MATH0+1
+	EOR #$FF
+	STA __MATH0+1
+	LDA __MATH0
 	STA _R2
 	LDA __MATH0+1
 	STA _R2+1
@@ -168,6 +171,7 @@ _MAIN$P                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 50:     r3 = high(w)        ; 000000AB
 	LDA _MAIN$W+1
 	STA __MATH0
+	STZ __MATH0+1
 	STA _R3
 	LDA __MATH0+1
 	STA _R3+1
@@ -201,7 +205,7 @@ _MAIN$P                 = __LVSLOT_3
 	STA _R6+1
 	STA _R6+2
 	STA _R6+3
-; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 58:     r7 = b + 1          ; 000000EF (BYTE arithmetic wraps)
+; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 58:     r7 = b + 1          ; 000000EF (computed in 32 bits)
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -228,16 +232,14 @@ _MAIN$P                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 61:     bl[i] = w           ; large LONG array, WORD value
 	LDA _MAIN$W
 	LDX _MAIN$W+1
-	STA __TMP2
-	STX __TMP2+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA _MAIN$I
+	LDX #$00
 	STA __TMP3
-	LDA #$00
+	TXA
 	ASL __TMP3
 	ROL A
 	ASL __TMP3

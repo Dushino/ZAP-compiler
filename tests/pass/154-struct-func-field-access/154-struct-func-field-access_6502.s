@@ -261,7 +261,7 @@ __ZAP_endif_14:
 	LDX #$00
 	JSR _MAKE_WVEC
 	LDA __RETBUF_MAKE_WVEC+2
-	LDX __RETBUF_MAKE_WVEC+2+1
+	LDX __RETBUF_MAKE_WVEC+3
 	STA _MAIN$WY
 	STX _MAIN$WY+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/154-struct-func-field-access/154-struct-func-field-access.zap 87:     if wy == 200
@@ -315,12 +315,12 @@ __ZAP_endif_22:
 	LDX #$00
 	JSR _MAKE_WVEC
 	LDA __RETBUF_MAKE_WVEC+2
-	LDX __RETBUF_MAKE_WVEC+2+1
+	LDX __RETBUF_MAKE_WVEC+3
 	STA _MAIN$W+2
-	STX _MAIN$W+2+1
+	STX _MAIN$W+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/154-struct-func-field-access/154-struct-func-field-access.zap 97:     if w.wy == 60
 	LDA _MAIN$W+2
-	LDX _MAIN$W+2+1
+	LDX _MAIN$W+3
 	CMP #$3C
 	BNE __ZAP_REL_ELSE_TMP_28
 	CPX #$00
@@ -368,7 +368,7 @@ __ZAP_else_35:
 __ZAP_endif_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/154-struct-func-field-access/154-struct-func-field-access.zap 113:     if wtmp.wy == 400
 	LDA _MAIN$WTMP+2
-	LDX _MAIN$WTMP+2+1
+	LDX _MAIN$WTMP+3
 	CMP #$90
 	BNE __ZAP_REL_ELSE_TMP_42
 	CPX #$01

@@ -803,30 +803,59 @@ end
 
 ### Expression Width and Promotion
 
-ZAP evaluates arithmetic at 8-bit, 16-bit, or 32-bit width based on operand types and the assignment target.
+ZAP evaluates arithmetic at 8, 16 or 32 bits. All values are unsigned.
 
-**Rules (arithmetic operators +, -, *, /, %):**
+**Rule.** An expression is evaluated in the width **W = max(width of its target, width of
+its widest operand)**. Every operation in it is computed in W bits, modulo 2^W. The result
+is then truncated to the target.
 
-- If any operand is `long`, the expression is evaluated as **32-bit**.
-- If any operand is `word` (or a pointer), the expression is evaluated as **16-bit** (unless there is a `long` operand).
-- If all operands are `byte` and the assignment target is `byte`, the expression is evaluated as **8-bit**.
-- If assignment target is wider than operands, operands are promoted to target width.
-- If assignment target is narrower than operands, result is truncated.
-- Pointer arithmetic is always **16-bit** because addresses are 16-bit.
+- **Operands.** `byte` = 8, `word` and pointers = 16, `long` = 32 bits. A literal counts
+  by its value: 0–255 → 8, up to 65535 → 16, larger → 32.
+- **Operators.** The rule covers `+ - * / % & | ^ << >>` and unary `-` and `~`.
+- **Target.** The target is the variable, array element, struct field, parameter or return
+  value that receives the result.
+- **Neutral contexts.** An `if` / `while` condition, an array index or the operand of
+  another expression have no target. There W is just the width of the widest operand.
+- **Comparisons.** `==`, `!=`, `<`, `<=`, `>`, `>=` compare in the width of their wider
+  side. The narrower side is evaluated in that width.
+- **Pointers.** Pointer arithmetic is always 16-bit. The offset is scaled by the element
+  size.
 
 **Summary table:**
 
 | Target | Operands | Evaluation Width | Result Behavior |
 |--------|----------|------------------|-----------------|
 | `byte` | all `byte` | 8-bit | Wraps 0-255 |
-| `word` | all `byte` | 16-bit | Zero-extended |
-| `long` | all `byte` | 32-bit | Zero-extended |
+| `word` | all `byte` | 16-bit | Carry / borrow kept |
+| `long` | all `byte` | 32-bit | Carry / borrow kept |
 | `byte` | any `word`/pointer | 16-bit | Truncated to low byte |
 | `word` | any `word`/pointer | 16-bit | Full 16-bit result |
-| `long` | any `word`/pointer | 32-bit | Zero-extended |
+| `long` | any `word`/pointer | 32-bit | Carry / borrow kept |
 | `any`  | any `long` | 32-bit | Truncated if target is narrower |
 
-This preserves carry/borrow for larger targets while keeping `byte`-only math compact and fast.
+Addition and subtraction are symmetric: a carry (`+`) and a borrow (`-`) both reach the
+high bytes.
+
+```zap
+byte a = 100
+byte b = 200
+word w300 = 300
+word w = a - b          ; $FF9C   (not $009C)
+long l = a - b          ; $FFFFFF9C
+word s = b + a          ; $012C
+word n = -a             ; $FF9C   (unary minus in 16 bits)
+word t = b << 1         ; $0190
+byte r = a - b          ; $9C     (byte target: 8-bit wrap)
+byte q = (b + a) / w300 ; 1       (word operand: 300 / 300, then truncated)
+w = (a - b) + 1000      ; 900     (operand of a word expression)
+x = arr[a - b + 300]    ; index 200 (16-bit: -100 + 300)
+p = p + (a - b)         ; word^ p: moves back by 100 elements
+if a + b == w300        ; true    (compared in 16 bits)
+if a + b > 255          ; false   (byte == byte constant: 8 bits, 300 wraps to 44)
+```
+
+Because everything is unsigned, a borrow makes a value large rather than negative:
+`if a - b < w300` is false (`$FF9C` is not below `300`).
 
 ### Comparison Operators
 
@@ -1508,11 +1537,9 @@ proc for_example()
         ; i = 0, 10, 20, ..., 90
     end
     
-    ; Descending (use while for count-down)
-    i = 10
-    while i > 0
+    ; Descending: constant negative step
+    for i = 10 to 0 step -1
         ; i = 10, 9, 8, ..., 1
-        i = i - 1
     end
 
     ; With break
@@ -1524,7 +1551,11 @@ proc for_example()
 end
 ```
 
-**Semantics:** The `to` bound is exclusive (C-like). The loop runs while `i < end`. Only positive step values are supported; use `while` for counting down.
+**Semantics:** The `to` bound is exclusive (C-like). With a positive step the loop runs
+while `i < end`. With a constant negative step it runs while `i > end`. A step held in a
+variable is always treated as positive. The `to` bound and the step are evaluated once,
+before the first iteration. The loop variable must not wrap around past 0 or past its
+maximum: `for i = 250 to 255 step 10` with a `byte` `i` does not stop.
 To include a specific last value, set `to` one step past it (e.g., `for i = 0 to 10` includes 9 with step 1; `for i = 0 to 110 step 10` includes 100).
 
 **Data types:** The loop variable may be `byte`, `word`, `long`, or a pointer (`byte^`, `word^`). The `to` bound and `step` are widened to match the loop variable type.
@@ -1686,41 +1717,41 @@ end
 
 Skips the remainder of the current loop body and moves to the **next iteration**:
 
-- In `while` and `for`: jumps back to the loop condition check.
+- In `while`: jumps back to the loop condition check.
+- In `for`: performs the step (`i = i + step`) and then the condition check, like C.
 - In `repeat-until`: jumps directly to the `until`-condition (not back to the body start).
 
 When loops are nested, `continue` affects only the **innermost** enclosing loop.
 
 ```zap
 proc continue_example()
-    ; In while loop: skip even numbers
     byte i = 0
     byte sum = 0
+    byte j = 0
+    byte cnt = 0
+
+    ; In while loop: skip even numbers
     while i < 10
         i = i + 1
-        if i & 1 == 0
-            continue    ; skip even i — jumps back to while condition
+        if (i & 1) == 0     ; parentheses: & binds weaker than ==
+            continue        ; skip even i — jumps back to while condition
         end
-        sum = sum + i   ; only odd i values accumulated
+        sum = sum + i       ; only odd i values accumulated
     end
 
-    ; In for loop: continue jumps to the for condition check,
-    ; which SKIPS the step increment for that iteration.
-    ; Avoid continue in for loops unless the step is handled manually before continue.
+    ; In for loop: continue performs the step, then the condition check
     for i = 1 to 10
         if i % 3 == 0
-            continue    ; jumps to condition check — step increment is skipped!
+            continue        ; i = 3, 6, 9 are skipped; the loop goes on with i + 1
         end
         sum = sum + i
     end
 
     ; In repeat-until: continue jumps to until-condition
-    byte j = 0
-    byte cnt = 0
     repeat
         j = j + 1
         if j == 2
-            continue    ; jumps to [until j == 5], skipping cnt++
+            continue        ; jumps to [until j == 5], skipping cnt++
         end
         cnt = cnt + 1
     until j == 5

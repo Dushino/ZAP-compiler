@@ -16,12 +16,10 @@ _MAIN$DLDATA            = $1000
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 1
-__LVSLOT_3:	.res 1
-__LVSLOT_4:	.res 1
 ; Pointer variables
 _VLSTART:	.res 48
 ; Byte variables
-; ZP usage: 53 of 256 bytes ($00-$34), 203 free
+; ZP usage: 51 of 256 bytes ($00-$32), 205 free
 
 
 .segment "CODE"
@@ -38,8 +36,6 @@ _MAIN:
 _MAIN$DATA              = __LVSLOT_1
 _MAIN$VRAM              = __LVSLOT_1
 _MAIN$I                 = __LVSLOT_2
-_MAIN$FOR_END_1         = __LVSLOT_3
-_MAIN$FOR_END_2         = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 6:     word dlstart @560 = $1000     ; system storage for DL address
 	STZ _MAIN$DLSTART
 	LDA #$10
@@ -75,14 +71,11 @@ __ZAP_ARR_COPY_1:
 	STA _MAIN$DATA
 	STX _MAIN$DATA+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 16:     for i = 1 to 24
-	STY _MAIN$I
-	LDA #$18
-	STA _MAIN$FOR_END_1
-__ZAP_while_2:
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endwhile_3
+	TYA
+	STA _MAIN$I
+__ZAP_for_body_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 17:         vlstart[i] = data
+	LDA _MAIN$I
 	ASL A
 	TAX
 	LDA _MAIN$DATA
@@ -98,8 +91,9 @@ __ZAP_while_2:
 	ADC #$00
 	STA _MAIN$DATA+1
 	INC _MAIN$I
-	JMP __ZAP_while_2
-__ZAP_endwhile_3:
+	LDA _MAIN$I
+	CMP #$18
+	BCC __ZAP_for_body_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 21:     vram = dlstart + 4
 	LDA _MAIN$DLSTART
 	CLC
@@ -117,13 +111,9 @@ __ZAP_endwhile_3:
 	STX _MAIN$DATA+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 24:     for i = 0 to 23
 	STZ _MAIN$I
-	LDA #$17
-	STA _MAIN$FOR_END_2
-__ZAP_while_5:
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_2
-	BCS __ZAP_endwhile_6
+__ZAP_for_body_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 25:         vlstart[i] = data
+	LDA _MAIN$I
 	ASL A
 	TAX
 	LDA _MAIN$DATA
@@ -145,8 +135,9 @@ __ZAP_while_5:
 	LDA _MAIN$I
 	STA (_VLSTART,X)
 	INC _MAIN$I
-	JMP __ZAP_while_5
-__ZAP_endwhile_6:
+	LDA _MAIN$I
+	CMP #$17
+	BCC __ZAP_for_body_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 29:     vlstart[0]^ = 129
 	LDX #$00    ; byte offset = index * element_width
 	LDA #$81

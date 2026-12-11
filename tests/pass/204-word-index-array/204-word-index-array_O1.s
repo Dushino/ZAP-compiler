@@ -10,28 +10,27 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_6
-__TMP0                  = __LVSLOT_8
-__TMP2                  = __LVSLOT_9
-__TMP3                  = __LVSLOT_10
+__MATH0                 = __LVSLOT_5
+__TMP0                  = __LVSLOT_7
+__TMP2                  = __LVSLOT_8
+__TMP3                  = __LVSLOT_9
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
-__LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 2
-__LVSLOT_3:	.res 2
-__LVSLOT_6:	.res 4
+__LVSLOT_5:	.res 4
+__LVSLOT_7:	.res 2
 __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Word variables
-; ZP usage: 14 of 256 bytes ($00-$0D), 242 free
+; ZP usage: 12 of 256 bytes ($00-$0B), 244 free
 ; ---------------------------------------------------------------------------
 
 
 .segment "BSS"
 ; Shared slots (BSS)
 __LVSLOT_1:	.res 512
-__LVSLOT_4:	.res 600
+__LVSLOT_3:	.res 600
 ; Arrays (BSS)
 
 
@@ -50,28 +49,16 @@ GLOBAL_START:
 _MAIN:
 _MAIN$FLAGS             = __LVSLOT_1
 _MAIN$I                 = __LVSLOT_2
-_MAIN$ARR               = __LVSLOT_4
+_MAIN$ARR               = __LVSLOT_3
 _MAIN$PRIME             = __LVSLOT_2
-_MAIN$FOR_END_1         = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 16:     for i = 0 to 512
 	STZ _MAIN$I
 	STZ _MAIN$I+1
-	STZ _MAIN$FOR_END_1
-	LDA #$02
-	STA _MAIN$FOR_END_1+1
 	LDA #<_MAIN$FLAGS
 	STA __TMP0
 	LDA #>_MAIN$FLAGS
 	STA __TMP0+1
-__ZAP_while_1:
-	LDX _MAIN$I+1
-	CPX _MAIN$FOR_END_1+1
-	BCC __ZAP_while_body_2
-	BNE __ZAP_endwhile_3
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endwhile_3
-__ZAP_while_body_2:
+__ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 17:         flags[i] = 0
 	LDA #$00
 	STA (__TMP0)
@@ -80,10 +67,12 @@ __ZAP_while_body_2:
 	INC __TMP0+1
 __ZAP_LSR_NC_5:
 	INC _MAIN$I
-	BNE __ZAP_while_1
+	BNE __ZAP_INC_WORD_6
 	INC _MAIN$I+1
-	JMP __ZAP_while_1
-__ZAP_endwhile_3:
+__ZAP_INC_WORD_6:
+	LDX _MAIN$I+1
+	CPX #$02
+	BCC __ZAP_for_body_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 19:     i = 260
 	LDA #$04
 	STA _MAIN$I

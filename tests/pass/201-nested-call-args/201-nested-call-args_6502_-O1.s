@@ -61,18 +61,19 @@ _WALK_PTR$I             = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 15:     for i = 0 to n
 	LDA #$00
 	STA _WALK_PTR$I
-__ZAP_while_1:
-	LDA _WALK_PTR$I
 	CMP _WALK_PTR$N
-	BCS __ZAP_endwhile_2
+	BCS __ZAP_endfor_4
+__ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 16:         ptr += 1       ; this MODIFIES the local param 'ptr' (and its __LVSLOT)
 	INC _WALK_PTR$PTR
-	BNE __ZAP_INC_WORD_4
+	BNE __ZAP_INC_WORD_5
 	INC _WALK_PTR$PTR+1
-__ZAP_INC_WORD_4:
+__ZAP_INC_WORD_5:
 	INC _WALK_PTR$I
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+	LDA _WALK_PTR$I
+	CMP _WALK_PTR$N
+	BCC __ZAP_for_body_1
+__ZAP_endfor_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 18:     return ptr^
 	LDY #$00
 	LDA (_WALK_PTR$PTR),Y
@@ -121,9 +122,9 @@ _GET_VAL$X              = __LVSLOT_7
 	STX __MATH0+1
 	CLC
 	ADC #$64
-	BCC __ZAP_ADD16C_NC_5
+	BCC __ZAP_ADD16C_NC_6
 	INC __MATH0+1
-__ZAP_ADD16C_NC_5:
+__ZAP_ADD16C_NC_6:
 	LDX __MATH0+1
 	RTS
 
@@ -137,12 +138,12 @@ _MAIN$W                 = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 41:     byte buf[] = {10, 20, 30, 40, 50}
 	; Copy array [10, 20, 30, 40, 50] (5 elements)
 	LDX #$00
-__ZAP_ARR_COPY_6:
+__ZAP_ARR_COPY_7:
 	LDA __ARRAY_DATA_1,X
 	STA _MAIN$BUF,X
 	INX
 	CPX #5
-	BNE __ZAP_ARR_COPY_6
+	BNE __ZAP_ARR_COPY_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 48:     r = combine(buf, walk_ptr(buf, 3))
 	LDA #<_MAIN$BUF
 	LDX #>_MAIN$BUF
@@ -160,10 +161,10 @@ __ZAP_ARR_COPY_6:
 	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 49:     if r == 50
 	CMP #$32
-	BNE __ZAP_else_7
+	BNE __ZAP_else_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 50:         result += 1     ; +1
 	INC _RESULT
-__ZAP_else_7:
+__ZAP_else_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 55:     w = add_w(500, get_val(200))
 	LDA #$C8
 	LDX #$00
@@ -177,12 +178,12 @@ __ZAP_else_7:
 	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 56:     if w == 800
 	CMP #$20
-	BNE __ZAP_else_10
+	BNE __ZAP_else_11
 	CPX #$03
-	BNE __ZAP_else_10
+	BNE __ZAP_else_11
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 57:         result += 1     ; +2
 	INC _RESULT
-__ZAP_else_10:
+__ZAP_else_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 63:     r = combine(buf, walk_ptr(buf, 1))
 	LDA #<_MAIN$BUF
 	LDX #>_MAIN$BUF
@@ -200,10 +201,10 @@ __ZAP_else_10:
 	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 64:     if r == 30
 	CMP #$1E
-	BNE __ZAP_else_14
+	BNE __ZAP_else_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 65:         result += 1     ; +3
 	INC _RESULT
-__ZAP_else_14:
+__ZAP_else_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 71:     w = add_w(get_val(10), get_val(20))
 	LDA #$0A
 	LDX #$00
@@ -224,12 +225,12 @@ __ZAP_else_14:
 	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 72:     if w == 230
 	CMP #$E6
-	BNE __ZAP_else_17
+	BNE __ZAP_else_18
 	CPX #$00
-	BNE __ZAP_else_17
+	BNE __ZAP_else_18
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 73:         result += 1     ; +4
 	INC _RESULT
-__ZAP_else_17:
+__ZAP_else_18:
 	RTS
 
 

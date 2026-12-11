@@ -1,5 +1,186 @@
 # Progress Tracker
 
+## Mixed-width expression audit: BYTE / WORD / LONG in every context (2026-12-11)
+
+### Semantics (decided by the user)
+
+- **Rule.** An expression is evaluated in max(target width, widest operand) and truncated
+  to the target. A comparison is evaluated in the width of its wider side (C-like):
+  `a + b == w300` is true for a = 100, b = 200.
+- **Operators covered.** The rule applies to `+ - * / % & | ^ << >>` and unary `-` / `~`.
+- **`continue` in `for`.** It now performs the step and then the test, like C. It used to
+  skip the step, which made an endless loop easy to write.
+- **Variable step.** `for` with a variable step uses the same rotated loop as a constant
+  step (`_gen_for`; `_gen_for_general` was removed). A variable step is treated as positive.
+
+### Matrix test
+
+`generated_tests/combo/combo.py` builds a matrix and checks it against a Python model of
+the rule:
+- operands: BYTE / WORD / LONG in all pairs;
+- expressions (205): all operators, shifts by constant / variable, unary, nested mixed
+  expressions;
+- contexts (30): variable, small / large array element (constant / variable index),
+  struct field, pointer deref, argument, return value, comparison (both orders), each with
+  BYTE / WORD / LONG targets.
+
+Every program is built and simulated in all 4 variants: 23 484 results, all correct.
+`combo.py --suite` writes the permanent tests 267–271 (subset, `.ref` from the model).
+
+### Bugs found and fixed (all pre-existing unless noted)
+
+**Optimisation passes**
+1. Chained WORD "`(x ± y) op const`" optimisation treated every `op` except `+` as `-`:
+   `(b1 - b2) >> 1` computed `b1 - b2 - 1`.
+2. Peephole "`LDY #N … DEY … LDY #N-1`" compared whole lines with `"JSR"`, so it never
+   stopped at a call and assumed Y survived `JSR DIV32`.
+3. One address had two spellings (`_ST+3+1` vs `_ST+4`), and dead-store elimination
+   removed stores to LONG struct fields in -O1. `emit()` now folds offset chains
+   (`_canonical_offsets`, never inside ASM blocks).
+
+**RPN evaluator**
+4. Shifts took their width from the static node type (8-bit `LSR` of a 16-bit value) and
+   took the operand from A after a math routine (the result is in MATH0).
+5. Shifts and unary `-` / `~` were not widened in WORD/LONG contexts (`w = b << 1`,
+   `l = -b`).
+6. Widened BYTE operands were stored into MATH0/MATH1 without clearing the high byte
+   (`(b1 - w2) & b2`, variable-count shifts).
+7. Narrowing to a BYTE target was also applied under `/ % >>`: `b = (w1 + b2) / b2`.
+8. Sub-expressions were evaluated narrower than the expression's widest operand:
+   `(b1 * b2) / w2`, `(w1 * b2) / l2`.
+
+**Shared evaluation paths (consolidation)**
+9. Return values had their own evaluation: a LONG function left a BYTE/WORD result in
+   A/X, and BYTE/WORD functions did not narrow LONG expressions. Now
+   `_gen_store_value(ret_type, …)`.
+10. Arguments had two duplicated paths (stacked / direct) with different rules: BYTE
+    arithmetic into a LONG parameter was evaluated in 16 bits only. Now one path:
+    `_gen_arg_value` → `_gen_store_value`.
+11. Stores into large WORD/LONG arrays (constant index, variable index), the
+    running-pointer store and `ptr^ =` evaluated the RHS without the element's context
+    (stale MATH0 for LONG). All now use `_gen_store_value`.
+12. `_gen_store_value` cleared X after 16-bit results (`w = -b`, `w = b << 1`) and did not
+    clear it after 8-bit bitwise results.
+
+**Comparisons**
+13. 8/16-bit: the right operand parked in TMP0 was clobbered by a left operand calling a
+    math routine (`b1 * b2 == kb[0]`). The left is now evaluated first and parked on
+    MATH_STACK when both sides are computed.
+14. 32-bit: a computed left operand destroyed the right operand in MATH1
+    (`l2 * l3 == l6` was false). Now the left goes first; an addressable right operand is
+    compared byte by byte (`_emit_wide_compare_ops`, shared with C5), otherwise MATH_STACK.
+
+**Runtime and allocation**
+15. MATH_STACK: RPN spills and parked values started at the same offset. They now share
+    one top (`_ms_top`).
+16. Math runtime: `DIV8_16` / `MOD8_16` call `DIV16` / `MOD16`, which was not emitted
+    (undefined symbol). The needed routines are now closed over their `JSR`/`JMP` calls.
+17. Zero-page planning did not reserve the dedicated `TMP1`, so the final check failed
+    with "127 bytes needed but only 126 available".
+
+### Semantics changes in existing tests
+
+- 245-math: see the earlier entry.
+- 254-store-widening: `r2 = ~b` into a LONG is now `$FFFFFF11`; `~` is computed in the
+  target width, like `-b`.
+- 265-for-loop-rotation: `continue` performs the step.
+
+### Docs
+
+- Language reference: "Expression Width and Promotion" rewritten; `continue` section.
+- ADVANCED_TOPICS: loop shape with `for_cont`.
+- examples `ref_07_control_flow.zap`: fixed a precedence trap `i & 1 == 0` that made the
+  condition never true; added a `for` loop with `continue`.
+
+## Optimisation C6: FOR loops — constant bounds, loop rotation (2026-12-10)
+
+### Summary
+
+- **Constant bounds and steps are immediates.** An end bound or step that folds to a
+  constant (literals, const names, `-1`, `2*4`) no longer gets a hidden `FOR_END` / `FOR_STEP`
+  temp: the test is `CMP #n`.
+  - Codegen and `compiler_pipeline._predeclare_for_loop_temps` share one predicate,
+    `CodeGen.for_operand_needs_temp`, so no slot is allocated for a temp that is never used.
+- **Loop rotation.** The test is at the bottom: one backward `Bcc for_body` per
+  iteration instead of a test at the top plus `JMP`. The entry test is:
+  - omitted when start < end is known at compile time (constant bounds that fit the
+    variable);
+  - duplicated for an 8-bit test;
+  - replaced by `JMP for_next` for a WORD/LONG/pointer test (no larger than before).
+- **Shared shape.** The strength-reduced (running pointer) variant now uses the same
+  rotated shape (one code path instead of two).
+- **Negative constant step.** It is folded (`step -1` used to go through the general
+  path with a temp and a runtime direction test, and the loop did not run). It counts down
+  while `i > end` and is emitted as `i -= k`: `for i = 5 to 0 step -1` → `DEC i / BNE body`.
+  Docs updated: language reference, GETTING_STARTED, KNOWN_LIMITATIONS, ADVANCED_TOPICS.
+- **`continue`** keeps its documented meaning (test without the step). It jumps to `for_next`.
+- **Case 2b store.** A BYTE element no longer saves the high byte of the value
+  (`STX TMP2+1` dropped).
+
+### Measurements and tests
+
+Measured on the test suite, against the state after the symmetric promotion:
+
+| Variant | Bytes | Cycles |
+|---|---|---|
+| -O1 | −0.50 % | −0.85 % |
+| no -O1 | −0.44 % | −1.46 % |
+
+Examples: 152-for-loop-types −88 B, 204-word-index-array −544 cycles.
+
+New test `tests/pass/265-for-loop-rotation` covers:
+- constant, variable and expression bounds, zero-trip loops;
+- step 2 / −1, break, continue, nested loops;
+- strength-reduced loop, `return` inside a loop;
+- WORD, pointer and LONG loop variables.
+
+Full suite: 231 pass + 150 fail, 0 errors. Examples and BIOS compile.
+
+## Symmetric ADD/SUB promotion (2026-12-10)
+
+### Summary
+
+A BYTE `+` or `-` sub-expression in a wider context is now computed in that width. Carry
+(`+`) and borrow (`-`) behave the same: `word w = a - b` with a=100, b=200 gives `$FF9C`
+(it used to give `$009C`). The context can be:
+- a WORD/LONG target, array element, struct field, argument or return value;
+- a pointer offset (`q + (a - b)` moves back);
+- an array index (`big[a - b + 300]` → index 200);
+- an operand of a WORD/pointer-typed expression (`if (a - b) + w == 900`).
+
+A BYTE target still wraps in 8 bits. Before, `+` mostly carried but `-` was 8-bit and
+zero-extended, and arguments/indices/pointer offsets were 8-bit for both.
+
+### Implementation (codegen_expr.py)
+
+- `_arith_ctx_width()` (new): context width 1/2/4 from `assign_target_type` / `force_word_result`.
+- RPN evaluator:
+  - the 8-bit fast path is skipped for ADD/SUB in a wider context;
+  - the WORD widening (`_target_w`) now applies to every 16-bit context, pointer targets included.
+- gen_expr:
+  - the simple-operand fast path is skipped for ADD/SUB in a wider context;
+  - a WORD- or pointer-typed arithmetic expression with `+`/`-` in a neutral context
+    (condition, index, pointer to dereference) is re-entered with `force_word_result`.
+- `_gen_index_value()` (new): evaluates an array index with promotion. Used by
+  `_gen_subscript`, `_gen_multidim_subscript` and the gen_assign store paths (Case 2a/2b).
+- `_gen_binary`: a promoted BYTE right operand of pointer `+` is scaled as a 16-bit value.
+- RPN builder: a literal pointer offset is scaled at compile time. `(wptr + 1)^` is now
+  `ADC #$02` instead of a runtime multiply: test 167 got −47 B / −256 cycles.
+
+### Semantics change in existing tests
+
+`tests/pass/245-math`: `checkw(b1+b2, 0)` / `checkl(b1+b2, 0)` with b1=b2=128 now expect
+`$100`. This reverses the 2026-06-20 decision that BYTE arguments keep 8-bit wrap. That
+decision was inconsistent with `checkw(low(w1)+b1, $1FE)` in the same test, which already
+expected carry. `.ref` is unchanged: all 41 checks pass.
+
+### Measurements and tests
+
+- Cost on the test suite (-O1): +0.16 % bytes, +0.09 % cycles. The extra code is the
+  high-byte arithmetic of promoted indices (255) and arguments (245).
+- New test `tests/pass/264-symmetric-addsub-promotion`: all contexts, 4 variants.
+- Full suite: 230 pass + 150 fail, 0 errors. BIOS and all examples compile.
+
 ## Optimisation C5: WORD/LONG without MATH0 copies (2026-12-11)
 
 ### Summary

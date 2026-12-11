@@ -253,9 +253,17 @@
 
 ## C5 WORD/LONG without MATH0 (2026-12-11)
 - `_wide_operand_bytes(expr, width)` → operands with '{R}' placeholder for an index register; `_setup_wide_indices` gives Y to the first distinct index, X to the second (X computation never touches Y)
-- Inline ALU only for WORD/LONG-typed results; existing semantics: BYTE+BYTE into WORD/LONG promotes with carry, but BYTE-BYTE into WORD is 8-bit wrapped and zero-extended (asymmetric!) — do not change silently
+- Inline ALU only for WORD/LONG-typed results
+- ADD/SUB promotion is SYMMETRIC (user decision 2026-12-10): a BYTE +/- in a wider context (WORD/LONG target, element, field, argument, return, pointer offset, array index, WORD-typed operand) is computed in that width — 100-200 → $FF9C / $FFFFFF9C. Helpers: `_arith_ctx_width()` (1/2/4 from assign_target_type/force_word_result), `_gen_index_value()` (index with promotion), gen_expr neutral-context hook (WORD/pointer-typed expr with +/- → force_word_result), RPN `_target_w` widening for any 16-bit context. BYTE target still wraps; BYTE expr compared with WORD stays 8-bit (open question in ToDo)
 - Pointer difference = elements (docs); pointer arithmetic is never routed to 32-bit (`_gen_store_value.ptr_arith`)
 - Tests that dump a fixed ZP window (206, 207) depend on variable layout — removing a temp shifts them
+- FOR loops (C6, 2026-12-10) are rotated: `[entry test | JMP for_next] for_body: … step for_next: test → Bcc for_body endfor:`. `for_body` is a BACKWARD branch target — never add `for_body`/`for_next` to `_FWD_ONLY_LABEL_RE` (index-register cache would survive the loop head). FOR_END/FOR_STEP temps exist only when `CodeGen.for_operand_needs_temp()` says so — the pipeline's `_predeclare_for_loop_temps` uses the same predicate (keep them in sync through it, never duplicate the condition)
+- Identifiers are case-insensitive: a local `n` shadows a global const `N` (bit me in a test)
+- Expression width rule (user decisions 2026-12-11): W = max(target, widest operand), comparisons in the wider side's width, `continue` in `for` = step then test. Model + matrix: generated_tests/combo/combo.py (23k results; run after expression codegen changes)
+- `_gen_store_value` is THE RHS evaluation path (assign, element, field, deref, return, args via `_gen_arg_value`); never add a raw `gen_expr(rhs)` before a store — that is how stale MATH0 / missing promotion bugs appeared
+- `emit()` canonicalises `X+3+1` → `X+4` (`_canonical_offsets`, not in ASM blocks): optimisers compare operands as text, two spellings of one address broke dead-store elimination
+- MATH_STACK has one shared top `_ms_top` for RPN spills and `_math_stack_push` (they used to overlap); math routines use TMP0–TMP4, so never park a value in TMP0 across the evaluation of another expression
+- Debug helpers (scratchpad): bisect which peephole line skips an instruction with sys.settrace on `peephole_optimize` (watch `i` jump past the index)
 
 ## Known fixed bugs
 - `codegen_expr.py` (was ~5168): `val & 0xFFFF` mask before LONG init was removed — it truncated bytes 2-3 for values > 65535

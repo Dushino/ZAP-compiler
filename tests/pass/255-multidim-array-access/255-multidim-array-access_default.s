@@ -11,14 +11,14 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_10
-__MATH0                 = __LVSLOT_11
-__MATH1                 = __LVSLOT_12
-__TMP0                  = __LVSLOT_13
+__MATH_STACK            = __LVSLOT_5
+__MATH0                 = __LVSLOT_6
+__MATH1                 = __LVSLOT_7
+__TMP0                  = __LVSLOT_8
 __TMP1:	.res 2
-__TMP2                  = __LVSLOT_14
-__TMP3                  = __LVSLOT_15
-__TMP4                  = __LVSLOT_16
+__TMP2                  = __LVSLOT_9
+__TMP3                  = __LVSLOT_10
+__TMP4                  = __LVSLOT_11
 ; Fixed-address variables
 _R                      = $9C40
 ; Constants
@@ -26,23 +26,18 @@ _ROWS                   = $03
 _COLS                   = $04
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_10:	.res 32
-__LVSLOT_11:	.res 4
-__LVSLOT_12:	.res 4
-__LVSLOT_13:	.res 2
-__LVSLOT_14:	.res 2
-__LVSLOT_15:	.res 2
-__LVSLOT_16:	.res 2
+__LVSLOT_10:	.res 2
+__LVSLOT_11:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
-__LVSLOT_5:	.res 1
-__LVSLOT_6:	.res 1
-__LVSLOT_7:	.res 1
-__LVSLOT_8:	.res 1
-__LVSLOT_9:	.res 1
+__LVSLOT_5:	.res 32
+__LVSLOT_6:	.res 4
+__LVSLOT_7:	.res 4
+__LVSLOT_8:	.res 2
+__LVSLOT_9:	.res 2
 ; Byte variables
-; ZP usage: 59 of 256 bytes ($00-$3A), 197 free
+; ZP usage: 54 of 256 bytes ($00-$35), 202 free
 ; ---------------------------------------------------------------------------
 
 
@@ -74,25 +69,14 @@ _MAIN$I                 = __LVSLOT_1
 _MAIN$J                 = __LVSLOT_2
 _MAIN$K                 = __LVSLOT_3
 _MAIN$S                 = __LVSLOT_4
-_MAIN$FOR_END_1         = __LVSLOT_5
-_MAIN$FOR_END_2         = __LVSLOT_6
-_MAIN$FOR_END_3         = __LVSLOT_7
-_MAIN$FOR_END_4         = __LVSLOT_8
-_MAIN$FOR_END_5         = __LVSLOT_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 21:     byte s = 0
 	STZ _MAIN$S
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 22:     for i = 0 to ROWS
 	STZ _MAIN$I
-__ZAP_while_1:
-	LDA _MAIN$I
-	CMP #$03
-	BCS __ZAP_endwhile_2
+__ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 23:         for j = 0 to COLS
 	STZ _MAIN$J
-__ZAP_while_4:
-	LDA _MAIN$J
-	CMP #$04
-	BCS __ZAP_endwhile_5
+__ZAP_for_body_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 24:             m[i][j] = i * 10 + j            ; computed value, two variable indices
 	LDA _MAIN$I
 	STA __TMP3
@@ -135,11 +119,13 @@ __ZAP_while_4:
 	PLA
 	STA _M,Y
 	INC _MAIN$J
-	JMP __ZAP_while_4
-__ZAP_endwhile_5:
+	LDA _MAIN$J
+	CMP #$04
+	BCC __ZAP_for_body_5
 	INC _MAIN$I
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+	LDA _MAIN$I
+	CMP #$03
+	BCC __ZAP_for_body_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 27:     m[2][3] = $EE                           ; constant indices
 	LDA #$EE
 	STA _M+11
@@ -152,24 +138,10 @@ __ZAP_endwhile_2:
 	STA _M+4,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 30:     for i = 0 to 2
 	STZ _MAIN$I
-	LDA #$02
-	STA _MAIN$FOR_END_1
-__ZAP_while_7:
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_1
-	BCC __ZAP_while_body_9
-	JMP __ZAP_endwhile_8
-__ZAP_while_body_9:
+__ZAP_for_body_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 31:         for j = 0 to 3
 	STZ _MAIN$J
-	LDA #$03
-	STA _MAIN$FOR_END_2
-__ZAP_while_10:
-	LDA _MAIN$J
-	CMP _MAIN$FOR_END_2
-	BCC __ZAP_while_body_12
-	JMP __ZAP_endwhile_11
-__ZAP_while_body_12:
+__ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 32:             wm[i][j] = i * $100 + j         ; word elements, odd stride 3*2
 	LDA _MAIN$I
 	LDX #$00
@@ -231,14 +203,14 @@ __ZAP_while_body_12:
 	LDA __TMP4
 	LDX __TMP4+1
 	STA __MATH_STACK+0
-	STX __MATH_STACK+0+1
+	STX __MATH_STACK+1
 	LDA _MAIN$J
 	LDX #$00
 	ASL
 	STA __MATH0
 	STZ __MATH0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+0+1
+	LDX __MATH_STACK+1
 	JSR __ADD16_AX
 	LDA __MATH0
 	LDX __MATH0+1
@@ -248,11 +220,17 @@ __ZAP_while_body_12:
 	PLA
 	STA _WM,Y
 	INC _MAIN$J
-	JMP __ZAP_while_10
-__ZAP_endwhile_11:
+	LDA _MAIN$J
+	CMP #$03
+	BCS __ZAP_endfor_16
+	JMP __ZAP_for_body_13
+__ZAP_endfor_16:
 	INC _MAIN$I
-	JMP __ZAP_while_7
-__ZAP_endwhile_8:
+	LDA _MAIN$I
+	CMP #$02
+	BCS __ZAP_endfor_12
+	JMP __ZAP_for_body_9
+__ZAP_endfor_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 35:     lm[1][1] = $11223344
 	LDA #$44
 	STA _LM+12
@@ -281,34 +259,13 @@ __ZAP_endwhile_8:
 	STA _LM+3,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 38:     for i = 0 to 2
 	STZ _MAIN$I
-	LDA #$02
-	STA _MAIN$FOR_END_3
-__ZAP_while_13:
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_3
-	BCC __ZAP_while_body_15
-	JMP __ZAP_endwhile_14
-__ZAP_while_body_15:
+__ZAP_for_body_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 39:         for j = 0 to 3
 	STZ _MAIN$J
-	LDA #$03
-	STA _MAIN$FOR_END_4
-__ZAP_while_16:
-	LDA _MAIN$J
-	CMP _MAIN$FOR_END_4
-	BCC __ZAP_while_body_18
-	JMP __ZAP_endwhile_17
-__ZAP_while_body_18:
+__ZAP_for_body_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 40:             for k = 0 to 4
 	STZ _MAIN$K
-	LDA #$04
-	STA _MAIN$FOR_END_5
-__ZAP_while_19:
-	LDA _MAIN$K
-	CMP _MAIN$FOR_END_5
-	BCC __ZAP_while_body_21
-	JMP __ZAP_endwhile_20
-__ZAP_while_body_21:
+__ZAP_for_body_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 41:                 cube[i][j][k] = i + j + k
 	LDA _MAIN$I
 	CLC
@@ -345,7 +302,7 @@ __ZAP_while_body_21:
 	LDA __TMP4
 	LDX __TMP4+1
 	STA __MATH_STACK+0
-	STX __MATH_STACK+0+1
+	STX __MATH_STACK+1
 	LDA _MAIN$J
 	LDX #$00
 	ASL
@@ -353,7 +310,7 @@ __ZAP_while_body_21:
 	STA __MATH0
 	STZ __MATH0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+0+1
+	LDX __MATH_STACK+1
 	JSR __ADD16_AX
 	LDA __MATH0
 	LDX __MATH0+1
@@ -363,14 +320,23 @@ __ZAP_while_body_21:
 	PLA
 	STA _CUBE,Y
 	INC _MAIN$K
-	JMP __ZAP_while_19
-__ZAP_endwhile_20:
+	LDA _MAIN$K
+	CMP #$04
+	BCS __ZAP_endfor_28
+	JMP __ZAP_for_body_25
+__ZAP_endfor_28:
 	INC _MAIN$J
-	JMP __ZAP_while_16
-__ZAP_endwhile_17:
+	LDA _MAIN$J
+	CMP #$03
+	BCS __ZAP_endfor_24
+	JMP __ZAP_for_body_21
+__ZAP_endfor_24:
 	INC _MAIN$I
-	JMP __ZAP_while_13
-__ZAP_endwhile_14:
+	LDA _MAIN$I
+	CMP #$02
+	BCS __ZAP_endfor_20
+	JMP __ZAP_for_body_17
+__ZAP_endfor_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 45:     bigm[19][19] = 7                        ; 400 bytes: generic path
 	LDA #<_BIGM
 	LDX #>_BIGM
@@ -449,6 +415,7 @@ __ZAP_endwhile_14:
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA _MAIN$I
+	LDX #$00
 	STA __TMP3
 	LDA #$00
 	STA __TMP3+1
@@ -482,6 +449,7 @@ __ZAP_endwhile_14:
 	TXA
 	PHA
 	LDA _MAIN$I
+	LDX #$00
 	LDX #$00
 	PHA
 	TXA
@@ -644,7 +612,7 @@ __ZAP_endwhile_14:
 	LDA __TMP4
 	LDX __TMP4+1
 	STA __MATH_STACK+0
-	STX __MATH_STACK+0+1
+	STX __MATH_STACK+1
 	LDA _MAIN$J
 	LDX #$00
 	ASL
@@ -652,7 +620,7 @@ __ZAP_endwhile_14:
 	STA __MATH0
 	STZ __MATH0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+0+1
+	LDX __MATH_STACK+1
 	JSR __ADD16_AX
 	LDA __MATH0
 	LDX __MATH0+1
@@ -708,16 +676,10 @@ __ZAP_endwhile_14:
 	STA _R+14
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 70:     for i = 0 to ROWS
 	STZ _MAIN$I
-__ZAP_while_22:
-	LDA _MAIN$I
-	CMP #$03
-	BCS __ZAP_endwhile_23
+__ZAP_for_body_29:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 71:         for j = 0 to COLS
 	STZ _MAIN$J
-__ZAP_while_25:
-	LDA _MAIN$J
-	CMP #$04
-	BCS __ZAP_endwhile_26
+__ZAP_for_body_33:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 72:             s = s + m[i][j]
 	LDA _MAIN$I
 	LDX #$00
@@ -731,11 +693,13 @@ __ZAP_while_25:
 	ADC _MAIN$S
 	STA _MAIN$S
 	INC _MAIN$J
-	JMP __ZAP_while_25
-__ZAP_endwhile_26:
+	LDA _MAIN$J
+	CMP #$04
+	BCC __ZAP_for_body_33
 	INC _MAIN$I
-	JMP __ZAP_while_22
-__ZAP_endwhile_23:
+	LDA _MAIN$I
+	CMP #$03
+	BCC __ZAP_for_body_29
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 75:     r[15] = s               ; $AB
 	LDA _MAIN$S
 	STA _R+15
@@ -778,6 +742,7 @@ __ZAP_endwhile_23:
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 81:     r[16] = low(loww(lbig[i][j]))     ; 44
 	LDA _MAIN$I
+	LDX #$00
 	STA __TMP3
 	LDA #$00
 	STA __TMP3+1
@@ -813,6 +778,7 @@ __ZAP_endwhile_23:
 	TXA
 	PHA
 	LDA _MAIN$J
+	LDX #$00
 	STA __TMP3
 	LDA #$00
 	ASL __TMP3
@@ -1106,11 +1072,17 @@ __ZAP_endwhile_23:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _MAIN$I
+	LDX #$00
+	STX __MATH0+1
 	SEC
 	SBC #$01
+	BCS __ZAP_SUB16C_NC_37
+	DEC __MATH0+1
+__ZAP_SUB16C_NC_37:
+	LDX __MATH0+1
 	STA __TMP3
+	STX __TMP3+1
 	LDA #$00
-	STA __TMP3+1
 	STA __TMP4
 	STA __TMP4+1
 	ASL __TMP3
@@ -1196,11 +1168,17 @@ __ZAP_endwhile_23:
 	STA _R+20
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 88:     r[21] = high(wbig[i - 1][j])      ; AB
 	LDA _MAIN$I
+	LDX #$00
+	STX __MATH0+1
 	SEC
 	SBC #$01
+	BCS __ZAP_SUB16C_NC_38
+	DEC __MATH0+1
+__ZAP_SUB16C_NC_38:
+	LDX __MATH0+1
 	STA __TMP3
+	STX __TMP3+1
 	LDA #$00
-	STA __TMP3+1
 	STA __TMP4
 	STA __TMP4+1
 	ASL __TMP3
@@ -1231,6 +1209,7 @@ __ZAP_endwhile_23:
 	TXA
 	PHA
 	LDA _MAIN$J
+	LDX #$00
 	STA __TMP3
 	LDA #$00
 	ASL __TMP3
@@ -1301,9 +1280,14 @@ __ZAP_endwhile_23:
 	TXA
 	PHA
 	LDA _MAIN$J
+	LDX #$00
+	STX __MATH0+1
 	CLC
 	ADC #$02
-	LDX #$00
+	BCC __ZAP_ADD16C_NC_39
+	INC __MATH0+1
+__ZAP_ADD16C_NC_39:
+	LDX __MATH0+1
 	PHA
 	TXA
 	PHA
@@ -1345,6 +1329,7 @@ __ZAP_endwhile_23:
 	STA _R+22
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 91:     r[23] = bbig[i][j + 2]            ; 5A
 	LDA _MAIN$I
+	LDX #$00
 	STA __TMP3
 	LDA #$00
 	STA __TMP3+1
@@ -1378,9 +1363,14 @@ __ZAP_endwhile_23:
 	TXA
 	PHA
 	LDA _MAIN$J
+	LDX #$00
+	STX __MATH0+1
 	CLC
 	ADC #$02
-	LDX #$00
+	BCC __ZAP_ADD16C_NC_40
+	INC __MATH0+1
+__ZAP_ADD16C_NC_40:
+	LDX __MATH0+1
 	PHA
 	TXA
 	PHA

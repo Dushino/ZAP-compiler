@@ -52,9 +52,9 @@ proc main()
 
     b1 = 128
     b2 = 128    
-    checkb(b1+b2,0)     ; 10
-    checkw(b1+b2,0)     ; 11
-    checkl(b1+b2,0)     ; 12
+    checkb(b1+b2,0)     ; 10  (BYTE param: 8-bit wrap)
+    checkw(b1+b2,$100)  ; 11  (WORD param: promoted, carry kept)
+    checkl(b1+b2,$100)  ; 12  (LONG param: promoted, carry kept)
 
     w1 = 0
     b1 = 255

@@ -93,6 +93,7 @@ _MAIN$LPTR              = __LVSLOT_2
 	LDA __MATH0
 	LDX __MATH0+1
 	STX __TMP2+1
+	LDY #$00
 	STA (_MAIN$WPTR),Y
 	INY
 	LDA __TMP2+1

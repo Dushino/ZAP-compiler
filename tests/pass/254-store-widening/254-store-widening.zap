@@ -45,7 +45,7 @@ proc main()
     r1 = $FFFFFFFF
     r1 = gw[i]          ; 00005678
     r2 = $FFFFFFFF
-    r2 = ~b             ; 00000011
+    r2 = ~b             ; FFFFFF11 (~ is computed in the target width, like -b)
     r3 = $FFFFFFFF
     r3 = high(w)        ; 000000AB
     r4 = $FFFFFFFF
@@ -55,7 +55,7 @@ proc main()
     r6 = $FFFFFFFF
     r6 = bf()           ; 00000077
     r7 = $FFFFFFFF
-    r7 = b + 1          ; 000000EF (BYTE arithmetic wraps)
+    r7 = b + 1          ; 000000EF (computed in 32 bits)
     r8 = w              ; X = $AB before the call
     r8 = wpick(2)       ; 1002
     bl[i] = w           ; large LONG array, WORD value

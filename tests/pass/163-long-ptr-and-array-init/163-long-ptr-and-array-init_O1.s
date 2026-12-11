@@ -11,7 +11,6 @@
 .segment "ZEROPAGE"
 ; System variables
 __MATH0                 = __LVSLOT_2
-__MATH1                 = __LVSLOT_3
 __TMP0                  = __LVSLOT_11
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_12
@@ -26,12 +25,11 @@ __LVSLOT_12:	.res 2
 __LVSLOT_13:	.res 2
 __LVSLOT_14:	.res 2
 __LVSLOT_2:	.res 4
-__LVSLOT_3:	.res 4
 __LVSLOT_8:	.res 4
 ; Pointer variables
 ; Long variables
 _LVAL:	.res 4
-; ZP usage: 28 of 256 bytes ($00-$1B), 228 free
+; ZP usage: 24 of 256 bytes ($00-$17), 232 free
 ; ---------------------------------------------------------------------------
 
 
@@ -238,14 +236,6 @@ __ZAP_else_1:
 	INC _MAIN$LPTR+1
 __ZAP_CARRY_ADD_PTR_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 44:     if lptr^ == $AABBCCDD
-	LDA #$DD
-	STA __MATH1
-	LDA #$CC
-	STA __MATH1+1
-	LDA #$BB
-	STA __MATH1+2
-	LDA #$AA
-	STA __MATH1+3
 	LDA (_MAIN$LPTR)
 	STA __MATH0
 	LDY #1
@@ -257,16 +247,16 @@ __ZAP_CARRY_ADD_PTR_5:
 	LDY #3
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+3
-	CMP __MATH1+3
+	CMP #$AA
 	BNE __ZAP_else_6
 	LDA __MATH0+2
-	CMP __MATH1+2
+	CMP #$BB
 	BNE __ZAP_else_6
 	LDA __MATH0+1
-	CMP __MATH1+1
+	CMP #$CC
 	BNE __ZAP_else_6
 	LDA __MATH0
-	CMP __MATH1
+	CMP #$DD
 	BNE __ZAP_else_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 45:         result = result + 1
 	INC _RESULT

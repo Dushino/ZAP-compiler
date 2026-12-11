@@ -11,28 +11,27 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_6
-__TMP0                  = __LVSLOT_8
+__MATH0                 = __LVSLOT_5
+__TMP0                  = __LVSLOT_7
 __TMP1:	.res 2
-__TMP2                  = __LVSLOT_9
-__TMP3                  = __LVSLOT_10
-__TMP4                  = __LVSLOT_11
+__TMP2                  = __LVSLOT_8
+__TMP3                  = __LVSLOT_9
+__TMP4                  = __LVSLOT_10
 ; Fixed-address variables
 _R                      = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_10:	.res 2
-__LVSLOT_11:	.res 2
 __LVSLOT_2:	.res 1
-__LVSLOT_3:	.res 1
-__LVSLOT_4:	.res 2
-__LVSLOT_6:	.res 4
+__LVSLOT_3:	.res 2
+__LVSLOT_5:	.res 4
+__LVSLOT_7:	.res 2
 __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Byte variables
 _NM:	.res 1
 ; Word variables
-; ZP usage: 20 of 256 bytes ($00-$13), 236 free
+; ZP usage: 19 of 256 bytes ($00-$12), 237 free
 ; ---------------------------------------------------------------------------
 
 
@@ -60,17 +59,11 @@ GLOBAL_START:
 ; -- Procedure MOVE --
 _MOVE:
 _MOVE$I                 = __LVSLOT_2
-_MOVE$FOR_END_1         = __LVSLOT_3
-_MOVE$__SBM_1           = __LVSLOT_4
+_MOVE$__SBM_1           = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 33:     for i = 0 to 8
 	LDA #$00
 	STA _MOVE$I
-	LDA #$08
-	STA _MOVE$FOR_END_1
-__ZAP_while_1:
-	LDA _MOVE$I
-	CMP _MOVE$FOR_END_1
-	BCS __ZAP_endwhile_2
+__ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 34:         sprites[i].x = sprites[i].x + sprites[i].dx
 	LDA _MOVE$I
 	ASL A
@@ -92,20 +85,21 @@ __ZAP_while_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 36:         if sprites[i].x > 200
 	LDA _SPRITES,Y
 	CMP #$C8
-	BEQ __ZAP_REL_ELSE_TMP_7
-	BCS __ZAP_then_6
-__ZAP_REL_ELSE_TMP_7:
-	JMP __ZAP_else_4
-__ZAP_then_6:
+	BEQ __ZAP_REL_ELSE_TMP_8
+	BCS __ZAP_then_7
+__ZAP_REL_ELSE_TMP_8:
+	JMP __ZAP_else_5
+__ZAP_then_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 37:             sprites[i].dx = 0
 	LDA #$00
 	STA _SPRITES+2,Y
-	JMP __ZAP_endif_5
-__ZAP_else_4:
-__ZAP_endif_5:
+	JMP __ZAP_endif_6
+__ZAP_else_5:
+__ZAP_endif_6:
 	INC _MOVE$I
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+	LDA _MOVE$I
+	CMP #$08
+	BCC __ZAP_for_body_1
 	RTS
 
 
@@ -115,23 +109,17 @@ __ZAP_endwhile_2:
 _MAIN:
 _MAIN$I                 = __LVSLOT_2
 _MAIN$K                 = __LVSLOT_1
-_MAIN$FOR_END_2         = __LVSLOT_3
-_MAIN$__SBM_2           = __LVSLOT_4
-_MAIN$__SBM_3           = __LVSLOT_4
-_MAIN$__SBM_4           = __LVSLOT_4
-_MAIN$__SBM_5           = __LVSLOT_4
+_MAIN$__SBM_2           = __LVSLOT_3
+_MAIN$__SBM_3           = __LVSLOT_3
+_MAIN$__SBM_4           = __LVSLOT_3
+_MAIN$__SBM_5           = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 44:     byte k = 84
 	LDA #$54
 	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 45:     for i = 0 to 8
 	LDA #$00
 	STA _MAIN$I
-	LDA #$08
-	STA _MAIN$FOR_END_2
-__ZAP_while_8:
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_2
-	BCS __ZAP_endwhile_9
+__ZAP_for_body_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 46:         sprites[i].x = i
 	LDA _MAIN$I
 	ASL A
@@ -151,8 +139,9 @@ __ZAP_while_8:
 	LDA #$02
 	STA _SPRITES+3,Y
 	INC _MAIN$I
-	JMP __ZAP_while_8
-__ZAP_endwhile_9:
+	LDA _MAIN$I
+	CMP #$08
+	BCC __ZAP_for_body_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 51:     sprites[7].x = 200
 	LDA #$C8
 	STA _SPRITES+28
@@ -254,6 +243,7 @@ __ZAP_endwhile_9:
 	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 65:     bigrecs[k].a = bigrecs[k].a + 3
 	LDA _MAIN$K
+	LDX #$00
 	STA __TMP3
 	LDA #$00
 	STA __TMP3+1

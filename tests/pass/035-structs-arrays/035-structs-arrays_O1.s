@@ -91,23 +91,26 @@ _MAIN$R                 = __LVSLOT_1
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$00
+	TAX
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	LDA #$00
+	TXA
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
 	STA __TMP1
 	LDA #<_MAIN$R
+	LDX #>_MAIN$R
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$01
+	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TYA
+	TXA
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA (__TMP0),Y
@@ -115,13 +118,15 @@ _MAIN$R                 = __LVSLOT_1
 	ADC __TMP1
 	STA __TMP1
 	LDA #<_MAIN$R
+	LDX #>_MAIN$R
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$02
+	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TYA
+	TXA
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA (__TMP0),Y

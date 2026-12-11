@@ -138,6 +138,7 @@ __ZAP_bool_false_9:
 	LDA #$00
 __ZAP_bool_end_10:
 	LDX #$00
+	LDX #$00
 	RTS
 
 

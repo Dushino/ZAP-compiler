@@ -290,17 +290,8 @@ __ZAP_endif_23:
 	LDX __MATH0+1
 	STA _MAIN$FOR_END_1
 	STX _MAIN$FOR_END_1+1
-__ZAP_while_25:
-	LDA _MAIN$PTR_VAR
-	LDX _MAIN$PTR_VAR+1
-	CPX _MAIN$FOR_END_1+1
-	BCC __ZAP_while_body_27
-	BNE __ZAP_REL_ELSE_TMP_28
-	CMP _MAIN$FOR_END_1
-	BCC __ZAP_while_body_27
-__ZAP_REL_ELSE_TMP_28:
-	JMP __ZAP_endwhile_26
-__ZAP_while_body_27:
+	JMP __ZAP_for_next_27
+__ZAP_for_body_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 61:         result_word = result_word + 1
 	INC _MAIN$RESULT_WORD
 	BNE __ZAP_INC_WORD_29
@@ -310,8 +301,17 @@ __ZAP_INC_WORD_29:
 	BNE __ZAP_INC_WORD_30
 	INC _MAIN$PTR_VAR+1
 __ZAP_INC_WORD_30:
-	JMP __ZAP_while_25
-__ZAP_endwhile_26:
+__ZAP_for_next_27:
+	LDA _MAIN$PTR_VAR
+	LDX _MAIN$PTR_VAR+1
+	CPX _MAIN$FOR_END_1+1
+	BCC __ZAP_REL_ELSE_TMP_31
+	BNE __ZAP_endfor_28
+	CMP _MAIN$FOR_END_1
+	BCS __ZAP_endfor_28
+__ZAP_REL_ELSE_TMP_31:
+	JMP __ZAP_for_body_25
+__ZAP_endfor_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 65:     result = 1
 	LDA #$01
 	STA _RESULT

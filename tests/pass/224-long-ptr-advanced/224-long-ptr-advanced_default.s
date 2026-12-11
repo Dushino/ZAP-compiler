@@ -11,34 +11,33 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_7
-__MATH0                 = __LVSLOT_8
-__MATH1                 = __LVSLOT_9
-__TMP0                  = __LVSLOT_10
+__MATH_STACK            = __LVSLOT_6
+__MATH0                 = __LVSLOT_7
+__MATH1                 = __LVSLOT_8
+__TMP0                  = __LVSLOT_9
 __TMP1:	.res 2
-__TMP2                  = __LVSLOT_11
-__TMP3                  = __LVSLOT_12
+__TMP2                  = __LVSLOT_10
+__TMP3                  = __LVSLOT_11
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 __LVSLOT_10:	.res 2
 __LVSLOT_11:	.res 2
-__LVSLOT_12:	.res 2
 __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 4
 __LVSLOT_4:	.res 4
 __LVSLOT_5:	.res 1
-__LVSLOT_6:	.res 1
-__LVSLOT_7:	.res 32
+__LVSLOT_6:	.res 32
+__LVSLOT_7:	.res 4
 __LVSLOT_8:	.res 4
-__LVSLOT_9:	.res 4
+__LVSLOT_9:	.res 2
 ; Pointer variables
 ; Byte variables
 ; Long variables
 _LVAL1:	.res 4
 _LVAL2:	.res 4
-; ZP usage: 70 of 256 bytes ($00-$45), 186 free
+; ZP usage: 69 of 256 bytes ($00-$44), 187 free
 ; ---------------------------------------------------------------------------
 
 
@@ -96,7 +95,6 @@ _MAIN$LPTR2             = __LVSLOT_2
 _MAIN$DIST              = __LVSLOT_3
 _MAIN$SUM               = __LVSLOT_4
 _MAIN$J                 = __LVSLOT_5
-_MAIN$FOR_END_1         = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 26:     long sum = 0
 	STZ _MAIN$SUM
 	STZ _MAIN$SUM+1
@@ -243,14 +241,7 @@ __ZAP_endif_10:
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 54:     for j = 0 to 4
 	STZ _MAIN$J
-	LDA #$04
-	STA _MAIN$FOR_END_1
-__ZAP_while_13:
-	LDA _MAIN$J
-	CMP _MAIN$FOR_END_1
-	BCC __ZAP_while_body_15
-	JMP __ZAP_endwhile_14
-__ZAP_while_body_15:
+__ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 55:         sum = sum + lptr^
 	LDA _MAIN$SUM
 	STA __MATH0
@@ -311,33 +302,36 @@ __ZAP_while_body_15:
 	CLC
 	ADC #$04
 	STA _MAIN$LPTR
-	BCC __ZAP_CARRY_ADD_PTR_16
+	BCC __ZAP_CARRY_ADD_PTR_17
 	INC _MAIN$LPTR+1
-__ZAP_CARRY_ADD_PTR_16:
+__ZAP_CARRY_ADD_PTR_17:
 	INC _MAIN$J
-	JMP __ZAP_while_13
-__ZAP_endwhile_14:
+	LDA _MAIN$J
+	CMP #$04
+	BCS __ZAP_endfor_16
+	JMP __ZAP_for_body_13
+__ZAP_endfor_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 59:     if sum == $AAAAAAAA
 	LDA _MAIN$SUM+3
 	CMP #$AA
-	BNE __ZAP_REL_ELSE_TMP_20
+	BNE __ZAP_REL_ELSE_TMP_21
 	LDA _MAIN$SUM+2
 	CMP #$AA
-	BNE __ZAP_REL_ELSE_TMP_20
+	BNE __ZAP_REL_ELSE_TMP_21
 	LDA _MAIN$SUM+1
 	CMP #$AA
-	BNE __ZAP_REL_ELSE_TMP_20
+	BNE __ZAP_REL_ELSE_TMP_21
 	LDA _MAIN$SUM
 	CMP #$AA
-	BEQ __ZAP_then_19
-__ZAP_REL_ELSE_TMP_20:
-	JMP __ZAP_else_17
-__ZAP_then_19:
+	BEQ __ZAP_then_20
+__ZAP_REL_ELSE_TMP_21:
+	JMP __ZAP_else_18
+__ZAP_then_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 60:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_18
-__ZAP_else_17:
-__ZAP_endif_18:
+	JMP __ZAP_endif_19
+__ZAP_else_18:
+__ZAP_endif_19:
 	RTS
 ; ---------------------------------------------------------------------------
 

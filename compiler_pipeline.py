@@ -1336,9 +1336,9 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
                 var_t = tc.check(st.var)
                 temp_names: set[str] = set()
 
-                # Mirror codegen: FOR_END temp only when end is not a simple Identifier
-                # (_gen_for_const_step and _gen_for_general both skip the temp for Identifier ends)
-                if not isinstance(st.end, Identifier):
+                # Same predicate as codegen: FOR_END temp only when end is neither a
+                # constant (immediate compare) nor a plain variable
+                if CodeGen.for_operand_needs_temp(st.end, tc.symtab):
                     end_t = tc.check(st.end)
                     end_is_word = (
                         var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or
@@ -1350,9 +1350,9 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
                     declare_temp(local_tbl, proc_name, end_name, end_type_base)
                     temp_names.add(end_name)
 
-                # Mirror codegen: FOR_STEP temp only when step is neither IntLiteral nor Identifier
-                # (_gen_for_general uses Identifier steps directly; IntLiteral uses _gen_for_const_step)
-                if not isinstance(step_expr, IntLiteral) and not isinstance(step_expr, Identifier):
+                # Same predicate as codegen (_gen_for): FOR_STEP temp only when step is neither
+                # a constant nor a plain variable
+                if CodeGen.for_operand_needs_temp(st.step, tc.symtab):
                     step_t = tc.check(step_expr)
                     step_is_word = (
                         var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or

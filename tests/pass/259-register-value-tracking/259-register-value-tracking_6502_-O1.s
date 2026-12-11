@@ -10,30 +10,29 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP0                  = __LVSLOT_11
+__TMP0                  = __LVSLOT_10
 ; Fixed-address variables
 _R                      = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_11:	.res 2
+__LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
-__LVSLOT_4:	.res 1
-__LVSLOT_5:	.res 2
-__LVSLOT_7:	.res 2
+__LVSLOT_4:	.res 2
+__LVSLOT_6:	.res 2
 ; Pointer variables
 ; Byte variables
 _G:	.res 1
 _MAIN$E:	.res 1
 ; Word variables
 _GW:	.res 2
-; ZP usage: 14 of 256 bytes ($00-$0D), 242 free
+; ZP usage: 13 of 256 bytes ($00-$0C), 243 free
 ; ---------------------------------------------------------------------------
 
 
 .segment "BSS"
 ; Shared slots (BSS)
-__LVSLOT_6:	.res 8
+__LVSLOT_5:	.res 8
 ; Arrays (BSS)
 _GARR:	.res 8
 
@@ -49,7 +48,7 @@ GLOBAL_START:
 ; ---------------------------------------------------------------------------
 ; -- Procedure SETG --
 _SETG:
-_SETG$V                 = __LVSLOT_4
+_SETG$V                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 10:     g = v
 	STA _G
 	RTS
@@ -80,15 +79,14 @@ _BUMP:
 ; -- Procedure MAIN --
 _MAIN:
 _MAIN$A                 = __LVSLOT_1
-_MAIN$B                 = __LVSLOT_3
-_MAIN$C                 = __LVSLOT_4
-_MAIN$D                 = __LVSLOT_3
-_MAIN$I                 = __LVSLOT_3
-_MAIN$K                 = __LVSLOT_4
-_MAIN$P                 = __LVSLOT_5
-_MAIN$ARR               = __LVSLOT_6
-_MAIN$W                 = __LVSLOT_7
-_MAIN$FOR_END_1         = __LVSLOT_2
+_MAIN$B                 = __LVSLOT_2
+_MAIN$C                 = __LVSLOT_3
+_MAIN$D                 = __LVSLOT_2
+_MAIN$I                 = __LVSLOT_2
+_MAIN$K                 = __LVSLOT_3
+_MAIN$P                 = __LVSLOT_4
+_MAIN$ARR               = __LVSLOT_5
+_MAIN$W                 = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 23:     byte a = 7
 	LDA #$07
 	STA _MAIN$A
@@ -236,12 +234,7 @@ __ZAP_DEC_WORD_9:
 	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 84:     for i = 0 to 5
 	STA _MAIN$I
-	LDA #$05
-	STA _MAIN$FOR_END_1
-__ZAP_while_10:
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endwhile_11
+__ZAP_for_body_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 85:         k = k + i
 	LDA _MAIN$K
 	CLC
@@ -251,8 +244,9 @@ __ZAP_while_10:
 	LDY _MAIN$I
 	STA _MAIN$ARR,Y
 	INC _MAIN$I
-	JMP __ZAP_while_10
-__ZAP_endwhile_11:
+	LDA _MAIN$I
+	CMP #$05
+	BCC __ZAP_for_body_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 88:     r[16] = k                   ; 0A
 	LDA _MAIN$K
 	STA _R+16
@@ -288,14 +282,14 @@ __ZAP_endwhile_11:
 	LDA #$02
 	STA _MAIN$D
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 100:     while d < 5
-__ZAP_while_13:
+__ZAP_while_14:
 	LDA _MAIN$D
 	CMP #$05
-	BCS __ZAP_endwhile_14
+	BCS __ZAP_endwhile_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 101:         d = d + 1
 	INC _MAIN$D
-	JMP __ZAP_while_13
-__ZAP_endwhile_14:
+	JMP __ZAP_while_14
+__ZAP_endwhile_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 103:     r[21] = d                   ; 05
 	LDA _MAIN$D
 	STA _R+21
@@ -305,13 +299,13 @@ __ZAP_endwhile_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 106:     if r[0] == 7
 	LDA _R
 	CMP #$07
-	BNE __ZAP_else_16
+	BNE __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 107:         e = e + 10
 	LDA _MAIN$E
 	CLC
 	ADC #$0A
 	STA _MAIN$E
-__ZAP_else_16:
+__ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 109:     e = e + 1
 	INC _MAIN$E
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 110:     r[22] = e                   ; 0C

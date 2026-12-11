@@ -11,22 +11,21 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP0                  = __LVSLOT_11
-__TMP3                  = __LVSLOT_13
-__TMP4                  = __LVSLOT_14
+__TMP0                  = __LVSLOT_10
+__TMP3                  = __LVSLOT_12
+__TMP4                  = __LVSLOT_13
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
-__LVSLOT_11:	.res 2
+__LVSLOT_10:	.res 2
+__LVSLOT_12:	.res 2
 __LVSLOT_13:	.res 2
-__LVSLOT_14:	.res 2
 __LVSLOT_4:	.res 1
 __LVSLOT_5:	.res 1
-__LVSLOT_6:	.res 1
-__LVSLOT_7:	.res 2
+__LVSLOT_6:	.res 2
 ; Byte variables
 ; Word variables
-; ZP usage: 11 of 256 bytes ($00-$0A), 245 free
+; ZP usage: 10 of 256 bytes ($00-$09), 246 free
 ; ---------------------------------------------------------------------------
 
 
@@ -55,12 +54,11 @@ _MAIN:
 _MAIN$PTS               = __LVSLOT_1
 _MAIN$SRC               = __LVSLOT_2
 _MAIN$GRID              = __LVSLOT_3
-_MAIN$I                 = __LVSLOT_6
+_MAIN$I                 = __LVSLOT_5
 _MAIN$J                 = __LVSLOT_4
-_MAIN$SUM               = __LVSLOT_6
-_MAIN$FOR_END_1         = __LVSLOT_5
-_MAIN$__SBM_1           = __LVSLOT_7
-_MAIN$__SBM_2           = __LVSLOT_7
+_MAIN$SUM               = __LVSLOT_5
+_MAIN$__SBM_1           = __LVSLOT_6
+_MAIN$__SBM_2           = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 38:     Point src[3] = {{1, 2}, {3, 4}, {5, 6}}
 	LDA #$01
 	STA _MAIN$SRC+0
@@ -183,12 +181,7 @@ __ZAP_endif_26:
 	STZ _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 88:     for j = 0 to 3
 	STZ _MAIN$J
-	LDA #$03
-	STA _MAIN$FOR_END_1
-__ZAP_while_28:
-	LDA _MAIN$J
-	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endwhile_29
+__ZAP_for_body_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 89:         sum = sum + src[j].x
 	LDA _MAIN$J
 	ASL A
@@ -198,17 +191,18 @@ __ZAP_while_28:
 	ADC _MAIN$SUM
 	STA _MAIN$SUM
 	INC _MAIN$J
-	JMP __ZAP_while_28
-__ZAP_endwhile_29:
+	LDA _MAIN$J
+	CMP #$03
+	BCC __ZAP_for_body_28
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 91:     if sum == 9
 	LDA _MAIN$SUM
 	CMP #$09
-	BNE __ZAP_else_31
+	BNE __ZAP_else_32
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 92:         result = result + 1     ; 10
 	INC _RESULT
-	JMP __ZAP_endif_32
-__ZAP_else_31:
-__ZAP_endif_32:
+	JMP __ZAP_endif_33
+__ZAP_else_32:
+__ZAP_endif_33:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 96:     grid[1].col[2] = 77
 	LDA #$03
 	LDX #$00
@@ -248,6 +242,7 @@ __ZAP_endif_32:
 	STX __TMP0+1
 	LDA #$02
 	LDX #$00
+	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
@@ -257,12 +252,12 @@ __ZAP_endif_32:
 	LDY #$00
 	LDA (__TMP0),Y
 	CMP #$4D
-	BNE __ZAP_else_34
+	BNE __ZAP_else_35
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 98:         result = result + 1     ; 11
 	INC _RESULT
-	JMP __ZAP_endif_35
-__ZAP_else_34:
-__ZAP_endif_35:
+	JMP __ZAP_endif_36
+__ZAP_else_35:
+__ZAP_endif_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 100:     j = 0
 	STZ _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 101:     grid[j].col[1] = 88
@@ -305,6 +300,7 @@ __ZAP_endif_35:
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 102:     if grid[j].col[1] == 88
 	LDA _MAIN$J
+	LDX #$00
 	STA __TMP3
 	LDA #$00
 	STA __TMP4
@@ -331,6 +327,7 @@ __ZAP_endif_35:
 	STX __TMP0+1
 	LDA #$01
 	LDX #$00
+	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
@@ -340,12 +337,12 @@ __ZAP_endif_35:
 	LDY #$00
 	LDA (__TMP0),Y
 	CMP #$58
-	BNE __ZAP_else_37
+	BNE __ZAP_else_38
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 103:         result = result + 1     ; 12
 	INC _RESULT
-	JMP __ZAP_endif_38
-__ZAP_else_37:
-__ZAP_endif_38:
+	JMP __ZAP_endif_39
+__ZAP_else_38:
+__ZAP_endif_39:
 	RTS
 ; ---------------------------------------------------------------------------
 
