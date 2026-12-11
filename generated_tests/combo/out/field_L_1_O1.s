@@ -238,14 +238,6 @@ _MAIN:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	JSR MOD32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_1.zap 55:     res[4] = st.fl
 	LDA __MATH0
 	STA _RES+16
@@ -517,14 +509,6 @@ _MAIN:
 	LDA _L1+3
 	STA __MATH0+3
 	JSR MOD32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_1.zap 73:     res[13] = st.fl
 	LDA __MATH0
 	STA _RES+52
@@ -802,14 +786,6 @@ _MAIN:
 	LDA _L1+3
 	STA __MATH0+3
 	JSR MOD32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_1.zap 91:     res[22] = st.fl
 	LDA __MATH0
 	STA _RES+88
@@ -1090,14 +1066,6 @@ _MAIN:
 	LDA _L1+3
 	STA __MATH0+3
 	JSR MOD32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_1.zap 109:     res[31] = st.fl
 	LDA __MATH0
 	STA _RES+124
@@ -1415,14 +1383,6 @@ _MAIN:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	JSR NEG32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_1.zap 131:     res[42] = st.fl
 	LDA __MATH0
 	STA _RES+168

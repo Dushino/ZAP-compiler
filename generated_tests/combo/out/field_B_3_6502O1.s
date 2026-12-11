@@ -108,7 +108,6 @@ _MAIN:
 	LDA __MATH0
 	CLC
 	ADC __MATH1
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_3.zap 47:     res[0] = st.fb
 	STA __MATH0
 	LDA #$00
@@ -254,7 +253,6 @@ _MAIN:
 	LDA __MATH0
 	CLC
 	ADC __MATH1
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_3.zap 59:     res[6] = st.fb
 	STA __MATH0
 	LDA #$00

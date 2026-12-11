@@ -116,7 +116,6 @@ _MAIN:
 	ASL __TMP0
 	ROL __TMP0+1
 	LDA __TMP0
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 47:     res[0] = st.fb
 	STA __MATH0
 	LDA #$00
@@ -144,7 +143,6 @@ __ZAP_LSHIFT_LOOP_1:
 	BNE __ZAP_LSHIFT_LOOP_1
 __ZAP_LSHIFT_END_2:
 	LDA __TMP0
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 49:     res[1] = st.fb
 	STA __MATH0
 	LDA #$00
@@ -163,7 +161,6 @@ __ZAP_LSHIFT_END_2:
 	LSR __TMP0+1
 	ROR __TMP0
 	LDA __TMP0
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 51:     res[2] = st.fb
 	STA _RES+8
 	LDA __MATH0+1
@@ -191,7 +188,6 @@ __ZAP_LSHIFT_END_2:
 	LSR __TMP0+1
 	ROR __TMP0
 	LDA __TMP0
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 53:     res[3] = st.fb
 	STA _RES+12
 	LDA __MATH0+1
@@ -239,8 +235,6 @@ __ZAP_RSHIFT_END_4:
 	TXA
 	STA __MATH0+1
 	JSR NEG16
-	LDA __MATH0
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 57:     res[5] = st.fb
 	LDA #$00
 	STA __MATH0+1
@@ -447,8 +441,6 @@ __ZAP_RSHIFT_END_4:
 	LDA _L2+3
 	STA __MATH0+3
 	JSR NEG32
-	LDA __MATH0
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 73:     res[13] = st.fb
 	LDA #$00
 	STA __MATH0+1
@@ -461,7 +453,6 @@ __ZAP_RSHIFT_END_4:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 74:     st.fb = ~l2
 	LDA _L2
 	EOR #$FF
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 75:     res[14] = st.fb
 	STA _RES+56
 	LDA __MATH0+1
@@ -474,7 +465,6 @@ __ZAP_RSHIFT_END_4:
 	SBC _B2
 	CLC
 	ADC _B2
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 77:     res[15] = st.fb
 	STA _RES+60
 	LDA __MATH0+1
@@ -530,7 +520,6 @@ __ZAP_RSHIFT_END_4:
 	LDA _B2
 	LDX #$00
 	JSR __MUL8_A
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 83:     res[18] = st.fb
 	STA __MATH0
 	LDA #$00
@@ -587,7 +576,6 @@ __ZAP_RSHIFT_END_4:
 	JSR __MUL8_A
 	CLC
 	ADC _B2
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 89:     res[21] = st.fb
 	STA __MATH0
 	LDA #$00
@@ -623,7 +611,6 @@ __ZAP_RSHIFT_END_4:
 	LDA _B2
 	LDX #$00
 	JSR __DIV8_A
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 93:     res[23] = st.fb
 	STA __MATH0
 	LDA #$00
@@ -639,7 +626,6 @@ __ZAP_RSHIFT_END_4:
 	SEC
 	SBC _B2
 	LSR
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 95:     res[24] = st.fb
 	STA _RES+96
 	LDA __MATH0+1
@@ -656,7 +642,6 @@ __ZAP_RSHIFT_END_4:
 	LDA __MATH0
 	CLC
 	ADC __MATH1
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 97:     res[25] = st.fb
 	STA _RES+100
 	LDA __MATH0+1
@@ -713,7 +698,6 @@ __ZAP_RSHIFT_END_4:
 	LDA _W2
 	LDX _W2+1
 	JSR __MUL16_8_A
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 103:     res[28] = st.fb
 	STA __MATH0
 	LDA #$00
@@ -775,7 +759,6 @@ __ZAP_RSHIFT_END_4:
 	LDA __MATH0
 	CLC
 	ADC __MATH1
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 109:     res[31] = st.fb
 	STA __MATH0
 	LDA #$00
@@ -814,7 +797,6 @@ __ZAP_RSHIFT_END_4:
 	LDA _W2
 	LDX _W2+1
 	JSR __DIV16_AX
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 113:     res[33] = st.fb
 	STA __MATH0
 	LDA #$00
@@ -954,8 +936,6 @@ __ZAP_RSHIFT_END_4:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR MUL32
-	LDA __MATH0
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 123:     res[38] = st.fb
 	LDA #$00
 	STA __MATH0+1
@@ -1089,8 +1069,6 @@ __ZAP_RSHIFT_END_4:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR DIV32
-	LDA __MATH0
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_2.zap 133:     res[43] = st.fb
 	LDA #$00
 	STA __MATH0+1

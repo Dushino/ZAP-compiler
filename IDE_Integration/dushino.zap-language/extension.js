@@ -15,12 +15,18 @@ function stripLineComment(raw) {
     return s;
 }
 
+// Drop leading STATIC / VOLATILE type modifiers so "volatile byte flag" is parsed like "byte flag".
+// (CONST is kept: constants are recognised separately.)
+function stripDeclModifiers(code) {
+    return code.replace(/^(?:(?:static|volatile)\s+)+/i, '');
+}
+
 // ZAP keywords that cannot be type names in a variable declaration.
 // Includes primitive types (byte/word/long) so parseVarDecls only captures struct-typed vars.
 const ZAP_KEYWORDS = new Set([
     'proc', 'func', 'if', 'else', 'elseif', 'while', 'for', 'repeat',
     'switch', 'case', 'default', 'break', 'continue', 'return', 'end',
-    'until', 'struct', 'union', 'enum', 'const', 'asm', 'byte', 'word', 'long',
+    'until', 'struct', 'union', 'enum', 'const', 'static', 'volatile', 'asm', 'byte', 'word', 'long',
     'and', 'or', 'not', 'true', 'false', 'nil',
     'peek', 'poke', 'low', 'high', 'loww', 'highw', 'sizeof'
 ]);
@@ -30,7 +36,7 @@ const ZAP_KEYWORDS = new Set([
 const ZAP_FLOW_KW = new Set([
     'proc', 'func', 'if', 'else', 'elseif', 'while', 'for', 'repeat',
     'switch', 'case', 'default', 'break', 'continue', 'return', 'end',
-    'until', 'struct', 'union', 'enum', 'const', 'asm', 'and', 'or', 'not', 'true', 'false', 'nil',
+    'until', 'struct', 'union', 'enum', 'const', 'static', 'volatile', 'asm', 'and', 'or', 'not', 'true', 'false', 'nil',
     'peek', 'poke', 'low', 'high', 'loww', 'highw', 'sizeof'
 ]);
 
@@ -154,7 +160,7 @@ function parseDeclaratorList(rest, prefixCaret) {
 function parseVarDecls(lines) {
     const vars = new CIMap();
     for (const raw of lines) {
-        const code = stripLineComment(raw).trim();
+        const code = stripDeclModifiers(stripLineComment(raw).trim());
         // Match: [^]TYPE[^] rest_of_declarators  (prefix ^ is legacy; suffix ^ is old style)
         const m = code.match(/^(\^?)(\w+)(\^?)\s+(.+)/);
         if (!m) continue;
@@ -202,7 +208,7 @@ function parseAllSymbols(lines) {
     let inStructOrEnum = false;
 
     for (const raw of lines) {
-        const code = stripLineComment(raw).trim();
+        const code = stripDeclModifiers(stripLineComment(raw).trim());
         if (!code) continue;
 
         // Struct/union/enum body — capture the type name, skip internal field lines
@@ -302,7 +308,7 @@ function wordCol(text, word) {
 function findDefinitionLocation(word, linesWithSource) {
     const wl = word.toLowerCase();
     for (const { text, file, lineNum } of linesWithSource) {
-        const code = stripLineComment(text).trim();
+        const code = stripDeclModifiers(stripLineComment(text).trim());
 
         // proc name(
         const procM = code.match(/^proc\s+(\w+)\s*\(/i);

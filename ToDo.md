@@ -22,7 +22,7 @@
 
 ## Follow-ups of optimisation step 3 — register value tracking `regopt.py` (2026-12-11)
 
-[ ] Add a `volatile` qualifier (or reuse #PORT semantics) for globals updated by interrupt handlers: regopt reuses a global's value for a second read inside one segment (BIOS `if low(SYS_TMR) != oldtmr / oldtmr = low(SYS_TMR)` now stores the compared value); loops are safe (labels reset the state)
+[x] `volatile` modifier implemented (2026-12-11, variant B: all variables optimised, `volatile` / `@addr` / `#PORT` never) — BIOS (other repo) must declare its interrupt-shared variables volatile: `SYS_TMR`, `ACIA_WPOS`, `ACIA_BUFPTR`, the ACIA receive buffer and everything `VGA_ON_TIMER` (called from the IRQ) shares with the main program
 [ ] Values are not carried across labels: reloads after a merge point (e.g. `else:` reached only by branches with the same A) remain — needs predecessor-aware merging, safe only together with `volatile`
 [x] Peephole rules overlapping with regopt removed by measurement (2026-12-11, `generated_tests/opt_audit/rule_ablation.py`, see PROGRESS "Peephole consolidation")
 [ ] Remaining peephole rules with a small measured benefit that regopt could absorb: Rule A (STA/STZ same address, +4 B), 8-instruction AND/ORA/EOR temp shuffle (+2 B), OPT-10 `LDA addr / TAX` → `LDX addr` (+2 B), OPT-7 CMP #0 incl. carry use (+340 B — regopt handles only the N/Z case); re-run rule_ablation.py after every regopt extension
@@ -49,6 +49,7 @@
 
 [ ] Short branches (Bxx) vs JMP: check that a short branch is used wherever the target is in range. It depends on code size; typically loops and SWITCH, possibly other constructs. Goal: a short branch wherever possible (today codegen emits "Bxx skip / JMP target" and relies on `_branch_inversion`, which uses conservative size estimates — audit the cases where the JMP stays)
 [ ] The Action! compiler gets slightly better results for `test_f()` in benchmarks/benchmarks.zap: find out why and whether ZAP can do a similar optimisation
+[ ] Fix the broken VS Code plugin zap-language: no icon, no name "ZAP! Language", no Details and no Features in the extension view. First findings (2026-12-11): package.json has `displayName` "Zap language support" (not "ZAP! Language") and `icon` icons/icon.png (present in the .vsix); the .vsix was repackaged at 11:28 by IDE_Integration/create_vsix.sh (modified in the working tree) — check the generated extension.vsixmanifest / [Content_Types].xml, the README/CHANGELOG pickup (Details, Features) and the packaging script
 [ ] Loops generally run better from N down to 0: a counting loop such as the array-copy loop
     `LDX #$00 / L: … / INX / CPX #4 / BNE L` becomes `LDX #$03 / L: … / DEX / BNE L` (no CPX
     in every pass). Agreed form (user, 2026-12-11): `LDX #n-1 / L: … / DEX / BPL L` — `DEX / BNE`
@@ -56,6 +57,13 @@
     base-1 operands (`LDA data-1,X / STA dst-1,X`) and `DEX / BNE L`. Candidates: array/struct/string copy loops (`__ZAP_ARR_COPY`,
     COPY_BYTES), `for` loops whose variable is used only as a counter / index where the
     order does not matter, math routine loops
+
+## Follow-ups of VOLATILE (2026-12-11)
+
+[ ] The test runner cannot observe volatile behaviour (no interrupts in the simulator); `generated_tests/volatile/check_volatile.py` checks the generated code — consider an "asm expectations" file type for tests/pass so such checks run in `make tests`
+[ ] A FOR loop with a plain non-volatile variable as bound compares against the variable in every pass; if the body changes the variable, this differs from the documented "bound evaluated once" (pre-existing) — use a temp when the body assigns the variable or calls a procedure that may change a global bound
+[ ] Pointer to volatile data: `p^` reads are value-tracked by regopt (key = pointer); only the pointer variable itself can be volatile today
+[ ] Tests that dump a fixed zero-page window (200, 206, 207) depend on the variable layout; dump the variables by label instead
 
 ## Follow-ups of optimisation C7 — SWITCH (2026-12-11)
 

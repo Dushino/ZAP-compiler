@@ -121,9 +121,10 @@ _MAIN:
 	STA _RES+2
 	STA _RES+3
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 48:     pW(b1 - b2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _B2
 	LDX #$00
 	JSR __SUB16_AX
@@ -139,9 +140,10 @@ _MAIN:
 	STA _RES+6
 	STA _RES+7
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 50:     pW(b1 * b2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _B2
 	LDX #$00
 	JSR __MUL16_AX
@@ -155,9 +157,10 @@ _MAIN:
 	STA _RES+10
 	STA _RES+11
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 52:     pW(b1 / b2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _B2
 	LDX #$00
 	JSR __DIV16_AX
@@ -171,9 +174,10 @@ _MAIN:
 	STA _RES+14
 	STA _RES+15
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 54:     pW(b1 % b2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _B2
 	LDX #$00
 	JSR __MOD16_AX
@@ -229,9 +233,10 @@ _MAIN:
 	STA _RES+30
 	STA _RES+31
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 62:     pW(b2 - b1)
-	STA __MATH0+1
 	LDA _B2
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _B1
 	LDX #$00
 	JSR __SUB16_AX
@@ -247,9 +252,10 @@ _MAIN:
 	STA _RES+34
 	STA _RES+35
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 64:     pW(b1 + w2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __ADD16_AX
@@ -265,9 +271,10 @@ _MAIN:
 	STA _RES+38
 	STA _RES+39
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 66:     pW(b1 - w2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __SUB16_AX
@@ -283,9 +290,10 @@ _MAIN:
 	STA _RES+42
 	STA _RES+43
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 68:     pW(b1 * w2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __MUL16_AX
@@ -299,9 +307,10 @@ _MAIN:
 	STA _RES+46
 	STA _RES+47
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 70:     pW(b1 / w2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __DIV16_AX
@@ -315,9 +324,10 @@ _MAIN:
 	STA _RES+50
 	STA _RES+51
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 72:     pW(b1 % w2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __MOD16_AX
@@ -331,9 +341,10 @@ _MAIN:
 	STA _RES+54
 	STA _RES+55
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 74:     pW(b1 & w2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
@@ -357,9 +368,10 @@ _MAIN:
 	STA _RES+58
 	STA _RES+59
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 76:     pW(b1 | w2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
@@ -383,9 +395,10 @@ _MAIN:
 	STA _RES+62
 	STA _RES+63
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 78:     pW(b1 ^ w2)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
@@ -598,9 +611,10 @@ _MAIN:
 	STA _RES+102
 	STA _RES+103
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 98:     pW(b2 - w1)
-	STA __MATH0+1
 	LDA _B2
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W1
 	LDX _W1+1
 	JSR __SUB16_AX
@@ -859,14 +873,13 @@ _MAIN:
 	STA _RES+150
 	STA _RES+151
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 122:     pW(b1 << s)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	STA __MATH1+1
 	LDA _S
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	LDA __MATH1
 	STA __TMP2
 	LDA __MATH0
 	LDX __MATH0+1
@@ -948,14 +961,13 @@ __ZAP_LSHIFT_END_2:
 	STA _RES+162
 	STA _RES+163
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_0.zap 128:     pW(b1 >> s)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	STA __MATH1+1
 	LDA _S
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	LDA __MATH1
 	STA __TMP2
 	LDA __MATH0
 	LDX __MATH0+1

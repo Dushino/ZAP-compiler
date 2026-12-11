@@ -25,16 +25,16 @@ and applies, one at a time and re-analysing after every change, until nothing ch
   * CMP/CPX/CPY #0 whose N/Z already reflect the register → removed;
   * redundant CLC/SEC → removed;
   * store of the value the cell already holds, or store overwritten before any read
-    (locals and compiler temporaries only) → removed;
+    → removed (any non-volatile variable; memory is live at JSR / RTS / indirect access);
   * STA of a known zero → STZ (65C02) or STX/STY of a register holding zero (6502).
 
-Safety rules: nothing is carried across a label (no loop-carried assumptions); PORT
-and fixed-address memory is never tracked (volatile); stores to global variables are
-never removed (an interrupt handler may rely on them); ASM blocks are opaque.
+Safety rules: nothing is carried across a label (no loop-carried assumptions); VOLATILE,
+PORT and fixed-address memory is never tracked (`volatile_labels`) — variables shared with
+an interrupt handler must be declared VOLATILE; ASM blocks are opaque.
 
 Usage (compiler_pipeline.py, -O1 only):
     cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02,
-                                 volatile_labels=cg.port_labels | cg.fixed_address_labels)
+                                 volatile_labels=cg.volatile_labels | cg.port_labels | cg.fixed_address_labels)
 """
 
 from __future__ import annotations
@@ -83,7 +83,7 @@ def _parse_num(text: str) -> int | None:
 
 class _Ins:
     """One instruction line inside a segment."""
-    __slots__ = ('idx', 'op', 'operand', 'mode', 'key', 'volatile', 'base', 'local', 'uid',
+    __slots__ = ('idx', 'op', 'operand', 'mode', 'key', 'volatile', 'base', 'uid',
                  'live_out', 'mem_out', 'proc', 'proc_local')
     _next_uid = 0
 
@@ -93,9 +93,8 @@ class _Ins:
         self.operand = operand
         self.mode = self._mode()
         self.key = None            # canonical memory key of the operand (direct or pointer)
-        self.volatile = False      # PORT / fixed address / unresolvable operand
+        self.volatile = False      # VOLATILE / PORT / fixed address / unresolvable operand
         self.base = None           # resolved base symbol
-        self.local = False         # local variable or compiler temporary (store removable)
         self.proc: str = ''        # enclosing procedure label (last non-__ZAP_ label)
         self.proc_local = False    # operand is a slot-shared local of self.proc
         self.live_out: frozenset[str] = _ALL                    # set by the global liveness pass
@@ -224,8 +223,6 @@ class _Resolver:
             return
         ins.base = base
         ins.key = (base, off)
-        ins.local = ('$' in name or base.startswith(('__LVSLOT', '__BSSSLOT', '__TMP', '__MATH'))
-                     or name.startswith(('__TMP', '__MATH')))
         ins.proc_local = (bool(ins.proc) and name.startswith(ins.proc + '$')
                           and base.startswith(('__LVSLOT', '__BSSSLOT')))
 
@@ -792,10 +789,10 @@ class _Optimizer:
             # --- stores ---
             if op in _STORE_OPS and mode == 'abs' and ins.key is not None and not ins.volatile:
                 v = ('imm', 0) if op == 'STZ' else st.reg.get(op[2])
-                if ins.local and v is not None and st.mem.get(ins.key) == v:
+                if v is not None and st.mem.get(ins.key) == v:
                     self._delete(ins)
                     return True
-                if ins.local and not _mem_live(ins.mem_out, ins.key):
+                if not _mem_live(ins.mem_out, ins.key):
                     self._delete(ins)
                     return True
             if op == 'STA' and st.reg.get('A') == ('imm', 0) and not ins.volatile:

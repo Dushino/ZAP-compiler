@@ -113,9 +113,10 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+2
 	STA _RES+3
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 48:     tw = (b1 + w2) - b2
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __ADD16_AX
@@ -134,9 +135,10 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+6
 	STA _RES+7
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 50:     tw = (b1 * w2) / b2
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __MUL16_AX
@@ -155,9 +157,10 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+10
 	STA _RES+11
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 52:     tw = (b1 - w2) * b2
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __SUB16_AX
@@ -174,9 +177,10 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+14
 	STA _RES+15
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 54:     tw = (b1 + w2) >> 1
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __ADD16_AX
@@ -198,9 +202,10 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+18
 	STA _RES+19
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 56:     tw = (b1 - w2) % b2
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __SUB16_AX
@@ -217,9 +222,10 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+22
 	STA _RES+23
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 58:     tw = (b1 * w2) + b2
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __MUL16_AX
@@ -240,9 +246,10 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+26
 	STA _RES+27
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 60:     tw = (b1 - w2) & b2
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __SUB16_AX
@@ -267,9 +274,10 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+30
 	STA _RES+31
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 62:     tw = (b1 + w2) / b2
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __ADD16_AX
@@ -286,9 +294,10 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+34
 	STA _RES+35
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 64:     tw = (b1 - w2) >> 1
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __SUB16_AX
@@ -310,11 +319,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+38
 	STA _RES+39
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 66:     tw = (w1 - b2) + l2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
@@ -344,11 +354,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+42
 	STA _RES+43
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 68:     tw = (w1 + b2) - l2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
@@ -378,11 +389,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+46
 	STA _RES+47
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 70:     tw = (w1 * b2) / l2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
@@ -412,11 +424,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+50
 	STA _RES+51
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 72:     tw = (w1 - b2) * l2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
@@ -471,11 +484,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+58
 	STA _RES+59
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 76:     tw = (w1 - b2) % l2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
@@ -505,11 +519,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+62
 	STA _RES+63
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 78:     tw = (w1 * b2) + l2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
@@ -539,11 +554,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+66
 	STA _RES+67
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 80:     tw = (w1 - b2) & l2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
@@ -574,11 +590,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+70
 	STA _RES+71
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 82:     tw = (w1 + b2) / l2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
@@ -1317,11 +1334,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+158
 	STA _RES+159
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 126:     tw = (l1 - b2) + b2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -1350,11 +1368,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+162
 	STA _RES+163
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 128:     tw = (l1 + b2) - b2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -1383,11 +1402,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+166
 	STA _RES+167
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 130:     tw = (l1 * b2) / b2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -1416,11 +1436,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+170
 	STA _RES+171
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 132:     tw = (l1 - b2) * b2
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -1449,11 +1470,12 @@ _MAIN$TW                = __LVSLOT_1
 	STA _RES+174
 	STA _RES+175
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/scalar_W_3.zap 134:     tw = (l1 + b2) >> 1
+	LDA _B2
+	STA __MATH1
+	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA _B2
-	STA __MATH1
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1

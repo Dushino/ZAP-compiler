@@ -260,14 +260,6 @@ _MAIN:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	JSR NEG32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_2.zap 57:     res[5] = st.fl
 	LDA __MATH0
 	STA _RES+20
@@ -512,14 +504,6 @@ _MAIN:
 	LDA _L2+3
 	STA __MATH0+3
 	JSR NEG32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_2.zap 73:     res[13] = st.fl
 	LDA __MATH0
 	STA _RES+52

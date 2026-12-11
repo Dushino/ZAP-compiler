@@ -110,6 +110,8 @@ class CodeGen:
         self.fixed_address_labels: set[str] = set()
         # Track PORT variables (hardware port-mapped) - never optimize these
         self.port_labels: set[str] = set()
+        # asm names of VOLATILE / PORT / fixed-address variables (filled by assign_zeropage)
+        self.volatile_labels: set[str] = set()
         # Track current function return type for narrowing WORD to BYTE
         self.current_func_return_type: str | None = None
         self.current_func_return_is_pointer: bool = False
@@ -1926,19 +1928,32 @@ class CodeGen:
             return expr
         return folded if isinstance(folded, IntLiteral) else expr
 
+    # True when a FOR-loop bound/step can be used directly: a constant or a non-volatile variable.
+    @staticmethod
+    def _for_operand_direct(expr: Expr, symtab: SymbolTable) -> bool:
+        """A VOLATILE variable is read once into a temp (it may change during the loop)."""
+        if isinstance(expr, IntLiteral):
+            return True
+        if isinstance(expr, Identifier):
+            try:
+                return not symtab.lookup(expr.name).is_volatile
+            except Exception:
+                return False
+        return False
+
     # True when a FOR-loop END/STEP value needs a hidden temp (neither constant nor plain variable).
     @staticmethod
     def for_operand_needs_temp(expr: Expr | None, symtab: SymbolTable) -> bool:
         """Constants are compared/added as immediates, plain variables are used directly."""
         if expr is None:
             return False
-        return not isinstance(CodeGen.for_loop_operand(expr, symtab), (IntLiteral, Identifier))
+        return not CodeGen._for_operand_direct(CodeGen.for_loop_operand(expr, symtab), symtab)
 
     # FOR-loop end bound: the constant / variable itself, or a hidden temp holding the value.
     def _for_end_operand(self, stmt) -> Expr:
         """The temp (pre-declared by the pipeline) is assigned the end value once, before the loop."""
         end_expr: Expr = self.for_loop_operand(stmt.end, cast(SymbolTable, self.current_symtab))
-        if isinstance(end_expr, (IntLiteral, Identifier)):
+        if self._for_operand_direct(end_expr, cast(SymbolTable, self.current_symtab)):
             return end_expr
         end_name: str = self._get_for_temp_name(stmt, "END")
         end_t: ExprType = self.tc_check(stmt.end)
@@ -1962,7 +1977,7 @@ class CodeGen:
         if stmt.step is None:
             return IntLiteral(1)
         step_expr: Expr = self.for_loop_operand(stmt.step, cast(SymbolTable, self.current_symtab))
-        if isinstance(step_expr, (IntLiteral, Identifier)):
+        if self._for_operand_direct(step_expr, cast(SymbolTable, self.current_symtab)):
             return step_expr
         step_name: str = self._get_for_temp_name(stmt, "STEP")
         var_t: ExprType = self.tc_check(stmt.var)
@@ -2362,30 +2377,29 @@ class CodeGen:
             return self._expr_has_calls(expr.object)
         return False
 
+    # True if the LHS identifier is volatile memory (VOLATILE / PORT / fixed address).
     def _lhs_is_port(self, lhs) -> bool:
-        """Return True if the LHS identifier resolves to a PORT variable."""
+        """Every write to such a variable must happen (hardware registers, interrupt handlers)."""
         from ast_nodes import Identifier
         if not isinstance(lhs, Identifier):
             return False
         try:
             sym = self.current_symtab.lookup(lhs.name)
-            return bool(sym.is_port)
+            return bool(sym.is_port or sym.is_volatile)
         except KeyError:
             return False
 
+    # True if expr reads volatile memory (VOLATILE / PORT / fixed-address variable or field).
     def _expr_reads_port(self, expr) -> bool:
-        """Return True if expr reads from any PORT variable or PORT struct field.
-
-        Reading a hardware port has observable side effects (e.g. reading a
-        status register clears interrupt flags), so any expression that touches
-        a port must not be suppressed by dead-store elimination even when the
-        result is immediately overwritten.
-        """
+        """Reading a hardware port has observable side effects (e.g. reading a status
+        register clears interrupt flags) and every read of a VOLATILE variable must happen,
+        so an expression that touches such memory must not be suppressed by dead-store
+        elimination even when the result is immediately overwritten."""
         from ast_nodes import Identifier, BinaryExpr, UnaryExpr, SubscriptExpr, DerefExpr, FieldAccess, CallExpr
         if isinstance(expr, Identifier):
             try:
                 sym = self.current_symtab.lookup(expr.name)
-                return bool(sym.is_port)
+                return bool(sym.is_port or sym.is_volatile)
             except KeyError:
                 return False
         if isinstance(expr, FieldAccess):
@@ -2406,16 +2420,16 @@ class CodeGen:
 
     def _elim_dead_stores(self, stmts: list) -> list:
         """Eliminate dead stores: if two consecutive AssignStmts target the
-        same simple (non-PORT) scalar identifier, and the first is immediately
+        same simple (non-volatile) scalar identifier, and the first is immediately
         followed by the second with no intervening statements, the first store
         is dead and can be removed.
 
         Rules:
         - LHS must be a bare Identifier (no arrays, struct fields, derefs).
-        - The variable must NOT have the PORT attribute (hardware registers
-          must always be written, even if the value is immediately overwritten).
-        - The RHS must not read from a PORT variable or PORT struct field —
-          reading a hardware port has observable side effects.
+        - The variable must not be volatile (VOLATILE / PORT / fixed address: hardware
+          registers and interrupt-shared variables are always written).
+        - The RHS must not read volatile memory (reading a port has side effects,
+          every read of a VOLATILE variable must happen).
         - We only skip the earlier store when the very next statement is another
           AssignStmt to the same identifier.
         - The overwriting RHS must be pure (no CallExpr) to stay conservative.
@@ -2647,10 +2661,10 @@ class CodeGen:
                 set_c = _store_addrs(block_c, code)
 
                 # 1. No PORT variables in any destination or B's source
-                if (any(self._is_port_variable(a) for a in set_a)
-                        or any(self._is_port_variable(a) for a in set_b)
-                        or self._is_port_variable(b_src)
-                        or any(self._is_port_variable(a) for a in set_c)):
+                if (any(self._is_volatile_operand(a) for a in set_a)
+                        or any(self._is_volatile_operand(a) for a in set_b)
+                        or self._is_volatile_operand(b_src)
+                        or any(self._is_volatile_operand(a) for a in set_c)):
                     i += 1
                     continue
 
@@ -2679,11 +2693,10 @@ class CodeGen:
                 changed = True
                 i = start  # re-examine same position for chained optimizations
 
-    def _is_port_variable(self, operand: str) -> bool:
-        """Check if operand references a PORT (hardware port-mapped) variable.
-
-        PORT variables are hardware port-mapped and cannot be optimized.
-        """
+    # True when the operand refers to volatile memory: a VOLATILE, PORT or fixed-address
+    # variable — every access in the source must stay (no reuse, no removal, no reorder).
+    def _is_volatile_operand(self, operand: str) -> bool:
+        """Optimisation passes must not touch accesses to such operands."""
         if not operand:
             return False
         operand = operand.strip()
@@ -2696,7 +2709,7 @@ class CodeGen:
         label: str = operand.split(',')[0].strip()  # Remove ,X or ,Y
         label: str = label.split('+')[0].strip()    # Remove +1
         label: str = label.split('-')[0].strip()    # Remove -1 (rare but possible)
-        return label in self.port_labels
+        return label in self.volatile_labels or label in self.port_labels or label in self.fixed_address_labels
 
     def _modifies_memory_operand(self, line: str, operand: str) -> bool:
         """Return True if instruction modifies a specific memory operand.
@@ -2825,10 +2838,8 @@ class CodeGen:
         in_asm_block = False
 
         def _operand_is_port(operand: str) -> bool:
-            """Helper for operand is port.
-            Internal helper used during code generation.
-            """
-            return self._is_port_variable(operand)
+            """True for volatile memory (VOLATILE / PORT / fixed address): never optimised."""
+            return self._is_volatile_operand(operand)
 
         def _parse_imm(operand: str) -> int | None:
             """Helper for parse imm.
@@ -3634,7 +3645,9 @@ class CodeGen:
             # When X is loaded from memory and its only subsequent use is TXA (before
             # X is overwritten), replace TXA with LDA <mem> and remove the LDX.
             # Safe because LDA does not affect carry.
-            if _cur_op == "LDX" and _cur_arg and not _cur_arg.startswith("#"):
+            # (not for volatile memory: its read must not move past other accesses)
+            if (_cur_op == "LDX" and _cur_arg and not _cur_arg.startswith("#")
+                    and not _operand_is_port(_cur_arg)):
                 _ldx_src = _cur_arg
                 _X_READERS = {"STX", "TXA", "TXS", "DEX", "INX", "CPX", "PHX"}
                 _X_WRITERS = {"LDX", "TAX", "TSX", "PLX"}
@@ -3980,11 +3993,12 @@ class CodeGen:
                 # changes when X/Y changes, so same operand string ≠ same address.
                 operand_upper = operand.upper()
                 is_indexed = operand_upper.endswith(",X") or operand_upper.endswith(",Y")
-                if not is_indexed and known_a_mem is not None and operand == known_a_mem:
+                volatile_mem = self._is_volatile_operand(operand)
+                if not is_indexed and not volatile_mem and known_a_mem is not None and operand == known_a_mem:
                     continue  # A already holds this address's value
                 # Loads from memory: A now holds mem[addr]; reset imm tracking
                 known_a = None
-                known_a_mem = None if is_indexed else operand  # track: A = mem[operand]
+                known_a_mem = None if (is_indexed or volatile_mem) else operand  # track: A = mem[operand]
                 result.append(line)
                 continue
 
@@ -3994,7 +4008,7 @@ class CodeGen:
                 # Don't track indexed stores — actual address depends on X/Y.
                 operand_upper = operand.upper()
                 is_indexed = operand_upper.endswith(",X") or operand_upper.endswith(",Y")
-                known_a_mem = None if is_indexed else operand
+                known_a_mem = None if (is_indexed or self._is_volatile_operand(operand)) else operand
                 # known_a (imm) unchanged — A still holds same immediate if set
                 result.append(line)
                 continue
@@ -6228,9 +6242,11 @@ class CodeGen:
             uniq[s.asm_name()] = s
         all_vars = list(uniq.values())
         
-        # Reset per-symbol ZP placement hints
+        # Reset per-symbol ZP placement hints; collect volatile memory for the optimisers
         for sym in all_vars:
             sym.in_zeropage = False
+            if sym.is_volatile or sym.is_port or sym.address is not None:
+                self.volatile_labels.add(sym.asm_name())
 
         # ZP budget: available bytes = 256 - zp_start.
         # zp_start is the first usable ZP address (from -cfg or -ZPSTART).
@@ -10001,6 +10017,8 @@ class CodeGen:
         try:
             arr_sym = self.current_symtab.lookup(base.name)
             idx_sym = self.current_symtab.lookup(indices[0].name)
+            if idx_sym.is_volatile:
+                return None     # a volatile index is read anew for every access
             return (arr_sym.asm_name(), idx_sym.asm_name())
         except Exception:
             return None
@@ -10618,7 +10636,7 @@ class CodeGen:
         if self.assign_target_sym and not self.assign_target_blocked and self.assign_target_type:
             target_sym = self.assign_target_sym
             target_is_byte = (self.assign_target_type.base == "BYTE" and not self.assign_target_type.is_pointer)
-        if target_sym and not target_sym.is_array and target_sym.address is None and not self._is_fixed_address(target_sym.asm_name()) and not self._is_port_variable(target_sym.asm_name()):
+        if target_sym and not target_sym.is_array and target_sym.address is None and not self._is_fixed_address(target_sym.asm_name()) and not self._is_volatile_operand(target_sym.asm_name()):
             if is_word_array and (self.assign_target_type and (self.assign_target_type.base == "WORD" or self.assign_target_type.is_pointer)):
                 accum_lo = target_sym.asm_name()
                 accum_hi = f"{accum_lo}+1"
@@ -11281,7 +11299,7 @@ class CodeGen:
             target_is_word: bool = target_sym.type.base == "WORD" or target_sym.type.is_pointer
             if (not target_sym.is_array and target_sym.address is None and
                 not self._is_fixed_address(target_sym.asm_name()) and
-                not self._is_port_variable(target_sym.asm_name()) and
+                not self._is_volatile_operand(target_sym.asm_name()) and
                 not self._expr_mentions_identifier(expr, target_sym.name)):
                 if not (result_16_adj and not target_is_word):
                     target_left_tmp = target_sym.asm_name()
@@ -14614,7 +14632,7 @@ class CodeGen:
             except KeyError:
                 target_sym = None
             if target_sym is not None and not target_sym.is_const and not target_sym.is_array and target_sym.address is None:
-                if not self._is_fixed_address(target_sym.asm_name()) and not self._is_port_variable(target_sym.asm_name()):
+                if not self._is_fixed_address(target_sym.asm_name()) and not self._is_volatile_operand(target_sym.asm_name()):
                     _store_target_sym = target_sym
         self._gen_store_value(lhs_t, rhs, rhs_t, _store_target_sym)
 
@@ -14878,6 +14896,7 @@ class CodeGen:
         _lsr_slot: str = "TMP0"
         if (step_c == 1
                 and isinstance(stmt.var, Identifier)
+                and not self.current_symtab.lookup(stmt.var.name).is_volatile
                 and isinstance(stmt.start, IntLiteral) and stmt.start.value == 0):
             _lsr_key = self._detect_loop_strength_reduction(stmt.var.name, stmt.body)
             if _lsr_key is None:

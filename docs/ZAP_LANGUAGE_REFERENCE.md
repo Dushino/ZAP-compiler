@@ -276,6 +276,51 @@ proc main()
 end
 ```
 
+#### volatile - Variables Shared with Interrupts or Hardware
+
+The compiler optimises every variable, global or local. It may keep a value in a register
+instead of reading the variable again, and it may drop a store that is overwritten before
+anything in the program reads it. That is correct as long as only the program itself
+accesses the variable. An interrupt handler (or the OS, DMA or hardware) can read or change
+memory between two instructions. Declare such variables `volatile`:
+
+```zap
+volatile byte tick          ; incremented by the VBI interrupt handler
+volatile byte rx_head       ; written by the serial IRQ, read by the program
+volatile byte busy          ; the interrupt handler checks it
+
+proc wait_tick()
+    byte t = tick
+    while tick == t         ; tick is read again in every pass
+    end
+end
+
+proc job()
+    busy = 1                ; both stores are kept even though nothing reads busy
+    work()
+    busy = 0
+end
+```
+
+**Guarantees for a `volatile` variable:**
+
+- Every read and every write in the source is performed, exactly once and in source order.
+- The value is never kept in a register for a later read.
+- A store is never removed, even when it is overwritten before the program reads it.
+- An array index or loop variable that is `volatile` is reloaded for every access, and a
+  `volatile` `for` bound is read once into a hidden temporary (like an expression).
+
+**Rules:**
+
+- `volatile` is a prefix modifier like `const` and `static`: `volatile byte x`,
+  `static volatile byte n = 0`, `volatile word buf[16]`. It applies to scalars, arrays and
+  structs, global or local.
+- `volatile` cannot be combined with `const` (a constant has no memory that could change).
+- Fixed-address variables (`@address`) and `#PORT` variables are always volatile.
+- A multi-byte value (`word`, `long`) is still read and written byte by byte. If an
+  interrupt can change it in the middle, disable interrupts around the access (`SEI` …
+  `CLI` in an `asm` block) or let the handler change only a single byte.
+
 #### port - Hardware Port Variables (#PORT, #RD, #WR) 🔌
 
 Use `#PORT` to mark a variable as a hardware port-mapped variable. Port declarations are regular (global) variable declarations with an `@` address specifier and the `#PORT` modifier. Optionally attach `#RD` and/or `#WR` to indicate read/write capabilities.
@@ -618,7 +663,9 @@ word DISPLAY_LIST_PTR @$D402
 byte PLAYER0_X @$D000       ; Atari GTIA register
 ```
 
-Fixed-address variables are always preserved (never optimized away) regardless of usage.
+Fixed-address variables are always preserved (never optimized away) regardless of usage,
+and they are always volatile: every read and write in the source is performed (they are
+usually hardware registers or locations shared with the OS, e.g. the VBI frame counter).
 
 ### Variable Initialization
 

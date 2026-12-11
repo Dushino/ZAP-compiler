@@ -489,6 +489,10 @@ class DeclarationAnalyzer:
             if d.initializer is None:
                 raise SemanticError("STATIC variable must have an initializer", node=d)
 
+        # Validate VOLATILE modifier: a constant has no storage that could change
+        if getattr(decl, 'is_volatile', False) and decl.is_const:
+            raise SemanticError("VOLATILE and CONST modifiers cannot be combined", node=d)
+
         # Validate PORT modifier
         if decl.is_port:
             # PORT cannot be combined with CONST
@@ -915,7 +919,9 @@ class DeclarationAnalyzer:
             array_len=array_len,
             init=d.initializer,
             address=address_val,
-            is_volatile=address_val is not None,
+            # VOLATILE, and every fixed-address / PORT variable: each read and write in the
+            # source is performed exactly once (never cached in a register, never removed)
+            is_volatile=address_val is not None or getattr(decl, 'is_volatile', False),
             proc_name=getattr(self.symtab, '_proc_name', ''),
             array_dims=array_dims if array_dims else None,
             is_static=decl.is_static or d.is_static,

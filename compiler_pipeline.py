@@ -887,7 +887,8 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
     # Locals whose address is taken (@x, @arr[i], @s.field) can be accessed through
     # a pointer at any time (also inside callees), so they never share a slot.
     def _address_taken_names(routine) -> set[str]:
-        """Return upper-case names of locals used as the root of an @ operand."""
+        """Return upper-case names of locals used as the root of an @ operand, and of
+        VOLATILE locals — both are excluded from slot sharing."""
         from ast_nodes import UnOp, Identifier, SubscriptExpr, FieldAccess
         names: set[str] = set()
 
@@ -910,6 +911,9 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
             walk_stmt(st, on_unary_expr=_on_unary)
         for sym in routine.locals:
             walk_initializer(getattr(sym, "init", None), on_unary_expr=_on_unary)
+            # VOLATILE locals keep their own storage (they may be observed from outside)
+            if getattr(sym, "is_volatile", False):
+                names.add(sym.name.upper())
         return names
 
     addr_taken: dict[str, set[str]] = {
@@ -2123,7 +2127,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         # Register / flag / memory value tracking (redundant & dead loads, stores, transfers)
         from regopt import optimize_registers
         cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02,
-                                     volatile_labels=cg.port_labels | cg.fixed_address_labels)
+                                     volatile_labels=cg.volatile_labels | cg.port_labels | cg.fixed_address_labels)
     # Branch inversion: Bxx skip; JMP target; skip: → B~xx target (always safe,
     # runs unconditionally — saves 3 bytes per inverted branch).
     cg.code = cg._branch_inversion(cg.code)

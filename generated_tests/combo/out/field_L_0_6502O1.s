@@ -225,14 +225,6 @@ _MAIN:
 	LDA _B1
 	STA __MATH0
 	JSR MOD32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 55:     res[4] = st.fl
 	LDA __MATH0
 	STA _RES+16
@@ -249,13 +241,7 @@ _MAIN:
 	STA __MATH0+1
 	LDA _B1
 	AND __MATH1
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	STA _ST+5
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 57:     res[5] = st.fl
-	LDA _ST+3
 	STA _RES+20
 	LDA __MATH0+1
 	STA _RES+21
@@ -264,13 +250,7 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 58:     st.fl = b1 | b2
 	LDA _B1
 	ORA __MATH1
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	STA _ST+5
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 59:     res[6] = st.fl
-	LDA _ST+3
 	STA _RES+24
 	LDA __MATH0+1
 	STA _RES+25
@@ -303,14 +283,6 @@ _MAIN:
 	LDA _B2
 	STA __MATH0
 	JSR SUB32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 63:     res[8] = st.fl
 	LDA __MATH0
 	STA _RES+32
@@ -458,14 +430,6 @@ _MAIN:
 	LDA _B1
 	STA __MATH0
 	JSR MOD32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 73:     res[13] = st.fl
 	LDA __MATH0
 	STA _RES+52
@@ -485,8 +449,6 @@ _MAIN:
 	LDA #$00
 	AND #$00
 	STA _ST+5
-	AND #$00
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 75:     res[14] = st.fl
 	LDA _ST+3
 	STA __MATH0
@@ -508,11 +470,6 @@ _MAIN:
 	LDA #$00
 	ORA _W2+1
 	STA _ST+4
-	LDA #$00
-	ORA #$00
-	STA _ST+5
-	ORA #$00
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 77:     res[15] = st.fl
 	LDA _ST+3
 	STA __MATH0
@@ -532,11 +489,6 @@ _MAIN:
 	LDA #$00
 	EOR _W2+1
 	STA _ST+4
-	LDA #$00
-	EOR #$00
-	STA _ST+5
-	EOR #$00
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 79:     res[16] = st.fl
 	LDA _ST+3
 	STA __MATH0
@@ -724,14 +676,6 @@ _MAIN:
 	STA __MATH0+2
 	STA __MATH0+3
 	JSR MOD32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 91:     res[22] = st.fl
 	LDA __MATH0
 	STA _RES+88
@@ -1003,14 +947,6 @@ _MAIN:
 	STA __MATH0+2
 	STA __MATH0+3
 	JSR MOD32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 109:     res[31] = st.fl
 	LDA __MATH0
 	STA _RES+124
@@ -1030,8 +966,6 @@ _MAIN:
 	LDA #$00
 	AND #$00
 	STA _ST+5
-	AND #$00
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 111:     res[32] = st.fl
 	LDA _ST+3
 	STA __MATH0
@@ -1053,11 +987,6 @@ _MAIN:
 	LDA _W1+1
 	ORA #$00
 	STA _ST+4
-	LDA #$00
-	ORA #$00
-	STA _ST+5
-	ORA #$00
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 113:     res[33] = st.fl
 	LDA _ST+3
 	STA __MATH0
@@ -1077,11 +1006,6 @@ _MAIN:
 	LDA _W1+1
 	EOR #$00
 	STA _ST+4
-	LDA #$00
-	EOR #$00
-	STA _ST+5
-	EOR #$00
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 115:     res[34] = st.fl
 	LDA _ST+3
 	STA __MATH0
@@ -1269,14 +1193,6 @@ _MAIN:
 	STA __MATH0+2
 	STA __MATH0+3
 	JSR MOD32
-	LDA __MATH0
-	STA _ST+3
-	LDA __MATH0+1
-	STA _ST+4
-	LDA __MATH0+2
-	STA _ST+5
-	LDA __MATH0+3
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 127:     res[40] = st.fl
 	LDA __MATH0
 	STA _RES+160
@@ -1296,8 +1212,6 @@ _MAIN:
 	LDA #$00
 	AND #$00
 	STA _ST+5
-	AND #$00
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 129:     res[41] = st.fl
 	LDA _ST+3
 	STA __MATH0
@@ -1319,11 +1233,6 @@ _MAIN:
 	LDA _W1+1
 	ORA _W2+1
 	STA _ST+4
-	LDA #$00
-	ORA #$00
-	STA _ST+5
-	ORA #$00
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 131:     res[42] = st.fl
 	LDA _ST+3
 	STA __MATH0
@@ -1343,11 +1252,6 @@ _MAIN:
 	LDA _W1+1
 	EOR _W2+1
 	STA _ST+4
-	LDA #$00
-	EOR #$00
-	STA _ST+5
-	EOR #$00
-	STA _ST+6
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_L_0.zap 133:     res[43] = st.fl
 	LDA _ST+3
 	STA __MATH0

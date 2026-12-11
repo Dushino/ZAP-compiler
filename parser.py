@@ -734,6 +734,7 @@ class Parser:
         """Parse a variable declaration with modifiers and declarators."""
         is_const = False
         is_static = False
+        is_volatile = False
         is_port = False
         port_rd = False
         port_wr = False
@@ -744,6 +745,8 @@ class Parser:
                 is_const = True
             elif self.cur.value.upper() == "STATIC":
                 is_static = True
+            elif self.cur.value.upper() == "VOLATILE":
+                is_volatile = True
             else:
                 self.error("Unsupported type modifier")
             self.advance()
@@ -920,6 +923,7 @@ class Parser:
             type=TypeNode(type_tok.value, False),
             declarators=declarators,
             is_static=is_static,
+            is_volatile=is_volatile,
             is_port=is_port,
             port_rd=port_rd,
             port_wr=port_wr,

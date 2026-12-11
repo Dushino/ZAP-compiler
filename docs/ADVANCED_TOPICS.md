@@ -898,6 +898,35 @@ proc poll_joystick()
 end
 ```
 
+### Variables Shared with an Interrupt Handler
+
+The optimiser treats every ordinary variable, global or local, as if only the program
+itself accessed it. Every variable that an interrupt handler (written in ZAP or in an
+`asm` block, or installed in the OS) reads or changes must be declared `volatile`. Otherwise
+the program may reuse a stale value or skip a store the handler is waiting for.
+
+```zap
+volatile byte frame         ; the VBI handler increments it
+volatile byte key_ready     ; set by the keyboard IRQ, cleared by the program
+volatile byte key_code      ; written by the handler before key_ready is set
+
+proc wait_frames(byte n)
+    byte start = frame
+    while frame - start < n     ; frame is read in every pass
+    end
+end
+
+func byte get_key()
+    while key_ready == 0
+    end
+    key_ready = 0               ; the store is always performed
+    return key_code
+end
+```
+
+Fixed-address variables (`byte TIMER @20`) and `#PORT` variables are volatile
+automatically.
+
 ### Game Loop with Hardware
 
 ```zap

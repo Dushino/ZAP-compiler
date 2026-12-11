@@ -214,6 +214,12 @@
         "description": "Constant word declaration"
     },
 
+    "Volatile byte": {
+        "prefix": "volb",
+        "body": "volatile byte ${1:name}",
+        "description": "Volatile byte variable (shared with an interrupt handler: every read and write is performed)"
+    },
+
     "Const string": {
         "prefix": "consts",
         "body": "const byte ${1:NAME}[] = \"${2:text}\"",

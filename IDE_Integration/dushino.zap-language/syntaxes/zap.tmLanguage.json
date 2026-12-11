@@ -141,7 +141,7 @@
                 },
                 {
                     "name": "storage.modifier.zap",
-                    "match": "\\b(?:[Cc][Oo][Nn][Ss][Tt]|[Ss][Tt][Aa][Tt][Ii][Cc])\\b"
+                    "match": "\\b(?:[Cc][Oo][Nn][Ss][Tt]|[Ss][Tt][Aa][Tt][Ii][Cc]|[Vv][Oo][Ll][Aa][Tt][Ii][Ll][Ee])\\b"
                 }
             ]
         },

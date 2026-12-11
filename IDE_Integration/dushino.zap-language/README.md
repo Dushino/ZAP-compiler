@@ -160,6 +160,8 @@ Control flow: `IF`, `ELSE`, `ELSEIF`, `WHILE`, `FOR`, `TO`, `DOWNTO`, `STEP`, `R
 
 Declarations: `PROC`, `FUNC`, `STRUCT`, `ENUM`, `CONST`
 
+Type modifiers: `CONST`, `STATIC`, `VOLATILE` (shared with an interrupt handler or hardware — never cached or optimized away)
+
 Inline assembler: `ASM … END` (embedded ca65 syntax highlighting)
 
 ### Data Types

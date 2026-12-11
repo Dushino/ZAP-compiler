@@ -144,6 +144,7 @@ class Declaration(ASTNode):
     type: TypeNode
     declarators: list[Declarator]
     is_static: bool = False  # True if STATIC modifier was present
+    is_volatile: bool = False  # True if VOLATILE modifier was present (never cached / optimized away)
     is_port: bool = False    # True if PORT modifier was present (hardware port-mapped variable)
     port_rd: bool = False    # #RD - port readable
     port_wr: bool = False    # #WR - port writable
@@ -158,11 +159,12 @@ class Declaration(ASTNode):
         """Return a readable declaration representation."""
         c = "const " if self.is_const else ""
         s = "static " if self.is_static else ""
+        v = "volatile " if self.is_volatile else ""
         p = "port " if self.is_port else ""
         r = "rd " if self.port_rd else ""
         w = "wr " if self.port_wr else ""
         decls = ", ".join(repr(d) for d in self.declarators)
-        return f"{c}{s}{p}{r}{w}Declaration({self.type}: {decls})"
+        return f"{c}{s}{v}{p}{r}{w}Declaration({self.type}: {decls})"
 
 
 @dataclass(frozen=True)

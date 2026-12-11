@@ -230,7 +230,6 @@ _MAIN:
 	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA __MATH0
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_4.zap 55:     res[4] = st.fb
 	STZ __MATH0+1
 	STA _RES+16
@@ -248,7 +247,6 @@ _MAIN:
 	SBC __MATH1
 	CLC
 	ADC __MATH1
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_4.zap 57:     res[5] = st.fb
 	STA _RES+20
 	LDA __MATH0+1
@@ -372,7 +370,6 @@ _MAIN:
 	LDA __MATH0
 	CLC
 	ADC __MATH1
-	STA _ST
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_B_4.zap 69:     res[11] = st.fb
 	STZ __MATH0+1
 	STA _RES+44

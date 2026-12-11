@@ -301,11 +301,16 @@ a procedure are dead at its RTS). Rewrites, applied in rounds until nothing chan
 - dead register-only instruction removed; load that only re-creates valid N/Z removed;
 - `CMP/CPX/CPY #0` with N/Z already set and redundant `CLC`/`SEC` removed;
 - store of the value a cell already holds, or store overwritten before it is read,
-  removed (locals and compiler temporaries only — never globals);
+  removed (any non-volatile variable; all memory is live at `JSR`, `RTS`, indirect and
+  indexed accesses);
 - `STA` of a known zero → `STZ` (65C02) or `STX`/`STY` of a register holding zero (6502).
 
-Nothing is carried across a label, so loops that poll a variable changed by an interrupt
-handler keep their reloads. PORT and fixed-address operands are never tracked.
+Nothing is carried across a label. VOLATILE, PORT and fixed-address operands are never
+tracked: the code generator collects their labels in `CodeGen.volatile_labels`, and the
+same set guards the peephole rules (`_is_volatile_operand`), the AST-level dead-store
+elimination, the index-register cache and the FOR-loop shortcuts. Every other variable,
+global or local, is optimised. A variable shared with an interrupt handler must therefore
+be declared `volatile`.
 
 ---
 

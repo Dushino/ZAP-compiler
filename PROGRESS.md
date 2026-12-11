@@ -1,5 +1,71 @@
 # Progress Tracker
 
+## VOLATILE modifier; all variables optimised (2026-12-11)
+
+### Semantics (user decision, variant B)
+
+- **Optimisation scope.** Every variable, global or local, is optimised: a value may be
+  reused from a register, and a store overwritten before any read is removed.
+- **`volatile`.** Variables shared with an interrupt handler, the OS or hardware are
+  declared with the new prefix modifier, like `const` / `static`:
+  `volatile byte flag`, `static volatile byte n = 0`, `volatile word buf[4]`.
+- **Guarantees.** Every read and write in the source is performed exactly once and in
+  order. The value is never cached in a register and stores are never removed.
+- **Implicitly volatile.** Fixed-address (`@addr`) and `#PORT` variables (sema already
+  marked fixed-address variables volatile).
+- **Restrictions.** `volatile const` is an error.
+
+### Implementation
+
+- **Front end.**
+  - tokenizer `TYPEMOD` + `volatile`;
+  - `Declaration.is_volatile`;
+  - parser;
+  - sema: `Symbol.is_volatile = @addr or volatile`, error for `volatile const`.
+- **One set of volatile memory.** `CodeGen.volatile_labels` is filled in `assign_zeropage`
+  (before code generation) from all VOLATILE / PORT / fixed-address symbols.
+  `_is_volatile_operand` (was `_is_port_variable`, PORT only) uses it, and so do:
+  - all peephole rules: Rule F dead store, load after store, INC/DEC pair, store reordering;
+    the `LDX mem … TXA` move now also refuses volatile memory;
+  - the memory reuse in `_eliminate_redundant_imm_lda` (it had no guard at all);
+  - the AST dead-store elimination `_elim_dead_stores`;
+  - regopt (`volatile_labels`).
+- **regopt (variant B).** Dead stores and stores of an unchanged value are removed for
+  any non-volatile variable (before: locals and temporaries only). Memory is live at
+  JSR / RTS / indirect and indexed accesses, so callers, callees and pointers are safe.
+- **Codegen.**
+  - a volatile index is not cached in Y and not used for the struct-element address cache;
+  - a volatile `for` variable is not strength-reduced;
+  - a volatile `for` bound or step is read once into a temp;
+  - volatile locals get their own storage (no slot sharing).
+- **VS Code plugin.**
+  - `volatile` (and the missing `static`) in the grammar's `storage.modifier`;
+  - keyword sets;
+  - symbol parsing ignores leading `static` / `volatile`;
+  - README;
+  - snippet `volb`.
+  - The `.vsix` was not repackaged (vsce is not installed here).
+
+### Bugs fixed (pre-existing)
+
+- **Fixed-address variables** (hardware / OS registers without `#PORT`, e.g. `byte COLBK
+  @$D01A`) were protected only by regopt. The AST dead-store elimination and the peephole
+  removed the first of two stores, also without -O1.
+- **`_eliminate_redundant_imm_lda`** reused a value after `STA` even for PORT memory.
+
+### Tests and measurements
+
+- **Tests:**
+  - 280-volatile: all variable kinds, FOR bound, SWITCH, index;
+  - fail test volatile-const-error;
+  - `generated_tests/volatile/check_volatile.py`: counts the accesses on the generated
+    code in all 4 variants, because the simulator has no interrupts.
+- **200-ops-byte.** Its stores to `byte b @40000` are now kept; more code shifts the
+  zero-page window the test dumps. `.ref` regenerated after checking that the user
+  variables in the window have the same values.
+- **Size.** Tests that assign to fixed-address result variables several times grew
+  (200: +1190 B, 254: +120 B). These stores were wrongly dropped before.
+
 ## Peephole consolidation with regopt.py (2026-12-11)
 
 ### Method

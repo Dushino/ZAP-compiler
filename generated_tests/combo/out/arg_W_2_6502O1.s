@@ -292,9 +292,10 @@ _MAIN:
 	STA _RES+30
 	STA _RES+31
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_2.zap 62:     pW((b1 + w2) >> 1)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __ADD16_AX
@@ -318,9 +319,10 @@ _MAIN:
 	STA _RES+34
 	STA _RES+35
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/arg_W_2.zap 64:     pW((b1 - w2) >> 1)
-	STA __MATH0+1
 	LDA _B1
 	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __SUB16_AX

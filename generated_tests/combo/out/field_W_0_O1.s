@@ -176,8 +176,6 @@ _MAIN:
 	LDA _B2
 	JSR __MOD16_AX
 	LDX #$00
-	STA _ST+1
-	STX _ST+2
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_W_0.zap 55:     res[4] = st.fw
 	STA _RES+16
 	TXA
@@ -187,8 +185,6 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_W_0.zap 56:     st.fw = b1 & b2
 	LDA _B1
 	AND _B2
-	STA _ST+1
-	STX _ST+2
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_W_0.zap 57:     res[5] = st.fw
 	STA _RES+20
 	TXA
@@ -198,8 +194,6 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_W_0.zap 58:     st.fw = b1 | b2
 	LDA _B1
 	ORA _B2
-	STA _ST+1
-	STX _ST+2
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_W_0.zap 59:     res[6] = st.fw
 	STA _RES+24
 	TXA
@@ -226,13 +220,10 @@ _MAIN:
 	LDA _B1
 	JSR __SUB16_AX
 	LDA __MATH0
-	LDX __MATH0+1
-	STA _ST+1
-	STX _ST+2
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_W_0.zap 63:     res[8] = st.fw
 	STZ __MATH0+2
 	STA _RES+32
-	TXA
+	LDA __MATH0+1
 	STA _RES+33
 	LDA __MATH0+2
 	STA _RES+34
@@ -315,8 +306,6 @@ _MAIN:
 	LDA _W2
 	LDX _W2+1
 	JSR __MOD16_AX
-	STA _ST+1
-	STX _ST+2
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_W_0.zap 73:     res[13] = st.fw
 	STZ __MATH0+2
 	STA _RES+52
@@ -491,13 +480,10 @@ _MAIN:
 	STZ __MATH0+3
 	JSR MOD32
 	LDA __MATH0
-	LDX __MATH0+1
-	STA _ST+1
-	STX _ST+2
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_W_0.zap 91:     res[22] = st.fw
 	STZ __MATH0+2
 	STA _RES+88
-	TXA
+	LDA __MATH0+1
 	STA _RES+89
 	LDA __MATH0+2
 	STA _RES+90
@@ -648,8 +634,6 @@ _MAIN:
 	LDA _B2
 	LDX #$00
 	JSR __MOD16_AX
-	STA _ST+1
-	STX _ST+2
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_W_0.zap 109:     res[31] = st.fw
 	STZ __MATH0+2
 	STA _RES+124
@@ -804,8 +788,6 @@ _MAIN:
 	LDA _W2
 	LDX _W2+1
 	JSR __MOD16_AX
-	STA _ST+1
-	STX _ST+2
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/field_W_0.zap 127:     res[40] = st.fw
 	STZ __MATH0+2
 	STA _RES+160
