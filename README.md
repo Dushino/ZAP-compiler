@@ -1,7 +1,7 @@
 # ZAP! — A High-Level Language for 6502 / Atari 8-bit
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.9.4-orange.svg)](version.py)
+[![Version](https://img.shields.io/badge/version-0.9.6-orange.svg)](version.py)
 [![Tests](https://github.com/Dushino/ZAP-compiler/actions/workflows/test.yml/badge.svg)](https://github.com/Dushino/ZAP-compiler/actions/workflows/test.yml)
 [![Docs](https://img.shields.io/badge/docs-dushino.github.io-blue.svg)](https://dushino.github.io/ZAP-compiler/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)

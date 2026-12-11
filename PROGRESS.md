@@ -1,5 +1,19 @@
 # Progress Tracker
 
+## Version 0.9.6 (2026-12-11)
+
+- `version.py` was already `0.9.6`.
+- README badge 0.9.4 → 0.9.6.
+- VS Code extension `package.json` 0.9.5 → 0.9.6, packaged as `zap-language-0.9.6.vsix`.
+  The old `zap-language-0.9.5.vsix` is still in the directory: removing it from git is left
+  to the user.
+- CHANGELOG:
+  - new section [0.9.6]: language semantics changes, deprecations, additions, code
+    generation, fixes;
+  - the old [Unreleased] section (made after 0.9.4) became [0.9.5] and got the 0.9.5
+    release items (pure ASM procedures, .vsix, fixes);
+  - compare links updated.
+
 ## PORT as a prefix modifier (2026-12-11)
 
 ### Language (user decision after the analysis)
