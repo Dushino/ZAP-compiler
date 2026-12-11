@@ -87,8 +87,6 @@ GLOBAL_START:
 	STA _S
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmp_B_1.zap 42: byte kb[45] = {0, 192, 0, 0, 96, 32, 224, 192, 64, 220, 20, 224, 118, 96, 96, 124, 28, 236, 164, 76, 160, 210, 96, 40, 124, 84, 180, 24, 216, 0, 238, 184, 32, 248, 216, 40, 144, 0, 64, 100, 0, 25, 156, 155, 192}
 	; Copy array [0, 192, 0, 0, 96...] (45 elements, 45 bytes)
-; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmp_B_1.zap 42: byte kb[45] = {0, 192, 0, 0, 96, 32, 224, 192, 64, 220, 20, 224, 118, 96, 96, 124, 28, 236, 164, 76, 160, 210, 96, 40, 124, 84, 180, 24, 216, 0, 238, 184, 32, 248, 216, 40, 144, 0, 64, 100, 0, 25, 156, 155, 192}
-	; Copy array [0, 192, 0, 0, 96...] (45 elements, 45 bytes)
 	LDA #<__ARRAY_DATA_1
 	LDX #>__ARRAY_DATA_1
 	STA __TMP0
@@ -1921,11 +1919,9 @@ __ZAP_endif_171:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+44
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_173
 	CPX __TMP0+1

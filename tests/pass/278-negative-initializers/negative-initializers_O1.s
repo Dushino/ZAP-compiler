@@ -80,8 +80,6 @@ GLOBAL_START:
 	STA _BA+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/278-negative-initializers/negative-initializers.zap 8: long lb[4] = {-1, -2, K * 2, -K}
 	; Copy array [-1, -2, 6, -3] (4 elements, 16 bytes)
-; /home/dusan/src/ZAP-compiler/tests/pass/278-negative-initializers/negative-initializers.zap 8: long lb[4] = {-1, -2, K * 2, -K}
-	; Copy array [-1, -2, 6, -3] (4 elements, 16 bytes)
 	LDA #<__ARRAY_DATA_2
 	LDX #>__ARRAY_DATA_2
 	STA __TMP0

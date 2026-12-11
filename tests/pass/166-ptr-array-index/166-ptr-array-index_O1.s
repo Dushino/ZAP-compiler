@@ -92,8 +92,6 @@ __ZAP_ARR_COPY_2:
 	STA _SARR+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 29: word  earr[3] = {100, 200, 300}             ; ENUM values stored as WORD
 	; Copy array [100, 200, 300] (3 elements)
-; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 29: word  earr[3] = {100, 200, 300}             ; ENUM values stored as WORD
-	; Copy array [100, 200, 300] (3 elements)
 	LDX #$00
 __ZAP_ARR_COPY_3:
 	LDA __ARRAY_DATA_4,X

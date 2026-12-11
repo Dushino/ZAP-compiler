@@ -24,7 +24,9 @@
 
 [ ] Add a `volatile` qualifier (or reuse #PORT semantics) for globals updated by interrupt handlers: regopt reuses a global's value for a second read inside one segment (BIOS `if low(SYS_TMR) != oldtmr / oldtmr = low(SYS_TMR)` now stores the compared value); loops are safe (labels reset the state)
 [ ] Values are not carried across labels: reloads after a merge point (e.g. `else:` reached only by branches with the same A) remain — needs predecessor-aware merging, safe only together with `volatile`
-[ ] Many local rules in `peephole_optimize()` now overlap with regopt (redundant immediate loads, `_eliminate_redundant_imm_lda`, `_replace_imm_load_with_transfer`, Rule F dead stores, OPT-7 CMP #0, OPT-10 …); remove them one by one where regopt gives the same or better result (smaller, single code path)
+[x] Peephole rules overlapping with regopt removed by measurement (2026-12-11, `generated_tests/opt_audit/rule_ablation.py`, see PROGRESS "Peephole consolidation")
+[ ] Remaining peephole rules with a small measured benefit that regopt could absorb: Rule A (STA/STZ same address, +4 B), 8-instruction AND/ORA/EOR temp shuffle (+2 B), OPT-10 `LDA addr / TAX` → `LDX addr` (+2 B), OPT-7 CMP #0 incl. carry use (+340 B — regopt handles only the N/Z case); re-run rule_ablation.py after every regopt extension
+[ ] Indirect WORD load into a variable is emitted as `LDA (p),Y / TAX / DEY / LDA (p),Y / STA d / STX d+1`; emit `STA d+1` directly in codegen (the peephole pass that did it was removed — it hurt more than it helped, and after regopt it is unsafe)
 [ ] Remaining audit findings are codegen-level: copies through `__MATH0` (LONG, ~170), PHA/PLA of constants for 3 register arguments (~130) — see plan C3/C5
 [ ] Example `examples/advanced/adv_03_inline_asm.zap`: local `total` referenced from an ASM block is not allocated (`_COMPUTE$TOTAL` undefined at assembly) — pre-existing
 

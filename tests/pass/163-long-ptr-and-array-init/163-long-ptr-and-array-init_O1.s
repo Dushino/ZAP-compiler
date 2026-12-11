@@ -117,8 +117,6 @@ _MAIN$LARR64            = __LVSLOT_9
 	STA _MAIN$LARR2+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 25:     long larr3[3] = {$00000001, $00000002, $CAFEBABE}
 	; Copy array [1, 2, 3405691582] (3 elements, 12 bytes)
-; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 25:     long larr3[3] = {$00000001, $00000002, $CAFEBABE}
-	; Copy array [1, 2, 3405691582] (3 elements, 12 bytes)
 	LDA #<__ARRAY_DATA_1
 	LDX #>__ARRAY_DATA_1
 	STA __TMP0

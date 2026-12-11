@@ -761,13 +761,12 @@ __ZAP_bool_true_180:
 __ZAP_bool_false_181:
 	LDA #$00
 __ZAP_bool_end_182:
-	LDX #$00
 	STA _MAIN$RES
-	STX _MAIN$RES+1
+	STZ _MAIN$RES+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 151:     r[30] = low(res)                ; 01
 	STA _R+30
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 152:     r[31] = high(res)               ; 00
-	TXA
+	LDA _MAIN$RES+1
 	STA _R+31
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 154:     w = !b
 	LDA _MAIN$B
@@ -777,19 +776,18 @@ __ZAP_bool_end_182:
 __ZAP_bool_false_188:
 	LDA #$00
 __ZAP_bool_end_189:
-	LDX #$00
 	STA _MAIN$W
-	STX _MAIN$W+1
+	STZ _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 155:     r[32] = low(w)                  ; 01
 	STA _R+32
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 156:     r[33] = high(w)                 ; 00
-	TXA
+	LDA _MAIN$W+1
 	STA _R+33
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 157:     k = (a < 9) + (b < 9) + (a == 5 && b == 0)
 	LDA _MAIN$A
 	CMP #$09
 	BCC __ZAP_CMP_TRUE_190
-	TXA
+	LDA #$00
 	JMP __ZAP_CMP_END_191
 __ZAP_CMP_TRUE_190:
 	LDA #$01

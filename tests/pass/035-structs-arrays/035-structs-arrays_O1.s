@@ -46,71 +46,62 @@ _MAIN$R                 = __LVSLOT_1
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$00
-	TAX
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA #2
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 10:     r.values[1] = $14
 	LDA #<_MAIN$R
-	LDX #>_MAIN$R
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$01
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA #20
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 11:     r.values[2] = $06
 	LDA #<_MAIN$R
-	LDX #>_MAIN$R
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$02
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA #6
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 12:     result = r.values[0] + r.values[1] + r.values[2] ; $1C
 	LDA #<_MAIN$R
-	LDX #>_MAIN$R
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$00
-	TAX
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
 	STA __TMP1
 	LDA #<_MAIN$R
-	LDX #>_MAIN$R
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$01
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	TYA
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA (__TMP0),Y
@@ -118,15 +109,13 @@ _MAIN$R                 = __LVSLOT_1
 	ADC __TMP1
 	STA __TMP1
 	LDA #<_MAIN$R
-	LDX #>_MAIN$R
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$02
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	TYA
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA (__TMP0),Y

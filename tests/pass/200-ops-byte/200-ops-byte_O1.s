@@ -63,8 +63,6 @@ __ZAP_ARR_COPY_1:
 	STA _PC+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 14: byte ^pd[4] @40000+12 = {$1300, $1301, $1302, $1303}
 	; Copy array [4864, 4865, 4866, 4867] (4 elements)
-; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 14: byte ^pd[4] @40000+12 = {$1300, $1301, $1302, $1303}
-	; Copy array [4864, 4865, 4866, 4867] (4 elements)
 	LDX #$00
 __ZAP_ARR_COPY_2:
 	LDA __ARRAY_DATA_2,X
@@ -291,9 +289,6 @@ __MUL8_A:
 ; __MUL8: 8x8=16 multiply
 ; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
 ; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
-; __MUL8: 8x8=16 multiply
-; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
-; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
 __MUL8:
 	LDA __MATH0
 	STA __TMP0
@@ -328,9 +323,6 @@ __DIV8_A:
 ; __DIV8: 8/8=8 divide
 ; Input: __MATH0 (dividend), __MATH1 (divisor)
 ; Output: __MATH0=quotient (low byte)
-; __DIV8: 8/8=8 divide
-; Input: __MATH0 (dividend), __MATH1 (divisor)
-; Output: __MATH0=quotient (low byte)
 __DIV8:
 	LDA #$00
 	LDX #$08
@@ -352,9 +344,6 @@ DIV8_SKIP:
 	RTS
 __MOD8_A:
 	STA __MATH1
-; __MOD8: 8%8=8 modulo
-; Input: __MATH0 (dividend), __MATH1 (divisor)
-; Output: __MATH0=remainder (low byte)
 ; __MOD8: 8%8=8 modulo
 ; Input: __MATH0 (dividend), __MATH1 (divisor)
 ; Output: __MATH0=remainder (low byte)

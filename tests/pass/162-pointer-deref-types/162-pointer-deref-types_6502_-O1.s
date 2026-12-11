@@ -44,8 +44,6 @@ GLOBAL_START:
 	STA _WVAL+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 26: byte  barr[3] = {$AA, $BB, $CC}
 	; Copy array [170, 187, 204] (3 elements)
-; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 26: byte  barr[3] = {$AA, $BB, $CC}
-	; Copy array [170, 187, 204] (3 elements)
 	TAX
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X

@@ -750,13 +750,13 @@ __ZAP_SUB16C_NC_8:
 	STX __TMP0+1
 	LDY #1
 	LDA (__TMP0),Y
-	STA _MAIN$W+1
+	TAX
 	DEY
 	LDA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 85:     mb[1] = low(w)
 	STA _MB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 86:     mb[2] = high(w)
-	LDA _MAIN$W+1
+	TXA
 	STA _MB+2
 	RTS
 

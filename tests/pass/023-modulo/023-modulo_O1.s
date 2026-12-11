@@ -64,9 +64,6 @@ __MOD8_A:
 ; __MOD8: 8%8=8 modulo
 ; Input: __MATH0 (dividend), __MATH1 (divisor)
 ; Output: __MATH0=remainder (low byte)
-; __MOD8: 8%8=8 modulo
-; Input: __MATH0 (dividend), __MATH1 (divisor)
-; Output: __MATH0=remainder (low byte)
 __MOD8:
 	LDA #$00
 	LDX #$08

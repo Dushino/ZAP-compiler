@@ -43,8 +43,6 @@ _MAIN$I                 = __LVSLOT_2
 	STA _MAIN$DLSTART+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 7:     byte dldata[8] @$1000 = {$70, $70, $70, $71, $40, $9C, 2, 2} ; data for the DL
 	; Copy array [112, 112, 112, 113, 64...] (8 elements)
-; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 7:     byte dldata[8] @$1000 = {$70, $70, $70, $71, $40, $9C, 2, 2} ; data for the DL
-	; Copy array [112, 112, 112, 113, 64...] (8 elements)
 	LDX #$00
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X

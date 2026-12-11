@@ -67,9 +67,6 @@ __MUL8_A:
 ; __MUL8: 8x8=16 multiply
 ; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
 ; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
-; __MUL8: 8x8=16 multiply
-; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
-; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
 __MUL8:
 	LDA __MATH0
 	STA __TMP0

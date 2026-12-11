@@ -89,8 +89,6 @@ GLOBAL_START:
 	STA _S
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 42: byte kb[40] = {44, 32, 156, 228, 104, 96, 0, 220, 76, 40, 144, 0, 64, 100, 156, 155, 0, 212, 211, 100, 50, 66, 50, 4, 128, 100, 192, 32, 50, 4, 206, 60, 98, 52, 32, 120, 98, 100, 89, 124}
 	; Copy array [44, 32, 156, 228, 104...] (40 elements, 40 bytes)
-; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 42: byte kb[40] = {44, 32, 156, 228, 104, 96, 0, 220, 76, 40, 144, 0, 64, 100, 156, 155, 0, 212, 211, 100, 50, 66, 50, 4, 128, 100, 192, 32, 50, 4, 206, 60, 98, 52, 32, 120, 98, 100, 89, 124}
-	; Copy array [44, 32, 156, 228, 104...] (40 elements, 40 bytes)
 	LDA #<__ARRAY_DATA_1
 	LDX #>__ARRAY_DATA_1
 	STA __TMP0
@@ -5538,9 +5536,6 @@ __SUB16:
 	RTS
 __MUL8_A:
 	STA __MATH1
-; __MUL8: 8x8=16 multiply
-; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
-; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
 ; __MUL8: 8x8=16 multiply
 ; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
 ; Output: __MATH0=product (low word), __MATH0+2/+3 cleared

@@ -1,5 +1,45 @@
 # Progress Tracker
 
+## Peephole consolidation with regopt.py (2026-12-11)
+
+### Method
+
+New tool `generated_tests/opt_audit/rule_ablation.py`:
+- It finds the rules of `peephole_optimize()` through the AST: the `if` blocks of the
+  main loop and the helper passes.
+- It builds a copy of the compiler with one rule disabled.
+- It compiles and simulates all tests in the -O1 variants (the only ones that run
+  peephole) and compares bytes, cycles and `.ref`.
+
+There were 44 rules (the ASM-block guards were excluded). Afterwards each removed rule was
+re-enabled in turn on the reduced set, because pairs of rules that cover each other both
+look useless when measured one at a time. The final set is the best of all single
+re-enable variants.
+
+### Result
+
+- **Removed:** 16 loop rules and 2 passes (`_indirect_word_load_store`,
+  `_eliminate_math0_roundtrip`), 793 lines of codegen_expr.py.
+- **Made redundant by regopt.py:**
+  - repeated immediate loads after stores;
+  - no-op stores, Rule C (STA scratch), Rule G (LDA/LDX same immediate);
+  - `LDX #0` before `TAX` / `LDX` / shifts, `LDA TMP0 / TAY`;
+  - conditional branch to the next label;
+  - `STA __MATH0 / INC / LDA / STA`;
+  - 16-bit add / logic temp shuffles;
+  - OPT-11, which duplicates the `_eliminate_dead_after_jump` pass.
+- **Harmful** (worse code with regopt):
+  - the windowed "redundant immediate load" rule;
+  - the `LDY #N … DEY … LDY #N-1` rule (the one with the JSR bug);
+  - `_indirect_word_load_store`.
+- **Kept after measuring the reduced set:** dead `LDX #0` and `LDX #0 … TXA` → `LDA #0`.
+  Removed together with the others they cost 221 + 16 B.
+- **Test suite, -O1 + 6502 -O1:** −475 B (−0.16 %), −633 cycles. 21 tests are better and
+  4 are 1–2 B bigger (indirect WORD load `TAX … STX dst+1`; see ToDo).
+- Running `_indirect_word_load_store` after regopt was tried and rejected: regopt may
+  already rely on X holding the high byte (wrong result in test 254).
+- Matrix check 23 484 results OK, all `.ref` OK.
+
 ## Optimisation C7: SWITCH selector in registers (2026-12-11)
 
 ### Summary

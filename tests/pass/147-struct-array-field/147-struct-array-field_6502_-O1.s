@@ -72,11 +72,10 @@ _MAIN$SUM               = __LVSLOT_5
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$00
-	TAX
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA #11
@@ -84,30 +83,26 @@ _MAIN$SUM               = __LVSLOT_5
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 46:     s.data[3] = 44
 	LDA #<_MAIN$S
-	LDX #>_MAIN$S
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$03
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	TYA
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA #44
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 47:     if s.data[0] == 11
 	LDA #<_MAIN$S
-	LDX #>_MAIN$S
 	STA __TMP0
 	STX __TMP0+1
 	TYA
-	TAX
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	TYA
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA (__TMP0),Y
@@ -122,11 +117,10 @@ __ZAP_else_1:
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$03
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDY #$00
@@ -145,11 +139,10 @@ __ZAP_else_4:
 	STA __TMP0
 	STX __TMP0+1
 	LDA _MAIN$I
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA #33
@@ -157,15 +150,13 @@ __ZAP_else_4:
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 57:     if s.data[2] == 33
 	LDA #<_MAIN$S
-	LDX #>_MAIN$S
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$02
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	TYA
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA (__TMP0),Y
@@ -180,11 +171,10 @@ __ZAP_else_7:
 	STA __TMP0
 	STX __TMP0+1
 	LDA _MAIN$I
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDY #$00
@@ -200,11 +190,10 @@ __ZAP_else_10:
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$00
-	TAX
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDY #$00
@@ -220,11 +209,10 @@ __ZAP_else_13:
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$03
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDY #$00
@@ -246,11 +234,10 @@ __ZAP_for_body_19:
 	STA __TMP0
 	STX __TMP0+1
 	LDA _MAIN$J
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDY #$00
@@ -286,11 +273,10 @@ __ZAP_else_23:
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$00
-	TAX
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDY #$00
@@ -306,11 +292,10 @@ __ZAP_else_26:
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$03
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDY #$00
@@ -330,11 +315,10 @@ __ZAP_else_29:
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$00
-	TAX
 	ASL A
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA __TMP2
@@ -345,15 +329,13 @@ __ZAP_else_29:
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 92:     if w.vals[0] == 1000
 	LDA #<_MAIN$W
-	LDX #>_MAIN$W
 	STA __TMP0
 	STX __TMP0+1
 	LDA #$00
-	TAX
 	ASL A
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA (__TMP0),Y
@@ -380,11 +362,10 @@ __ZAP_else_32:
 	STA __TMP0
 	STX __TMP0+1
 	LDA _MAIN$K
-	LDX #$00
 	ASL A
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA __TMP2
@@ -395,15 +376,13 @@ __ZAP_else_32:
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 97:     if w.vals[1] == 2000
 	LDA #<_MAIN$W
-	LDX #>_MAIN$W
 	STA __TMP0
 	STX __TMP0+1
 	TYA
-	LDX #$00
 	ASL A
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA (__TMP0),Y
@@ -423,12 +402,11 @@ __ZAP_else_36:
 	STA __TMP0
 	STX __TMP0+1
 	LDA _MAIN$K
-	LDX #$00
 	ASL A
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDY #1

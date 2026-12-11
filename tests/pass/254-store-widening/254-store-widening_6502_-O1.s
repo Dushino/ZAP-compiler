@@ -193,12 +193,13 @@ _MAIN$P                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/254-store-widening/254-store-widening.zap 54:     r5 = p^             ; 0000ABCD
 	LDY #1
 	LDA (_MAIN$P),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_MAIN$P),Y
 	STA __MATH0
+	STX __MATH0+1
 	STA _R5
-	LDA __MATH0+1
+	TXA
 	STA _R5+1
 	TYA
 	STA _R5+2
@@ -248,9 +249,8 @@ _MAIN$P                 = __LVSLOT_3
 	STA __MATH0+2
 	STA __MATH0+3
 	LDA _MAIN$I
-	LDX #$00
 	STA __TMP3
-	TXA
+	LDA #$00
 	ASL __TMP3
 	ROL A
 	ASL __TMP3

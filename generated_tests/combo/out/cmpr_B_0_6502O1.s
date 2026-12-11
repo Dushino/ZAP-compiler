@@ -88,8 +88,6 @@ GLOBAL_START:
 	STA _S
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmpr_B_0.zap 42: byte kb[45] = {44, 100, 32, 2, 0, 64, 236, 172, 156, 244, 156, 96, 0, 200, 8, 236, 228, 100, 104, 40, 0, 0, 200, 128, 232, 104, 216, 196, 252, 128, 88, 0, 96, 100, 4, 4, 140, 52, 128, 200, 0, 32, 108, 76, 204}
 	; Copy array [44, 100, 32, 2, 0...] (45 elements, 45 bytes)
-; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmpr_B_0.zap 42: byte kb[45] = {44, 100, 32, 2, 0, 64, 236, 172, 156, 244, 156, 96, 0, 200, 8, 236, 228, 100, 104, 40, 0, 0, 200, 128, 232, 104, 216, 196, 252, 128, 88, 0, 96, 100, 4, 4, 140, 52, 128, 200, 0, 32, 108, 76, 204}
-	; Copy array [44, 100, 32, 2, 0...] (45 elements, 45 bytes)
 	LDA #<__ARRAY_DATA_1
 	LDX #>__ARRAY_DATA_1
 	STA __TMP0
@@ -1787,9 +1785,6 @@ __MUL8_A:
 ; __MUL8: 8x8=16 multiply
 ; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
 ; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
-; __MUL8: 8x8=16 multiply
-; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
-; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
 __MUL8:
 	LDA __MATH0
 	STA __TMP0
@@ -1876,9 +1871,6 @@ __DIV8_A:
 ; __DIV8: 8/8=8 divide
 ; Input: __MATH0 (dividend), __MATH1 (divisor)
 ; Output: __MATH0=quotient (low byte)
-; __DIV8: 8/8=8 divide
-; Input: __MATH0 (dividend), __MATH1 (divisor)
-; Output: __MATH0=quotient (low byte)
 __DIV8:
 	LDA #$00
 	LDX #$08
@@ -1901,9 +1893,6 @@ DIV8_SKIP:
 	RTS
 __DIV16_8_A:
 	STA __MATH1
-; __DIV16_8: 16/8=16 divide
-; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
-; Output: __MATH0=quotient (low word)
 ; __DIV16_8: 16/8=16 divide
 ; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
 ; Output: __MATH0=quotient (low word)
@@ -1986,9 +1975,6 @@ __MOD8_A:
 ; __MOD8: 8%8=8 modulo
 ; Input: __MATH0 (dividend), __MATH1 (divisor)
 ; Output: __MATH0=remainder (low byte)
-; __MOD8: 8%8=8 modulo
-; Input: __MATH0 (dividend), __MATH1 (divisor)
-; Output: __MATH0=remainder (low byte)
 __MOD8:
 	LDA #$00
 	LDX #$08
@@ -2011,9 +1997,6 @@ MOD8_SKIP:
 	RTS
 __MOD16_8_A:
 	STA __MATH1
-; __MOD16_8: 16%8=8 modulo
-; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
-; Output: __MATH0=remainder (low byte)
 ; __MOD16_8: 16%8=8 modulo
 ; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
 ; Output: __MATH0=remainder (low byte)

@@ -85,8 +85,6 @@ _MAIN:
 	LDX _ADDR+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA (__MATH0),Y
-	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 19:     result = PEEK($D400)
 	LDA $D400
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 20:     result = PEEK($80)
@@ -99,8 +97,6 @@ _MAIN:
 	LDA (__MATH0),Y
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 24:     result = PEEK(baddr + 2)
-	LDA (__MATH0),Y
-	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 25:     result = PEEK($D400 + 3)
 	LDA $D403
 	STA _RESULT
@@ -118,10 +114,10 @@ _MAIN:
 	LDA _ADDR
 	STA __MATH0
 	LDA _VAL
-	LDX #$00
 	STA (__MATH0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 35:     POKE(baddr, val)
 	LDA _BADDR
+	LDX #$00
 	STA __MATH0
 	STX __MATH0+1
 	LDA _VAL

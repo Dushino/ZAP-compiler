@@ -215,11 +215,11 @@ __ZAP_bool_end_42:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 86:     arr[0].val = $0001
 	LDA #$01
-	LDX #$00
 	STA _MAIN$ARR
-	STX _MAIN$ARR+1
+	STZ _MAIN$ARR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 87:     arr[1].val = $0002
 	LDA #$02
+	LDX #$00
 	STA _MAIN$ARR+2
 	STX _MAIN$ARR+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 88:     arr[2].val = $0003

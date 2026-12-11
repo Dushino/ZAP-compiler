@@ -32,8 +32,6 @@ GLOBAL_START:
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 16: byte arr[3] = {0, 5, 0}
 	; Copy array [0, 5, 0] (3 elements)
-; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 16: byte arr[3] = {0, 5, 0}
-	; Copy array [0, 5, 0] (3 elements)
 	TAX
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X

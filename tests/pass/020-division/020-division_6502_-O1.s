@@ -66,9 +66,6 @@ __DIV8_A:
 ; __DIV8: 8/8=8 divide
 ; Input: __MATH0 (dividend), __MATH1 (divisor)
 ; Output: __MATH0=quotient (low byte)
-; __DIV8: 8/8=8 divide
-; Input: __MATH0 (dividend), __MATH1 (divisor)
-; Output: __MATH0=quotient (low byte)
 __DIV8:
 	LDA #$00
 	LDX #$08

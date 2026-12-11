@@ -185,9 +185,6 @@ _MAIN$RES               = __LVSLOT_5
 ; [dead store eliminated: W overwritten by next statement]
 ; [dead store eliminated: L overwritten by next statement]
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 39:     p1.x = 1
-; [dead store eliminated: W overwritten by next statement]
-; [dead store eliminated: L overwritten by next statement]
-; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 39:     p1.x = 1
 	LDA #$01
 	STA _MAIN$P1
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 40:     p1.y = 2

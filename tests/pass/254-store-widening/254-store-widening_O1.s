@@ -237,9 +237,8 @@ _MAIN$P                 = __LVSLOT_3
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA _MAIN$I
-	LDX #$00
 	STA __TMP3
-	TXA
+	LDA #$00
 	ASL __TMP3
 	ROL A
 	ASL __TMP3

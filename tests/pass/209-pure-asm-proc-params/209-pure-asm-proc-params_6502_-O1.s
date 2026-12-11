@@ -32,13 +32,18 @@ _MY_POKE$VAL            = __LVSLOT_1
 ; ASM_BLOCK_BEGIN
 	sta $4200
 	rts
+; ASM_BLOCK_END
 	.segment "CODE"
+
+
+; ---------------------------------------------------------------------------
 ; /home/dusan/src/ZAP-compiler/tests/pass/209-pure-asm-proc-params/209-pure-asm-proc-params.zap 13: proc main()
 ; -- Procedure MAIN --
 _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/209-pure-asm-proc-params/209-pure-asm-proc-params.zap 14:     my_poke($42)
 	LDA #$42
 	JMP _MY_POKE
-; ---------------------------------------------------------------------------
+
+
 .segment "CODE"
 ; End of file

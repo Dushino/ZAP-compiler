@@ -106,12 +106,11 @@ _TEST1:
 _TEST1$S                = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 51:     return s.a + s.b + s.c + s.ptr + s.e + s.p.x + s.p.y
 	LDA _TEST1$S
-	LDX #$00
 	STA __MATH0
-	STX __MATH0+1
+	STZ __MATH0+1
 	LDA _TEST1$S+1
 	STA __MATH1
-	STX __MATH1+1
+	STZ __MATH1+1
 	JSR __ADD16
 	LDA _TEST1$S+2
 	LDX _TEST1$S+3

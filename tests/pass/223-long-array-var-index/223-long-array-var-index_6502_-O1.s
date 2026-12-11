@@ -45,8 +45,6 @@ GLOBAL_START:
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 18: long larr[5] = {$11111111, $22222222, $33333333, $44444444, $55555555}
 	; Copy array [286331153, 572662306, 858993459, 1145324612, 1431655765] (5 elements, 20 bytes)
-; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 18: long larr[5] = {$11111111, $22222222, $33333333, $44444444, $55555555}
-	; Copy array [286331153, 572662306, 858993459, 1145324612, 1431655765] (5 elements, 20 bytes)
 	LDA #<__ARRAY_DATA_1
 	LDX #>__ARRAY_DATA_1
 	STA __TMP0

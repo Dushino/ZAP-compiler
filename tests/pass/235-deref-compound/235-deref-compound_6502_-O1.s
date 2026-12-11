@@ -78,12 +78,13 @@ _MAIN$LPTR              = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 21:     wptr^ += 50
 	LDY #1
 	LDA (_MAIN$WPTR),Y
-	STA __TMP1+1
+	TAX
 	DEY
 	LDA (_MAIN$WPTR),Y
 	STA __TMP1
+	STX __TMP1+1
 	STA __MATH0
-	LDA __TMP1+1
+	TXA
 	STA __MATH0+1
 	LDA #$32
 	STA __MATH1
@@ -110,10 +111,11 @@ __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 27:     wptr^ *= 2
 	LDY #1
 	LDA (_MAIN$WPTR),Y
-	STA __TMP0+1
+	TAX
 	DEY
 	LDA (_MAIN$WPTR),Y
 	STA __TMP0
+	STX __TMP0+1
 	ASL __TMP0
 	ROL __TMP0+1
 	LDA __TMP0

@@ -89,8 +89,6 @@ GLOBAL_START:
 	STA _S
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmp_W_4.zap 42: word kw[25] = {96, 51012, 4, 39543, 11018, 60000, 60000, 362, 26224, 30050, 0, 36324, 100, 601, 29950, 34364, 31572, 0, 27008, 250, 1660, 28928, 34432, 0, 32718}
 	; Copy array [96, 51012, 4, 39543, 11018...] (25 elements, 50 bytes)
-; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmp_W_4.zap 42: word kw[25] = {96, 51012, 4, 39543, 11018, 60000, 60000, 362, 26224, 30050, 0, 36324, 100, 601, 29950, 34364, 31572, 0, 27008, 250, 1660, 28928, 34432, 0, 32718}
-	; Copy array [96, 51012, 4, 39543, 11018...] (25 elements, 50 bytes)
 	LDA #<__ARRAY_DATA_1
 	LDX #>__ARRAY_DATA_1
 	STA __TMP0

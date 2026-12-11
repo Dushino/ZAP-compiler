@@ -87,8 +87,6 @@ GLOBAL_START:
 	STA _S
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmpr_B_4.zap 42: byte kb[25] = {96, 68, 4, 119, 10, 96, 96, 106, 112, 98, 0, 228, 100, 89, 254, 60, 84, 0, 128, 250, 124, 0, 128, 0, 206}
 	; Copy array [96, 68, 4, 119, 10...] (25 elements, 25 bytes)
-; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmpr_B_4.zap 42: byte kb[25] = {96, 68, 4, 119, 10, 96, 96, 106, 112, 98, 0, 228, 100, 89, 254, 60, 84, 0, 128, 250, 124, 0, 128, 0, 206}
-	; Copy array [96, 68, 4, 119, 10...] (25 elements, 25 bytes)
 	LDA #<__ARRAY_DATA_1
 	LDX #>__ARRAY_DATA_1
 	STA __TMP0

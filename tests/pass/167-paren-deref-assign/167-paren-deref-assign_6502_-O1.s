@@ -49,8 +49,6 @@ GLOBAL_START:
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 26: byte  barr[3] = {$AA, $BB, $CC}
 	; Copy array [170, 187, 204] (3 elements)
-; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 26: byte  barr[3] = {$AA, $BB, $CC}
-	; Copy array [170, 187, 204] (3 elements)
 	TAX
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X

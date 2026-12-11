@@ -191,17 +191,17 @@ __ZAP_else_32:
 	TAX
 	STX __TMP0+1
 	LDA #$02
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA #77
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 97:     if grid[1].col[2] == 77
 	LDA #$03
+	LDX #$00
 	CLC
 	ADC #<_MAIN$GRID
 	STA __TMP0
@@ -210,11 +210,10 @@ __ZAP_else_32:
 	TAX
 	STX __TMP0+1
 	LDA #$02
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA (__TMP0)
@@ -246,11 +245,10 @@ __ZAP_else_35:
 	TAX
 	STX __TMP0+1
 	LDA #$01
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA #88
@@ -267,6 +265,7 @@ __ZAP_else_35:
 	LDA __TMP3
 	ADC __TMP4
 	STA __TMP4
+	LDX #$00
 	CLC
 	ADC #<_MAIN$GRID
 	STA __TMP0
@@ -275,11 +274,10 @@ __ZAP_else_35:
 	TAX
 	STX __TMP0+1
 	LDA #$01
-	LDX #$00
 	CLC
 	ADC __TMP0
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	STA __TMP0+1
 	LDA (__TMP0)

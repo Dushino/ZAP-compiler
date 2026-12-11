@@ -121,13 +121,13 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 48:     res[0] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES
-	LDA __MATH0+1
+	TXA
 	STA _RES+1
 	TYA
 	STA _RES+2
@@ -156,13 +156,13 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 51:     res[1] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+4
-	LDA __MATH0+1
+	TXA
 	STA _RES+5
 	TYA
 	STA _RES+6
@@ -191,13 +191,13 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 54:     res[2] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+8
-	LDA __MATH0+1
+	TXA
 	STA _RES+9
 	TYA
 	STA _RES+10
@@ -224,13 +224,13 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 57:     res[3] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+12
-	LDA __MATH0+1
+	TXA
 	STA _RES+13
 	TYA
 	STA _RES+14
@@ -264,13 +264,13 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 60:     res[4] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+16
-	LDA __MATH0+1
+	TXA
 	STA _RES+17
 	TYA
 	STA _RES+18
@@ -297,13 +297,13 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 63:     res[5] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+20
-	LDA __MATH0+1
+	TXA
 	STA _RES+21
 	TYA
 	STA _RES+22
@@ -334,13 +334,13 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 66:     res[6] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+24
-	LDA __MATH0+1
+	TXA
 	STA _RES+25
 	TYA
 	STA _RES+26
@@ -377,13 +377,13 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 69:     res[7] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+28
-	LDA __MATH0+1
+	TXA
 	STA _RES+29
 	TYA
 	STA _RES+30
@@ -410,13 +410,13 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 72:     res[8] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+32
-	LDA __MATH0+1
+	TXA
 	STA _RES+33
 	TYA
 	STA _RES+34
@@ -450,11 +450,11 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 75:     res[9] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA _RES+36
-	LDA __MATH0+1
+	TXA
 	STA _RES+37
 	TYA
 	STA _RES+38
@@ -496,11 +496,11 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 78:     res[10] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA _RES+40
-	LDA __MATH0+1
+	TXA
 	STA _RES+41
 	TYA
 	STA _RES+42
@@ -542,11 +542,11 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 81:     res[11] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA _RES+44
-	LDA __MATH0+1
+	TXA
 	STA _RES+45
 	TYA
 	STA _RES+46
@@ -588,11 +588,11 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 84:     res[12] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA _RES+48
-	LDA __MATH0+1
+	TXA
 	STA _RES+49
 	TYA
 	STA _RES+50
@@ -634,13 +634,13 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 87:     res[13] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+52
-	LDA __MATH0+1
+	TXA
 	STA _RES+53
 	TYA
 	STA _RES+54
@@ -675,11 +675,11 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 90:     res[14] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA _RES+56
-	LDA __MATH0+1
+	TXA
 	STA _RES+57
 	TYA
 	STA _RES+58
@@ -721,11 +721,11 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 93:     res[15] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA _RES+60
-	LDA __MATH0+1
+	TXA
 	STA _RES+61
 	TYA
 	STA _RES+62
@@ -767,11 +767,11 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 96:     res[16] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA _RES+64
-	LDA __MATH0+1
+	TXA
 	STA _RES+65
 	TYA
 	STA _RES+66
@@ -824,11 +824,11 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 99:     res[17] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA _RES+68
-	LDA __MATH0+1
+	TXA
 	STA _RES+69
 	TYA
 	STA _RES+70
@@ -870,13 +870,13 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 102:     res[18] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+72
-	LDA __MATH0+1
+	TXA
 	STA _RES+73
 	TYA
 	STA _RES+74
@@ -911,11 +911,11 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 105:     res[19] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA _RES+76
-	LDA __MATH0+1
+	TXA
 	STA _RES+77
 	TYA
 	STA _RES+78
@@ -958,11 +958,11 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 108:     res[20] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA _RES+80
-	LDA __MATH0+1
+	TXA
 	STA _RES+81
 	TYA
 	STA _RES+82
@@ -1005,11 +1005,11 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 111:     res[21] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA _RES+84
-	LDA __MATH0+1
+	TXA
 	STA _RES+85
 	TYA
 	STA _RES+86
@@ -1052,14 +1052,21 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 114:     res[22] = qw^
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
+	STA __MATH0
+	STX __MATH0+1
+	LDA #$00
+	STA __MATH0+2
+	STA __MATH0+3
+	LDA __MATH0
 	STA _RES+88
 	LDA __MATH0+1
 	STA _RES+89
-	TYA
+	LDA __MATH0+2
 	STA _RES+90
+	LDA __MATH0+3
 	STA _RES+91
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 115:     qw = @bw[23]
 	LDA #<(_BW+46)
@@ -1071,15 +1078,16 @@ _MAIN:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STY __MATH1+2
-	STY __MATH1+3
+	LDA #$00
+	STA __MATH1+2
+	STA __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	TYA
-	STY __MATH0+2
-	STY __MATH0+3
+	LDA #$00
+	STA __MATH0+2
+	STA __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -1099,16 +1107,23 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 117:     res[23] = qw^
-	STA __MATH0+1
+	LDY #1
+	LDA (_QW),Y
+	TAX
 	DEY
 	LDA (_QW),Y
-	STY __MATH0+2
-	STY __MATH0+3
+	STA __MATH0
+	STX __MATH0+1
+	LDA #$00
+	STA __MATH0+2
+	STA __MATH0+3
+	LDA __MATH0
 	STA _RES+92
 	LDA __MATH0+1
 	STA _RES+93
-	TYA
+	LDA __MATH0+2
 	STA _RES+94
+	LDA __MATH0+3
 	STA _RES+95
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 118:     qw = @bw[24]
 	LDA #<(_BW+48)
@@ -1140,14 +1155,23 @@ _MAIN:
 	LDA __TMP2+1
 	STA (_QW),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 120:     res[24] = qw^
-	STA __MATH0+1
+	LDY #1
+	LDA (_QW),Y
+	TAX
 	DEY
 	LDA (_QW),Y
+	STA __MATH0
+	STX __MATH0+1
+	LDA #$00
+	STA __MATH0+2
+	STA __MATH0+3
+	LDA __MATH0
 	STA _RES+96
 	LDA __MATH0+1
 	STA _RES+97
-	TYA
+	LDA __MATH0+2
 	STA _RES+98
+	LDA __MATH0+3
 	STA _RES+99
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 121:     qw = @bw[25]
 	LDA #<(_BW+50)
@@ -1159,13 +1183,14 @@ _MAIN:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STY __MATH1+2
-	STY __MATH1+3
+	LDA #$00
+	STA __MATH1+2
+	STA __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	TYA
+	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
 	JSR SUB32
@@ -1189,10 +1214,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 123:     res[25] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1245,10 +1271,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 126:     res[26] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1312,10 +1339,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 129:     res[27] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1368,10 +1396,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 132:     res[28] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1415,10 +1444,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 135:     res[29] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1469,10 +1499,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 138:     res[30] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1523,10 +1554,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 141:     res[31] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1577,10 +1609,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 144:     res[32] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1631,10 +1664,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 147:     res[33] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1686,10 +1720,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 150:     res[34] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1740,10 +1775,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 153:     res[35] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1794,10 +1830,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 156:     res[36] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1859,10 +1896,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 159:     res[37] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1913,10 +1951,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 162:     res[38] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -1968,10 +2007,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 165:     res[39] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -2022,10 +2062,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 168:     res[40] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -2076,10 +2117,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 171:     res[41] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -2130,10 +2172,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 174:     res[42] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -2184,10 +2227,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 177:     res[43] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3
@@ -2239,10 +2283,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_W_3.zap 180:     res[44] = qw^
 	LDY #1
 	LDA (_QW),Y
-	STA __MATH0+1
+	TAX
 	DEY
 	LDA (_QW),Y
 	STA __MATH0
+	STX __MATH0+1
 	LDA #$00
 	STA __MATH0+2
 	STA __MATH0+3

@@ -91,8 +91,6 @@ GLOBAL_START:
 	STA _S
 ; /home/dusan/src/ZAP-compiler/tests/pass/272-mixed-width-compare-1/mixed-width-compare-1.zap 42: byte kb[40] = {44, 32, 156, 228, 104, 96, 0, 220, 76, 40, 144, 0, 64, 100, 156, 155, 0, 212, 211, 100, 50, 66, 50, 4, 128, 100, 192, 32, 50, 4, 206, 60, 98, 52, 32, 120, 98, 100, 89, 124}
 	; Copy array [44, 32, 156, 228, 104...] (40 elements, 40 bytes)
-; /home/dusan/src/ZAP-compiler/tests/pass/272-mixed-width-compare-1/mixed-width-compare-1.zap 42: byte kb[40] = {44, 32, 156, 228, 104, 96, 0, 220, 76, 40, 144, 0, 64, 100, 156, 155, 0, 212, 211, 100, 50, 66, 50, 4, 128, 100, 192, 32, 50, 4, 206, 60, 98, 52, 32, 120, 98, 100, 89, 124}
-	; Copy array [44, 32, 156, 228, 104...] (40 elements, 40 bytes)
 	LDA #<__ARRAY_DATA_1
 	LDX #>__ARRAY_DATA_1
 	STA __TMP0
@@ -241,13 +239,10 @@ __ZAP_endif_8:
 	LDA __MATH1+1
 	EOR __MATH0+1
 	TAX
-	STX __MATH_STACK+1
 	LDA _KB+3
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	TYA
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_10
 	CPX __TMP0+1
@@ -336,11 +331,9 @@ __ZAP_endif_15:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+5
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	TYA
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_18
 	CPX __TMP0+1
@@ -758,11 +751,9 @@ __ZAP_LSHIFT_END_62:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+16
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_58
 	CPX __TMP0+1
@@ -800,13 +791,10 @@ __ZAP_endif_59:
 	LDA __MATH0
 	LDX __MATH0+1
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+17
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_64
 	CPX __TMP0+1
@@ -842,11 +830,9 @@ __ZAP_endif_65:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+18
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_68
 	CPX __TMP0+1
@@ -949,11 +935,9 @@ __ZAP_endif_76:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+21
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_78
 	CPX __TMP0+1
@@ -1314,11 +1298,9 @@ __ZAP_endif_106:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+29
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	TYA
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_108
 	CPX __TMP0+1
@@ -1364,11 +1346,9 @@ __ZAP_endif_109:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+30
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_112
 	CPX __TMP0+1
@@ -1466,11 +1446,9 @@ __ZAP_endif_117:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+32
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_120
 	CPX __TMP0+1
@@ -1670,11 +1648,9 @@ __ZAP_endif_133:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+36
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_136
 	CPX __TMP0+1
@@ -1722,11 +1698,9 @@ __ZAP_endif_137:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+37
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	TYA
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_140
 	CPX __TMP0+1
@@ -1768,11 +1742,9 @@ __ZAP_endif_141:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+38
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_144
 	CPX __TMP0+1
@@ -5779,9 +5751,6 @@ __SUB16:
 	RTS
 __MUL8_A:
 	STA __MATH1
-; __MUL8: 8x8=16 multiply
-; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
-; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
 ; __MUL8: 8x8=16 multiply
 ; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
 ; Output: __MATH0=product (low word), __MATH0+2/+3 cleared

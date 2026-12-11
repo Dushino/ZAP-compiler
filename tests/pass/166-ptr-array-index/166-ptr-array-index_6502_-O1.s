@@ -47,8 +47,6 @@ GLOBAL_START:
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 25: byte  barr[3] = {$AA, $BB, $CC}
 	; Copy array [170, 187, 204] (3 elements)
-; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 25: byte  barr[3] = {$AA, $BB, $CC}
-	; Copy array [170, 187, 204] (3 elements)
 	TAX
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X
@@ -93,8 +91,6 @@ __ZAP_ARR_COPY_2:
 	STA _SARR+4
 	LDA #$06
 	STA _SARR+5
-; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 29: word  earr[3] = {100, 200, 300}             ; ENUM values stored as WORD
-	; Copy array [100, 200, 300] (3 elements)
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 29: word  earr[3] = {100, 200, 300}             ; ENUM values stored as WORD
 	; Copy array [100, 200, 300] (3 elements)
 	LDX #$00

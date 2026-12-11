@@ -87,8 +87,6 @@ GLOBAL_START:
 	STA _S
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmpr_W_0.zap 42: word kw[45] = {300, 100, 20000, 2, 0, 64, 236, 172, 65436, 500, 65436, 60000, 0, 200, 8, 492, 484, 100, 34664, 31272, 11520, 0, 200, 128, 34536, 34408, 34264, 60100, 59900, 36224, 600, 0, 96, 60004, 59908, 5636, 60300, 59700, 43136, 200, 0, 32, 60268, 60236, 5836}
 	; Copy array [300, 100, 20000, 2, 0...] (45 elements, 90 bytes)
-; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmpr_W_0.zap 42: word kw[45] = {300, 100, 20000, 2, 0, 64, 236, 172, 65436, 500, 65436, 60000, 0, 200, 8, 492, 484, 100, 34664, 31272, 11520, 0, 200, 128, 34536, 34408, 34264, 60100, 59900, 36224, 600, 0, 96, 60004, 59908, 5636, 60300, 59700, 43136, 200, 0, 32, 60268, 60236, 5836}
-	; Copy array [300, 100, 20000, 2, 0...] (45 elements, 90 bytes)
 	LDA #<__ARRAY_DATA_1
 	LDX #>__ARRAY_DATA_1
 	STA __TMP0
@@ -1770,9 +1768,6 @@ __DIV8_A:
 ; __DIV8: 8/8=8 divide
 ; Input: __MATH0 (dividend), __MATH1 (divisor)
 ; Output: __MATH0=quotient (low byte)
-; __DIV8: 8/8=8 divide
-; Input: __MATH0 (dividend), __MATH1 (divisor)
-; Output: __MATH0=quotient (low byte)
 __DIV8:
 	LDA #$00
 	LDX #$08
@@ -1794,9 +1789,6 @@ DIV8_SKIP:
 	RTS
 __DIV16_8_A:
 	STA __MATH1
-; __DIV16_8: 16/8=16 divide
-; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
-; Output: __MATH0=quotient (low word)
 ; __DIV16_8: 16/8=16 divide
 ; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
 ; Output: __MATH0=quotient (low word)
@@ -1874,9 +1866,6 @@ __MOD8_A:
 ; __MOD8: 8%8=8 modulo
 ; Input: __MATH0 (dividend), __MATH1 (divisor)
 ; Output: __MATH0=remainder (low byte)
-; __MOD8: 8%8=8 modulo
-; Input: __MATH0 (dividend), __MATH1 (divisor)
-; Output: __MATH0=remainder (low byte)
 __MOD8:
 	LDA #$00
 	LDX #$08
@@ -1897,9 +1886,6 @@ MOD8_SKIP:
 	RTS
 __MOD16_8_A:
 	STA __MATH1
-; __MOD16_8: 16%8=8 modulo
-; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
-; Output: __MATH0=remainder (low byte)
 ; __MOD16_8: 16%8=8 modulo
 ; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
 ; Output: __MATH0=remainder (low byte)

@@ -116,10 +116,11 @@ _MAIN:
 	STX __TMP0+1
 	LDY #1
 	LDA (__TMP0),Y
-	STA _READ_W+1
+	TAX
 	DEY
 	LDA (__TMP0),Y
 	STA _READ_W
+	STX _READ_W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 41:     read_s    = h.sptr^.val1
 	LDA _H+4
 	LDX _H+5
@@ -134,10 +135,11 @@ _MAIN:
 	STX __TMP0+1
 	LDY #$02
 	LDA (__TMP0),Y
-	STA _READ_WVAL+1
+	TAX
 	DEY
 	LDA (__TMP0),Y
 	STA _READ_WVAL
+	STX _READ_WVAL+1
 	RTS
 
 

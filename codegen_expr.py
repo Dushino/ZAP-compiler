@@ -2807,21 +2807,17 @@ class CodeGen:
         return out
 
     def peephole_optimize(self) -> None:
-        """Apply peephole optimizations to emitted code.
-        
-        Current optimizations:
-        - Remove redundant LDA after STA to same location (when A still contains the value)
-        - Tail call optimization: JSR followed by RTS -> JMP (saves stack operations)
-        - Remove duplicate consecutive comment lines
-        - 65c02: Replace LDX #$00; STA addr; STX addr+1 with STA addr; STZ addr+1
-        - Remove redundant LDX #$00 when X is immediately overwritten by TAX
-        - Remove redundant LDX #imm before another LDX immediate
-        - Remove blank line immediately before RTS
-        - Remove conditional branch to next label (no-op)
-        - Replace LDA TMP0; TAY; LDA label,Y with LDY TMP0; LDA label,Y
-        - STA addr followed by STZ addr → STZ addr  (dead store before zero)
-        - STZ addr followed by STZ addr → single STZ addr  (duplicate zero store)
-        - LDA #imm / LDX #imm / STA addr / STX addr+1 → LDA #imm / STA addr / STA addr+1  (drop redundant LDX when same immediate)
+        """Apply peephole optimizations to emitted code (-O1, before regopt.py).
+
+        Register / flag / memory value tracking (redundant and dead loads, transfers, stores,
+        CMP #0, CLC/SEC, STZ) is done by regopt.py; the rules here cover what it does not:
+        control flow (tail calls, jumps to the next label, never-taken branches, branch
+        threading, dead code after JMP/RTS, unreferenced labels, branch inversion), multi-
+        instruction patterns (16-bit add/sub/logic through temporaries, TMP0 round trips,
+        INC/DEC pairs, STA/STZ pairs, dead STA before an overwrite), LDX #0 before 8-bit math
+        routines, OPT-7 (CMP #0 after a load, incl. carry use), OPT-10 (LDA/TAX → LDX) and the
+        repeated-immediate-load passes.  Rules that regopt made redundant (measured with
+        generated_tests/opt_audit/rule_ablation.py) were removed.
         """
         self.code = self._drop_never_taken_bcc(self.code)
         optimized: list[str] = []
@@ -3028,109 +3024,7 @@ class CodeGen:
                         i = _seq[-1] + 1  # skip all 11 original instructions
                         continue
 
-            # Remove redundant immediate loads when the register was not clobbered by intervening instructions
-            if line_upper.startswith("LDX #") or line_upper.startswith("LDY #"):
-                load_instr = line_stripped.split(';')[0].strip().upper()
-                reg = "X" if load_instr.startswith("LDX") else "Y"
-                imm1 = _parse_imm(load_instr.split(maxsplit=1)[1])
-                
-                if imm1 is not None:
-                    # Scan ahead up to 4 real instructions
-                    j = i + 1
-                    found_match = False
-                    intervening_safe = True
-                    match_idx = -1
-                    insn_checked = 0
-                    
-                    while j < len(self.code) and insn_checked < 4:
-                        look_line = self.code[j].strip()
-                        look_u = look_line.split(';')[0].strip().upper()
-                        
-                        if not look_u:
-                            j += 1
-                            continue
-                            
-                        insn_checked += 1
-                        
-                        if look_u.endswith(":"):
-                            intervening_safe = False
-                            break
 
-                        # Calls and jumps may change any register (the callee), stop here
-                        if look_u.split()[0] in ("JSR", "JMP", "RTS", "RTI", "BRK", "BRA"):
-                            intervening_safe = False
-                            break
-
-                        if look_u.startswith(f"LD{reg} #"):
-                            imm2 = _parse_imm(look_u.split(maxsplit=1)[1])
-                            if imm2 is not None and imm1 == imm2:
-                                found_match = True
-                                match_idx = j
-                                break
-                            else:
-                                intervening_safe = False
-                                break
-                        
-                        clobbers = _clobbers_x(look_u) if reg == "X" else _clobbers_y(look_u)
-                        if clobbers:
-                            intervening_safe = False
-                            break
-                            
-                        j += 1
-                    
-                    if found_match and intervening_safe:
-                        # Add current instruction and all safe intervening instructions
-                        for k in range(i, match_idx):
-                            optimized.append(self.code[k])
-                        # Skip the redundant load
-                        i = match_idx + 1
-                        continue
-
-            # Remove redundant immediate loads if the same value was just loaded and only stored in between.
-            if i + 2 < len(self.code):
-                l1 = self.code[i].strip()
-                l2 = self.code[i + 1].strip()
-                l3 = self.code[i + 2].strip()
-                l1_u = l1.split(';')[0].strip().upper()
-                l2_u = l2.split(';')[0].strip().upper()
-                l3_u = l3.split(';')[0].strip().upper()
-
-                def _is_load(op: str, instr: str) -> bool:
-                    """Return whether load.
-                    Internal helper used during code generation.
-                    """
-                    return instr.startswith(f"{op} #")
-
-                def _is_store(op: str, instr: str) -> bool:
-                    """Return whether store.
-                    Internal helper used during code generation.
-                    """
-                    return instr.startswith(f"{op} ")
-
-                if _is_load("LDA", l1_u) and _is_store("STA", l2_u) and _is_load("LDA", l3_u):
-                    imm1 = _parse_imm(l1_u.split(maxsplit=1)[1])
-                    imm3 = _parse_imm(l3_u.split(maxsplit=1)[1])
-                    if imm1 is not None and imm1 == imm3:
-                        optimized.append(self.code[i])
-                        optimized.append(self.code[i + 1])
-                        i += 3
-                        continue
-                if _is_load("LDX", l1_u) and _is_store("STX", l2_u) and _is_load("LDX", l3_u):
-                    imm1 = _parse_imm(l1_u.split(maxsplit=1)[1])
-                    imm3 = _parse_imm(l3_u.split(maxsplit=1)[1])
-                    if imm1 is not None and imm1 == imm3:
-                        optimized.append(self.code[i])
-                        optimized.append(self.code[i + 1])
-                        i += 3
-                        continue
-                if _is_load("LDY", l1_u) and _is_store("STY", l2_u) and _is_load("LDY", l3_u):
-                    imm1 = _parse_imm(l1_u.split(maxsplit=1)[1])
-                    imm3 = _parse_imm(l3_u.split(maxsplit=1)[1])
-                    if imm1 is not None and imm1 == imm3:
-                        optimized.append(self.code[i])
-                        optimized.append(self.code[i + 1])
-                        i += 3
-                        continue
 
             # Remove redundant LDA/LDX/LDY when immediately preceded by STA/STX/STY to same location
             # SAFE optimization: only when store and load have no intervening register-modifying instructions
@@ -3260,100 +3154,6 @@ class CodeGen:
                             i += 1
                             continue
             
-            # Remove no-op store: LDR addr / STR addr → keep LDR, remove STR
-            # The store writes back the same value just loaded — memory unchanged.
-            # Also: if the LDR is dead (register overwritten before next use), remove it too.
-            if (line_upper.startswith("LDA ") or line_upper.startswith("LDX ") or line_upper.startswith("LDY ")):
-                _ldst_parts = line_stripped.split(maxsplit=1)
-                if len(_ldst_parts) == 2:
-                    _ld_op = _ldst_parts[0].upper()
-                    _ld_addr = _ldst_parts[1].strip()
-                    _st_op = {"LDA": "STA", "LDX": "STX", "LDY": "STY"}[_ld_op]
-                    if not _operand_is_port(_ld_addr):
-                        # Peek at next real instruction
-                        _nj = i + 1
-                        while _nj < len(self.code) and (not self.code[_nj].strip() or self.code[_nj].strip().startswith(";")):
-                            _nj += 1
-                        if _nj < len(self.code):
-                            _nxt = self.code[_nj].strip().split(";")[0].strip()
-                            _nxt_parts = _nxt.split(maxsplit=1)
-                            if (len(_nxt_parts) == 2 and _nxt_parts[0].upper() == _st_op
-                                    and _nxt_parts[1].strip().upper() == _ld_addr.upper()):
-                                # LDR addr / STR addr: remove the STR (no-op store)
-                                # Also check if LDR itself is dead (register overwritten
-                                # before next read). Scan forward past the STR.
-                                _reg_dead = False
-                                _sj = _nj + 1
-                                while _sj < len(self.code):
-                                    _sl = self.code[_sj].strip()
-                                    if not _sl or _sl.startswith(";"):
-                                        _sj += 1
-                                        continue
-                                    _sc = _sl.split(";")[0].strip()
-                                    if _sc.endswith(":"):
-                                        break  # label = end of basic block, stop
-                                    _sp = _sc.split(maxsplit=1)
-                                    _smn = _sp[0].upper() if _sp else ""
-                                    # Does this instruction overwrite the register?
-                                    if _ld_op == "LDA" and _smn in {"LDA", "PLA", "TXA", "TYA"}:
-                                        _reg_dead = True
-                                        break
-                                    if _ld_op == "LDX" and _smn in {"LDX", "TAX", "TSX", "PLX"}:
-                                        _reg_dead = True
-                                        break
-                                    if _ld_op == "LDY" and _smn in {"LDY", "TAY", "PLY"}:
-                                        _reg_dead = True
-                                        break
-                                    # Does this instruction read the register?
-                                    if _ld_op == "LDA" and _smn in {"STA", "TAX", "TAY", "CMP", "ADC", "SBC", "AND", "ORA", "EOR", "ASL", "LSR", "ROL", "ROR", "PHA"}:
-                                        break  # A is read — LDA is needed
-                                    if _ld_op == "LDX" and (_smn in {"STX", "TXA", "TXS", "CPX", "INX", "DEX", "PHX"} or (_sp[1].strip().endswith(",X") if len(_sp) > 1 else False)):
-                                        break  # X is read — LDX is needed
-                                    if _ld_op == "LDY" and (_smn in {"STY", "TYA", "CPY", "INY", "DEY", "PHY"} or (_sp[1].strip().endswith(",Y") if len(_sp) > 1 else False)):
-                                        break  # Y is read — LDY is needed
-                                    # Branch/jump: conservatively stop, UNLESS the branch
-                                    # skips over instructions that don't read the register
-                                    # (BCC/BCS label / INC|DEC mem / label: / LDX pattern).
-                                    if _smn in {"JMP", "JSR", "RTS", "RTI", "BRA"}:
-                                        break
-                                    if _smn.startswith("B") and len(_smn) == 3:
-                                        # Conditional branch: check if target label is nearby
-                                        # and the register is overwritten at/after the label
-                                        _br_tgt = _sp[1].strip() if len(_sp) > 1 else ""
-                                        # Scan ahead: expect INC/DEC mem, then label:, then LDR
-                                        _bj = _sj + 1
-                                        _br_resolved = False
-                                        while _bj < len(self.code) and _bj < _sj + 4:
-                                            _bl = self.code[_bj].strip().split(";")[0].strip()
-                                            if not _bl:
-                                                _bj += 1
-                                                continue
-                                            if _bl == f"{_br_tgt}:":
-                                                # Found the branch target label — continue scan from here
-                                                _sj = _bj + 1
-                                                _br_resolved = True
-                                                break
-                                            _bp = _bl.split(maxsplit=1)
-                                            _bm = _bp[0].upper() if _bp else ""
-                                            # INC/DEC don't touch X or Y — safe to skip
-                                            if _bm in {"INC", "DEC"}:
-                                                _bj += 1
-                                                continue
-                                            break  # unknown instruction, stop
-                                        if not _br_resolved:
-                                            break
-                                        continue  # branch resolved, continue scanning
-                                    _sj += 1
-
-                                if _reg_dead:
-                                    # Both LDR and STR are dead — skip both
-                                    i = _nj + 1
-                                    continue
-                                else:
-                                    # Keep LDR, skip STR
-                                    optimized.append(self.code[i])
-                                    i = _nj + 1
-                                    continue
 
             cur_instr = line_stripped.split(';')[0].strip().upper()
             cur_parts = cur_instr.split(maxsplit=1)
@@ -3374,27 +3174,6 @@ class CodeGen:
                     i += 1
                     continue
 
-            # Rule C: STA __MATH0[+n] / __MATH1[+n] / __TMP[+n] followed immediately
-            # by STA <real-var>  →  drop the scratch-register store (A still holds value).
-            # Guard: destination must not be PORT, not another scratch reg.
-            if cur_op == "STA" and cur_operand:
-                cur_clean = cur_operand.upper().replace("__", "")
-                is_scratch = (
-                    cur_clean.startswith("MATH0")
-                    or cur_clean.startswith("MATH1")
-                    or cur_clean.startswith("TMP")
-                )
-                if is_scratch:
-                    nxt_op, nxt_operand, found = _peek_next_real(i + 1)
-                    if found and nxt_op == "STA" and nxt_operand:
-                        nxt_clean = nxt_operand.upper().replace("__", "")
-                        nxt_is_scratch = (
-                            nxt_clean.startswith("MATH")
-                            or nxt_clean.startswith("TMP")
-                        )
-                        if not nxt_is_scratch and not _operand_is_port(nxt_operand):
-                            i += 1
-                            continue
 
             # Rule D: LDX #$00 immediately before JSR __MUL8_A / __DIV8_A / __MOD8_A
             # These 8-bit routines don't use X as input; X is overwritten internally.
@@ -3489,48 +3268,6 @@ class CodeGen:
                     continue
 
 
-            # Rule G: LDA #imm / LDX #imm / STA addr / STX addr+1 → LDA #imm / STA addr / STA addr+1
-            # When A and X hold the same immediate, LDX is redundant: STA can store both bytes.
-            # Applies to 6502 and 65C02. Most common case: storing zero into a WORD variable.
-            if cur_op == "LDA" and cur_operand and cur_operand.startswith("#"):
-                lda_imm: str = cur_operand.upper()
-                # Step 1: next real instruction must be LDX #same_imm
-                ldx_idx: int = _next_real_idx(i + 1)
-                if ldx_idx >= 0:
-                    ldx_raw: str = self.code[ldx_idx].strip().split(';')[0].strip().upper()
-                    ldx_parts: list[str] = ldx_raw.split(maxsplit=1)
-                    if (ldx_parts[0] == "LDX" and len(ldx_parts) > 1
-                            and ldx_parts[1].strip() == lda_imm):
-                        # Step 2: next real instruction must be STA addr
-                        sta_idx: int = _next_real_idx(ldx_idx + 1)
-                        if sta_idx >= 0:
-                            sta_raw: str = self.code[sta_idx].strip().split(';')[0].strip().upper()
-                            sta_parts: list[str] = sta_raw.split(maxsplit=1)
-                            if sta_parts[0] == "STA" and len(sta_parts) > 1:
-                                sta_addr_g: str = sta_parts[1].strip()
-                                # Step 3: next real instruction must be STX addr+1
-                                stx_idx: int = _next_real_idx(sta_idx + 1)
-                                if stx_idx >= 0:
-                                    stx_raw: str = self.code[stx_idx].strip().split(';')[0].strip().upper()
-                                    stx_parts: list[str] = stx_raw.split(maxsplit=1)
-                                    if (stx_parts[0] == "STX" and len(stx_parts) > 1
-                                            and stx_parts[1].strip() == sta_addr_g + "+1"
-                                            and not _operand_is_port(sta_addr_g)):
-                                        # Emit: LDA #imm / STA addr / STA addr+1 (drop LDX)
-                                        indent_stx: str = self.code[stx_idx][: len(self.code[stx_idx]) - len(self.code[stx_idx].lstrip())]
-                                        optimized.append(self.code[i])            # LDA #imm
-                                        # Preserve any blank/comment lines between LDX and STA
-                                        for k in range(ldx_idx + 1, sta_idx):
-                                            if not self.code[k].strip().split(';')[0].strip():
-                                                optimized.append(self.code[k])
-                                        optimized.append(self.code[sta_idx])     # STA addr
-                                        # Preserve any blank/comment lines between STA and STX
-                                        for k in range(sta_idx + 1, stx_idx):
-                                            if not self.code[k].strip().split(';')[0].strip():
-                                                optimized.append(self.code[k])
-                                        optimized.append(f"{indent_stx}STA {sta_addr_g}+1\n")
-                                        i = stx_idx + 1
-                                        continue
 
             # 65c02: Replace LDX #$00; STA addr; STX addr+1 → STA addr; STZ addr+1
 
@@ -3624,31 +3361,6 @@ class CodeGen:
                         i = stx_index + 1
                         continue
 
-            # Remove redundant LDX #$00 when X is overwritten by TAX soon after
-            if instr_part in {"LDX #$00", "LDX #$00", "LDX #$00"}:
-                j = i + 1
-                found_tax = False
-                while j < len(self.code):
-                    look_line = self.code[j].strip()
-                    look_upper = look_line.upper()
-                    if not look_line or look_line.startswith(";"):
-                        j += 1
-                        continue
-                    if look_upper.endswith(":"):
-                        break
-                    op = look_upper.split()[0]
-                    if op == "TAX":
-                        found_tax = True
-                        break
-                    if op.startswith("B") or op in {"JMP", "JSR", "RTS", "RTI", "BRK"}:
-                        break
-                    if self._reads_x(look_line):
-                        break
-                    j += 1
-
-                if found_tax:
-                    i += 1
-                    continue
 
             # Optimize word load/store via (ptr),Y
             # Previous sequence (7 instrs): LDY #1; LDA (ptr),Y; TAX; DEY; LDA (ptr),Y; STA dest; STX dest+1
@@ -3687,105 +3399,7 @@ class CodeGen:
                     i += 5
                     continue
 
-            # Optimize LD<reg>#N; ...; DE<reg>; ...; LD<reg>#(N-1) -> skip final load
-            # Pattern: Load register with immediate, decrement it (with safe intervening code),
-            # then reload with one less value. The reload is redundant since DEX/DEY decreases
-            # the register by 1 and nothing clobbers it in between.
-            if i + 3 < len(self.code):
-                l1 = self.code[i].strip()
-                l1_upper = l1.split(';')[0].strip().upper()
-                
-                # Check if first line is LD<X/Y> #imm
-                if l1_upper.startswith("LDX #") or l1_upper.startswith("LDY #"):
-                    reg_char = l1_upper[2]  # 'X' or 'Y'
-                    dec_instr = f"DE{reg_char}"
-                    imm_str = l1_upper.split(maxsplit=1)[1] if ' ' in l1_upper else ""
-                    imm_initial = _parse_imm(imm_str)
-                    
-                    if imm_initial is not None:
-                        # Scan forward to find DE<reg> and then LD<reg> #(imm_initial-1)
-                        j = i + 1
-                        dec_idx = -1
-                        final_ld_idx = -1
-                        expected_after_dec = (imm_initial - 1) & 0xFF
-                        
-                        while j < len(self.code):
-                            lj = self.code[j].strip()
-                            lj_upper = lj.split(';')[0].strip().upper()
-                            
-                            # Skip blank and comment lines
-                            if not lj_upper:
-                                j += 1
-                                continue
-                            
-                            # Stop at labels
-                            if lj_upper.endswith(":"):
-                                break
-                            
-                            # Stop at control flow (compare the mnemonic: "JSR DIV32" is a call)
-                            if lj_upper.startswith("B") or lj_upper.split()[0] in {"JMP", "JSR", "RTS", "RTI", "BRK"}:
-                                break
-                            
-                            # Found the decrement instruction
-                            if lj_upper == dec_instr:
-                                if dec_idx == -1:
-                                    dec_idx = j
-                                j += 1
-                                continue
-                            
-                            # After finding DEC, look for LD<reg> #(expected_value)
-                            if dec_idx != -1:
-                                if lj_upper.startswith(f"LD{reg_char} #"):
-                                    final_imm_str = lj_upper.split(maxsplit=1)[1] if ' ' in lj_upper else ""
-                                    final_imm = _parse_imm(final_imm_str)
-                                    if final_imm is not None and final_imm == expected_after_dec:
-                                        # Check that nothing between initial load and this point clobbers the register
-                                        # EXCEPT for the DEC instruction itself, which is the pattern we're optimizing
-                                        all_safe = True
-                                        for k in range(i + 1, j):
-                                            lk = self.code[k].strip()
-                                            lk_upper = lk.split(';')[0].strip().upper()
-                                            if not lk or lk_upper.startswith(";") or lk_upper.endswith(":"):
-                                                continue
-                                            # Don't check the DEC instruction itself - it's part of the pattern
-                                            if k == dec_idx:
-                                                continue
-                                            if _clobbers_reg(lk, reg_char):
-                                                all_safe = False
-                                                break
-                                        if all_safe:
-                                            final_ld_idx = j
-                                            break
-                            elif dec_idx == -1:
-                                # Before finding DEC, check for register clobber
-                                if _clobbers_reg(lj, reg_char):
-                                    break
-                            
-                            j += 1
-                        
-                        # If pattern found, skip the final load
-                        if final_ld_idx != -1:
-                            for k in range(i, final_ld_idx):
-                                optimized.append(self.code[k])
-                            i = final_ld_idx + 1
-                            continue
 
-            # Replace LDA TMP0; TAY; LDA label,Y -> LDY TMP0; LDA label,Y
-            if i + 2 < len(self.code):
-                l1 = self.code[i].strip()
-                l2 = self.code[i + 1].strip()
-                l3 = self.code[i + 2].strip()
-                l1_u = l1.split(';')[0].strip().upper()
-                l2_u = l2.split(';')[0].strip().upper()
-                l3_u = l3.split(';')[0].strip().upper()
-                if l1_u == "LDA TMP0" and l2_u == "TAY" and l3_u.startswith("LDA ") and l3_u.endswith(",Y"):
-                    operand = l3_u.split(maxsplit=1)[1].strip()
-                    if not operand.startswith("(") and ")" not in operand and not _operand_is_port(operand):
-                        indent = self.code[i][:len(self.code[i]) - len(self.code[i].lstrip())]
-                        optimized.append(f"{indent}LDY TMP0\n")
-                        optimized.append(self.code[i + 2])
-                        i += 3
-                        continue
 
             # Remove redundant LDX #$00 before accumulator shift/rotate
             if instr_part in {"LDX #$00", "LDX #$00", "LDX #$00"}:
@@ -3810,51 +3424,9 @@ class CodeGen:
                 if removed_ldx:
                     continue
 
-            # Remove redundant LDX #imm when another LDX #imm follows without X use
-            if instr_part.startswith("LDX #"):
-                j = i + 1
-                overwritten = False
-                while j < len(self.code):
-                    look_line = self.code[j].strip()
-                    look_upper = look_line.upper()
-                    if not look_line or look_line.startswith(";"):
-                        j += 1
-                        continue
-                    if look_upper.endswith(":"):
-                        break
-                    op = look_upper.split()[0]
-                    if op == "LDX" and look_upper.startswith("LDX #"):
-                        overwritten = True
-                        break
-                    if op.startswith("B") or op in {"JMP", "JSR", "RTS", "RTI", "BRK"}:
-                        break
-                    if self._reads_x(look_line):
-                        break
-                    j += 1
-
-                if overwritten:
-                    i += 1
-                    continue
 
             # Remove conditional branch to the next label (no-op)
             branch_ops = {"BEQ", "BNE", "BCC", "BCS", "BMI", "BPL", "BVC", "BVS", "BRA"}
-            if instr_part:
-                parts = instr_part.split()
-                if len(parts) == 2 and parts[0] in branch_ops:
-                    target = parts[1]
-                    j = i + 1
-                    removed_branch = False
-                    while j < len(self.code):
-                        next_line = self.code[j].strip()
-                        if not next_line or next_line.startswith(";"):
-                            j += 1
-                            continue
-                        if next_line == f"{target}:":
-                            i += 1
-                            removed_branch = True
-                        break
-                    if removed_branch:
-                        continue
             
             # Tail call optimization: JSR followed by RTS -> JMP
             if line_upper.startswith("JSR "):
@@ -3946,91 +3518,7 @@ class CodeGen:
                     if target_found and only_labels:
                         i += 1
                         continue
-            # STA __MATH0; INC/DEC __MATH0; LDA __MATH0; STA var -> STA var; INC/DEC var
-            if line_upper.startswith("STA "):
-                def _parse_inst_local(src_line: str) -> tuple[str, str]:
-                    inst = src_line.split(";", 1)[0].strip()
-                    if not inst: return "", ""
-                    parts = inst.split(maxsplit=1)
-                    return parts[0].upper(), parts[1].strip() if len(parts) == 2 else ""
-                
-                op0, dst0 = _parse_inst_local(line_stripped)
-                if dst0.startswith("__MATH") or dst0.startswith("TMP"):
-                    j = i + 1
-                    ops = []
-                    inst_lines = []
-                    while j < len(self.code) and len(ops) < 3:
-                        next_line = self.code[j].strip()
-                        if not next_line or next_line.startswith(";"):
-                            j += 1
-                            continue
-                        
-                        op, operand = _parse_inst_local(next_line)
-                        if op.endswith(":"):
-                            break
-                        ops.append((op, operand))
-                        inst_lines.append(j)
-                        j += 1
-                        
-                    if len(ops) == 3:
-                        (op1, dst1), (op2, src2), (op3, dst2) = ops
-                        if (op1 in {"INC", "DEC"} and op2 == "LDA" and op3 == "STA" and
-                            dst1 == dst0 and src2 == dst0 and dst2 != dst0 and not _operand_is_port(dst2)):
-                            
-                            indent = self.code[i][:len(self.code[i]) - len(self.code[i].lstrip())]
-                            optimized.append(f"{indent}STA {dst2}\n")
-                            optimized.append(f"{indent}{op1} {dst2}\n")
-                            i = inst_lines[2] + 1
-                            continue
             
-            # Check for STA instruction
-            if line_upper.startswith("STA "):
-                parts = line_stripped.split(maxsplit=1)
-                if len(parts) == 2:
-                    sta_operand = parts[1].strip()
-                    
-                    # Look ahead for redundant LDA
-                    j = i + 1
-                    found_redundant_lda = False
-                    lda_index = -1
-                    
-                    while j < len(self.code):
-                        next_line = self.code[j].strip()
-                        next_upper = next_line.upper()
-                        
-                        # Skip blank lines and comments
-                        if not next_line or next_line.startswith(";"):
-                            j += 1
-                            continue
-                        
-                        # Stop at labels (potential jump targets)
-                        if next_upper.endswith(":"):
-                            break
-                        
-                        # Check if this is LDA with same operand
-                        if next_upper.startswith("LDA "):
-                            lda_parts = next_line.split(maxsplit=1)
-                            if len(lda_parts) == 2:
-                                lda_operand = lda_parts[1].strip()
-                                if (lda_operand.upper() == sta_operand.upper() and
-                                        not _operand_is_port(sta_operand) and
-                                        not _operand_is_port(lda_operand)):
-                                    # Found redundant LDA - mark it for removal
-                                    found_redundant_lda = True
-                                    lda_index = j
-                            break
-                        
-                        # Stop at any other instruction that might affect A
-                        break
-                    
-                    # Emit the STA and any intermediate lines, but skip the redundant LDA
-                    optimized.append(self.code[i])
-                    for k in range(i + 1, j + 1 if found_redundant_lda else j):
-                        if k != lda_index:
-                            optimized.append(self.code[k])
-                    
-                    i = j + 1 if found_redundant_lda else i + 1
-                    continue
             
             # Remove duplicate consecutive comment lines
             if line_stripped.startswith(";"):
@@ -4053,74 +3541,7 @@ class CodeGen:
                 operand = parts[1].strip() if len(parts) == 2 else ""
                 return op, operand
 
-            if i + 9 < len(self.code):
-                ops = []
-                for k in range(10):
-                    op, operand = _parse_inst(self.code[i + k])
-                    if not op or op.endswith(":"):
-                        ops = []
-                        break
-                    ops.append((op, operand))
-                if ops:
-                    (op0, src0), (op1, _), (op2, dst0), (op3, _), (op4, src1), (op5, dst1), (op6, _), (op7, _), (op8, dst2), (op9, dst3) = ops
-                    if (op0 == "LDA" and op1 == "CLC" and op2 == "ADC" and op3 == "TAY" and
-                        op4 == "LDA" and op5 == "ADC" and op6 == "TAX" and op7 == "TYA" and
-                        op8 == "STA" and op9 == "STX" and dst0 == dst2 and dst1 == f"{dst0}+1" and
-                        dst3 == f"{dst0}+1" and src1 == f"{src0}+1"):
-                        if not (_operand_is_port(src0) or _operand_is_port(src1) or
-                                _operand_is_port(dst0) or _operand_is_port(dst1) or
-                                _operand_is_port(dst2) or _operand_is_port(dst3)):
-                            # Ensure next instruction reloads the destination (safe to discard A/X result)
-                            j = i + 10
-                            next_inst_ok = False
-                            while j < len(self.code):
-                                next_line = self.code[j].strip()
-                                if not next_line or next_line.startswith(";"):
-                                    j += 1
-                                    continue
-                                next_op, next_operand = _parse_inst(self.code[j])
-                                next_inst_ok = (next_op == "LDA" and next_operand == dst0)
-                                break
-                            if next_inst_ok:
-                                indent0 = self.code[i][:len(self.code[i]) - len(self.code[i].lstrip())]
-                                indent4 = self.code[i + 4][:len(self.code[i + 4]) - len(self.code[i + 4].lstrip())]
-                                optimized.append(f"{indent0}LDA {src0}\n")
-                                optimized.append(f"{indent0}CLC\n")
-                                optimized.append(f"{indent0}ADC {dst0}\n")
-                                optimized.append(f"{indent0}STA {dst0}\n")
-                                optimized.append(f"{indent4}LDA {src1}\n")
-                                optimized.append(f"{indent4}ADC {dst0}+1\n")
-                                optimized.append(f"{indent4}STA {dst0}+1\n")
-                                i += 10
-                                continue
 
-            # 8-instruction: ADC/TAY/LDA/ADC/TAX/TYA/STA/STX
-            # → ADC/STA/LDA/ADC/STA  (eliminates TAY/TAX/TYA for 16-bit ADD store)
-            # STA and STX never change the carry flag, so the carry from the first
-            # ADC is still valid when the second ADC executes.
-            if i + 7 < len(self.code):
-                ops8: list[tuple[str, str]] = []
-                for k in range(8):
-                    op, operand = _parse_inst(self.code[i + k])
-                    if not op or op.endswith(":"):
-                        ops8 = []
-                        break
-                    ops8.append((op, operand))
-                if ops8:
-                    (op0, a0), (op1, _), (op2, a2), (op3, a3), (op4, _), (op5, _), (op6, dst_lo), (op7, dst_hi) = ops8
-                    if (op0 == "ADC" and op1 == "TAY" and op2 == "LDA" and op3 == "ADC" and
-                            op4 == "TAX" and op5 == "TYA" and op6 == "STA" and op7 == "STX" and
-                            dst_hi == f"{dst_lo}+1"):
-                        if not (_operand_is_port(dst_lo) or _operand_is_port(dst_hi)):
-                            ind0 = self.code[i][:len(self.code[i]) - len(self.code[i].lstrip())]
-                            ind2 = self.code[i + 2][:len(self.code[i + 2]) - len(self.code[i + 2].lstrip())]
-                            optimized.append(f"{ind0}ADC {a0}\n")
-                            optimized.append(f"{ind0}STA {dst_lo}\n")
-                            optimized.append(f"{ind2}LDA {a2}\n")
-                            optimized.append(f"{ind0}ADC {a3}\n")
-                            optimized.append(f"{ind0}STA {dst_hi}\n")
-                            i += 8
-                            continue
 
             # 9-instruction: LDA/SBC/TAY/LDA/SBC/TAX/TYA/STA/STX
             # → LDA/SBC/STA/LDA/SBC/STA  (eliminates TAY/TAX/TYA for 16-bit SUB store)
@@ -4176,57 +3597,6 @@ class CodeGen:
                             i += 8
                             continue
 
-            # 7-instruction: LDY #1 / LDA (ptr),Y / TAX / DEY / LDA (ptr),Y / STA dst / STX dst+1
-            # → LDY #1 / LDA (ptr),Y / STA dst+1 / DEY / LDA (ptr),Y / STA dst
-            # Loads a WORD from an indirect pointer and stores it to memory.
-            # TAX + STX collapse into a single early STA, saving one instruction.
-            #
-            # SAFETY: storing to dst+1 before the second load is only safe when
-            # dst+1 cannot alias the pointer bytes (ptr_base, ptr_base+1).
-            # Liveness analysis may alias user variables to the same ZP slot, making
-            # textual name comparison unreliable.  We therefore restrict this rule to
-            # sequences where the pointer base is a compiler-internal temp (TMP0,
-            # __TMP*, MATH*) which are never co-aliased with user-variable destinations.
-            if i + 6 < len(self.code):
-                ops7: list[tuple[str, str]] = []
-                for k in range(7):
-                    op, operand = _parse_inst(self.code[i + k])
-                    if not op or op.endswith(":"):
-                        ops7 = []
-                        break
-                    ops7.append((op, operand))
-                if ops7:
-                    (op0, a0), (op1, a1), (op2, _), (op3, _), (op4, a4), (op5, dst_lo), (op6, dst_hi) = ops7
-                    if (op0 == "LDY" and a0 in ("#1", "#$01") and
-                            op1 == "LDA" and op2 == "TAX" and op3 == "DEY" and
-                            op4 == "LDA" and a1 == a4 and
-                            op5 == "STA" and op6 == "STX" and
-                            dst_hi == f"{dst_lo}+1"):
-                        # Extract pointer base variable from "(ptr_base),Y"
-                        ptr_base = a1
-                        if ptr_base.startswith("(") and ptr_base.upper().endswith("),Y"):
-                            ptr_base = ptr_base[1:-3]
-                        ptr_base_upper = ptr_base.upper()
-                        is_internal_ptr = (
-                            ptr_base_upper.startswith("TMP") or
-                            ptr_base_upper.startswith("__TMP") or
-                            ptr_base_upper.startswith("MATH")
-                        )
-                        # Textual alias guard: dst+1 must not reference the pointer bytes
-                        no_alias = (dst_hi != ptr_base and dst_hi != f"{ptr_base}+1")
-                        if (is_internal_ptr and no_alias and
-                                not (_operand_is_port(dst_lo) or _operand_is_port(dst_hi))):
-                            ind0 = self.code[i][:len(self.code[i]) - len(self.code[i].lstrip())]
-                            ind1 = self.code[i + 1][:len(self.code[i + 1]) - len(self.code[i + 1].lstrip())]
-                            ind3 = self.code[i + 3][:len(self.code[i + 3]) - len(self.code[i + 3].lstrip())]
-                            optimized.append(f"{ind0}LDY #1\n")
-                            optimized.append(f"{ind1}LDA {a1}\n")
-                            optimized.append(f"{ind1}STA {dst_hi}\n")
-                            optimized.append(f"{ind3}DEY\n")
-                            optimized.append(f"{ind1}LDA {a4}\n")
-                            optimized.append(f"{ind1}STA {dst_lo}\n")
-                            i += 7
-                            continue
 
             # Dead LDX #0 elimination: when the current line is LDX #0 and X is
             # overwritten before being read anywhere forward, the instruction is dead
@@ -4388,29 +3758,6 @@ class CodeGen:
                         i = _j10 + 1  # skip the TAX/TAY
                         continue
 
-            # OPT-11: Dead code elimination after unconditional JMP/RTS/RTI
-            if not in_asm_block and (line_upper == "RTS" or line_upper == "RTI"
-                    or (line_upper.startswith("JMP ") and "(" not in line_upper)):
-                optimized.append(self.code[i])
-                i += 1
-                while i < len(self.code):
-                    _dl = self.code[i].strip()
-                    _dc = _dl.split(';')[0].strip()
-                    # Label: stop dead code elimination
-                    if _dc.endswith(':') and ' ' not in _dc.split(':')[0]:
-                        break
-                    # Proc/Func header comment: stop (next proc/func begins here)
-                    if _dl.startswith("; -- Procedure ") or _dl.startswith("; -- Function "):
-                        break
-                    # Segment directive: stop (entering a new segment)
-                    if _dc.startswith(".segment"):
-                        break
-                    # Equate line: keep (defines symbols used elsewhere)
-                    if _dc and '=' in _dc and not _dc.endswith(':'):
-                        optimized.append(self.code[i])
-                    # All other lines (instructions, blanks, comments): skip
-                    i += 1
-                continue
 
             # OPT-7: Eliminate CMP/CPX/CPY #$00 after non-immediate LDA/LDX/LDY
             # (the load already sets N/Z flags identically to CMP/CPX/CPY #$00)
@@ -4522,8 +3869,6 @@ class CodeGen:
         # Also handles reverse: TAX + STX* → STA*, TAY + STY* → STA*.
         optimized = self._replace_transfer_sta_with_direct_store(optimized)
 
-        # Fifth pass: indirect WORD load → direct store (eliminate TAX round-trip).
-        optimized = self._indirect_word_load_store(optimized)
 
         # Sixth pass: branch-to-JMP threading — Bxx label where label: JMP target → Bxx target
         # Must run BEFORE branch_inversion so that threaded-away references allow
@@ -4546,94 +3891,9 @@ class CodeGen:
         if self.is_65c02:
             optimized = self._65c02_indirect_no_y(optimized)
 
-        # Tenth pass: eliminate STA addr / ... / LDA addr when A is preserved
-        # across BCC/BCS + INC/DEC addr+1 + label sequences.
-        optimized = self._eliminate_math0_roundtrip(optimized)
 
         self.code = optimized
 
-    def _indirect_word_load_store(self, code: list[str]) -> list[str]:
-        """Fifth-pass peephole: optimise indirect WORD load followed by store.
-
-        Pattern (6502 indirect-indexed WORD load into A/X, then store):
-          LDA (ptr),Y    ; load high byte
-          TAX            ; save high byte in X
-          DEY            ; Y-- to reach low byte
-          LDA (ptr),Y    ; load low byte
-          STA addr       ; store low byte
-          STX addr+1     ; store high byte
-
-        Replaced with (eliminates TAX, stores high byte directly from A):
-          LDA (ptr),Y    ; load high byte
-          STA addr+1     ; store high byte directly
-          DEY
-          LDA (ptr),Y    ; load low byte
-          STA addr       ; store low byte
-        """
-        # Build equate map from the code to resolve label aliases.
-        # E.g. _MAIN_DATA = __LVSLOT_1  →  equates["_MAIN_DATA"] = "__LVSLOT_1"
-        equates: dict[str, str] = {}
-        for ln in code:
-            s = ln.strip()
-            if s and '=' in s and not s.startswith(";") and not s.endswith(":"):
-                code_part = s.split(';')[0].strip()
-                if '=' in code_part:
-                    lhs, rhs = code_part.split('=', 1)
-                    lhs, rhs = lhs.strip(), rhs.strip()
-                    if lhs and rhs and ' ' not in lhs:
-                        equates[lhs.upper()] = rhs.upper()
-
-        def _resolve_base(label: str) -> str:
-            """Resolve label through equate chain to its base."""
-            seen: set[str] = set()
-            cur = label.upper()
-            while cur in equates and cur not in seen:
-                seen.add(cur)
-                cur = equates[cur]
-            return cur
-
-        result: list[str] = []
-        i = 0
-        while i < len(code):
-            # Need at least 6 lines from position i
-            if i + 5 < len(code):
-                l0 = code[i].strip()
-                l1 = code[i + 1].strip()
-                l2 = code[i + 2].strip()
-                l3 = code[i + 3].strip()
-                l4 = code[i + 4].strip()
-                l5 = code[i + 5].strip()
-
-                # Match: LDA (ptr),Y / TAX / DEY / LDA (ptr),Y / STA addr / STX addr+1
-                if (l0.upper().startswith("LDA (") and l0.endswith("),Y")
-                        and l1.upper() == "TAX"
-                        and l2.upper() == "DEY"
-                        and l3.upper() == l0.upper()  # same LDA (ptr),Y
-                        and l4.upper().startswith("STA ")
-                        and l5.upper().startswith("STX ")):
-                    sta_addr = l4[4:].strip()
-                    stx_addr = l5[4:].strip()
-                    # Extract the pointer base from LDA (ptr),Y
-                    ptr_base = l0[l0.index("(") + 1 : l0.index(")")].strip()
-                    # Safety: addr must not overlap ptr — if they alias the same
-                    # zero-page slot (possibly via equates like _DATA = __LVSLOT_1,
-                    # _VRAM = __LVSLOT_1), writing addr+1 before the second
-                    # LDA (ptr),Y corrupts the pointer and produces wrong results.
-                    addr_aliases_ptr = (_resolve_base(sta_addr) == _resolve_base(ptr_base))
-                    # Verify STX addr matches STA addr + "+1"
-                    if stx_addr.upper() == (sta_addr + "+1").upper() and not addr_aliases_ptr:
-                        indent = code[i][:len(code[i]) - len(code[i].lstrip())]
-                        result.append(code[i])                          # LDA (ptr),Y
-                        result.append(f"{indent}STA {stx_addr}")        # STA addr+1
-                        result.append(code[i + 2])                      # DEY
-                        result.append(code[i + 3])                      # LDA (ptr),Y
-                        result.append(code[i + 4])                      # STA addr
-                        i += 6
-                        continue
-
-            result.append(code[i])
-            i += 1
-        return result
 
     def _eliminate_redundant_imm_lda(self, code: list[str]) -> list[str]:
         """Second-pass peephole: remove LDA #imm when A already holds that value, and
@@ -5366,59 +4626,6 @@ class CodeGen:
             i += 1
         return result
 
-    def _eliminate_math0_roundtrip(self, code: list[str]) -> list[str]:
-        """Eliminate STA addr / LDA addr round-trips across BCC/BCS + INC/DEC + label gaps.
-
-        Pattern (inline add/sub with carry):
-          STA addr          ; store result (A still valid)
-          BCC/BCS label     ; carry branch
-          INC/DEC addr+1    ; modify high byte only (does NOT touch A)
-          label:
-          LDA addr          ; redundant reload — A still has the value
-
-        Both the STA and LDA are removed.  The STA is dead because the only
-        consumer was the LDA (addr is a compiler temp like MATH0); the LDA is
-        redundant because A is preserved across BCC/INC/label.
-        """
-        import re
-        result: list[str] = []
-        i = 0
-        while i < len(code):
-            # Look for: STA addr
-            s = code[i].strip()
-            if (i + 4 < len(code) and s.startswith("STA ")
-                    and not s.startswith("STA (")           # not indirect
-                    and not s.endswith(",X") and not s.endswith(",Y")):  # not indexed
-                sta_operand = s.split(maxsplit=1)[1].strip()
-                # Only apply to compiler temporaries (MATH0, TMP etc.) — not user variables
-                sta_upper = sta_operand.upper()
-                if ("MATH" in sta_upper or "TMP" in sta_upper or "LVSLOT" in sta_upper):
-                    # Try to match: STA addr / BCC|BCS label / INC|DEC addr+1 / label: / LDA addr
-                    s1 = code[i + 1].strip()
-                    s2 = code[i + 2].strip()
-                    s3 = code[i + 3].strip()
-                    s4 = code[i + 4].strip()
-
-                    branch_match = (s1.startswith("BCC ") or s1.startswith("BCS "))
-                    if branch_match:
-                        branch_label = s1.split(maxsplit=1)[1].strip()
-                        inc_dec_match = (s2 == f"INC {sta_operand}+1" or s2 == f"DEC {sta_operand}+1")
-                        label_match = s3 == f"{branch_label}:"
-                        lda_match = s4 == f"LDA {sta_operand}"
-
-                        if inc_dec_match and label_match and lda_match:
-                            # Remove STA (line i) and LDA (line i+4)
-                            # Keep BCC/INC/label
-                            # result.append(code[i])  ← skip STA
-                            result.append(code[i + 1])  # BCC/BCS
-                            result.append(code[i + 2])  # INC/DEC addr+1
-                            result.append(code[i + 3])  # label:
-                            # result.append(code[i + 4])  ← skip LDA
-                            i += 5
-                            continue
-            result.append(code[i])
-            i += 1
-        return result
 
     def _65c02_indirect_no_y(self, code: list[str]) -> list[str]:
         """65C02 peephole: replace LDY #$00 / LDA/STA (zp),Y with LDA/STA (zp).

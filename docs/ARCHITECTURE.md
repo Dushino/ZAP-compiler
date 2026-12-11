@@ -89,7 +89,7 @@ Output assembly (.s)    ca65 format
 | `jump_threading.py` | ~90 | Jump chain threading |
 | `label_cleanup.py` | ~85 | Unused label removal |
 | `regopt.py` | ~750 | Register / flag / memory value tracking pass (-O1) |
-| `codegen_expr.py` | ~13670 | Code generation + peephole optimizer |
+| `codegen_expr.py` | ~17600 | Code generation + peephole optimizer |
 | `errors.py` | ~60 | `SemanticError` with file/line/col context |
 | `identifier.py` | ~145 | Identifier validation helpers |
 | `version.py` | 1 | Version string (`0.2.0`) |
@@ -255,15 +255,37 @@ For struct-returning functions, the compiler generates a global BSS buffer `__RE
 
 ## Peephole Optimizer (-O1)
 
-The peephole optimizer runs over the generated assembly string before output. It applies a sliding window of pattern-replacement rules:
+`CodeGen.peephole_optimize()` runs over the generated assembly before `regopt.py`. It
+keeps only the rules that value tracking cannot express:
 
-- **Redundant load elimination**: `STA addr; LDA addr` → removes `LDA` if `addr` not modified between store and load.
-- **Dead store elimination**: `STA` immediately overwritten without any intervening read.
-- **Jump threading**: `JMP label1; label1: JMP label2` → `JMP label2`.
-- **Branch shortening**: `BXX tmp; JMP target` → `BXX_INVERSE target` where branch range allows.
-- **INC/DEC pairs**: `INC addr; DEC addr` → eliminated.
-- **Redundant LDA #0**: Multiple consecutive `STA` of zero share a single `LDA #$00`.
-- **IF condition optimization**: `CMP; BNE tmp; BEQ then` → `CMP; BEQ then`.
+- **Control flow:**
+  - tail call `JSR f / RTS` → `JMP f`;
+  - jumps to the next label removed;
+  - never-taken branches dropped;
+  - branch threading (`Bxx l1 … l1: JMP l2` → `Bxx l2`);
+  - dead code after `JMP` / `RTS`;
+  - unreferenced labels removed;
+  - branch inversion (`Bxx skip / JMP target / skip:` → `B~xx target` when in range).
+- **Multi-instruction patterns:**
+  - 16-bit add / sub / logic through temporaries;
+  - TMP0 round trips around calls;
+  - `INC`/`DEC` pairs;
+  - `STA`/`STZ` pairs;
+  - a dead `STA` before an overwrite;
+  - indirect WORD loads (`LDY #1 / LDA (p),Y / TAX …`);
+  - `LDX #0 … TXA` → `LDA #0`.
+- **Register details:**
+  - `LDX #0` before 8-bit math routines and dead `LDX #0`;
+  - `CMP #0` after a load (OPT-7, also when the carry is used);
+  - `LDA addr / TAX` → `LDX addr` (OPT-10);
+  - repeated immediate loads across long windows (`_eliminate_redundant_imm_lda`,
+    `_replace_imm_load_with_transfer`, `_replace_transfer_sta_with_direct_store`).
+
+The rule set is maintained by measurement. `generated_tests/opt_audit/rule_ablation.py`
+disables one rule at a time, compiles and simulates all tests in the -O1 variants, and
+reports the change in bytes and cycles. Rules whose removal did not make any test bigger
+or slower, because `regopt.py` covers them, were removed on 2026-12-11. Rules that only
+hurt were removed too.
 
 ### Register value tracking (`regopt.py`, -O1)
 

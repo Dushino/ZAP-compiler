@@ -45,8 +45,6 @@ GLOBAL_START:
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 13: long larr[3] = {0, $11111111, $33333333}
 	; Copy array [0, 286331153, 858993459] (3 elements, 12 bytes)
-; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 13: long larr[3] = {0, $11111111, $33333333}
-	; Copy array [0, 286331153, 858993459] (3 elements, 12 bytes)
 	LDA #<__ARRAY_DATA_1
 	LDX #>__ARRAY_DATA_1
 	STA __TMP0

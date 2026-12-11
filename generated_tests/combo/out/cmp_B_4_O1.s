@@ -89,8 +89,6 @@ GLOBAL_START:
 	STA _S
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmp_B_4.zap 42: byte kb[25] = {96, 68, 4, 119, 10, 96, 96, 106, 112, 98, 0, 228, 100, 89, 254, 60, 84, 0, 128, 250, 124, 0, 128, 0, 206}
 	; Copy array [96, 68, 4, 119, 10...] (25 elements, 25 bytes)
-; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/cmp_B_4.zap 42: byte kb[25] = {96, 68, 4, 119, 10, 96, 96, 106, 112, 98, 0, 228, 100, 89, 254, 60, 84, 0, 128, 250, 124, 0, 128, 0, 206}
-	; Copy array [96, 68, 4, 119, 10...] (25 elements, 25 bytes)
 	LDA #<__ARRAY_DATA_1
 	LDX #>__ARRAY_DATA_1
 	STA __TMP0
@@ -360,11 +358,9 @@ __ZAP_endif_18:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+5
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_21
 	CPX __TMP0+1
@@ -400,11 +396,9 @@ __ZAP_endif_22:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+6
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_25
 	CPX __TMP0+1
@@ -440,11 +434,9 @@ __ZAP_endif_26:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+7
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_29
 	CPX __TMP0+1
@@ -478,11 +470,9 @@ __ZAP_endif_30:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+8
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_33
 	CPX __TMP0+1
@@ -521,11 +511,9 @@ __ZAP_endif_34:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+9
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_37
 	CPX __TMP0+1
@@ -559,11 +547,9 @@ __ZAP_endif_38:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+10
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_41
 	CPX __TMP0+1
@@ -601,11 +587,9 @@ __ZAP_endif_42:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+11
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_45
 	CPX __TMP0+1
@@ -645,11 +629,9 @@ __ZAP_endif_46:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+12
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	TYA
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_49
 	CPX __TMP0+1
@@ -683,11 +665,9 @@ __ZAP_endif_50:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+13
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_53
 	CPX __TMP0+1
@@ -726,11 +706,9 @@ __ZAP_endif_54:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+14
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_57
 	CPX __TMP0+1
@@ -956,11 +934,9 @@ __ZAP_endif_74:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+19
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_77
 	CPX __TMP0+1
@@ -1198,11 +1174,9 @@ __ZAP_endif_94:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _KB+24
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_97
 	CPX __TMP0+1

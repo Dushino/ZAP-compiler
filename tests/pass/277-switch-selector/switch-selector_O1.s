@@ -599,11 +599,11 @@ __ZAP_switch_skip_100:
 __ZAP_case_97:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 173:             rw[0] = 1
 	LDA #$01
-	LDX #$00
 	STA _RW
-	STX _RW+1
+	STZ _RW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 174:             rw[1] = 2
 	LDA #$02
+	LDX #$00
 	STA _RW+2
 	STX _RW+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 175:             rw[2] = 3

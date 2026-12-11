@@ -351,15 +351,14 @@ _MAIN$L2                = __LVSLOT_12
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 62:     checkw(low(w1)+b1, 255)  ; 14
 	LDA _MAIN$W1
-	LDX #$00     ; widen byte builtin
 	STA __TMP1
-	STX __TMP1+1
+	STZ __TMP1+1
 	LDA _MAIN$B1
 	STA __MATH1
-	STX __MATH1+1
+	STZ __MATH1+1
 	LDA __TMP1
 	STA __MATH0
-	TXA
+	LDA __TMP1+1
 	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
@@ -419,15 +418,14 @@ _MAIN$L2                = __LVSLOT_12
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 68:     checkw(low(w1)+b1, $1FE)    ; $11
 	LDA _MAIN$W1
-	LDX #$00     ; widen byte builtin
 	STA __TMP1
-	STX __TMP1+1
+	STZ __TMP1+1
 	LDA _MAIN$B1
 	STA __MATH1
-	STX __MATH1+1
+	STZ __MATH1+1
 	LDA __TMP1
 	STA __MATH0
-	TXA
+	LDA __TMP1+1
 	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
@@ -504,15 +502,14 @@ _MAIN$L2                = __LVSLOT_12
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 75:     checkw(low(w1)+b1, $1FE)    ; $15
 	LDA _MAIN$W1
-	LDX #$00     ; widen byte builtin
 	STA __TMP1
-	STX __TMP1+1
+	STZ __TMP1+1
 	LDA _MAIN$B1
 	STA __MATH1
-	STX __MATH1+1
+	STZ __MATH1+1
 	LDA __TMP1
 	STA __MATH0
-	TXA
+	LDA __TMP1+1
 	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
@@ -589,15 +586,14 @@ _MAIN$L2                = __LVSLOT_12
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 82:     checkw(low(w1)+b1, $1FE)    ; $19
 	LDA _MAIN$W1
-	LDX #$00     ; widen byte builtin
 	STA __TMP1
-	STX __TMP1+1
+	STZ __TMP1+1
 	LDA _MAIN$B1
 	STA __MATH1
-	STX __MATH1+1
+	STZ __MATH1+1
 	LDA __TMP1
 	STA __MATH0
-	TXA
+	LDA __TMP1+1
 	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
@@ -683,15 +679,14 @@ _MAIN$L2                = __LVSLOT_12
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 91:     checkw(low(w1)+low(w2),  $100)      ; $1d
 	LDA _MAIN$W1
-	LDX #$00     ; widen byte builtin
 	STA __TMP1
-	STX __TMP1+1
+	STZ __TMP1+1
 	LDA _MAIN$W2
 	STA __MATH1
-	STX __MATH1+1
+	STZ __MATH1+1
 	LDA __TMP1
 	STA __MATH0
-	TXA
+	LDA __TMP1+1
 	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0

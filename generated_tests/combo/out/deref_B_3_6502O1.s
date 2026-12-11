@@ -1548,10 +1548,12 @@ _MAIN:
 	LDY #$00
 	STA (_QB),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_B_3.zap 168:     res[40] = qb^
+	STY __MATH0+3
 	STA _RES+160
 	TYA
 	STA _RES+161
 	STA _RES+162
+	LDA __MATH0+3
 	STA _RES+163
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_B_3.zap 169:     qb = @bb[41]
 	LDA #<(_BB+41)
@@ -1584,10 +1586,18 @@ _MAIN:
 	LDY #$00
 	STA (_QB),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_B_3.zap 171:     res[41] = qb^
+	LDA (_QB),Y
+	STA __MATH0
+	STY __MATH0+1
+	STY __MATH0+2
+	STY __MATH0+3
+	LDA __MATH0
 	STA _RES+164
-	TYA
+	LDA __MATH0+1
 	STA _RES+165
+	LDA __MATH0+2
 	STA _RES+166
+	LDA __MATH0+3
 	STA _RES+167
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_B_3.zap 172:     qb = @bb[42]
 	LDA #<(_BB+42)
@@ -1620,10 +1630,18 @@ _MAIN:
 	LDY #$00
 	STA (_QB),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_B_3.zap 174:     res[42] = qb^
+	LDA (_QB),Y
+	STA __MATH0
+	STY __MATH0+1
+	STY __MATH0+2
+	STY __MATH0+3
+	LDA __MATH0
 	STA _RES+168
-	TYA
+	LDA __MATH0+1
 	STA _RES+169
+	LDA __MATH0+2
 	STA _RES+170
+	LDA __MATH0+3
 	STA _RES+171
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_B_3.zap 175:     qb = @bb[43]
 	LDA #<(_BB+43)
@@ -1656,10 +1674,18 @@ _MAIN:
 	LDY #$00
 	STA (_QB),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_B_3.zap 177:     res[43] = qb^
+	LDA (_QB),Y
+	STA __MATH0
+	STY __MATH0+1
+	STY __MATH0+2
+	STY __MATH0+3
+	LDA __MATH0
 	STA _RES+172
-	TYA
+	LDA __MATH0+1
 	STA _RES+173
+	LDA __MATH0+2
 	STA _RES+174
+	LDA __MATH0+3
 	STA _RES+175
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_B_3.zap 178:     qb = @bb[44]
 	LDA #<(_BB+44)
@@ -1693,14 +1719,18 @@ _MAIN:
 	LDY #$00
 	STA (_QB),Y
 ; /home/dusan/src/ZAP-compiler/generated_tests/combo/out/deref_B_3.zap 180:     res[44] = qb^
+	LDA (_QB),Y
 	STA __MATH0
 	STY __MATH0+1
 	STY __MATH0+2
 	STY __MATH0+3
+	LDA __MATH0
 	STA _RES+176
-	TYA
+	LDA __MATH0+1
 	STA _RES+177
+	LDA __MATH0+2
 	STA _RES+178
+	LDA __MATH0+3
 	STA _RES+179
 	RTS
 
@@ -1750,9 +1780,6 @@ __MUL8_A:
 ; __MUL8: 8x8=16 multiply
 ; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
 ; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
-; __MUL8: 8x8=16 multiply
-; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
-; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
 __MUL8:
 	LDA __MATH0
 	STA __TMP0
@@ -1785,9 +1812,6 @@ MUL8_SKIP:
 	RTS
 __MUL16_8_A:
 	STA __MATH1
-; __MUL16_8: 16x8=24 multiply
-; Input: __MATH0 low word (multiplicand), __MATH1 low byte (multiplier)
-; Output: __MATH0=product (32-bit)
 ; __MUL16_8: 16x8=24 multiply
 ; Input: __MATH0 low word (multiplicand), __MATH1 low byte (multiplier)
 ; Output: __MATH0=product (32-bit)

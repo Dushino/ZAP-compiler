@@ -73,8 +73,6 @@ _MAIN$PTR               = __LVSLOT_4
 	STA _MAIN$L+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 24:     byte arr[4] = {1, 2, 3, 4}
 	; Copy array [1, 2, 3, 4] (4 elements)
-; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 24:     byte arr[4] = {1, 2, 3, 4}
-	; Copy array [1, 2, 3, 4] (4 elements)
 	LDX #$00
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X
@@ -380,9 +378,6 @@ __ZAP_else_72:
 ; __MOD8_A: right operand in A
 __MOD8_A:
 	STA __MATH1
-; __MOD8: 8%8=8 modulo
-; Input: __MATH0 (dividend), __MATH1 (divisor)
-; Output: __MATH0=remainder (low byte)
 ; __MOD8: 8%8=8 modulo
 ; Input: __MATH0 (dividend), __MATH1 (divisor)
 ; Output: __MATH0=remainder (low byte)

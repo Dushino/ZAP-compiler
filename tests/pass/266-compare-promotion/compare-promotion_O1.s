@@ -632,15 +632,14 @@ __ZAP_endwhile_80:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 92:     if f(a) + b == w300              ; 19: call operand
 	LDA _MAIN$A
 	JSR _F
-	LDX #$00     ; widen byte call result
 	STA __TMP1
-	STX __TMP1+1
+	STZ __TMP1+1
 	LDA _MAIN$B
 	STA __MATH1
-	STX __MATH1+1
+	STZ __MATH1+1
 	LDA __TMP1
 	STA __MATH0
-	TXA
+	LDA __TMP1+1
 	STZ __MATH0+1
 	JSR __ADD16
 	LDA __MATH0
