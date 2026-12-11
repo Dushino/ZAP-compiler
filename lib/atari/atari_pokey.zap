@@ -18,8 +18,8 @@
 ;          for each of the 4 independent audio channels.
 ;
 ; Exports:
-;   struct POKEY_RD_struct #port #RD  -- read register layout
-;   struct POKEY_WR_struct #port #WR  -- write register layout
+;   port struct POKEY_RD_struct #RD  -- read register layout
+;   port struct POKEY_WR_struct #WR  -- write register layout
 ;   POKEY_WR_struct POKEY_WR @$D200   -- write port instance
 ;   POKEY_RD_struct POKEY_RD @$D200   -- read port instance
 ;   byte PADDL0-PADDL7 @624-631       -- paddle position shadows
@@ -39,7 +39,7 @@
 .module "atari_pokey.zap"
 
 ; Read Addresses
-struct POKEY_RD_struct #port #RD
+port struct POKEY_RD_struct #RD
     byte POT0          ;$00 potentiometer 0
     byte POT1          ;$01 potentiometer 1
     byte POT2          ;$02 potentiometer 2
@@ -61,7 +61,7 @@ end
 
 
 ; Write Addresses
-struct POKEY_WR_struct #port #WR
+port struct POKEY_WR_struct #WR
     byte AUDF1         ;$00 channel 1 audio frequency
     byte AUDC1         ;$01 channel 1 audio control
     byte AUDF2         ;$02 channel 2 audio frequency

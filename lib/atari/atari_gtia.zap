@@ -16,8 +16,8 @@
 ;   Use GTIA_RD to read registers; use GTIA_WR to write registers.
 ;
 ; Exports:
-;   struct GTIA_RD_struct #port #RD   -- read register layout
-;   struct GTIA_WR_struct #port #WR   -- write register layout
+;   port struct GTIA_RD_struct #RD   -- read register layout
+;   port struct GTIA_WR_struct #WR   -- write register layout
 ;   GTIA_RD_struct GTIA_RD @$D000     -- read port instance
 ;   GTIA_WR_struct GTIA_WR @$D000     -- write port instance
 ;   byte PCOLR0-PCOLR3 @704-707       -- player/missile color shadows
@@ -39,7 +39,7 @@
 
 
 ; Read/Write Addresses
-struct GTIA_RD_struct #port #RD
+port struct GTIA_RD_struct #RD
     byte M0PF           ;$00 missile 0 and playfield collision
     byte M1PF           ;$01 missile 1 and playfield collision
     byte M2PF           ;$02 missile 2 and playfield collision
@@ -87,7 +87,7 @@ struct GTIA_RD_struct #port #RD
 end
 
 
-struct GTIA_WR_struct #port #WR
+port struct GTIA_WR_struct #WR
     byte HPOSP0         ;$00 player 0 horizontal position
     byte HPOSP1         ;$01 player 1 horizontal position
     byte HPOSP2         ;$02 player 2 horizontal position

@@ -1,1 +1,1 @@
-1:21: error: Expected declaration, PROC, FUNC, STRUCT, or UNION
+1:11: error: PORT variable cannot have initializer

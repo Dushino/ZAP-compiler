@@ -9,23 +9,23 @@
 
 
 ; --- Port Struct ---
-struct VIA #PORT
+port struct VIA
     byte ORB            ; no modifier -> inherits struct-level: both
     byte ORA    #RD     ; read-only field
     byte CTRL   #WR     ; write-only field
     byte STATUS #RD #WR ; explicit both
 end
 
-VIA VIA1 @$9C00 #PORT   ; instance at fixed hardware address
+port VIA VIA1 @$9C00    ; instance at fixed hardware address
 
 ; --- Read-only struct ---
-struct ReadOnlyChip #PORT #RD
+port struct ReadOnlyChip #RD
     byte STATUS         ; inherits #RD -> read-only
     byte DATA   #RD #WR ; overrides to both
 end
 
 ; --- Mixed direction struct ---
-struct Mixed #PORT
+port struct Mixed
     byte DATA           ; no modifier -> takes direction from instance
     byte REG  #WR       ; explicit #WR -> always writable
 end

@@ -10,17 +10,17 @@
 
 ; --- Atari 8-Bit Registers ---
 ; GTIA (Graphics) Registers
-byte GTIA_M0PL @$D00C #PORT #RD    ; Missile 0 / Player collision (read-only)
-byte GTIA_P0PL @$D00D #PORT #RD    ; Player 0 collision (read-only)
-byte GTIA_HPOS0 @$D000 #PORT #WR   ; Player 0 horizontal position (write-only)
+port byte GTIA_M0PL @$D00C #RD     ; Missile 0 / Player collision (read-only)
+port byte GTIA_P0PL @$D00D #RD     ; Player 0 collision (read-only)
+port byte GTIA_HPOS0 @$D000 #WR    ; Player 0 horizontal position (write-only)
 
 ; ANTIC (Display) Registers
-word ANTIC_DLIST @$D402 #PORT       ; Display list pointer (read/write)
-byte ANTIC_HSCROL @$D404 #PORT #WR ; Horizontal scroll (write-only)
+port word ANTIC_DLIST @$D402        ; Display list pointer (read/write)
+port byte ANTIC_HSCROL @$D404 #WR  ; Horizontal scroll (write-only)
 
 ; POKEY (Sound/I/O) Registers
-byte POKEY_AUDF1 @$D200 #PORT #WR  ; Audio frequency 1 (write-only)
-byte POKEY_AUDC1 @$D201 #PORT #WR  ; Audio control 1 (write-only)
+port byte POKEY_AUDF1 @$D200 #WR   ; Audio frequency 1 (write-only)
+port byte POKEY_AUDC1 @$D201 #WR   ; Audio control 1 (write-only)
 
 ; --- Reading Registers ---
 proc check_collision()

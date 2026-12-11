@@ -26,7 +26,7 @@ Full API documentation: [docs/STDLIB.md](../docs/STDLIB.md) · [online version](
 | `lib/atari/exehdr.s`             | Atari executable header (ca65 assembly, auto-linked) |
 | `lib/sbc/vectors.s`              | 6502 SBC reset/NMI/IRQ vector table (experimental) |
 
-Files without a `.module` declaration are plain include files with no module name and no dependencies. They expose `#PORT` hardware-register declarations that any `.zap` source can `.include` directly.
+Files without a `.module` declaration are plain include files with no module name and no dependencies. They expose `port` hardware-register declarations that any `.zap` source can `.include` directly.
 
 ---
 
@@ -166,7 +166,7 @@ All decimal print functions share a single BCD conversion engine (`print_convert
 
 ## Hardware Register Files (Atari)
 
-These files expose chip registers as `#PORT` declarations you can read and write directly like variables. They declare no functions or procedures, they have no `.module` name, and they don't depend on anything — just `.include` them where you need hardware access.
+These files expose chip registers as `port` declarations you can read and write directly like variables. They declare no functions or procedures, they have no `.module` name, and they don't depend on anything — just `.include` them where you need hardware access.
 
 - **`atari_gtia.zap`** — GTIA: colors (`COLBK`, `COLPF0..3`), player/missile position and shape, collision registers, triggers
 - **`atari_pokey.zap`** — POKEY: audio channels (`AUDF1..4`, `AUDC1..4`, `AUDCTL`), keyboard matrix, paddles, random number generator, serial I/O

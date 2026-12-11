@@ -9,9 +9,9 @@
 
 
 ; --- Port Variables ---
-byte POKEY_AUDF1 @$D200 #PORT           ; standard read/write
-byte JOYSTICK    @$D300 #PORT #RD       ; reading joystick status
-byte SOUND_OUT   @$D400 #PORT #WR       ; writing audio registers
+port byte POKEY_AUDF1 @$D200            ; standard read/write
+port byte JOYSTICK    @$D300 #RD        ; reading joystick status
+port byte SOUND_OUT   @$D400 #WR        ; writing audio registers
 
 
 proc main()

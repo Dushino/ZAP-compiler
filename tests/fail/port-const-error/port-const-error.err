@@ -1,1 +1,1 @@
-1:12: error: PORT and CONST modifiers cannot be combined
+1:17: error: PORT and CONST modifiers cannot be combined

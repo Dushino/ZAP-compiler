@@ -1,5 +1,59 @@
 # Progress Tracker
 
+## PORT as a prefix modifier (2026-12-11)
+
+### Language (user decision after the analysis)
+
+- **`port` prefix.** `port` is a prefix type modifier, like `const` / `static` / `volatile`:
+  `port byte AUDF1 @$D200`, `port struct VIA … end`, `port union …`, `port VIA VIA1 @addr #RD`,
+  and `port byte HW` for a single field of an ordinary struct. Meaning as before: volatile +
+  hardware-register rules (address required, no initializer / array / pointer / const /
+  static).
+- **`#RD` / `#WR`** stay suffixes, on port variables, port struct / union definitions and
+  their fields.
+- **`port` is a reserved word.**
+- **Deprecated suffix.** The old `#PORT` (declaration, struct, field) is still accepted with
+  a warning: `#PORT is deprecated: write 'port …'`.
+
+### Implementation
+
+- **Front end.**
+  - tokenizer `TYPEMOD` + `port`;
+  - `parse_declaration` prefix;
+  - top-level `port struct` / `port union` (`_at_port_struct`);
+  - field prefix;
+  - `Parser.warn()` for the deprecation warnings.
+- **sema.** Messages now say `PORT` instead of `#PORT` ("only valid on PORT declarations",
+  "cannot be combined with PORT").
+- **Migration.**
+  - lib/atari (GTIA, POKEY, PIA), examples (ref_05, ref_12, adv_04), tests (078, 092, 158,
+    211, 248, fail tests 129–136 and port-*), docs (language reference, ADVANCED_TOPICS,
+    KNOWN_LIMITATIONS, STDLIB, ERROR_MESSAGES, IDE_INTEGRATION, lib/README).
+  - Variables named `port` in tests 261 / 277 renamed to `hwreg`.
+  - port-init-error now reports the intended "PORT variable cannot have initializer" (the
+    old suffix spelling only produced a syntax error).
+- **VS Code plugin.**
+  - `port` highlighted as a storage modifier; keyword sets;
+  - `port struct` / `port` fields / `port` declarations parsed for symbols and outline;
+  - README; snippets `portb` / `ports`;
+  - `.vsix` repackaged with vsce.
+
+### Bug fixed (pre-existing)
+
+A store to a field of a write-only port instance (`port P P1 @addr #WR`, `P1.x = 1`) was
+rejected with "Read from write-only port". Codegen's `tc_check` asked for the object's type
+with the read-permission check on. Codegen now never checks permissions (sema has validated
+every statement).
+
+### Tests
+
+- New tests:
+  - 281-port-prefix: all prefix forms, RD/WR, instance override, port union, port field,
+    deprecated `#PORT`;
+  - fail test port-reserved-word.
+- Full suite: 247 pass + 154 fail.
+- The BIOS (other repo) still compiles, with 3 deprecation warnings: `via.zap`, `acia.zap`, …
+
 ## VOLATILE modifier; all variables optimised (2026-12-11)
 
 ### Semantics (user decision, variant B)

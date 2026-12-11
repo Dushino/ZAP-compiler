@@ -27,7 +27,7 @@ KEYWORDS: set[str]        = {"proc", "func", "struct", "union", "enum",
 PREPROC: set[str]         = {".module", ".include", ".define", ".undef", ".ifdef", ".ifndef", ".else", ".endif",
                    ".error", ".warning", ".info"}
 TYPES: set[str]           = {"byte", "word", "long"}
-TYPEMOD: set[str]         = {"const", "static", "volatile"}
+TYPEMOD: set[str]         = {"const", "static", "volatile", "port"}
 SINGLE_OPS: set[str]      = set("+-*/%><[]&|~^!")
 TWO_CHAR_OPS: set[str]    = {"==","!=","<=",">=","&&","||","<<",">>"}
 # Compound assignment operators — value stored is the bare operator (without '=')

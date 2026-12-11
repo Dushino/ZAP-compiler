@@ -15,7 +15,7 @@ from typing import NoReturn, Callable, cast
 from tokenizer import Tokenizer, Token
 from token_types import *
 from ast_nodes import *
-from errors import SyntaxError
+from errors import SyntaxError, print_error
 
 class Parser:
     """Parse ZAP source text into an AST program."""
@@ -239,6 +239,13 @@ class Parser:
                 procs.append(self.parse_struct_def())
             elif self.cur.type == TOK_KEYWORD and self.cur.value == "UNION":
                 procs.append(self.parse_union_def())
+            elif self._at_port_struct():
+                # port struct Name … / port union Name …: a hardware register block type
+                self.advance()
+                if self.cur.value == "STRUCT":
+                    procs.append(self.parse_struct_def(port_prefix=True))
+                else:
+                    procs.append(self.parse_union_def(port_prefix=True))
             elif self.cur.type == TOK_KEYWORD and self.cur.value == "ENUM":
                 decls.append(self.parse_enum())
             elif self.cur.type in (TOK_TYPE, TOK_TYPEMOD):
@@ -291,6 +298,7 @@ class Parser:
             val: str = self.cur.value.upper()
             if val == 'PORT':
                 is_port = True
+                self.warn(f"#PORT is deprecated: write 'port {kind_name} {type_name}'", self.cur.line, self.cur.col)
             elif val == 'RD':
                 port_rd = True
             elif val == 'WR':
@@ -308,6 +316,11 @@ class Parser:
 
         while not (self.cur.type == TOK_KEYWORD and self.cur.value == "END"):
             is_pointer = False
+            # optional "port" prefix of a field (a port register inside a plain struct)
+            field_port_prefix: bool = False
+            if self.cur.type == TOK_TYPEMOD and self.cur.value.upper() == "PORT":
+                field_port_prefix = True
+                self.advance()
             if self.cur.type == TOK_PTR or (self.cur.type == TOK_OP and self.cur.value == "^"):
                 is_pointer = True
                 self.advance()
@@ -356,13 +369,14 @@ class Parser:
                 self.advance()
                 field_addr = self.parse_expr()
 
-            field_is_port = False
+            field_is_port = field_port_prefix
             field_port_rd: bool | None = None
             field_port_wr: bool | None = None
             while self.cur.type == TOK_DECLMOD:
                 val = self.cur.value.upper()
                 if val == 'PORT':
                     field_is_port = True
+                    self.warn("#PORT is deprecated: write 'port' before the field type", self.cur.line, self.cur.col)
                 elif val == 'RD':
                     field_port_rd = True
                 elif val == 'WR':
@@ -380,12 +394,26 @@ class Parser:
         self.expect(TOK_KEYWORD, "END")
         return (type_name, fields, is_port, port_rd, port_wr, noexport, export, start_line, start_col)
 
-    def parse_struct_def(self) -> StructDef:
-        """Parse struct definition: struct Name field_list end"""
+    # True at "port struct" / "port union" (a port struct type definition).
+    def _at_port_struct(self) -> bool:
+        """Lookahead: the PORT type modifier followed by the STRUCT or UNION keyword."""
+        if not (self.cur.type == TOK_TYPEMOD and self.cur.value.upper() == "PORT"):
+            return False
+        nxt: Token | None = self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else None
+        return nxt is not None and nxt.type == TOK_KEYWORD and nxt.value in ("STRUCT", "UNION")
+
+    # Print a compile-time warning at a source position (compilation continues).
+    def warn(self, msg: str, line: int, col: int) -> None:
+        """Same one-line format as errors: file:line:col: warning: msg."""
+        print_error(None, line, col, msg, filename=self.filename, severity='warning')
+
+    def parse_struct_def(self, port_prefix: bool = False) -> StructDef:
+        """Parse struct definition: [port] struct Name field_list end"""
         sl, sc = self.cur.line, self.cur.col  # position of 'struct' keyword
         self.expect(TOK_KEYWORD, "STRUCT")
         name, fields, is_port, port_rd, port_wr, noexport, export, _, _ = \
             self._parse_structlike_body("struct")
+        is_port = is_port or port_prefix
         return StructDef(
             name, fields,
             is_union=False,
@@ -394,12 +422,13 @@ class Parser:
             line=sl, col=sc, filename=self.filename,
         )
 
-    def parse_union_def(self) -> StructDef:
-        """Parse union definition: union Name field_list end"""
+    def parse_union_def(self, port_prefix: bool = False) -> StructDef:
+        """Parse union definition: [port] union Name field_list end"""
         sl, sc = self.cur.line, self.cur.col  # position of 'union' keyword
         self.expect(TOK_KEYWORD, "UNION")
         name, fields, is_port, port_rd, port_wr, noexport, export, _, _ = \
             self._parse_structlike_body("union")
+        is_port = is_port or port_prefix
         return StructDef(
             name, fields,
             is_union=True,
@@ -747,6 +776,8 @@ class Parser:
                 is_static = True
             elif self.cur.value.upper() == "VOLATILE":
                 is_volatile = True
+            elif self.cur.value.upper() == "PORT":
+                is_port = True
             else:
                 self.error("Unsupported type modifier")
             self.advance()
@@ -906,6 +937,8 @@ class Parser:
                 export = True
             elif val == 'PORT':
                 is_port = True
+                self.warn("#PORT is deprecated: write 'port' before the type (port byte NAME @address)",
+                          self.cur.line, self.cur.col)
             elif val == 'RD':
                 port_rd = True
             elif val == 'WR':

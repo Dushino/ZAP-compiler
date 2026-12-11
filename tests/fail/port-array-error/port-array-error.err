@@ -1,1 +1,1 @@
-1:6: error: PORT modifier cannot be used on arrays
+1:11: error: PORT modifier cannot be used on arrays

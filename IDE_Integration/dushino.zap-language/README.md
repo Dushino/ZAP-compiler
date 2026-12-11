@@ -160,7 +160,7 @@ Control flow: `IF`, `ELSE`, `ELSEIF`, `WHILE`, `FOR`, `TO`, `DOWNTO`, `STEP`, `R
 
 Declarations: `PROC`, `FUNC`, `STRUCT`, `ENUM`, `CONST`
 
-Type modifiers: `CONST`, `STATIC`, `VOLATILE` (shared with an interrupt handler or hardware — never cached or optimized away)
+Type modifiers: `CONST`, `STATIC`, `VOLATILE` (shared with an interrupt handler or hardware — never cached or optimized away), `PORT` (hardware register: `port byte AUDF1 @$D200`, `port struct VIA`)
 
 Inline assembler: `ASM … END` (embedded ca65 syntax highlighting)
 
@@ -168,7 +168,7 @@ Inline assembler: `ASM … END` (embedded ca65 syntax highlighting)
 `BYTE`, `WORD`, `LONG`, pointer types with `^`
 
 ### Declaration Modifiers
-`#PORT`, `#RD`, `#WR` — hardware port definitions
+`#RD`, `#WR` — port access direction (`port byte JOY @$D300 #RD`); `#PORT` suffix is deprecated
 `#KEEP`, `#NOEXPORT`, `#EXPORT` — symbol visibility
 
 ### Preprocessor

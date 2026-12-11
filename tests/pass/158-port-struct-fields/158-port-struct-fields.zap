@@ -1,6 +1,6 @@
 ; GAP-14: PORT struct field access patterns
 ; Tests all four combinations of #RD/#WR on struct fields,
-; plus field-without-modifier inheriting struct-level #PORT default.
+; plus field-without-modifier inheriting struct-level port default.
 ;
 ; PORT1 is at @40000 (0x9C40); layout:
 ;   byte rw_field    @ 0x9C40   (no modifier  → inherits both rd+wr)
@@ -12,14 +12,14 @@
 
 byte result @40008 = 0
 
-struct MyPort #PORT
-    byte rw_field           ; no modifier: inherits both rd+wr from struct-level #PORT
+port struct MyPort
+    byte rw_field           ; no modifier: inherits both rd+wr from struct-level port
     byte rd_field   #RD     ; read-only field
     byte wr_field   #WR     ; write-only field
     byte rdwr_field #RD #WR ; explicit both read and write
 end
 
-MyPort PORT1 @40000 #PORT
+port MyPort PORT1 @40000
 
 proc main()
     ; read rd_field up front (declaration must precede statements)

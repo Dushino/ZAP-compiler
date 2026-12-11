@@ -158,9 +158,11 @@ class CodeGen:
         # (proc_name_upper, arr_name_upper, idx_name_upper) -> local var name.
         self.struct_base_memo_src_map: dict[tuple[str, str, str], str] = {}
 
-    def tc_check(self, expr, read_check_enabled: bool = True) -> ExprType:
+    def tc_check(self, expr, read_check_enabled: bool = False) -> ExprType:
         """Type-check an expression with codegen context.
-        Attaches source info to semantic errors.
+        Attaches source info to semantic errors.  Port read/write permissions are not
+        checked here (sema has validated every statement): codegen asks for types of
+        write targets too, e.g. the object of a field store into a write-only port.
         """
         # A comparison operand evaluated in the comparison's wider width has that type
         if self._promoted_operands:

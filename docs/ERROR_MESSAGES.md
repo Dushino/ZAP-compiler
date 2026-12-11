@@ -191,8 +191,8 @@ error: PORT modifier requires address specification with @
 error: PORT modifier cannot be used on arrays
 error: PORT variable cannot have initializer
 ```
-**Cause**: `#PORT` variables must have a fixed address and cannot be arrays or initialized.
-**Fix**: Declare as `byte REG @$D000 #PORT`.
+**Cause**: `port` variables must have a fixed address and cannot be arrays or initialized.
+**Fix**: Declare as `port byte REG @$D000`.
 
 ---
 
@@ -250,7 +250,7 @@ error: Fixed variable address cannot be negative: -1
 error: Read from write-only port
 ```
 **Cause**: Reading a variable declared with `#WR` (write-only).
-**Fix**: Use `#RD` or `#PORT` (both read and write) if the port supports reading.
+**Fix**: Use `#RD`, or no direction modifier (`port` alone allows both read and write), if the port supports reading.
 
 ### Struct values in binary expressions
 ```

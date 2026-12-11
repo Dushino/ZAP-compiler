@@ -194,11 +194,11 @@ end
 - Requires a fixed address (`@$xxxx`)
 - Cannot be used on arrays or pointers
 - Cannot have an initializer 
-- `#RD` and `#WR` modifiers are only valid together with `#PORT`
+- `#RD` and `#WR` modifiers are only valid together with `port`
 
 ```zap
-byte GTIA_HPOS0 @$D000 #PORT #WR   ; OK: write-only port
-; byte arr[10] @$D000 #PORT         ; ERROR: port cannot be array
+port byte GTIA_HPOS0 @$D000 #WR    ; OK: write-only port
+; port byte arr[10] @$D000          ; ERROR: port cannot be array
 ```
 
 ### Array Size Must Be Compile-Time Constant

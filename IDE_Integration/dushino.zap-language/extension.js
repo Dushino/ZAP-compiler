@@ -15,10 +15,11 @@ function stripLineComment(raw) {
     return s;
 }
 
-// Drop leading STATIC / VOLATILE type modifiers so "volatile byte flag" is parsed like "byte flag".
-// (CONST is kept: constants are recognised separately.)
+// Drop leading STATIC / VOLATILE / PORT type modifiers so "volatile byte flag" is parsed like
+// "byte flag" and "port struct VIA" like "struct VIA". (CONST is kept: constants are
+// recognised separately.)
 function stripDeclModifiers(code) {
-    return code.replace(/^(?:(?:static|volatile)\s+)+/i, '');
+    return code.replace(/^(?:(?:static|volatile|port)\s+)+/i, '');
 }
 
 // ZAP keywords that cannot be type names in a variable declaration.
@@ -26,7 +27,7 @@ function stripDeclModifiers(code) {
 const ZAP_KEYWORDS = new Set([
     'proc', 'func', 'if', 'else', 'elseif', 'while', 'for', 'repeat',
     'switch', 'case', 'default', 'break', 'continue', 'return', 'end',
-    'until', 'struct', 'union', 'enum', 'const', 'static', 'volatile', 'asm', 'byte', 'word', 'long',
+    'until', 'struct', 'union', 'enum', 'const', 'static', 'volatile', 'port', 'asm', 'byte', 'word', 'long',
     'and', 'or', 'not', 'true', 'false', 'nil',
     'peek', 'poke', 'low', 'high', 'loww', 'highw', 'sizeof'
 ]);
@@ -36,7 +37,7 @@ const ZAP_KEYWORDS = new Set([
 const ZAP_FLOW_KW = new Set([
     'proc', 'func', 'if', 'else', 'elseif', 'while', 'for', 'repeat',
     'switch', 'case', 'default', 'break', 'continue', 'return', 'end',
-    'until', 'struct', 'union', 'enum', 'const', 'static', 'volatile', 'asm', 'and', 'or', 'not', 'true', 'false', 'nil',
+    'until', 'struct', 'union', 'enum', 'const', 'static', 'volatile', 'port', 'asm', 'and', 'or', 'not', 'true', 'false', 'nil',
     'peek', 'poke', 'low', 'high', 'loww', 'highw', 'sizeof'
 ]);
 
@@ -78,7 +79,7 @@ function parseStructs(lines) {
     let current = null;
     let fields = [];
     for (const raw of lines) {
-        const code = stripLineComment(raw).trim();
+        const code = stripDeclModifiers(stripLineComment(raw).trim());
         if (current === null) {
             const m = code.match(/^(?:struct|union)\s+(\w+)/i);
             if (m) { current = m[1]; fields = []; }
@@ -482,7 +483,7 @@ function buildDocumentSymbols(document) {
 
     while (i < lines.length) {
         const raw  = lines[i];
-        const code = stripLineComment(raw).trim();
+        const code = stripDeclModifiers(stripLineComment(raw).trim());
         if (!code) { i++; continue; }
 
         // --- struct NAME ---

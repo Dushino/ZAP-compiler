@@ -820,24 +820,24 @@ The Atari has memory-mapped hardware registers:
 
 ```zap
 ; GTIA (Graphics) Registers
-byte GTIA_M0PL @$D00C #PORT #RD    ; Missile 0 / Player collision (read-only)
-byte GTIA_P0PL @$D00D #PORT #RD    ; Player 0 collision (read-only)
-byte GTIA_HPOS0 @$D000 #PORT #WR   ; Player 0 horizontal position (write-only)
+port byte GTIA_M0PL @$D00C #RD     ; Missile 0 / Player collision (read-only)
+port byte GTIA_P0PL @$D00D #RD     ; Player 0 collision (read-only)
+port byte GTIA_HPOS0 @$D000 #WR    ; Player 0 horizontal position (write-only)
 
 ; ANTIC (Display) Registers
-word ANTIC_DLIST @$D402 #PORT       ; Display list pointer (read/write)
-byte ANTIC_HSCROL @$D404 #PORT #WR ; Horizontal scroll (write-only)
+port word ANTIC_DLIST @$D402        ; Display list pointer (read/write)
+port byte ANTIC_HSCROL @$D404 #WR  ; Horizontal scroll (write-only)
 
 ; POKEY (Sound/I/O) Registers
-byte POKEY_AUDF1 @$D200 #PORT #WR  ; Audio frequency 1 (write-only)
-byte POKEY_AUDC1 @$D201 #PORT #WR  ; Audio control 1 (write-only)
+port byte POKEY_AUDF1 @$D200 #WR   ; Audio frequency 1 (write-only)
+port byte POKEY_AUDC1 @$D201 #WR   ; Audio control 1 (write-only)
 ```
 
-The `#PORT` modifier marks a variable as a hardware port. The compiler uses this to:
-- Skip optimization of port accesses (each read/write must happen as written)
+The `port` prefix marks a variable as a hardware port. The compiler uses this to:
+- Skip optimization of port accesses (each read/write must happen as written; ports are volatile)
 - `#RD` restricts the port to read-only (compile error if you try to write)
 - `#WR` restricts the port to write-only (compile error if you try to read)
-- `#PORT` alone (without `#RD`/`#WR`) allows both read and write
+- `port` alone (without `#RD`/`#WR`) allows both read and write
 
 ### Reading Registers
 
@@ -924,7 +924,7 @@ func byte get_key()
 end
 ```
 
-Fixed-address variables (`byte TIMER @20`) and `#PORT` variables are volatile
+Fixed-address variables (`byte TIMER @20`) and `port` variables are volatile
 automatically.
 
 ### Game Loop with Hardware

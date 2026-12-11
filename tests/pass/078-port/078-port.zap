@@ -1,5 +1,5 @@
 
-struct VIA_STRUCT #port
+port struct VIA_STRUCT
     byte ORB    #wr ; warning: not true for real VIA
     byte ORA    #rd ; warning: not true for real VIA
     byte DDRB
@@ -19,8 +19,8 @@ struct VIA_STRUCT #port
     byte PRB     
 end
 
-VIA_STRUCT VIA1 @40000 #port
-VIA_STRUCT VIA2 @40016 #port
+port VIA_STRUCT VIA1 @40000
+port VIA_STRUCT VIA2 @40016
 
 proc helper() 
     VIA1.ORB = $01      ; #wr

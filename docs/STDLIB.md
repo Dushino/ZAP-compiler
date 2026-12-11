@@ -767,7 +767,7 @@ These files define Atari hardware chip registers as port-mapped structs. They ha
 
 Defines register layouts for the CTIA/GTIA (Color Television Interface Adapter / Graphics Television Interface Adapter) chip at `$D000`. Handles sprites (players/missiles), color registers, collision detection, and console buttons.
 
-#### `GTIA_RD_struct #port #RD` — Read registers at `$D000`
+#### `port struct GTIA_RD_struct #RD` — Read registers at `$D000`
 
 | Offset | Field | Description |
 |--------|-------|-------------|
@@ -779,7 +779,7 @@ Defines register layouts for the CTIA/GTIA (Color Television Interface Adapter /
 | `$14` | `PAL` | PAL/NTSC indicator |
 | `$22` | `CONSOL` | Console button state (Start/Select/Option) |
 
-#### `GTIA_WR_struct #port #WR` — Write registers at `$D000`
+#### `port struct GTIA_WR_struct #WR` — Write registers at `$D000`
 
 | Offset | Field | Description |
 |--------|-------|-------------|
@@ -852,7 +852,7 @@ COLOR4 = COLOR_MEDIUM_BLUE + 8
 
 Defines register layouts for the POKEY (Programmable Operator Keyboard Interface Expression) chip at `$D200`. Handles 4-channel sound synthesis, keyboard scanning, paddle/joystick input, and serial I/O.
 
-#### `POKEY_RD_struct #port #RD` — Read registers at `$D200`
+#### `port struct POKEY_RD_struct #RD` — Read registers at `$D200`
 
 | Offset | Field | Description |
 |--------|-------|-------------|
@@ -864,7 +864,7 @@ Defines register layouts for the POKEY (Programmable Operator Keyboard Interface
 | `$0E` | `IRQST` | IRQ interrupt status |
 | `$0F` | `SKSTAT` | Serial/keyboard status |
 
-#### `POKEY_WR_struct #port #WR` — Write registers at `$D200`
+#### `port struct POKEY_WR_struct #WR` — Write registers at `$D200`
 
 | Offset | Field | Description |
 |--------|-------|-------------|
@@ -910,7 +910,7 @@ POKEY_WR.AUDC1 = $A8    ; pure tone, volume 8
 
 Defines register layout for the PIA (Motorola 6520 Peripheral Interface Adapter) chip at `$D300`. Provides two 8-bit bidirectional I/O ports (A and B) with individual control registers.
 
-#### `PIA_RD_struct #port` — Registers at `$D300`
+#### `port struct PIA_RD_struct` — Registers at `$D300`
 
 | Offset | Field | Description |
 |--------|-------|-------------|

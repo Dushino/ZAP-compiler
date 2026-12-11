@@ -316,42 +316,48 @@ end
   `static volatile byte n = 0`, `volatile word buf[16]`. It applies to scalars, arrays and
   structs, global or local.
 - `volatile` cannot be combined with `const` (a constant has no memory that could change).
-- Fixed-address variables (`@address`) and `#PORT` variables are always volatile.
+- Fixed-address variables (`@address`) and `port` variables are always volatile.
 - A multi-byte value (`word`, `long`) is still read and written byte by byte. If an
   interrupt can change it in the middle, disable interrupts around the access (`SEI` …
   `CLI` in an `asm` block) or let the handler change only a single byte.
 
-#### port - Hardware Port Variables (#PORT, #RD, #WR) 🔌
+#### port - Hardware Port Variables (port, #RD, #WR) 🔌
 
-Use `#PORT` to mark a variable as a hardware port-mapped variable. Port declarations are regular (global) variable declarations with an `@` address specifier and the `#PORT` modifier. Optionally attach `#RD` and/or `#WR` to indicate read/write capabilities.
+The `port` prefix marks a hardware register mapped into memory. It belongs to the same
+family as `const`, `static` and `volatile`, and means: volatile + hardware rules. A port
+declaration is a global variable declaration with an `@` address. Optionally attach `#RD`
+and/or `#WR` after it to restrict the access direction.
 
 **Syntax:**
 
 ```zap
-byte POKEY_AUDF1 @$D200 #PORT        ; read/write port (default)
-byte STATUS_PORT @$FFF0 #PORT #RD    ; read-only port
-byte DATA_PORT @$D201 #PORT #WR      ; write-only port
+port byte POKEY_AUDF1 @$D200         ; read/write port (default)
+port byte STATUS_PORT @$FFF0 #RD     ; read-only port
+port byte DATA_PORT @$D201 #WR       ; write-only port
 ```
 
 **Rules and semantic constraints (enforced by `sema.py`):**
-- `#PORT` requires an explicit address (`@ NUMBER`); e.g., `@$D200`.
-- `#PORT` **cannot** be combined with `const` or `static`.
-- `#PORT` cannot be used on arrays or pointer types.
-- `#PORT` variables **cannot** have initializers (hardware ports cannot be initialized).
-- `#RD` and `#WR` are only valid together with `#PORT`. If neither `#RD` nor `#WR` is specified, the port allows both read and write accesses by default.
+- `port` requires an explicit address (`@ NUMBER`); e.g., `@$D200`.
+- `port` **cannot** be combined with `const` or `static`.
+- `port` cannot be used on arrays or pointer types.
+- `port` variables **cannot** have initializers (hardware ports cannot be initialized).
+- `#RD` and `#WR` are only valid together with `port`. If neither `#RD` nor `#WR` is specified, the port allows both read and write accesses by default.
+- Every read and write of a port is performed (ports are volatile).
+- `port` is a reserved word; it cannot be used as a name.
+- The older suffix spelling `byte X @addr #PORT` is still accepted with a deprecation warning.
 - Attempting to `WRITE` to an `#RD`-only port or `READ` from a `#WR`-only port is flagged as a semantic error.
 
 Use cases:
 - Represent memory-mapped or I/O ports in platform-specific library modules.
 - Document hardware access permissions with `#RD`/`#WR` so semantic checks can catch misuse.
-- For devices with multiple registers, declare a `struct #PORT` and use field-level `#RD`/`#WR`. See **Port Structs** in the Structs chapter.
+- For devices with multiple registers, declare a `port struct` and use field-level `#RD`/`#WR`. See **Port Structs** in the Structs chapter.
 
 Examples:
 
 ```zap
-byte POKEY_AUDF1 @$D200 #PORT       ; standard read/write
-byte JOYSTICK @$D300 #PORT #RD      ; reading joystick status
-byte SOUND_OUT @$D400 #PORT #WR     ; writing audio registers
+port byte POKEY_AUDF1 @$D200        ; standard read/write
+port byte JOYSTICK @$D300 #RD       ; reading joystick status
+port byte SOUND_OUT @$D400 #WR      ; writing audio registers
 ```
 
 #### Enums - Compile-time named constants 🧾
@@ -503,9 +509,9 @@ func byte allocate_handle()
 end
 ```
 
-#### Declaration Modifiers (#KEEP, #NOEXPORT, #EXPORT, #PORT, #RD, #WR, #ASM) 🔖
+#### Declaration Modifiers (#KEEP, #NOEXPORT, #EXPORT, #RD, #WR, #ASM) 🔖
 
-ZAP! supports a set of trailing declaration modifiers that influence export behaviour, dead-code elimination, and port semantics. Modifiers are case-insensitive and are written after a declaration header (after the `)` of `proc`/`func`, or after a variable declarator list).
+ZAP! supports a set of trailing declaration modifiers that influence export behaviour, dead-code elimination, and port access direction. (How a variable behaves — `const`, `static`, `volatile`, `port` — is written as a prefix before the type.) Modifiers are case-insensitive and are written after a declaration header (after the `)` of `proc`/`func`, or after a variable declarator list).
 
 Examples:
 
@@ -513,17 +519,17 @@ Examples:
 proc atari_file_data_area() #KEEP #NOEXPORT
 byte KEEPVAR #KEEP
 const byte CVAL = 10 #EXPORT
-byte POKEY_AUDF1 @$D200 #PORT #RD
-byte STATUS_PORT @$FFF0 #PORT #RD
-byte DATA_PORT @$D201 #PORT #WR
+port byte POKEY_AUDF1 @$D200 #RD
+port byte STATUS_PORT @$FFF0 #RD
+port byte DATA_PORT @$D201 #WR
 ```
 
 Modifiers:
 - `#KEEP` — Prevents the symbol (procedure, function, global variable, or const) from being removed by dead-code elimination even if it is not referenced elsewhere.
 - `#NOEXPORT` — When the file is declared as a `.module`, this prevents the symbol from being exported to files that include the module.
 - `#EXPORT` — When the file is *not* a `.module`, this forces the symbol to be exported (useful for small libraries implemented in plain files).
-- `#PORT` — Marks a variable as a hardware port-mapped variable. See the "Port Variables" section for details.
-- `#RD` / `#WR` — Read/write qualifiers used together with `#PORT` to indicate whether the port is readable and/or writable. If neither `#RD` nor `#WR` is specified, both are allowed by default.
+- `#RD` / `#WR` — Read/write qualifiers used together with the `port` prefix to indicate whether the port is readable and/or writable. If neither `#RD` nor `#WR` is specified, both are allowed by default. See the "Port Variables" section.
+- `#PORT` — Deprecated suffix form of the `port` prefix (accepted with a warning).
 - `#ASM` — Marks a `proc` or `func` as a **pure assembly procedure/function**. The entire body between the declaration and `end` is treated as raw ca65 assembly text. All parameter name equates and local variable equates are still emitted before the body so that assembly code can reference ZAP-generated symbols. No automatic `RTS` is emitted. This is intended for interrupt service routines, hardware access routines, and other low-level code that must control its own exit sequence.
 
 #### Pure Assembly Procedures and Functions (#ASM)
@@ -585,7 +591,7 @@ Rules and notes (general modifiers):
 - In a `.module` file, **all** top-level symbols are exported by default except those explicitly marked `#NOEXPORT`.
 - In non-module files, **no** symbols are exported by default; use `#EXPORT` to explicitly export a symbol.
 - `#KEEP` does **not** imply exporting; use `#EXPORT` if you want the symbol to be visible to includes.
-- `#PORT`, `#RD`, and `#WR` are only valid on variable declarations (see "Port Variables" below). `#RD` and `#WR` are only valid when `#PORT` is present.
+- `#RD` and `#WR` are only valid on port declarations (`port` prefix; see "Port Variables"), on port struct definitions and on their fields.
 - Modifiers may be combined (e.g., `#KEEP #NOEXPORT`) and are parsed in any order.
 - These modifiers apply to global declarations (variables, consts), and to top-level `proc`/`func` declarations. The parser emits these as `TOK_DECLMOD` tokens and the semantic checks enforce the constraints (see `parser.py` / `sema.py`).
 
@@ -812,7 +818,7 @@ byte   data[256]  #BSS   ; force into BSS — skip ZP, even if it would normally
 - `#ZP` and `#BSS` cannot be combined on the same variable
 - Neither modifier can be used with `const` (constants have no storage)
 - Neither modifier can be used with fixed-address variables (`@ address`)
-- Neither modifier can be combined with `#PORT`
+- Neither modifier can be combined with `port`
 - `#BSS` cannot be used on a pointer scalar — pointer dereference on 6502 requires zero-page indirect addressing; if you need a BSS pointer array, that is allowed
 
 **Modifier placement** — the modifier comes after the initializer (or after the declarator if there is no initializer):
@@ -2727,26 +2733,28 @@ end
 
 ---
 
-### Port Structs (#PORT struct with field-level #RD / #WR)
+### Port Structs (port struct with field-level #RD / #WR)
 
-A struct type can be declared with `#PORT` to model a memory-mapped hardware device where each field corresponds to a hardware register. Field-level `#RD` and `#WR` modifiers control read/write access per field, and a field with no modifier inherits the struct-level default.
+A struct type declared with the `port` prefix models a memory-mapped hardware device in
+which each field is a hardware register. Field-level `#RD` and `#WR` modifiers control
+read/write access per field. A field with no modifier inherits the struct-level default.
 
 ```zap
-struct VIA #PORT
+port struct VIA
     byte ORB            ; no modifier → inherits struct-level: both read and write
     byte ORA    #RD     ; read-only field (write is a compile error)
     byte CTRL   #WR     ; write-only field (read is a compile error)
     byte STATUS #RD #WR ; explicit both read and write
 end
 
-VIA VIA1 @$9C00 #PORT   ; instance at fixed hardware address
+VIA VIA1 @$9C00         ; instance at fixed hardware address
 ```
 
 **Field modifier rules:**
 
 | Field declaration | Read allowed | Write allowed |
 |---|---|---|
-| `byte F`          | yes (inherits struct `#PORT` default — both) | yes |
+| `byte F`          | yes (inherits the struct default — both) | yes |
 | `byte F #RD`      | yes | **no** — compile error |
 | `byte F #WR`      | **no** — compile error | yes |
 | `byte F #RD #WR`  | yes | yes |
@@ -2764,46 +2772,57 @@ proc use_via()
 end
 ```
 
-**Struct-level `#PORT` with direction defaults:**
+**Struct-level direction defaults:**
 
-A struct can also carry `#RD` or `#WR` at the struct level to set the default for all unqualified fields:
+A port struct can also carry `#RD` or `#WR` after its name to set the default for all
+unqualified fields:
 
 ```zap
-struct ReadOnlyChip #PORT #RD
+port struct ReadOnlyChip #RD
     byte STATUS         ; inherits #RD → read-only
     byte DATA   #RD #WR ; overrides to both
 end
 ```
 
+A single field of an ordinary struct can be a port too: `port byte HW` inside the struct
+body.
+
 **Instance declaration and direction override:**
 
-When the struct type already carries `#PORT`, the instance inherits port semantics automatically — the `#PORT` modifier on the instance is optional. You can additionally place `#RD` or `#WR` on the instance to override the direction for all fields that have no explicit field-level modifier:
+An instance of a port struct is a port automatically, so the `port` prefix on the instance
+is optional. With the prefix, an instance can also take `#RD` or `#WR` to override the
+direction for all fields that have no field-level modifier:
 
 | Instance declaration | Unqualified field direction |
 |---|---|
-| `MyPort P @addr`            | both read and write (inherits struct default) |
-| `MyPort P @addr #PORT`      | both read and write (same — explicit is redundant) |
-| `MyPort P @addr #PORT #RD`  | read-only (unqualified fields become read-only) |
-| `MyPort P @addr #PORT #WR`  | write-only (unqualified fields become write-only) |
+| `MyPort P @addr`           | both read and write (inherits the struct default) |
+| `port MyPort P @addr`      | both read and write (same — the prefix is redundant) |
+| `port MyPort P @addr #RD`  | read-only (unqualified fields become read-only) |
+| `port MyPort P @addr #WR`  | write-only (unqualified fields become write-only) |
 
 Field-level modifiers (`#RD`, `#WR`, `#RD #WR`) always override the instance direction:
 
 ```zap
-struct Mixed #PORT
+port struct Mixed
     byte DATA           ; no modifier — takes direction from instance
     byte REG  #WR       ; explicit #WR — always writable regardless of instance
 end
 
-Mixed P1 @$A000 #PORT #RD   ; P1 is read-only overall
+port Mixed P1 @$A000 #RD    ; P1 is read-only overall
 ; P1.DATA = 1              ; ERROR: DATA falls back to instance #RD — not writable
 ; P1.REG  = 1              ; OK:   REG has explicit #WR — overrides instance direction
 ```
 
 **Constraint summary:**
-- `#PORT` on the instance variable is optional when the struct type already declares `#PORT`; including it adds redundant validation checks (address required, no array, no pointer, no initializer).
+- The `port` prefix on the instance variable is optional when the struct type is a port
+  struct. With it, the instance gets the port validation checks (address required, no
+  array, no pointer, no initializer).
 - The instance variable must have an explicit `@address`.
 - Port variables cannot have initializers.
-- `#RD` and `#WR` on an instance variable require `#PORT` on the same declaration; using them without `#PORT` is a compile error.
+- `#RD` and `#WR` on an instance variable require the `port` prefix on the same
+  declaration; without it they are a compile error.
+- The older suffix spelling (`struct VIA #PORT`, `byte X @addr #PORT`) is still accepted
+  with a deprecation warning.
 
 ## Unions
 
@@ -2886,7 +2905,7 @@ uptr^.val = $5678
 
 - **Maximum size**: A union may not exceed **255 bytes** (same limit as structs).
 - **Field names** must be unique within the union.
-- **No declaration modifiers** (`#PORT`, `#NOEXPORT`, etc.) on union definitions in Phase 1.
+- A union can be a port union (`port union NAME [#RD|#WR]`), like a port struct; `#NOEXPORT` / `#EXPORT` work as for structs.
 - **No anonymous unions**: every union must be named.
 - **All local declarations** (including union variables) must precede the first statement in a `proc`/`func` body.
 
@@ -3001,7 +3020,7 @@ Point ^sptr = @pts
   byte ^p = @data
   (@data + 1)^ = 99     ; ERROR: Cannot write through pointer to const 'DATA'
   ```
-- Port (`#PORT`) write-permission checks do not apply to `(expr)^` writes, since the base variable cannot be statically determined from a computed pointer expression. Use `ptr^` (simple identifier) for port access where `#WR` checking is needed.
+- Port (`port`) write-permission checks do not apply to `(expr)^` writes, since the base variable cannot be statically determined from a computed pointer expression. Use `ptr^` (simple identifier) for port access where `#WR` checking is needed.
 
 ### Pointer Comparisons
 

@@ -10,7 +10,7 @@ end
 SS st
 byte rb[16] @40000
 word rw[4] @40016
-byte port @40030
+byte hwreg @40030
 byte arr[4] = {7, 255, 0, 3}
 long la[3] = {$10000, -1, 5}
 word wtab[3] = {$0100, $00FF, $FFFF}
@@ -63,7 +63,7 @@ proc main()
     word w = $00FF
     word^ p = @wtab[2]
     long l = 5
-    port = 2
+    hwreg = 2
     ; BYTE variable, values 0 / 255, default first
     switch b
         default
@@ -77,7 +77,7 @@ proc main()
             break
     end                                 ; 02
     ; fixed-address selector, fall-through into default in the middle
-    switch port
+    switch hwreg
         case 1
             rb[1] = 1
         case 2

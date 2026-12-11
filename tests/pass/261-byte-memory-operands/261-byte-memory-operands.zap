@@ -2,7 +2,7 @@
 ; element): no temporaries; operand order kept when a call could change a variable;
 ; pointer arithmetic inside byte expressions stays 16-bit; WORD targets do not wrap.
 byte r[32] @40000
-byte port @40100 = $0F      ; fixed address (treated as volatile)
+byte hwreg @40100 = $0F     ; fixed address (treated as volatile)
 byte g = 10
 byte a1[4] = { 1, 2, 3, 4 }
 byte a2[4] = { 10, 20, 30, 40 }
@@ -33,7 +33,7 @@ proc main()
     r[5] = g + bumpg()                          ; 10 + 100 = 6Eh (g read BEFORE the call)
     r[6] = g                                    ; 0B
     r[7] = bumpg() + g                          ; 100 + 12 = 70h
-    r[8] = port + f3()                          ; 0F + 3 = 12h
+    r[8] = hwreg + f3()                         ; 0F + 3 = 12h
     r[9] = x - f3()                             ; 02 (SUB with complex right: generic path)
     r[10] = (bp + 1)^ + 1                       ; a1[1]+1 = 03
     r[11] = (bp + i)^ + a2[i]                   ; 2 + 20 = 16h

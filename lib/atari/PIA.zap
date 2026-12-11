@@ -14,7 +14,7 @@
 ;   PORTB: on Atari XL/XE — OS ROM bank-switching and BASIC ROM enable
 ;
 ; Exports:
-;   struct PIA_RD_struct #port  -- register layout (PORTA, PORTB, PACTL, PBCTL)
+;   port struct PIA_RD_struct  -- register layout (PORTA, PORTB, PACTL, PBCTL)
 ;   PIA_RD_struct PIA @$D300    -- hardware instance
 ;
 ; Status: Complete
@@ -29,7 +29,7 @@
 .moduloe "PIA.zap"
 
 ; Read / write Addresses
-struct PIA_RD_struct #port
+port struct PIA_RD_struct
     byte PORTA         ;$00
     byte PORTB         ;$01
     byte PACTL         ;$02 

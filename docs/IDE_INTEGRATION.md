@@ -86,7 +86,8 @@ ZAP source files (`.zap`) receive full colorization:
 - **Literals** — decimal (`123`), hex (`$FF`), binary (`%1010`), strings (`"text"`), chars (`'a'`)
 - **Operators** — arithmetic, bitwise, comparison, address-of (`@`), member access (`.`)
 - **Preprocessor directives** — `.include`, `.define`, `.ifdef`, `.ifndef`, `.module`, etc.
-- **Declaration modifiers** — `#PORT`, `#RD`, `#WR`, `#KEEP`, `#NOEXPORT`, `#EXPORT`
+- **Type modifiers** — `const`, `static`, `volatile`, `port`
+- **Declaration modifiers** — `#RD`, `#WR`, `#KEEP`, `#NOEXPORT`, `#EXPORT`, `#ZP`, `#BSS` (`#PORT` deprecated)
 - **Inline assembly** — `asm … end` blocks use embedded ca65 assembly syntax highlighting
 
 ---

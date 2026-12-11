@@ -214,6 +214,18 @@
         "description": "Constant word declaration"
     },
 
+    "Port register": {
+        "prefix": "portb",
+        "body": "port byte ${1:NAME} @\\$${2:D000}${3: #RD}",
+        "description": "Hardware port register (volatile; #RD / #WR restrict the direction)"
+    },
+
+    "Port struct": {
+        "prefix": "ports",
+        "body": ["port struct ${1:Name}", "    byte ${2:REG}", "end"],
+        "description": "Port struct: a block of hardware registers"
+    },
+
     "Volatile byte": {
         "prefix": "volb",
         "body": "volatile byte ${1:name}",

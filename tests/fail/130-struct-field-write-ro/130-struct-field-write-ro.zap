@@ -1,4 +1,4 @@
-struct VIA_STRUCT #PORT
+port struct VIA_STRUCT
     byte ORB #RD
     byte ORA #WR
 end

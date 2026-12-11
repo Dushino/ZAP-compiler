@@ -12,7 +12,7 @@
 ;   Part B — independent accumulation (reads interleaved with stores to acc).
 ;             Sum must equal $01+$02+$03+$04 = $0A, stored at $4200.
 
-struct CHIP #port
+port struct CHIP
     byte R1
     byte R2
     byte R3
