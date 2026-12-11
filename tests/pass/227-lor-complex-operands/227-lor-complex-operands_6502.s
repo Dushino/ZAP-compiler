@@ -42,13 +42,12 @@ __ZAP_ARR_COPY_1:
 	BNE __ZAP_ARR_COPY_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 17: word warr[2] = {0, $0100}
 	LDA #$00
-	LDX #$00
-	STA _WARR+0
-	STX _WARR+1
+	STA _WARR
+	STA _WARR+1
 	LDA #$00
-	LDX #$01
 	STA _WARR+2
-	STX _WARR+3
+	LDA #$01
+	STA _WARR+3
 ; Call MAIN
 	JSR _MAIN
 	JMP *

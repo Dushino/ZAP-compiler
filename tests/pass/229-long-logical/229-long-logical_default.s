@@ -32,7 +32,7 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 15: byte result @$0200 = 0
 	STZ _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 17: long larr[2] = {0, $11111111}
-	STZ _LARR+0
+	STZ _LARR
 	STZ _LARR+1
 	STZ _LARR+2
 	STZ _LARR+3

@@ -43,6 +43,24 @@
 [ ] Promoted BYTE index/argument arithmetic: `LDA i / ASL / LDA #0 / ROL` would be shorter than the generic 16-bit `STA TMP0 / STZ TMP0+1 / ASL TMP0 / ROL TMP0+1` for byte × 2^k
 [ ] Tests 206/207 dump a fixed zero-page window, so any change of temporary allocation shifts their expected output; dump the variables by label instead (simulator config) to make them layout-independent
 
+## Requested by the user (2026-12-11)
+
+[ ] Short branches (Bxx) vs JMP: check that a short branch is used wherever the target is in range. It depends on code size; typically loops and SWITCH, possibly other constructs. Goal: a short branch wherever possible (today codegen emits "Bxx skip / JMP target" and relies on `_branch_inversion`, which uses conservative size estimates — audit the cases where the JMP stays)
+[ ] The Action! compiler gets slightly better results for `test_f()` in benchmarks/benchmarks.zap: find out why and whether ZAP can do a similar optimisation
+[ ] Loops generally run better from N down to 0: a counting loop such as the array-copy loop
+    `LDX #$00 / L: … / INX / CPX #4 / BNE L` becomes `LDX #$03 / L: … / DEX / BNE L` (no CPX
+    in every pass). Agreed form (user, 2026-12-11): `LDX #n-1 / L: … / DEX / BPL L` — `DEX / BNE`
+    would stop before X = 0. BPL needs n ≤ 128; for 129..256 iterations use `LDX #n` with
+    base-1 operands (`LDA data-1,X / STA dst-1,X`) and `DEX / BNE L`. Candidates: array/struct/string copy loops (`__ZAP_ARR_COPY`,
+    COPY_BYTES), `for` loops whose variable is used only as a counter / index where the
+    order does not matter, math routine loops
+
+## Follow-ups of optimisation C7 — SWITCH (2026-12-11)
+
+[ ] Jump table for dense BYTE switches (8+ consecutive values): `SEC / SBC #min / CMP #n / BCS default / ASL / TAX / LDA tbl+1,X / PHA / LDA tbl,X / PHA / RTS` (or `JMP (tbl,X)` on 65C02); real code (BIOS, examples) has 2–8 cases, so it pays off only for larger state machines
+[ ] Range cases: consecutive values with the same body could be tested as a range (`SEC / SBC #lo / CMP #n / BCC case`)
+[ ] Case bodies are placed in source order; placing the body of the last test right after the chain would save its JMP
+
 ## Follow-ups of the mixed-width expression audit (2026-12-11)
 
 [ ] Full matrix check: `python3 generated_tests/combo/combo.py [context-filter]` (205 expressions × 30 contexts × 4 variants, ~1 min on 16 cores); run it after every change to expression codegen. `--suite` regenerates tests/pass/267–276 (do not edit those by hand)

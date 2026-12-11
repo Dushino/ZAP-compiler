@@ -117,7 +117,6 @@ __ZAP_CMP_END_8:
 	ADC __MATH1
 	STA __MATH0
 	LDA __MATH0
-	LDX #$00
 	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/109-comparison-rpn/109-comparison-rpn.zap 9:     result = r
 	LDA _MAIN$R

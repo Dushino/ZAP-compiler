@@ -62,7 +62,6 @@ _MAIN$SHR               = __LVSLOT_4
 	STA _MAIN$XORV
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 9:     byte notv = ~a        ; $c3
 	LDA _MAIN$A
-	LDX #$00
 	EOR #$FF
 	STA _MAIN$NOTV
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 10:     byte shl  = b << 1    ; $1e

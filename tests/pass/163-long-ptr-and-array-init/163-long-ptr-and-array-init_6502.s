@@ -63,7 +63,7 @@ GLOBAL_START:
 	STA _LVAL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 18: long larr[2] = {$55667788, $AABBCCDD}
 	LDA #$88
-	STA _LARR+0
+	STA _LARR
 	LDA #$77
 	STA _LARR+1
 	LDA #$66
@@ -97,7 +97,7 @@ _MAIN$LARR_NC           = __LVSLOT_5
 _MAIN$LARR64            = __LVSLOT_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 23:     long larr1[1] = {$12345678}
 	LDA #$78
-	STA _MAIN$LARR1+0
+	STA _MAIN$LARR1
 	LDA #$56
 	STA _MAIN$LARR1+1
 	LDA #$34
@@ -106,7 +106,7 @@ _MAIN$LARR64            = __LVSLOT_9
 	STA _MAIN$LARR1+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 24:     long larr2[2] = {$11111111, $DEADBEEF}
 	LDA #$11
-	STA _MAIN$LARR2+0
+	STA _MAIN$LARR2
 	STA _MAIN$LARR2+1
 	STA _MAIN$LARR2+2
 	STA _MAIN$LARR2+3
@@ -161,7 +161,7 @@ _MAIN$LARR64            = __LVSLOT_9
 	LDA _MAIN$LV2+3
 	STA __MATH0+3
 	LDA __MATH0
-	STA _MAIN$LARR_NC+0
+	STA _MAIN$LARR_NC
 	LDA __MATH0+1
 	STA _MAIN$LARR_NC+1
 	LDA __MATH0+2

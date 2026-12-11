@@ -40,7 +40,6 @@ _MAIN$Y                 = __LVSLOT_1
 	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/114-unary-bnot-rpn/114-unary-bnot-rpn.zap 5:     byte y = ~x    ; Should be 1111 0000 = 0xF0
 	LDA _MAIN$X
-	LDX #$00
 	EOR #$FF
 	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/114-unary-bnot-rpn/114-unary-bnot-rpn.zap 6:     if y == 0xF0

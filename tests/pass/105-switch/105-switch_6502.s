@@ -45,13 +45,10 @@ __ZAP_for_body_1:
 	LDA _MAIN$I
 	CMP #$01
 	BEQ __ZAP_case_6
-	LDA _MAIN$I
 	CMP #$05
 	BEQ __ZAP_case_7
-	LDA _MAIN$I
 	CMP #$04
 	BEQ __ZAP_case_7
-	LDA _MAIN$I
 	CMP #$09
 	BEQ __ZAP_case_8
 	JMP __ZAP_case_9

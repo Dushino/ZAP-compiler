@@ -143,7 +143,6 @@ __ZAP_RSHIFT8_END_4:
 	ADC __MATH1
 	STA __MATH0
 	LDA __MATH0
-	LDX #$00
 	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 10:     result = r
 	LDA _MAIN$R

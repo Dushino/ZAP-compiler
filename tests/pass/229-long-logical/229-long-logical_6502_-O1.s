@@ -32,7 +32,7 @@ GLOBAL_START:
 	LDA #$00
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 17: long larr[2] = {0, $11111111}
-	STA _LARR+0
+	STA _LARR
 	STA _LARR+1
 	STA _LARR+2
 	STA _LARR+3

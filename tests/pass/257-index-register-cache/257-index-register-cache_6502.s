@@ -187,7 +187,6 @@ __ZAP_for_body_8:
 	LDA _MAIN$K
 	CMP #$01
 	BEQ __ZAP_case_13
-	LDA _MAIN$K
 	CMP #$02
 	BEQ __ZAP_case_14
 	JMP __ZAP_case_15

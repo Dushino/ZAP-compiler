@@ -262,6 +262,8 @@
 - Expression width rule (user decisions 2026-12-11): W = max(target, widest operand), comparisons in the wider side's width, `continue` in `for` = step then test. Model + matrix: generated_tests/combo/combo.py (23k results; run after expression codegen changes)
 - `_gen_store_value` is THE RHS evaluation path (assign, element, field, deref, return, args via `_gen_arg_value`); never add a raw `gen_expr(rhs)` before a store — that is how stale MATH0 / missing promotion bugs appeared
 - `emit()` canonicalises `X+3+1` → `X+4` (`_canonical_offsets`, not in ASM blocks): optimisers compare operands as text, two spellings of one address broke dead-store elimination
+- SWITCH (C7, `_gen_switch`): selector once in A / A-X / memory-or-MATH0 via `_gen_store_value`; case values grouped by high bytes (order is free: sema guarantees distinct constants); sema accepts LVALUE selectors (elements, fields), rejects ADDR and whole structs
+- Initializers (`gen_init`): always fold first (`-1` is UnaryExpr until folded!), constants via `_emit_const_bytes_to_addr`, other values via `_emit_init_value` → `_gen_store_value`
 - MATH_STACK has one shared top `_ms_top` for RPN spills and `_math_stack_push` (they used to overlap); math routines use TMP0–TMP4, so never park a value in TMP0 across the evaluation of another expression
 - Debug helpers (scratchpad): bisect which peephole line skips an instruction with sys.settrace on `peephole_optimize` (watch `i` jump past the index)
 

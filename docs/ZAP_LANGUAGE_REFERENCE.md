@@ -1649,6 +1649,10 @@ end
 ```
 
 **Rules:**
+- **Selector.** It is evaluated once, before any `case` is tested. It can be a `byte`,
+  `word` or `long` value: a variable, an array element, a struct field, a dereference
+  (`p^`) or any expression. An array name, a pointer, an address (`@x`) or a whole struct
+  is rejected.
 - `case` labels must be compile-time constants.
 - `default` is optional but can appear only once.
 - Duplicate `case` values are an error.

@@ -612,6 +612,32 @@ __ZAP_for_next_N:
 __ZAP_endfor_N:
 ```
 
+##### SWITCH Code Shape
+
+The selector is evaluated once. A `byte` selector stays in A, a `word` selector in A
+(low byte) and X (high byte). A `long` selector, or a `word` selector whose case values
+all share one high byte, is compared straight from the variable, or from `__MATH0` when it
+is an expression. Case values are compared as immediates, grouped by their high bytes:
+
+```
+        LDA sel / LDX sel+1     ; word selector, cases $0010, $0120, $0121
+        CPX #$00
+        BNE __ZAP_switch_next_1
+        CMP #$10
+        BEQ __ZAP_case_1
+__ZAP_switch_next_1:
+        CPX #$01
+        BNE __ZAP_switch_next_2
+        CMP #$20
+        BEQ __ZAP_case_2
+        CMP #$21
+        BEQ __ZAP_case_3
+__ZAP_switch_next_2:
+        JMP __ZAP_case_default  ; or the end of the switch
+```
+
+A case body that is too far for a branch is reached by `BNE skip / JMP case / skip:`.
+
 ##### String and Array Data Labels
 
 Literal strings and array initializers in ROM:

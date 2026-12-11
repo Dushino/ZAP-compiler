@@ -5848,7 +5848,7 @@ class CodeGen:
             self.emit(f"{label}:")
             if data_type == "WORD":
                 # WORD array - emit as .word directives
-                self.emit(f"\t.word " + ", ".join(f"${val:04X}" for val in data_tuple))
+                self.emit(f"\t.word " + ", ".join(f"${val & 0xFFFF:04X}" for val in data_tuple))
             elif data_type == "LONG":
                 # LONG array - emit each element as 4 bytes in little-endian order
                 byte_values: list[int] = []
@@ -8080,6 +8080,24 @@ class CodeGen:
         self.emit(f"\tJSR {self.asm_symbol_name('MAIN')}")       
         self.emit("\tJMP *\n")       
 
+    # Store the value of an initializer expression into dest (a scalar or an element).
+    def _emit_init_value(self, dest: str, t: SemType, expr: Expr) -> None:
+        """Constants as bytes; anything else through _gen_store_value (A, A/X or MATH0)."""
+        width: int = 2 if t.is_pointer else t.width
+        folded: Expr = fold_expr(subst_const(expr, cast(SymbolTable, self.current_symtab)))
+        if isinstance(folded, IntLiteral):
+            self._emit_const_bytes_to_addr(dest, folded.value, width)
+            return
+        self._gen_store_value(ExprType(SemType(t.base, t.is_pointer), ExprKind.VALUE), folded, self.tc_check(folded))
+        if width == 4:
+            for k in range(4):
+                self.emit(f"\tLDA MATH0{'' if k == 0 else f'+{k}'}")
+                self.emit(f"\tSTA {self._label_plus(dest, k)}")
+            return
+        self.emit(f"\tSTA {dest}")
+        if width == 2:
+            self.emit(f"\tSTX {self._label_plus(dest, 1)}")
+
     def gen_init(self, sym: Symbol, is_global_init: bool = False) -> None:
         """Generate init.
         Internal helper used during code generation.
@@ -8113,9 +8131,10 @@ class CodeGen:
             self.emit_src_comment_for_global(sym.name)
 
         if isinstance(sym.init, ExprInit):
-            # Immediate initializer
-            if isinstance(sym.init.expr, IntLiteral):
-                val: int = sym.init.expr.value
+            # Immediate initializer (folded first: -1, constant names and expressions)
+            _init_folded: Expr = fold_expr(subst_const(sym.init.expr, cast(SymbolTable, self.current_symtab)))
+            if isinstance(_init_folded, IntLiteral):
+                val: int = _init_folded.value
                 # Check if constant fits in target type
                 self._check_constant_fits(val, sym.type, f"initialization of {sym.name}")
                 if sym.type.base == "BYTE" and not sym.type.is_pointer:
@@ -8291,20 +8310,8 @@ class CodeGen:
                     self.emit("\tJSR COPY_BYTES")
                 return
 
-            # Fallback: general expression (non-const)
-            # Set assignment target type context for optimizations
-            prev_assign_type: SemType | None = self.assign_target_type
-            self.assign_target_type = cast(SemType, sym.type)
-            try:
-                self.gen_expr(sym.init.expr)
-            finally:
-                self.assign_target_type = prev_assign_type
-            
-            if sym.type.base == "BYTE" and not sym.type.is_pointer:
-                self.emit(f"\tSTA {sym.asm_name()}")
-            else:
-                self.emit(f"\tSTA {sym.asm_name()}")
-                self.emit(f"\tSTX {sym.asm_name()}+1")
+            # Fallback: general expression (non-const), shared RHS evaluation
+            self._emit_init_value(sym.asm_name(), sym.type, sym.init.expr)
             return
 
         if isinstance(sym.init, StringInit):
@@ -8486,53 +8493,35 @@ class CodeGen:
                             self.emit(f"\tSTX {dest_var}+{offset+1}")
                 return
             
-            # Regular (non-struct) array
-            # Check if all values are constant integers
-            is_const_array: bool = all(isinstance(ex, IntLiteral) for ex in sym.init.values)
+            # Regular (non-struct) array; values folded first (-1, constant names / expressions)
+            _symtab_li = cast(SymbolTable, self.current_symtab)
+
+            def _flatten_values(vals: list) -> list:
+                """Nested lists of a multidimensional array, row-major."""
+                out: list = []
+                for v in vals:
+                    if isinstance(v, ListInit):
+                        out.extend(_flatten_values(v.values))
+                    else:
+                        out.append(v)
+                return out
+
+            init_values: list[Expr] = [fold_expr(subst_const(ex, _symtab_li))
+                                       for ex in _flatten_values(sym.init.values)]
+            is_const_array: bool = all(isinstance(ex, IntLiteral) for ex in init_values)
             
             if not is_const_array:
-                # Non-constant values - evaluate each element and store
-                for i, ex in enumerate(sym.init.values):
-                    asm_name: str = sym.asm_name()
-                    if sym.type.base == "LONG" and not sym.type.is_pointer:
-                        elem_offset: int = i * 4
-                        if isinstance(ex, IntLiteral):
-                            # IntLiteral: emit 4 bytes directly (gen_expr doesn't load LONG literals into MATH0)
-                            val: int = ex.value
-                            last_lda: int = -1
-                            for j in range(4):
-                                byte_val: int = (val >> (8 * j)) & 0xFF
-                                if byte_val == 0 and self.is_65c02:
-                                    self.emit(f"\tSTZ {asm_name}+{elem_offset + j}")
-                                    last_lda = -1
-                                elif byte_val != last_lda:
-                                    self.emit(f"\tLDA #${byte_val:02X}")
-                                    self.emit(f"\tSTA {asm_name}+{elem_offset + j}")
-                                    last_lda = byte_val
-                                else:
-                                    self.emit(f"\tSTA {asm_name}+{elem_offset + j}")
-                        else:
-                            # Expression: result in MATH0 after gen_expr
-                            self.gen_expr(ex)
-                            self.emit(f"\tLDA MATH0")
-                            self.emit(f"\tSTA {asm_name}+{elem_offset}")
-                            self.emit(f"\tLDA MATH0+1")
-                            self.emit(f"\tSTA {asm_name}+{elem_offset + 1}")
-                            self.emit(f"\tLDA MATH0+2")
-                            self.emit(f"\tSTA {asm_name}+{elem_offset + 2}")
-                            self.emit(f"\tLDA MATH0+3")
-                            self.emit(f"\tSTA {asm_name}+{elem_offset + 3}")
-                    else:
-                        self.gen_expr(ex)
-                        elem_offset = i * 2 if (sym.type.base == "WORD" or sym.type.is_pointer) else i
-                        self.emit(f"\tSTA {asm_name}+{elem_offset}")
-                        if sym.type.base == "WORD" or sym.type.is_pointer:
-                            self.emit(f"\tSTX {asm_name}+{elem_offset + 1}")
+                # Non-constant values - evaluate each element (shared evaluation) and store
+                elem_w: int = 4 if (sym.type.base == "LONG" and not sym.type.is_pointer) else (
+                    2 if (sym.type.base == "WORD" or sym.type.is_pointer) else 1)
+                elem_type = SemType(sym.type.base, sym.type.is_pointer)
+                for i, ex in enumerate(init_values):
+                    self._emit_init_value(self._label_plus(sym.asm_name(), i * elem_w), elem_type, ex)
                 return
 
             # Constant array - optimize with loop copy
             # Type narrowing: we've verified all elements are IntLiteral above
-            values: list[int] = [ex.value for ex in sym.init.values if isinstance(ex, IntLiteral)]
+            values: list[int] = [ex.value for ex in init_values if isinstance(ex, IntLiteral)]
             array_len: int = len(values)
             is_long: bool = sym.type.base == "LONG" and not sym.type.is_pointer
             is_word: bool = (sym.type.base == "WORD" or sym.type.is_pointer) and not is_long
@@ -8542,29 +8531,9 @@ class CodeGen:
             # For very short arrays (1-2 elements), inline is better
             if array_len <= 2:
                 # Inline for very short arrays
-                for i, ex in enumerate(sym.init.values):
-                    if is_long:
-                        assert isinstance(ex, IntLiteral)
-                        val = ex.value
-                        elem_offset = i * 4
-                        last_lda = -1
-                        for j in range(4):
-                            byte_val = (val >> (8 * j)) & 0xFF
-                            if byte_val == 0 and self.is_65c02:
-                                self.emit(f"\tSTZ {dest_var}+{elem_offset + j}")
-                                last_lda = -1
-                            elif byte_val != last_lda:
-                                self.emit(f"\tLDA #${byte_val:02X}")
-                                self.emit(f"\tSTA {dest_var}+{elem_offset + j}")
-                                last_lda = byte_val
-                            else:
-                                self.emit(f"\tSTA {dest_var}+{elem_offset + j}")
-                    else:
-                        self.gen_expr(ex)
-                        elem_offset = i * 2 if is_word else i
-                        self.emit(f"\tSTA {dest_var}+{elem_offset}")
-                        if is_word:
-                            self.emit(f"\tSTX {dest_var}+{elem_offset + 1}")
+                elem_w2: int = 4 if is_long else (2 if is_word else 1)
+                for i, v in enumerate(values):
+                    self._emit_const_bytes_to_addr(self._label_plus(dest_var, i * elem_w2), v, elem_w2)
             else:
                 # Use loop for longer arrays
                 # Create unique key for this array data
@@ -15581,6 +15550,99 @@ class CodeGen:
 
         self._raise_error(f"Assignment target type not supported: {type(lhs).__name__}")
 
+    # Generate a SWITCH: selector evaluated once and kept in A (BYTE), A/X (WORD) or in
+    # memory / MATH0 (LONG); case values compared as immediates, grouped by their high bytes.
+    def _gen_switch(self, stmt) -> None:
+        """Case values are distinct constants (checked by sema), so the order of the
+        comparisons is free.  Each match is "CMP #v / BNE skip / JMP case / skip:" —
+        branch inversion turns it into "CMP #v / BEQ case" when the case is in range."""
+        symtab = cast(SymbolTable, self.current_symtab)
+        expr: Expr = fold_expr(subst_const(stmt.expr, symtab))
+        sel_t: SemType = self.tc_check(expr).sem_type
+        width: int = 2 if sel_t.is_pointer else sel_t.width
+
+        end_label: str = self.new_label("endswitch")
+        case_labels: list[str] = [self.new_label("case") for _ in stmt.cases]
+        default_label: str | None = None
+        values: list[tuple[int, str]] = []
+        for case, lbl in zip(stmt.cases, case_labels):
+            if case.is_default:
+                default_label = lbl
+            for label_expr in case.labels:
+                folded = fold_expr(subst_const(label_expr, symtab))
+                if not isinstance(folded, IntLiteral):
+                    self._raise_error("CASE label must be constant")
+                values.append((folded.value & ((1 << (8 * width)) - 1), lbl))
+
+        def _match_chain(items: list[tuple[int, str]], miss: str | None) -> None:
+            """A holds the low byte: CMP #lo / BNE skip / JMP case / skip: … [/ JMP miss].
+            Without miss the code falls into the next group (its first test fails)."""
+            for lo, lbl in items:
+                skip: str = self.new_label("switch_skip")
+                self.emit(f"\tCMP #${lo & 0xFF:02X}")
+                self.emit(f"\tBNE {skip}")
+                self.emit(f"\tJMP {lbl}")
+                self.emit(f"{skip}:")
+            if miss is not None:
+                self.emit(f"\tJMP {miss}")
+
+        nomatch: str = default_label if default_label is not None else end_label
+        sel_ctx = ExprType(SemType("LONG" if width == 4 else ("WORD" if width == 2 else "BYTE"), False),
+                          ExprKind.VALUE)
+        # groups of case values with the same upper bytes (value >> 8)
+        groups: dict[int, list[tuple[int, str]]] = {}
+        for v, lbl in values:
+            groups.setdefault(v >> 8, []).append((v & 0xFF, lbl))
+
+        # Addressable, non-volatile WORD / LONG selector: compare straight from memory
+        # (LONG always; WORD when there is one group — no X load needed)
+        mem_ops: list[str] | None = None
+        if width == 4 or (width == 2 and len(groups) == 1):
+            ops_spec = self._wide_operand_bytes(expr, width)
+            if ops_spec is not None and not ops_spec[0][0].startswith("#"):
+                regs = self._setup_wide_indices([ops_spec[1]])
+                if regs is not None:
+                    mem_ops = [o.replace("{R}", regs[0]) for o in ops_spec[0]]
+
+        if width == 1:
+            # BYTE: selector in A
+            self._gen_store_value(sel_ctx, expr, self.tc_check(expr))
+            _match_chain(values, nomatch)
+        elif width == 2 and mem_ops is None:
+            # WORD / pointer: selector in A (low) / X (high); one CPX per distinct high byte
+            self._gen_store_value(sel_ctx, expr, self.tc_check(expr))
+            for hi, items in groups.items():
+                nxt: str = self.new_label("switch_next")
+                self.emit(f"\tCPX #${hi:02X}")
+                self.emit(f"\tBNE {nxt}")
+                _match_chain(items, None)
+                self.emit(f"{nxt}:")
+            self.emit(f"\tJMP {nomatch}")
+        else:
+            # WORD / LONG from memory (variable, or MATH0 for a computed LONG evaluated
+            # once): per group the upper bytes are tested, then the low byte is in A
+            if mem_ops is None:
+                self._gen_store_value(sel_ctx, expr, self.tc_check(expr))
+                mem_ops = ["MATH0", "MATH0+1", "MATH0+2", "MATH0+3"]
+            for upper, items in groups.items():
+                nxt = self.new_label("switch_next")
+                for k in range(width - 1, 0, -1):
+                    self.emit(f"\tLDA {mem_ops[k]}")
+                    self.emit(f"\tCMP #${(upper >> (8 * (k - 1))) & 0xFF:02X}")
+                    self.emit(f"\tBNE {nxt}")
+                self.emit(f"\tLDA {mem_ops[0]}")
+                _match_chain(items, None)
+                self.emit(f"{nxt}:")
+            self.emit(f"\tJMP {nomatch}")
+
+        self.break_stack.append(end_label)
+        for case, lbl in zip(stmt.cases, case_labels):
+            self.emit(f"{lbl}:")
+            for st in case.body:
+                self.gen_stmt(st)
+        self.emit(f"{end_label}:")
+        self.break_stack.pop()
+
     # Generate a FOR loop (any step) as a rotated loop with the test at the bottom.
     def _gen_for(self, stmt) -> None:
         """start, end and step are evaluated once, in this order.  A constant step may be
@@ -16699,133 +16761,7 @@ class CodeGen:
             return
 
         if isinstance(stmt, SwitchStmt):
-            expr = subst_const(stmt.expr, cast(SymbolTable, self.current_symtab))
-            expr = fold_expr(expr)
-            expr_t = self.tc_check(expr)
-            is_long = expr_t.sem_type.width == 4
-            is_word = not is_long and (expr_t.sem_type.base == "WORD" or expr_t.sem_type.is_pointer)
-
-            # Fast path: if the switch expression is a simple scalar identifier,
-            # compare bytes directly from the source variable — no temp copy needed.
-            sw_asm: str
-            if isinstance(expr, Identifier):
-                _sw_id_sym = self.current_symtab.lookup(expr.name)
-                if (not _sw_id_sym.is_array and _sw_id_sym.address is None
-                        and not _sw_id_sym.is_volatile and not _sw_id_sym.is_port):
-                    sw_asm = _sw_id_sym.asm_name()
-                else:
-                    _sw_val_name = self.new_label("switch_val")
-                    _sw_val_sym = self._declare_temp(_sw_val_name, "LONG" if is_long else ("WORD" if is_word else "BYTE"))
-                    self.gen_assign(Identifier(_sw_val_name), expr)
-                    sw_asm = _sw_val_sym.asm_name()
-            else:
-                _sw_val_name = self.new_label("switch_val")
-                _sw_val_sym = self._declare_temp(_sw_val_name, "LONG" if is_long else ("WORD" if is_word else "BYTE"))
-                self.gen_assign(Identifier(_sw_val_name), expr)
-                sw_asm = _sw_val_sym.asm_name()
-
-            end_label: str = self.new_label("endswitch")
-
-            case_labels: list[str] = []
-            default_label: str | None = None
-            for case in stmt.cases:
-                lbl = self.new_label("case")
-                case_labels.append(lbl)
-                if case.is_default:
-                    default_label = lbl
-
-            comparisons: list[tuple[Expr, str]] = []
-            for case, lbl in zip(stmt.cases, case_labels):
-                for label_expr in case.labels:
-                    comparisons.append((label_expr, lbl))
-
-            fallback_label: str = self.new_label("switch_nomatch")
-            cmp_sym: Symbol | None = None
-
-            for idx, (label_expr, lbl) in enumerate(comparisons):
-                next_label: str = fallback_label if idx == len(comparisons) - 1 else self.new_label("switch_next")
-
-                folded = fold_expr(subst_const(label_expr, cast(SymbolTable, self.current_symtab)))
-                if isinstance(folded, IntLiteral):
-                    val = folded.value & 0xFFFFFFFF
-                    if is_long:
-                        self.emit(f"\tLDA {sw_asm}+3")
-                        self.emit(f"\tCMP #${(val >> 24) & 0xFF:02X}")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tLDA {sw_asm}+2")
-                        self.emit(f"\tCMP #${(val >> 16) & 0xFF:02X}")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tLDA {sw_asm}+1")
-                        self.emit(f"\tCMP #${(val >> 8) & 0xFF:02X}")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tLDA {sw_asm}")
-                        self.emit(f"\tCMP #${val & 0xFF:02X}")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tJMP {lbl}")
-                    elif is_word:
-                        self.emit(f"\tLDA {sw_asm}+1")
-                        self.emit(f"\tCMP #${(val >> 8) & 0xFF:02X}")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tLDA {sw_asm}")
-                        self.emit(f"\tCMP #${val & 0xFF:02X}")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tJMP {lbl}")
-                    else:
-                        self.emit(f"\tLDA {sw_asm}")
-                        self.emit(f"\tCMP #${val & 0xFF:02X}")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tJMP {lbl}")
-                else:
-                    if cmp_sym is None:
-                        cmp_name: str = self.new_label("switch_cmp")
-                        cmp_sym = self._declare_temp(cmp_name, "LONG" if is_long else ("WORD" if is_word else "BYTE"))
-                        
-                    self.gen_assign(Identifier(cmp_sym.name), folded)
-
-                    if is_long:
-                        self.emit(f"\tLDA {sw_asm}+3")
-                        self.emit(f"\tCMP {cmp_sym.asm_name()}+3")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tLDA {sw_asm}+2")
-                        self.emit(f"\tCMP {cmp_sym.asm_name()}+2")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tLDA {sw_asm}+1")
-                        self.emit(f"\tCMP {cmp_sym.asm_name()}+1")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tLDA {sw_asm}")
-                        self.emit(f"\tCMP {cmp_sym.asm_name()}")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tJMP {lbl}")
-                    elif is_word:
-                        self.emit(f"\tLDA {sw_asm}+1")
-                        self.emit(f"\tCMP {cmp_sym.asm_name()}+1")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tLDA {sw_asm}")
-                        self.emit(f"\tCMP {cmp_sym.asm_name()}")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tJMP {lbl}")
-                    else:
-                        self.emit(f"\tLDA {sw_asm}")
-                        self.emit(f"\tCMP {cmp_sym.asm_name()}")
-                        self.emit(f"\tBNE {next_label}")
-                        self.emit(f"\tJMP {lbl}")
-
-                if next_label != fallback_label:
-                    self.emit(f"{next_label}:")
-
-            self.emit(f"{fallback_label}:")
-            if default_label is not None:
-                self.emit(f"\tJMP {default_label}")
-            else:
-                self.emit(f"\tJMP {end_label}")
-
-            self.break_stack.append(end_label)
-            for case, lbl in zip(stmt.cases, case_labels):
-                self.emit(f"{lbl}:")
-                for s in case.body:
-                    self.gen_stmt(s)
-            self.emit(f"{end_label}:")
-            self.break_stack.pop()
+            self._gen_switch(stmt)
             return
         
         if isinstance(stmt, IfStmt):

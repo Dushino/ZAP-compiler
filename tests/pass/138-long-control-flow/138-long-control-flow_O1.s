@@ -132,15 +132,15 @@ __ZAP_CMP32_DECIDE_12:
 __ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 32:     switch switch_val
 	LDA _MAIN$SWITCH_VAL+3
-	BNE __ZAP_switch_next_21
+	BNE __ZAP_switch_next_20
 	LDA _MAIN$SWITCH_VAL+2
 	CMP #$01
-	BNE __ZAP_switch_next_21
+	BNE __ZAP_switch_next_20
 	LDA _MAIN$SWITCH_VAL+1
-	BNE __ZAP_switch_next_21
+	BNE __ZAP_switch_next_20
 	LDA _MAIN$SWITCH_VAL
 	BEQ __ZAP_case_17
-__ZAP_switch_next_21:
+__ZAP_switch_next_20:
 	LDA _MAIN$SWITCH_VAL+3
 	BNE __ZAP_case_19
 	LDA _MAIN$SWITCH_VAL+2
@@ -149,8 +149,8 @@ __ZAP_switch_next_21:
 	LDA _MAIN$SWITCH_VAL+1
 	BNE __ZAP_case_19
 	LDA _MAIN$SWITCH_VAL
-	BNE __ZAP_case_19
-	JMP __ZAP_case_18
+	BEQ __ZAP_case_18
+	JMP __ZAP_case_19
 __ZAP_case_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 34:             result = 255
 	LDA #$FF

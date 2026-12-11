@@ -137,30 +137,30 @@ __ZAP_endif_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 32:     switch switch_val
 	LDA _MAIN$SWITCH_VAL+3
 	CMP #$00
-	BNE __ZAP_switch_next_21
+	BNE __ZAP_switch_next_20
 	LDA _MAIN$SWITCH_VAL+2
 	CMP #$01
-	BNE __ZAP_switch_next_21
+	BNE __ZAP_switch_next_20
 	LDA _MAIN$SWITCH_VAL+1
 	CMP #$00
-	BNE __ZAP_switch_next_21
+	BNE __ZAP_switch_next_20
 	LDA _MAIN$SWITCH_VAL
 	CMP #$00
 	BEQ __ZAP_case_17
-__ZAP_switch_next_21:
+__ZAP_switch_next_20:
 	LDA _MAIN$SWITCH_VAL+3
 	CMP #$00
-	BNE __ZAP_switch_nomatch_20
+	BNE __ZAP_switch_next_22
 	LDA _MAIN$SWITCH_VAL+2
 	CMP #$02
-	BNE __ZAP_switch_nomatch_20
+	BNE __ZAP_switch_next_22
 	LDA _MAIN$SWITCH_VAL+1
 	CMP #$00
-	BNE __ZAP_switch_nomatch_20
+	BNE __ZAP_switch_next_22
 	LDA _MAIN$SWITCH_VAL
 	CMP #$00
 	BEQ __ZAP_case_18
-__ZAP_switch_nomatch_20:
+__ZAP_switch_next_22:
 	JMP __ZAP_case_19
 __ZAP_case_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 34:             result = 255

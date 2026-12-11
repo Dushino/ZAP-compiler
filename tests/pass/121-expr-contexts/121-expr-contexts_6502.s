@@ -42,8 +42,6 @@ __LVSLOT_9:	.res 4
 .segment "BSS"
 ; Shared slots (BSS)
 __LVSLOT_6:	.res 10
-; Byte variables (BSS)
-_MAIN$__ZAP_SWITCH_VAL_8:	.res 1
 ; Arrays (BSS)
 
 
@@ -146,20 +144,18 @@ __ZAP_endwhile_6:
 	JSR __MUL8_A
 	CLC
 	ADC #$01
-	STA _MAIN$__ZAP_SWITCH_VAL_8
-	LDA _MAIN$__ZAP_SWITCH_VAL_8
 	CMP #$07
-	BNE __ZAP_case_11
+	BNE __ZAP_case_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 35:             res_switch = 1
 	LDA #$01
 	STA _RES_SWITCH
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 36:             break
-	JMP __ZAP_endswitch_9
-__ZAP_case_11:
+	JMP __ZAP_endswitch_8
+__ZAP_case_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 38:             res_switch = 2
 	LDA #$02
 	STA _RES_SWITCH
-__ZAP_endswitch_9:
+__ZAP_endswitch_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 42:     arr[7] = 88
 	LDA #$58
 	STA _MAIN$ARR+7
@@ -183,16 +179,16 @@ __ZAP_endswitch_9:
 	CLC
 	ADC _MAIN$A
 	CMP #$0E
-	BNE __ZAP_else_13
+	BNE __ZAP_else_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 48:          res_precedence = 1
 	LDA #$01
 	STA _RES_PRECEDENCE
-	JMP __ZAP_endif_14
-__ZAP_else_13:
+	JMP __ZAP_endif_13
+__ZAP_else_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 50:          res_precedence = 2
 	LDA #$02
 	STA _RES_PRECEDENCE
-__ZAP_endif_14:
+__ZAP_endif_13:
 	RTS
 ; ---------------------------------------------------------------------------
 

@@ -1,5 +1,55 @@
 # Progress Tracker
 
+## Optimisation C7: SWITCH selector in registers (2026-12-11)
+
+### Summary
+
+`_gen_switch` (new, replaces the inline handler) evaluates the selector once:
+
+| Selector | Where it is kept | Comparisons |
+|---|---|---|
+| BYTE | A | `CMP #k / BEQ case` |
+| WORD / pointer | A (low) / X (high) | one `CPX #hi` per distinct high byte, then `CMP #lo` |
+| LONG, or WORD with a single high byte | memory: the variable itself, or MATH0 for a computed one | upper bytes tested once per group, low byte in A |
+
+- **Selector evaluation.** It uses the shared `_gen_store_value`, so there is no hidden
+  `switch_val` temp variable and no store that nobody reads.
+- **Order.** Case values are distinct constants (sema), so the comparisons can be
+  reordered and grouped.
+- **Groups.** A group that does not match falls into the next group, whose first test fails.
+- **Branches.** Each match is "`BNE skip / JMP case / skip:`", and branch inversion makes
+  it `BEQ case` when the case is in range. A far case body still works (test 277).
+- **Removed code.** The dead codegen path for non-constant case labels (sema rejects
+  them) is gone.
+
+### Bugs fixed (pre-existing)
+
+- **Selector check in sema.** `switch arr[i]` / `switch s.field` were rejected ("SWITCH
+  expression must be a value") because elements and fields are LVALUEs. Only addresses
+  (array name, pointer, `@x`) and whole structs are rejected now (fail tests
+  switch-array-selector, switch-struct-selector).
+- **Negative initializers.** They were not folded: `long lv = -1` stored $000000FF,
+  `word wa[2] = {-1, …}` stored $00FF, and a LONG array element `-1` stored stale MATH0.
+  WORD array data was emitted as `.word $-001` (assembler error).
+  - Initializers are now folded first; constants are stored as bytes.
+  - Other values go through the shared `_gen_store_value`. The generic scalar fallback
+    used to store only 2 bytes of a LONG.
+- **Multidimensional array initializers.** `byte w[2][3] = {{1, 2, 3}, {4, 5, 6}}` emitted
+  nothing for the nested lists, then two `STA` of an undefined A. The nested lists are now
+  flattened row-major (test 279-multidim-initializers; examples/reference/ref_09_arrays.zap
+  was affected).
+
+### Measurements and tests
+
+- Test suite -O1: −12 B in 151-switch-var-mutation, −6 B in 148, no test got bigger.
+- Without -O1 the switch code shrinks more (sw probe 228 → 195 B). BIOS −1 instruction:
+  its switches are BYTE switches, which regopt already handled well.
+- New tests: 277-switch-selector (all selector kinds and widths, groups, default
+  first / middle / none, fall-through, nested switch, break / continue in a loop, far case
+  body), 278-negative-initializers, 279-multidim-initializers; fail tests
+  switch-array-selector, switch-struct-selector.
+- Matrix check (`combo.py`): 23 484 results, 0 failing.
+
 ## Mixed-width expression audit: BYTE / WORD / LONG in every context (2026-12-11)
 
 ### Semantics (decided by the user)

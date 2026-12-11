@@ -32,19 +32,18 @@ GLOBAL_START:
 _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/102-word-range/102-word-range.zap 13:     word x @40000 = Big.B
 	LDA #$2D
-	LDX #$01
 	STA _MAIN$X
-	STX _MAIN$X+1
+	LDA #$01
+	STA _MAIN$X+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/102-word-range/102-word-range.zap 14:     word y @40002 = Big.A
 	LDA #$2C
-	LDX #$01
 	STA _MAIN$Y
-	STX _MAIN$Y+1
+	LDA #$01
+	STA _MAIN$Y+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/102-word-range/102-word-range.zap 15:     word z @40004 = Big.C
 	LDA #$FF
-	LDX #$FF
 	STA _MAIN$Z
-	STX _MAIN$Z+1
+	STA _MAIN$Z+1
 	RTS
 ; ---------------------------------------------------------------------------
 

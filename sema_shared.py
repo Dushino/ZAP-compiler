@@ -657,7 +657,10 @@ def validate_body_exprs(
             _check_uninit(st.expr, st)
             # Validate the switch structure: kind, case uniqueness, label ranges.
             try:
-                if sw_type.kind != ExprKind.VALUE:
+                # A value or an lvalue (array element, struct field); not an address
+                # (array name) and not a whole struct
+                if (sw_type.kind == ExprKind.ADDR
+                        or (sw_type.sem_type.is_struct and not sw_type.sem_type.is_pointer)):
                     raise SemanticError("SWITCH expression must be a value", node=st.expr)
 
                 seen_default = False
