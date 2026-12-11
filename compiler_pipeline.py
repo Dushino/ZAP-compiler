@@ -20,7 +20,7 @@ from sema_func import FuncAnalyzer
 from codegen_expr import CodeGen
 from dce import dce_block
 from errors import SemanticError
-from ast_walker import walk_expr, walk_stmt, walk_initializer
+from ast_walker import walk_expr, walk_stmt, walk_initializer, address_taken_names
 from collections import deque
 from typing import Any
 
@@ -889,28 +889,8 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
     def _address_taken_names(routine) -> set[str]:
         """Return upper-case names of locals used as the root of an @ operand, and of
         VOLATILE locals — both are excluded from slot sharing."""
-        from ast_nodes import UnOp, Identifier, SubscriptExpr, FieldAccess
-        names: set[str] = set()
-
-        def _on_unary(node) -> None:
-            if node.op != UnOp.ADDROF:
-                return
-            cur = node.expr
-            while True:
-                if isinstance(cur, Identifier):
-                    names.add(cur.name.upper())
-                    return
-                if isinstance(cur, SubscriptExpr):
-                    cur = cur.array
-                elif isinstance(cur, FieldAccess) and not getattr(cur, "is_deref", False):
-                    cur = cur.object
-                else:
-                    return
-
-        for st in routine.ast.body:
-            walk_stmt(st, on_unary_expr=_on_unary)
+        names: set[str] = address_taken_names(routine.ast.body, routine.locals)
         for sym in routine.locals:
-            walk_initializer(getattr(sym, "init", None), on_unary_expr=_on_unary)
             # VOLATILE locals keep their own storage (they may be observed from outside)
             if getattr(sym, "is_volatile", False):
                 names.add(sym.name.upper())
@@ -1331,7 +1311,8 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
         )
         local_tbl.define(sym)
 
-    def scan_stmts(stmts: list, tc: ExprTypeChecker, local_tbl: SymbolTable, proc_name: str) -> None:
+    def scan_stmts(stmts: list, tc: ExprTypeChecker, local_tbl: SymbolTable, proc_name: str,
+                   addr_taken: set[str] | None = None) -> None:
         """Scan statements to predeclare FOR-loop temporaries."""
         for st in stmts:
             if isinstance(st, ForStmt):
@@ -1342,7 +1323,7 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
 
                 # Same predicate as codegen: FOR_END temp only when end is neither a
                 # constant (immediate compare) nor a plain variable
-                if CodeGen.for_operand_needs_temp(st.end, tc.symtab):
+                if CodeGen.for_operand_needs_temp(st.end, tc.symtab, st, addr_taken):
                     end_t = tc.check(st.end)
                     end_is_word = (
                         var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or
@@ -1356,7 +1337,7 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
 
                 # Same predicate as codegen (_gen_for): FOR_STEP temp only when step is neither
                 # a constant nor a plain variable
-                if CodeGen.for_operand_needs_temp(st.step, tc.symtab):
+                if CodeGen.for_operand_needs_temp(st.step, tc.symtab, st, addr_taken):
                     step_t = tc.check(step_expr)
                     step_is_word = (
                         var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or
@@ -1369,26 +1350,26 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
                     temp_names.add(step_name)
 
                 for_temp_map[id(st)] = temp_names
-                scan_stmts(st.body, tc, local_tbl, proc_name)
+                scan_stmts(st.body, tc, local_tbl, proc_name, addr_taken)
                 continue
 
             if isinstance(st, IfStmt):
-                scan_stmts(st.then_body, tc, local_tbl, proc_name)
+                scan_stmts(st.then_body, tc, local_tbl, proc_name, addr_taken)
                 if st.else_body:
-                    scan_stmts(st.else_body, tc, local_tbl, proc_name)
+                    scan_stmts(st.else_body, tc, local_tbl, proc_name, addr_taken)
                 continue
 
             if isinstance(st, WhileStmt):
-                scan_stmts(st.body, tc, local_tbl, proc_name)
+                scan_stmts(st.body, tc, local_tbl, proc_name, addr_taken)
                 continue
 
             if isinstance(st, RepeatUntilStmt):
-                scan_stmts(st.body, tc, local_tbl, proc_name)
+                scan_stmts(st.body, tc, local_tbl, proc_name, addr_taken)
                 continue
 
             if isinstance(st, SwitchStmt):
                 for case in st.cases:
-                    scan_stmts(case.body, tc, local_tbl, proc_name)
+                    scan_stmts(case.body, tc, local_tbl, proc_name, addr_taken)
                 continue
 
     for ap in analyzed_procs:
@@ -1396,14 +1377,14 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
         if local_tbl is None:
             continue
         tc = ExprTypeChecker(ap.symtab, func_table, struct_registry)
-        scan_stmts(ap.ast.body, tc, local_tbl, ap.ast.name)
+        scan_stmts(ap.ast.body, tc, local_tbl, ap.ast.name, address_taken_names(ap.ast.body, ap.locals))
 
     for af in analyzed_funcs:
         local_tbl = getattr(af.symtab, "local", None)
         if local_tbl is None:
             continue
         tc = ExprTypeChecker(af.symtab, func_table, struct_registry)
-        scan_stmts(af.ast.body, tc, local_tbl, af.ast.name)
+        scan_stmts(af.ast.body, tc, local_tbl, af.ast.name, address_taken_names(af.ast.body, af.locals))
 
     return for_temp_map
 

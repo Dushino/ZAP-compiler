@@ -10,6 +10,7 @@ from typing import Any, Callable, Literal, NoReturn, Sequence, cast
 from version import __version__
 from constfold import fold_expr
 from constsubst import subst_const
+from ast_walker import address_taken_names, stmts_may_write
 from symbols import StructInfo, StructFieldInfo, Symbol, SymbolTable, SemType, StructRegistry
 from sema_types import ExprKind, ExprType
 from ast_nodes import (
@@ -58,6 +59,8 @@ class CodeGen:
         self.for_id = 0
         # Map id(ForStmt) -> set[str] of pre-declared temp names; set by compiler_pipeline
         self.for_temp_map: dict[int, set[str]] | None = None
+        # upper-case names whose address (@) is taken in the routine being generated
+        self._routine_addr_taken: set[str] = set()
         # True while the lines of a user ASM block are emitted (no rewriting of operands)
         self._in_asm_block: bool = False
         # id(operand) -> promoted type of a comparison operand (see _promote_compare_operands)
@@ -1930,32 +1933,49 @@ class CodeGen:
             return expr
         return folded if isinstance(folded, IntLiteral) else expr
 
-    # True when a FOR-loop bound/step can be used directly: a constant or a non-volatile variable.
+    # True when a FOR-loop bound/step can be used directly: a constant, or a variable the
+    # loop cannot change (the documented semantics: bound and step are evaluated once).
     @staticmethod
-    def _for_operand_direct(expr: Expr, symtab: SymbolTable) -> bool:
-        """A VOLATILE variable is read once into a temp (it may change during the loop)."""
+    def _for_operand_direct(expr: Expr, symtab: SymbolTable, stmt=None,
+                            addr_taken: set[str] | None = None) -> bool:
+        """A variable is read in every pass, so it must not change during the loop: not
+        VOLATILE, not the loop variable, not written in the body (see stmts_may_write; a
+        global or address-taken local may also change through calls / pointers).
+        Otherwise it is read once into a temp."""
         if isinstance(expr, IntLiteral):
             return True
-        if isinstance(expr, Identifier):
-            try:
-                return not symtab.lookup(expr.name).is_volatile
-            except Exception:
-                return False
-        return False
+        if not isinstance(expr, Identifier):
+            return False
+        try:
+            sym: Symbol = symtab.lookup(expr.name)
+        except Exception:
+            return False
+        if sym.is_volatile:
+            return False
+        if stmt is None:
+            return False
+        if isinstance(stmt.var, Identifier) and stmt.var.name.upper() == expr.name.upper():
+            return False
+        escapes: bool = not sym.proc_name or expr.name.upper() in (addr_taken or set())
+        return not stmts_may_write(expr.name, stmt.body, escapes)
 
-    # True when a FOR-loop END/STEP value needs a hidden temp (neither constant nor plain variable).
+    # True when a FOR-loop END/STEP value needs a hidden temp (neither constant nor stable variable).
     @staticmethod
-    def for_operand_needs_temp(expr: Expr | None, symtab: SymbolTable) -> bool:
-        """Constants are compared/added as immediates, plain variables are used directly."""
+    def for_operand_needs_temp(expr: Expr | None, symtab: SymbolTable, stmt=None,
+                               addr_taken: set[str] | None = None) -> bool:
+        """Constants are compared/added as immediates, stable variables are used directly.
+        Shared with compiler_pipeline._predeclare_for_loop_temps (same arguments)."""
         if expr is None:
             return False
-        return not CodeGen._for_operand_direct(CodeGen.for_loop_operand(expr, symtab), symtab)
+        return not CodeGen._for_operand_direct(CodeGen.for_loop_operand(expr, symtab), symtab,
+                                               stmt, addr_taken)
 
     # FOR-loop end bound: the constant / variable itself, or a hidden temp holding the value.
     def _for_end_operand(self, stmt) -> Expr:
         """The temp (pre-declared by the pipeline) is assigned the end value once, before the loop."""
         end_expr: Expr = self.for_loop_operand(stmt.end, cast(SymbolTable, self.current_symtab))
-        if self._for_operand_direct(end_expr, cast(SymbolTable, self.current_symtab)):
+        if self._for_operand_direct(end_expr, cast(SymbolTable, self.current_symtab), stmt,
+                                    self._routine_addr_taken):
             return end_expr
         end_name: str = self._get_for_temp_name(stmt, "END")
         end_t: ExprType = self.tc_check(stmt.end)
@@ -1979,7 +1999,8 @@ class CodeGen:
         if stmt.step is None:
             return IntLiteral(1)
         step_expr: Expr = self.for_loop_operand(stmt.step, cast(SymbolTable, self.current_symtab))
-        if self._for_operand_direct(step_expr, cast(SymbolTable, self.current_symtab)):
+        if self._for_operand_direct(step_expr, cast(SymbolTable, self.current_symtab), stmt,
+                                    self._routine_addr_taken):
             return step_expr
         step_name: str = self._get_for_temp_name(stmt, "STEP")
         var_t: ExprType = self.tc_check(stmt.var)
@@ -15132,6 +15153,7 @@ class CodeGen:
         """Generate assembly for a procedure body.
         Emits prologue, body, and epilogue code.
         """
+        self._routine_addr_taken = address_taken_names(proc.ast.body, proc.locals)
         # switch to local symbol table + typechecker
         prev_symtab: SymbolTable = self.current_symtab
         prev_tc_symtab: Any | None = getattr(self.tc, "symtab", None)
@@ -16138,6 +16160,7 @@ class CodeGen:
         """Generate assembly for a function body.
         Emits prologue, body, and return handling.
         """
+        self._routine_addr_taken = address_taken_names(func.ast.body, func.locals)
         prev_symtab: SymbolTable = self.current_symtab
         prev_tc_symtab: Any | None = getattr(self.tc, "symtab", None)
         prev_func_return_type: str | None = self.current_func_return_type

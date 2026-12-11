@@ -250,3 +250,135 @@ def walk_initializer(
         return
 
     # StringInit has no sub-expressions to visit.
+
+
+# Built-in functions that neither write memory nor call user code.
+_PURE_BUILTINS: frozenset[str] = frozenset({'LOW', 'HIGH', 'LOWW', 'HIGHW', 'SIZEOF', 'PEEK'})
+
+
+# Names (upper-case) of variables used as the root of an @ operand in a routine.
+def address_taken_names(stmts: list, locals_: list | None = None) -> set[str]:
+    """Walks the statements and the initializers of locals_ (Symbols with .init)."""
+    from ast_nodes import UnOp, Identifier, SubscriptExpr, FieldAccess
+    names: set[str] = set()
+
+    def _on_unary(node) -> None:
+        if node.op != UnOp.ADDROF:
+            return
+        cur = node.expr
+        while True:
+            if isinstance(cur, Identifier):
+                names.add(cur.name.upper())
+                return
+            if isinstance(cur, SubscriptExpr):
+                cur = cur.array
+            elif isinstance(cur, FieldAccess) and not getattr(cur, "is_deref", False):
+                cur = cur.object
+            else:
+                return
+
+    for st in stmts:
+        walk_stmt(st, on_unary_expr=_on_unary)
+    for sym in locals_ or []:
+        walk_initializer(getattr(sym, "init", None), on_unary_expr=_on_unary)
+    return names
+
+
+# True when the statements may change the variable `name` (case-insensitive).
+def stmts_may_write(name: str, stmts: list, escapes: bool) -> bool:
+    """Direct writes: an assignment whose target is rooted at the variable, a FOR loop
+    with it as loop variable, `@name` (its address escapes) or an ASM block.  When
+    `escapes` (a global, or a local whose address is taken somewhere) every call, POKE
+    and store through a pointer may change it too.  Conservative: True when unsure."""
+    from ast_nodes import (
+        AssignStmt, CallStmt, ForStmt, IfStmt, WhileStmt, RepeatUntilStmt, SwitchStmt,
+        AsmBlock, Identifier, SubscriptExpr, FieldAccess, DerefExpr, UnOp,
+    )
+    target = name.upper()
+    found = [False]
+
+    def _root(lhs):
+        """(root identifier name or None, written through a pointer?)"""
+        cur = lhs
+        indirect = False
+        while True:
+            if isinstance(cur, Identifier):
+                return cur.name.upper(), indirect
+            if isinstance(cur, DerefExpr):
+                return None, True
+            if isinstance(cur, FieldAccess):
+                if getattr(cur, "is_deref", False):
+                    return None, True
+                cur = cur.object
+            elif isinstance(cur, SubscriptExpr):
+                cur = cur.array
+            else:
+                return None, True
+
+    def _on_call(node) -> None:
+        if escapes and node.name.upper() not in _PURE_BUILTINS:
+            found[0] = True
+
+    def _on_unary(node) -> None:
+        if node.op == UnOp.ADDROF and isinstance(node.expr, Identifier) and node.expr.name.upper() == target:
+            found[0] = True
+
+    def _visit(st) -> None:
+        if found[0]:
+            return
+        if isinstance(st, AsmBlock):
+            found[0] = True
+            return
+        if isinstance(st, AssignStmt):
+            root, indirect = _root(st.lhs)
+            # a subscript of a pointer variable is a store through that pointer
+            if root == target or (escapes and (indirect or root is None)):
+                found[0] = True
+                return
+        if isinstance(st, ForStmt) and isinstance(st.var, Identifier) and st.var.name.upper() == target:
+            found[0] = True
+            return
+        if isinstance(st, CallStmt) and escapes and st.name.upper() not in _PURE_BUILTINS:
+            found[0] = True
+            return
+        # expressions of this statement (calls, @name); nested statements recursively
+        if isinstance(st, (IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt)):
+            for e in _stmt_exprs(st):
+                walk_expr(e, on_call_expr=_on_call, on_unary_expr=_on_unary)
+            for body in _stmt_bodies(st):
+                for s in body:
+                    _visit(s)
+        else:
+            walk_stmt(st, on_call_expr=_on_call, on_unary_expr=_on_unary)
+
+    for st in stmts:
+        _visit(st)
+        if found[0]:
+            return True
+    return found[0]
+
+
+# Expressions owned directly by a compound statement (not those of nested statements).
+def _stmt_exprs(st) -> list:
+    """Condition / selector / bounds of IF, WHILE, REPEAT, FOR and SWITCH."""
+    from ast_nodes import IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt
+    if isinstance(st, (IfStmt, WhileStmt, RepeatUntilStmt)):
+        return [st.cond]
+    if isinstance(st, ForStmt):
+        return [e for e in (st.var, st.start, st.end, st.step) if e is not None]
+    if isinstance(st, SwitchStmt):
+        return [st.expr] + [lab for c in st.cases for lab in c.labels]
+    return []
+
+
+# Statement lists nested in a compound statement.
+def _stmt_bodies(st) -> list:
+    """then/else, loop bodies and case bodies."""
+    from ast_nodes import IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt
+    if isinstance(st, IfStmt):
+        return [st.then_body] + ([st.else_body] if st.else_body else [])
+    if isinstance(st, (WhileStmt, RepeatUntilStmt, ForStmt)):
+        return [st.body]
+    if isinstance(st, SwitchStmt):
+        return [c.body for c in st.cases]
+    return []

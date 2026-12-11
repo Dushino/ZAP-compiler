@@ -1,5 +1,40 @@
 # Progress Tracker
 
+## Fix: FOR bound / step evaluated once (2026-12-11)
+
+### Problem (pre-existing)
+
+A FOR loop with a plain variable as `to` bound or `step` compared against the variable in
+every pass. When the loop changed the variable, the number of passes differed from the
+documented "bound and step are evaluated once". Examples:
+- `for i = 0 to n` with `n = 10` in the body ran 10 passes instead of 4;
+- the same happened through a call that changed a global bound, through a pointer and in
+  an ASM block.
+
+### Fix
+
+- **New shared analysis in `ast_walker.py`:**
+  - `stmts_may_write(name, stmts, escapes)` — true when the body may change a variable: an
+    assignment rooted at it, a nested loop variable, `@name` or an ASM block. When
+    `escapes` (a global, or a local whose address is taken in the routine), also any call,
+    `POKE` or store through a pointer.
+  - `address_taken_names(stmts, locals)`, moved from a nested helper in
+    `compiler_pipeline.share_locals_liveness`, which now calls it.
+- **Decision.** `CodeGen._for_operand_direct(expr, symtab, stmt, addr_taken)` uses a
+  variable bound / step directly only when it is not volatile, not the loop variable and
+  not written by the loop. Otherwise the value is read once into the FOR_END / FOR_STEP
+  temp.
+- **One predicate.** `compiler_pipeline._predeclare_for_loop_temps` passes the same FOR
+  statement and the routine's `@` names, so codegen and pipeline decide the same way.
+- **Unchanged.** Loops whose variable bound cannot change still compare against it
+  directly.
+
+### Tests
+
+- New test 282-for-bound-once: 8 cases. The old compiler gave 10/10/4/9/5/6/5/20 passes
+  instead of 4/4/4/3/5/3/2/3.
+- Docs: language reference (FOR semantics), ADVANCED_TOPICS (loop temporaries).
+
 ## Version 0.9.6 (2026-12-11)
 
 - `version.py` was already `0.9.6`.

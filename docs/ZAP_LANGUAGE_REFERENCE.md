@@ -1607,7 +1607,8 @@ end
 **Semantics:** The `to` bound is exclusive (C-like). With a positive step the loop runs
 while `i < end`. With a constant negative step it runs while `i > end`. A step held in a
 variable is always treated as positive. The `to` bound and the step are evaluated once,
-before the first iteration. The loop variable must not wrap around past 0 or past its
+before the first iteration: changing the bound or step variable inside the loop does not
+change the number of passes. The loop variable must not wrap around past 0 or past its
 maximum: `for i = 250 to 255 step 10` with a `byte` `i` does not stop.
 To include a specific last value, set `to` one step past it (e.g., `for i = 0 to 10` includes 9 with step 1; `for i = 0 to 110 step 10` includes 100).
 

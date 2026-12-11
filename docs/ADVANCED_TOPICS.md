@@ -580,19 +580,30 @@ Other control flow prefixes:
 
 ##### Loop Temporary Variables and Loop Shape
 
-A FOR loop gets a hidden temporary only for a bound or step that is an expression:
+The bound and the step are evaluated once, before the first pass. A FOR loop gets a
+hidden temporary for a bound or step that is an expression, or a variable that the loop
+can change:
 
 ```zap
 proc count(byte n)
     byte i
     for i = 0 to 10        ; constant: compared as an immediate (CMP #$0A), no temp
     end
-    for i = 0 to n         ; plain variable: compared directly, no temp
+    for i = 0 to n         ; variable the loop cannot change: compared directly, no temp
     end
     for i = 0 to n + 1     ; expression: evaluated once into _COUNT$FOR_END_1
     end
+    for i = 0 to n         ; n changes in the body: its start value is kept in a temp
+        n = n - 1
+    end
 end
 ```
+
+A variable counts as changed when the body assigns it, uses it as a nested loop
+variable, takes its address (`@n`) or contains an `asm` block. A variable that is
+`volatile` always counts as changed. For a global variable, or a local whose address is
+taken somewhere in the routine, any call, `POKE` or store through a pointer in the body
+also counts as a change.
 
 The test sits at the bottom of the loop, so each iteration runs one backward branch and
 no `JMP`:
