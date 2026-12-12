@@ -60,28 +60,28 @@ _MAIN$SUM               = __LVSLOT_2
 	LDX #6
 	JSR __COPY_BYTES
 ; /home/dusan/src/ZAP-compiler/tests/pass/021-arrays-string-init/021-arrays-string-init.zap 8:     sum = greeting[0] + greeting[1] + greeting[2] + greeting[3] + greeting[4]
-	LDA _MAIN$GREETING+0
+	LDA _MAIN$GREETING
 	LDX #$00
 	CLC
 	ADC _MAIN$GREETING+1
-	BCC __ZAP_ARRAY_NO_CARRY_1
+	BCC __ZAP_NO_CARRY_1
 	INX
-__ZAP_ARRAY_NO_CARRY_1:
+__ZAP_NO_CARRY_1:
 	CLC
 	ADC _MAIN$GREETING+2
-	BCC __ZAP_ARRAY_NO_CARRY_2
+	BCC __ZAP_NO_CARRY_2
 	INX
-__ZAP_ARRAY_NO_CARRY_2:
+__ZAP_NO_CARRY_2:
 	CLC
 	ADC _MAIN$GREETING+3
-	BCC __ZAP_ARRAY_NO_CARRY_3
+	BCC __ZAP_NO_CARRY_3
 	INX
-__ZAP_ARRAY_NO_CARRY_3:
+__ZAP_NO_CARRY_3:
 	CLC
 	ADC _MAIN$GREETING+4
-	BCC __ZAP_ARRAY_NO_CARRY_4
+	BCC __ZAP_NO_CARRY_4
 	INX
-__ZAP_ARRAY_NO_CARRY_4:
+__ZAP_NO_CARRY_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/021-arrays-string-init/021-arrays-string-init.zap 9:     result = sum
 	STA _RESULT
 	TXA

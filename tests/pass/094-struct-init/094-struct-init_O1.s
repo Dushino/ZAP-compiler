@@ -10,10 +10,9 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP1:	.res 2
 ; Fixed-address variables
 _RESULT                 = $9C40
-; ZP usage: 2 of 256 bytes ($00-$01), 254 free
+; ZP usage: 0 of 256 bytes ($00-$00), 256 free
 ; ---------------------------------------------------------------------------
 
 
@@ -44,10 +43,8 @@ _MAIN$S                 = __LVSLOT_1
 	STA _MAIN$S+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/094-struct-init/094-struct-init.zap 10:     result = s.a + s.b ; expect 3
 	LDA _MAIN$S
-	STA __TMP1
-	LDA _MAIN$S+1
 	CLC
-	ADC __TMP1
+	ADC _MAIN$S+1
 	STA _RESULT
 	RTS
 

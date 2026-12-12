@@ -12,9 +12,6 @@
 ; System variables
 __MATH0                 = __LVSLOT_6
 __MATH1                 = __LVSLOT_7
-__TMP0                  = __LVSLOT_8
-__TMP1:	.res 2
-__TMP2                  = __LVSLOT_9
 __TMP3                  = __LVSLOT_10
 ; Fixed-address variables
 _D0                     = $9C40
@@ -32,11 +29,9 @@ __LVSLOT_3:	.res 3
 __LVSLOT_4:	.res 2
 __LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 4
-__LVSLOT_8:	.res 2
-__LVSLOT_9:	.res 2
 ; Pointer variables
 ; Word variables
-; ZP usage: 25 of 256 bytes ($00-$18), 231 free
+; ZP usage: 19 of 256 bytes ($00-$12), 237 free
 ; ---------------------------------------------------------------------------
 
 
@@ -89,20 +84,14 @@ _MAIN$W                 = __LVSLOT_4
 	INC _MAIN$WP+1
 __ZAP_CARRY_ADD_PTR_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 25:     d0 = wp - @wa           ; 0003
-	LDA _MAIN$WP
-	LDX _MAIN$WP+1
-	STA __TMP1
-	STX __TMP1+1
 	LDA #<_WA
-	LDX #>_WA
-	STA __TMP2
-	STX __TMP2+1
+	EOR #$FF
 	SEC
-	LDA __TMP1
-	SBC __TMP2
+	ADC _MAIN$WP
 	STA __TMP3
-	LDA __TMP1+1
-	SBC __TMP2+1
+	LDA #>_WA
+	EOR #$FF
+	ADC _MAIN$WP+1
 	STA __TMP3+1
 	LSR __TMP3+1
 	ROR __TMP3
@@ -112,46 +101,35 @@ __ZAP_CARRY_ADD_PTR_1:
 	STX _D0+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 26:     d1 = wp - wq            ; 0003
 	LDA _MAIN$WP
-	STA __MATH0
-	LDA _MAIN$WP+1
-	STA __MATH0+1
-	LDA _MAIN$WQ
-	LDX _MAIN$WQ+1
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA _D1
-	STX _D1+1
-; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 27:     d2 = wp - @wa           ; 00000003
-	LDA _MAIN$WP
-	LDX _MAIN$WP+1
-	STA __TMP1
-	STX __TMP1+1
-	LDA #<_WA
-	LDX #>_WA
-	STA __TMP2
-	STX __TMP2+1
 	SEC
-	LDA __TMP1
-	SBC __TMP2
+	SBC _MAIN$WQ
 	STA __TMP3
-	LDA __TMP1+1
-	SBC __TMP2+1
+	LDA _MAIN$WP+1
+	SBC _MAIN$WQ+1
 	STA __TMP3+1
 	LSR __TMP3+1
 	ROR __TMP3
 	LDA __TMP3
 	LDX __TMP3+1
+	STA _D1
+	STX _D1+1
+; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 27:     d2 = wp - @wa           ; 00000003
+	LDA #<_WA
+	EOR #$FF
+	SEC
+	ADC _MAIN$WP
+	STA __TMP3
+	LDA #>_WA
+	EOR #$FF
+	ADC _MAIN$WP+1
+	STA __TMP3+1
+	LSR __TMP3+1
+	ROR __TMP3
+	LDA __TMP3
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _D2
-	TXA
+	LDA __TMP3+1
 	STA _D2+1
 	LDA __MATH0+2
 	STA _D2+2
@@ -165,21 +143,18 @@ __ZAP_CARRY_ADD_PTR_1:
 	INC _MAIN$PP+1
 __ZAP_CARRY_ADD_PTR_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 29:     d3 = pp - @pa           ; 0002 (element size 3)
-	LDA _MAIN$PP
-	LDX _MAIN$PP+1
-	STA __TMP1
-	STX __TMP1+1
 	LDA #<_PA
-	LDX #>_PA
-	STA __TMP2
-	STX __TMP2+1
+	EOR #$FF
 	SEC
-	LDA __TMP1
-	SBC __TMP2
+	ADC _MAIN$PP
+	TAY
+	LDA #>_PA
+	EOR #$FF
+	ADC _MAIN$PP+1
+	TAX
+	TYA
 	STA __MATH0
-	LDA __TMP1+1
-	SBC __TMP2+1
-	STA __MATH0+1
+	STX __MATH0+1
 	LDA #$03
 	STA __MATH1
 	JSR __DIV16_8
@@ -217,22 +192,17 @@ __ZAP_CARRY_ADD_PTR_2:
 	STA _K
 __ZAP_else_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 34:     wa[2] = $8000
+	LDA #$00
 	LDX #$80
 	STZ _WA+4
 	STX _WA+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 35:     hb = high(wa[2] + w)    ; 7F
-	STZ __TMP1
-	STX __TMP1+1
-	LDA _MAIN$W
-	LDX _MAIN$W+1
-	STA __MATH1
-	STX __MATH1+1
-	STZ __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
-	JSR __ADD16
-	LDX __MATH0+1
+	CLC
+	ADC _MAIN$W
+	TAY
 	TXA
+	ADC _MAIN$W+1
+	TAX
 	STA _HB
 	RTS
 
@@ -240,37 +210,9 @@ __ZAP_else_3:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
-__SUB16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __SUB16: 16-bit subtraction (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=difference (32-bit, high word cleared)
-__SUB16:
-	LDA __MATH0
-	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	SBC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
+; __DIV16_8: 16/8=16 divide
+; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
+; Output: __MATH0=quotient (low word)
 __DIV16_8:
 	STZ __MATH0+2
 	LDX #$10

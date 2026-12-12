@@ -131,6 +131,20 @@ class SemType:
         """Alias for width property"""
         return self.width
 
+    # 32-bit value?  A pointer to LONG is a 16-bit address, not a LONG.
+    @property
+    def is_long(self) -> bool:
+        """True only for a LONG value (never for long^ or a struct)."""
+        return not self.is_pointer and not self.is_struct and self.base.upper() == "LONG"
+
+    # Scale of pointer arithmetic: size of the element a pointer points to (1 for non-pointers).
+    @property
+    def pointee_size(self) -> int:
+        """byte^ -> 1, word^ -> 2, long^ -> 4, struct^ -> struct size; plain values are not scaled."""
+        if not self.is_pointer:
+            return 1
+        return SemType(self.base, False, self.is_struct, self.struct_info).width
+
 
 @dataclass
 class Symbol:

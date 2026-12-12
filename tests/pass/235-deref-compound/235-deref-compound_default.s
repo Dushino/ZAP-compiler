@@ -11,30 +11,30 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_3
 __MATH0                 = __LVSLOT_4
 __MATH1                 = __LVSLOT_5
 __TMP0                  = __LVSLOT_6
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_7
 __TMP3                  = __LVSLOT_8
+__TMP4                  = __LVSLOT_9
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 2
-__LVSLOT_3:	.res 32
 __LVSLOT_4:	.res 4
 __LVSLOT_5:	.res 4
 __LVSLOT_6:	.res 2
 __LVSLOT_7:	.res 2
 __LVSLOT_8:	.res 2
+__LVSLOT_9:	.res 2
 ; Pointer variables
 ; Word variables
 _WVAL:	.res 2
 ; Long variables
 _LVAL:	.res 4
-; ZP usage: 58 of 256 bytes ($00-$39), 198 free
+; ZP usage: 28 of 256 bytes ($00-$1B), 228 free
 
 
 .segment "CODE"
@@ -75,216 +75,175 @@ _MAIN$LPTR              = __LVSLOT_2
 	STA _MAIN$LPTR
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 21:     wptr^ += 50
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
-	LDA (_MAIN$WPTR)
-	STA __TMP1
-	STX __TMP1+1
-	LDA __TMP1
-	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
-	LDA #$32
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
-	STX __TMP2+1
+	DEY
+	LDA (_MAIN$WPTR),Y
+	CLC
+	ADC #$32
+	BCC __ZAP_NO_CARRY_1
+	INX
+__ZAP_NO_CARRY_1:
 	LDY #$00
 	STA (_MAIN$WPTR),Y
 	INY
-	LDA __TMP2+1
+	TXA
 	STA (_MAIN$WPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 22:     if wval == 150
 	LDA _WVAL
 	CMP #$96
-	BNE __ZAP_REL_ELSE_TMP_4
+	BNE __ZAP_REL_ELSE_TMP_5
 	LDX _WVAL+1
 	CPX #$00
-	BEQ __ZAP_then_3
-__ZAP_REL_ELSE_TMP_4:
-	JMP __ZAP_else_1
-__ZAP_then_3:
+	BEQ __ZAP_then_4
+__ZAP_REL_ELSE_TMP_5:
+	JMP __ZAP_else_2
+__ZAP_then_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 23:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_2
-__ZAP_else_1:
-__ZAP_endif_2:
+	JMP __ZAP_endif_3
+__ZAP_else_2:
+__ZAP_endif_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 27:     wptr^ *= 2
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
-	LDA (_MAIN$WPTR)
-	STA __TMP0
-	STX __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
-	STX __TMP2+1
+	DEY
+	LDA (_MAIN$WPTR),Y
+	STX __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	LDY #$00
 	STA (_MAIN$WPTR),Y
 	INY
-	LDA __TMP2+1
+	TXA
 	STA (_MAIN$WPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 28:     if wval == 300
 	LDA _WVAL
 	CMP #$2C
-	BNE __ZAP_REL_ELSE_TMP_8
+	BNE __ZAP_REL_ELSE_TMP_9
 	LDX _WVAL+1
 	CPX #$01
-	BEQ __ZAP_then_7
-__ZAP_REL_ELSE_TMP_8:
-	JMP __ZAP_else_5
-__ZAP_then_7:
+	BEQ __ZAP_then_8
+__ZAP_REL_ELSE_TMP_9:
+	JMP __ZAP_else_6
+__ZAP_then_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 29:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_6
-__ZAP_else_5:
-__ZAP_endif_6:
+	JMP __ZAP_endif_7
+__ZAP_else_6:
+__ZAP_endif_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 33:     lptr^ += 5000
-	LDA (_MAIN$LPTR)
+	LDY #$00
+	LDA (_MAIN$LPTR),Y
 	STA __MATH0
-	LDY #1
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+1
-	LDY #2
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+2
-	LDY #3
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA #$88
-	LDX #$13
 	STA __MATH1
-	STX __MATH1+1
+	LDA #$13
+	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
-	LDY #$00
 	LDA __MATH0
+	LDY #$00
 	STA (_MAIN$LPTR),Y
-	INY
 	LDA __MATH0+1
-	STA (_MAIN$LPTR),Y
 	INY
+	STA (_MAIN$LPTR),Y
 	LDA __MATH0+2
-	STA (_MAIN$LPTR),Y
 	INY
+	STA (_MAIN$LPTR),Y
 	LDA __MATH0+3
+	INY
 	STA (_MAIN$LPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 34:     if lval == 6000
 	LDA _LVAL+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_12
+	BNE __ZAP_REL_ELSE_TMP_13
 	LDA _LVAL+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_12
+	BNE __ZAP_REL_ELSE_TMP_13
 	LDA _LVAL+1
 	CMP #$17
-	BNE __ZAP_REL_ELSE_TMP_12
+	BNE __ZAP_REL_ELSE_TMP_13
 	LDA _LVAL
 	CMP #$70
-	BEQ __ZAP_then_11
-__ZAP_REL_ELSE_TMP_12:
-	JMP __ZAP_else_9
-__ZAP_then_11:
+	BEQ __ZAP_then_12
+__ZAP_REL_ELSE_TMP_13:
+	JMP __ZAP_else_10
+__ZAP_then_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 35:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_10
-__ZAP_else_9:
-__ZAP_endif_10:
+	JMP __ZAP_endif_11
+__ZAP_else_10:
+__ZAP_endif_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 39:     lptr^ *= 3
-	LDA (_MAIN$LPTR)
+	LDY #$00
+	LDA (_MAIN$LPTR),Y
 	STA __MATH0
-	LDY #1
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+1
-	LDY #2
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+2
-	LDY #3
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA #$03
-	LDX #$00
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
 	JSR MUL32
 	LDA __MATH0
 	LDX __MATH0+1
-	LDY #$00
 	LDA __MATH0
+	LDY #$00
 	STA (_MAIN$LPTR),Y
-	INY
 	LDA __MATH0+1
-	STA (_MAIN$LPTR),Y
 	INY
+	STA (_MAIN$LPTR),Y
 	LDA __MATH0+2
-	STA (_MAIN$LPTR),Y
 	INY
+	STA (_MAIN$LPTR),Y
 	LDA __MATH0+3
+	INY
 	STA (_MAIN$LPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 40:     if lval == 18000
 	LDA _LVAL+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_16
+	BNE __ZAP_REL_ELSE_TMP_17
 	LDA _LVAL+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_16
+	BNE __ZAP_REL_ELSE_TMP_17
 	LDA _LVAL+1
 	CMP #$46
-	BNE __ZAP_REL_ELSE_TMP_16
+	BNE __ZAP_REL_ELSE_TMP_17
 	LDA _LVAL
 	CMP #$50
-	BEQ __ZAP_then_15
-__ZAP_REL_ELSE_TMP_16:
-	JMP __ZAP_else_13
-__ZAP_then_15:
+	BEQ __ZAP_then_16
+__ZAP_REL_ELSE_TMP_17:
+	JMP __ZAP_else_14
+__ZAP_then_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 41:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_14
-__ZAP_else_13:
-__ZAP_endif_14:
+	JMP __ZAP_endif_15
+__ZAP_else_14:
+__ZAP_endif_15:
 	RTS
 ; ---------------------------------------------------------------------------
 
@@ -292,20 +251,6 @@ __ZAP_endif_14:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
 ; ADD32: __MATH0 = __MATH0 + __MATH1
 ADD32:
 	LDA __MATH0

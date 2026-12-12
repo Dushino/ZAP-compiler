@@ -133,13 +133,6 @@ __ZAP_then_7:
 __ZAP_else_5:
 __ZAP_endif_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/232-long-compound-full/232-long-compound-full.zap 32:     l %= 300
-	LDA #$2C
-	LDX #$01
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _MAIN$L
 	STA __MATH0
 	LDA _MAIN$L+1
@@ -148,7 +141,15 @@ __ZAP_endif_6:
 	STA __MATH0+2
 	LDA _MAIN$L+3
 	STA __MATH0+3
+	LDA #$2C
+	STA __MATH1
+	LDA #$01
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR MOD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$L
 	LDA __MATH0+1

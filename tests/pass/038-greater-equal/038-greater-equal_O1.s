@@ -49,26 +49,15 @@ _MAIN$X1                = __LVSLOT_3
 	LDA #$01
 	STA _MAIN$X1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/038-greater-equal/038-greater-equal.zap 8:     if x >= y
-	LDA _MAIN$X
-	CMP _MAIN$Y
-	BCC __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/038-greater-equal/038-greater-equal.zap 9:         result = 1
-	LDA #$01
 	STA _RESULT
-__ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/038-greater-equal/038-greater-equal.zap 12:     if x1 >= x
-	LDX _MAIN$X1+1
-	BNE __ZAP_then_6
-	LDA _MAIN$X1
-	CMP _MAIN$X
-	BCC __ZAP_else_4
-__ZAP_then_6:
+	TAX
 ; /home/dusan/src/ZAP-compiler/tests/pass/038-greater-equal/038-greater-equal.zap 13:         result = result + $10    
 	LDA _RESULT
 	CLC
 	ADC #$10
 	STA _RESULT
-__ZAP_else_4:
 	RTS
 
 

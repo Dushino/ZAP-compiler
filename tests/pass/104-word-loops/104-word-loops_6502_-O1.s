@@ -95,11 +95,9 @@ __ZAP_INC_WORD_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 20:         if i == 100
 	LDA _MAIN$I
 	CMP #$64
-	BNE __ZAP_else_16
+	BNE __ZAP_while_9
 	LDX _MAIN$I+1
-	BEQ __ZAP_endwhile_10
-__ZAP_else_16:
-	JMP __ZAP_while_9
+	BNE __ZAP_while_9
 __ZAP_endwhile_10:
 	RTS
 

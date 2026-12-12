@@ -10,7 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_8
 ; Fixed-address variables
 _R                      = $9C40
 ; Constants
@@ -21,14 +20,13 @@ __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
 __LVSLOT_5:	.res 2
 __LVSLOT_6:	.res 4
-__LVSLOT_8:	.res 4
 ; Pointer variables
 _GP:	.res 8
 ; Byte variables
 _MAIN$X:	.res 1
 ; Word variables
 ; Long variables
-; ZP usage: 22 of 256 bytes ($00-$15), 234 free
+; ZP usage: 18 of 256 bytes ($00-$11), 238 free
 ; ---------------------------------------------------------------------------
 
 
@@ -64,16 +62,15 @@ _PICK$V                 = __LVSLOT_4
 ; -- Function WPICK --
 _WPICK:
 _WPICK$V                = __LVSLOT_4
+	STA _WPICK$V
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 17:     return $1000 + v
-	LDX #$00
+	LDA #$00
+	LDX #$10
 	CLC
-	ADC #$00
-	STA __MATH0
-	TXA
-	ADC #$10
-	STA __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	ADC _WPICK$V
+	BCC __ZAP_NO_CARRY_1
+	INX
+__ZAP_NO_CARRY_1:
 	RTS
 
 
@@ -183,9 +180,8 @@ _MAIN$K                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 40:     gw[1] = gb[j]           ; byte subscript value into word element → $00AB
 	LDY _MAIN$J
 	LDA _GB,Y
-	LDX #$00
 	STA _GW+2
-	STX _GW+3
+	STZ _GW+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 41:     gl[i] = l               ; long, plain index identifier
 	LDA _MAIN$I
 	ASL A
@@ -210,7 +206,7 @@ _MAIN$K                 = __LVSLOT_2
 	STA _GL,Y
 	LDA _MAIN$W+1
 	STA _GL+1,Y
-	TXA
+	LDA #$00
 	STA _GL+2,Y
 	STA _GL+3,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 43:     gl[0] = -1              ; negative literal into long (const idx)
@@ -230,9 +226,8 @@ _MAIN$K                 = __LVSLOT_2
 	STA _GL+31
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 45:     gp[i] = @x              ; pointer array element
 	LDA #<_MAIN$X
-	LDX #>_MAIN$X
 	PHA
-	TXA
+	LDA #>_MAIN$X
 	PHA
 	LDA _MAIN$I
 	ASL A
@@ -247,7 +242,7 @@ _MAIN$K                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 47:     k = 0
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 48:     for k = 0 to 6
 	STZ _MAIN$K
-__ZAP_for_body_1:
+__ZAP_for_body_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 49:         lb[k] = k + $30     ; loop fill (no LSR for small arrays)
 	LDA _MAIN$K
 	CLC
@@ -257,7 +252,7 @@ __ZAP_for_body_1:
 	INC _MAIN$K
 	LDA _MAIN$K
 	CMP #$06
-	BCC __ZAP_for_body_1
+	BCC __ZAP_for_body_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 51:     lb[5] += 2              ; compound
 	LDA _MAIN$LB+5
 	CLC
@@ -355,7 +350,7 @@ __ZAP_for_body_1:
 	LDA _MAIN$L
 	STA _R+22
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 80:     r[23] = (gp[3])^        ; 5A
-	LDX #$06    ; byte offset = index * element_width
+	LDX #$06
 	LDA (_GP,X)
 	STA _R+23
 ; /home/dusan/src/ZAP-compiler/tests/pass/253-indexed-array-write/253-indexed-array-write.zap 81:     r[24] = big[299]        ; 77

@@ -11,13 +11,9 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_11
-__MATH1                 = __LVSLOT_12
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
-__LVSLOT_11:	.res 4
-__LVSLOT_12:	.res 4
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
@@ -29,7 +25,7 @@ __LVSLOT_9:	.res 2
 ; Pointer variables
 ; Byte variables
 ; Word variables
-; ZP usage: 21 of 256 bytes ($00-$14), 235 free
+; ZP usage: 13 of 256 bytes ($00-$0C), 243 free
 ; ---------------------------------------------------------------------------
 
 
@@ -104,14 +100,13 @@ _ADD_W$B                = __LVSLOT_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 32:     return a + b
 	LDA _ADD_W$A
 	LDX _ADD_W$A+1
-	STA __MATH0
+	CLC
+	ADC _ADD_W$B
+	TAY
 	TXA
-	STA __MATH0+1
-	LDA _ADD_W$B
-	LDX _ADD_W$B+1
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	ADC _ADD_W$B+1
+	TAX
+	TYA
 	RTS
 
 
@@ -124,13 +119,11 @@ _GET_VAL$X              = __LVSLOT_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 36:     return x + 100
 	LDA _GET_VAL$X
 	LDX _GET_VAL$X+1
-	STX __MATH0+1
 	CLC
 	ADC #$64
-	BCC __ZAP_ADD16C_NC_6
-	INC __MATH0+1
-__ZAP_ADD16C_NC_6:
-	LDX __MATH0+1
+	BCC __ZAP_NO_CARRY_6
+	INX
+__ZAP_NO_CARRY_6:
 	RTS
 
 
@@ -258,26 +251,6 @@ __ZAP_endif_19:
 
 
 .segment "CODE"
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
 ; ---------------------------------------------------------------------------
 ; Constant Data
 __ARRAY_DATA_1:

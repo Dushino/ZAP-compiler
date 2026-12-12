@@ -106,7 +106,7 @@ _MAIN$W                 = __LVSLOT_6
 	LDA #$00
 	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 33:     big[0] = 0
-	STA _BIG+0
+	STA _BIG
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 34:     big[1] = 7
 	LDA #$07
 	STA _BIG+1
@@ -169,7 +169,7 @@ __ZAP_LSR_NC_13:
 	CMP #$0A
 	BCC __ZAP_for_body_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 50:     f0 = big[0]
-	LDA _BIG+0
+	LDA _BIG
 	STA _F0
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 51:     f9 = big[9]
 	LDA _BIG+9
@@ -186,11 +186,10 @@ __ZAP_while_14:
 __ZAP_while_body_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 56:         arr[k] = 9
 	LDA _MAIN$K
-	LDX #$00
 	CLC
 	ADC #<_ARR
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_ARR
 	STA __TMP0+1
 	LDA #$09

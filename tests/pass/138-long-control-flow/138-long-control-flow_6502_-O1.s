@@ -65,19 +65,8 @@ _MAIN$SWITCH_VAL        = __LVSLOT_3
 	LDA #$02
 	STA _MAIN$SWITCH_VAL+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 10:     if my_long
-	LDA _MAIN$MY_LONG
-	ORA _MAIN$MY_LONG+1
-	ORA _MAIN$MY_LONG+2
-	ORA _MAIN$MY_LONG+3
-	BEQ __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 11:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_2
-__ZAP_else_1:
-; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 13:         result = 255
-	LDA #$FF
-	STA _RESULT
-__ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 17:     while my_long
 __ZAP_while_4:
 	LDA _MAIN$MY_LONG

@@ -14,8 +14,6 @@ __MATH0                 = __LVSLOT_5
 __MATH1                 = __LVSLOT_6
 __TMP0                  = __LVSLOT_7
 __TMP1:	.res 2
-__TMP2                  = __LVSLOT_8
-__TMP3                  = __LVSLOT_9
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
@@ -25,11 +23,9 @@ __LVSLOT_3:	.res 4
 __LVSLOT_5:	.res 4
 __LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 2
-__LVSLOT_8:	.res 2
-__LVSLOT_9:	.res 2
 ; Byte variables
 ; Long variables
-; ZP usage: 22 of 256 bytes ($00-$15), 234 free
+; ZP usage: 18 of 256 bytes ($00-$11), 238 free
 
 
 .segment "CODE"
@@ -55,17 +51,8 @@ _MAIN$LL                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 16:     bb = 200
 	STA _MAIN$BB
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 17:     ll = aa * bb
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA _MAIN$AA
 	STA __MATH0
-	JSR MUL32
+	JSR __MUL8_A
 	LDA __MATH0
 	STA _MAIN$LL
 	LDA __MATH0+1
@@ -75,7 +62,6 @@ _MAIN$LL                = __LVSLOT_3
 	LDA __MATH0+3
 	STA _MAIN$LL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 18:     if ll == 40000
-	CMP #$00
 	BNE __ZAP_else_1
 	LDA _MAIN$LL+2
 	BNE __ZAP_else_1
@@ -95,17 +81,10 @@ __ZAP_else_1:
 	LDA #$05
 	STA _MAIN$BB
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 25:     ll = aa / bb
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
 	LDA _MAIN$AA
 	STA __MATH0
-	JSR DIV32
+	LDA _MAIN$BB
+	JSR __DIV8_A
 	LDA __MATH0
 	STA _MAIN$LL
 	LDA __MATH0+1
@@ -115,7 +94,6 @@ __ZAP_else_1:
 	LDA __MATH0+3
 	STA _MAIN$LL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 26:     if ll == 40
-	CMP #$00
 	BNE __ZAP_else_5
 	LDA _MAIN$LL+2
 	BNE __ZAP_else_5
@@ -134,17 +112,10 @@ __ZAP_else_5:
 	LDA #$07
 	STA _MAIN$BB
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 33:     ll = aa % bb
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
 	LDA _MAIN$AA
 	STA __MATH0
-	JSR MOD32
+	LDA _MAIN$BB
+	JSR __MOD8_A
 	LDA __MATH0
 	STA _MAIN$LL
 	LDA __MATH0+1
@@ -154,7 +125,6 @@ __ZAP_else_5:
 	LDA __MATH0+3
 	STA _MAIN$LL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 34:     if ll == 4
-	CMP #$00
 	BNE __ZAP_else_9
 	LDA _MAIN$LL+2
 	BNE __ZAP_else_9
@@ -172,142 +142,90 @@ __ZAP_else_9:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; MUL32: __MATH0 = __MATH0 * __MATH1
-MUL32:
+; __MUL8_A: right operand in A
+__MUL8_A:
+	STA __MATH1
+; __MUL8: 8x8=16 multiply
+; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
+; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
+__MUL8:
 	LDA __MATH0
 	STA __TMP0
-	LDA __MATH0+1
+	LDA #$00
+	STA __TMP0+1
+	LDA __MATH1
 	STA __TMP1
-	LDA __MATH0+2
-	STA __TMP2
-	LDA __MATH0+3
-	STA __TMP3
 	LDA #$00
 	STA __MATH0
 	STA __MATH0+1
 	STA __MATH0+2
 	STA __MATH0+3
-	LDX #32
-MUL32_LOOP:
-	LSR __MATH1+3
-	ROR __MATH1+2
-	ROR __MATH1+1
-	ROR __MATH1
-	BCC MUL32_SKIP
+	LDX #$08
+MUL8_LOOP:
+	LSR __TMP1
+	BCC MUL8_SKIP
 	LDA __MATH0
 	CLC
 	ADC __TMP0
 	STA __MATH0
 	LDA __MATH0+1
-	ADC __TMP1
+	ADC __TMP0+1
 	STA __MATH0+1
-	LDA __MATH0+2
-	ADC __TMP2
-	STA __MATH0+2
-	LDA __MATH0+3
-	ADC __TMP3
-	STA __MATH0+3
-MUL32_SKIP:
+MUL8_SKIP:
 	ASL __TMP0
-	ROL __TMP1
-	ROL __TMP2
-	ROL __TMP3
+	ROL __TMP0+1
 	DEX
-	BNE MUL32_LOOP
+	BNE MUL8_LOOP
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
-DIV32:
+__DIV8_A:
+	STA __MATH1
+; __DIV8: 8/8=8 divide
+; Input: __MATH0 (dividend), __MATH1 (divisor)
+; Output: __MATH0=quotient (low byte)
+__DIV8:
 	LDA #$00
-	STA __TMP0
-	STA __TMP1
-	STA __TMP2
-	STA __TMP3
-	LDX #32
-DIV32_LOOP:
-	ASL __MATH0
-	ROL __MATH0+1
-	ROL __MATH0+2
-	ROL __MATH0+3
-	ROL __TMP0
-	ROL __TMP1
-	ROL __TMP2
-	ROL __TMP3
-	SEC
-	LDA __TMP0
+	LDX #$08
+	CLC
+DIV8_LOOP:
+	ROL __MATH0
+	ROL
+	CMP __MATH1
+	BCC DIV8_SKIP
 	SBC __MATH1
-	TAY
-	LDA __TMP1
-	SBC __MATH1+1
-	PHA
-	LDA __TMP2
-	SBC __MATH1+2
-	PHA
-	LDA __TMP3
-	SBC __MATH1+3
-	BCC DIV32_SKIP
-	STA __TMP3
-	PLA
-	STA __TMP2
-	PLA
-	STA __TMP1
-	STY __TMP0
-	INC __MATH0
-	JMP DIV32_NEXT
-DIV32_SKIP:
-	PLA
-	PLA
-DIV32_NEXT:
+DIV8_SKIP:
 	DEX
-	BNE DIV32_LOOP
-	RTS
-MOD32:
+	BNE DIV8_LOOP
+	ROL __MATH0
 	LDA #$00
-	STA __TMP0
-	STA __TMP1
-	STA __TMP2
-	STA __TMP3
-	LDX #32
-MOD32_LOOP:
-	ASL __MATH0
-	ROL __MATH0+1
-	ROL __MATH0+2
-	ROL __MATH0+3
-	ROL __TMP0
-	ROL __TMP1
-	ROL __TMP2
-	ROL __TMP3
-	SEC
-	LDA __TMP0
-	SBC __MATH1
-	TAY
-	LDA __TMP1
-	SBC __MATH1+1
-	PHA
-	LDA __TMP2
-	SBC __MATH1+2
-	PHA
-	LDA __TMP3
-	SBC __MATH1+3
-	BCC MOD32_SKIP
-	STA __TMP3
-	PLA
-	STA __TMP2
-	PLA
-	STA __TMP1
-	STY __TMP0
-	INC __MATH0
-	JMP MOD32_NEXT
-MOD32_SKIP:
-	PLA
-	PLA
-MOD32_NEXT:
-	DEX
-	BNE MOD32_LOOP
-	LDA __TMP0
-	STA __MATH0
-	LDA __TMP1
 	STA __MATH0+1
-	LDA __TMP2
 	STA __MATH0+2
-	LDA __TMP3
 	STA __MATH0+3
+	LDA __MATH0
+	RTS
+__MOD8_A:
+	STA __MATH1
+; __MOD8: 8%8=8 modulo
+; Input: __MATH0 (dividend), __MATH1 (divisor)
+; Output: __MATH0=remainder (low byte)
+__MOD8:
+	LDA #$00
+	LDX #$08
+	CLC
+MOD8_LOOP:
+	ROL __MATH0
+	ROL
+	CMP __MATH1
+	BCC MOD8_SKIP
+	SBC __MATH1
+MOD8_SKIP:
+	DEX
+	BNE MOD8_LOOP
+	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	STA __MATH0+2
+	STA __MATH0+3
+	LDA __MATH0
 	RTS

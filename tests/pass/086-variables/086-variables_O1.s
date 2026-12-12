@@ -47,13 +47,12 @@ _MAIN$Z                 = __LVSLOT_2
 	LDA _MAIN$X
 	CLC
 	ADC _MAIN$Y
-	STA _MAIN$Z
+	TAY
 	LDA #$00
 	ADC _MAIN$Y+1
-	STA _MAIN$Z+1
+	TAX
+	TYA
 ; /home/dusan/src/ZAP-compiler/tests/pass/086-variables/086-variables.zap 7:     result = z ; implicit truncation if required
-	LDA _MAIN$Z
-	LDX _MAIN$Z+1
 	STA _RESULT
 	RTS
 

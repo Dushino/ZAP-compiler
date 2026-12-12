@@ -10,13 +10,12 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP1:	.res 2
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 ; Pointer variables
-; ZP usage: 4 of 256 bytes ($00-$03), 252 free
+; ZP usage: 2 of 256 bytes ($00-$01), 254 free
 ; ---------------------------------------------------------------------------
 
 
@@ -107,18 +106,12 @@ __ZAP_else_10:
 	STA _MAIN$R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 63:     if r.x0 + r.y0 + r.x1 + r.y1 == 26
 	LDA _MAIN$R
-	STA __TMP1
-	LDA _MAIN$R+1
 	CLC
-	ADC __TMP1
-	STA __TMP1
-	LDA _MAIN$R+2
+	ADC _MAIN$R+1
 	CLC
-	ADC __TMP1
-	STA __TMP1
-	LDA _MAIN$R+3
+	ADC _MAIN$R+2
 	CLC
-	ADC __TMP1
+	ADC _MAIN$R+3
 	CMP #$1A
 	BNE __ZAP_else_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 64:         result = result + 1     ; 5

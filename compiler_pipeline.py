@@ -19,10 +19,11 @@ from sema_proc import ProcAnalyzer
 from sema_func import FuncAnalyzer
 from codegen_expr import CodeGen
 from dce import dce_block
+from asm_blocks import hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError
 from ast_walker import walk_expr, walk_stmt, walk_initializer, address_taken_names
 from collections import deque
-from typing import Any
+from typing import Any, cast
 
 # Pseudo-function names handled in codegen that are excluded from call-graph
 # tracking (they take no real JSR and appear in no proc/func table).
@@ -335,19 +336,6 @@ def _sym_size(sym: 'Symbol') -> int:
     if sym.type.is_struct and sym.type.struct_info:
         return sym.type.struct_info.size
     return sym.type.width
-
-
-def _walk_expr_locals(expr, used: set[str], local_symtab):
-    """Walk an expression, collecting referenced local symbol keys into `used`.
-
-    Traversal is handled by walk_expr() in ast_walker.py; this wrapper
-    supplies the Identifier callback for the local-symbol-collection pass.
-    """
-    def on_ident(node):
-        if local_symtab._key(node.name) in local_symtab._symbols:
-            used.add(local_symtab._key(node.name))
-
-    walk_expr(expr, on_identifier=on_ident)
 
 
 def _walk_stmt_locals(stmt, used: set[str], local_symtab):
@@ -1323,7 +1311,7 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
 
                 # Same predicate as codegen: FOR_END temp only when end is neither a
                 # constant (immediate compare) nor a plain variable
-                if CodeGen.for_operand_needs_temp(st.end, tc.symtab, st, addr_taken):
+                if CodeGen.for_operand_needs_temp(st.end, cast(SymbolTable, tc.symtab), st, addr_taken):
                     end_t = tc.check(st.end)
                     end_is_word = (
                         var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or
@@ -1337,7 +1325,7 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
 
                 # Same predicate as codegen (_gen_for): FOR_STEP temp only when step is neither
                 # a constant nor a plain variable
-                if CodeGen.for_operand_needs_temp(st.step, tc.symtab, st, addr_taken):
+                if CodeGen.for_operand_needs_temp(st.step, cast(SymbolTable, tc.symtab), st, addr_taken):
                     step_t = tc.check(step_expr)
                     step_is_word = (
                         var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or
@@ -1387,143 +1375,6 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
         scan_stmts(af.ast.body, tc, local_tbl, af.ast.name, address_taken_names(af.ast.body, af.locals))
 
     return for_temp_map
-
-
-def _predeclare_struct_base_memos(analyzed_procs, analyzed_funcs) -> dict[tuple[str, str, str], str]:
-    """Pre-declare proc-local WORD slots for struct-array subscript base address memoization.
-
-    Scans each proc/func body for `arr[idx].field` patterns where arr is a static
-    array identifier and idx is a variable identifier.  When the same (arr, idx) pair
-    appears two or more times within a proc/func the compiler can save the computed
-    TMP0 base address into a dedicated proc-local WORD variable and restore it cheaply
-    (4 instructions) instead of recomputing (~15 instructions) after branch/JSR
-    boundaries where the Phase-3 in-register cache is invalidated.
-
-    Returns dict mapping (proc_name_upper, arr_name_upper, idx_name_upper) -> local var name.
-    The caller must store this on the CodegenContext so codegen can use it.
-    """
-    from ast_nodes import (FieldAccess, SubscriptExpr, Identifier, AssignStmt,
-                           CallStmt, ReturnStmt, IfStmt, WhileStmt, ForStmt,
-                           RepeatUntilStmt, SwitchStmt, BinaryExpr, UnaryExpr,
-                           DerefExpr, CallExpr, BreakStmt, ContinueStmt)
-    from symbols import SemType, Symbol
-
-    # (proc_name_upper, arr_name_upper, idx_name_upper) → local var name
-    result: dict[tuple[str, str, str], str] = {}
-    sbm_id = 0
-
-    def _collect_from_node(node: object, found: list[tuple[str, str]]) -> None:
-        """Recursively collect (arr_upper, idx_upper) from arr[idx].field patterns."""
-        if node is None:
-            return
-        if isinstance(node, FieldAccess):
-            if isinstance(node.object, SubscriptExpr):
-                sub = node.object
-                # Flatten to get outermost indices list and base
-                indices = [sub.index]
-                base: object = sub.array
-                while isinstance(base, SubscriptExpr):
-                    indices.insert(0, base.index)
-                    base = base.array
-                # Only single-dim with simple Identifier on both sides (mirrors _make_struct_cache_key)
-                if (len(indices) == 1 and isinstance(base, Identifier)
-                        and isinstance(indices[0], Identifier)):
-                    found.append((base.name.upper(), indices[0].name.upper()))
-            _collect_from_node(node.object, found)
-        elif isinstance(node, SubscriptExpr):
-            _collect_from_node(node.array, found)
-            _collect_from_node(node.index, found)
-        elif isinstance(node, BinaryExpr):
-            _collect_from_node(node.left, found)
-            _collect_from_node(node.right, found)
-        elif isinstance(node, UnaryExpr):
-            _collect_from_node(node.expr, found)
-        elif isinstance(node, DerefExpr):
-            _collect_from_node(node.pointer, found)
-        elif isinstance(node, CallExpr):
-            for arg in node.args:
-                _collect_from_node(arg, found)
-        elif isinstance(node, AssignStmt):
-            _collect_from_node(node.lhs, found)
-            _collect_from_node(node.rhs, found)
-        elif isinstance(node, ReturnStmt):
-            if node.expr is not None:
-                _collect_from_node(node.expr, found)
-        elif isinstance(node, CallStmt):
-            for arg in node.args:
-                _collect_from_node(arg, found)
-        elif isinstance(node, IfStmt):
-            _collect_from_node(node.cond, found)
-            for s in node.then_body:
-                _collect_from_node(s, found)
-            if node.else_body:
-                for s in node.else_body:
-                    _collect_from_node(s, found)
-        elif isinstance(node, WhileStmt):
-            _collect_from_node(node.cond, found)
-            for s in node.body:
-                _collect_from_node(s, found)
-        elif isinstance(node, RepeatUntilStmt):
-            for s in node.body:
-                _collect_from_node(s, found)
-            _collect_from_node(node.cond, found)
-        elif isinstance(node, ForStmt):
-            _collect_from_node(node.start, found)
-            _collect_from_node(node.end, found)
-            if node.step:
-                _collect_from_node(node.step, found)
-            for s in node.body:
-                _collect_from_node(s, found)
-        elif isinstance(node, SwitchStmt):
-            _collect_from_node(node.expr, found)
-            for case in node.cases:
-                for s in case.body:
-                    _collect_from_node(s, found)
-
-    def declare_sbm(local_tbl: SymbolTable, proc_name: str, sbm_name: str) -> None:
-        """Declare a WORD synthetic local for the struct base memo slot."""
-        key = local_tbl._key(sbm_name)
-        if key in local_tbl._symbols:
-            return
-        sym = Symbol(
-            name=sbm_name,
-            type=SemType("WORD", False),
-            is_const=False,
-            const_value=None,
-            is_array=False,
-            array_len=None,
-            init=None,
-            address=None,
-            is_volatile=False,
-            proc_name=proc_name,
-            array_dims=None,
-        )
-        local_tbl.define(sym)
-
-    all_routines = [(ap.ast.name, ap.symtab, ap.ast.body) for ap in analyzed_procs]
-    all_routines += [(af.ast.name, af.symtab, af.ast.body) for af in analyzed_funcs]
-
-    for proc_name, symtab, body in all_routines:
-        local_tbl: object = getattr(symtab, "local", None)
-        if local_tbl is None:
-            continue
-        found: list[tuple[str, str]] = []
-        for stmt in body:
-            _collect_from_node(stmt, found)
-        # Count occurrences of each (arr, idx) pair
-        counts: dict[tuple[str, str], int] = {}
-        for pair in found:
-            counts[pair] = counts.get(pair, 0) + 1
-        # Declare a WORD local for pairs appearing 2+ times
-        proc_name_upper = proc_name.upper()
-        for (arr_name, idx_name), count in counts.items():
-            if count >= 2:
-                sbm_id += 1
-                sbm_local_name = f"__SBM_{sbm_id}"
-                declare_sbm(local_tbl, proc_name, sbm_local_name)  # type: ignore[arg-type]
-                result[(proc_name_upper, arr_name, idx_name)] = sbm_local_name
-
-    return result
 
 
 def prioritize_locals_to_zp(analyzed_procs, analyzed_funcs) -> None:
@@ -2052,11 +1903,6 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     # Give CodeGen the map so _get_for_temp_name uses the same IDs as the pre-declarations
     cg.for_temp_map = for_temp_map
 
-    # Predeclare struct base memo slots (Phase 4): proc-local WORD vars that save TMP0
-    # across branch/JSR boundaries so repeated arr[idx].field access recomputes cheaply.
-    struct_base_memo_src_map = _predeclare_struct_base_memos(analyzed_procs, analyzed_funcs)
-    cg.struct_base_memo_src_map = struct_base_memo_src_map
-
     # Liveness-based local sharing (after DCE updates)
     system_temp_slots = share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map=for_temp_map)
     
@@ -2103,20 +1949,27 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     cg.legalize_illegal_ops()
     # Apply peephole optimizations only when explicitly enabled
     if enable_peephole:
-        cg._pre_optimize_reorder_stores()
-        cg.peephole_optimize()
-        # Register / flag / memory value tracking (redundant & dead loads, stores, transfers)
+        # regopt.py (values and liveness of registers, flags, memory) and the control-flow
+        # passes open opportunities for each other: alternate until nothing changes.
         from regopt import optimize_registers
-        cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02,
-                                     volatile_labels=cg.volatile_labels | cg.port_labels | cg.fixed_address_labels)
+        volatile_labels = cg.volatile_labels | cg.port_labels | cg.fixed_address_labels
+        for _ in range(6):
+            before = cg.code
+            cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02, volatile_labels=volatile_labels)
+            cg.code, asm_blocks = hide_asm_blocks(cg.code, cg._instr_byte_size)
+            cg.peephole_optimize()
+            cg.code = restore_asm_blocks(cg.code, asm_blocks)
+            if [ln.strip() for ln in cg.code] == [ln.strip() for ln in before]:
+                break
     # Branch inversion: Bxx skip; JMP target; skip: → B~xx target (always safe,
     # runs unconditionally — saves 3 bytes per inverted branch).
+    cg.code, asm_blocks = hide_asm_blocks(cg.code, cg._instr_byte_size)
     cg.code = cg._branch_inversion(cg.code)
     # Post-process assembly text: thread redundant jump chains, then remove
     # labels that became unreferenced as a result.
     from jump_threading import jump_threading
     from label_cleanup import cleanup_labels
-    cg.code = jump_threading(cg.code)
+    cg.code = restore_asm_blocks(jump_threading(cg.code), asm_blocks)
     cg.code = cleanup_labels(cg.code)
     cg.code = _format_assembly(cg.code, seg_zp=seg_zp, seg_bss=seg_bss)
     return "\n".join(cg.code)

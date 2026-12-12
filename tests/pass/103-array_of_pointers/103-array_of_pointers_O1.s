@@ -55,14 +55,16 @@ __ZAP_ARR_COPY_1:
 	STA _MAIN$DLSTART+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 14:     vram = dlstart + 4
 	LDA _MAIN$DLSTART
+	LDX _MAIN$DLSTART+1
 	CLC
 	ADC #$04
+	BCC __ZAP_NO_CARRY_2
+	INX
+__ZAP_NO_CARRY_2:
 	STA _MAIN$VRAM
-	LDA _MAIN$DLSTART+1
-	ADC #$00
-	STA _MAIN$VRAM+1
+	STX _MAIN$VRAM+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 15:     data = vram^
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$VRAM),Y
 	TAX
 	LDA (_MAIN$VRAM)
@@ -71,7 +73,7 @@ __ZAP_ARR_COPY_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 16:     for i = 1 to 24
 	TYA
 	STA _MAIN$I
-__ZAP_for_body_2:
+__ZAP_for_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 17:         vlstart[i] = data
 	LDA _MAIN$I
 	ASL A
@@ -91,25 +93,28 @@ __ZAP_for_body_2:
 	INC _MAIN$I
 	LDA _MAIN$I
 	CMP #$18
-	BCC __ZAP_for_body_2
+	BCC __ZAP_for_body_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 21:     vram = dlstart + 4
 	LDA _MAIN$DLSTART
+	LDX _MAIN$DLSTART+1
 	CLC
 	ADC #$04
+	BCC __ZAP_NO_CARRY_7
+	INX
+__ZAP_NO_CARRY_7:
 	STA _MAIN$VRAM
-	LDA _MAIN$DLSTART+1
-	ADC #$00
-	STA _MAIN$VRAM+1
+	STX _MAIN$VRAM+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 22:     data = vram^
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$VRAM),Y
 	TAX
+	DEY
 	LDA (_MAIN$VRAM)
 	STA _MAIN$DATA
 	STX _MAIN$DATA+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 24:     for i = 0 to 23
 	STZ _MAIN$I
-__ZAP_for_body_6:
+__ZAP_for_body_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 25:         vlstart[i] = data
 	LDA _MAIN$I
 	ASL A
@@ -128,20 +133,17 @@ __ZAP_for_body_6:
 	STA _MAIN$DATA+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 27:         vlstart[i]^ = i
 	LDA _MAIN$I
-	ASL A
-	TAX
-	LDA _MAIN$I
 	STA (_VLSTART,X)
 	INC _MAIN$I
 	LDA _MAIN$I
 	CMP #$17
-	BCC __ZAP_for_body_6
+	BCC __ZAP_for_body_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 29:     vlstart[0]^ = 129
-	LDX #$00    ; byte offset = index * element_width
+	LDX #$00
 	LDA #$81
 	STA (_VLSTART,X)
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 30:     vlstart[1]^ = 130    
-	LDX #$02    ; byte offset = index * element_width
+	LDX #$02
 	LDA #$82
 	STA (_VLSTART,X)
 	RTS

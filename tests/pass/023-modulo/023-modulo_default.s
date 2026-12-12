@@ -51,7 +51,6 @@ _MAIN$Z                 = __LVSLOT_1
 	LDA _MAIN$X
 	STA __MATH0
 	LDA _MAIN$Y
-	LDX #$00
 	JSR __MOD8_A
 	STA _MAIN$Z
 ; /home/dusan/src/ZAP-compiler/tests/pass/023-modulo/023-modulo.zap 7:     result = z

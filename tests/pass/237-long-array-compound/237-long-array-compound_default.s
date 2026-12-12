@@ -11,7 +11,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_2
 __MATH0                 = __LVSLOT_3
 __MATH1                 = __LVSLOT_4
 __TMP0                  = __LVSLOT_5
@@ -22,14 +21,13 @@ __TMP3                  = __LVSLOT_7
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_2:	.res 32
 __LVSLOT_3:	.res 4
 __LVSLOT_4:	.res 4
 __LVSLOT_5:	.res 2
 __LVSLOT_6:	.res 2
 __LVSLOT_7:	.res 2
 ; Byte variables
-; ZP usage: 49 of 256 bytes ($00-$30), 207 free
+; ZP usage: 17 of 256 bytes ($00-$10), 239 free
 ; ---------------------------------------------------------------------------
 
 
@@ -74,28 +72,12 @@ _MAIN$I                 = __LVSLOT_1
 	STA __MATH0+2
 	LDA _LARR+3
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA #$E8
-	LDX #$03
 	STA __MATH1
-	STX __MATH1+1
+	LDA #$03
+	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
@@ -137,28 +119,11 @@ __ZAP_endif_2:
 	STA __MATH0+2
 	LDA _LARR+7
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA #$02
-	LDX #$00
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
 	JSR MUL32
 	LDA __MATH0
 	LDX __MATH0+1
@@ -200,18 +165,25 @@ __ZAP_endif_6:
 	STA __MATH0+2
 	LDA _LARR+11
 	STA __MATH0+3
+	LDA #$0F
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	LDA __MATH0
-	ORA #$0F
+	ORA __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	ORA #$00
+	ORA __MATH1+1
 	STA __MATH0+1
 	LDA __MATH0+2
-	ORA #$00
+	ORA __MATH1+2
 	STA __MATH0+2
 	LDA __MATH0+3
-	ORA #$00
+	ORA __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _LARR+8
 	LDA __MATH0+1
@@ -247,9 +219,7 @@ __ZAP_endif_10:
 __ZAP_while_13:
 	LDA _MAIN$I
 	CMP #$03
-	BCC __ZAP_while_body_15
-	JMP __ZAP_endwhile_14
-__ZAP_while_body_15:
+	BCS __ZAP_endwhile_14
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 39:         larr[0] += 1
 	LDA _LARR
 	STA __MATH0
@@ -259,28 +229,11 @@ __ZAP_while_body_15:
 	STA __MATH0+2
 	LDA _LARR+3
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA #$01
-	LDX #$00
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1

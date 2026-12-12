@@ -11,16 +11,14 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_5
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 2
-__LVSLOT_5:	.res 4
 ; Word variables
-; ZP usage: 10 of 256 bytes ($00-$09), 246 free
+; ZP usage: 6 of 256 bytes ($00-$05), 250 free
 
 
 .segment "CODE"
@@ -120,12 +118,11 @@ __ZAP_endif_10:
 	LDA _MAIN$A
 	LDX _MAIN$A+1
 	EOR #$FF
-	STA __MATH0
+	TAY
 	TXA
 	EOR #$FF
-	STA __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	TAX
+	TYA
 	STA _MAIN$C
 	STX _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 40:     if c == $00F0

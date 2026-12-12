@@ -16,10 +16,8 @@ _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
-__LVSLOT_4:	.res 2
 ; Byte variables
-; Word variables
-; ZP usage: 4 of 256 bytes ($00-$03), 252 free
+; ZP usage: 2 of 256 bytes ($00-$01), 254 free
 ; ---------------------------------------------------------------------------
 
 
@@ -47,7 +45,6 @@ _MAIN$ITEMS             = __LVSLOT_1
 _MAIN$I                 = __LVSLOT_3
 _MAIN$J                 = __LVSLOT_2
 _MAIN$SUM               = __LVSLOT_3
-_MAIN$__SBM_1           = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 33:     items[0].val = 1
 	LDA #$01
 	STA _MAIN$ITEMS

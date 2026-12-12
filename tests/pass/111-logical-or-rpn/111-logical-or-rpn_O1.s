@@ -51,13 +51,11 @@ _MAIN$R                 = __LVSLOT_1
 	STA _MAIN$D
 ; /home/dusan/src/ZAP-compiler/tests/pass/111-logical-or-rpn/111-logical-or-rpn.zap 9:     byte r = (a > b) || (c < d)
 	CMP _MAIN$B
-	BEQ __ZAP_cond_next_5
-	BCS __ZAP_bool_true_1
+	BNE __ZAP_cond_next_5
 __ZAP_cond_next_5:
 	LDA _MAIN$C
 	CMP _MAIN$D
 	BCS __ZAP_bool_false_2
-__ZAP_bool_true_1:
 	LDA #$01
 	JMP __ZAP_bool_end_3
 __ZAP_bool_false_2:

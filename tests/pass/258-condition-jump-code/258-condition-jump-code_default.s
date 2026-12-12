@@ -11,9 +11,7 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_12
 __MATH0                 = __LVSLOT_13
-__MATH1                 = __LVSLOT_14
 __TMP0                  = __LVSLOT_15
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_16
@@ -22,9 +20,7 @@ __TMP3                  = __LVSLOT_17
 _R                      = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_12:	.res 32
 __LVSLOT_13:	.res 4
-__LVSLOT_14:	.res 4
 __LVSLOT_15:	.res 2
 __LVSLOT_16:	.res 2
 __LVSLOT_17:	.res 2
@@ -42,7 +38,7 @@ _CALLS:	.res 1
 _MAIN$A:	.res 1
 ; Word variables
 ; Long variables
-; ZP usage: 69 of 256 bytes ($00-$44), 187 free
+; ZP usage: 33 of 256 bytes ($00-$20), 223 free
 ; ---------------------------------------------------------------------------
 
 
@@ -70,9 +66,9 @@ _T$V                    = __LVSLOT_2
 	STA _T$V
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 13:     calls = calls * 4 + v
 	LDA _CALLS
+	ASL A
+	ASL A
 	LDX #$00
-	ASL
-	ASL
 	CLC
 	ADC _T$V
 	STA _CALLS
@@ -114,6 +110,7 @@ __ZAP_bool_true_1:
 __ZAP_bool_false_2:
 	LDA #$00
 __ZAP_bool_end_3:
+	CMP #$00
 	RTS
 
 
@@ -891,71 +888,36 @@ __ZAP_bool_end_189:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 157:     k = (a < 9) + (b < 9) + (a == 5 && b == 0)
 	LDA _MAIN$A
 	CMP #$09
-	BCC __ZAP_CMP_TRUE_190
-	LDA #$00
-	JMP __ZAP_CMP_END_191
-__ZAP_CMP_TRUE_190:
+	BCS __ZAP_bool_false_191
 	LDA #$01
-__ZAP_CMP_END_191:
-	STA __MATH0
-	LDA __MATH0
-	STA __MATH_STACK+0
+	JMP __ZAP_bool_end_192
+__ZAP_bool_false_191:
+	LDA #$00
+__ZAP_bool_end_192:
+	STA __TMP1
 	LDA _MAIN$B
 	CMP #$09
-	BCC __ZAP_CMP_TRUE_192
-	LDA #$00
-	JMP __ZAP_CMP_END_193
-__ZAP_CMP_TRUE_192:
+	BCS __ZAP_bool_false_194
 	LDA #$01
-__ZAP_CMP_END_193:
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
+	JMP __ZAP_bool_end_195
+__ZAP_bool_false_194:
+	LDA #$00
+__ZAP_bool_end_195:
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0
-	STA __MATH_STACK+0
+	ADC __TMP1
+	STA __TMP1
 	LDA _MAIN$A
 	CMP #$05
-	BEQ __ZAP_CMP_TRUE_194
-	LDA #$00
-	JMP __ZAP_CMP_END_195
-__ZAP_CMP_TRUE_194:
-	LDA #$01
-__ZAP_CMP_END_195:
-	STA __MATH0
-	LDA __MATH0
-	STA __MATH_STACK+1
+	BNE __ZAP_bool_false_197
 	LDA _MAIN$B
-	CMP #$00
-	BEQ __ZAP_CMP_TRUE_196
-	LDA #$00
-	JMP __ZAP_CMP_END_197
-__ZAP_CMP_TRUE_196:
+	BNE __ZAP_bool_false_197
 	LDA #$01
-__ZAP_CMP_END_197:
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH1
-	LDA __MATH0
-	BEQ __ZAP_AND_ZERO_198
-	LDA __MATH1
-	BEQ __ZAP_AND_ZERO_198
-	LDA #$01
-	JMP __ZAP_AND_END_199
-__ZAP_AND_ZERO_198:
+	JMP __ZAP_bool_end_198
+__ZAP_bool_false_197:
 	LDA #$00
-__ZAP_AND_END_199:
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
+__ZAP_bool_end_198:
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0
+	ADC __TMP1
 	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 158:     r[34] = k                       ; 03
 	LDA _MAIN$K
@@ -1012,38 +974,20 @@ __ZAP_bool_end_202:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 168:     l = a == 5 || b == 2
 	LDA _MAIN$A
 	CMP #$05
-	BEQ __ZAP_CMP_TRUE_205
-	LDA #$00
-	JMP __ZAP_CMP_END_206
-__ZAP_CMP_TRUE_205:
-	LDA #$01
-__ZAP_CMP_END_206:
-	STA __MATH0
-	LDA __MATH0
-	STA __MATH_STACK+0
+	BEQ __ZAP_bool_true_205
 	LDA _MAIN$B
 	CMP #$02
-	BEQ __ZAP_CMP_TRUE_207
-	LDA #$00
-	JMP __ZAP_CMP_END_208
-__ZAP_CMP_TRUE_207:
+	BNE __ZAP_bool_false_206
+__ZAP_bool_true_205:
 	LDA #$01
-__ZAP_CMP_END_208:
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
-	BNE __ZAP_OR_ONE_209
-	LDA __MATH1
-	BNE __ZAP_OR_ONE_209
+	JMP __ZAP_bool_end_207
+__ZAP_bool_false_206:
 	LDA #$00
-	JMP __ZAP_OR_END_210
-__ZAP_OR_ONE_209:
-	LDA #$01
-__ZAP_OR_END_210:
+__ZAP_bool_end_207:
 	STA __MATH0
-	LDX #$00
-	LDA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDX #$00
 	LDA __MATH0
 	STA _MAIN$L
@@ -1067,39 +1011,39 @@ __ZAP_OR_END_210:
 	ORA _MAIN$LZ+1
 	ORA _MAIN$LZ+2
 	ORA _MAIN$LZ+3
-	BNE __ZAP_bool_false_212
+	BNE __ZAP_bool_false_211
 	LDA #$01
-	JMP __ZAP_bool_end_213
-__ZAP_bool_false_212:
+	JMP __ZAP_bool_end_212
+__ZAP_bool_false_211:
 	LDA #$00
-__ZAP_bool_end_213:
+__ZAP_bool_end_212:
 	STA _R+43
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 172:     r[44] = w > 0 && l > 0          ; 01
 	LDA _MAIN$W
 	ORA _MAIN$W+1
-	BEQ __ZAP_bool_false_215
+	BEQ __ZAP_bool_false_214
 	LDA _MAIN$L+3
 	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_218
+	BNE __ZAP_CMP32_DECIDE_217
 	LDA _MAIN$L+2
 	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_218
+	BNE __ZAP_CMP32_DECIDE_217
 	LDA _MAIN$L+1
 	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_218
+	BNE __ZAP_CMP32_DECIDE_217
 	LDA _MAIN$L
 	CMP #$00
-__ZAP_CMP32_DECIDE_218:
-	BEQ __ZAP_REL_ELSE_TMP_219
-	BCS __ZAP_bool_true_214
-__ZAP_REL_ELSE_TMP_219:
-	JMP __ZAP_bool_false_215
-__ZAP_bool_true_214:
+__ZAP_CMP32_DECIDE_217:
+	BEQ __ZAP_REL_ELSE_TMP_218
+	BCS __ZAP_bool_true_213
+__ZAP_REL_ELSE_TMP_218:
+	JMP __ZAP_bool_false_214
+__ZAP_bool_true_213:
 	LDA #$01
-	JMP __ZAP_bool_end_216
-__ZAP_bool_false_215:
+	JMP __ZAP_bool_end_215
+__ZAP_bool_false_214:
 	LDA #$00
-__ZAP_bool_end_216:
+__ZAP_bool_end_215:
 	STA _R+44
 	RTS
 ; ---------------------------------------------------------------------------

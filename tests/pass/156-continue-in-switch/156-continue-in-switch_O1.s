@@ -52,10 +52,8 @@ __ZAP_while_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 15:         switch i
 	LDA _MAIN$I
 	CMP #$03
-	BNE __ZAP_endswitch_4
+	BEQ __ZAP_while_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 17:             continue    ; jumps to while condition check, skipping cnt++
-	JMP __ZAP_while_1
-__ZAP_endswitch_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 19:         cnt = cnt + 1   ; runs for i=1,2,4,5 but NOT i=3
 	INC _MAIN$CNT
 	JMP __ZAP_while_1
@@ -85,10 +83,8 @@ __ZAP_repeat_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 34:         switch k
 	LDA _MAIN$K
 	CMP #$02
-	BNE __ZAP_endswitch_16
+	BEQ __ZAP_repeat_cond_14
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 36:             continue    ; jumps to [until k==5], skipping cnt++
-	JMP __ZAP_repeat_cond_14
-__ZAP_endswitch_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 38:         cnt = cnt + 1   ; runs for k=1,3,4,5 but NOT k=2
 	INC _MAIN$CNT
 __ZAP_repeat_cond_14:

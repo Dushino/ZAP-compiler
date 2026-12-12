@@ -656,6 +656,7 @@ def validate_body_exprs(
             sw_type = validate_expr_fn(st.expr, st)
             _check_uninit(st.expr, st)
             # Validate the switch structure: kind, case uniqueness, label ranges.
+            case_inits: list[set[str]] = []
             try:
                 # A value or an lvalue (array element, struct field); not an address
                 # (array name) and not a whole struct
@@ -665,7 +666,6 @@ def validate_body_exprs(
 
                 seen_default = False
                 seen_values: set[int] = set()
-                case_inits: list[set[str]] = []
 
                 for case in st.cases:
                     if case.is_default:

@@ -187,24 +187,16 @@ _MAIN$LARR64            = __LVSLOT_9
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 36:     lptr^ = $11223344
 	LDA #$44
-	STA __MATH0
-	LDA #$33
-	STA __MATH0+1
-	LDA #$22
-	STA __MATH0+2
-	LDA #$11
-	STA __MATH0+3
 	LDY #$00
-	LDA __MATH0
-	STA (_MAIN$LPTR),Y
+	STA (_MAIN$LPTR)
+	LDA #$33
 	INY
-	LDA __MATH0+1
 	STA (_MAIN$LPTR),Y
+	LDA #$22
 	INY
-	LDA __MATH0+2
 	STA (_MAIN$LPTR),Y
+	LDA #$11
 	INY
-	LDA __MATH0+3
 	STA (_MAIN$LPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 37:     if lval == $11223344
 	LDA _LVAL+3
@@ -234,15 +226,16 @@ __ZAP_else_1:
 	INC _MAIN$LPTR+1
 __ZAP_CARRY_ADD_PTR_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/163-long-ptr-and-array-init/163-long-ptr-and-array-init.zap 44:     if lptr^ == $AABBCCDD
+	LDY #$00
 	LDA (_MAIN$LPTR)
 	STA __MATH0
-	LDY #1
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+1
-	LDY #2
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+2
-	LDY #3
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+3
 	CMP #$AA

@@ -11,16 +11,12 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_4
-__MATH1                 = __LVSLOT_5
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_2:	.res 1
-__LVSLOT_4:	.res 4
-__LVSLOT_5:	.res 4
 ; Byte variables
-; ZP usage: 9 of 256 bytes ($00-$08), 247 free
+; ZP usage: 1 of 256 bytes ($00-$00), 255 free
 ; ---------------------------------------------------------------------------
 
 
@@ -66,20 +62,15 @@ _MAIN$SUM               = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/011-arrays-mixed/011-arrays-mixed.zap 9:     sum = arr[0] + arr[1] + arr[2]
 	LDA _MAIN$ARR
 	LDX _MAIN$ARR+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA _MAIN$ARR+2
-	LDX _MAIN$ARR+3
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA _MAIN$ARR+4
-	LDX _MAIN$ARR+5
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _MAIN$ARR+2
+	TAY
+	TXA
+	ADC _MAIN$ARR+3
+	TAX
+	TYA
+	CLC
+	ADC _MAIN$ARR+4
 	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/011-arrays-mixed/011-arrays-mixed.zap 10:     result = sum
 	LDA _MAIN$SUM
@@ -91,36 +82,4 @@ _MAIN$SUM               = __LVSLOT_2
 
 
 .segment "CODE"
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	RTS
-; __SUB16: 16-bit subtraction (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=difference (32-bit, high word cleared)
-__SUB16:
-	LDA __MATH0
-	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	SBC __MATH1+1
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	RTS
 ; End of file

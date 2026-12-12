@@ -44,7 +44,6 @@ __ZAP_repeat_1:
 	CMP #$03
 	BNE __ZAP_repeat_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/117-repeat-until/117-repeat-until.zap 10:     result = count
-	LDA _MAIN$COUNT
 	STA _RESULT
 	RTS
 

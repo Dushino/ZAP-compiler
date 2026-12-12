@@ -42,7 +42,6 @@ _ADD2$B                 = __LVSLOT_2
 	BEQ __ZAP_else_1
 	BCC __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/043-functions-basic/043-functions-basic.zap 7:         return a
-	LDA _ADD2$A
 	RTS
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/043-functions-basic/043-functions-basic.zap 10:     return a + b

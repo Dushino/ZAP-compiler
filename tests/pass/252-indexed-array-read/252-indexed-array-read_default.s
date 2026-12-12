@@ -227,7 +227,7 @@ __ZAP_ARR_COPY_1:
 	LDA _BIG+299
 	STA _R+16
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 56:     r[17] = (pa[1])^        ; 63  pointer array element
-	LDX #$02    ; byte offset = index * element_width
+	LDX #$02
 	LDA (_MAIN$PA,X)
 	STA _R+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 57:     w = gw[i] + gw[i]       ; 0204

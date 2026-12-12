@@ -10,13 +10,11 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_11
 __TMP0                  = __LVSLOT_13
 ; Fixed-address variables
 _R                      = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_11:	.res 4
 __LVSLOT_13:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
@@ -31,7 +29,7 @@ _G:	.res 1
 _K:	.res 1
 ; Word variables
 _LASTW:	.res 2
-; ZP usage: 22 of 256 bytes ($00-$15), 234 free
+; ZP usage: 18 of 256 bytes ($00-$11), 238 free
 ; ---------------------------------------------------------------------------
 
 
@@ -298,13 +296,11 @@ __ZAP_bool_end_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 62:     pw2(w + 1, $1234, y)        ; 45 34 22  (y must survive id(4) above)
 	LDA _MAIN$W
 	LDX _MAIN$W+1
-	STX __MATH0+1
 	CLC
 	ADC #$01
-	BCC __ZAP_ADD16C_NC_5
-	INC __MATH0+1
-__ZAP_ADD16C_NC_5:
-	LDX __MATH0+1
+	BCC __ZAP_NO_CARRY_5
+	INX
+__ZAP_NO_CARRY_5:
 	PHA
 	PHX
 	LDA #$34

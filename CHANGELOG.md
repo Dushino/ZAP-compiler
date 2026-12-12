@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — wrong code in all versions so far
+
+- **An operand next to a function call** could be destroyed by the call: `a + f(x) + 1`,
+  `w & f(x)`, `p + f(x)`, `g - a[i] * 2`, `g + (a[i] - a[i-1])`. The same held for an index
+  with a call or a computed index (`a[f(x)] = v`, `p[f(x)]`, `p^.arr[i]`): the program wrote
+  to a wrong address.
+- **`x = 5` followed by `x = f()`**: the first store was removed although `f` read `x`.
+- **Array fields** that do not start at offset 0 of the struct (`s.arr[i]`) were read and
+  written at a wrong address.
+- **`arr[i].field` after a branch or a call**: a remembered address was used although the
+  code that computed it had not run or `i` had changed.
+- **`p = q` for pointers to structs** copied the size of the struct instead of 2 bytes and
+  overwrote the following variables.
+- **`long ^` pointers** in struct fields and compound expressions were handled as 32-bit
+  values. The offset of `long ^`, `word ^` and struct pointers was not scaled in some
+  assignments (`word w = p + i`).
+- **`p[i]` through a pointer variable** was typed as a pointer: `w[i] + 1` was wrong and
+  `p[i] == 20` was rejected.
+- **An array name in arithmetic** (`p = arr + i`) loaded the first bytes of the array
+  instead of its address.
+- **`if a * b`, `if f()`** could take the wrong branch when the BYTE result was computed from
+  a wider value.
+- **`PEEK` / `POKE` with a computed BYTE address** or with `LOWW()` / `HIGHW()` used a wrong
+  address.
+- **`w &= b`, `l |= w`** with a narrower operand used the bytes behind it.
+- **LONG, pointer and array fields of const structs** were stored with a wrong size in ROM.
+- **`(a & 48) ^ ~b`**: a unary operator on the right destroyed the left operand.
+- **-O1 changed user `asm` blocks** (and removed jumps in them even without -O1). They are
+  now emitted exactly as written.
+- -O1: several optimizer rules ignored later uses of X, changed index registers, aliases
+  and branch targets.
+
+### Added
+
+- A `volatile` pointer also protects the data behind it; `PEEK` and `POKE` are always
+  performed.
+- Struct values can be assigned, passed and compared at any location (`arr[i] = p^`,
+  `f(arr[i])`, `arr[i] == s.field`).
+- Array fields through a pointer (`p^.arr[i]`) and in nested structs.
+- `a ^ (b + 1)` and `a ^ ~b` are accepted as XOR.
+- Warning for `HIGH()` of a BYTE expression.
+- Test matrices checked against a model: operands with calls, elements and dereferences
+  (`combo.py --leaves`), assignment targets (`storecombo.py`), pointers (`ptrcombo.py`).
+  New tests 283–309.
+
+### Changed — code generation
+
+- The RPN evaluator was replaced by direct code for `+ - & | ^` and shifts. The test suite
+  is about 11 % smaller and 15 % faster.
+- Multiplication by a constant uses shifts and additions for every constant where it pays
+  off; shifts by 8 or more are byte moves; `p[i]`
+  and `POKE(address + i, v)` are `LDY i / … (p),Y`.
+- Text-based peephole rules were replaced by value and liveness analysis in `regopt.py`.
+
 ## [0.9.6] - 2026-12
 
 ### Changed — language semantics (may require source changes)

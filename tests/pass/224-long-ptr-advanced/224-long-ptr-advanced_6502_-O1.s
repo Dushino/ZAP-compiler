@@ -10,7 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_6
 __MATH0                 = __LVSLOT_7
 __MATH1                 = __LVSLOT_8
 __TMP0                  = __LVSLOT_9
@@ -27,7 +26,6 @@ __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 4
 __LVSLOT_4:	.res 4
 __LVSLOT_5:	.res 1
-__LVSLOT_6:	.res 32
 __LVSLOT_7:	.res 4
 __LVSLOT_8:	.res 4
 __LVSLOT_9:	.res 2
@@ -36,7 +34,7 @@ __LVSLOT_9:	.res 2
 ; Long variables
 _LVAL1:	.res 4
 _LVAL2:	.res 4
-; ZP usage: 69 of 256 bytes ($00-$44), 187 free
+; ZP usage: 37 of 256 bytes ($00-$24), 219 free
 ; ---------------------------------------------------------------------------
 
 
@@ -112,22 +110,18 @@ _MAIN$J                 = __LVSLOT_5
 	STX _MAIN$LPTR2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 32:     dist = lptr - lptr2
 	LDA _MAIN$LPTR
-	STA __MATH0
+	SEC
+	SBC _MAIN$LPTR2
+	STA __TMP3
 	LDA _MAIN$LPTR+1
-	STA __MATH0+1
-	LDA _MAIN$LPTR2
-	LDX _MAIN$LPTR2+1
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
+	SBC _MAIN$LPTR2+1
+	STA __TMP3+1
+	LSR __TMP3+1
+	ROR __TMP3
+	LSR __TMP3+1
+	ROR __TMP3
+	LDA __TMP3
+	LDX __TMP3+1
 	STA __MATH0
 	STX __MATH0+1
 	LDA #$00
@@ -141,8 +135,6 @@ _MAIN$J                 = __LVSLOT_5
 	STA _MAIN$DIST+2
 	STA _MAIN$DIST+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 33:     if dist == 3
-	BNE __ZAP_else_1
-	BNE __ZAP_else_1
 	TXA
 	BNE __ZAP_else_1
 	LDA _MAIN$DIST
@@ -174,24 +166,16 @@ __ZAP_else_5:
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 46:     lptr^ = lval2
 	LDA _LVAL2
-	STA __MATH0
-	LDA _LVAL2+1
-	STA __MATH0+1
-	LDA _LVAL2+2
-	STA __MATH0+2
-	LDA _LVAL2+3
-	STA __MATH0+3
 	LDY #$00
-	LDA __MATH0
 	STA (_MAIN$LPTR),Y
+	LDA _LVAL2+1
 	INY
-	LDA __MATH0+1
 	STA (_MAIN$LPTR),Y
+	LDA _LVAL2+2
 	INY
-	LDA __MATH0+2
 	STA (_MAIN$LPTR),Y
+	LDA _LVAL2+3
 	INY
-	LDA __MATH0+3
 	STA (_MAIN$LPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 47:     if lval1 == $11223344
 	LDA _LVAL1+3
@@ -219,53 +203,29 @@ __ZAP_else_9:
 	STA _MAIN$J
 __ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 55:         sum = sum + lptr^
-	LDA _MAIN$SUM
-	STA __MATH0
-	LDA _MAIN$SUM+1
-	STA __MATH0+1
-	LDA _MAIN$SUM+2
-	STA __MATH0+2
-	LDA _MAIN$SUM+3
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDY #$00
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0
-	LDY #1
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+1
-	LDY #2
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+2
-	LDY #3
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+3
-	LDA __MATH0
+	LDA _MAIN$SUM
 	STA __MATH1
-	LDA __MATH0+1
+	LDA _MAIN$SUM+1
 	STA __MATH1+1
-	LDA __MATH0+2
+	LDA _MAIN$SUM+2
 	STA __MATH1+2
-	LDA __MATH0+3
+	LDA _MAIN$SUM+3
 	STA __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
 	JSR ADD32
-	LDA __MATH0
 	LDX __MATH0+1
+	LDA __MATH0
 	STA _MAIN$SUM
 	TXA
 	STA _MAIN$SUM+1
@@ -284,9 +244,7 @@ __ZAP_CARRY_ADD_PTR_17:
 	INC _MAIN$J
 	LDA _MAIN$J
 	CMP #$04
-	BCS __ZAP_endfor_16
-	JMP __ZAP_for_body_13
-__ZAP_endfor_16:
+	BCC __ZAP_for_body_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 59:     if sum == $AAAAAAAA
 	LDA _MAIN$SUM+3
 	CMP #$AA
@@ -325,24 +283,6 @@ COPY_BYTES_LOOP:
 	DEX
 	BNE COPY_BYTES_LOOP
 COPY_BYTES_DONE:
-	RTS
-__SUB16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __SUB16: 16-bit subtraction (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=difference (32-bit, high word cleared)
-__SUB16:
-	LDA __MATH0
-	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	SBC __MATH1+1
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
 	RTS
 ADD32:
 	LDA __MATH0

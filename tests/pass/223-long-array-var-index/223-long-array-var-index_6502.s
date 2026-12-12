@@ -16,10 +16,12 @@ __TMP0                  = __LVSLOT_7
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_8
 __TMP3                  = __LVSLOT_9
+__TMP4                  = __LVSLOT_10
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
+__LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 4
 __LVSLOT_5:	.res 4
@@ -29,7 +31,7 @@ __LVSLOT_9:	.res 2
 ; Byte variables
 ; Word variables
 ; Long variables
-; ZP usage: 19 of 256 bytes ($00-$12), 237 free
+; ZP usage: 21 of 256 bytes ($00-$14), 235 free
 ; ---------------------------------------------------------------------------
 
 
@@ -113,14 +115,12 @@ __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 34:     val = larr[wi]
 	LDA _MAIN$WI
 	LDX _MAIN$WI+1
-	STA __TMP3
-	STX __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	LDA __TMP3
-	LDX __TMP3+1
+	STX __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
 	ADC #<_LARR
 	STA __TMP0
@@ -211,41 +211,31 @@ __ZAP_endif_10:
 	LDA #$00
 	STA _MAIN$WI+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 48:     larr[wi] = $11223344
-	LDA #$44
-	STA __MATH0
-	LDA #$33
-	STA __MATH0+1
-	LDA #$22
-	STA __MATH0+2
-	LDA #$11
-	STA __MATH0+3
 	LDA _MAIN$WI
 	LDX _MAIN$WI+1
-	STA __TMP3
-	STX __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	LDA __TMP3
-	LDX __TMP3+1
+	STX __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
 	ADC #<_LARR
 	STA __TMP0
 	TXA
 	ADC #>_LARR
 	STA __TMP0+1
+	LDA #$44
 	LDY #$00
-	LDA __MATH0
 	STA (__TMP0),Y
+	LDA #$33
 	INY
-	LDA __MATH0+1
 	STA (__TMP0),Y
+	LDA #$22
 	INY
-	LDA __MATH0+2
 	STA (__TMP0),Y
+	LDA #$11
 	INY
-	LDA __MATH0+3
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 49:     if larr[2] == $11223344
 	LDA _LARR+11

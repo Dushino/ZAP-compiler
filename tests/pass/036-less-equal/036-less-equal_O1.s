@@ -49,32 +49,16 @@ _MAIN$X1                = __LVSLOT_3
 	LDA #$0A
 	STA _MAIN$X1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 8:     if x <= y 
-	CMP _MAIN$Y
-	BCC __ZAP_then_3
-	BNE __ZAP_else_1
-__ZAP_then_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 9:         result = 1
 	LDA #$01
 	STA _RESULT
-__ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 12:     if x <= x1
 	LDX #$00
-	CPX _MAIN$X1+1
-	BCC __ZAP_then_6
-	BEQ __ZAP_LE_CHK_HI_8
-	BNE __ZAP_else_4
-__ZAP_LE_CHK_HI_8:
-	LDA _MAIN$X
-	CMP _MAIN$X1
-	BCC __ZAP_then_6
-	BNE __ZAP_else_4
-__ZAP_then_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 13:         result = result + $10 
 	LDA _RESULT
 	CLC
 	ADC #$10
 	STA _RESULT
-__ZAP_else_4:
 	RTS
 
 

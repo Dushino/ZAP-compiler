@@ -45,7 +45,6 @@ _MAIN$Y                 = __LVSLOT_2
 	LDA _MAIN$X
 	CMP _MAIN$Y
 	BEQ __ZAP_else_1
-	BCC __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/030-conditional-true/030-conditional-true.zap 8:         result = 1
 	LDA #$01
 	STA _RESULT

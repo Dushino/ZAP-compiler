@@ -10,7 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_2
 __MATH0                 = __LVSLOT_3
 __MATH1                 = __LVSLOT_4
 __TMP0                  = __LVSLOT_5
@@ -21,14 +20,13 @@ __TMP3                  = __LVSLOT_7
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_2:	.res 32
 __LVSLOT_3:	.res 4
 __LVSLOT_4:	.res 4
 __LVSLOT_5:	.res 2
 __LVSLOT_6:	.res 2
 __LVSLOT_7:	.res 2
 ; Byte variables
-; ZP usage: 49 of 256 bytes ($00-$30), 207 free
+; ZP usage: 17 of 256 bytes ($00-$10), 239 free
 ; ---------------------------------------------------------------------------
 
 
@@ -73,38 +71,27 @@ _MAIN$I                 = __LVSLOT_1
 	STA __MATH0+2
 	LDA _LARR+3
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA #$E8
-	LDX #$03
 	STA __MATH1
-	STX __MATH1+1
+	LDA #$03
+	STA __MATH1+1
 	LDA #$00
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA __MATH_STACK+3
 	JSR ADD32
 	LDA __MATH0
-	LDX __MATH0+1
 	STA _LARR
-	TXA
+	LDA __MATH0+1
 	STA _LARR+1
 	LDA __MATH0+2
 	STA _LARR+2
 	LDA __MATH0+3
 	STA _LARR+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 20:     if larr[0] == 1000
-	CMP #$00
 	BNE __ZAP_else_1
 	LDA _LARR+2
 	BNE __ZAP_else_1
-	TXA
+	LDA _LARR+1
 	CMP #$03
 	BNE __ZAP_else_1
 	LDA _LARR
@@ -122,26 +109,16 @@ __ZAP_else_1:
 	STA __MATH0+2
 	LDA _LARR+7
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA #$02
-	LDX #$00
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
-	LDA __MATH_STACK+3
+	LDA #$00
+	STA __MATH1+1
+	STA __MATH1+2
+	STA __MATH1+3
 	JSR MUL32
 	LDA __MATH0
-	LDX __MATH0+1
 	STA _LARR+4
-	TXA
+	LDA __MATH0+1
 	STA _LARR+5
 	LDA __MATH0+2
 	STA _LARR+6
@@ -153,7 +130,7 @@ __ZAP_else_1:
 	LDA _LARR+6
 	CMP #$22
 	BNE __ZAP_else_5
-	TXA
+	LDA _LARR+5
 	CMP #$22
 	BNE __ZAP_else_5
 	LDA _LARR+4
@@ -171,21 +148,28 @@ __ZAP_else_5:
 	STA __MATH0+2
 	LDA _LARR+11
 	STA __MATH0+3
+	LDA #$0F
+	STA __MATH1
+	LDA #$00
+	STA __MATH1+1
+	STA __MATH1+2
+	STA __MATH1+3
 	LDA __MATH0
-	ORA #$0F
+	ORA __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	ORA #$00
+	ORA __MATH1+1
 	STA __MATH0+1
 	LDA __MATH0+2
-	ORA #$00
+	ORA __MATH1+2
 	STA __MATH0+2
 	LDA __MATH0+3
-	ORA #$00
+	ORA __MATH1+3
 	STA __MATH0+3
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _LARR+8
-	LDA __MATH0+1
+	TXA
 	STA _LARR+9
 	LDA __MATH0+2
 	STA _LARR+10
@@ -197,7 +181,7 @@ __ZAP_else_5:
 	LDA _LARR+10
 	CMP #$33
 	BNE __ZAP_else_9
-	LDA _LARR+9
+	TXA
 	CMP #$33
 	BNE __ZAP_else_9
 	LDA _LARR+8
@@ -223,24 +207,15 @@ __ZAP_while_13:
 	STA __MATH0+2
 	LDA _LARR+3
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA #$01
-	LDX #$00
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
-	LDA __MATH_STACK+3
+	LDA #$00
+	STA __MATH1+1
+	STA __MATH1+2
+	STA __MATH1+3
 	JSR ADD32
-	LDA __MATH0
 	LDX __MATH0+1
+	LDA __MATH0
 	STA _LARR
 	TXA
 	STA _LARR+1

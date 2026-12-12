@@ -10,13 +10,10 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP0                  = __LVSLOT_5
 __TMP1:	.res 2
 ; Fixed-address variables
 _RESULT                 = $9C40
-; Shared slots (for aliased locals)
-__LVSLOT_5:	.res 2
-; ZP usage: 4 of 256 bytes ($00-$03), 252 free
+; ZP usage: 2 of 256 bytes ($00-$01), 254 free
 ; ---------------------------------------------------------------------------
 
 
@@ -42,84 +39,22 @@ GLOBAL_START:
 _MAIN:
 _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 9:     r.values[0] = $02
-	LDA #<_MAIN$R
-	LDX #>_MAIN$R
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	LDA #$00
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDA #2
-	LDY #$00
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 10:     r.values[1] = $14
-	LDA #<_MAIN$R
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$01
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TYA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDA #20
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 11:     r.values[2] = $06
-	LDA #<_MAIN$R
-	STA __TMP0
-	STX __TMP0+1
 	LDA #$02
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TYA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDA #6
-	STA (__TMP0),Y
+	STA _MAIN$R
+; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 10:     r.values[1] = $14
+	LDA #$14
+	STA _MAIN$R+1
+; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 11:     r.values[2] = $06
+	LDA #$06
+	STA _MAIN$R+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 12:     result = r.values[0] + r.values[1] + r.values[2] ; $1C
-	LDA #<_MAIN$R
-	STA __TMP0
-	STX __TMP0+1
-	TYA
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TYA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA _MAIN$R
 	STA __TMP1
-	LDA #<_MAIN$R
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$01
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TYA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA _MAIN$R+1
 	CLC
 	ADC __TMP1
 	STA __TMP1
-	LDA #<_MAIN$R
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$02
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TYA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA _MAIN$R+2
 	CLC
 	ADC __TMP1
 	STA _RESULT

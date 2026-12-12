@@ -53,6 +53,15 @@ _MAIN$LL                = __LVSLOT_3
 	LDA #$AA
 	STA _MAIN$BB
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 16:     ll = aa & bb
+	LDA _MAIN$AA
+	LDX #$00
+	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	LDA #$00
+	STA __MATH0+2
+	LDA #$00
+	STA __MATH0+3
 	LDA _MAIN$BB
 	STA __MATH1
 	LDA #$00
@@ -61,14 +70,6 @@ _MAIN$LL                = __LVSLOT_3
 	STA __MATH1+2
 	LDA #$00
 	STA __MATH1+3
-	LDA _MAIN$AA
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -81,6 +82,8 @@ _MAIN$LL                = __LVSLOT_3
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$LL
 	LDA __MATH0+1
@@ -128,6 +131,15 @@ __ZAP_endif_6:
 	LDA #$AA
 	STA _MAIN$BB
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 27:     ll = aa | bb
+	LDA _MAIN$AA
+	LDX #$00
+	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	LDA #$00
+	STA __MATH0+2
+	LDA #$00
+	STA __MATH0+3
 	LDA _MAIN$BB
 	STA __MATH1
 	LDA #$00
@@ -136,14 +148,6 @@ __ZAP_endif_6:
 	STA __MATH1+2
 	LDA #$00
 	STA __MATH1+3
-	LDA _MAIN$AA
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
 	LDA __MATH0
 	ORA __MATH1
 	STA __MATH0
@@ -156,6 +160,8 @@ __ZAP_endif_6:
 	LDA __MATH0+3
 	ORA __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$LL
 	LDA __MATH0+1
@@ -203,6 +209,15 @@ __ZAP_endif_13:
 	LDA #$55
 	STA _MAIN$BB
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 38:     ll = aa ^ bb
+	LDA _MAIN$AA
+	LDX #$00
+	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	LDA #$00
+	STA __MATH0+2
+	LDA #$00
+	STA __MATH0+3
 	LDA _MAIN$BB
 	STA __MATH1
 	LDA #$00
@@ -211,14 +226,6 @@ __ZAP_endif_13:
 	STA __MATH1+2
 	LDA #$00
 	STA __MATH1+3
-	LDA _MAIN$AA
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
@@ -231,6 +238,8 @@ __ZAP_endif_13:
 	LDA __MATH0+3
 	EOR __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$LL
 	LDA __MATH0+1

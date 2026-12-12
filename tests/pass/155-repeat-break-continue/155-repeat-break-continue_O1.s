@@ -55,7 +55,6 @@ __ZAP_repeat_1:
 	LDA _MAIN$I
 	CMP #$03
 	BEQ __ZAP_endrepeat_3
-	LDA _MAIN$I
 	CMP #$0A
 	BNE __ZAP_repeat_1
 __ZAP_endrepeat_3:
@@ -117,8 +116,7 @@ __ZAP_while_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 49:             if k == 3
 	LDA _MAIN$K
 	CMP #$03
-	BEQ __ZAP_endwhile_26
-	JMP __ZAP_while_25
+	BNE __ZAP_while_25
 __ZAP_endwhile_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 53:         j = j + k               ; k==3 each time
 	LDA _MAIN$J
@@ -201,7 +199,6 @@ __ZAP_repeat_55:
 	LDA _MAIN$K
 	CMP #$02
 	BEQ __ZAP_endrepeat_57
-	LDA _MAIN$K
 	CMP #$0A
 	BNE __ZAP_repeat_55
 __ZAP_endrepeat_57:

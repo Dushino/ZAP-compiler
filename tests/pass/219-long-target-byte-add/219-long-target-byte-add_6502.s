@@ -51,6 +51,15 @@ _MAIN$L                 = __LVSLOT_3
 	LDA #$C8
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 17:     l = a + b
+	LDA _MAIN$A
+	LDX #$00
+	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	LDA #$00
+	STA __MATH0+2
+	LDA #$00
+	STA __MATH0+3
 	LDA _MAIN$B
 	STA __MATH1
 	LDA #$00
@@ -59,15 +68,9 @@ _MAIN$L                 = __LVSLOT_3
 	STA __MATH1+2
 	LDA #$00
 	STA __MATH1+3
-	LDA _MAIN$A
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$L
 	LDA __MATH0+1
@@ -104,6 +107,15 @@ __ZAP_endif_2:
 	LDA #$FF
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 25:     l = a + b
+	LDA _MAIN$A
+	LDX #$00
+	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	LDA #$00
+	STA __MATH0+2
+	LDA #$00
+	STA __MATH0+3
 	LDA _MAIN$B
 	STA __MATH1
 	LDA #$00
@@ -112,15 +124,9 @@ __ZAP_endif_2:
 	STA __MATH1+2
 	LDA #$00
 	STA __MATH1+3
-	LDA _MAIN$A
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$L
 	LDA __MATH0+1
@@ -157,6 +163,15 @@ __ZAP_endif_6:
 	LDA #$C8
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 33:     l = a - b
+	LDA _MAIN$A
+	LDX #$00
+	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	LDA #$00
+	STA __MATH0+2
+	LDA #$00
+	STA __MATH0+3
 	LDA _MAIN$B
 	STA __MATH1
 	LDA #$00
@@ -165,15 +180,9 @@ __ZAP_endif_6:
 	STA __MATH1+2
 	LDA #$00
 	STA __MATH1+3
-	LDA _MAIN$A
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$L
 	LDA __MATH0+1
@@ -210,6 +219,15 @@ __ZAP_endif_10:
 	LDA #$64
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 41:     l = a + b + 100
+	LDA _MAIN$A
+	LDX #$00
+	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	LDA #$00
+	STA __MATH0+2
+	LDA #$00
+	STA __MATH0+3
 	LDA _MAIN$B
 	STA __MATH1
 	LDA #$00
@@ -218,15 +236,9 @@ __ZAP_endif_10:
 	STA __MATH1+2
 	LDA #$00
 	STA __MATH1+3
-	LDA _MAIN$A
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA #$64
 	STA __MATH1
 	LDA #$00
@@ -236,6 +248,8 @@ __ZAP_endif_10:
 	LDA #$00
 	STA __MATH1+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$L
 	LDA __MATH0+1

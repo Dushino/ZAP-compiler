@@ -10,13 +10,12 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP1:	.res 2
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 ; Pointer variables
-; ZP usage: 4 of 256 bytes ($00-$03), 252 free
+; ZP usage: 2 of 256 bytes ($00-$01), 254 free
 ; ---------------------------------------------------------------------------
 
 
@@ -53,10 +52,8 @@ _MAIN$PP                = __LVSLOT_1
 	STA (_MAIN$PP),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/037-structs-pointers/037-structs-pointers.zap 16:     result = p.x + p.y
 	LDA _MAIN$P
-	STA __TMP1
-	LDA _MAIN$P+1
 	CLC
-	ADC __TMP1
+	ADC _MAIN$P+1
 	STA _RESULT
 	RTS
 

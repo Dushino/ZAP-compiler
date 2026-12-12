@@ -11,37 +11,41 @@
 
 .segment "ZEROPAGE"
 ; System variables
+; Fixed-address variables
+_SEEN                   = $9C40
 ; Shared slots (for aliased locals)
-__LVSLOT_1:	.res 1
-__LVSLOT_2:	.res 1
-__LVSLOT_3:	.res 2
-__LVSLOT_4:	.res 2
-__LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
+__LVSLOT_1:	.res 4
+__LVSLOT_2:	.res 4
+__LVSLOT_3:	.res 4
+__LVSLOT_4:	.res 1
+__LVSLOT_5:	.res 1
+__LVSLOT_6:	.res 2
 __LVSLOT_7:	.res 2
+__LVSLOT_8:	.res 2
 ; Pointer variables
 _GP:	.res 2
 ; Byte variables
 _GB:	.res 1
+_CNT:	.res 1
 ; Word variables
 _GW:	.res 2
 ; Long variables
 _GL:	.res 4
-; ZP usage: 25 of 256 bytes ($00-$18), 231 free
+; ZP usage: 30 of 256 bytes ($00-$1D), 226 free
 
 
 .segment "CODE"
 GLOBAL_START:
 ; Globals initialization
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 3: byte gb = $42
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 4: byte gb = $42
 	LDA #$42
 	STA _GB
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 4: word gw = $1234
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 5: word gw = $1234
 	LDA #$34
 	STA _GW
 	LDA #$12
 	STA _GW+1
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 5: long gl = $12345678
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 6: long gl = $12345678
 	LDA #$78
 	STA _GL
 	LDA #$56
@@ -50,7 +54,7 @@ GLOBAL_START:
 	STA _GL+2
 	LDA #$12
 	STA _GL+3
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 6: byte ^gp = $2000
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 7: byte ^gp = $2000
 	STZ _GP
 	LDA #$20
 	STA _GP+1
@@ -60,58 +64,135 @@ GLOBAL_START:
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 9: proc take_byte(byte x)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 12: proc note(long x)
+; -- Procedure NOTE --
+_NOTE:
+_NOTE$X                 = __LVSLOT_1
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 13:     seen[cnt] = x
+	LDA _CNT
+	ASL A
+	ASL A
+	TAY
+	LDA _NOTE$X
+	STA _SEEN,Y
+	LDA _NOTE$X+1
+	STA _SEEN+1,Y
+	LDA _NOTE$X+2
+	STA _SEEN+2,Y
+	LDA _NOTE$X+3
+	STA _SEEN+3,Y
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 14:     cnt += 1
+	INC _CNT
+	RTS
+
+
+; ---------------------------------------------------------------------------
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 18: proc take_byte(byte x)
 ; -- Procedure TAKE_BYTE --
 _TAKE_BYTE:
-_TAKE_BYTE$X            = __LVSLOT_2
+_TAKE_BYTE$X            = __LVSLOT_5
 	STA _TAKE_BYTE$X
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 19:     note(x)
+	LDA _TAKE_BYTE$X
+	STA _NOTE$X
+	STZ _NOTE$X+1
+	STZ _NOTE$X+2
+	STZ _NOTE$X+3
+	JSR _NOTE
 	RTS
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 12: proc take_word(word x)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 22: proc take_word(word x)
 ; -- Procedure TAKE_WORD --
 _TAKE_WORD:
-_TAKE_WORD$X            = __LVSLOT_3
+_TAKE_WORD$X            = __LVSLOT_6
 	STA _TAKE_WORD$X
 	STX _TAKE_WORD$X+1
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 23:     note(x)
+	LDA _TAKE_WORD$X
+	STA _NOTE$X
+	LDA _TAKE_WORD$X+1
+	STA _NOTE$X+1
+	STZ _NOTE$X+2
+	STZ _NOTE$X+3
+	JSR _NOTE
 	RTS
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 15: proc take_long(long x)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 26: proc take_long(long x)
 ; -- Procedure TAKE_LONG --
 _TAKE_LONG:
-_TAKE_LONG$X            = __LVSLOT_5
+_TAKE_LONG$X            = __LVSLOT_2
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 27:     note(x)
+	LDA _TAKE_LONG$X
+	STA _NOTE$X
+	LDA _TAKE_LONG$X+1
+	STA _NOTE$X+1
+	LDA _TAKE_LONG$X+2
+	STA _NOTE$X+2
+	LDA _TAKE_LONG$X+3
+	STA _NOTE$X+3
+	JSR _NOTE
 	RTS
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 18: proc take_ptr(byte ^p)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 30: proc take_ptr(byte ^p)
 ; -- Procedure TAKE_PTR --
 _TAKE_PTR:
-_TAKE_PTR$P             = __LVSLOT_7
+_TAKE_PTR$P             = __LVSLOT_8
 	STA _TAKE_PTR$P
 	STX _TAKE_PTR$P+1
+_TAKE_PTR$W             = __LVSLOT_6
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 32:     w = p
+	LDA _TAKE_PTR$P
+	STA _TAKE_PTR$W
+	LDA _TAKE_PTR$P+1
+	STA _TAKE_PTR$W+1
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 33:     note(w)
+	LDA _TAKE_PTR$W
+	STA _NOTE$X
+	LDA _TAKE_PTR$W+1
+	STA _NOTE$X+1
+	STZ _NOTE$X+2
+	STZ _NOTE$X+3
+	JSR _NOTE
 	RTS
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 21: proc take_two(byte a, word b)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 36: proc take_two(byte a, word b)
 ; -- Procedure TAKE_TWO --
 _TAKE_TWO:
-_TAKE_TWO$A             = __LVSLOT_2
-_TAKE_TWO$B             = __LVSLOT_3
+_TAKE_TWO$A             = __LVSLOT_5
+_TAKE_TWO$B             = __LVSLOT_6
 	STA _TAKE_TWO$A
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 37:     note(a)
+	LDA _TAKE_TWO$A
+	STA _NOTE$X
+	STZ _NOTE$X+1
+	STZ _NOTE$X+2
+	STZ _NOTE$X+3
+	JSR _NOTE
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 38:     note(b)
+	LDA _TAKE_TWO$B
+	STA _NOTE$X
+	LDA _TAKE_TWO$B+1
+	STA _NOTE$X+1
+	STZ _NOTE$X+2
+	STZ _NOTE$X+3
+	JSR _NOTE
 	RTS
 
 
 ; ---------------------------------------------------------------------------
 ; -- Function RET_BYTE --
 _RET_BYTE:
-_RET_BYTE$X             = __LVSLOT_1
+_RET_BYTE$X             = __LVSLOT_5
 	STA _RET_BYTE$X
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 26:     return x
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 43:     return x
 	LDA _RET_BYTE$X
 	RTS
 
@@ -119,32 +200,32 @@ _RET_BYTE$X             = __LVSLOT_1
 ; ---------------------------------------------------------------------------
 ; -- Function RET_WORD --
 _RET_WORD:
-_RET_WORD$X             = __LVSLOT_3
+_RET_WORD$X             = __LVSLOT_7
 	STA _RET_WORD$X
 	STX _RET_WORD$X+1
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 30:     return x
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 47:     return x
 	LDA _RET_WORD$X
 	LDX _RET_WORD$X+1
 	RTS
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 33: proc main()
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 50: proc main()
 ; -- Procedure MAIN --
 _MAIN:
-_MAIN$LB                = __LVSLOT_1
-_MAIN$LW                = __LVSLOT_4
-_MAIN$LL                = __LVSLOT_6
-_MAIN$R                 = __LVSLOT_1
-_MAIN$RW                = __LVSLOT_3
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 34:     byte lb = $10
+_MAIN$LB                = __LVSLOT_4
+_MAIN$LW                = __LVSLOT_7
+_MAIN$LL                = __LVSLOT_3
+_MAIN$R                 = __LVSLOT_4
+_MAIN$RW                = __LVSLOT_6
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 51:     byte lb = $10
 	LDA #$10
 	STA _MAIN$LB
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 35:     word lw = $2000
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 52:     word lw = $2000
 	STZ _MAIN$LW
 	LDA #$20
 	STA _MAIN$LW+1
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 36:     long ll = $AABBCCDD
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 53:     long ll = $AABBCCDD
 	LDA #$DD
 	STA _MAIN$LL
 	LDA #$CC
@@ -153,21 +234,23 @@ _MAIN$RW                = __LVSLOT_3
 	STA _MAIN$LL+2
 	LDA #$AA
 	STA _MAIN$LL+3
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 41:     take_byte(gb)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 56:     cnt = 0
+	STZ _CNT
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 59:     take_byte(gb)
 	LDA _GB
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 42:     take_byte(lb)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 60:     take_byte(lb)
 	LDA _MAIN$LB
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 45:     take_word(gw)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 63:     take_word(gw)
 	LDA _GW
 	LDX _GW+1
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 46:     take_word(lw)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 64:     take_word(lw)
 	LDA _MAIN$LW
 	LDX _MAIN$LW+1
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 49:     take_long(gl)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 67:     take_long(gl)
 	LDA _GL
 	STA _TAKE_LONG$X
 	LDA _GL+1
@@ -177,7 +260,7 @@ _MAIN$RW                = __LVSLOT_3
 	LDA _GL+3
 	STA _TAKE_LONG$X+3
 	JSR _TAKE_LONG
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 50:     take_long(ll)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 68:     take_long(ll)
 	LDA _MAIN$LL
 	STA _TAKE_LONG$X
 	LDA _MAIN$LL+1
@@ -187,99 +270,99 @@ _MAIN$RW                = __LVSLOT_3
 	LDA _MAIN$LL+3
 	STA _TAKE_LONG$X+3
 	JSR _TAKE_LONG
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 53:     take_byte(0)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 71:     take_byte(0)
 	LDA #$00
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 54:     take_byte(42)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 72:     take_byte(42)
 	LDA #$2A
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 55:     take_byte(255)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 73:     take_byte(255)
 	LDA #$FF
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 56:     take_byte($FF)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 74:     take_byte($FF)
 	LDA #$FF
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 59:     take_word(0)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 77:     take_word(0)
 	LDA #$00
 	LDX #$00
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 60:     take_word(255)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 78:     take_word(255)
 	LDA #$FF
 	LDX #$00
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 61:     take_word(256)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 79:     take_word(256)
 	LDA #$00
 	LDX #$01
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 62:     take_word($FFFF)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 80:     take_word($FFFF)
 	LDA #$FF
 	LDX #$FF
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 65:     take_byte(LOW(gw))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 83:     take_byte(LOW(gw))
 	LDA _GW
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 66:     take_byte(HIGH(gw))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 84:     take_byte(HIGH(gw))
 	LDA _GW+1
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 67:     take_byte(LOW(lw))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 85:     take_byte(LOW(lw))
 	LDA _MAIN$LW
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 68:     take_byte(HIGH(lw))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 86:     take_byte(HIGH(lw))
 	LDA _MAIN$LW+1
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 71:     take_word(LOWW(gl))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 89:     take_word(LOWW(gl))
 	LDA _GL
 	LDX _GL+1
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 72:     take_word(HIGHW(gl))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 90:     take_word(HIGHW(gl))
 	LDA _GL+2
 	LDX _GL+3
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 73:     take_word(LOWW(ll))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 91:     take_word(LOWW(ll))
 	LDA _MAIN$LL
 	LDX _MAIN$LL+1
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 74:     take_word(HIGHW(ll))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 92:     take_word(HIGHW(ll))
 	LDA _MAIN$LL+2
 	LDX _MAIN$LL+3
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 77:     take_byte(LOW(LOWW(gl)))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 95:     take_byte(LOW(LOWW(gl)))
 	LDA _GL
 	LDX _GL+1
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 78:     take_byte(HIGH(LOWW(gl)))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 96:     take_byte(HIGH(LOWW(gl)))
 	LDA _GL
 	LDX _GL+1
 	TXA
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 79:     take_byte(LOW(HIGHW(gl)))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 97:     take_byte(LOW(HIGHW(gl)))
 	LDA _GL+2
 	LDX _GL+3
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 80:     take_byte(HIGH(HIGHW(gl)))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 98:     take_byte(HIGH(HIGHW(gl)))
 	LDA _GL+2
 	LDX _GL+3
 	TXA
 	JSR _TAKE_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 83:     take_ptr(gp)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 101:     take_ptr(gp)
 	LDA _GP
 	LDX _GP+1
 	JSR _TAKE_PTR
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 86:     take_two(gb, gw)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 104:     take_two(gb, gw)
 	LDA _GW
 	STA _TAKE_TWO$B
 	LDA _GW+1
 	STA _TAKE_TWO$B+1
 	LDA _GB
 	JSR _TAKE_TWO
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 87:     take_two($42, $1234)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 105:     take_two($42, $1234)
 	LDA #$34
 	STA _TAKE_TWO$B
 	LDA #$12
 	STA _TAKE_TWO$B+1
 	LDA #$42
 	JSR _TAKE_TWO
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 88:     take_two(LOW(gw), gw)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 106:     take_two(LOW(gw), gw)
 	LDA _GW
 	PHA
 	LDA _GW
@@ -288,22 +371,22 @@ _MAIN$RW                = __LVSLOT_3
 	STA _TAKE_TWO$B+1
 	PLA
 	JSR _TAKE_TWO
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 91:     take_word(gb)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 109:     take_word(gb)
 	LDA _GB
 	LDX #$00
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 92:     take_word(lb)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 110:     take_word(lb)
 	LDA _MAIN$LB
 	LDX #$00
 	JSR _TAKE_WORD
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 95:     take_long(gb)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 113:     take_long(gb)
 	LDA _GB
 	STA _TAKE_LONG$X
 	STZ _TAKE_LONG$X+1
 	STZ _TAKE_LONG$X+2
 	STZ _TAKE_LONG$X+3
 	JSR _TAKE_LONG
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 96:     take_long(gw)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 114:     take_long(gw)
 	LDA _GW
 	STA _TAKE_LONG$X
 	LDA _GW+1
@@ -311,40 +394,85 @@ _MAIN$RW                = __LVSLOT_3
 	STZ _TAKE_LONG$X+2
 	STZ _TAKE_LONG$X+3
 	JSR _TAKE_LONG
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 99:     r = ret_byte(gb)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 117:     r = ret_byte(gb)
 	LDA _GB
 	JSR _RET_BYTE
 	STA _MAIN$R
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 100:     r = ret_byte($42)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 118:     note(r)
+	LDA _MAIN$R
+	STA _NOTE$X
+	STZ _NOTE$X+1
+	STZ _NOTE$X+2
+	STZ _NOTE$X+3
+	JSR _NOTE
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 119:     r = ret_byte($42)
 	LDA #$42
 	JSR _RET_BYTE
 	STA _MAIN$R
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 101:     r = ret_byte(LOW(gw))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 120:     note(r)
+	LDA _MAIN$R
+	STA _NOTE$X
+	STZ _NOTE$X+1
+	STZ _NOTE$X+2
+	STZ _NOTE$X+3
+	JSR _NOTE
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 121:     r = ret_byte(LOW(gw))
 	LDA _GW
 	JSR _RET_BYTE
 	STA _MAIN$R
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 103:     rw = ret_word(gw)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 122:     note(r)
+	LDA _MAIN$R
+	STA _NOTE$X
+	STZ _NOTE$X+1
+	STZ _NOTE$X+2
+	STZ _NOTE$X+3
+	JSR _NOTE
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 124:     rw = ret_word(gw)
 	LDA _GW
 	LDX _GW+1
 	JSR _RET_WORD
 	STA _MAIN$RW
 	STX _MAIN$RW+1
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 104:     rw = ret_word($1234)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 125:     note(rw)
+	LDA _MAIN$RW
+	STA _NOTE$X
+	LDA _MAIN$RW+1
+	STA _NOTE$X+1
+	STZ _NOTE$X+2
+	STZ _NOTE$X+3
+	JSR _NOTE
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 126:     rw = ret_word($1234)
 	LDA #$34
 	LDX #$12
 	JSR _RET_WORD
 	STA _MAIN$RW
 	STX _MAIN$RW+1
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 105:     rw = ret_word(LOWW(gl))
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 127:     note(rw)
+	LDA _MAIN$RW
+	STA _NOTE$X
+	LDA _MAIN$RW+1
+	STA _NOTE$X+1
+	STZ _NOTE$X+2
+	STZ _NOTE$X+3
+	JSR _NOTE
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 128:     rw = ret_word(LOWW(gl))
 	LDA _GL
 	LDX _GL+1
 	JSR _RET_WORD
 	STA _MAIN$RW
 	STX _MAIN$RW+1
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 108:     ret_byte(gb)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 129:     note(rw)
+	LDA _MAIN$RW
+	STA _NOTE$X
+	LDA _MAIN$RW+1
+	STA _NOTE$X+1
+	STZ _NOTE$X+2
+	STZ _NOTE$X+3
+	JSR _NOTE
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 132:     ret_byte(gb)
 	LDA _GB
 	JSR _RET_BYTE
-; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 109:     ret_word(gw)
+; /home/dusan/src/ZAP-compiler/tests/pass/206-arg-width-valid/206-arg-width-valid.zap 133:     ret_word(gw)
 	LDA _GW
 	LDX _GW+1
 	JSR _RET_WORD

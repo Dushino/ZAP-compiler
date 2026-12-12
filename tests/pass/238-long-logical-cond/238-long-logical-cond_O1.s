@@ -256,24 +256,12 @@ __ZAP_else_35:
 	LDA #$12
 	STA _MAIN$C+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 66:     if (a && b) && c
-	LDA _MAIN$A
-	ORA _MAIN$A+1
-	ORA _MAIN$A+2
-	ORA _MAIN$A+3
-	BEQ __ZAP_else_39
-	LDA _MAIN$B
-	ORA _MAIN$B+1
-	ORA _MAIN$B+2
-	ORA _MAIN$B+3
-	BEQ __ZAP_else_39
 	LDA _MAIN$C
 	ORA _MAIN$C+1
 	ORA _MAIN$C+2
 	ORA _MAIN$C+3
-	BEQ __ZAP_else_39
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 67:         result = result + 1
 	INC _RESULT
-__ZAP_else_39:
 	RTS
 
 

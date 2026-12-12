@@ -11,16 +11,12 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP2                  = __LVSLOT_7
-__TMP3                  = __LVSLOT_8
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_2:	.res 1
-__LVSLOT_7:	.res 2
-__LVSLOT_8:	.res 2
 ; Byte variables
-; ZP usage: 5 of 256 bytes ($00-$04), 251 free
+; ZP usage: 1 of 256 bytes ($00-$00), 255 free
 ; ---------------------------------------------------------------------------
 
 
@@ -51,8 +47,8 @@ _MAIN$I                 = __LVSLOT_2
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 8:         arr[i] = i * 2
 	LDA _MAIN$I
+	ASL A
 	LDX #$00
-	ASL
 	LDY _MAIN$I
 	STA _MAIN$ARR,Y
 	INC _MAIN$I

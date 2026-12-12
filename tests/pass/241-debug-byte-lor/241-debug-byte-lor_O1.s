@@ -34,13 +34,8 @@ _MAIN:
 	LDA #$01
 	STA _FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/241-debug-byte-lor/241-debug-byte-lor.zap 7:     if flag || 0
-	BNE __ZAP_then_3
-	JMP __ZAP_else_1
-__ZAP_then_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/241-debug-byte-lor/241-debug-byte-lor.zap 8:         result = 1
-	LDA #$01
 	STA _RESULT
-__ZAP_else_1:
 	RTS
 
 

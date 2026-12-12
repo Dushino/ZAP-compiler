@@ -17,6 +17,7 @@ __TMP0                  = __LVSLOT_6
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_7
 __TMP3                  = __LVSLOT_8
+__TMP4                  = __LVSLOT_9
 ; Fixed-address variables
 _R                      = $9C40
 _RW                     = $9C58
@@ -30,12 +31,13 @@ __LVSLOT_5:	.res 4
 __LVSLOT_6:	.res 2
 __LVSLOT_7:	.res 2
 __LVSLOT_8:	.res 2
+__LVSLOT_9:	.res 2
 ; Byte variables
 ; Word variables
 _WV:	.res 2
 ; Long variables
 _LV:	.res 4
-; ZP usage: 23 of 256 bytes ($00-$16), 233 free
+; ZP usage: 25 of 256 bytes ($00-$18), 231 free
 ; ---------------------------------------------------------------------------
 
 
@@ -165,19 +167,14 @@ _MAIN$LX                = __LVSLOT_2
 	STA _MAIN$LX+6
 	LDA __MATH0+3
 	STA _MAIN$LX+7
-	LDA #$2C
-	LDX #$01
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _MAIN$I
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	LDX #$00
+	LDX #$2C
+	STX __MATH0
+	LDX #$01
+	STX __MATH0+1
+	LDX #$00
+	JSR __MUL16_AX
 	LDA __MATH0
 	STA _MAIN$LX+8
 	LDA __MATH0+1
@@ -346,27 +343,33 @@ COPY_BYTES_DONE:
 	RTS
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; MUL32: __MATH0 = __MATH0 * __MATH1
-MUL32:
+; __MUL16_AX: right operand (word) in A/X
+__MUL16_AX:
+	STA __MATH1
+	STX __MATH1+1
+; __MUL16: 16x16=32 multiply (shift-add implementation)
+; Input: __MATH0 low word (multiplicand), __MATH1 low word (multiplier)
+; Output: __MATH0=product (32-bit)
+__MUL16:
 	LDA __MATH0
 	STA __TMP0
 	LDA __MATH0+1
 	STA __TMP1
-	LDA __MATH0+2
-	STA __TMP2
-	LDA __MATH0+3
-	STA __TMP3
+	STZ __TMP2
+	STZ __TMP3
+	LDA __MATH1
+	STA __TMP4
+	LDA __MATH1+1
+	STA __TMP4+1
 	STZ __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDX #32
-MUL32_LOOP:
-	LSR __MATH1+3
-	ROR __MATH1+2
-	ROR __MATH1+1
-	ROR __MATH1
-	BCC MUL32_SKIP
+	LDX #$10
+MUL16_LOOP:
+	LSR __TMP4+1
+	ROR __TMP4
+	BCC MUL16_SKIP
 	LDA __MATH0
 	CLC
 	ADC __TMP0
@@ -380,13 +383,15 @@ MUL32_LOOP:
 	LDA __MATH0+3
 	ADC __TMP3
 	STA __MATH0+3
-MUL32_SKIP:
+MUL16_SKIP:
 	ASL __TMP0
 	ROL __TMP1
 	ROL __TMP2
 	ROL __TMP3
 	DEX
-	BNE MUL32_LOOP
+	BNE MUL16_LOOP
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 ; NEG32: __MATH0 = -__MATH0 (32-bit 2's complement negation)
 ; Uses EOR #$FF + SEC/ADC to flip bits and add 1 with carry propagation

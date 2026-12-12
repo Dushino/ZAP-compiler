@@ -11,8 +11,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_5
-__TMP0                  = __LVSLOT_7
 __TMP2                  = __LVSLOT_8
 __TMP3                  = __LVSLOT_9
 ; Fixed-address variables
@@ -21,13 +19,11 @@ _RESULT                 = $9C40
 __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
-__LVSLOT_5:	.res 4
-__LVSLOT_7:	.res 2
 __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Byte variables
 ; Word variables
-; ZP usage: 14 of 256 bytes ($00-$0D), 242 free
+; ZP usage: 8 of 256 bytes ($00-$07), 248 free
 
 
 .segment "CODE"
@@ -57,53 +53,14 @@ _MAIN$HIGH              = __LVSLOT_3
 	LDA _MAIN$W
 	LDX _MAIN$W+1
 	AND #$FF
-	TAY
-	TXA
-	AND #$00
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
 	STA _MAIN$LOW
 ; /home/dusan/src/ZAP-compiler/tests/pass/090-char-word/090-char-word.zap 11:     byte high = (w >> 8) & $FF      ; $62
 	LDA _MAIN$W
 	LDX _MAIN$W+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LSR __TMP0+1
-	ROR __TMP0
-	LSR __TMP0+1
-	ROR __TMP0
-	LSR __TMP0+1
-	ROR __TMP0
-	LSR __TMP0+1
-	ROR __TMP0
-	LSR __TMP0+1
-	ROR __TMP0
-	LSR __TMP0+1
-	ROR __TMP0
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
-	AND #$FF
-	TAY
 	TXA
-	AND #$00
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	LDX #$00
+	AND #$FF
+	LDX #$00
 	STA _MAIN$HIGH
 ; /home/dusan/src/ZAP-compiler/tests/pass/090-char-word/090-char-word.zap 12:     result = low + high             ; 0x61 + 0x62 = 97 + 98 = 195 = $C3
 	LDA _MAIN$LOW

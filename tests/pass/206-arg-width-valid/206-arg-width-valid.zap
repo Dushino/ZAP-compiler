@@ -1,24 +1,41 @@
-; Argument width validation — all valid combinations
+; Argument width validation — all valid combinations.  Every argument and return value
+; is recorded in seen[] (fixed address, independent of the memory layout).
 
 byte gb = $42
 word gw = $1234
 long gl = $12345678
 byte ^gp = $2000
 
+long seen[43] @40000
+byte cnt
+
+proc note(long x)
+    seen[cnt] = x
+    cnt += 1
+end
+
 ; --- Procedures with various param types ---
 proc take_byte(byte x)
+    note(x)
 end
 
 proc take_word(word x)
+    note(x)
 end
 
 proc take_long(long x)
+    note(x)
 end
 
 proc take_ptr(byte ^p)
+    word w
+    w = p
+    note(w)
 end
 
 proc take_two(byte a, word b)
+    note(a)
+    note(b)
 end
 
 ; --- Functions with various param types ---
@@ -36,6 +53,7 @@ proc main()
     long ll = $AABBCCDD
     byte r
     word rw
+    cnt = 0
 
     ; --- Same type: byte to byte ---
     take_byte(gb)
@@ -97,12 +115,18 @@ proc main()
 
     ; --- Function calls in expressions ---
     r = ret_byte(gb)
+    note(r)
     r = ret_byte($42)
+    note(r)
     r = ret_byte(LOW(gw))
+    note(r)
 
     rw = ret_word(gw)
+    note(rw)
     rw = ret_word($1234)
+    note(rw)
     rw = ret_word(LOWW(gl))
+    note(rw)
 
     ; --- Function call as statement (valid too) ---
     ret_byte(gb)

@@ -72,15 +72,11 @@ _MAIN$FOR_END_5         = __LVSLOT_9
 _MAIN$FOR_END_6         = __LVSLOT_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 18:     n = 4
 	LDA #$04
-	STA _MAIN$N
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 19:     cnt = 0
 	STZ _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 20:     for i = 0 to n
 	STZ _MAIN$I
 	STA _MAIN$FOR_END_1
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endfor_4
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 21:         n = 10
 	LDA #$0A
@@ -91,7 +87,6 @@ __ZAP_for_body_1:
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_1
 	BCC __ZAP_for_body_1
-__ZAP_endfor_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 24:     rb[0] = cnt                     ; 04
 	LDA _MAIN$CNT
 	STA _RB
@@ -103,9 +98,6 @@ __ZAP_endfor_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 28:     for i = 0 to g
 	STZ _MAIN$I
 	STA _MAIN$FOR_END_2
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_2
-	BCS __ZAP_endfor_8
 __ZAP_for_body_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 29:         set_g()
 	JSR _SET_G
@@ -115,7 +107,6 @@ __ZAP_for_body_5:
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_2
 	BCC __ZAP_for_body_5
-__ZAP_endfor_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 32:     rb[1] = cnt                     ; 04
 	LDA _MAIN$CNT
 	STA _RB+1
@@ -126,9 +117,6 @@ __ZAP_endfor_8:
 	STZ _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 36:     for i = 0 to g
 	STZ _MAIN$I
-	LDA _MAIN$I
-	CMP _G
-	BCS __ZAP_endfor_12
 __ZAP_for_body_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 37:         cnt += 1
 	INC _MAIN$CNT
@@ -136,7 +124,6 @@ __ZAP_for_body_9:
 	LDA _MAIN$I
 	CMP _G
 	BCC __ZAP_for_body_9
-__ZAP_endfor_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 39:     rb[2] = cnt                     ; 04
 	LDA _MAIN$CNT
 	STA _RB+2
@@ -154,9 +141,6 @@ __ZAP_endfor_12:
 	STZ _MAIN$I
 	LDA _MAIN$N
 	STA _MAIN$FOR_END_3
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_3
-	BCS __ZAP_endfor_16
 __ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 45:         p^ = 9
 	LDA #$09
@@ -167,7 +151,6 @@ __ZAP_for_body_13:
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_3
 	BCC __ZAP_for_body_13
-__ZAP_endfor_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 48:     rb[3] = cnt                     ; 03
 	LDA _MAIN$CNT
 	STA _RB+3
@@ -179,8 +162,6 @@ __ZAP_endfor_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 52:     for i = 0 to k
 	STZ _MAIN$I
 	LDA _MAIN$I
-	CMP _MAIN$K
-	BCS __ZAP_endfor_20
 __ZAP_for_body_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 53:         noop()
 	JSR _NOOP
@@ -190,7 +171,6 @@ __ZAP_for_body_17:
 	LDA _MAIN$I
 	CMP _MAIN$K
 	BCC __ZAP_for_body_17
-__ZAP_endfor_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 56:     rb[4] = cnt                     ; 05
 	LDA _MAIN$CNT
 	STA _RB+4
@@ -223,9 +203,6 @@ __ZAP_for_body_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 68:     for i = 0 to n
 	STZ _MAIN$I
 	STA _MAIN$FOR_END_5
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_5
-	BCS __ZAP_endfor_28
 __ZAP_for_body_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 69:         for n = 0 to 5
 	STZ _MAIN$N
@@ -240,7 +217,6 @@ __ZAP_for_body_29:
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_5
 	BCC __ZAP_for_body_25
-__ZAP_endfor_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 73:     rb[6] = cnt                     ; 02
 	LDA _MAIN$CNT
 	STA _RB+6
@@ -254,7 +230,6 @@ __ZAP_endfor_28:
 	STA _MAIN$FOR_END_6
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_6
-	BCS __ZAP_endfor_36
 __ZAP_for_body_33:
 ; ASM_BLOCK_BEGIN
 	lda #20
@@ -267,7 +242,6 @@ __ZAP_for_body_33:
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_6
 	BCC __ZAP_for_body_33
-__ZAP_endfor_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 84:     rb[7] = cnt                     ; 03
 	LDA _MAIN$CNT
 	STA _RB+7

@@ -11,8 +11,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_13
-__MATH1                 = __LVSLOT_14
 __TMP0                  = __LVSLOT_15
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_16
@@ -22,8 +20,6 @@ _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_10:	.res 2
 __LVSLOT_11:	.res 2
-__LVSLOT_13:	.res 4
-__LVSLOT_14:	.res 4
 __LVSLOT_15:	.res 2
 __LVSLOT_16:	.res 2
 __LVSLOT_17:	.res 2
@@ -37,7 +33,7 @@ __LVSLOT_9:	.res 2
 ; Pointer variables
 ; Byte variables
 ; Word variables
-; ZP usage: 31 of 256 bytes ($00-$1E), 225 free
+; ZP usage: 23 of 256 bytes ($00-$16), 233 free
 ; ---------------------------------------------------------------------------
 
 
@@ -109,17 +105,20 @@ _SUM3$C                 = __LVSLOT_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 31:     return a + b + c
 	LDA _SUM3$A
 	LDX _SUM3$A+1
-	STA __MATH0
+	CLC
+	ADC _SUM3$B
+	TAY
 	TXA
-	STA __MATH0+1
-	LDA _SUM3$B
-	LDX _SUM3$B+1
-	JSR __ADD16_AX
-	LDA _SUM3$C
-	LDX _SUM3$C+1
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	ADC _SUM3$B+1
+	TAX
+	TYA
+	CLC
+	ADC _SUM3$C
+	TAY
+	TXA
+	ADC _SUM3$C+1
+	TAX
+	TYA
 	RTS
 
 
@@ -132,14 +131,13 @@ _DOUBLE$X               = __LVSLOT_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 35:     return x + x
 	LDA _DOUBLE$X
 	LDX _DOUBLE$X+1
-	STA __MATH0
+	CLC
+	ADC _DOUBLE$X
+	TAY
 	TXA
-	STA __MATH0+1
-	LDA _DOUBLE$X
-	LDX _DOUBLE$X+1
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	ADC _DOUBLE$X+1
+	TAX
+	TYA
 	RTS
 
 
@@ -299,26 +297,6 @@ COPY_BYTES_LOOP:
 	DEX
 	BNE COPY_BYTES_LOOP
 COPY_BYTES_DONE:
-	RTS
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	RTS
 ; ---------------------------------------------------------------------------
 ; Constant Data

@@ -36,6 +36,7 @@ _ADD_BYTES$B            = __LVSLOT_2
 	STX _ADD_BYTES$B
 ; ASM_BLOCK_BEGIN
 	clc
+	lda _ADD_BYTES$A
 	adc _ADD_BYTES$B
 	rts
 ; ASM_BLOCK_END

@@ -81,13 +81,9 @@ __ZAP_then_4:
 __ZAP_else_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 24:     if arr[0] || arr[2]
 	LDA _ARR
-	BNE __ZAP_then_9
+	BNE __ZAP_endif_8
 	LDA _ARR+2
 	BNE __ZAP_endif_8
-	JMP __ZAP_else_7
-__ZAP_then_9:
-	JMP __ZAP_endif_8
-__ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 26:         r2 = 1
 	LDA #$01
 	STA _R2
@@ -106,9 +102,7 @@ __ZAP_then_14:
 __ZAP_else_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 33:     if r.flag || 0
 	LDA _R
-	BNE __ZAP_then_19
-	JMP __ZAP_else_17
-__ZAP_then_19:
+	BEQ __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 34:         r4 = 1
 	LDA #$01
 	STA _R4

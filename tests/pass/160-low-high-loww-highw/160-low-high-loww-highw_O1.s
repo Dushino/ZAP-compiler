@@ -144,8 +144,7 @@ __ZAP_else_21:
 	INC _RESULT
 __ZAP_else_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/160-low-high-loww-highw/160-low-high-loww-highw.zap 82:     if HIGH(sp.wx) == $AA
-	LDX _SP+1
-	TXA
+	LDA _SP+1
 	CMP #$AA
 	BNE __ZAP_else_27
 ; /home/dusan/src/ZAP-compiler/tests/pass/160-low-high-loww-highw/160-low-high-loww-highw.zap 83:         result = result + 1
@@ -159,9 +158,10 @@ __ZAP_else_27:
 	INC _RESULT
 __ZAP_else_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/160-low-high-loww-highw/160-low-high-loww-highw.zap 92:     if LOW(wptr^) == $FF
-	LDY #1
+	LDY #$01
 	LDA (_WPTR),Y
 	TAX
+	DEY
 	LDA (_WPTR)
 	CMP #$FF
 	BNE __ZAP_else_33

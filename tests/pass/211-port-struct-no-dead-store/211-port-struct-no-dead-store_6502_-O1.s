@@ -51,12 +51,16 @@ _MAIN$TMP               = __LVSLOT_1
 _MAIN$ACC               = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/211-port-struct-no-dead-store/211-port-struct-no-dead-store.zap 38:     tmp = chip.R1
 	LDA _CHIP
+	STA _MAIN$TMP
 ; /home/dusan/src/ZAP-compiler/tests/pass/211-port-struct-no-dead-store/211-port-struct-no-dead-store.zap 39:     tmp = chip.R2
 	LDA _CHIP+1
+	STA _MAIN$TMP
 ; /home/dusan/src/ZAP-compiler/tests/pass/211-port-struct-no-dead-store/211-port-struct-no-dead-store.zap 40:     tmp = chip.R3
 	LDA _CHIP+2
+	STA _MAIN$TMP
 ; /home/dusan/src/ZAP-compiler/tests/pass/211-port-struct-no-dead-store/211-port-struct-no-dead-store.zap 41:     tmp = chip.R4
 	LDA _CHIP+3
+	STA _MAIN$TMP
 ; /home/dusan/src/ZAP-compiler/tests/pass/211-port-struct-no-dead-store/211-port-struct-no-dead-store.zap 44:     acc = 0
 	LDA #$00
 	STA _MAIN$ACC

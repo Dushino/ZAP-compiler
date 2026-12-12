@@ -10,7 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP1:	.res 2
 ; Fixed-address variables
 _DATA                   = $9C40
 _STATUS                 = $9C41
@@ -23,7 +22,7 @@ _C2                     = $9C4E
 _OLDP                   = $9C51
 _O1                     = $9C52
 _R                      = $9C54
-; ZP usage: 2 of 256 bytes ($00-$01), 254 free
+; ZP usage: 0 of 256 bytes ($00-$00), 256 free
 
 
 .segment "CODE"
@@ -65,10 +64,8 @@ _MAIN:
 	STA _C1+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/281-port-prefix/port-prefix.zap 48:     r[3] = C1.REG + C1.ID           ; 44
 	LDA _C1+2
-	STA __TMP1
-	LDA _C1
 	CLC
-	ADC __TMP1
+	ADC _C1
 	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/281-port-prefix/port-prefix.zap 49:     P1.W = $5566
 	LDA #$66

@@ -35,24 +35,11 @@ _MAIN:
 _MAIN$A                 = __LVSLOT_1
 _MAIN$B                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/115-unary-with-comparison-rpn/115-unary-with-comparison-rpn.zap 4:     byte a = 10
-	LDA #$0A
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/115-unary-with-comparison-rpn/115-unary-with-comparison-rpn.zap 5:     byte b = 20
-	LDA #$14
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/115-unary-with-comparison-rpn/115-unary-with-comparison-rpn.zap 7:     if !(a < b)
-	LDA _MAIN$A
-	CMP _MAIN$B
-	BCC __ZAP_else_1
-; /home/dusan/src/ZAP-compiler/tests/pass/115-unary-with-comparison-rpn/115-unary-with-comparison-rpn.zap 8:         result = 1
-	LDA #$01
-	STA _RESULT
-	JMP __ZAP_endif_2
-__ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/115-unary-with-comparison-rpn/115-unary-with-comparison-rpn.zap 10:         result = 0
 	LDA #$00
 	STA _RESULT
-__ZAP_endif_2:
 	RTS
 
 

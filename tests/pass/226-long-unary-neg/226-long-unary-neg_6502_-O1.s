@@ -40,10 +40,6 @@ _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 19:     x = 0
 	LDA #$00
-	STA _MAIN$X
-	STA _MAIN$X+1
-	STA _MAIN$X+2
-	STA _MAIN$X+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 20:     y = -x
 	STA __MATH0
 	STA __MATH0+1
@@ -59,7 +55,6 @@ _MAIN$Y                 = __LVSLOT_1
 	LDA __MATH0+3
 	STA _MAIN$Y+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 21:     if y == 0
-	CMP #$00
 	BNE __ZAP_else_1
 	LDA _MAIN$Y+2
 	BNE __ZAP_else_1
@@ -75,8 +70,6 @@ __ZAP_else_1:
 	STA _MAIN$X
 	LDA #$00
 	STA _MAIN$X+1
-	STA _MAIN$X+2
-	STA _MAIN$X+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 27:     y = -x
 	LDA _MAIN$X
 	STA __MATH0
@@ -110,10 +103,6 @@ __ZAP_else_1:
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 33:     x = $FFFFFFFF
 	LDA #$FF
-	STA _MAIN$X
-	STA _MAIN$X+1
-	STA _MAIN$X+2
-	STA _MAIN$X+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 34:     y = -x
 	STA __MATH0
 	STA __MATH0+1
@@ -129,7 +118,6 @@ __ZAP_else_5:
 	LDA __MATH0+3
 	STA _MAIN$Y+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 35:     if y == 1
-	CMP #$00
 	BNE __ZAP_else_9
 	LDA _MAIN$Y+2
 	BNE __ZAP_else_9
@@ -169,20 +157,20 @@ __ZAP_else_9:
 	LDA _MAIN$X+3
 	STA __MATH1+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$Y
-	LDA __MATH0+1
+	TXA
 	STA _MAIN$Y+1
 	LDA __MATH0+2
 	STA _MAIN$Y+2
 	LDA __MATH0+3
 	STA _MAIN$Y+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 42:     if y == 0
-	CMP #$00
 	BNE __ZAP_else_13
 	LDA _MAIN$Y+2
 	BNE __ZAP_else_13
-	LDA _MAIN$Y+1
+	TXA
 	BNE __ZAP_else_13
 	LDA _MAIN$Y
 	BNE __ZAP_else_13

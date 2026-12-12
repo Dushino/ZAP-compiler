@@ -2,7 +2,7 @@
 ; Tests compilation with all argument combinations and BCD ASM block
 
 byte print_bin[4]
-byte print_bcd[5]
+byte print_bcd[5] @40000     ; result of the last conversion (fixed address for the check)
 
 proc putchar(byte ch)
 end
@@ -98,4 +98,7 @@ proc main()
     putxw(w)
     putxw(0)
     putxw($ABCD)
+
+    ; --- checked result: 255 in BCD = 55 02 00 00 00 ---
+    printb(255)
 end

@@ -10,20 +10,15 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_4
-__MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
+__TMP1:	.res 2
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
-__LVSLOT_4:	.res 32
-__LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
 ; Byte variables
-; ZP usage: 43 of 256 bytes ($00-$2A), 213 free
+; ZP usage: 5 of 256 bytes ($00-$04), 251 free
 
 
 .segment "CODE"
@@ -54,60 +49,41 @@ _MAIN$R                 = __LVSLOT_1
 	LDA #$0A
 	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/109-comparison-rpn/109-comparison-rpn.zap 8:     byte r = (a < b) + (a == c) + (b > c) + (a >= c)
-	CMP _MAIN$B
-	BCC __ZAP_CMP_TRUE_1
-	LDA #$00
-	JMP __ZAP_CMP_END_2
-__ZAP_CMP_TRUE_1:
 	LDA #$01
-__ZAP_CMP_END_2:
-	STA __MATH_STACK+0
+	STA __TMP1
 	LDA _MAIN$A
 	CMP _MAIN$C
-	BEQ __ZAP_CMP_TRUE_3
-	LDA #$00
-	JMP __ZAP_CMP_END_4
-__ZAP_CMP_TRUE_3:
+	BNE __ZAP_bool_false_5
 	LDA #$01
-__ZAP_CMP_END_4:
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
+	JMP __ZAP_bool_end_6
+__ZAP_bool_false_5:
+	LDA #$00
+__ZAP_bool_end_6:
 	CLC
-	ADC __MATH1
-	STA __MATH_STACK+0
+	ADC __TMP1
+	STA __TMP1
 	LDA _MAIN$B
 	CMP _MAIN$C
-	BCC __ZAP_CMP_END_6
-	BNE __ZAP_CMP_TRUE_5
-	LDA #$00
-	JMP __ZAP_CMP_END_6
-__ZAP_CMP_TRUE_5:
+	BEQ __ZAP_bool_false_8
+	BCC __ZAP_bool_false_8
 	LDA #$01
-__ZAP_CMP_END_6:
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
+	JMP __ZAP_bool_end_9
+__ZAP_bool_false_8:
+	LDA #$00
+__ZAP_bool_end_9:
 	CLC
-	ADC __MATH1
-	STA __MATH_STACK+1
+	ADC __TMP1
+	STA __TMP1
 	LDA _MAIN$A
 	CMP _MAIN$C
-	BCS __ZAP_CMP_TRUE_7
-	LDA #$00
-	JMP __ZAP_CMP_END_8
-__ZAP_CMP_TRUE_7:
+	BCC __ZAP_bool_false_12
 	LDA #$01
-__ZAP_CMP_END_8:
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH1
-	LDA __MATH0
+	JMP __ZAP_bool_end_13
+__ZAP_bool_false_12:
+	LDA #$00
+__ZAP_bool_end_13:
 	CLC
-	ADC __MATH1
-	STA __MATH0
+	ADC __TMP1
 ; /home/dusan/src/ZAP-compiler/tests/pass/109-comparison-rpn/109-comparison-rpn.zap 9:     result = r
 	STA _RESULT
 	RTS

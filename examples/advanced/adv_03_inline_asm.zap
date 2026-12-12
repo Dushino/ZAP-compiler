@@ -21,7 +21,7 @@ end
 
 ; --- Assembly Labels ---
 proc loop_example()
-    byte i = 10
+    byte i = 10 #KEEP       ; must use #KEEP not to optimize i out
 
     asm
     LOOP:
@@ -40,7 +40,7 @@ proc access_vars()
 end
 
 ; --- Calling Procedures from Assembly ---
-proc clear_screen()
+proc clear_screen() #KEEP
     ; Clear screen code stub
 end
 
@@ -52,8 +52,8 @@ end
 
 ; --- Accessing local variables from ASM ---
 proc compute()
-    byte result = 0
-    word total = 0
+    byte result = 0 #KEEP   ; must use #KEEP not to optimize result out
+    word total = 0  #KEEP   ; must use #KEEP not to optimize total out
 
     asm
         LDA #42

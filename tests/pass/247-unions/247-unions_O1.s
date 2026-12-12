@@ -49,6 +49,7 @@ _CHECK:
 _CHECK$COND             = __LVSLOT_1
 	STA _CHECK$COND
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 44:     if cond != 0
+	LDA _CHECK$COND
 	BEQ __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 45:         result += 1
 	INC _RESULT
@@ -112,8 +113,6 @@ __ZAP_bool_end_14:
 	LDX #$00
 	CMP #$02
 	BNE __ZAP_bool_false_16
-	CPX #$00
-	BNE __ZAP_bool_false_16
 	LDA #$01
 	JMP __ZAP_bool_end_17
 __ZAP_bool_false_16:
@@ -124,8 +123,6 @@ __ZAP_bool_end_17:
 	LDA #$04
 	LDX #$00
 	CMP #$04
-	BNE __ZAP_bool_false_20
-	CPX #$00
 	BNE __ZAP_bool_false_20
 	LDA #$01
 	JMP __ZAP_bool_end_21
@@ -138,8 +135,6 @@ __ZAP_bool_end_21:
 	LDX #$00
 	CMP #$02
 	BNE __ZAP_bool_false_24
-	CPX #$00
-	BNE __ZAP_bool_false_24
 	LDA #$01
 	JMP __ZAP_bool_end_25
 __ZAP_bool_false_24:
@@ -150,8 +145,6 @@ __ZAP_bool_end_25:
 	LDA #$04
 	LDX #$00
 	CMP #$04
-	BNE __ZAP_bool_false_28
-	CPX #$00
 	BNE __ZAP_bool_false_28
 	LDA #$01
 	JMP __ZAP_bool_end_29
@@ -215,25 +208,22 @@ __ZAP_bool_end_42:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 86:     arr[0].val = $0001
 	LDA #$01
+	LDX #$00
 	STA _MAIN$ARR
 	STZ _MAIN$ARR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 87:     arr[1].val = $0002
 	LDA #$02
-	LDX #$00
 	STA _MAIN$ARR+2
-	STX _MAIN$ARR+3
+	STZ _MAIN$ARR+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 88:     arr[2].val = $0003
 	LDA #$03
 	STA _MAIN$ARR+4
-	STX _MAIN$ARR+5
+	STZ _MAIN$ARR+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 89:     check(arr[0].lo == 1)                                                    ; [12]
 	LDA _MAIN$ARR
 	CMP #$01
-	BNE __ZAP_bool_false_44
-	LDA #$01
-	JMP __ZAP_bool_end_45
-__ZAP_bool_false_44:
-	LDA #$00
+	BEQ __ZAP_bool_end_45
+	TXA
 __ZAP_bool_end_45:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 90:     check(arr[1].lo == 2)                                                    ; [13]
@@ -264,7 +254,7 @@ __ZAP_bool_end_51:
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 95:     uptr^.val = $5678
 	LDA #$78
 	LDY #$00
-	STA (_MAIN$UPTR),Y
+	STA (_MAIN$UPTR)
 	LDA #$56
 	INY
 	STA (_MAIN$UPTR),Y

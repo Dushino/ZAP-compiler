@@ -11,19 +11,15 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 2
-__LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
 ; Byte variables
 ; Word variables
-; ZP usage: 12 of 256 bytes ($00-$0B), 244 free
+; ZP usage: 4 of 256 bytes ($00-$03), 252 free
 
 
 .segment "CODE"
@@ -46,6 +42,7 @@ _LO$W                   = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/045-functions-return-values/045-functions-return-values.zap 2:     return w
 	LDA _LO$W
 	LDX _LO$W+1
+	CMP #$00
 	RTS
 
 
@@ -78,14 +75,8 @@ _MAIN$W1                = __LVSLOT_3
 	STX _MAIN$W1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/045-functions-return-values/045-functions-return-values.zap 14:     result = r1 + w1          ; $ab + 1 -> $ac
 	LDA _MAIN$R1
-	STA __MATH0
-	LDA _MAIN$W1
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0
+	ADC _MAIN$W1
 	STA _RESULT
 	RTS
 ; ---------------------------------------------------------------------------

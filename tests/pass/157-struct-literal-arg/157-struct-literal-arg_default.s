@@ -11,19 +11,14 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_7
-__MATH1                 = __LVSLOT_8
-__TMP1:	.res 2
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 2
-__LVSLOT_7:	.res 4
-__LVSLOT_8:	.res 4
 ; Byte variables
 ; Word variables
-; ZP usage: 13 of 256 bytes ($00-$0C), 243 free
+; ZP usage: 3 of 256 bytes ($00-$02), 253 free
 ; ---------------------------------------------------------------------------
 
 
@@ -51,10 +46,8 @@ _ADD_PAIR:
 _ADD_PAIR$P             = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/157-struct-literal-arg/157-struct-literal-arg.zap 28:     return p.x + p.y
 	LDA _ADD_PAIR$P
-	STA __TMP1
-	LDA _ADD_PAIR$P+1
 	CLC
-	ADC __TMP1
+	ADC _ADD_PAIR$P+1
 	RTS
 
 
@@ -65,19 +58,13 @@ _ADD_WPAIR$P            = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/157-struct-literal-arg/157-struct-literal-arg.zap 32:     return p.wx + p.wy
 	LDA _ADD_WPAIR$P
 	LDX _ADD_WPAIR$P+1
-	STA __TMP1
-	STX __TMP1+1
-	LDA _ADD_WPAIR$P+2
-	LDX _ADD_WPAIR$P+3
-	STA __MATH1
-	STX __MATH1+1
-	LDA __TMP1
-	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _ADD_WPAIR$P+2
+	TAY
+	TXA
+	ADC _ADD_WPAIR$P+3
+	TAX
+	TYA
 	RTS
 
 
@@ -88,19 +75,13 @@ _ADD_BW$BW              = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/157-struct-literal-arg/157-struct-literal-arg.zap 36:     return bw.b + bw.w
 	LDA _ADD_BW$BW
 	LDX #$00
-	STA __TMP1
-	STX __TMP1+1
-	LDA _ADD_BW$BW+1
-	LDX _ADD_BW$BW+2
-	STA __MATH1
-	STX __MATH1+1
-	LDA __TMP1
-	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _ADD_BW$BW+1
+	TAY
+	TXA
+	ADC _ADD_BW$BW+2
+	TAX
+	TYA
 	RTS
 
 
@@ -110,14 +91,10 @@ _NESTED_SUM:
 _NESTED_SUM$N           = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/157-struct-literal-arg/157-struct-literal-arg.zap 40:     return n.tag + n.p.x + n.p.y
 	LDA _NESTED_SUM$N
-	STA __TMP1
-	LDA _NESTED_SUM$N+1
 	CLC
-	ADC __TMP1
-	STA __TMP1
-	LDA _NESTED_SUM$N+2
+	ADC _NESTED_SUM$N+1
 	CLC
-	ADC __TMP1
+	ADC _NESTED_SUM$N+2
 	RTS
 
 
@@ -268,20 +245,4 @@ __ZAP_endif_22:
 
 
 .segment "CODE"
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
 ; End of file

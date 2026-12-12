@@ -10,8 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
 __TMP1:	.res 2
 ; Fixed-address variables
 _R                      = $9C40
@@ -19,13 +17,11 @@ _R                      = $9C40
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 2
-__LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
 ; Pointer variables
 ; Byte variables
 _G:	.res 1
 _MAIN$I:	.res 1
-; ZP usage: 16 of 256 bytes ($00-$0F), 240 free
+; ZP usage: 8 of 256 bytes ($00-$07), 248 free
 ; ---------------------------------------------------------------------------
 
 
@@ -210,6 +206,7 @@ __ZAP_endswitch_12:
 	LDA #$12
 	STA _WA+1,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 66:     r[13] = high(wa[i])         ; 12
+	LDA _WA+1,Y
 	STA _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 67:     wa[i] = wa[i] + b[i]        ; 1234 + 42 = 1276
 	LDA _WA,Y
@@ -218,15 +215,12 @@ __ZAP_endswitch_12:
 	STX __TMP1+1
 	LDY _MAIN$I
 	LDA _B,Y
-	STA __MATH1
-	STZ __MATH1+1
-	LDA __TMP1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	ADC __TMP1
+	TAY
+	LDA #$00
+	ADC __TMP1+1
+	TAX
+	TYA
 	PHA
 	TXA
 	PHA
@@ -238,6 +232,7 @@ __ZAP_endswitch_12:
 	PLA
 	STA _WA,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 68:     r[14] = low(wa[i])          ; 76
+	LDA _WA,Y
 	STA _R+14
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 69:     a[i] = b[idx2() + 1]        ; a[2] = b[3] = 43
 	JSR _IDX2
@@ -248,6 +243,7 @@ __ZAP_endswitch_12:
 	LDY _MAIN$I
 	STA _A,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 70:     r[15] = a[i]                ; 43
+	LDA _A,Y
 	STA _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 71:     i = 5
 	LDA #$05
@@ -302,19 +298,4 @@ __ZAP_repeat_21:
 
 
 .segment "CODE"
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
+; End of file

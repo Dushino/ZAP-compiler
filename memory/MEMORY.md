@@ -20,7 +20,9 @@
 | sema_func.py | Function body analysis |
 | sema_proc.py | Procedure body analysis |
 | compiler_pipeline.py | Main orchestrator (2019 lines); DCE, liveness, variable sharing |
-| codegen_expr.py | Code generator (~13,000 lines); RPN, peephole opts |
+| codegen_expr.py | Code generator (~10,000 lines); control-flow peephole passes |
+| regopt.py | -O1: value tracking + liveness of registers, flags, memory |
+| asm_blocks.py | Hides user ASM blocks from the text passes |
 | constfold.py | Constant folding pass |
 | constsubst.py | Replaces const/enum refs with literals |
 | dce.py | Dead code elimination |
@@ -40,8 +42,8 @@
 6. sema_expr.py (via sema_func/proc) — expression type checking
 7. sema_func.py / sema_proc.py — body analysis, initialization tracking
 8. compiler_pipeline.py — prune unused, liveness analysis, variable slot sharing
-9. codegen_expr.py — AST → 6502 assembly (RPN-based)
-10. peephole pass inside codegen_expr.py
+9. codegen_expr.py — AST → 6502 assembly (tree walk; the RPN evaluator was removed 2026-12-12)
+10. -O1: regopt.py and `peephole_optimize` (control flow only) alternate until nothing changes
 11. jump_threading.py / label_cleanup.py — post-process assembly text
 
 ## Type system (three phases)
@@ -61,11 +63,11 @@
 - Bitwise ops preserve operand type
 
 ## Code generation strategy (codegen_expr.py)
-- Converts AST expressions to RPN (Reverse Polish Notation) first
-- RPN evaluated using: A register (8-bit), X:A (16-bit), MATH0/MATH1/MATH_STACK zero-page
+- Tree walk: `_gen_binary` → `_gen_inline_alu` / `_gen_shift` / `_gen_mul_div_*` / `_gen_math_binop` (32-bit)
+- Results: A (8-bit), X:A (16-bit), MATH0 (32-bit)
 - 32-bit (LONG): uses 4-byte temporaries, bitwise-OR collapse for truthiness
 - Power-of-2 optimizations for multiply/divide
-- Peephole: 50+ micro-optimizations (redundant loads, tail calls, dead stores)
+- Value/liveness optimisations only in regopt.py; text passes only for control flow
 - Zero-page prioritization: hot scalar locals placed in ZP
 - Variable slot sharing: liveness-based, interference graph + greedy coloring
 
@@ -269,6 +271,19 @@
 - Initializers (`gen_init`): always fold first (`-1` is UnaryExpr until folded!), constants via `_emit_const_bytes_to_addr`, other values via `_emit_init_value` → `_gen_store_value`
 - MATH_STACK has one shared top `_ms_top` for RPN spills and `_math_stack_push` (they used to overlap); math routines use TMP0–TMP4, so never park a value in TMP0 across the evaluation of another expression
 - Debug helpers (scratchpad): bisect which peephole line skips an instruction with sys.settrace on `peephole_optimize` (watch `i` jump past the index)
+
+## Operand / address rewrite (2026-12-12) — rules that must hold
+- Sections above that mention RPN, `_gen_subscript`, `_gen_field_access`, `_gen_deref`, `_gen_multidim_subscript`, `_gen_logical`, `ADD16/SUB16`, `__SBM` memos or OPT-n peephole rules are HISTORY: that code no longer exists
+- NEVER assume a temporary survives the evaluation of another expression. Use `_gen_with_saved_left(wide, gen)`: it generates the other code first and picks TMP1 or the CPU stack by looking at it. MATH_STACK has fixed offsets per compile-time depth: a called function overwrites it (`_push_math_operand` uses the CPU stack when the right side has a call)
+- One address path: `_analyse_location` → `_gen_location` → `_emit_location_load/store`. Indices first, base last
+- `sem_type.base == "LONG"` is wrong for `long ^`; use `is_long`; pointer scale = `pointee_size`
+- ca65: `#<X+3` means `(#<X)+3`; `emit()` adds the parentheses
+- X after a BYTE load is undefined unless `_gen_operand(e, True)` was used; Z after a BYTE value reflects A only after `_set_flags_from_a()`
+- A remembered address / register value is valid only if a scan of the code emitted since then proves it (`_index_reg_holds`); after inserting or deleting lines call `_forget_cached_positions`
+- Text patterns over assembly must not decide anything that depends on values or liveness: 12 such rules were unsound (aliases through shared slots, ,Y operands after TAY, branch targets, ASM blocks)
+- New statement or operand forms need a model-checked matrix, not single examples: the old suite was green while 713 of 4 356 operand combinations in WORD context and 2 439 of 9 594 assignments were wrong. Useful axes: operand forms, targets, widths, truth context, values with zero bytes, guard cells around the target
+- Tests must record every intermediate result at a fixed address; a write and a read through the same wrong address look correct
+- Matrix harness pitfalls: program growing into the result area ($9C40), `to` of FOR is exclusive, simulator ~85 k cycles/s
 
 ## Known fixed bugs
 - `codegen_expr.py` (was ~5168): `val & 0xFFFF` mask before LONG init was removed — it truncated bytes 2-3 for values > 65535

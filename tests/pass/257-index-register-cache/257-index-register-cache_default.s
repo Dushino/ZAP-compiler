@@ -11,8 +11,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
 __TMP1:	.res 2
 ; Fixed-address variables
 _R                      = $9C40
@@ -20,13 +18,11 @@ _R                      = $9C40
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 2
-__LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
 ; Pointer variables
 ; Byte variables
 _G:	.res 1
 _MAIN$I:	.res 1
-; ZP usage: 16 of 256 bytes ($00-$0F), 240 free
+; ZP usage: 8 of 256 bytes ($00-$07), 248 free
 ; ---------------------------------------------------------------------------
 
 
@@ -226,15 +222,13 @@ __ZAP_endswitch_12:
 	LDY _MAIN$I
 	LDA _B,Y
 	LDX #$00
-	STA __MATH1
-	STX __MATH1+1
-	LDA __TMP1
-	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC __TMP1
+	TAY
+	TXA
+	ADC __TMP1+1
+	TAX
+	TYA
 	PHA
 	TXA
 	PHA
@@ -316,20 +310,4 @@ __ZAP_endrepeat_23:
 
 
 .segment "CODE"
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
 ; End of file

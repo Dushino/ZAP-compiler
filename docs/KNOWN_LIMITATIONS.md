@@ -455,6 +455,24 @@ byte ^ptr2 = ptr1    ; ptr2 gets the same address as ptr1 (copy)
                      ; NOT a pointer to ptr1
 ```
 
+### Pointer Fields and Pointer Elements: Copy Before Indexing
+
+A pointer stored in a struct field or in an array can be dereferenced directly (`s.ptr^`,
+`pa[i]^`), but not indexed or used in pointer arithmetic that is dereferenced.
+
+```zap
+; byte b = s.ptr[i]          ; ERROR: Subscript requires array address
+; byte b = (s.ptr + i)^      ; ERROR: Cannot dereference non-pointer
+```
+
+**Workaround:** copy the pointer to a pointer variable first. This is also faster, because
+the variable is in zero page:
+```zap
+byte ^q
+q = s.ptr
+b = q[i]
+```
+
 ### Pointer Comparison Restricted
 
 Pointers can only be compared against other pointers of the same type or the literal constant `0`. Comparing a pointer to a BYTE variable or arbitrary integer is rejected.
@@ -665,7 +683,11 @@ Parameter passing is optimized per compilation. Register assignments (A, X, Y) f
 
 ### ASM Blocks Are Opaque to the Optimizer
 
-The peephole optimizer and dead-code eliminator do not analyze or transform code inside `asm ... end` blocks.
+No optimization pass analyzes or changes the code inside `asm ... end` blocks, with or
+without `-O1`. The instructions appear in the output exactly as written.
+
+A local variable that is used only inside an `asm` block looks unused to the compiler and is
+removed. Declare it with `#KEEP`: `byte result = 0 #KEEP`.
 
 ---
 

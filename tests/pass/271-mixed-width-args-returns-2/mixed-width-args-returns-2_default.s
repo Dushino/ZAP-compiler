@@ -90,13 +90,12 @@ GLOBAL_START:
 _F0:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 43:     return b2 - b1
 	LDA _B2
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B1
 	LDX #$00
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	SEC
+	SBC _B1
+	BCS __ZAP_NO_CARRY_1
+	DEX
+__ZAP_NO_CARRY_1:
 	RTS
 
 
@@ -105,25 +104,13 @@ _F0:
 _F1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 46:     return b1 ^ w2
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	LDA __MATH1
-	LDX __MATH1+1
-	EOR __MATH0
+	LDX #$00
+	EOR _W2
 	TAY
 	TXA
-	EOR __MATH0+1
+	EOR _W2+1
 	TAX
 	TYA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 
 
@@ -131,6 +118,12 @@ _F1:
 ; -- Function F2 --
 _F2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 49:     return b1 ^ l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -139,11 +132,6 @@ _F2:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
@@ -156,6 +144,8 @@ _F2:
 	LDA __MATH0+3
 	EOR __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
@@ -167,24 +157,8 @@ _F3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 52:     return w1 & b2
 	LDA _W1
 	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	LDA __MATH1
-	LDX __MATH1+1
-	AND __MATH0
-	TAY
-	TXA
-	AND __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	AND _B2
+	LDX #$00
 	RTS
 
 
@@ -192,6 +166,12 @@ _F3:
 ; -- Function F4 --
 _F4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 55:     return w1 / l2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -200,14 +180,9 @@ _F4:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR DIV32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
@@ -217,11 +192,6 @@ _F4:
 ; -- Function F5 --
 _F5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 58:     return l1 + b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -230,7 +200,14 @@ _F5:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _B2
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
@@ -240,13 +217,6 @@ _F5:
 ; -- Function F6 --
 _F6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 61:     return l1 - w2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -255,7 +225,15 @@ _F6:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
@@ -265,14 +243,6 @@ _F6:
 ; -- Function F7 --
 _F7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 64:     return l2 - l1
-	LDA _L1
-	STA __MATH1
-	LDA _L1+1
-	STA __MATH1+1
-	LDA _L1+2
-	STA __MATH1+2
-	LDA _L1+3
-	STA __MATH1+3
 	LDA _L2
 	STA __MATH0
 	LDA _L2+1
@@ -281,7 +251,17 @@ _F7:
 	STA __MATH0+2
 	LDA _L2+3
 	STA __MATH0+3
+	LDA _L1
+	STA __MATH1
+	LDA _L1+1
+	STA __MATH1+1
+	LDA _L1+2
+	STA __MATH1+2
+	LDA _L1+3
+	STA __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
@@ -293,16 +273,10 @@ _F8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 67:     return b1 << 1
 	LDA _B1
 	LDX #$00
-	STA __TMP0
-	STX __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	STX __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	RTS
 
 
@@ -312,30 +286,8 @@ _F9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 70:     return b1 << 8
 	LDA _B1
 	LDX #$00
-	STA __TMP0
-	STX __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	TAX
+	LDA #$00
 	RTS
 
 
@@ -344,31 +296,26 @@ _F9:
 _F10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 73:     return b1 << s
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
+	LDX #$00
+	STA __TMP1
+	STX __TMP1+1
 	LDA _S
-	STA __MATH1
-	STZ __MATH1+1
-	LDA __MATH1
+	LDX #$00
 	STA __TMP2
-	LDA __MATH0
-	LDX __MATH0+1
+	LDA __TMP1
+	LDX __TMP1+1
 	STA __TMP0
 	STX __TMP0+1
 	LDA __TMP2
-	BEQ __ZAP_LSHIFT_END_2
-__ZAP_LSHIFT_LOOP_1:
+	BEQ __ZAP_LSHIFT_END_3
+__ZAP_LSHIFT_LOOP_2:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
-	BNE __ZAP_LSHIFT_LOOP_1
-__ZAP_LSHIFT_END_2:
+	BNE __ZAP_LSHIFT_LOOP_2
+__ZAP_LSHIFT_END_3:
 	LDA __TMP0
 	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 
 
@@ -378,16 +325,10 @@ _F11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 76:     return b1 >> 1
 	LDA _B1
 	LDX #$00
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	LDX #$00
 	RTS
 
@@ -398,12 +339,15 @@ _F12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 79:     return -b2
 	LDA _B2
 	LDX #$00
-	STA __MATH0
+	EOR #$FF
+	SEC
+	ADC #$00
+	TAY
 	TXA
-	STA __MATH0+1
-	JSR NEG16
-	LDA __MATH0
-	LDX __MATH0+1
+	EOR #$FF
+	ADC #$00
+	TAX
+	TYA
 	RTS
 
 
@@ -414,12 +358,11 @@ _F13:
 	LDA _B2
 	LDX #$00
 	EOR #$FF
-	STA __MATH0
+	TAY
 	TXA
 	EOR #$FF
-	STA __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	TAX
+	TYA
 	RTS
 
 
@@ -429,32 +372,25 @@ _F14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 85:     return w1 << s
 	LDA _W1
 	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
+	STA __TMP1
+	STX __TMP1+1
 	LDA _S
-	STA __MATH1
-	STZ __MATH1+1
-	LDA __MATH1
+	LDX #$00
 	STA __TMP2
-	LDA __MATH0
-	LDX __MATH0+1
+	LDA __TMP1
+	LDX __TMP1+1
 	STA __TMP0
 	STX __TMP0+1
 	LDA __TMP2
-	BEQ __ZAP_LSHIFT_END_4
-__ZAP_LSHIFT_LOOP_3:
+	BEQ __ZAP_LSHIFT_END_5
+__ZAP_LSHIFT_LOOP_4:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
-	BNE __ZAP_LSHIFT_LOOP_3
-__ZAP_LSHIFT_END_4:
+	BNE __ZAP_LSHIFT_LOOP_4
+__ZAP_LSHIFT_END_5:
 	LDA __TMP0
 	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 
 
@@ -464,12 +400,15 @@ _F15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 88:     return -w2
 	LDA _W2
 	LDX _W2+1
-	STA __MATH0
+	EOR #$FF
+	SEC
+	ADC #$00
+	TAY
 	TXA
-	STA __MATH0+1
-	JSR NEG16
-	LDA __MATH0
-	LDX __MATH0+1
+	EOR #$FF
+	ADC #$00
+	TAX
+	TYA
 	RTS
 
 
@@ -480,12 +419,11 @@ _F16:
 	LDA _W2
 	LDX _W2+1
 	EOR #$FF
-	STA __MATH0
+	TAY
 	TXA
 	EOR #$FF
-	STA __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	TAX
+	TYA
 	RTS
 
 
@@ -494,26 +432,14 @@ _F16:
 _F17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 94:     return (b1 - b2) & b2
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B2
 	LDX #$00
-	JSR __SUB16_AX
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	LDA __MATH1
-	LDX __MATH1+1
-	AND __MATH0
-	TAY
-	TXA
-	AND __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	SEC
+	SBC _B2
+	BCS __ZAP_NO_CARRY_6
+	DEX
+__ZAP_NO_CARRY_6:
+	AND _B2
+	LDX #$00
 	RTS
 
 
@@ -522,23 +448,16 @@ _F17:
 _F18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 97:     return (b1 - b2) >> 1
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B2
 	LDX #$00
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	SEC
+	SBC _B2
+	BCS __ZAP_NO_CARRY_7
+	DEX
+__ZAP_NO_CARRY_7:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	RTS
 
 
@@ -547,14 +466,12 @@ _F18:
 _F19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 100:     return (b1 * b2) / w2
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B2
 	LDX #$00
-	JSR __MUL16_AX
 	STA __MATH0
-	TXA
-	STA __MATH0+1
+	LDA _B2
+	JSR __MUL8_A
+	STA __MATH0
+	STX __MATH0+1
 	LDA _W2
 	LDX _W2+1
 	JSR __DIV16_AX
@@ -566,23 +483,16 @@ _F19:
 _F20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 103:     return (b1 - b2) >> 1
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B2
 	LDX #$00
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	SEC
+	SBC _B2
+	BCS __ZAP_NO_CARRY_8
+	DEX
+__ZAP_NO_CARRY_8:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	RTS
 
 
@@ -590,17 +500,20 @@ _F20:
 ; -- Function F21 --
 _F21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 106:     return (b1 - b2) + l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -612,6 +525,8 @@ _F21:
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -619,17 +534,20 @@ _F21:
 ; -- Function F22 --
 _F22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 109:     return (b1 - b2) * l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -641,6 +559,8 @@ _F22:
 	JSR MUL32
 	LDA __MATH0
 	LDX __MATH0+1
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -648,17 +568,20 @@ _F22:
 ; -- Function F23 --
 _F23:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 112:     return (b1 - b2) % l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -670,6 +593,8 @@ _F23:
 	JSR MOD32
 	LDA __MATH0
 	LDX __MATH0+1
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -677,17 +602,11 @@ _F23:
 ; -- Function F24 --
 _F24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 115:     return (b1 * b2) + l2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	LDA _B2
+	JSR __MUL8_A
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -699,6 +618,8 @@ _F24:
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -706,17 +627,20 @@ _F24:
 ; -- Function F25 --
 _F25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 118:     return (b1 - b2) & l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -739,6 +663,8 @@ _F25:
 	STA __MATH0+3
 	LDA __MATH0
 	LDX __MATH0+1
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -747,23 +673,16 @@ _F25:
 _F26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 121:     return (b1 - b2) >> 1
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B2
 	LDX #$00
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	SEC
+	SBC _B2
+	BCS __ZAP_NO_CARRY_9
+	DEX
+__ZAP_NO_CARRY_9:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	RTS
 
 
@@ -772,26 +691,16 @@ _F26:
 _F27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 124:     return (b1 - w2) & b2
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _W2
-	LDX _W2+1
-	JSR __SUB16_AX
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	LDA __MATH1
-	LDX __MATH1+1
-	AND __MATH0
+	LDX #$00
+	SEC
+	SBC _W2
 	TAY
 	TXA
-	AND __MATH0+1
+	SBC _W2+1
 	TAX
 	TYA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	AND _B2
+	LDX #$00
 	RTS
 
 
@@ -800,23 +709,18 @@ _F27:
 _F28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 127:     return (b1 - w2) >> 1
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _W2
-	LDX _W2+1
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	LDX #$00
+	SEC
+	SBC _W2
+	TAY
+	TXA
+	SBC _W2+1
+	TAX
+	TYA
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	RTS
 
 
@@ -824,19 +728,13 @@ _F28:
 ; -- Function F29 --
 _F29:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 130:     return (w1 * b2) / l2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	STX __MATH0+1
+	LDA _B2
+	LDX #$00
+	JSR __MUL16_AX
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -846,6 +744,8 @@ _F29:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR DIV32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
@@ -857,24 +757,15 @@ _F30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 133:     return (w1 + b2) >> 1
 	LDA _W1
 	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA _B2
-	LDX #$00
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _B2
+	BCC __ZAP_NO_CARRY_10
+	INX
+__ZAP_NO_CARRY_10:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	RTS
 
 
@@ -882,21 +773,21 @@ _F30:
 ; -- Function F31 --
 _F31:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 136:     return (w1 - w2) % l2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -908,6 +799,8 @@ _F31:
 	JSR MOD32
 	LDA __MATH0
 	LDX __MATH0+1
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -915,21 +808,13 @@ _F31:
 ; -- Function F32 --
 _F32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 139:     return (w1 * w2) + l2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	STX __MATH0+1
+	LDA _W2
+	LDX _W2+1
+	JSR __MUL16_AX
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -941,6 +826,8 @@ _F32:
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -948,11 +835,6 @@ _F32:
 ; -- Function F33 --
 _F33:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 142:     return (l1 + b2) - b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -961,13 +843,22 @@ _F33:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _B2
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
@@ -979,24 +870,15 @@ _F34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 145:     return (w1 + b2) >> 1
 	LDA _W1
 	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA _B2
-	LDX #$00
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _B2
+	BCC __ZAP_NO_CARRY_11
+	INX
+__ZAP_NO_CARRY_11:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	RTS
 
 
@@ -1006,27 +888,13 @@ _F35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 148:     return (w1 - b2) & b2
 	LDA _W1
 	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA _B2
+	SEC
+	SBC _B2
+	BCS __ZAP_NO_CARRY_12
+	DEX
+__ZAP_NO_CARRY_12:
+	AND _B2
 	LDX #$00
-	JSR __SUB16_AX
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	LDA __MATH1
-	LDX __MATH1+1
-	AND __MATH0
-	TAY
-	TXA
-	AND __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 
 
@@ -1036,15 +904,15 @@ _F36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 151:     return (w1 + b2) / b2
 	LDA _W1
 	LDX _W1+1
+	CLC
+	ADC _B2
+	BCC __ZAP_NO_CARRY_13
+	INX
+__ZAP_NO_CARRY_13:
 	STA __MATH0
-	TXA
-	STA __MATH0+1
+	STX __MATH0+1
 	LDA _B2
-	LDX #$00
-	JSR __ADD16_AX
-	LDA _B2
-	LDX #$00
-	JSR __DIV16_AX
+	JSR __DIV16_8_A
 	RTS
 
 
@@ -1052,19 +920,21 @@ _F36:
 ; -- Function F37 --
 _F37:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 154:     return (b1 - w2) % l2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1076,6 +946,8 @@ _F37:
 	JSR MOD32
 	LDA __MATH0
 	LDX __MATH0+1
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1083,17 +955,20 @@ _F37:
 ; -- Function F38 --
 _F38:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 157:     return b1 + b2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1101,17 +976,11 @@ _F38:
 ; -- Function F39 --
 _F39:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 160:     return b1 * b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	LDA _B2
+	JSR __MUL8_A
 	RTS
 
 
@@ -1119,17 +988,20 @@ _F39:
 ; -- Function F40 --
 _F40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 163:     return b2 - b1
+	LDA _B2
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B1
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B2
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1137,18 +1009,18 @@ _F40:
 ; -- Function F41 --
 _F41:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 166:     return b1 ^ w2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
@@ -1161,6 +1033,8 @@ _F41:
 	LDA __MATH0+3
 	EOR __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1168,6 +1042,12 @@ _F41:
 ; -- Function F42 --
 _F42:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 169:     return b1 ^ l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1176,11 +1056,6 @@ _F42:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
@@ -1193,6 +1068,8 @@ _F42:
 	LDA __MATH0+3
 	EOR __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1200,18 +1077,17 @@ _F42:
 ; -- Function F43 --
 _F43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 172:     return w1 & b2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -1224,6 +1100,8 @@ _F43:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1231,6 +1109,12 @@ _F43:
 ; -- Function F44 --
 _F44:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 175:     return w1 / l2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1239,14 +1123,9 @@ _F44:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR DIV32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1254,11 +1133,6 @@ _F44:
 ; -- Function F45 --
 _F45:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 178:     return l1 + b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -1267,7 +1141,14 @@ _F45:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _B2
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1275,13 +1156,6 @@ _F45:
 ; -- Function F46 --
 _F46:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 181:     return l1 - w2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -1290,7 +1164,15 @@ _F46:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1298,14 +1180,6 @@ _F46:
 ; -- Function F47 --
 _F47:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 184:     return l2 - l1
-	LDA _L1
-	STA __MATH1
-	LDA _L1+1
-	STA __MATH1+1
-	LDA _L1+2
-	STA __MATH1+2
-	LDA _L1+3
-	STA __MATH1+3
 	LDA _L2
 	STA __MATH0
 	LDA _L2+1
@@ -1314,7 +1188,17 @@ _F47:
 	STA __MATH0+2
 	LDA _L2+3
 	STA __MATH0+3
+	LDA _L1
+	STA __MATH1
+	LDA _L1+1
+	STA __MATH1+1
+	LDA _L1+2
+	STA __MATH1+2
+	LDA _L1+3
+	STA __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1322,18 +1206,21 @@ _F47:
 ; -- Function F48 --
 _F48:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 187:     return b1 << 1
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA __MATH1
 	JSR LSHIFT32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1341,18 +1228,21 @@ _F48:
 ; -- Function F49 --
 _F49:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 190:     return b1 << 8
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA #$08
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA __MATH1
 	JSR LSHIFT32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1360,18 +1250,21 @@ _F49:
 ; -- Function F50 --
 _F50:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 193:     return b1 << s
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _S
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA __MATH1
 	JSR LSHIFT32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1379,18 +1272,21 @@ _F50:
 ; -- Function F51 --
 _F51:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 196:     return b1 >> 1
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA __MATH1
 	JSR RSHIFT32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1435,20 +1331,21 @@ _F53:
 ; -- Function F54 --
 _F54:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 205:     return w1 << s
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _S
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA __MATH1
 	JSR LSHIFT32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1459,8 +1356,7 @@ _F55:
 	LDA _W2
 	LDX _W2+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	JSR NEG32
@@ -1474,8 +1370,7 @@ _F56:
 	LDA _W2
 	LDX _W2+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA __MATH0
@@ -1497,17 +1392,20 @@ _F56:
 ; -- Function F57 --
 _F57:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 214:     return (b1 - b2) & b2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
@@ -1525,6 +1423,8 @@ _F57:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1532,17 +1432,20 @@ _F57:
 ; -- Function F58 --
 _F58:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 217:     return (b1 - b2) >> 1
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -1550,6 +1453,8 @@ _F58:
 	STZ __MATH1+3
 	LDA __MATH1
 	JSR RSHIFT32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1557,25 +1462,20 @@ _F58:
 ; -- Function F59 --
 _F59:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 220:     return (b1 * b2) / w2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	LDA _B2
+	JSR __MUL8_A
 	LDA _W2
-	LDX _W2+1
 	STA __MATH1
-	TXA
+	LDA _W2+1
 	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR DIV32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1583,17 +1483,20 @@ _F59:
 ; -- Function F60 --
 _F60:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 223:     return (b1 - b2) >> 1
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -1601,6 +1504,8 @@ _F60:
 	STZ __MATH1+3
 	LDA __MATH1
 	JSR RSHIFT32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1608,17 +1513,20 @@ _F60:
 ; -- Function F61 --
 _F61:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 226:     return (b1 - b2) + l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1628,6 +1536,8 @@ _F61:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1635,17 +1545,20 @@ _F61:
 ; -- Function F62 --
 _F62:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 229:     return (b1 - b2) * l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1655,6 +1568,8 @@ _F62:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR MUL32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1662,17 +1577,20 @@ _F62:
 ; -- Function F63 --
 _F63:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 232:     return (b1 - b2) % l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1682,6 +1600,8 @@ _F63:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR MOD32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1689,17 +1609,11 @@ _F63:
 ; -- Function F64 --
 _F64:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 235:     return (b1 * b2) + l2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	LDA _B2
+	JSR __MUL8_A
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1709,6 +1623,8 @@ _F64:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1716,17 +1632,20 @@ _F64:
 ; -- Function F65 --
 _F65:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 238:     return (b1 - b2) & l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1747,6 +1666,8 @@ _F65:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1754,17 +1675,20 @@ _F65:
 ; -- Function F66 --
 _F66:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 241:     return (b1 - b2) >> 1
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -1772,6 +1696,8 @@ _F66:
 	STZ __MATH1+3
 	LDA __MATH1
 	JSR RSHIFT32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1779,19 +1705,21 @@ _F66:
 ; -- Function F67 --
 _F67:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 244:     return (b1 - w2) & b2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
@@ -1809,6 +1737,8 @@ _F67:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1816,19 +1746,21 @@ _F67:
 ; -- Function F68 --
 _F68:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 247:     return (b1 - w2) >> 1
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -1836,6 +1768,8 @@ _F68:
 	STZ __MATH1+3
 	LDA __MATH1
 	JSR RSHIFT32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1843,19 +1777,13 @@ _F68:
 ; -- Function F69 --
 _F69:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 250:     return (w1 * b2) / l2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	STX __MATH0+1
+	LDA _B2
+	LDX #$00
+	JSR __MUL16_AX
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1865,6 +1793,8 @@ _F69:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR DIV32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1872,19 +1802,20 @@ _F69:
 ; -- Function F70 --
 _F70:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 253:     return (w1 + b2) >> 1
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -1892,6 +1823,8 @@ _F70:
 	STZ __MATH1+3
 	LDA __MATH1
 	JSR RSHIFT32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1899,21 +1832,21 @@ _F70:
 ; -- Function F71 --
 _F71:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 256:     return (w1 - w2) % l2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1923,6 +1856,8 @@ _F71:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR MOD32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1930,21 +1865,13 @@ _F71:
 ; -- Function F72 --
 _F72:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 259:     return (w1 * w2) + l2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	STX __MATH0+1
+	LDA _W2
+	LDX _W2+1
+	JSR __MUL16_AX
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1954,6 +1881,8 @@ _F72:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1961,11 +1890,6 @@ _F72:
 ; -- Function F73 --
 _F73:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 262:     return (l1 + b2) - b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -1974,13 +1898,22 @@ _F73:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _B2
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -1988,19 +1921,20 @@ _F73:
 ; -- Function F74 --
 _F74:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 265:     return (w1 + b2) >> 1
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -2008,6 +1942,8 @@ _F74:
 	STZ __MATH1+3
 	LDA __MATH1
 	JSR RSHIFT32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -2015,19 +1951,20 @@ _F74:
 ; -- Function F75 --
 _F75:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 268:     return (w1 - b2) & b2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
@@ -2045,6 +1982,8 @@ _F75:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -2052,25 +1991,28 @@ _F75:
 ; -- Function F76 --
 _F76:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 271:     return (w1 + b2) / b2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR DIV32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -2078,19 +2020,21 @@ _F76:
 ; -- Function F77 --
 _F77:
 ; /home/dusan/src/ZAP-compiler/tests/pass/271-mixed-width-args-returns-2/mixed-width-args-returns-2.zap 274:     return (b1 - w2) % l2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -2100,6 +2044,8 @@ _F77:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR MOD32
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 
 
@@ -2114,7 +2060,7 @@ _MAIN:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA __MATH0
-	STA _RES+0
+	STA _RES
 	LDA __MATH0+1
 	STA _RES+1
 	LDA __MATH0+2
@@ -3046,41 +2992,40 @@ _MAIN:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
+; __MUL8_A: right operand in A
+__MUL8_A:
 	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
+; __MUL8: 8x8=16 multiply
+; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
+; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
+__MUL8:
+	LDA __MATH0
+	STA __TMP0
+	STZ __TMP0+1
+	LDA __MATH1
+	STA __TMP1
+	STZ __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
+	LDX #$08
+MUL8_LOOP:
+	LSR __TMP1
+	BCC MUL8_SKIP
 	LDA __MATH0
 	CLC
-	ADC __MATH1
+	ADC __TMP0
 	STA __MATH0
 	LDA __MATH0+1
-	ADC __MATH1+1
+	ADC __TMP0+1
 	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
-; __SUB16_AX: right operand (word) in A/X
-__SUB16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __SUB16: 16-bit subtraction (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=difference (32-bit, high word cleared)
-__SUB16:
+MUL8_SKIP:
+	ASL __TMP0
+	ROL __TMP0+1
+	DEX
+	BNE MUL8_LOOP
 	LDA __MATH0
-	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	SBC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
+	LDX __MATH0+1
 	RTS
 ; __MUL16_AX: right operand (word) in A/X
 __MUL16_AX:
@@ -3129,6 +3074,35 @@ MUL16_SKIP:
 	ROL __TMP3
 	DEX
 	BNE MUL16_LOOP
+	LDA __MATH0
+	LDX __MATH0+1
+	RTS
+; __DIV16_8_A: right operand (byte) in A
+__DIV16_8_A:
+	STA __MATH1
+; __DIV16_8: 16/8=16 divide
+; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
+; Output: __MATH0=quotient (low word)
+__DIV16_8:
+	STZ __MATH0+2
+	LDX #$10
+	CLC
+DIV16_8_LOOP:
+	ROL __MATH0
+	ROL __MATH0+1
+	ROL __MATH0+2
+	LDA __MATH0+2
+	CMP __MATH1
+	BCC DIV16_8_SKIP
+	SBC __MATH1
+	STA __MATH0+2
+DIV16_8_SKIP:
+	DEX
+	BNE DIV16_8_LOOP
+	ROL __MATH0
+	ROL __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
@@ -3388,17 +3362,5 @@ NEG32:
 	EOR #$FF
 	ADC #$00
 	STA __MATH0+3
-	RTS
-; NEG16: __MATH0 = -__MATH0 (16-bit 2's complement negation)
-NEG16:
-	SEC
-	LDA __MATH0
-	EOR #$FF
-	ADC #$00
-	STA __MATH0
-	LDA __MATH0+1
-	EOR #$FF
-	ADC #$00
-	STA __MATH0+1
 	RTS
 ; End of file

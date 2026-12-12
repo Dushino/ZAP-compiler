@@ -11,16 +11,12 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_3
-__MATH1                 = __LVSLOT_4
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
-__LVSLOT_3:	.res 4
-__LVSLOT_4:	.res 4
 ; Word variables
-; ZP usage: 10 of 256 bytes ($00-$09), 246 free
+; ZP usage: 2 of 256 bytes ($00-$01), 254 free
 
 
 .segment "CODE"
@@ -46,12 +42,15 @@ _MAIN$Y                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 20:     y = -x
 	LDA _MAIN$X
 	LDX _MAIN$X+1
-	STA __MATH0
+	EOR #$FF
+	SEC
+	ADC #$00
+	TAY
 	TXA
-	STA __MATH0+1
-	JSR NEG16
-	LDA __MATH0
-	LDX __MATH0+1
+	EOR #$FF
+	ADC #$00
+	TAX
+	TYA
 	STA _MAIN$Y
 	STX _MAIN$Y+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 21:     if y == $FF9C
@@ -76,12 +75,15 @@ __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 27:     y = -x
 	LDA _MAIN$X
 	LDX _MAIN$X+1
-	STA __MATH0
+	EOR #$FF
+	SEC
+	ADC #$00
+	TAY
 	TXA
-	STA __MATH0+1
-	JSR NEG16
-	LDA __MATH0
-	LDX __MATH0+1
+	EOR #$FF
+	ADC #$00
+	TAX
+	TYA
 	STA _MAIN$Y
 	STX _MAIN$Y+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 28:     if y == $FFFF
@@ -105,12 +107,15 @@ __ZAP_endif_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 34:     y = -x
 	LDA _MAIN$X
 	LDX _MAIN$X+1
-	STA __MATH0
+	EOR #$FF
+	SEC
+	ADC #$00
+	TAY
 	TXA
-	STA __MATH0+1
-	JSR NEG16
-	LDA __MATH0
-	LDX __MATH0+1
+	EOR #$FF
+	ADC #$00
+	TAX
+	TYA
 	STA _MAIN$Y
 	STX _MAIN$Y+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 35:     if y == 0
@@ -131,12 +136,11 @@ __ZAP_endif_10:
 	LDA _MAIN$X
 	LDX _MAIN$X+1
 	EOR #$FF
-	STA __MATH0
+	TAY
 	TXA
 	EOR #$FF
-	STA __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
+	TAX
+	TYA
 	STA _MAIN$Y
 	STX _MAIN$Y+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 42:     if y == $EDCB
@@ -162,15 +166,22 @@ __ZAP_endif_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 48:     y = x + (-x)
 	LDA _MAIN$X
 	LDX _MAIN$X+1
-	STA __MATH0
+	EOR #$FF
+	SEC
+	ADC #$00
+	TAY
 	TXA
-	STA __MATH0+1
-	JSR NEG16
-	LDA _MAIN$X
-	LDX _MAIN$X+1
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	EOR #$FF
+	ADC #$00
+	TAX
+	TYA
+	CLC
+	ADC _MAIN$X
+	TAY
+	TXA
+	ADC _MAIN$X+1
+	TAX
+	TYA
 	STA _MAIN$Y
 	STX _MAIN$Y+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 49:     if y == 0
@@ -187,36 +198,4 @@ __ZAP_endif_17:
 
 
 .segment "CODE"
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
-; NEG16: __MATH0 = -__MATH0 (16-bit 2's complement negation)
-NEG16:
-	SEC
-	LDA __MATH0
-	EOR #$FF
-	ADC #$00
-	STA __MATH0
-	LDA __MATH0+1
-	EOR #$FF
-	ADC #$00
-	STA __MATH0+1
-	RTS
 ; End of file

@@ -17,11 +17,25 @@ from ast_nodes import (
     IntLiteral,
     UnaryExpr,
     BinaryExpr,
+    BinOp,
     DerefExpr,
+    UnOp,
 )
 
 from symbols import Symbol, SymbolTable
 from errors import SemanticError
+
+# In arithmetic an array name means the address of the array: arr + i → @arr + i.
+def _array_name_to_address(expr: Expr, symtab: SymbolTable) -> Expr:
+    """Code generation would otherwise load the first bytes of the array as a pointer."""
+    if isinstance(expr, Identifier):
+        try:
+            if symtab.lookup(expr.name, node=expr).is_array:
+                return UnaryExpr(UnOp.ADDROF, expr, line=expr.line, col=expr.col, filename=expr.filename)
+        except SemanticError:
+            pass
+    return expr
+
 
 def subst_const(expr: Expr, symtab: SymbolTable) -> Expr:
     """Replace const identifiers in an expression with literal values."""
@@ -64,11 +78,10 @@ def subst_const(expr: Expr, symtab: SymbolTable) -> Expr:
 
     # BINARY
     if isinstance(expr, BinaryExpr):
-        return BinaryExpr(
-            subst_const(expr.left, symtab),
-            expr.op,
-            subst_const(expr.right, symtab)
-        )
+        left, right = subst_const(expr.left, symtab), subst_const(expr.right, symtab)
+        if expr.op in (BinOp.ADD, BinOp.SUB):
+            left, right = _array_name_to_address(left, symtab), _array_name_to_address(right, symtab)
+        return BinaryExpr(left, expr.op, right)
 
     # DEREF — constants never have an address
     if isinstance(expr, DerefExpr):

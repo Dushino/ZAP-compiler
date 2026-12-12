@@ -309,8 +309,7 @@ __ZAP_bool_false_53:
 __ZAP_bool_end_54:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 97:     check(uptr^.lo == $78)                                                   ; [16]
-	LDY #$00
-	LDA (_MAIN$UPTR),Y
+	LDA (_MAIN$UPTR)
 	CMP #$78
 	BNE __ZAP_bool_false_57
 	LDA #$01

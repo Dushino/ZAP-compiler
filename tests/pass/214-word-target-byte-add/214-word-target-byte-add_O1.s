@@ -44,17 +44,16 @@ _MAIN$W                 = __LVSLOT_3
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/214-word-target-byte-add/214-word-target-byte-add.zap 14:     w = a + b       ; WORD target -> 16-bit ADD -> 300 = $012C
 	LDA _MAIN$A
+	LDX #$00
 	CLC
 	ADC _MAIN$B
-	STA _MAIN$W
-	LDA #$00
-	ADC #$00
-	STA _MAIN$W+1
+	BCC __ZAP_NO_CARRY_1
+	INX
+__ZAP_NO_CARRY_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/214-word-target-byte-add/214-word-target-byte-add.zap 15:     result_lo = low(w)
-	LDA _MAIN$W
 	STA _RESULT_LO
 ; /home/dusan/src/ZAP-compiler/tests/pass/214-word-target-byte-add/214-word-target-byte-add.zap 16:     result_hi = high(w)
-	LDA _MAIN$W+1
+	TXA
 	STA _RESULT_HI
 	RTS
 

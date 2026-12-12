@@ -104,11 +104,10 @@ _MAIN:
 	ADC _B2
 	STA __TMP2
 	LDA _IV
-	TAX
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -118,15 +117,15 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	STA _RES+0
-	TXA
+	STA _RES
+	LDA __MATH0+1
 	STA _RES+1
 	STA _RES+2
 	STA _RES+3
@@ -140,11 +139,10 @@ _MAIN:
 	JSR __MUL8_A
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -154,17 +152,16 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+4
-	TXA
+	LDA __MATH0+1
 	STA _RES+5
 	STA _RES+6
 	STA _RES+7
@@ -180,7 +177,7 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -190,15 +187,16 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+8
-	TXA
+	LDA __MATH0+1
 	STA _RES+9
 	STA _RES+10
 	STA _RES+11
@@ -207,17 +205,13 @@ _MAIN:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 56:     bb[iv] = b1 ^ w2
 	LDA _B1
-	STA __MATH0
-	LDA _W2
-	STA __MATH1
-	EOR __MATH0
-	STA __MATH0
+	EOR _W2
 	STA __TMP2
 	LDA _IV
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -227,12 +221,15 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+12
-	TXA
+	LDA __MATH0+1
 	STA _RES+13
 	STA _RES+14
 	STA _RES+15
@@ -240,6 +237,8 @@ _MAIN:
 	LDA #$04
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 59:     bb[iv] = b1 ^ l2
+	LDA _B1
+	STA __MATH0
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -248,16 +247,16 @@ _MAIN:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA _B1
+	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
-	TXA
+	LDA __MATH0+1
 	EOR __MATH1+1
 	STA __MATH0+1
-	TXA
+	LDA __MATH0+2
 	EOR __MATH1+2
 	STA __MATH0+2
-	TXA
+	LDA __MATH0+3
 	EOR __MATH1+3
 	STA __MATH0+3
 	LDA __MATH0
@@ -266,7 +265,7 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -276,15 +275,16 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+16
-	TXA
+	LDA __MATH0+1
 	STA _RES+17
 	STA _RES+18
 	STA _RES+19
@@ -293,17 +293,13 @@ _MAIN:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 62:     bb[iv] = w1 & b2
 	LDA _W1
-	STA __MATH0
-	LDA _B2
-	STA __MATH1
-	AND __MATH0
-	STA __MATH0
+	AND _B2
 	STA __TMP2
 	LDA _IV
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -313,12 +309,15 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+20
-	TXA
+	LDA __MATH0+1
 	STA _RES+21
 	STA _RES+22
 	STA _RES+23
@@ -326,6 +325,10 @@ _MAIN:
 	LDA #$06
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 65:     bb[iv] = w1 / l2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -334,28 +337,21 @@ _MAIN:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR DIV32
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 66:     res[6] = bb[iv]
 	LDA _IV
+	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
@@ -372,11 +368,6 @@ _MAIN:
 	LDA #$07
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 68:     bb[iv] = l1 + b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -385,21 +376,26 @@ _MAIN:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _B2
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 69:     res[7] = bb[iv]
 	LDA _IV
+	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
@@ -416,13 +412,6 @@ _MAIN:
 	LDA #$08
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 71:     bb[iv] = l1 - w2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -431,21 +420,27 @@ _MAIN:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 72:     res[8] = bb[iv]
 	LDA _IV
+	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
@@ -462,14 +457,6 @@ _MAIN:
 	LDA #$09
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 74:     bb[iv] = l2 - l1
-	LDA _L1
-	STA __MATH1
-	LDA _L1+1
-	STA __MATH1+1
-	LDA _L1+2
-	STA __MATH1+2
-	LDA _L1+3
-	STA __MATH1+3
 	LDA _L2
 	STA __MATH0
 	LDA _L2+1
@@ -478,15 +465,22 @@ _MAIN:
 	STA __MATH0+2
 	LDA _L2+3
 	STA __MATH0+3
+	LDA _L1
+	STA __MATH1
+	LDA _L1+1
+	STA __MATH1+1
+	LDA _L1+2
+	STA __MATH1+2
+	LDA _L1+3
+	STA __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -496,17 +490,16 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+36
-	TXA
+	LDA __MATH0+1
 	STA _RES+37
 	STA _RES+38
 	STA _RES+39
@@ -521,7 +514,7 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -531,16 +524,16 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+40
-	TXA
+	LDA __MATH0+1
 	STA _RES+41
 	STA _RES+42
 	STA _RES+43
@@ -548,21 +541,11 @@ _MAIN:
 	LDA #$0B
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 80:     bb[iv] = b1 << 8
-	LDA _B1
-	ASL
-	ASL
-	ASL
-	ASL
-	ASL
-	ASL
-	ASL
-	ASL
-	STA __TMP2
-	LDA _IV
+	STZ __TMP2
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -572,15 +555,16 @@ _MAIN:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+44
-	TXA
+	LDA __MATH0+1
 	STA _RES+45
 	STA _RES+46
 	STA _RES+47
@@ -589,11 +573,10 @@ _MAIN:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 83:     bb[iv] = b1 << s
 	LDA _B1
-	STA __MATH0
+	STA __TMP1
 	LDA _S
-	STA __MATH1
 	STA __TMP2
-	LDA __MATH0
+	LDA __TMP1
 	STA __TMP0
 	LDA __TMP2
 	BEQ __ZAP_LSHIFT8_END_2
@@ -603,14 +586,12 @@ __ZAP_LSHIFT8_LOOP_1:
 	BNE __ZAP_LSHIFT8_LOOP_1
 __ZAP_LSHIFT8_END_2:
 	LDA __TMP0
-	STA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -620,17 +601,16 @@ __ZAP_LSHIFT8_END_2:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+48
-	TXA
+	LDA __MATH0+1
 	STA _RES+49
 	STA _RES+50
 	STA _RES+51
@@ -645,7 +625,7 @@ __ZAP_LSHIFT8_END_2:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -655,15 +635,16 @@ __ZAP_LSHIFT8_END_2:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+52
-	TXA
+	LDA __MATH0+1
 	STA _RES+53
 	STA _RES+54
 	STA _RES+55
@@ -673,15 +654,14 @@ __ZAP_LSHIFT8_END_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 89:     bb[iv] = -b2
 	LDA _B2
 	EOR #$FF
-	CLC
-	ADC #$01
-	STA __MATH0
+	SEC
+	ADC #$00
 	STA __TMP2
 	LDA _IV
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -691,16 +671,16 @@ __ZAP_LSHIFT8_END_2:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+56
-	TXA
+	LDA __MATH0+1
 	STA _RES+57
 	STA _RES+58
 	STA _RES+59
@@ -715,7 +695,7 @@ __ZAP_LSHIFT8_END_2:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -725,14 +705,16 @@ __ZAP_LSHIFT8_END_2:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+60
-	TXA
+	LDA __MATH0+1
 	STA _RES+61
 	STA _RES+62
 	STA _RES+63
@@ -741,15 +723,12 @@ __ZAP_LSHIFT8_END_2:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 95:     bb[iv] = w1 << s
 	LDA _W1
-	STA __MATH0
-	LDA _W1+1
-	STA __MATH0+1
+	LDX _W1+1
+	STA __TMP1
+	STX __TMP1+1
 	LDA _S
-	STA __MATH1
-	STZ __MATH1+1
 	STA __TMP2
-	LDA __MATH0
-	LDX __MATH0+1
+	LDA __TMP1
 	STA __TMP0
 	STX __TMP0+1
 	LDA __TMP2
@@ -761,16 +740,12 @@ __ZAP_LSHIFT_LOOP_3:
 	BNE __ZAP_LSHIFT_LOOP_3
 __ZAP_LSHIFT_END_4:
 	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -780,14 +755,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STA __MATH0
+	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+64
-	TXA
+	LDA __MATH0+1
 	STA _RES+65
 	STA _RES+66
 	STA _RES+67
@@ -796,19 +773,15 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 98:     bb[iv] = -w2
 	LDA _W2
-	LDX _W2+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	JSR NEG16
-	LDA __MATH0
+	EOR #$FF
+	SEC
+	ADC #$00
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -818,15 +791,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+68
-	TXA
+	LDA __MATH0+1
 	STA _RES+69
 	STA _RES+70
 	STA _RES+71
@@ -836,17 +810,12 @@ __ZAP_LSHIFT_END_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 101:     bb[iv] = ~w2
 	LDA _W2
 	EOR #$FF
-	STA __MATH0
-	LDA _W2+1
-	EOR #$FF
-	STA __MATH0+1
-	LDA __MATH0
 	STA __TMP2
 	LDA _IV
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -856,16 +825,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+72
-	TXA
+	LDA __MATH0+1
 	STA _RES+73
 	STA _RES+74
 	STA _RES+75
@@ -882,7 +851,7 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -892,15 +861,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+76
-	TXA
+	LDA __MATH0+1
 	STA _RES+77
 	STA _RES+78
 	STA _RES+79
@@ -911,14 +881,13 @@ __ZAP_LSHIFT_END_4:
 	LDA _B1
 	SEC
 	SBC _B2
-	STA __MATH0
 	LSR
 	STA __TMP2
 	LDA _IV
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -928,14 +897,15 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+80
-	TXA
+	LDA __MATH0+1
 	STA _RES+81
 	STA _RES+82
 	STA _RES+83
@@ -945,9 +915,8 @@ __ZAP_LSHIFT_END_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 110:     bb[iv] = (b1 * b2) / w2
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
 	LDA _B2
-	JSR __MUL16_AX
+	JSR __MUL8_A
 	STA __MATH0
 	STX __MATH0+1
 	LDA _W2
@@ -955,11 +924,10 @@ __ZAP_LSHIFT_END_4:
 	JSR __DIV16_AX
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -969,16 +937,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+84
-	TXA
+	LDA __MATH0+1
 	STA _RES+85
 	STA _RES+86
 	STA _RES+87
@@ -989,14 +957,13 @@ __ZAP_LSHIFT_END_4:
 	LDA _B1
 	SEC
 	SBC _B2
-	STA __MATH0
 	LSR
 	STA __TMP2
 	LDA _IV
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1006,12 +973,15 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+88
-	TXA
+	LDA __MATH0+1
 	STA _RES+89
 	STA _RES+90
 	STA _RES+91
@@ -1019,17 +989,16 @@ __ZAP_LSHIFT_END_4:
 	LDA #$17
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 116:     bb[iv] = (b1 - b2) + l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1042,11 +1011,10 @@ __ZAP_LSHIFT_END_4:
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1056,12 +1024,15 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+92
-	TXA
+	LDA __MATH0+1
 	STA _RES+93
 	STA _RES+94
 	STA _RES+95
@@ -1069,16 +1040,14 @@ __ZAP_LSHIFT_END_4:
 	LDA #$18
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 119:     bb[iv] = (b1 - b2) * l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -1092,11 +1061,10 @@ __ZAP_LSHIFT_END_4:
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1106,12 +1074,15 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+96
-	TXA
+	LDA __MATH0+1
 	STA _RES+97
 	STA _RES+98
 	STA _RES+99
@@ -1119,16 +1090,14 @@ __ZAP_LSHIFT_END_4:
 	LDA #$19
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 122:     bb[iv] = (b1 - b2) % l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -1142,11 +1111,10 @@ __ZAP_LSHIFT_END_4:
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1156,12 +1124,15 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+100
-	TXA
+	LDA __MATH0+1
 	STA _RES+101
 	STA _RES+102
 	STA _RES+103
@@ -1169,17 +1140,10 @@ __ZAP_LSHIFT_END_4:
 	LDA #$1A
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 125:     bb[iv] = (b1 * b2) + l2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	LDA _B2
+	JSR __MUL8_A
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1192,11 +1156,10 @@ __ZAP_LSHIFT_END_4:
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1206,12 +1169,15 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+104
-	TXA
+	LDA __MATH0+1
 	STA _RES+105
 	STA _RES+106
 	STA _RES+107
@@ -1219,16 +1185,14 @@ __ZAP_LSHIFT_END_4:
 	LDA #$1B
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 128:     bb[iv] = (b1 - b2) & l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -1253,11 +1217,10 @@ __ZAP_LSHIFT_END_4:
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1267,16 +1230,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+108
-	TXA
+	LDA __MATH0+1
 	STA _RES+109
 	STA _RES+110
 	STA _RES+111
@@ -1287,14 +1250,13 @@ __ZAP_LSHIFT_END_4:
 	LDA _B1
 	SEC
 	SBC _B2
-	STA __MATH0
 	LSR
 	STA __TMP2
 	LDA _IV
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1304,15 +1266,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+112
-	TXA
+	LDA __MATH0+1
 	STA _RES+113
 	STA _RES+114
 	STA _RES+115
@@ -1321,23 +1284,15 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 134:     bb[iv] = (b1 - w2) & b2
 	LDA _B1
-	STA __MATH0
-	LDA _W2
-	STA __MATH1
-	LDA __MATH0
 	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA _B2
-	STA __MATH1
-	AND __MATH0
-	STA __MATH0
+	SBC _W2
+	AND _B2
 	STA __TMP2
 	LDA _IV
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1347,14 +1302,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+116
-	TXA
+	LDA __MATH0+1
 	STA _RES+117
 	STA _RES+118
 	STA _RES+119
@@ -1363,28 +1320,22 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 137:     bb[iv] = (b1 - w2) >> 1
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _W2
-	LDX _W2+1
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
+	SEC
+	SBC _W2
+	TAY
+	LDA #$00
+	SBC _W2+1
+	TAX
+	TYA
+	STX __TMP0
+	LSR __TMP0
+	ROR A
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1394,12 +1345,15 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+120
-	TXA
+	LDA __MATH0+1
 	STA _RES+121
 	STA _RES+122
 	STA _RES+123
@@ -1407,19 +1361,13 @@ __ZAP_LSHIFT_END_4:
 	LDA #$1F
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 140:     bb[iv] = (w1 * b2) / l2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	STX __MATH0+1
+	LDA _B2
+	LDX #$00
+	JSR __MUL16_AX
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1432,11 +1380,10 @@ __ZAP_LSHIFT_END_4:
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1446,14 +1393,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STA __MATH0
+	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+124
-	TXA
+	LDA __MATH0+1
 	STA _RES+125
 	STA _RES+126
 	STA _RES+127
@@ -1462,28 +1411,21 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 143:     bb[iv] = (w1 + b2) >> 1
 	LDA _W1
-	STA __MATH0
-	LDA _W1+1
-	STA __MATH0+1
-	LDA _B2
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
+	LDX _W1+1
+	CLC
+	ADC _B2
+	BCC __ZAP_NO_CARRY_5
+	INX
+__ZAP_NO_CARRY_5:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1493,12 +1435,15 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+128
-	TXA
+	LDA __MATH0+1
 	STA _RES+129
 	STA _RES+130
 	STA _RES+131
@@ -1506,19 +1451,16 @@ __ZAP_LSHIFT_END_4:
 	LDA #$21
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 146:     bb[iv] = (w1 - w2) % l2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -1532,11 +1474,10 @@ __ZAP_LSHIFT_END_4:
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1546,12 +1487,15 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+132
-	TXA
+	LDA __MATH0+1
 	STA _RES+133
 	STA _RES+134
 	STA _RES+135
@@ -1559,20 +1503,13 @@ __ZAP_LSHIFT_END_4:
 	LDA #$22
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 149:     bb[iv] = (w1 * w2) + l2
-	LDA _W2
-	STA __MATH1
-	LDA _W2+1
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	STX __MATH0+1
+	LDA _W2
+	LDX _W2+1
+	JSR __MUL16_AX
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1585,17 +1522,17 @@ __ZAP_LSHIFT_END_4:
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 150:     res[34] = bb[iv]
 	LDA _IV
+	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
@@ -1612,11 +1549,6 @@ __ZAP_LSHIFT_END_4:
 	LDA #$23
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 152:     bb[iv] = (l1 + b2) - b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -1625,7 +1557,13 @@ __ZAP_LSHIFT_END_4:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _B2
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
@@ -1635,11 +1573,10 @@ __ZAP_LSHIFT_END_4:
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1649,14 +1586,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STA __MATH0
+	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+140
-	TXA
+	LDA __MATH0+1
 	STA _RES+141
 	STA _RES+142
 	STA _RES+143
@@ -1665,28 +1604,21 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 155:     bb[iv] = (w1 + b2) >> 1
 	LDA _W1
-	STA __MATH0
-	LDA _W1+1
-	STA __MATH0+1
-	LDA _B2
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
+	LDX _W1+1
+	CLC
+	ADC _B2
+	BCC __ZAP_NO_CARRY_6
+	INX
+__ZAP_NO_CARRY_6:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1696,16 +1628,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+144
-	TXA
+	LDA __MATH0+1
 	STA _RES+145
 	STA _RES+146
 	STA _RES+147
@@ -1714,22 +1646,17 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 158:     bb[iv] = (w1 - b2) & b2
 	LDA _W1
-	STA __MATH0
-	LDA _B2
-	STA __MATH1
-	LDA __MATH0
 	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA _B2
-	AND __MATH0
-	STA __MATH0
+	SBC _B2
+	BCS __ZAP_NO_CARRY_7
+__ZAP_NO_CARRY_7:
+	AND _B2
 	STA __TMP2
 	LDA _IV
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1739,14 +1666,15 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+148
-	TXA
+	LDA __MATH0+1
 	STA _RES+149
 	STA _RES+150
 	STA _RES+151
@@ -1755,21 +1683,22 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 161:     bb[iv] = (w1 + b2) / b2
 	LDA _W1
+	LDX _W1+1
+	CLC
+	ADC _B2
+	BCC __ZAP_NO_CARRY_8
+	INX
+__ZAP_NO_CARRY_8:
 	STA __MATH0
-	LDA _W1+1
-	STA __MATH0+1
+	STX __MATH0+1
 	LDA _B2
-	JSR __ADD16_AX
-	LDA _B2
-	LDX #$00
-	JSR __DIV16_AX
+	JSR __DIV16_8_A
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1779,12 +1708,15 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+152
-	TXA
+	LDA __MATH0+1
 	STA _RES+153
 	STA _RES+154
 	STA _RES+155
@@ -1792,18 +1724,15 @@ __ZAP_LSHIFT_END_4:
 	LDA #$27
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 164:     bb[iv] = (b1 - w2) % l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
 	LDA _W2
-	LDX _W2+1
 	STA __MATH1
-	TXA
+	LDA _W2+1
 	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -1817,11 +1746,10 @@ __ZAP_LSHIFT_END_4:
 	LDA __MATH0
 	STA __TMP2
 	LDA _IV
-	LDX #$00
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA __TMP2
@@ -1831,14 +1759,16 @@ __ZAP_LSHIFT_END_4:
 	CLC
 	ADC #<_BB
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_BB
 	STA __TMP0+1
 	LDA (__TMP0)
+	STA __MATH0
+	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+156
-	TXA
+	LDA __MATH0+1
 	STA _RES+157
 	STA _RES+158
 	STA _RES+159
@@ -1847,21 +1777,20 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 167:     bw[iv] = b1 + b2
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B2
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	LDX #$00
+	CLC
+	ADC _B2
+	BCC __ZAP_NO_CARRY_9
+	INX
+__ZAP_NO_CARRY_9:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_10
+	INX
+__ZAP_NO_CARRY_10:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -1870,28 +1799,29 @@ __ZAP_LSHIFT_END_4:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 168:     res[40] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_11
+	INX
+__ZAP_NO_CARRY_11:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+160
@@ -1906,19 +1836,16 @@ __ZAP_LSHIFT_END_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 170:     bw[iv] = b1 * b2
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
 	LDA _B2
-	LDX #$00
-	JSR __MUL16_AX
+	JSR __MUL8_A
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_12
+	INX
+__ZAP_NO_CARRY_12:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -1927,28 +1854,30 @@ __ZAP_LSHIFT_END_4:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 171:     res[41] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_13
+	INX
+__ZAP_NO_CARRY_13:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+164
@@ -1962,22 +1891,20 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 173:     bw[iv] = b2 - b1
 	LDA _B2
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B1
 	LDX #$00
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	SEC
+	SBC _B1
+	BCS __ZAP_NO_CARRY_14
+	DEX
+__ZAP_NO_CARRY_14:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_15
+	INX
+__ZAP_NO_CARRY_15:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -1986,28 +1913,30 @@ __ZAP_LSHIFT_END_4:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 174:     res[42] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_16
+	INX
+__ZAP_NO_CARRY_16:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+168
@@ -2021,60 +1950,41 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 176:     bw[iv] = b1 ^ w2
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _W2
-	STA __MATH1
-	LDA _W2+1
-	STA __MATH1+1
-	LDA __MATH1
-	EOR __MATH0
-	TAY
-	LDA __MATH1+1
-	EOR __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	EOR _W2
 	STA __TMP2
-	STX __TMP2+1
+	TYA
+	EOR _W2+1
+	STA __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ASL A
+	ADC #<_BW
+	STA __TMP0
+	TYA
+	ADC #>_BW
+	STA __TMP0+1
+	LDA __TMP2
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 177:     res[43] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_18
+	INX
+__ZAP_NO_CARRY_18:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	TYA
-	LDY #$00
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 177:     res[43] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA _RES+172
 	TXA
 	STA _RES+173
@@ -2085,6 +1995,8 @@ __ZAP_LSHIFT_END_4:
 	LDA #$2C
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 179:     bw[iv] = b1 ^ l2
+	LDA _B1
+	STA __MATH0
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -2093,7 +2005,7 @@ __ZAP_LSHIFT_END_4:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA _B1
+	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
 	TYA
@@ -2110,41 +2022,37 @@ __ZAP_LSHIFT_END_4:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
+	ASL A
+	ADC #<_BW
+	STA __TMP0
 	TYA
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ADC #>_BW
+	STA __TMP0+1
+	LDA __TMP2
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 180:     res[44] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_20
+	INX
+__ZAP_NO_CARRY_20:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDA __TMP2
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 180:     res[44] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+176
@@ -2158,59 +2066,41 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 182:     bw[iv] = w1 & b2
 	LDA _W1
-	STA __MATH0
-	LDA _W1+1
-	STA __MATH0+1
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	AND __MATH0
-	TAY
-	LDA __MATH1+1
-	AND __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	AND _B2
 	STA __TMP2
-	STX __TMP2+1
+	STZ __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ASL A
+	ADC #<_BW
+	STA __TMP0
+	TYA
+	ADC #>_BW
+	STA __TMP0+1
+	LDA __TMP2
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 183:     res[45] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_22
+	INX
+__ZAP_NO_CARRY_22:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	TYA
-	LDY #$00
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 183:     res[45] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+180
 	TXA
 	STA _RES+181
@@ -2221,6 +2111,10 @@ __ZAP_LSHIFT_END_4:
 	LDA #$2E
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 185:     bw[iv] = w1 / l2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -2229,25 +2123,17 @@ __ZAP_LSHIFT_END_4:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR DIV32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_23
+	INX
+__ZAP_NO_CARRY_23:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -2256,28 +2142,28 @@ __ZAP_LSHIFT_END_4:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 186:     res[46] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_24
+	INX
+__ZAP_NO_CARRY_24:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA _RES+184
 	TXA
 	STA _RES+185
@@ -2288,11 +2174,6 @@ __ZAP_LSHIFT_END_4:
 	LDA #$2F
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 188:     bw[iv] = l1 + b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -2301,18 +2182,22 @@ __ZAP_LSHIFT_END_4:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _B2
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_25
+	INX
+__ZAP_NO_CARRY_25:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -2321,28 +2206,28 @@ __ZAP_LSHIFT_END_4:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 189:     res[47] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_26
+	INX
+__ZAP_NO_CARRY_26:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA _RES+188
 	TXA
 	STA _RES+189
@@ -2353,13 +2238,6 @@ __ZAP_LSHIFT_END_4:
 	LDA #$30
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 191:     bw[iv] = l1 - w2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -2368,18 +2246,23 @@ __ZAP_LSHIFT_END_4:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_27
+	INX
+__ZAP_NO_CARRY_27:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -2388,28 +2271,28 @@ __ZAP_LSHIFT_END_4:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 192:     res[48] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_28
+	INX
+__ZAP_NO_CARRY_28:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA _RES+192
 	TXA
 	STA _RES+193
@@ -2420,14 +2303,6 @@ __ZAP_LSHIFT_END_4:
 	LDA #$31
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 194:     bw[iv] = l2 - l1
-	LDA _L1
-	STA __MATH1
-	LDA _L1+1
-	STA __MATH1+1
-	LDA _L1+2
-	STA __MATH1+2
-	LDA _L1+3
-	STA __MATH1+3
 	LDA _L2
 	STA __MATH0
 	LDA _L2+1
@@ -2436,18 +2311,25 @@ __ZAP_LSHIFT_END_4:
 	STA __MATH0+2
 	LDA _L2+3
 	STA __MATH0+3
+	LDA _L1
+	STA __MATH1
+	LDA _L1+1
+	STA __MATH1+1
+	LDA _L1+2
+	STA __MATH1+2
+	LDA _L1+3
+	STA __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_29
+	INX
+__ZAP_NO_CARRY_29:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -2456,28 +2338,30 @@ __ZAP_LSHIFT_END_4:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 195:     res[49] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_30
+	INX
+__ZAP_NO_CARRY_30:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+196
@@ -2491,52 +2375,44 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 197:     bw[iv] = b1 << 1
 	LDA _B1
-	STA __TMP0
-	STZ __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
+	ASL A
+	ADC #<_BW
+	STA __TMP0
 	TYA
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ADC #>_BW
+	STA __TMP0+1
+	LDA __TMP2
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 198:     res[50] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_32
+	INX
+__ZAP_NO_CARRY_32:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDA __TMP2
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 198:     res[50] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+200
@@ -2549,67 +2425,40 @@ __ZAP_LSHIFT_END_4:
 	LDA #$33
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 200:     bw[iv] = b1 << 8
-	LDA _B1
-	STA __TMP0
-	STZ __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
-	STA __TMP2
+	LDX _B1
+	STZ __TMP2
 	STX __TMP2+1
-	LDA _IV
-	STA __TMP3
+	ASL A
+	ADC #<_BW
+	STA __TMP0
 	TYA
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ADC #>_BW
+	STA __TMP0+1
+	TYA
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 201:     res[51] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_34
+	INX
+__ZAP_NO_CARRY_34:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDA __TMP2
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 201:     res[51] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+204
@@ -2623,37 +2472,31 @@ __ZAP_LSHIFT_END_4:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 203:     bw[iv] = b1 << s
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
+	STA __TMP1
+	STZ __TMP1+1
 	LDA _S
-	STA __MATH1
-	STZ __MATH1+1
 	STA __TMP2
-	LDA __MATH0
-	LDX __MATH0+1
+	LDA __TMP1
 	STA __TMP0
-	STX __TMP0+1
+	STZ __TMP0+1
 	LDA __TMP2
-	BEQ __ZAP_LSHIFT_END_6
-__ZAP_LSHIFT_LOOP_5:
+	BEQ __ZAP_LSHIFT_END_36
+__ZAP_LSHIFT_LOOP_35:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
-	BNE __ZAP_LSHIFT_LOOP_5
-__ZAP_LSHIFT_END_6:
+	BNE __ZAP_LSHIFT_LOOP_35
+__ZAP_LSHIFT_END_36:
 	LDA __TMP0
 	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_37
+	INX
+__ZAP_NO_CARRY_37:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -2662,28 +2505,30 @@ __ZAP_LSHIFT_END_6:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 204:     res[52] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_38
+	INX
+__ZAP_NO_CARRY_38:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+208
@@ -2697,52 +2542,43 @@ __ZAP_LSHIFT_END_6:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 206:     bw[iv] = b1 >> 1
 	LDA _B1
-	STA __TMP0
-	STZ __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
+	STZ __TMP0
+	LSR __TMP0
+	ROR A
 	STA __TMP2
 	STZ __TMP2+1
 	LDA _IV
-	STA __TMP3
+	ASL A
+	ADC #<_BW
+	STA __TMP0
 	TYA
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ADC #>_BW
+	STA __TMP0+1
+	LDA __TMP2
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 207:     res[53] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_40
+	INX
+__ZAP_NO_CARRY_40:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDA __TMP2
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 207:     res[53] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+212
@@ -2756,52 +2592,46 @@ __ZAP_LSHIFT_END_6:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 209:     bw[iv] = -b2
 	LDA _B2
-	LDX #$00
-	STA __MATH0
-	TXA
-	STZ __MATH0+1
-	JSR NEG16
-	LDA __MATH0
-	LDX __MATH0+1
+	EOR #$FF
+	SEC
+	ADC #$00
 	STA __TMP2
-	STX __TMP2+1
+	TYA
+	EOR #$FF
+	ADC #$00
+	STA __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ASL A
+	ADC #<_BW
+	STA __TMP0
+	TYA
+	ADC #>_BW
+	STA __TMP0+1
+	LDA __TMP2
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 210:     res[54] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_42
+	INX
+__ZAP_NO_CARRY_42:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDA __TMP2
-	LDY #$00
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 210:     res[54] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+216
@@ -2815,52 +2645,43 @@ __ZAP_LSHIFT_END_6:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 212:     bw[iv] = ~b2
 	LDA _B2
-	LDX #$00
 	EOR #$FF
-	STA __MATH0
-	TXA
-	EOR #$FF
-	STA __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
 	STA __TMP2
-	STX __TMP2+1
-	LDA _IV
-	STA __TMP3
 	TYA
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	EOR #$FF
+	STA __TMP2+1
+	LDA _IV
+	ASL A
+	ADC #<_BW
+	STA __TMP0
+	TYA
+	ADC #>_BW
+	STA __TMP0+1
+	LDA __TMP2
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 213:     res[55] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_44
+	INX
+__ZAP_NO_CARRY_44:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDA __TMP2
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 213:     res[55] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+220
@@ -2874,38 +2695,32 @@ __ZAP_LSHIFT_END_6:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 215:     bw[iv] = w1 << s
 	LDA _W1
-	STA __MATH0
-	LDA _W1+1
-	STA __MATH0+1
+	LDX _W1+1
+	STA __TMP1
+	STX __TMP1+1
 	LDA _S
-	STA __MATH1
-	STZ __MATH1+1
 	STA __TMP2
-	LDA __MATH0
-	LDX __MATH0+1
+	LDA __TMP1
 	STA __TMP0
 	STX __TMP0+1
 	LDA __TMP2
-	BEQ __ZAP_LSHIFT_END_8
-__ZAP_LSHIFT_LOOP_7:
+	BEQ __ZAP_LSHIFT_END_46
+__ZAP_LSHIFT_LOOP_45:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
-	BNE __ZAP_LSHIFT_LOOP_7
-__ZAP_LSHIFT_END_8:
+	BNE __ZAP_LSHIFT_LOOP_45
+__ZAP_LSHIFT_END_46:
 	LDA __TMP0
 	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_47
+	INX
+__ZAP_NO_CARRY_47:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -2914,28 +2729,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 216:     res[56] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_48
+	INX
+__ZAP_NO_CARRY_48:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+224
@@ -2949,52 +2766,46 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 218:     bw[iv] = -w2
 	LDA _W2
-	LDX _W2+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	JSR NEG16
-	LDA __MATH0
-	LDX __MATH0+1
+	EOR #$FF
+	SEC
+	ADC #$00
 	STA __TMP2
-	STX __TMP2+1
+	LDA _W2+1
+	EOR #$FF
+	ADC #$00
+	STA __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ASL A
+	ADC #<_BW
+	STA __TMP0
+	TYA
+	ADC #>_BW
+	STA __TMP0+1
+	LDA __TMP2
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 219:     res[57] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_50
+	INX
+__ZAP_NO_CARRY_50:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDA __TMP2
-	LDY #$00
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 219:     res[57] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+228
@@ -3009,50 +2820,42 @@ __ZAP_LSHIFT_END_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 221:     bw[iv] = ~w2
 	LDA _W2
 	EOR #$FF
-	STA __MATH0
+	STA __TMP2
 	LDA _W2+1
 	EOR #$FF
-	STA __MATH0+1
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP2
-	STX __TMP2+1
+	STA __TMP2+1
 	LDA _IV
-	STA __TMP3
+	ASL A
+	ADC #<_BW
+	STA __TMP0
 	TYA
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ADC #>_BW
+	STA __TMP0+1
+	LDA __TMP2
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 222:     res[58] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_52
+	INX
+__ZAP_NO_CARRY_52:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDA __TMP2
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 222:     res[58] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+232
@@ -3066,61 +2869,51 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 224:     bw[iv] = (b1 - b2) & b2
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B2
+	SEC
+	SBC _B2
+	BCS __ZAP_NO_CARRY_53
+__ZAP_NO_CARRY_53:
+	AND _B2
 	LDX #$00
-	JSR __SUB16_AX
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	AND __MATH0
-	TAY
-	LDA __MATH1+1
-	AND __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
 	STA __TMP2
-	STX __TMP2+1
+	STZ __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ASL A
+	BCC __ZAP_NO_CARRY_54
+	INX
+__ZAP_NO_CARRY_54:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	TYA
+	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 225:     res[59] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_55
+	INX
+__ZAP_NO_CARRY_55:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+236
@@ -3134,30 +2927,24 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 227:     bw[iv] = (b1 - b2) >> 1
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B2
 	LDX #$00
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
+	SEC
+	SBC _B2
+	BCS __ZAP_NO_CARRY_56
+	DEX
+__ZAP_NO_CARRY_56:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_57
+	INX
+__ZAP_NO_CARRY_57:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -3166,28 +2953,29 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 228:     res[60] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_58
+	INX
+__ZAP_NO_CARRY_58:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+240
@@ -3202,10 +2990,8 @@ __ZAP_LSHIFT_END_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 230:     bw[iv] = (b1 * b2) / w2
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
 	LDA _B2
-	LDX #$00
-	JSR __MUL16_AX
+	JSR __MUL8_A
 	STA __MATH0
 	STX __MATH0+1
 	LDA _W2
@@ -3214,12 +3000,11 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_59
+	INX
+__ZAP_NO_CARRY_59:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -3228,28 +3013,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 231:     res[61] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_60
+	INX
+__ZAP_NO_CARRY_60:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+244
@@ -3263,30 +3050,24 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 233:     bw[iv] = (b1 - b2) >> 1
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B2
 	LDX #$00
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
+	SEC
+	SBC _B2
+	BCS __ZAP_NO_CARRY_61
+	DEX
+__ZAP_NO_CARRY_61:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_62
+	INX
+__ZAP_NO_CARRY_62:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -3295,28 +3076,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 234:     res[62] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_63
+	INX
+__ZAP_NO_CARRY_63:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+248
 	TXA
 	STA _RES+249
@@ -3327,17 +3110,17 @@ __ZAP_LSHIFT_END_8:
 	LDA #$3F
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 236:     bw[iv] = (b1 - b2) + l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -3352,12 +3135,11 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_64
+	INX
+__ZAP_NO_CARRY_64:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -3366,28 +3148,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 237:     res[63] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_65
+	INX
+__ZAP_NO_CARRY_65:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+252
 	TXA
 	STA _RES+253
@@ -3398,16 +3182,15 @@ __ZAP_LSHIFT_END_8:
 	LDA #$40
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 239:     bw[iv] = (b1 - b2) * l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -3423,12 +3206,11 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_66
+	INX
+__ZAP_NO_CARRY_66:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -3437,28 +3219,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 240:     res[64] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_67
+	INX
+__ZAP_NO_CARRY_67:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+256
 	TXA
 	STA _RES+257
@@ -3469,16 +3253,15 @@ __ZAP_LSHIFT_END_8:
 	LDA #$41
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 242:     bw[iv] = (b1 - b2) % l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -3494,12 +3277,11 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_68
+	INX
+__ZAP_NO_CARRY_68:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -3508,28 +3290,31 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 243:     res[65] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_69
+	INX
+__ZAP_NO_CARRY_69:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+260
 	TXA
 	STA _RES+261
@@ -3540,17 +3325,10 @@ __ZAP_LSHIFT_END_8:
 	LDA #$42
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 245:     bw[iv] = (b1 * b2) + l2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	LDA _B2
+	JSR __MUL8_A
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -3565,12 +3343,11 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_70
+	INX
+__ZAP_NO_CARRY_70:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -3579,28 +3356,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 246:     res[66] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_71
+	INX
+__ZAP_NO_CARRY_71:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+264
 	TXA
 	STA _RES+265
@@ -3611,16 +3390,15 @@ __ZAP_LSHIFT_END_8:
 	LDA #$43
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 248:     bw[iv] = (b1 - b2) & l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -3647,12 +3425,11 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_72
+	INX
+__ZAP_NO_CARRY_72:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -3661,28 +3438,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 249:     res[67] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_73
+	INX
+__ZAP_NO_CARRY_73:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+268
@@ -3696,30 +3475,24 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 251:     bw[iv] = (b1 - b2) >> 1
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _B2
 	LDX #$00
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
+	SEC
+	SBC _B2
+	BCS __ZAP_NO_CARRY_74
+	DEX
+__ZAP_NO_CARRY_74:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_75
+	INX
+__ZAP_NO_CARRY_75:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -3728,28 +3501,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 252:     res[68] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_76
+	INX
+__ZAP_NO_CARRY_76:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+272
@@ -3763,61 +3538,43 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 254:     bw[iv] = (b1 - w2) & b2
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _W2
-	LDX _W2+1
-	JSR __SUB16_AX
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	AND __MATH0
-	TAY
-	LDA __MATH1+1
-	AND __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	SEC
+	SBC _W2
+	AND _B2
 	STA __TMP2
-	STX __TMP2+1
+	STZ __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ASL A
+	ADC #<_BW
+	STA __TMP0
+	TYA
+	ADC #>_BW
+	STA __TMP0+1
+	LDA __TMP2
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 255:     res[69] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_78
+	INX
+__ZAP_NO_CARRY_78:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	TYA
-	LDY #$00
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 255:     res[69] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+276
@@ -3831,60 +3588,52 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 257:     bw[iv] = (b1 - w2) >> 1
 	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	LDA _W2
-	LDX _W2+1
-	JSR __SUB16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
+	SEC
+	SBC _W2
+	TAY
+	LDA #$00
+	SBC _W2+1
+	TAX
+	TYA
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
+	ASL A
+	ADC #<_BW
+	STA __TMP0
 	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ADC #>_BW
+	STA __TMP0+1
+	LDA __TMP2
+	LDY #$00
+	STA (__TMP0)
+	LDA __TMP2+1
+	INY
+	STA (__TMP0),Y
+; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 258:     res[70] = bw[iv]
+	LDA _IV
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_80
+	INX
+__ZAP_NO_CARRY_80:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDA __TMP2
-	LDY #$00
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 258:     res[70] = bw[iv]
-	LDA _IV
-	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
-	ADC #<_BW
-	STA __TMP0
-	TYA
-	ADC #>_BW
-	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+280
 	TXA
 	STA _RES+281
@@ -3895,19 +3644,13 @@ __ZAP_LSHIFT_END_8:
 	LDA #$47
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 260:     bw[iv] = (w1 * b2) / l2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	STX __MATH0+1
+	LDA _B2
+	LDX #$00
+	JSR __MUL16_AX
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -3922,12 +3665,11 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_81
+	INX
+__ZAP_NO_CARRY_81:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -3936,28 +3678,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 261:     res[71] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_82
+	INX
+__ZAP_NO_CARRY_82:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+284
@@ -3971,31 +3715,24 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 263:     bw[iv] = (w1 + b2) >> 1
 	LDA _W1
-	STA __MATH0
-	LDA _W1+1
-	STA __MATH0+1
-	LDA _B2
-	LDX #$00
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
+	LDX _W1+1
+	CLC
+	ADC _B2
+	BCC __ZAP_NO_CARRY_83
+	INX
+__ZAP_NO_CARRY_83:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_84
+	INX
+__ZAP_NO_CARRY_84:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -4004,28 +3741,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 264:     res[72] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_85
+	INX
+__ZAP_NO_CARRY_85:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+288
 	TXA
 	STA _RES+289
@@ -4036,19 +3775,16 @@ __ZAP_LSHIFT_END_8:
 	LDA #$49
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 266:     bw[iv] = (w1 - w2) % l2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -4064,12 +3800,11 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_86
+	INX
+__ZAP_NO_CARRY_86:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -4078,28 +3813,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 267:     res[73] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_87
+	INX
+__ZAP_NO_CARRY_87:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+292
 	TXA
 	STA _RES+293
@@ -4110,20 +3847,13 @@ __ZAP_LSHIFT_END_8:
 	LDA #$4A
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 269:     bw[iv] = (w1 * w2) + l2
-	LDA _W2
-	STA __MATH1
-	LDA _W2+1
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	STX __MATH0+1
+	LDA _W2
+	LDX _W2+1
+	JSR __MUL16_AX
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -4138,12 +3868,11 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_88
+	INX
+__ZAP_NO_CARRY_88:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -4152,28 +3881,28 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 270:     res[74] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_89
+	INX
+__ZAP_NO_CARRY_89:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA _RES+296
 	TXA
 	STA _RES+297
@@ -4184,11 +3913,6 @@ __ZAP_LSHIFT_END_8:
 	LDA #$4B
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 272:     bw[iv] = (l1 + b2) - b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -4197,7 +3921,13 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _B2
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
@@ -4209,12 +3939,11 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_90
+	INX
+__ZAP_NO_CARRY_90:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -4223,28 +3952,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 273:     res[75] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_91
+	INX
+__ZAP_NO_CARRY_91:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+300
@@ -4258,31 +3989,24 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 275:     bw[iv] = (w1 + b2) >> 1
 	LDA _W1
-	STA __MATH0
-	LDA _W1+1
-	STA __MATH0+1
-	LDA _B2
-	LDX #$00
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	STX __MATH0+1
+	LDX _W1+1
+	CLC
+	ADC _B2
+	BCC __ZAP_NO_CARRY_92
+	INX
+__ZAP_NO_CARRY_92:
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_93
+	INX
+__ZAP_NO_CARRY_93:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -4291,28 +4015,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 276:     res[76] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_94
+	INX
+__ZAP_NO_CARRY_94:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STA __MATH0
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+304
@@ -4326,62 +4052,49 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 278:     bw[iv] = (w1 - b2) & b2
 	LDA _W1
-	STA __MATH0
-	LDA _W1+1
-	STA __MATH0+1
-	LDA _B2
+	SEC
+	SBC _B2
+	BCS __ZAP_NO_CARRY_95
+__ZAP_NO_CARRY_95:
+	AND _B2
 	LDX #$00
-	JSR __SUB16_AX
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	AND __MATH0
-	TAY
-	LDA __MATH1+1
-	AND __MATH0+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
 	STA __TMP2
-	STX __TMP2+1
+	STZ __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	ASL A
+	BCC __ZAP_NO_CARRY_96
+	INX
+__ZAP_NO_CARRY_96:
 	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	TYA
+	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 279:     res[77] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_97
+	INX
+__ZAP_NO_CARRY_97:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+308
@@ -4395,24 +4108,24 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 281:     bw[iv] = (w1 + b2) / b2
 	LDA _W1
+	LDX _W1+1
+	CLC
+	ADC _B2
+	BCC __ZAP_NO_CARRY_98
+	INX
+__ZAP_NO_CARRY_98:
 	STA __MATH0
-	LDA _W1+1
-	STA __MATH0+1
+	STX __MATH0+1
 	LDA _B2
-	LDX #$00
-	JSR __ADD16_AX
-	LDA _B2
-	LDX #$00
-	JSR __DIV16_AX
+	JSR __DIV16_8_A
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_99
+	INX
+__ZAP_NO_CARRY_99:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -4421,28 +4134,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 282:     res[78] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_100
+	INX
+__ZAP_NO_CARRY_100:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+312
 	TXA
 	STA _RES+313
@@ -4453,18 +4168,16 @@ __ZAP_LSHIFT_END_8:
 	LDA #$4F
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 284:     bw[iv] = (b1 - w2) % l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
 	LDA _W2
-	LDX _W2+1
 	STA __MATH1
-	TXA
+	LDA _W2+1
 	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -4480,12 +4193,11 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_101
+	INX
+__ZAP_NO_CARRY_101:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -4494,28 +4206,30 @@ __ZAP_LSHIFT_END_8:
 	STA __TMP0+1
 	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	INY
+	STA (__TMP0)
 	LDA __TMP2+1
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 285:     res[79] = bw[iv]
 	LDA _IV
+	LDX #$00
 	ASL A
-	TAX
-	LDA #$00
-	ROL A
-	TAY
-	TXA
+	BCC __ZAP_NO_CARRY_102
+	INX
+__ZAP_NO_CARRY_102:
+	CLC
 	ADC #<_BW
 	STA __TMP0
-	TYA
+	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (__TMP0)
+	STZ __MATH0+2
+	STZ __MATH0+3
 	STA _RES+316
 	TXA
 	STA _RES+317
@@ -4526,62 +4240,55 @@ __ZAP_LSHIFT_END_8:
 	LDA #$50
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 287:     bl[iv] = b1 + b2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR ADD32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 288:     res[80] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -4604,62 +4311,49 @@ __ZAP_LSHIFT_END_8:
 	LDA #$51
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 290:     bl[iv] = b1 * b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	LDA _B2
+	JSR __MUL8_A
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 291:     res[81] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -4682,62 +4376,57 @@ __ZAP_LSHIFT_END_8:
 	LDA #$52
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 293:     bl[iv] = b2 - b1
+	LDA _B2
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B1
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B2
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 294:     res[82] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -4760,66 +4449,62 @@ __ZAP_LSHIFT_END_8:
 	LDA #$53
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 296:     bl[iv] = b1 ^ w2
+	LDA _B1
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
+	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
 	LDA __MATH0+1
 	EOR __MATH1+1
 	STA __MATH0+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 297:     res[83] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -4842,6 +4527,11 @@ __ZAP_LSHIFT_END_8:
 	LDA #$54
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 299:     bl[iv] = b1 ^ l2
+	LDA _B1
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -4850,10 +4540,7 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA _B1
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
+	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
 	LDA __MATH0+1
@@ -4866,50 +4553,44 @@ __ZAP_LSHIFT_END_8:
 	EOR __MATH1+3
 	STA __MATH0+3
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 300:     res[84] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -4932,68 +4613,60 @@ __ZAP_LSHIFT_END_8:
 	LDA #$55
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 302:     bl[iv] = w1 & b2
+	LDA _W1
+	STA __MATH0
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	STA __MATH0
-	LDA _W1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
-	LDA __MATH0+1
+	LDA _W1+1
 	AND __MATH1+1
 	STA __MATH0+1
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 303:     res[85] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5016,6 +4689,12 @@ __ZAP_LSHIFT_END_8:
 	LDA #$56
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 305:     bl[iv] = w1 / l2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -5024,51 +4703,39 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR DIV32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 306:     res[86] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
@@ -5076,7 +4743,7 @@ __ZAP_LSHIFT_END_8:
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5099,11 +4766,6 @@ __ZAP_LSHIFT_END_8:
 	LDA #$57
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 308:     bl[iv] = l1 + b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -5112,44 +4774,44 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _B2
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 309:     res[87] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
@@ -5157,7 +4819,7 @@ __ZAP_LSHIFT_END_8:
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5180,13 +4842,6 @@ __ZAP_LSHIFT_END_8:
 	LDA #$58
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 311:     bl[iv] = l1 - w2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -5195,44 +4850,45 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 312:     res[88] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
@@ -5240,7 +4896,7 @@ __ZAP_LSHIFT_END_8:
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5263,14 +4919,6 @@ __ZAP_LSHIFT_END_8:
 	LDA #$59
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 314:     bl[iv] = l2 - l1
-	LDA _L1
-	STA __MATH1
-	LDA _L1+1
-	STA __MATH1+1
-	LDA _L1+2
-	STA __MATH1+2
-	LDA _L1+3
-	STA __MATH1+3
 	LDA _L2
 	STA __MATH0
 	LDA _L2+1
@@ -5279,52 +4927,54 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH0+2
 	LDA _L2+3
 	STA __MATH0+3
+	LDA _L1
+	STA __MATH1
+	LDA _L1+1
+	STA __MATH1+1
+	LDA _L1+2
+	STA __MATH1+2
+	LDA _L1+3
+	STA __MATH1+3
 	JSR SUB32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 315:     res[89] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5347,63 +4997,57 @@ __ZAP_LSHIFT_END_8:
 	LDA #$5A
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 317:     bl[iv] = b1 << 1
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	LDA __MATH1
 	JSR LSHIFT32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 318:     res[90] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5426,63 +5070,57 @@ __ZAP_LSHIFT_END_8:
 	LDA #$5B
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 320:     bl[iv] = b1 << 8
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA #$08
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	LDA __MATH1
 	JSR LSHIFT32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 321:     res[91] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5505,63 +5143,57 @@ __ZAP_LSHIFT_END_8:
 	LDA #$5C
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 323:     bl[iv] = b1 << s
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _S
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	LDA __MATH1
 	JSR LSHIFT32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 324:     res[92] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5584,55 +5216,50 @@ __ZAP_LSHIFT_END_8:
 	LDA #$5D
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 326:     bl[iv] = b1 >> 1
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	LDA __MATH1
 	JSR RSHIFT32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 327:     res[93] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
@@ -5640,7 +5267,7 @@ __ZAP_LSHIFT_END_8:
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5670,50 +5297,44 @@ __ZAP_LSHIFT_END_8:
 	STZ __MATH0+3
 	JSR NEG32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 330:     res[94] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5752,50 +5373,44 @@ __ZAP_LSHIFT_END_8:
 	EOR #$FF
 	STA __MATH0+3
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 333:     res[95] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5818,65 +5433,57 @@ __ZAP_LSHIFT_END_8:
 	LDA #$60
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 335:     bl[iv] = w1 << s
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _S
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	LDA __MATH1
 	JSR LSHIFT32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 336:     res[96] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5902,56 +5509,49 @@ __ZAP_LSHIFT_END_8:
 	LDA _W2
 	LDX _W2+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
+	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	JSR NEG32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 339:     res[97] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -5975,15 +5575,11 @@ __ZAP_LSHIFT_END_8:
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 341:     bl[iv] = ~w2
 	LDA _W2
-	STA __MATH0
-	LDA _W2+1
-	STA __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA __MATH0
 	EOR #$FF
 	STA __MATH0
-	LDA __MATH0+1
+	LDA _W2+1
 	EOR #$FF
 	STA __MATH0+1
 	LDA __MATH0+2
@@ -5993,50 +5589,44 @@ __ZAP_LSHIFT_END_8:
 	EOR #$FF
 	STA __MATH0+3
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 342:     res[98] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -6059,16 +5649,17 @@ __ZAP_LSHIFT_END_8:
 	LDA #$63
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 344:     bl[iv] = (b1 - b2) & b2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
@@ -6088,50 +5679,44 @@ __ZAP_LSHIFT_END_8:
 	AND __MATH1+3
 	STA __MATH0+3
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 345:     res[99] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -6154,17 +5739,19 @@ __ZAP_LSHIFT_END_8:
 	LDA #$64
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 347:     bl[iv] = (b1 - b2) >> 1
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -6172,50 +5759,44 @@ __ZAP_LSHIFT_END_8:
 	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 348:     res[100] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -6238,70 +5819,56 @@ __ZAP_LSHIFT_END_8:
 	LDA #$65
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 350:     bl[iv] = (b1 * b2) / w2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	LDA _B2
+	JSR __MUL8_A
 	LDA _W2
-	LDX _W2+1
 	STA __MATH1
-	TXA
+	LDA _W2+1
 	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR DIV32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 351:     res[101] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -6324,17 +5891,19 @@ __ZAP_LSHIFT_END_8:
 	LDA #$66
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 353:     bl[iv] = (b1 - b2) >> 1
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -6342,50 +5911,44 @@ __ZAP_LSHIFT_END_8:
 	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 354:     res[102] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -6408,17 +5971,19 @@ __ZAP_LSHIFT_END_8:
 	LDA #$67
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 356:     bl[iv] = (b1 - b2) + l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -6429,50 +5994,44 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH1+3
 	JSR ADD32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 357:     res[103] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -6495,16 +6054,17 @@ __ZAP_LSHIFT_END_8:
 	LDA #$68
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 359:     bl[iv] = (b1 - b2) * l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -6516,50 +6076,44 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH1+3
 	JSR MUL32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 360:     res[104] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -6582,16 +6136,17 @@ __ZAP_LSHIFT_END_8:
 	LDA #$69
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 362:     bl[iv] = (b1 - b2) % l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -6603,50 +6158,44 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH1+3
 	JSR MOD32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 363:     res[105] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -6669,17 +6218,10 @@ __ZAP_LSHIFT_END_8:
 	LDA #$6A
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 365:     bl[iv] = (b1 * b2) + l2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	LDA _B2
+	JSR __MUL8_A
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -6690,50 +6232,44 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH1+3
 	JSR ADD32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 366:     res[106] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -6756,16 +6292,17 @@ __ZAP_LSHIFT_END_8:
 	LDA #$6B
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 368:     bl[iv] = (b1 - b2) & l2
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -6788,50 +6325,44 @@ __ZAP_LSHIFT_END_8:
 	AND __MATH1+3
 	STA __MATH0+3
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 369:     res[107] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -6854,17 +6385,19 @@ __ZAP_LSHIFT_END_8:
 	LDA #$6C
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 371:     bl[iv] = (b1 - b2) >> 1
+	LDA _B1
+	LDX #$00
+	STA __MATH0
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _B1
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -6872,50 +6405,44 @@ __ZAP_LSHIFT_END_8:
 	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 372:     res[108] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -6938,18 +6465,18 @@ __ZAP_LSHIFT_END_8:
 	LDA #$6D
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 374:     bl[iv] = (b1 - w2) & b2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
@@ -6969,50 +6496,44 @@ __ZAP_LSHIFT_END_8:
 	AND __MATH1+3
 	STA __MATH0+3
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 375:     res[109] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -7035,19 +6556,20 @@ __ZAP_LSHIFT_END_8:
 	LDA #$6E
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 377:     bl[iv] = (b1 - w2) >> 1
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -7055,50 +6577,44 @@ __ZAP_LSHIFT_END_8:
 	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 378:     res[110] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -7121,19 +6637,13 @@ __ZAP_LSHIFT_END_8:
 	LDA #$6F
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 380:     bl[iv] = (w1 * b2) / l2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	STX __MATH0+1
+	LDA _B2
+	LDX #$00
+	JSR __MUL16_AX
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -7144,50 +6654,44 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH1+3
 	JSR DIV32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 381:     res[111] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -7210,19 +6714,19 @@ __ZAP_LSHIFT_END_8:
 	LDA #$70
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 383:     bl[iv] = (w1 + b2) >> 1
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -7230,50 +6734,44 @@ __ZAP_LSHIFT_END_8:
 	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 384:     res[112] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -7296,19 +6794,18 @@ __ZAP_LSHIFT_END_8:
 	LDA #$71
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 386:     bl[iv] = (w1 - w2) % l2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -7320,50 +6817,44 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH1+3
 	JSR MOD32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 387:     res[113] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -7386,20 +6877,13 @@ __ZAP_LSHIFT_END_8:
 	LDA #$72
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 389:     bl[iv] = (w1 * w2) + l2
-	LDA _W2
-	STA __MATH1
-	LDA _W2+1
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	JSR MUL32
+	STX __MATH0+1
+	LDA _W2
+	LDX _W2+1
+	JSR __MUL16_AX
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -7410,42 +6894,37 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH1+3
 	JSR ADD32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 390:     res[114] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
@@ -7453,7 +6932,7 @@ __ZAP_LSHIFT_END_8:
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -7476,11 +6955,6 @@ __ZAP_LSHIFT_END_8:
 	LDA #$73
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 392:     bl[iv] = (l1 + b2) - b2
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _L1
 	STA __MATH0
 	LDA _L1+1
@@ -7489,7 +6963,13 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
+	LDA _B2
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
@@ -7497,50 +6977,44 @@ __ZAP_LSHIFT_END_8:
 	STZ __MATH1+3
 	JSR SUB32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 393:     res[115] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -7563,19 +7037,19 @@ __ZAP_LSHIFT_END_8:
 	LDA #$74
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 395:     bl[iv] = (w1 + b2) >> 1
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
@@ -7583,50 +7057,44 @@ __ZAP_LSHIFT_END_8:
 	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 396:     res[116] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -7649,18 +7117,17 @@ __ZAP_LSHIFT_END_8:
 	LDA #$75
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 398:     bl[iv] = (w1 - b2) & b2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
@@ -7680,50 +7147,44 @@ __ZAP_LSHIFT_END_8:
 	AND __MATH1+3
 	STA __MATH0+3
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 399:     res[117] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -7746,18 +7207,17 @@ __ZAP_LSHIFT_END_8:
 	LDA #$76
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 401:     bl[iv] = (w1 + b2) / b2
+	LDA _W1
+	LDX _W1+1
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA _W1
-	LDX _W1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	JSR ADD32
 	LDA _B2
 	STA __MATH1
@@ -7766,50 +7226,44 @@ __ZAP_LSHIFT_END_8:
 	STZ __MATH1+3
 	JSR DIV32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 402:     res[118] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -7832,18 +7286,18 @@ __ZAP_LSHIFT_END_8:
 	LDA #$77
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 404:     bl[iv] = (b1 - w2) % l2
-	LDA _W2
-	LDX _W2+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _B1
+	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
+	LDA _W2
+	STA __MATH1
+	LDA _W2+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -7855,42 +7309,37 @@ __ZAP_LSHIFT_END_8:
 	STA __MATH1+3
 	JSR MOD32
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_BL
 	STA __TMP0+1
-	LDY #$00
 	LDA __MATH0
-	STA (__TMP0),Y
-	INY
+	LDY #$00
+	STA (__TMP0)
 	LDA __MATH0+1
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+2
-	STA (__TMP0),Y
 	INY
+	STA (__TMP0),Y
 	LDA __MATH0+3
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/275-mixed-width-large-arrays-pointers-2/mixed-width-large-arrays-pointers-2.zap 405:     res[119] = bl[iv]
 	LDA _IV
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
 	ADC #<_BL
 	STA __TMP0
@@ -7898,7 +7347,7 @@ __ZAP_LSHIFT_END_8:
 	ADC #>_BL
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA __MATH0
 	INY
 	LDA (__TMP0),Y
@@ -7923,41 +7372,7 @@ __ZAP_LSHIFT_END_8:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
-__SUB16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __SUB16: 16-bit subtraction (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=difference (32-bit, high word cleared)
-__SUB16:
-	LDA __MATH0
-	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	SBC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
+; __MUL8_A: right operand in A
 __MUL8_A:
 	STA __MATH1
 ; __MUL8: 8x8=16 multiply
@@ -8038,6 +7453,34 @@ MUL16_SKIP:
 	ROL __TMP3
 	DEX
 	BNE MUL16_LOOP
+	LDA __MATH0
+	LDX __MATH0+1
+	RTS
+__DIV16_8_A:
+	STA __MATH1
+; __DIV16_8: 16/8=16 divide
+; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
+; Output: __MATH0=quotient (low word)
+__DIV16_8:
+	STZ __MATH0+2
+	LDX #$10
+	CLC
+DIV16_8_LOOP:
+	ROL __MATH0
+	ROL __MATH0+1
+	ROL __MATH0+2
+	LDA __MATH0+2
+	CMP __MATH1
+	BCC DIV16_8_SKIP
+	SBC __MATH1
+	STA __MATH0+2
+DIV16_8_SKIP:
+	DEX
+	BNE DIV16_8_LOOP
+	ROL __MATH0
+	ROL __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
@@ -8287,15 +7730,4 @@ NEG32:
 	EOR #$FF
 	ADC #$00
 	STA __MATH0+3
-	RTS
-NEG16:
-	SEC
-	LDA __MATH0
-	EOR #$FF
-	ADC #$00
-	STA __MATH0
-	LDA __MATH0+1
-	EOR #$FF
-	ADC #$00
-	STA __MATH0+1
 	RTS

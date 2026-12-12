@@ -38,25 +38,13 @@ _MAIN$B                 = __LVSLOT_2
 _MAIN$C                 = __LVSLOT_3
 _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/112-mixed-logical-rpn/112-mixed-logical-rpn.zap 4:     byte a = 5
-	LDA #$05
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/112-mixed-logical-rpn/112-mixed-logical-rpn.zap 5:     byte b = 10
-	LDA #$0A
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/112-mixed-logical-rpn/112-mixed-logical-rpn.zap 6:     byte c = 5
 	LDA #$05
 	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/112-mixed-logical-rpn/112-mixed-logical-rpn.zap 8:     byte r = ((a < b) && (b < c)) || (a == c)
-	CMP _MAIN$B
-	BCS __ZAP_cond_next_5
-	LDA _MAIN$B
-	CMP _MAIN$C
-	BCC __ZAP_bool_true_1
-__ZAP_cond_next_5:
-	LDA _MAIN$A
 	CMP _MAIN$C
 	BNE __ZAP_bool_false_2
-__ZAP_bool_true_1:
 	LDA #$01
 	JMP __ZAP_bool_end_3
 __ZAP_bool_false_2:

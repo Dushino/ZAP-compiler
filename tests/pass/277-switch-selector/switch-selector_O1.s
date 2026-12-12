@@ -10,13 +10,13 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_9
 __MATH0                 = __LVSLOT_10
 __MATH1                 = __LVSLOT_11
 __TMP0                  = __LVSLOT_12
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_13
 __TMP3                  = __LVSLOT_14
+__TMP4                  = __LVSLOT_15
 ; Fixed-address variables
 _RB                     = $9C40
 _RW                     = $9C50
@@ -28,6 +28,7 @@ __LVSLOT_11:	.res 4
 __LVSLOT_12:	.res 2
 __LVSLOT_13:	.res 2
 __LVSLOT_14:	.res 2
+__LVSLOT_15:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
@@ -35,12 +36,11 @@ __LVSLOT_5:	.res 2
 __LVSLOT_6:	.res 2
 __LVSLOT_7:	.res 4
 __LVSLOT_8:	.res 4
-__LVSLOT_9:	.res 32
 ; Pointer variables
 ; Byte variables
 ; Word variables
 ; Long variables
-; ZP usage: 64 of 256 bytes ($00-$3F), 192 free
+; ZP usage: 34 of 256 bytes ($00-$21), 222 free
 ; ---------------------------------------------------------------------------
 
 
@@ -259,19 +259,12 @@ _MAIN$L                 = __LVSLOT_7
 	STA _HWREG
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 68:     switch b
 	LDA _MAIN$B
-	BEQ __ZAP_case_34
 	CMP #$FF
 	BEQ __ZAP_case_35
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 70:             rb[0] = 9
 	LDA #$09
 	STA _RB
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 71:             break
-	JMP __ZAP_endswitch_32
-__ZAP_case_34:
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 73:             rb[0] = 1
-	LDA #$01
-	STA _RB
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 74:             break
 	JMP __ZAP_endswitch_32
 __ZAP_case_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 76:             rb[0] = 2
@@ -367,19 +360,12 @@ __ZAP_for_body_59:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 117:         switch k
 	LDA _MAIN$K
 	CMP #$01
-	BEQ __ZAP_case_64
+	BEQ __ZAP_for_cont_60
 	CMP #$03
-	BEQ __ZAP_case_64
+	BEQ __ZAP_for_cont_60
 	CMP #$05
-	BNE __ZAP_case_66
-	JMP __ZAP_case_65
-__ZAP_case_64:
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 120:                 continue
-	JMP __ZAP_for_cont_60
-__ZAP_case_65:
+	BEQ __ZAP_endswitch_63
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 122:                 break
-	JMP __ZAP_endswitch_63
-__ZAP_case_66:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 124:                 n += 1
 	INC _MAIN$N
 __ZAP_endswitch_63:
@@ -442,16 +428,17 @@ __ZAP_endswitch_70:
 	JSR _WCLASS
 	STA _RB+10
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 143:     switch p^
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$P),Y
 	TAX
+	DEY
 	LDA (_MAIN$P)
 	CPX #$FF
 	BNE __ZAP_endswitch_76
 	CMP #$FF
 	BNE __ZAP_endswitch_76
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 145:             rb[11] = 1
-	TYA
+	LDA #$01
 	STA _RB+11
 __ZAP_endswitch_76:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 147:     st.f = 4
@@ -519,12 +506,6 @@ __ZAP_case_85:
 	STA _RB+13
 __ZAP_endswitch_83:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 162:     switch l + $FFFF                    ; $10004
-	LDA #$FF
-	TAX
-	STA __MATH1
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _MAIN$L
 	STA __MATH0
 	LDA _MAIN$L+1
@@ -533,13 +514,19 @@ __ZAP_endswitch_83:
 	STA __MATH0+2
 	LDA _MAIN$L+3
 	STA __MATH0+3
+	LDA #$FF
+	STA __MATH1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_endswitch_90
 	LDA __MATH0+2
 	CMP #$01
 	BNE __ZAP_endswitch_90
-	LDA __MATH0+1
+	TXA
 	BNE __ZAP_endswitch_90
 	LDA __MATH0
 	CMP #$04
@@ -568,10 +555,11 @@ __ZAP_endswitch_90:
 	LDA _LA+3
 	STA _LCLASS$L+3
 	JSR _LCLASS
-	ASL
-	ASL
-	ASL
-	ASL
+	ASL A
+	ASL A
+	ASL A
+	ASL A
+	LDX #$00
 	PHA
 	LDA _LA+4
 	STA _LCLASS$L
@@ -617,170 +605,143 @@ __ZAP_case_97:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 177:             rw[0] = rw[0] + rw[1] + rw[2] + rw[3]
 	LDA _RW
 	LDX _RW+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA _RW+2
-	LDX _RW+3
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA _RW+4
-	LDX _RW+5
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA _RW+6
-	LDX _RW+7
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _RW+2
+	TAY
+	TXA
+	ADC _RW+3
+	TAX
+	TYA
+	CLC
+	ADC _RW+4
+	TAY
+	TXA
+	ADC _RW+5
+	TAX
+	TYA
+	CLC
+	ADC _RW+6
+	TAY
+	TXA
+	ADC _RW+7
+	TAX
+	TYA
 	STA _RW
 	STX _RW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 178:             rw[1] = rw[0] * 3 + rw[2]
 	LDA _RW
 	LDX _RW+1
-	STA __MATH_STACK+0
-	STX __MATH_STACK+1
-	LDX #$00
-	STX __MATH_STACK+2
-	STX __MATH_STACK+3
-	LDA #$03
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	STZ __MATH0+2
+	STA __TMP3
+	STX __TMP3+1
+	STX __TMP4
+	ASL A
+	ROL __TMP4
+	CLC
+	ADC __TMP3
+	TAX
+	LDA __TMP4
+	ADC __TMP3+1
+	STA __TMP4
 	TXA
-	STZ __MATH0+3
-	JSR __MUL16_8
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP1
-	STX __TMP1+1
-	LDA _RW+4
-	LDX _RW+5
-	STA __MATH1
-	STX __MATH1+1
-	LDA __TMP1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _RW+4
+	TAY
+	LDA __TMP4
+	ADC _RW+5
+	TAX
+	TYA
 	STA _RW+2
 	STX _RW+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 179:             rw[2] = rw[1] - rw[0] + rw[3]
 	LDA _RW+2
 	LDX _RW+3
-	STA __MATH0
-	STX __MATH0+1
-	LDA _RW
-	LDX _RW+1
-	STA __MATH1
-	STX __MATH1+1
-	JSR __SUB16
-	LDA _RW+6
-	LDX _RW+7
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	SEC
+	SBC _RW
+	TAY
+	TXA
+	SBC _RW+1
+	TAX
+	TYA
+	CLC
+	ADC _RW+6
+	TAY
+	TXA
+	ADC _RW+7
+	TAX
+	TYA
 	STA _RW+4
 	STX _RW+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 180:             rw[3] = rw[2] + rw[1] + rw[0]
 	LDA _RW+4
 	LDX _RW+5
-	STA __MATH0
-	STX __MATH0+1
-	LDA _RW+2
-	LDX _RW+3
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA _RW
-	LDX _RW+1
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _RW+2
+	TAY
+	TXA
+	ADC _RW+3
+	TAX
+	TYA
+	CLC
+	ADC _RW
+	TAY
+	TXA
+	ADC _RW+1
+	TAX
+	TYA
 	STA _RW+6
 	STX _RW+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 181:             rw[0] = rw[3] / 2 + rw[1] / 3
 	LDA _RW+6
 	LDX _RW+7
-	STA __TMP0
-	STX __TMP0+1
-	LSR __TMP0+1
-	ROR __TMP0
-	LDA __TMP0
-	LDX __TMP0+1
+	STX __TMP0
+	LSR __TMP0
+	ROR A
+	LDX __TMP0
 	PHA
 	PHX
 	LDA _RW+2
 	LDX _RW+3
-	STA __MATH_STACK+0
-	STX __MATH_STACK+1
-	LDX #$00
-	STX __MATH_STACK+2
-	STX __MATH_STACK+3
-	LDA #$03
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDA __MATH_STACK+0
 	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	TXA
-	STZ __MATH0+3
-	JSR __DIV16_8
-	LDA __MATH0
-	LDX __MATH0+1
+	STX __MATH0+1
+	LDA #$03
+	JSR __DIV16_8_A
 	STA __TMP0
 	STX __TMP0+1
 	PLX
 	PLA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __TMP0
-	STA __MATH1
-	LDA __TMP0+1
-	STA __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC __TMP0
+	TAY
+	TXA
+	ADC __TMP0+1
+	TAX
+	TYA
 	STA _RW
 	STX _RW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 182:             rw[1] = rw[0] + rw[1] + rw[2] + rw[3]
 	LDA _RW
 	LDX _RW+1
-	STA __MATH0
-	STX __MATH0+1
-	LDA _RW+2
-	LDX _RW+3
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA _RW+4
-	LDX _RW+5
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA _RW+6
-	LDX _RW+7
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _RW+2
+	TAY
+	TXA
+	ADC _RW+3
+	TAX
+	TYA
+	CLC
+	ADC _RW+4
+	TAY
+	TXA
+	ADC _RW+5
+	TAX
+	TYA
+	CLC
+	ADC _RW+6
+	TAY
+	TXA
+	ADC _RW+7
+	TAX
+	TYA
 	STA _RW+2
 	STX _RW+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 183:             break
@@ -820,64 +781,11 @@ COPY_BYTES_LOOP:
 	BNE COPY_BYTES_LOOP
 COPY_BYTES_DONE:
 	RTS
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
-__SUB16:
-	LDA __MATH0
-	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	SBC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
-__MUL16_8:
-	LDA __MATH0
-	STA __TMP0
-	LDA __MATH0+1
-	STA __TMP0+1
-	LDA __MATH1
-	STA __TMP1
-	STZ __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	LDX #$08
-MUL16_8_LOOP:
-	LSR __TMP1
-	BCC MUL16_8_SKIP
-	LDA __MATH0
-	CLC
-	ADC __TMP0
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __TMP0+1
-	STA __MATH0+1
-	LDA __MATH0+2
-	ADC #$00
-	STA __MATH0+2
-	LDA __MATH0+3
-	ADC #$00
-	STA __MATH0+3
-MUL16_8_SKIP:
-	ASL __TMP0
-	ROL __TMP0+1
-	DEX
-	BNE MUL16_8_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
-	RTS
+__DIV16_8_A:
+	STA __MATH1
+; __DIV16_8: 16/8=16 divide
+; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
+; Output: __MATH0=quotient (low word)
 __DIV16_8:
 	STZ __MATH0+2
 	LDX #$10

@@ -7,6 +7,8 @@ result with a Python model of the documented rule:
   all its operands); the result is truncated to the target width.  A comparison is
   evaluated in the width of its wider side.
 usage: combo.py [filter-substring]
+       combo.py --truth [--leaves] [filter]   truth-value contexts (also with COMBO_VARS=1, 2)
+       combo.py --leaves [filter-substring]   operands that are calls, elements, dereferences, fields
 """
 import os, re, subprocess, sys, concurrent.futures as cf
 
@@ -16,6 +18,10 @@ WID = {'B': 1, 'W': 2, 'L': 4}
 TN = {'B': 'byte', 'W': 'word', 'L': 'long'}
 VARS = {'b1': ('B', 200), 'b2': ('B', 100), 'w1': ('W', 60000), 'w2': ('W', 300),
         'l1': ('L', 0x12345678), 'l2': ('L', 100000), 's': ('B', 3)}
+# COMBO_VARS=1|2: values with zero bytes in various positions (for the truth contexts)
+for _n, _v in {'1': {'b1': 0, 'w1': 256, 'l1': 0x10000, 'b2': 4, 'w2': 1024, 'l2': 0x1000000},
+               '2': {'b1': 128, 'b2': 128, 'w1': 0, 'w2': 32768, 'l1': 0, 'l2': 1, 's': 1}}.get(os.environ.get('COMBO_VARS', ''), {}).items():
+    VARS[_n] = (VARS[_n][0], _v)
 X = {'B': 'b1', 'W': 'w1', 'L': 'l1'}
 Y = {'B': 'b2', 'W': 'w2', 'L': 'l2'}
 
@@ -54,10 +60,77 @@ def ev(e, w):
     return r & m
 
 
+# Operand forms of a variable: position of its value in the lookup arrays / structs.
+LEAF_POS = {'b1': 0, 'b2': 1, 's': 2, 'w1': 0, 'w2': 1, 'l1': 0, 'l2': 1}
+LEAF_KINDS = 'feEdDpaFGH'
+
+
+def leaf_text(name, kind):
+    """Source of variable `name` read in another way (same value):
+    f call with math inside, e small array element (computed index), E large array element,
+    d (pointer + k)^, D pointer^, p pointer^.field, a pointer[k]; index with a call:
+    F small array, G pointer, H large array."""
+    t, k = VARS[name][0].lower(), LEAF_POS[name]
+    return {'f': f"f{t}x({name})", 'e': f"s{t}[i1 + {k}]", 'E': f"g{t}a[i9 - {k}]", 'd': f"(p{t}x + {k})^",
+            'D': f"p{t}{k}^", 'p': f"sp^.{name}f", 'a': f"p{t}x[{k}]",
+            'F': f"s{t}[fbx({k + 1})]", 'G': f"p{t}x[fbx({k})]", 'H': f"g{t}a[fbx({9 - k})]"}[kind]
+
+
+def leaf_decls():
+    """Declarations behind leaf_text() and the init procedure."""
+    out, ini = ["word junk", "byte i1 = 1", "byte i9 = 9", "struct LS"], []
+    out += [f"    {TN[t]} {n}f" for n, (t, _) in VARS.items()] + ["end", "LS ls", "LS ^sp"]
+    ini += [f"    ls.{n}f = {n}" for n in VARS] + ["    sp = @ls"]
+    for t in 'BWL':
+        c, ns = t.lower(), [n for n in VARS if VARS[n][0] == t]
+        out += [f"{TN[t]} s{c}[5]", f"{TN[t]} g{c}a[{300 // WID[t]}]", f"{TN[t]} ^p{c}x"] + [f"{TN[t]} ^p{c}{LEAF_POS[n]}" for n in ns]
+        out += [f"func {TN[t]} f{c}x({TN[t]} x)", "    word w", "    byte k = 2", "    w = junk * 3 + 7", f"    junk = (w / 5) * (g{c}a[k + 1] % 7) + w", "    return x", "end"]
+        for n in ns:
+            k = LEAF_POS[n]
+            ini += [f"    s{c}[{k + 1}] = {n}", f"    g{c}a[{9 - k}] = {n}", f"    p{c}{k} = @{n}"]
+        ini += [f"    p{c}x = @s{c}[1]"]
+    return "\n".join(out + ["proc linit()"] + ini + ["end"])
+
+
+def with_leaves(e, kinds):
+    """Copy of e with the operand forms `kinds` ('' = plain variable) assigned left to right."""
+    it = iter(kinds)
+
+    def go(x):
+        if x[0] == 'v':
+            k = next(it)
+            return ('v', x[1], k) if k else x
+        if x[0] == 'un':
+            return ('un', x[1], go(x[2]))
+        if x[0] == 'bin':
+            a = go(x[2])
+            return ('bin', x[1], a, go(x[3]))
+        return x
+    return go(e)
+
+
+def nleaves(e):
+    """Number of variable operands."""
+    return 1 if e[0] == 'v' else 0 if e[0] == 'c' else nleaves(e[2]) if e[0] == 'un' else nleaves(e[2]) + nleaves(e[3])
+
+
+def leaf_exprs():
+    """Every expression with several combinations of operand forms."""
+    out = []
+    for n, e in enumerate(exprs()):
+        c = nleaves(e)
+        pats = set()
+        for j, k in enumerate(LEAF_KINDS):
+            o = LEAF_KINDS[(j + n) % len(LEAF_KINDS)]
+            pats |= {(k,) * c, ('',) * (c - 1) + (k,), (k,) + ('',) * (c - 1), (k, o, k)[:c]}
+        out += [with_leaves(e, p) for p in sorted(pats)]
+    return out
+
+
 def text(e, top=True):
     """ZAP source of e."""
     if e[0] == 'v':
-        return e[1]
+        return leaf_text(e[1], e[2]) if len(e) > 2 else e[1]
     if e[0] == 'c':
         return str(e[1])
     if e[0] == 'un':
@@ -101,15 +174,22 @@ def exprs():
     return out
 
 
+LEAF_CONTEXTS = ['scalar_B', 'scalar_W', 'scalar_L', 'cmp_B', 'cmpr_W', 'cmp_L', 'vbig_W', 'deref_B', 'arg_L', 'ret_W']
 CONTEXTS = []
 for _t in 'BWL':
     CONTEXTS += [f'scalar_{_t}', f'elem_{_t}', f'field_{_t}', f'arg_{_t}', f'ret_{_t}', f'cmp_{_t}', f'cmpr_{_t}',
                  f'big_{_t}', f'vbig_{_t}', f'deref_{_t}']
+# truth value: if e / if !e / while e / if f() with f returning e / e && x / return of a relation
+TRUTH = ['if_X', 'ifn_X', 'ifz_X', 'ifnz_X', 'and_X', 'ifret_B', 'ifret_W', 'ifret_L', 'ifrel_X']
 
 
 def expected(ctx, e):
     """Expected result of entry (ctx, e) as stored in the LONG result array."""
     kind, t = ctx.split('_')
+    if kind in ('if', 'ifn', 'ifz', 'ifnz', 'and', 'ifrel', 'ifret'):
+        w = leafw(e) if t == 'X' else max(WID[t], leafw(e))
+        v = ev(e, w) & ((1 << (8 * (w if t == 'X' else WID[t]))) - 1)
+        return (1 if (v == 0) == (kind in ('ifn', 'ifz')) else 2), None
     tw = WID[t]
     if kind in ('cmp', 'cmpr'):
         w = max(leafw(e), tw)
@@ -123,6 +203,11 @@ def expected(ctx, e):
 def valid(ctx, e):
     """A wider value cannot be passed to a narrower parameter (compile error by design)."""
     return not (ctx.startswith('arg_') and leafw(e) > WID[ctx[-1]])
+
+
+def all_vars(e):
+    """All variable nodes of e."""
+    return [e] if e[0] == 'v' else [v for x in e[2:] for v in all_vars(x)] if e[0] in ('un', 'bin') else []
 
 
 def program(entries, title):
@@ -143,6 +228,9 @@ def program(entries, title):
     lines.append(f"byte bb[{n + 300}]\nword bw[{n + 150}]\nlong bl[{n + 80}]")
     lines.append("byte^ qb\nword^ qw\nlong^ ql\nbyte iv")
     lines.append("byte gb\nword gw\nlong gl")
+    leafy = any(len(v) > 2 for _, e in entries for v in all_vars(e))
+    if leafy:
+        lines.append(leaf_decls())
     lines.append("proc pB(byte x)\n    gb = x\nend\nproc pW(word x)\n    gw = x\nend\nproc pL(long x)\n    gl = x\nend")
     kvals = {'B': [], 'W': [], 'L': []}
     body, funcs, exp = [], [], []
@@ -158,6 +246,13 @@ def program(entries, title):
             # parenthesised: & | ^ bind weaker than == (C precedence)
             cond = f"({src}) == {ref}" if kind == 'cmp' else f"{ref} == ({src})"
             body += [f"    if {cond}", f"        res[{k}] = 1", "    else", f"        res[{k}] = 2", "    end"]
+        elif kind in ('if', 'ifn', 'ifz', 'ifnz', 'and'):
+            cond = {'if': src, 'ifn': f"!({src})", 'and': f"({src}) && s", 'ifz': f"({src}) == 0", 'ifnz': f"({src}) != 0"}[kind]
+            body += [f"    if {cond}", f"        res[{k}] = 1", "    else", f"        res[{k}] = 2", "    end"]
+        elif kind in ('ifret', 'ifrel'):
+            ty, ret = (TN[t], src) if kind == 'ifret' else ('byte', f"({src}) != 0")
+            funcs.append(f"func {ty} f{k}()\n    return {ret}\nend")
+            body += [f"    if f{k}()", f"        res[{k}] = 1", "    else", f"        res[{k}] = 2", "    end"]
         elif kind == 'scalar':
             body += [f"    t{t.lower()} = {src}", f"    res[{k}] = t{t.lower()}"]
         elif kind == 'elem':
@@ -187,6 +282,8 @@ def program(entries, title):
     lines += funcs
     lines.append("proc main()")
     lines.append("    byte tb\n    word tw\n    long tl")
+    if leafy:
+        lines.append("    linit()")
     lines += body
     lines.append("end")
     return "\n".join(lines) + "\n", exp
@@ -225,6 +322,16 @@ def run(name, variant):
     r = subprocess.run(['ld65', '-C', 'cfg/my_atari.cfg', hdr, o, '-o', com], cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         return f"LD65: {r.stderr.strip()[:300]}"
+    # Atari .com: $FFFF, then blocks (start, end, data); code must stay below the result area
+    data, at = open(com, 'rb').read(), 2
+    while at + 4 <= len(data):
+        lo, hi = data[at] | data[at + 1] << 8, data[at + 2] | data[at + 3] << 8
+        if lo == 0xFFFF:
+            at += 2
+            continue
+        if lo < 0x9C40 <= hi:
+            return f"OVERLAP: program reaches ${hi:04X}"
+        at += 4 + hi - lo + 1
     if os.path.exists(txt):
         os.remove(txt)
     r = subprocess.run(['6502_simulator', '--cpu', cpu, '--config', base + '.json', '--verbose', '--dump-file', txt, com],
@@ -290,17 +397,18 @@ def main():
     if sys.argv[1:2] == ['--suite']:
         suite()
         return
-    flt = sys.argv[1] if len(sys.argv) > 1 else ''
+    leaves = '--leaves' in sys.argv
+    flt = next((a for a in sys.argv[1:] if not a.startswith('--')), '')
     os.makedirs(OUT, exist_ok=True)
-    ex = exprs()
-    CH = 45
+    ex = leaf_exprs() if leaves else exprs()
+    CH = 40 if leaves else 45
     files = []
-    for ctx in CONTEXTS:
+    for ctx in (TRUTH if '--truth' in sys.argv else LEAF_CONTEXTS if leaves else CONTEXTS):
         if flt and flt not in ctx:
             continue
         cex = [e for e in ex if valid(ctx, e)]
         for i in range(0, len(cex), CH):
-            files.append((ctx,) + gen_file([(ctx, e) for e in cex[i:i + CH]], f"{ctx}_{i // CH}"))
+            files.append((ctx,) + gen_file([(ctx, e) for e in cex[i:i + CH]], f"{'lf_' if leaves else ''}{ctx}_{i // CH}"))
     variants = ['', '-6502', '-O1', '-6502 -O1']
     jobs = {}
     with cf.ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:

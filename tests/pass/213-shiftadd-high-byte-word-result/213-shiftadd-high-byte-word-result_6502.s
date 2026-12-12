@@ -13,19 +13,18 @@
 ; System variables
 __MATH0                 = __LVSLOT_5
 __MATH1                 = __LVSLOT_6
-__TMP3                  = __LVSLOT_9
-__TMP4                  = __LVSLOT_10
+__TMP0                  = __LVSLOT_7
+__TMP1:	.res 2
 ; Fixed-address variables
 _RESULT_LO              = $0200
 _RESULT_HI              = $0201
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 2
 __LVSLOT_5:	.res 4
 __LVSLOT_6:	.res 4
-__LVSLOT_9:	.res 2
+__LVSLOT_7:	.res 2
 ; Byte variables
 ; Word variables
 ; ZP usage: 16 of 256 bytes ($00-$0F), 240 free
@@ -49,47 +48,16 @@ _TEST$Y                 = __LVSLOT_2
 	STX _TEST$Y
 _TEST$P1                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/213-shiftadd-high-byte-word-result/213-shiftadd-high-byte-word-result.zap 13:     p1 = 40*y + x       ; 40*7 + 3 = 283 = $011B
-	LDA _TEST$Y
+	LDA #$28
 	LDX #$00
-	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA _TEST$X
-	LDX #$00
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	LDA _TEST$Y
+	JSR __MUL8_A
+	CLC
+	ADC _TEST$X
+	BCC __ZAP_NO_CARRY_1
+	INX
+__ZAP_NO_CARRY_1:
 	STA _TEST$P1
 	STX _TEST$P1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/213-shiftadd-high-byte-word-result/213-shiftadd-high-byte-word-result.zap 14:     result_lo = low(p1)
@@ -116,23 +84,41 @@ _MAIN:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
+; __MUL8_A: right operand in A
+__MUL8_A:
 	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
+; __MUL8: 8x8=16 multiply
+; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
+; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
+__MUL8:
 	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
+	STA __TMP0
 	LDA #$00
+	STA __TMP0+1
+	LDA __MATH1
+	STA __TMP1
+	LDA #$00
+	STA __MATH0
+	STA __MATH0+1
 	STA __MATH0+2
 	STA __MATH0+3
+	LDX #$08
+MUL8_LOOP:
+	LSR __TMP1
+	BCC MUL8_SKIP
+	LDA __MATH0
+	CLC
+	ADC __TMP0
+	STA __MATH0
+	LDA __MATH0+1
+	ADC __TMP0+1
+	STA __MATH0+1
+MUL8_SKIP:
+	ASL __TMP0
+	ROL __TMP0+1
+	DEX
+	BNE MUL8_LOOP
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 ; End of file

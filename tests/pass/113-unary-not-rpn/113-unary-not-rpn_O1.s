@@ -33,18 +33,10 @@ GLOBAL_START:
 _MAIN:
 _MAIN$X                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/113-unary-not-rpn/113-unary-not-rpn.zap 4:     byte x = 5
-	LDA #$05
 ; /home/dusan/src/ZAP-compiler/tests/pass/113-unary-not-rpn/113-unary-not-rpn.zap 5:     if !x
-	BNE __ZAP_else_1
-; /home/dusan/src/ZAP-compiler/tests/pass/113-unary-not-rpn/113-unary-not-rpn.zap 6:         result = 1
-	LDA #$01
-	STA _RESULT
-	JMP __ZAP_endif_2
-__ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/113-unary-not-rpn/113-unary-not-rpn.zap 8:         result = 0
 	LDA #$00
 	STA _RESULT
-__ZAP_endif_2:
 	RTS
 
 

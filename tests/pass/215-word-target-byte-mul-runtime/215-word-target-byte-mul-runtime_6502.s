@@ -15,25 +15,19 @@ __MATH0                 = __LVSLOT_5
 __MATH1                 = __LVSLOT_6
 __TMP0                  = __LVSLOT_7
 __TMP1:	.res 2
-__TMP2                  = __LVSLOT_8
-__TMP3                  = __LVSLOT_9
-__TMP4                  = __LVSLOT_10
 ; Fixed-address variables
 _RESULT_LO              = $0200
 _RESULT_HI              = $0201
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 2
 __LVSLOT_5:	.res 4
 __LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 2
-__LVSLOT_8:	.res 2
-__LVSLOT_9:	.res 2
 ; Byte variables
 ; Word variables
-; ZP usage: 22 of 256 bytes ($00-$15), 234 free
+; ZP usage: 16 of 256 bytes ($00-$0F), 240 free
 
 
 .segment "CODE"
@@ -59,12 +53,10 @@ _MAIN$W                 = __LVSLOT_3
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/215-word-target-byte-mul-runtime/215-word-target-byte-mul-runtime.zap 14:     w = a * b       ; WORD target -> __MUL16 -> 40000 = $9C40
 	LDA _MAIN$A
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA _MAIN$B
 	LDX #$00
-	JSR __MUL16_AX
+	STA __MATH0
+	LDA _MAIN$B
+	JSR __MUL8_A
 	STA _MAIN$W
 	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/215-word-target-byte-mul-runtime/215-word-target-byte-mul-runtime.zap 15:     result_lo = low(w)
@@ -80,56 +72,40 @@ _MAIN$W                 = __LVSLOT_3
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; __MUL16_AX: right operand (word) in A/X
-__MUL16_AX:
+; __MUL8_A: right operand in A
+__MUL8_A:
 	STA __MATH1
-	STX __MATH1+1
-; __MUL16: 16x16=32 multiply (shift-add implementation)
-; Input: __MATH0 low word (multiplicand), __MATH1 low word (multiplier)
-; Output: __MATH0=product (32-bit)
-__MUL16:
+; __MUL8: 8x8=16 multiply
+; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
+; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
+__MUL8:
 	LDA __MATH0
 	STA __TMP0
-	LDA __MATH0+1
-	STA __TMP1
 	LDA #$00
-	STA __TMP2
-	LDA #$00
-	STA __TMP3
+	STA __TMP0+1
 	LDA __MATH1
-	STA __TMP4
-	LDA __MATH1+1
-	STA __TMP4+1
+	STA __TMP1
 	LDA #$00
 	STA __MATH0
 	STA __MATH0+1
 	STA __MATH0+2
 	STA __MATH0+3
-	LDX #$10
-MUL16_LOOP:
-	LSR __TMP4+1
-	ROR __TMP4
-	BCC MUL16_SKIP
+	LDX #$08
+MUL8_LOOP:
+	LSR __TMP1
+	BCC MUL8_SKIP
 	LDA __MATH0
 	CLC
 	ADC __TMP0
 	STA __MATH0
 	LDA __MATH0+1
-	ADC __TMP1
+	ADC __TMP0+1
 	STA __MATH0+1
-	LDA __MATH0+2
-	ADC __TMP2
-	STA __MATH0+2
-	LDA __MATH0+3
-	ADC __TMP3
-	STA __MATH0+3
-MUL16_SKIP:
+MUL8_SKIP:
 	ASL __TMP0
-	ROL __TMP1
-	ROL __TMP2
-	ROL __TMP3
+	ROL __TMP0+1
 	DEX
-	BNE MUL16_LOOP
+	BNE MUL8_LOOP
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS

@@ -135,13 +135,13 @@ __ZAP_CARRY_ADD_PTR_4:
 	LDY #$00
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0
-	LDY #1
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+1
-	LDY #2
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+2
-	LDY #3
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+3
 	LDA __MATH0+3
@@ -182,11 +182,11 @@ __ZAP_CARRY_ADD_PTR_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 48:     tmp = sptr^.x + sptr^.y
 	LDY #$00
 	LDA (_MAIN$SPTR),Y
-	STA _MAIN$TMP
+	STA __TMP1
 	LDY #$01
 	LDA (_MAIN$SPTR),Y
 	CLC
-	ADC _MAIN$TMP
+	ADC __TMP1
 	STA _MAIN$TMP
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 49:     if tmp == 7
 	LDA _MAIN$TMP
@@ -238,7 +238,7 @@ __ZAP_endif_15:
 	INC _MAIN$WPTR+1
 __ZAP_CARRY_ADD_PTR_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 63:     if wptr^ == 200
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
 	DEY
@@ -280,7 +280,7 @@ __ZAP_endif_23:
 	STA _MAIN$WPTR
 	STX _MAIN$WPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 75:     if wptr^ == $3333
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
 	DEY
@@ -308,13 +308,13 @@ __ZAP_endif_26:
 	LDY #$00
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0
-	LDY #1
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+1
-	LDY #2
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+2
-	LDY #3
+	INY
 	LDA (_MAIN$LPTR),Y
 	STA __MATH0+3
 	LDA __MATH0+3

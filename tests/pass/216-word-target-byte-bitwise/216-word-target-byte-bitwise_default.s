@@ -50,7 +50,9 @@ _MAIN$W                 = __LVSLOT_3
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 18:     w = a & b
 	LDA _MAIN$A
+	LDX #$00
 	AND _MAIN$B
+	LDX #$00
 	LDX #$00
 	STA _MAIN$W
 	STX _MAIN$W+1
@@ -62,6 +64,7 @@ _MAIN$W                 = __LVSLOT_3
 	STA _RESULT_AND_HI
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 22:     w = a | b
 	LDA _MAIN$A
+	LDX #$00
 	ORA _MAIN$B
 	LDX #$00
 	STA _MAIN$W
@@ -74,6 +77,7 @@ _MAIN$W                 = __LVSLOT_3
 	STA _RESULT_OR_HI
 ; /home/dusan/src/ZAP-compiler/tests/pass/216-word-target-byte-bitwise/216-word-target-byte-bitwise.zap 26:     w = a ^ b
 	LDA _MAIN$A
+	LDX #$00
 	EOR _MAIN$B
 	LDX #$00
 	STA _MAIN$W

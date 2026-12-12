@@ -10,10 +10,8 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_7
-__MATH0                 = __LVSLOT_8
-__MATH1                 = __LVSLOT_9
 __TMP0                  = __LVSLOT_10
+__TMP1:	.res 2
 ; Fixed-address variables
 _R                      = $9C40
 _HWREG                  = $9CA4
@@ -25,9 +23,6 @@ __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
 __LVSLOT_5:	.res 2
 __LVSLOT_6:	.res 2
-__LVSLOT_7:	.res 32
-__LVSLOT_8:	.res 4
-__LVSLOT_9:	.res 4
 ; Pointer variables
 ; Byte variables
 _G:	.res 1
@@ -35,7 +30,7 @@ _G:	.res 1
 _GW:	.res 2
 ; Long variables
 _GL:	.res 4
-; ZP usage: 57 of 256 bytes ($00-$38), 199 free
+; ZP usage: 19 of 256 bytes ($00-$12), 237 free
 ; ---------------------------------------------------------------------------
 
 
@@ -163,14 +158,10 @@ _MAIN$W                 = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 31:     r[3] = (x & $0E) | (y ^ $FF)                ; 04 | F8 = FC
 	LDA _MAIN$X
 	AND #$0E
-	STA __MATH_STACK+0
+	STA __TMP1
 	LDA _MAIN$Y
 	EOR #$FF
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	ORA __MATH0
-	STA __MATH0
+	ORA __TMP1
 	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 32:     r[4] = f3() + x                             ; 08 (swap: x is a local, f3 has no effect on it)
 	JSR _F3
@@ -204,46 +195,20 @@ _MAIN$W                 = __LVSLOT_6
 	ADC __TMP0
 	STA _R+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 37:     r[9] = x - f3()                             ; 02 (SUB with complex right: generic path)
-	LDA _MAIN$X
-	PHA
 	JSR _F3
-	STA __TMP0
-	PLA
+	EOR #$FF
 	SEC
-	SBC __TMP0
+	ADC _MAIN$X
 	STA _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 38:     r[10] = (bp + 1)^ + 1                       ; a1[1]+1 = 03
-	LDA _MAIN$BP
-	LDX _MAIN$BP+1
-	STX __MATH0+1
-	CLC
-	ADC #$01
-	BCC __ZAP_ADD16C_NC_3
-	INC __MATH0+1
-__ZAP_ADD16C_NC_3:
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDY #$01
+	LDA (_MAIN$BP),Y
 	CLC
 	ADC #$01
 	STA _R+10
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 39:     r[11] = (bp + i)^ + a2[i]                   ; 2 + 20 = 16h
-	LDA _MAIN$BP
-	STA __MATH0
-	LDA _MAIN$BP+1
-	STA __MATH0+1
-	LDA _MAIN$I
-	LDX #$00
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
 	LDY _MAIN$I
+	LDA (_MAIN$BP),Y
 	CLC
 	ADC _A2,Y
 	STA _R+11
@@ -263,15 +228,20 @@ __ZAP_ADD16C_NC_3:
 	LDA _MAIN$X
 	CLC
 	ADC #$FA
+	BCC __ZAP_NO_CARRY_3
+__ZAP_NO_CARRY_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 42:     r[13] = low(w)                              ; FF
 	STA _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 43:     w = y + 250                                 ; 257 → 0101 (16-bit, no 8-bit wrap)
 	LDA _MAIN$Y
+	LDX #$00
 	CLC
 	ADC #$FA
-	LDA #$00
-	ADC #$00
+	BCC __ZAP_NO_CARRY_4
+	INX
+__ZAP_NO_CARRY_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 44:     r[14] = high(w)                             ; 01
+	TXA
 	STA _R+14
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 45:     r[15] = y + 250                             ; 8-bit wrap: 01
 	LDA _MAIN$Y
@@ -287,15 +257,13 @@ __ZAP_ADD16C_NC_3:
 	LDA _MAIN$X
 	CLC
 	ADC _MAIN$Y
-	STA __MATH_STACK+0
+	STA __TMP1
 	LDA _MAIN$Y
 	SEC
 	SBC _MAIN$X
-	STA __MATH1
-	LDA __MATH_STACK+0
+	EOR #$FF
 	SEC
-	SBC __MATH1
-	STA __MATH0
+	ADC __TMP1
 	STA _R+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 48:     r[18] = 3 - x                               ; FE
 	LDA #$03
@@ -307,26 +275,7 @@ __ZAP_ADD16C_NC_3:
 
 .segment "CODE"
 ; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	RTS
+; Constant Data
 __ARRAY_DATA_1:
 	.byte $01, $02, $03, $04
 __ARRAY_DATA_2:

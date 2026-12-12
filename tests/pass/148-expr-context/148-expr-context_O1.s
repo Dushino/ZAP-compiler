@@ -11,23 +11,19 @@
 .segment "ZEROPAGE"
 ; System variables
 __TMP0                  = __LVSLOT_8
-__TMP2                  = __LVSLOT_9
 __TMP3                  = __LVSLOT_10
-__TMP4                  = __LVSLOT_11
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_10:	.res 2
-__LVSLOT_11:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
 __LVSLOT_8:	.res 2
-__LVSLOT_9:	.res 2
 ; Byte variables
 _VAL:	.res 1
-; ZP usage: 13 of 256 bytes ($00-$0C), 243 free
+; ZP usage: 9 of 256 bytes ($00-$08), 247 free
 
 
 .segment "CODE"
@@ -73,7 +69,7 @@ _MAIN$FOR_END_2         = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 46:     x = val + 5
 	LDA _VAL
 	CLC
-	ADC #5
+	ADC #$05
 	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 47:     if x == 12
 	CMP #$0C
@@ -118,7 +114,7 @@ __ZAP_else_10:
 	STZ _MAIN$I
 	LDA _VAL
 	CLC
-	ADC #5
+	ADC #$05
 	STA _MAIN$FOR_END_1
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_1
@@ -143,30 +139,14 @@ __ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 76:     for i = val + 5 to val * 3
 	LDA _VAL
 	CLC
-	ADC #5
+	ADC #$05
 	STA _MAIN$I
 	LDA _VAL
 	STA __TMP3
-	STZ __TMP3+1
-	STZ __TMP4
-	STZ __TMP4+1
+	ASL A
 	CLC
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
+	ADC __TMP3
+	LDX #$00
 	STA _MAIN$FOR_END_2
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_2
@@ -212,13 +192,11 @@ __ZAP_else_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 96:             result = result + 1     ; 8
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 97:             break
-	JMP __ZAP_endswitch_33
 __ZAP_case_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 99:             break
-__ZAP_endswitch_33:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 103:     if val * 2 - 2 == 12
 	LDA _VAL
-	ASL
+	ASL A
 	SEC
 	SBC #$02
 	CMP #$0C
@@ -228,7 +206,7 @@ __ZAP_endswitch_33:
 __ZAP_else_37:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 108:     x = val * 2 - 2
 	LDA _VAL
-	ASL
+	ASL A
 	SEC
 	SBC #$02
 	STA _MAIN$X
@@ -240,7 +218,8 @@ __ZAP_else_37:
 __ZAP_else_40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 114:     if id(val * 2 - 2) == 12
 	LDA _VAL
-	ASL
+	ASL A
+	LDX #$00
 	SEC
 	SBC #$02
 	JSR _ID
@@ -251,7 +230,8 @@ __ZAP_else_40:
 __ZAP_else_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 119:     switch val * 2 - 2
 	LDA _VAL
-	ASL
+	ASL A
+	LDX #$00
 	SEC
 	SBC #$02
 	CMP #$0C
@@ -259,10 +239,8 @@ __ZAP_else_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 121:             result = result + 1     ; 12
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 122:             break
-	JMP __ZAP_endswitch_46
 __ZAP_case_48:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 124:             break
-__ZAP_endswitch_46:
 	RTS
 
 

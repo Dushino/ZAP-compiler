@@ -69,14 +69,6 @@ _MAIN$TW                = __LVSLOT_1
 	LDA #$AA
 	STA _LS+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 27:     tw = LOWW(la + lb)
-	LDA _LB
-	STA __MATH1
-	LDA _LB+1
-	STA __MATH1+1
-	LDA _LB+2
-	STA __MATH1+2
-	LDA _LB+3
-	STA __MATH1+3
 	LDA _LA
 	STA __MATH0
 	LDA _LA+1
@@ -85,6 +77,14 @@ _MAIN$TW                = __LVSLOT_1
 	STA __MATH0+2
 	LDA _LA+3
 	STA __MATH0+3
+	LDA _LB
+	STA __MATH1
+	LDA _LB+1
+	STA __MATH1+1
+	LDA _LB+2
+	STA __MATH1+2
+	LDA _LB+3
+	STA __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
@@ -99,14 +99,6 @@ _MAIN$TW                = __LVSLOT_1
 	INC _RESULT
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 33:     tw = HIGHW(la + lb)
-	LDA _LB
-	STA __MATH1
-	LDA _LB+1
-	STA __MATH1+1
-	LDA _LB+2
-	STA __MATH1+2
-	LDA _LB+3
-	STA __MATH1+3
 	LDA _LA
 	STA __MATH0
 	LDA _LA+1
@@ -115,6 +107,14 @@ __ZAP_else_1:
 	STA __MATH0+2
 	LDA _LA+3
 	STA __MATH0+3
+	LDA _LB
+	STA __MATH1
+	LDA _LB+1
+	STA __MATH1+1
+	LDA _LB+2
+	STA __MATH1+2
+	LDA _LB+3
+	STA __MATH1+3
 	JSR ADD32
 	LDA __MATH0+2
 	LDX __MATH0+3
@@ -129,14 +129,6 @@ __ZAP_else_1:
 	INC _RESULT
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 39:     if LOW(la + lb) == $79
-	LDA _LB
-	STA __MATH1
-	LDA _LB+1
-	STA __MATH1+1
-	LDA _LB+2
-	STA __MATH1+2
-	LDA _LB+3
-	STA __MATH1+3
 	LDA _LA
 	STA __MATH0
 	LDA _LA+1
@@ -145,7 +137,16 @@ __ZAP_else_5:
 	STA __MATH0+2
 	LDA _LA+3
 	STA __MATH0+3
+	LDA _LB
+	STA __MATH1
+	LDA _LB+1
+	STA __MATH1+1
+	LDA _LB+2
+	STA __MATH1+2
+	LDA _LB+3
+	STA __MATH1+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA __MATH0
 	CMP #$79
 	BNE __ZAP_else_9
@@ -153,14 +154,6 @@ __ZAP_else_5:
 	INC _RESULT
 __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 44:     if HIGH(la + lb) == $56
-	LDA _LB
-	STA __MATH1
-	LDA _LB+1
-	STA __MATH1+1
-	LDA _LB+2
-	STA __MATH1+2
-	LDA _LB+3
-	STA __MATH1+3
 	LDA _LA
 	STA __MATH0
 	LDA _LA+1
@@ -169,6 +162,14 @@ __ZAP_else_9:
 	STA __MATH0+2
 	LDA _LA+3
 	STA __MATH0+3
+	LDA _LB
+	STA __MATH1
+	LDA _LB+1
+	STA __MATH1+1
+	LDA _LB+2
+	STA __MATH1+2
+	LDA _LB+3
+	STA __MATH1+3
 	JSR ADD32
 	LDA __MATH0+1
 	CMP #$56

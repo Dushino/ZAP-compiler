@@ -78,14 +78,6 @@ _MAIN:
 	STA _B+2
 	STA _B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/133-long/133-long.zap 10:   c = a + b     ; 123556
-	LDA _B
-	STA __MATH1
-	LDA _B+1
-	STA __MATH1+1
-	LDA _B+2
-	STA __MATH1+2
-	LDA _B+3
-	STA __MATH1+3
 	LDA _A
 	STA __MATH0
 	LDA _A+1
@@ -94,7 +86,17 @@ _MAIN:
 	STA __MATH0+2
 	LDA _A+3
 	STA __MATH0+3
+	LDA _B
+	STA __MATH1
+	LDA _B+1
+	STA __MATH1+1
+	LDA _B+2
+	STA __MATH1+2
+	LDA _B+3
+	STA __MATH1+3
 	JSR ADD32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _C
 	LDA __MATH0+1
@@ -104,14 +106,6 @@ _MAIN:
 	LDA __MATH0+3
 	STA _C+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/133-long/133-long.zap 11:   c = c - 56    ; 123500
-	LDA #$38
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
 	LDA _C
 	STA __MATH0
 	LDA _C+1
@@ -120,7 +114,17 @@ _MAIN:
 	STA __MATH0+2
 	LDA _C+3
 	STA __MATH0+3
+	LDA #$38
+	STA __MATH1
+	LDA #$00
+	STA __MATH1+1
+	LDA #$00
+	STA __MATH1+2
+	LDA #$00
+	STA __MATH1+3
 	JSR SUB32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _C
 	LDA __MATH0+1
@@ -149,14 +153,6 @@ _MAIN:
 	LDA __MATH0+3
 	STA _C+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/133-long/133-long.zap 13:   c = c / 10    ; 24700
-	LDA #$0A
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
 	LDA _C
 	STA __MATH0
 	LDA _C+1
@@ -165,7 +161,17 @@ _MAIN:
 	STA __MATH0+2
 	LDA _C+3
 	STA __MATH0+3
+	LDA #$0A
+	STA __MATH1
+	LDA #$00
+	STA __MATH1+1
+	LDA #$00
+	STA __MATH1+2
+	LDA #$00
+	STA __MATH1+3
 	JSR DIV32
+	LDA __MATH0
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _C
 	LDA __MATH0+1

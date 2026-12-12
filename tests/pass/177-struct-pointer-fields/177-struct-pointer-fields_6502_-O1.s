@@ -11,7 +11,6 @@
 .segment "ZEROPAGE"
 ; System variables
 __TMP0                  = __LVSLOT_4
-__TMP2                  = __LVSLOT_5
 ; Fixed-address variables
 _BDATA                  = $9C40
 _WDATA                  = $9C41
@@ -23,8 +22,7 @@ _READ_S                 = $9C53
 _READ_WVAL              = $9C54
 ; Shared slots (for aliased locals)
 __LVSLOT_4:	.res 2
-__LVSLOT_5:	.res 2
-; ZP usage: 4 of 256 bytes ($00-$03), 252 free
+; ZP usage: 2 of 256 bytes ($00-$01), 254 free
 
 
 .segment "CODE"
@@ -71,28 +69,22 @@ _MAIN:
 	STA _H+4
 	STX _H+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 34:     h.bptr^ = 20
-	LDA #$14
-	STA __TMP2
 	LDA _H
 	LDX _H+1
 	STA __TMP0
 	STX __TMP0+1
-	LDA __TMP2
+	LDA #$14
 	LDY #$00
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 35:     h.wptr^ = 2000
-	LDA #$D0
-	LDX #$07
-	STA __TMP2
-	STX __TMP2+1
 	LDA _H+2
 	LDX _H+3
 	STA __TMP0
 	STX __TMP0+1
-	LDA __TMP2
+	LDA #$D0
 	STA (__TMP0),Y
+	LDA #$07
 	INY
-	LDA __TMP2+1
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 36:     h.sptr^.val1 = 77
 	LDA _H+4
@@ -114,7 +106,7 @@ _MAIN:
 	LDX _H+3
 	STA __TMP0
 	STX __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY

@@ -22,10 +22,8 @@ _OUT4                   = $9C44
 _OUT5                   = $9C45
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_2:	.res 2
 ; Byte variables
-; Word variables
-; ZP usage: 3 of 256 bytes ($00-$02), 253 free
+; ZP usage: 1 of 256 bytes ($00-$00), 255 free
 
 
 .segment "CODE"
@@ -52,9 +50,6 @@ GLOBAL_START:
 ; -- Procedure MAIN --
 _MAIN:
 _MAIN$I                 = __LVSLOT_1
-_MAIN$__SBM_1           = __LVSLOT_2
-_MAIN$__SBM_2           = __LVSLOT_2
-_MAIN$__SBM_3           = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-array-pow2-index/164-struct-array-pow2-index.zap 56:     arr4[0].a = $10
 	LDA #$10
 	STA _ARR4

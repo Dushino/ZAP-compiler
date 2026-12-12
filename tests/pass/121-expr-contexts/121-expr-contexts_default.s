@@ -15,8 +15,6 @@ __MATH0                 = __LVSLOT_8
 __MATH1                 = __LVSLOT_9
 __TMP0                  = __LVSLOT_10
 __TMP1:	.res 2
-__TMP2                  = __LVSLOT_11
-__TMP3                  = __LVSLOT_12
 ; Fixed-address variables
 _RES_IF                 = $9C40
 _RES_WHILE              = $9C41
@@ -26,8 +24,6 @@ _RES_PRECEDENCE         = $9C44
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_10:	.res 2
-__LVSLOT_11:	.res 2
-__LVSLOT_12:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
@@ -35,7 +31,7 @@ __LVSLOT_5:	.res 1
 __LVSLOT_8:	.res 4
 __LVSLOT_9:	.res 4
 ; Byte variables
-; ZP usage: 21 of 256 bytes ($00-$14), 235 free
+; ZP usage: 17 of 256 bytes ($00-$10), 239 free
 ; ---------------------------------------------------------------------------
 
 
@@ -90,9 +86,8 @@ _MAIN$TMP_VAL           = __LVSLOT_5
 	LDA _MAIN$A
 	CLC
 	ADC _MAIN$B
-	STA __MATH0
-	LDA __MATH0
-	ASL
+	ASL A
+	LDX #$00
 	STA _MAIN$TMP_VAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 20:     if tmp_val > c + 5
 	LDA _MAIN$C
@@ -118,8 +113,8 @@ __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 27:     while i * 2 < 10
 __ZAP_while_5:
 	LDA _MAIN$I
+	ASL A
 	LDX #$00
-	ASL
 	CMP #$0A
 	BCS __ZAP_endwhile_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 28:         i = i + 1
@@ -133,7 +128,6 @@ __ZAP_endwhile_6:
 	LDA _MAIN$A
 	STA __MATH0
 	LDA _MAIN$B
-	LDX #$00
 	JSR __MUL8_A
 	CLC
 	ADC #$01
@@ -156,7 +150,6 @@ __ZAP_endswitch_8:
 	LDA _MAIN$A
 	STA __MATH0
 	LDA _MAIN$B
-	LDX #$00
 	JSR __MUL8_A
 	CLC
 	ADC #$01
@@ -167,7 +160,6 @@ __ZAP_endswitch_8:
 	LDA _MAIN$B
 	STA __MATH0
 	LDA _MAIN$C
-	LDX #$00
 	JSR __MUL8_A
 	CLC
 	ADC _MAIN$A

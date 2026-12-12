@@ -94,6 +94,16 @@ class Parser:
         else:
             self.cur = Token(TOK_EOF, "", self.cur.line, self.cur.col)
 
+    # True when the '^' at the current position is the binary XOR operator, not a dereference.
+    def _caret_is_xor(self) -> bool:
+        """XOR is followed by an operand (name, number, '(', '~', '@') on the same line;
+        after ptr^ comes an operator, a delimiter or the next statement."""
+        nxt: Token | None = self._peek_next()
+        if nxt is None or nxt.line != self.cur.line:
+            return False
+        return (nxt.type in (TOK_IDENT, TOK_NUMBER, TOK_AT, TOK_LBRACE)
+                or (nxt.type == TOK_OP and nxt.value in ("~", "@")))
+
     def _peek_next(self) -> Token | None:
         """Peek at the token after the current one without advancing"""
         next_pos: int = self.pos + 1
@@ -1364,13 +1374,8 @@ class Parser:
                 # Check for caret as postfix dereference
                 # Only consume it if the next token is NOT an identifier or number (which would indicate binary XOR)
                 if self.cur.type == TOK_OP and self.cur.value == "^":
-                    # Look ahead to see if this might be binary XOR
-                    next_tok: Token | None = self._peek_next()
-                    # If next token is IDENT or NUMBER on the SAME line, it's likely binary XOR
-                    # If it's on a different line, it's the start of a new statement, so ^ is postfix deref
-                    if next_tok and next_tok.type in (TOK_IDENT, TOK_NUMBER) and next_tok.line == self.cur.line:
-                        # This is likely binary XOR (a ^ b), don't consume the ^
-                        break
+                    if self._caret_is_xor():
+                        break       # binary XOR (a ^ b), don't consume the ^
                     # Otherwise treat as postfix dereference
                     deref2_line: int = self.cur.line
                     deref2_col: int = self.cur.col
@@ -1415,12 +1420,7 @@ class Parser:
             #   - deref: ^ is followed by non-value token (., =, ==, !=, etc.) or EOL
             #   - XOR:   ^ is followed by a value token (ident, number, @, etc.) on same line
             if (self.cur.type == TOK_PTR) or (self.cur.type == TOK_OP and self.cur.value == "^"):
-                nxt: Token | None = self._peek_next()
-                is_xor: bool = (nxt is not None and
-                    (nxt.type in (TOK_IDENT, TOK_NUMBER, TOK_AT) or
-                     (nxt.type == TOK_OP and nxt.value in ("~", "@", "("))) and
-                    nxt.line == self.cur.line)
-                if not is_xor:
+                if not self._caret_is_xor():
                     deref_line: int = self.cur.line
                     deref_col: int = self.cur.col
                     self.advance()  # consume ^

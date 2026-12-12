@@ -53,7 +53,6 @@ _MAIN$Z                 = __LVSLOT_1
 	LDA _MAIN$X
 	STA __MATH0
 	LDA _MAIN$Y
-	LDX #$00
 	JSR __MUL8_A
 ; /home/dusan/src/ZAP-compiler/tests/pass/024-multiplication/024-multiplication.zap 7:     result = z
 	STA _RESULT
@@ -74,12 +73,13 @@ __MUL8:
 	STA __TMP0
 	LDA #$00
 	STA __TMP0+1
+	LDA __MATH1
+	STA __TMP1
+	LDA #$00
 	STA __MATH0
 	STA __MATH0+1
 	STA __MATH0+2
 	STA __MATH0+3
-	LDA __MATH1
-	STA __TMP1
 	LDX #$08
 MUL8_LOOP:
 	LSR __TMP1

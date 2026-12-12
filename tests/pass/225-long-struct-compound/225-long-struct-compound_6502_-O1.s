@@ -10,26 +10,20 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_4
-__MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
-__TMP3                  = __LVSLOT_9
-__TMP4                  = __LVSLOT_10
+__MATH0                 = __LVSLOT_4
+__MATH1                 = __LVSLOT_5
+__TMP3                  = __LVSLOT_8
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 4
-__LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 1
-__LVSLOT_3:	.res 2
-__LVSLOT_4:	.res 32
+__LVSLOT_4:	.res 4
 __LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
-__LVSLOT_9:	.res 2
+__LVSLOT_8:	.res 2
 ; Byte variables
-; Word variables
 ; Long variables
-; ZP usage: 51 of 256 bytes ($00-$32), 205 free
+; ZP usage: 15 of 256 bytes ($00-$0E), 241 free
 ; ---------------------------------------------------------------------------
 
 
@@ -58,7 +52,6 @@ _MAIN:
 _MAIN$TOTAL             = __LVSLOT_1
 _MAIN$COMBINED          = __LVSLOT_1
 _MAIN$I                 = __LVSLOT_2
-_MAIN$__SBM_1           = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 35:     r1.val = 1000
 	LDA #$E8
 	STA _R1
@@ -191,20 +184,10 @@ __ZAP_else_9:
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 60:     rarr[i].val += 5
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	ASL __TMP3
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDX #$00
+	ASL A
+	ASL A
+	ASL A
+	ADC __TMP3
 	TAY
 	CLC
 	LDA _RARR,Y
@@ -243,18 +226,12 @@ __ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 67:     i = 0
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 68:     rarr[1].extra = rarr[i].extra + 1
-	STA __TMP4
 	STA __TMP3
-	CLC
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	ASL __TMP3
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
+	ASL A
+	ASL A
+	ASL A
+	ADC __TMP3
+	LDX #$00
 	TAY
 	LDA _RARR+5,Y
 	STA __MATH0
@@ -264,24 +241,14 @@ __ZAP_else_13:
 	STA __MATH0+2
 	LDA _RARR+8,Y
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA #$01
-	LDX #$00
 	STA __MATH1
 	STX __MATH1+1
 	STX __MATH1+2
 	STX __MATH1+3
-	LDA __MATH_STACK+3
 	JSR ADD32
-	LDA __MATH0
 	LDX __MATH0+1
+	LDA __MATH0
 	STA _RARR+14
 	TXA
 	STA _RARR+15
@@ -317,7 +284,6 @@ __ZAP_else_17:
 	SBC #$00
 	STA _R1+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 75:     if r1.val == 1000
-	CMP #$00
 	BNE __ZAP_else_21
 	LDA _R1+2
 	BNE __ZAP_else_21

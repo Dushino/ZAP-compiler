@@ -185,9 +185,7 @@ __ZAP_else_4:
 	STZ _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 73:     w = w + 1
 	INC _MAIN$W
-	BNE __ZAP_INC_WORD_7
 	INC _MAIN$W+1
-__ZAP_INC_WORD_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 74:     r[10] = low(w)              ; 00
 	LDA _MAIN$W
 	STA _R+10
@@ -195,14 +193,8 @@ __ZAP_INC_WORD_7:
 	LDA _MAIN$W+1
 	STA _R+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 76:     w = w - 2
-	LDA _MAIN$W
-	BNE __ZAP_DEC_WORD_8
 	DEC _MAIN$W+1
-__ZAP_DEC_WORD_8:
 	DEC _MAIN$W
-	BNE __ZAP_DEC_WORD_9
-	DEC _MAIN$W+1
-__ZAP_DEC_WORD_9:
 	DEC _MAIN$W
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 77:     r[12] = low(w)              ; FE
 	LDA _MAIN$W
@@ -211,8 +203,8 @@ __ZAP_DEC_WORD_9:
 	LDA _MAIN$W+1
 	STA _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 79:     gw = w + w
-	LDA _MAIN$W
 	CLC
+	LDA _MAIN$W
 	ADC _MAIN$W
 	STA _GW
 	LDA _MAIN$W+1
@@ -265,7 +257,7 @@ __ZAP_for_body_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 95:     c = a + 5
 	LDA _MAIN$A
 	CLC
-	ADC #5
+	ADC #$05
 	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 96:     r[19] = c                   ; 05
 	STA _R+19

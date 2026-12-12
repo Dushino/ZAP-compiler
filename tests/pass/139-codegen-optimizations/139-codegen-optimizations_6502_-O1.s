@@ -397,17 +397,10 @@ __ZAP_else_68:
 	LDA #$01
 	STA _MAIN$LA+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 119:     if la == 65536
-	LDA _MAIN$LA+3
-	BNE __ZAP_else_72
-	LDA _MAIN$LA+2
 	CMP #$01
-	BNE __ZAP_else_72
-	LDA _MAIN$LA+1
-	BNE __ZAP_else_72
-	BNE __ZAP_else_72
+	BNE __ZAP_for_next_78
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 120:         result = result + 1 ; 17
 	INC _RESULT
-__ZAP_else_72:
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 127:     for s = s to e step 1
 	JMP __ZAP_for_next_78
 __ZAP_for_body_76:

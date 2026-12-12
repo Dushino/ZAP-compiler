@@ -107,6 +107,7 @@ __ZAP_bool_false_9:
 __ZAP_bool_end_10:
 	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 34:     if flag == 0
+	LDA _MAIN$FLAG
 	BNE __ZAP_else_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 35:         result = result + 1
 	INC _RESULT

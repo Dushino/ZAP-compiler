@@ -33,6 +33,34 @@ class ExprTypeChecker:
         self.func_table: FuncTable = func_table
         self.struct_registry = struct_registry
 
+    # Literal, named constant or enum member.
+    def _is_constant(self, expr: Expr) -> bool:
+        """Such values depend on the configuration of the program, not on its logic."""
+        if isinstance(expr, IntLiteral):
+            return True
+        try:
+            if isinstance(expr, Identifier):
+                return self.symtab.lookup(expr.name).is_const
+            if isinstance(expr, FieldAccess) and isinstance(expr.object, Identifier):
+                self.symtab.lookup(expr.object.name)
+                return False        # field of a struct variable
+        except (KeyError, SemanticError):
+            return isinstance(expr, FieldAccess)    # EnumName.Member
+        return False
+
+    _warned: set[tuple] = set()
+
+    # Report a warning for an expression (an expression is checked several times).
+    def _warn_once(self, expr: Expr, message: str) -> None:
+        """One message per source position."""
+        line, col = getattr(expr, 'line', None), getattr(expr, 'col', None)
+        key = (getattr(expr, 'filename', None), line, col, message)
+        if line is None or key in self._warned:
+            return
+        self._warned.add(key)
+        from errors import print_error
+        print_error(None, line, col or 1, message, filename=key[0], severity='warning')
+
     def check(self, expr, read_check_enabled: bool = True) -> ExprType:
         """Type-check an expression and return its semantic type info."""
         if isinstance(expr, IntLiteral):
@@ -177,12 +205,14 @@ class ExprTypeChecker:
             # Single-dimensional array or final subscript of multi-dimensional array
             # array element is LVALUE of base type
             # Preserve is_struct, struct_info and whether the element itself is a pointer
+            # The element is a pointer only for an ARRAY OF POINTERS (byte ^pa[4]); indexing a
+            # pointer variable or field (byte ^p; p[i]) gives the pointed-to value.
             is_ptr_elem = False
             # If we can find the base identifier, consult its symbol to determine element pointerness
             if base_info and not is_field_access and isinstance(base_info, str):
                 try:
                     arr_sym: Symbol = self.symtab.lookup(base_info)
-                    is_ptr_elem = bool(getattr(arr_sym.type, 'is_pointer', False))
+                    is_ptr_elem = bool(getattr(arr_sym.type, 'is_pointer', False)) and bool(arr_sym.is_array)
                 except (KeyError, AttributeError):
                     is_ptr_elem = False
             elif base_info and is_field_access and isinstance(base_info, FieldAccess):
@@ -195,7 +225,7 @@ class ExprTypeChecker:
                         if struct_info:
                             field_info = struct_info.get_field(base_info.field.upper())
                             if field_info:
-                                is_ptr_elem = bool(field_info.is_pointer)
+                                is_ptr_elem = bool(field_info.is_pointer) and bool(field_info.array_sizes)
                     except (KeyError, AttributeError, SemanticError):
                         is_ptr_elem = False
 
@@ -404,6 +434,8 @@ class ExprTypeChecker:
                 arg_t = self.check(arg, read_check_enabled=read_check_enabled)
                 if arg_t.sem_type.is_struct and not arg_t.sem_type.is_pointer:
                     raise SemanticError("LOW/HIGH not supported for struct values", node=expr)
+                if name_upper == "HIGH" and arg_t.sem_type.width == 1 and not self._is_constant(arg):
+                    self._warn_once(expr, "HIGH() of a BYTE expression is always 0")
                 return ExprType(SemType("BYTE", False), ExprKind.VALUE)
 
             fs: FuncSymbol = self.func_table.lookup(expr.name, node=expr)

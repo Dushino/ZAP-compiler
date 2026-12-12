@@ -11,22 +11,16 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_1
 __MATH0                 = __LVSLOT_2
 __MATH1                 = __LVSLOT_3
-__TMP0                  = __LVSLOT_4
-__TMP2                  = __LVSLOT_5
-__TMP3                  = __LVSLOT_6
+__TMP4                  = __LVSLOT_7
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
-__LVSLOT_1:	.res 32
 __LVSLOT_2:	.res 4
 __LVSLOT_3:	.res 4
-__LVSLOT_4:	.res 2
-__LVSLOT_5:	.res 2
-__LVSLOT_6:	.res 2
-; ZP usage: 46 of 256 bytes ($00-$2D), 210 free
+__LVSLOT_7:	.res 2
+; ZP usage: 10 of 256 bytes ($00-$09), 246 free
 ; ---------------------------------------------------------------------------
 
 
@@ -84,12 +78,10 @@ __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 33:     r.x *= 2
 	LDA _R
 	LDX _R+1
-	STA __TMP0
-	STX __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
+	STX __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	STA _R
 	STX _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 34:     if r.x == 300
@@ -133,28 +125,10 @@ __ZAP_endif_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 45:     r.y /= 5
 	LDA _R+2
 	LDX _R+3
-	STA __MATH_STACK+0
-	STX __MATH_STACK+1
-	LDX #$00
-	STX __MATH_STACK+2
-	STX __MATH_STACK+3
-	LDA #$05
-	LDX #$00
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDA __MATH_STACK+0
 	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
-	JSR __DIV16_8
-	LDA __MATH0
-	LDX __MATH0+1
+	STX __MATH0+1
+	LDA #$05
+	JSR __DIV16_8_A
 	STA _R+2
 	STX _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 46:     if r.y == 199
@@ -179,6 +153,9 @@ __ZAP_endif_14:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
+; __DIV16_8_A: right operand (byte) in A
+__DIV16_8_A:
+	STA __MATH1
 ; __DIV16_8: 16/8=16 divide
 ; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
 ; Output: __MATH0=quotient (low word)

@@ -48,16 +48,15 @@ _MAIN$L                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 16:     b = 200
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 17:     l = a + b
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA _MAIN$A
+	LDX #$00
 	STA __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
+	STA __MATH1
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA _MAIN$L
@@ -68,7 +67,6 @@ _MAIN$L                 = __LVSLOT_3
 	LDA __MATH0+3
 	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 18:     if l == 400
-	CMP #$00
 	BNE __ZAP_else_1
 	LDA _MAIN$L+2
 	BNE __ZAP_else_1
@@ -88,16 +86,17 @@ __ZAP_else_1:
 	LDA #$FF
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 25:     l = a + b
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
 	LDA _MAIN$A
+	LDX #$00
 	STA __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
+	LDA _MAIN$B
+	STA __MATH1
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA _MAIN$L
@@ -108,7 +107,6 @@ __ZAP_else_1:
 	LDA __MATH0+3
 	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 26:     if l == 256
-	CMP #$00
 	BNE __ZAP_else_5
 	LDA _MAIN$L+2
 	BNE __ZAP_else_5
@@ -127,16 +125,17 @@ __ZAP_else_5:
 	LDA #$C8
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 33:     l = a - b
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
 	LDA _MAIN$A
+	LDX #$00
 	STA __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
+	LDA _MAIN$B
+	STA __MATH1
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	STA _MAIN$L
@@ -147,7 +146,6 @@ __ZAP_else_5:
 	LDA __MATH0+3
 	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 34:     if l == 1
-	CMP #$00
 	BNE __ZAP_else_9
 	LDA _MAIN$L+2
 	BNE __ZAP_else_9
@@ -165,17 +163,17 @@ __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 40:     b = 100
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 41:     l = a + b + 100
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA _MAIN$A
+	LDX #$00
 	STA __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
+	STA __MATH1
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA #$64
 	STA __MATH1
 	LDA #$00
@@ -183,20 +181,20 @@ __ZAP_else_9:
 	STA __MATH1+2
 	STA __MATH1+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$L
-	LDA __MATH0+1
+	TXA
 	STA _MAIN$L+1
 	LDA __MATH0+2
 	STA _MAIN$L+2
 	LDA __MATH0+3
 	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 42:     if l == 300
-	CMP #$00
 	BNE __ZAP_else_13
 	LDA _MAIN$L+2
 	BNE __ZAP_else_13
-	LDA _MAIN$L+1
+	TXA
 	CMP #$01
 	BNE __ZAP_else_13
 	LDA _MAIN$L

@@ -10,20 +10,16 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_5
 __TMP0                  = __LVSLOT_7
-__TMP2                  = __LVSLOT_8
-__TMP3                  = __LVSLOT_9
+__TMP4                  = __LVSLOT_10
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
+__LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 2
-__LVSLOT_5:	.res 4
 __LVSLOT_7:	.res 2
-__LVSLOT_8:	.res 2
-__LVSLOT_9:	.res 2
 ; Word variables
-; ZP usage: 12 of 256 bytes ($00-$0B), 244 free
+; ZP usage: 6 of 256 bytes ($00-$05), 250 free
 ; ---------------------------------------------------------------------------
 
 
@@ -159,22 +155,20 @@ __ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 45:     arr[i] = 1234
 	LDA _MAIN$I
 	LDX _MAIN$I+1
-	STA __TMP3
-	STX __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	LDA __TMP3
+	STX __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_MAIN$ARR
 	STA __TMP0
-	LDA __TMP3+1
+	LDA __TMP4
 	ADC #>_MAIN$ARR
 	STA __TMP0+1
 	LDA #$D2
 	LDY #$00
 	STA (__TMP0),Y
-	LDY #$01
 	LDA #$04
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 48:     if arr[150] == 1234
 	LDA _MAIN$ARR+300
@@ -194,22 +188,20 @@ __ZAP_else_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 55:     arr[i] = 5678
 	LDA _MAIN$I
 	LDX _MAIN$I+1
-	STA __TMP3
-	STX __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	LDA __TMP3
+	STX __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
 	ADC #<_MAIN$ARR
 	STA __TMP0
-	LDA __TMP3+1
+	LDA __TMP4
 	ADC #>_MAIN$ARR
 	STA __TMP0+1
 	LDA #$2E
 	LDY #$00
 	STA (__TMP0),Y
-	LDY #$01
 	LDA #$16
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 56:     if arr[200] == 5678
 	LDA _MAIN$ARR+400
@@ -229,17 +221,15 @@ __ZAP_else_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 62:     prime = i * 2 + 3
 	LDA _MAIN$I
 	LDX _MAIN$I+1
-	STA __MATH0
-	STX __MATH0+1
-	ASL __MATH0
-	ROL __MATH0+1
-	LDA __MATH0
+	STX __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
 	ADC #$03
-	BCC __ZAP_ADD16C_NC_24
-	INC __MATH0+1
-__ZAP_ADD16C_NC_24:
-	LDX __MATH0+1
+	BCC __ZAP_NO_CARRY_24
+	INX
+__ZAP_NO_CARRY_24:
 	STA _MAIN$PRIME
 	STX _MAIN$PRIME+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 63:     if prime == 603

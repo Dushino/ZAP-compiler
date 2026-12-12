@@ -50,9 +50,9 @@ _MAIN$B                 = __LVSLOT_2
 	STZ _MAIN$B+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/097-division-16bit/097-division-16bit.zap 7:     result = a / b ; integer division 1000/30 = 33 (0x0021)
 	LDA _MAIN$A
+	LDX _MAIN$A+1
 	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
+	STX __MATH0+1
 	LDA _MAIN$B
 	LDX _MAIN$B+1
 	JSR __DIV16_AX

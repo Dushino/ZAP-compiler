@@ -317,6 +317,19 @@ end
   structs, global or local.
 - `volatile` cannot be combined with `const` (a constant has no memory that could change).
 - Fixed-address variables (`@address`) and `port` variables are always volatile.
+- A `volatile` pointer makes **both** the pointer variable and the data it points to
+  volatile: every `p^`, `p^.field`, `p[i]` and `(p + n)^` in the source is performed. An
+  array of volatile pointers (`volatile byte ^pa[2]`) works the same way.
+- An ordinary pointer to a volatile variable (`p = @flag`) does not protect the accesses
+  through it. Declare the pointer `volatile`.
+
+```zap
+volatile byte flag             ; changed by an interrupt handler
+volatile byte ^vp = @flag      ; every vp^ reads memory
+
+while vp^ == 0                 ; never reduced to a single read
+end
+```
 - A multi-byte value (`word`, `long`) is still read and written byte by byte. If an
   interrupt can change it in the middle, disable interrupts around the access (`SEI` …
   `CLI` in an `asm` block) or let the handler change only a single byte.
@@ -1218,7 +1231,8 @@ Write a byte value to a memory address. Generates inline code — no function ca
 - `value` is any expression evaluating to a byte (the value to write).
 - When both `addr` and `value` are constants, generates a direct `LDA #val / STA addr`.
 - When `addr` is constant and `value` is variable, generates `STA addr` (absolute store).
-- When `addr` is variable, uses indirect addressing via a ZP temporary.
+- When `addr` is variable, uses indirect addressing via a ZP temporary (a WORD or pointer variable in zero page is used directly).
+- The write is always performed, as for a `volatile` variable.
 
 ```zap
 POKE($D020, 0)              ; write 0 to address $D020
@@ -1231,7 +1245,8 @@ Read a byte value from a memory address. Returns a `byte`.
 
 - `addr` is any expression evaluating to a word (the source memory address).
 - When `addr` is a constant, generates a direct `LDA addr` (absolute load).
-- When `addr` is variable, uses indirect addressing via a ZP temporary.
+- When `addr` is variable, uses indirect addressing via a ZP temporary (a WORD or pointer variable in zero page is used directly).
+- The read is always performed: two `PEEK` calls in a row read the address twice.
 
 ```zap
 byte val = PEEK($D01F)          ; read joystick register
@@ -2130,6 +2145,21 @@ proc main()
 end
 
 #### Deep Copy Semantics
+
+A struct value can be copied from any place to any place: variable, array element, field,
+pointed-to struct, const struct, function result. The same holds for struct arguments and
+for the comparison with `==` / `!=`.
+
+```zap
+enemies[i] = template          ; element = const struct
+p^ = enemies[j]                ; pointed-to struct = element
+world.player = make_point(3, 4)
+if enemies[i] == p^
+    ; all bytes are equal
+end
+```
+
+Assigning one pointer to another (`p = q`) copies only the address.
 
 ZAP passes parameters **by value**. This means the callee receives its **own copy** of the argument.
 

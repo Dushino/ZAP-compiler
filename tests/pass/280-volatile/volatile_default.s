@@ -11,21 +11,17 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_6
 __TMP2                  = __LVSLOT_9
 __TMP3                  = __LVSLOT_10
-__TMP4                  = __LVSLOT_11
 ; Fixed-address variables
 _RB                     = $9C40
 _RW                     = $9C4C
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_10:	.res 2
-__LVSLOT_11:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
-__LVSLOT_6:	.res 4
 __LVSLOT_9:	.res 2
 ; Byte variables
 _FLAG:	.res 1
@@ -35,7 +31,7 @@ _BUMP$CALLS:	.res 1
 _MAIN$LOC:	.res 1
 ; Word variables
 _CNT:	.res 2
-; ZP usage: 21 of 256 bytes ($00-$14), 235 free
+; ZP usage: 15 of 256 bytes ($00-$0E), 241 free
 ; ---------------------------------------------------------------------------
 
 
@@ -137,28 +133,10 @@ __ZAP_for_body_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 43:         vbuf[i] = i * 3
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
+	ADC __TMP3
+	LDX #$00
 	LDY _MAIN$I
 	STA _VBUF,Y
 	INC _MAIN$I
@@ -245,13 +223,11 @@ __ZAP_endwhile_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 70:     rw[1] = cnt - 1             ; 03E8
 	LDA _CNT
 	LDX _CNT+1
-	STX __MATH0+1
 	SEC
 	SBC #$01
-	BCS __ZAP_SUB16C_NC_16
-	DEC __MATH0+1
-__ZAP_SUB16C_NC_16:
-	LDX __MATH0+1
+	BCS __ZAP_NO_CARRY_16
+	DEX
+__ZAP_NO_CARRY_16:
 	STA _RW+2
 	STX _RW+3
 	RTS

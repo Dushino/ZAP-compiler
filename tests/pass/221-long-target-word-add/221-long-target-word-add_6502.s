@@ -17,10 +17,12 @@ __TMP0                  = __LVSLOT_7
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_8
 __TMP3                  = __LVSLOT_9
+__TMP4                  = __LVSLOT_10
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
+__LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 4
 __LVSLOT_5:	.res 4
@@ -30,7 +32,7 @@ __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Word variables
 ; Long variables
-; ZP usage: 24 of 256 bytes ($00-$17), 232 free
+; ZP usage: 26 of 256 bytes ($00-$19), 230 free
 
 
 .segment "CODE"
@@ -152,25 +154,13 @@ __ZAP_endif_6:
 	LDA #$01
 	STA _MAIN$WB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/221-long-target-word-add/221-long-target-word-add.zap 33:     ll = wa * wb
-	LDA _MAIN$WB
-	LDX _MAIN$WB+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
 	LDA _MAIN$WA
 	LDX _MAIN$WA+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
-	JSR MUL32
+	STX __MATH0+1
+	LDA _MAIN$WB
+	LDX _MAIN$WB+1
+	JSR __MUL16_AX
 	LDA __MATH0
 	STA _MAIN$LL
 	LDA __MATH0+1
@@ -207,28 +197,36 @@ __ZAP_endif_10:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; MUL32: __MATH0 = __MATH0 * __MATH1
-MUL32:
+; __MUL16_AX: right operand (word) in A/X
+__MUL16_AX:
+	STA __MATH1
+	STX __MATH1+1
+; __MUL16: 16x16=32 multiply (shift-add implementation)
+; Input: __MATH0 low word (multiplicand), __MATH1 low word (multiplier)
+; Output: __MATH0=product (32-bit)
+__MUL16:
 	LDA __MATH0
 	STA __TMP0
 	LDA __MATH0+1
 	STA __TMP1
-	LDA __MATH0+2
+	LDA #$00
 	STA __TMP2
-	LDA __MATH0+3
+	LDA #$00
 	STA __TMP3
+	LDA __MATH1
+	STA __TMP4
+	LDA __MATH1+1
+	STA __TMP4+1
 	LDA #$00
 	STA __MATH0
 	STA __MATH0+1
 	STA __MATH0+2
 	STA __MATH0+3
-	LDX #32
-MUL32_LOOP:
-	LSR __MATH1+3
-	ROR __MATH1+2
-	ROR __MATH1+1
-	ROR __MATH1
-	BCC MUL32_SKIP
+	LDX #$10
+MUL16_LOOP:
+	LSR __TMP4+1
+	ROR __TMP4
+	BCC MUL16_SKIP
 	LDA __MATH0
 	CLC
 	ADC __TMP0
@@ -242,12 +240,14 @@ MUL32_LOOP:
 	LDA __MATH0+3
 	ADC __TMP3
 	STA __MATH0+3
-MUL32_SKIP:
+MUL16_SKIP:
 	ASL __TMP0
 	ROL __TMP1
 	ROL __TMP2
 	ROL __TMP3
 	DEX
-	BNE MUL32_LOOP
+	BNE MUL16_LOOP
+	LDA __MATH0
+	LDX __MATH0+1
 	RTS
 ; End of file

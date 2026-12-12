@@ -11,27 +11,23 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_5
-__TMP0                  = __LVSLOT_7
+__MATH0                 = __LVSLOT_4
+__TMP0                  = __LVSLOT_6
 __TMP1:	.res 2
-__TMP2                  = __LVSLOT_8
-__TMP3                  = __LVSLOT_9
-__TMP4                  = __LVSLOT_10
+__TMP3                  = __LVSLOT_8
+__TMP4                  = __LVSLOT_9
 ; Fixed-address variables
 _R                      = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 1
-__LVSLOT_3:	.res 2
-__LVSLOT_5:	.res 4
-__LVSLOT_7:	.res 2
+__LVSLOT_4:	.res 4
+__LVSLOT_6:	.res 2
 __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Byte variables
 _NM:	.res 1
-; Word variables
-; ZP usage: 19 of 256 bytes ($00-$12), 237 free
+; ZP usage: 15 of 256 bytes ($00-$0E), 241 free
 ; ---------------------------------------------------------------------------
 
 
@@ -59,7 +55,6 @@ GLOBAL_START:
 ; -- Procedure MOVE --
 _MOVE:
 _MOVE$I                 = __LVSLOT_2
-_MOVE$__SBM_1           = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 33:     for i = 0 to 8
 	STZ _MOVE$I
 __ZAP_for_body_1:
@@ -108,10 +103,6 @@ __ZAP_endif_6:
 _MAIN:
 _MAIN$I                 = __LVSLOT_2
 _MAIN$K                 = __LVSLOT_1
-_MAIN$__SBM_2           = __LVSLOT_3
-_MAIN$__SBM_3           = __LVSLOT_3
-_MAIN$__SBM_4           = __LVSLOT_3
-_MAIN$__SBM_5           = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 44:     byte k = 84
 	LDA #$54
 	STA _MAIN$K
@@ -150,18 +141,9 @@ __ZAP_for_body_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 54:     recs[k].a = $AA
 	LDA _MAIN$K
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
+	ADC __TMP3
 	LDX #$00
 	TAY
 	LDA #$AA
@@ -182,20 +164,11 @@ __ZAP_for_body_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 58:     objs[i].id = 9
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
+	ASL A
+	ASL A
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	ASL __TMP3
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
+	ADC __TMP3
 	LDX #$00
 	TAY
 	LDA #$09
@@ -222,20 +195,10 @@ __ZAP_for_body_9:
 	LDA #$66
 	STA _OBJS+10
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 63:     bigrecs[99].w = $BEEF
-	LDA #$29
-	LDX #$01
-	CLC
-	ADC #<_BIGRECS
-	STA __TMP0
-	TXA
-	ADC #>_BIGRECS
-	STA __TMP0+1
 	LDA #$EF
-	LDY #$01
-	STA (__TMP0),Y
+	STA _BIGRECS+298
 	LDA #$BE
-	INY
-	STA (__TMP0),Y
+	STA _BIGRECS+299
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 64:     k = 99
 	LDA #$63
 	STA _MAIN$K
@@ -243,46 +206,24 @@ __ZAP_for_body_9:
 	LDA _MAIN$K
 	LDX #$00
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_13
+	INC __TMP4
+__ZAP_NO_CARRY_13:
+	LDX __TMP4
 	CLC
 	ADC #<_BIGRECS
 	STA __TMP0
 	TXA
 	ADC #>_BIGRECS
 	STA __TMP0+1
-	LDA __TMP0
-	STA _MAIN$__SBM_5
-	LDA __TMP0+1
-	STA _MAIN$__SBM_5+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	CLC
 	ADC #$03
-	STA __TMP2
-	LDA __TMP2
-	LDY #$00
-	STA (__TMP0),Y
+	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 67:     r[0] = sprites[0].x                 ; 02
 	LDA _SPRITES
 	STA _R
@@ -311,18 +252,9 @@ __ZAP_for_body_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 74:     r[5] = recs[k].a                    ; AA
 	LDA _MAIN$K
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
+	ADC __TMP3
 	LDX #$00
 	TAY
 	LDA _RECS,Y
@@ -332,33 +264,49 @@ __ZAP_for_body_9:
 	LDX _RECS+2,Y
 	STA _R+6
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 76:     r[7] = high(recs[k].w)              ; 12
-	LDA _RECS+1,Y
-	LDX _RECS+2,Y
+	LDA _MAIN$K
+	LDX #$00
+	STA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_14
+	INC __TMP4
+__ZAP_NO_CARRY_14:
+	LDX __TMP4
+	CLC
+	ADC #<_RECS
+	STA __TMP0
 	TXA
+	ADC #>_RECS
+	STA __TMP0+1
+	LDY #$02
+	LDA (__TMP0),Y
 	STA _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 77:     i = 3
 	LDA #$03
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 78:     r[8] = high(recs[i].w)              ; 56
 	LDA _MAIN$I
-	STA __TMP3
-	LDA #$00
-	STA __TMP4
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
 	LDX #$00
-	TAY
-	LDA _RECS+1,Y
-	LDX _RECS+2,Y
+	STA __TMP3
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_15
+	INC __TMP4
+__ZAP_NO_CARRY_15:
+	LDX __TMP4
+	CLC
+	ADC #<_RECS
+	STA __TMP0
 	TXA
+	ADC #>_RECS
+	STA __TMP0+1
+	LDY #$02
+	LDA (__TMP0),Y
 	STA _R+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 79:     i = 2
 	LDA #$02
@@ -366,20 +314,11 @@ __ZAP_for_body_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 80:     r[9] = objs[i].id                   ; 09
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
+	ASL A
+	ASL A
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	ASL __TMP3
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
+	ADC __TMP3
 	LDX #$00
 	TAY
 	LDA _OBJS,Y
@@ -417,8 +356,7 @@ __ZAP_for_body_9:
 	LDX _OBJS+8,Y
 	STA __TMP0
 	STX __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 85:     i = 1
 	LDA #$01
@@ -426,51 +364,20 @@ __ZAP_for_body_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 86:     r[14] = objs[i].pos.px              ; 66
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
+	ASL A
+	ASL A
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	ASL __TMP3
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
+	ADC __TMP3
 	LDX #$00
 	TAY
 	LDA _OBJS+1,Y
 	STA _R+14
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 87:     r[15] = high(bigrecs[99].w)         ; BE
-	LDA #$29
-	LDX #$01
-	CLC
-	ADC #<_BIGRECS
-	STA __TMP0
-	TXA
-	ADC #>_BIGRECS
-	STA __TMP0+1
-	LDY #$02
-	LDA (__TMP0),Y
-	TAX
-	DEY
-	LDA (__TMP0),Y
-	TXA
+	LDA _BIGRECS+299
 	STA _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 88:     r[16] = bigrecs[99].a               ; 03
-	LDA #$29
-	LDX #$01
-	CLC
-	ADC #<_BIGRECS
-	STA __TMP0
-	TXA
-	ADC #>_BIGRECS
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _BIGRECS+297
 	STA _R+16
 	RTS
 ; ---------------------------------------------------------------------------

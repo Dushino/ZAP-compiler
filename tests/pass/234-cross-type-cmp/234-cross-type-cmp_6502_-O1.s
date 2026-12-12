@@ -55,8 +55,6 @@ _MAIN$BV                = __LVSLOT_3
 	LDA #$00
 	STA _MAIN$BV
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 23:     if lv == wv
-	BNE __ZAP_else_1
-	BNE __ZAP_else_1
 	LDA _MAIN$LV+1
 	CMP _MAIN$WV+1
 	BNE __ZAP_else_1
@@ -105,33 +103,16 @@ __ZAP_else_10:
 	LDA #$C8
 	STA _MAIN$BV
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 40:     if wv > bv
-	LDX _MAIN$WV+1
-	BNE __ZAP_then_15
-	LDA _MAIN$WV
-	CMP _MAIN$BV
-	BEQ __ZAP_else_13
-	BCC __ZAP_else_13
-__ZAP_then_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 41:         result = result + 1
 	INC _RESULT
-__ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 45:     if bv < wv
 	LDX #$00
-	CPX _MAIN$WV+1
-	BCC __ZAP_then_18
-	BNE __ZAP_else_16
-	LDA _MAIN$BV
-	CMP _MAIN$WV
-	BCS __ZAP_else_16
-__ZAP_then_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 46:         result = result + 1
 	INC _RESULT
-__ZAP_else_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 50:     lv = $10000
-	LDA #$00
-	STA _MAIN$LV
-	STA _MAIN$LV+1
-	STA _MAIN$LV+3
+	STX _MAIN$LV
+	STX _MAIN$LV+1
+	STX _MAIN$LV+3
 	LDA #$01
 	STA _MAIN$LV+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 51:     wv = $FFFF
@@ -139,33 +120,14 @@ __ZAP_else_16:
 	STA _MAIN$WV
 	STA _MAIN$WV+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 52:     if lv > wv
-	LDA _MAIN$LV+3
-	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_23
-	LDA _MAIN$LV+2
-	BNE __ZAP_CMP32_DECIDE_23
-	LDA _MAIN$LV+1
-	CMP _MAIN$WV+1
-	BNE __ZAP_CMP32_DECIDE_23
-	CMP _MAIN$WV
-__ZAP_CMP32_DECIDE_23:
-	BEQ __ZAP_else_20
-	BCC __ZAP_else_20
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 53:         result = result + 1
 	INC _RESULT
-__ZAP_else_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 57:     lv = 0
-	LDA #$00
-	STA _MAIN$LV
-	STA _MAIN$LV+1
-	STA _MAIN$LV+2
-	STA _MAIN$LV+3
+	TXA
+	STX _MAIN$LV+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 58:     bv = 0
-	STA _MAIN$BV
+	STX _MAIN$BV
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 59:     if lv == bv
-	BNE __ZAP_else_25
-	BNE __ZAP_else_25
-	BNE __ZAP_else_25
 	CMP _MAIN$BV
 	BNE __ZAP_else_25
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 60:         result = result + 1

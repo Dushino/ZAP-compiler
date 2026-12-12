@@ -12,7 +12,6 @@
 .segment "ZEROPAGE"
 ; System variables
 __MATH0                 = __LVSLOT_6
-__MATH1                 = __LVSLOT_7
 __TMP0                  = __LVSLOT_8
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_9
@@ -26,11 +25,10 @@ __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 2
 __LVSLOT_4:	.res 2
 __LVSLOT_6:	.res 4
-__LVSLOT_7:	.res 4
 __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Pointer variables
-; ZP usage: 24 of 256 bytes ($00-$17), 232 free
+; ZP usage: 20 of 256 bytes ($00-$13), 236 free
 ; ---------------------------------------------------------------------------
 
 
@@ -128,316 +126,179 @@ _MAIN$SPTR              = __LVSLOT_4
 	STX _MAIN$SPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 43:     (bptr + 2)^ = $EE
 	LDA #$EE
-	STA __TMP2
-	LDA _MAIN$BPTR
-	LDX _MAIN$BPTR+1
-	STX __MATH0+1
-	CLC
-	ADC #$02
-	BCC __ZAP_ADD16C_NC_3
-	INC __MATH0+1
-__ZAP_ADD16C_NC_3:
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LDA __TMP2
-	STA (__TMP0)
+	LDY #$02
+	STA (_MAIN$BPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 44:     if barr[2] == $EE
 	LDA _BARR+2
 	CMP #$EE
-	BNE __ZAP_else_4
+	BNE __ZAP_else_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 45:         result = result | 1
 	LDA _RESULT
 	ORA #$01
 	STA _RESULT
-	JMP __ZAP_endif_5
-__ZAP_else_4:
-__ZAP_endif_5:
+	JMP __ZAP_endif_4
+__ZAP_else_3:
+__ZAP_endif_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 49:     (wptr + 1)^ = $ABCD
 	LDA #$CD
-	LDX #$AB
-	STA __TMP2
-	STX __TMP2+1
-	LDA _MAIN$WPTR
-	LDX _MAIN$WPTR+1
-	STX __MATH0+1
-	CLC
-	ADC #$02
-	BCC __ZAP_ADD16C_NC_7
-	INC __MATH0+1
-__ZAP_ADD16C_NC_7:
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LDA __TMP2
-	LDY #$00
-	STA (__TMP0),Y
+	LDY #$02
+	STA (_MAIN$WPTR),Y
+	LDA #$AB
 	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
+	STA (_MAIN$WPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 50:     if warr[1] == $ABCD
 	LDA _WARR+2
 	LDX _WARR+3
 	CMP #$CD
-	BNE __ZAP_REL_ELSE_TMP_11
+	BNE __ZAP_REL_ELSE_TMP_9
 	CPX #$AB
-	BEQ __ZAP_then_10
-__ZAP_REL_ELSE_TMP_11:
-	JMP __ZAP_else_8
-__ZAP_then_10:
+	BEQ __ZAP_then_8
+__ZAP_REL_ELSE_TMP_9:
+	JMP __ZAP_else_6
+__ZAP_then_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 51:         result = result | 2
 	LDA _RESULT
 	ORA #$02
 	STA _RESULT
-	JMP __ZAP_endif_9
-__ZAP_else_8:
-__ZAP_endif_9:
+	JMP __ZAP_endif_7
+__ZAP_else_6:
+__ZAP_endif_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 55:     (lptr + 1)^ = $DEADBEEF
 	LDA #$EF
-	STA __MATH0
+	LDY #$04
+	STA (_MAIN$LPTR),Y
 	LDA #$BE
-	STA __MATH0+1
+	INY
+	STA (_MAIN$LPTR),Y
 	LDA #$AD
-	STA __MATH0+2
+	INY
+	STA (_MAIN$LPTR),Y
 	LDA #$DE
-	STA __MATH0+3
-	LDA __MATH0
-	STA __TMP2
-	LDA __MATH0+1
-	STA __TMP2+1
-	LDA __MATH0+2
-	STA __TMP3
-	LDA __MATH0+3
-	STA __TMP3+1
-	LDA _MAIN$LPTR
-	LDX _MAIN$LPTR+1
-	STX __MATH0+1
-	CLC
-	ADC #$04
-	BCC __ZAP_ADD16C_NC_12
-	INC __MATH0+1
-__ZAP_ADD16C_NC_12:
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LDA __TMP2
-	LDY #$00
-	STA (__TMP0),Y
-	LDA __TMP2+1
 	INY
-	STA (__TMP0),Y
-	LDA __TMP3
-	INY
-	STA (__TMP0),Y
-	LDA __TMP3+1
-	INY
-	STA (__TMP0),Y
+	STA (_MAIN$LPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 56:     if larr[1] == $DEADBEEF
 	LDA _LARR+7
 	CMP #$DE
-	BNE __ZAP_REL_ELSE_TMP_16
+	BNE __ZAP_REL_ELSE_TMP_13
 	LDA _LARR+6
 	CMP #$AD
-	BNE __ZAP_REL_ELSE_TMP_16
+	BNE __ZAP_REL_ELSE_TMP_13
 	LDA _LARR+5
 	CMP #$BE
-	BNE __ZAP_REL_ELSE_TMP_16
+	BNE __ZAP_REL_ELSE_TMP_13
 	LDA _LARR+4
 	CMP #$EF
-	BEQ __ZAP_then_15
-__ZAP_REL_ELSE_TMP_16:
-	JMP __ZAP_else_13
-__ZAP_then_15:
+	BEQ __ZAP_then_12
+__ZAP_REL_ELSE_TMP_13:
+	JMP __ZAP_else_10
+__ZAP_then_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 57:         result = result | 4
 	LDA _RESULT
 	ORA #$04
 	STA _RESULT
-	JMP __ZAP_endif_14
-__ZAP_else_13:
-__ZAP_endif_14:
+	JMP __ZAP_endif_11
+__ZAP_else_10:
+__ZAP_endif_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 61:     if (bptr + 1)^ == $BB
-	LDA _MAIN$BPTR
-	LDX _MAIN$BPTR+1
-	STX __MATH0+1
-	CLC
-	ADC #$01
-	BCC __ZAP_ADD16C_NC_20
-	INC __MATH0+1
-__ZAP_ADD16C_NC_20:
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDY #$01
+	LDA (_MAIN$BPTR),Y
 	CMP #$BB
-	BNE __ZAP_else_17
+	BNE __ZAP_else_14
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 62:         result = result | 8
 	LDA _RESULT
 	ORA #$08
 	STA _RESULT
-	JMP __ZAP_endif_18
-__ZAP_else_17:
-__ZAP_endif_18:
+	JMP __ZAP_endif_15
+__ZAP_else_14:
+__ZAP_endif_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 66:     if (wptr + 2)^ == $3333
-	LDA _MAIN$WPTR
-	LDX _MAIN$WPTR+1
-	STX __MATH0+1
-	CLC
-	ADC #$04
-	BCC __ZAP_ADD16C_NC_24
-	INC __MATH0+1
-__ZAP_ADD16C_NC_24:
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LDY #1
-	LDA (__TMP0),Y
+	LDY #$05
+	LDA (_MAIN$WPTR),Y
 	TAX
 	DEY
-	LDA (__TMP0),Y
+	LDA (_MAIN$WPTR),Y
 	CMP #$33
-	BNE __ZAP_REL_ELSE_TMP_25
+	BNE __ZAP_REL_ELSE_TMP_20
 	CPX #$33
-	BEQ __ZAP_then_23
-__ZAP_REL_ELSE_TMP_25:
-	JMP __ZAP_else_21
-__ZAP_then_23:
+	BEQ __ZAP_then_19
+__ZAP_REL_ELSE_TMP_20:
+	JMP __ZAP_else_17
+__ZAP_then_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 67:         result = result | 16
 	LDA _RESULT
 	ORA #$10
 	STA _RESULT
-	JMP __ZAP_endif_22
-__ZAP_else_21:
-__ZAP_endif_22:
+	JMP __ZAP_endif_18
+__ZAP_else_17:
+__ZAP_endif_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 71:     if (lptr + 2)^ == $33333333
-	LDA __MATH1
-	PHA
-	LDA __MATH1+1
-	PHA
-	LDA __MATH1+2
-	PHA
-	LDA __MATH1+3
-	PHA
-	LDA _MAIN$LPTR
-	LDX _MAIN$LPTR+1
-	STX __MATH0+1
-	CLC
-	ADC #$08
-	BCC __ZAP_ADD16C_NC_29
-	INC __MATH0+1
-__ZAP_ADD16C_NC_29:
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	PLA
-	STA __MATH1+3
-	PLA
-	STA __MATH1+2
-	PLA
-	STA __MATH1+1
-	PLA
-	STA __MATH1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDY #$08
+	LDA (_MAIN$LPTR),Y
 	STA __MATH0
 	INY
-	LDA (__TMP0),Y
+	LDA (_MAIN$LPTR),Y
 	STA __MATH0+1
 	INY
-	LDA (__TMP0),Y
+	LDA (_MAIN$LPTR),Y
 	STA __MATH0+2
 	INY
-	LDA (__TMP0),Y
+	LDA (_MAIN$LPTR),Y
 	STA __MATH0+3
 	LDA __MATH0+3
 	CMP #$33
-	BNE __ZAP_REL_ELSE_TMP_30
+	BNE __ZAP_REL_ELSE_TMP_24
 	LDA __MATH0+2
 	CMP #$33
-	BNE __ZAP_REL_ELSE_TMP_30
+	BNE __ZAP_REL_ELSE_TMP_24
 	LDA __MATH0+1
 	CMP #$33
-	BNE __ZAP_REL_ELSE_TMP_30
+	BNE __ZAP_REL_ELSE_TMP_24
 	LDA __MATH0
 	CMP #$33
-	BEQ __ZAP_then_28
-__ZAP_REL_ELSE_TMP_30:
-	JMP __ZAP_else_26
-__ZAP_then_28:
+	BEQ __ZAP_then_23
+__ZAP_REL_ELSE_TMP_24:
+	JMP __ZAP_else_21
+__ZAP_then_23:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 72:         result = result | 32
 	LDA _RESULT
 	ORA #$20
 	STA _RESULT
-	JMP __ZAP_endif_27
-__ZAP_else_26:
-__ZAP_endif_27:
+	JMP __ZAP_endif_22
+__ZAP_else_21:
+__ZAP_endif_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 76:     (sptr + 1)^.x = 99
-	LDA _MAIN$SPTR
-	LDX _MAIN$SPTR+1
-	STX __MATH0+1
-	CLC
-	ADC #$02
-	BCC __ZAP_ADD16C_NC_31
-	INC __MATH0+1
-__ZAP_ADD16C_NC_31:
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
 	LDA #$63
-	LDY #$00
-	STA (__TMP0),Y
+	LDY #$02
+	STA (_MAIN$SPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 77:     if sarr[1].x == 99
 	LDA _SARR+2
 	CMP #$63
-	BNE __ZAP_else_32
+	BNE __ZAP_else_25
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 78:         result = result | 64
 	LDA _RESULT
 	ORA #$40
 	STA _RESULT
-	JMP __ZAP_endif_33
-__ZAP_else_32:
-__ZAP_endif_33:
+	JMP __ZAP_endif_26
+__ZAP_else_25:
+__ZAP_endif_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 82:     (bptr + 1)^ += 1
-	LDA _MAIN$BPTR
-	LDX _MAIN$BPTR+1
-	STX __MATH0+1
+	LDY #$01
+	LDA (_MAIN$BPTR),Y
 	CLC
 	ADC #$01
-	BCC __ZAP_ADD16C_NC_35
-	INC __MATH0+1
-__ZAP_ADD16C_NC_35:
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
-	CLC
-	ADC #$01
-	STA __TMP2
-	LDA _MAIN$BPTR
-	LDX _MAIN$BPTR+1
-	STX __MATH0+1
-	CLC
-	ADC #$01
-	BCC __ZAP_ADD16C_NC_36
-	INC __MATH0+1
-__ZAP_ADD16C_NC_36:
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LDA __TMP2
-	STA (__TMP0)
+	LDY #$01
+	STA (_MAIN$BPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 83:     if barr[1] == $BC
 	LDA _BARR+1
 	CMP #$BC
-	BNE __ZAP_else_37
+	BNE __ZAP_else_28
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 84:         result = result | 128
 	LDA _RESULT
 	ORA #$80
 	STA _RESULT
-	JMP __ZAP_endif_38
-__ZAP_else_37:
-__ZAP_endif_38:
+	JMP __ZAP_endif_29
+__ZAP_else_28:
+__ZAP_endif_29:
 	RTS
 ; ---------------------------------------------------------------------------
 

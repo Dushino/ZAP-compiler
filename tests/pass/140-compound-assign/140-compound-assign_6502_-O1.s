@@ -10,8 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_6
-__MATH1                 = __LVSLOT_7
 __TMP2                  = __LVSLOT_9
 __TMP3                  = __LVSLOT_10
 ; Fixed-address variables
@@ -22,14 +20,12 @@ __LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 4
 __LVSLOT_4:	.res 2
-__LVSLOT_6:	.res 4
-__LVSLOT_7:	.res 4
 __LVSLOT_9:	.res 2
 ; Pointer variables
 ; Byte variables
 ; Word variables
 ; Long variables
-; ZP usage: 21 of 256 bytes ($00-$14), 235 free
+; ZP usage: 13 of 256 bytes ($00-$0C), 243 free
 ; ---------------------------------------------------------------------------
 
 
@@ -125,10 +121,7 @@ __ZAP_else_8:
 __ZAP_else_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 55:     b %= 4
 	LDA _MAIN$B
-	STA __MATH0
-	LDA #$04
-	LDX #$00
-	JSR __MOD8_A
+	AND #$03
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 56:     if b == 2
 	CMP #$02
@@ -374,33 +367,7 @@ __ZAP_else_72:
 
 .segment "CODE"
 ; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __MOD8_A: right operand in A
-__MOD8_A:
-	STA __MATH1
-; __MOD8: 8%8=8 modulo
-; Input: __MATH0 (dividend), __MATH1 (divisor)
-; Output: __MATH0=remainder (low byte)
-__MOD8:
-	LDA #$00
-	LDX #$08
-	CLC
-MOD8_LOOP:
-	ROL __MATH0
-	ROL
-	CMP __MATH1
-	BCC MOD8_SKIP
-	SBC __MATH1
-MOD8_SKIP:
-	DEX
-	BNE MOD8_LOOP
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
-	RTS
+; Constant Data
 __ARRAY_DATA_1:
 	.byte $01, $02, $03, $04
 ; End of file

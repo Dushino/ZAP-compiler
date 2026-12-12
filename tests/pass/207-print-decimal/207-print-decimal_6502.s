@@ -12,6 +12,8 @@
 
 .segment "ZEROPAGE"
 ; System variables
+; Fixed-address variables
+_PRINT_BCD              = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
@@ -31,7 +33,6 @@ __LVSLOT_8:	.res 4
 .segment "BSS"
 ; Arrays (BSS)
 _PRINT_BIN:	.res 4
-_PRINT_BCD:	.res 5
 
 
 .segment "CODE"
@@ -313,6 +314,11 @@ _MAIN$L                 = __LVSLOT_8
 	LDA #$CD
 	LDX #$AB
 	JSR _PUTXW
+; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 103:     printb(255)
+	LDA #$FF
+	LDX #$01
+	LDY #$01
+	JSR _PRINTB
 	RTS
 ; ---------------------------------------------------------------------------
 

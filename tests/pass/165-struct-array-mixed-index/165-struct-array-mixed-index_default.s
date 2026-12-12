@@ -11,8 +11,7 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP3                  = __LVSLOT_8
-__TMP4                  = __LVSLOT_9
+__TMP3                  = __LVSLOT_7
 ; Fixed-address variables
 _ARR3                   = $C350
 _ARR5                   = $C370
@@ -26,12 +25,9 @@ _OUT4                   = $9C44
 _OUT5                   = $9C45
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_2:	.res 2
-__LVSLOT_8:	.res 2
-__LVSLOT_9:	.res 2
+__LVSLOT_7:	.res 2
 ; Byte variables
-; Word variables
-; ZP usage: 7 of 256 bytes ($00-$06), 249 free
+; ZP usage: 3 of 256 bytes ($00-$02), 253 free
 
 
 .segment "CODE"
@@ -59,8 +55,6 @@ GLOBAL_START:
 ; -- Procedure MAIN --
 _MAIN:
 _MAIN$I                 = __LVSLOT_1
-_MAIN$__SBM_1           = __LVSLOT_2
-_MAIN$__SBM_2           = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 58:     arr3[0].a = $10
 	LDA #$10
 	STA _ARR3
@@ -82,18 +76,9 @@ _MAIN$__SBM_2           = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 64:     out0 = arr3[i].a    ; expect $20
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
+	ADC __TMP3
 	LDX #$00
 	TAY
 	LDA _ARR3,Y
@@ -104,18 +89,9 @@ _MAIN$__SBM_2           = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 66:     out1 = arr3[i].a    ; expect $50
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
+	ADC __TMP3
 	LDX #$00
 	TAY
 	LDA _ARR3,Y
@@ -138,19 +114,10 @@ _MAIN$__SBM_2           = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 74:     out2 = arr5[i].a    ; expect $33
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
+	ASL A
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
+	ADC __TMP3
 	LDX #$00
 	TAY
 	LDA _ARR5,Y
@@ -173,19 +140,10 @@ _MAIN$__SBM_2           = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 82:     out3 = arr6[i].a    ; expect $DD
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
-	ASL __TMP3
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
+	ADC __TMP3
+	ASL A
 	LDX #$00
 	TAY
 	LDA _ARR6,Y
@@ -205,20 +163,11 @@ _MAIN$__SBM_2           = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 89:     out4 = arr12[i].f0  ; expect $02
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
-	ASL __TMP3
-	ASL __TMP3
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
+	ADC __TMP3
+	ASL A
+	ASL A
 	LDX #$00
 	TAY
 	LDA _ARR12,Y
@@ -229,20 +178,11 @@ _MAIN$__SBM_2           = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 91:     out5 = arr12[i].f0  ; expect $03
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP4
-	ASL __TMP3
-	ASL __TMP3
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP4
+	ADC __TMP3
+	ASL A
+	ASL A
 	LDX #$00
 	TAY
 	LDA _ARR12,Y

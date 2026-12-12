@@ -10,10 +10,8 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_5
-__MATH0                 = __LVSLOT_6
-__MATH1                 = __LVSLOT_7
 __TMP0                  = __LVSLOT_8
+__TMP1:	.res 2
 __TMP2                  = __LVSLOT_9
 __TMP3                  = __LVSLOT_10
 ; Fixed-address variables
@@ -24,13 +22,10 @@ __LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
-__LVSLOT_5:	.res 32
-__LVSLOT_6:	.res 4
-__LVSLOT_7:	.res 4
 __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Byte variables
-; ZP usage: 50 of 256 bytes ($00-$31), 206 free
+; ZP usage: 12 of 256 bytes ($00-$0B), 244 free
 
 
 .segment "CODE"
@@ -67,42 +62,31 @@ _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 9:     byte r = (a & b) + (a ^ b) + (a << c) + (b >> d) + (a | b)
 	LDA _MAIN$A
 	AND _MAIN$B
-	STA __MATH_STACK+0
+	STA __TMP1
 	LDA _MAIN$A
 	EOR _MAIN$B
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
-	STA __MATH_STACK+0
+	ADC __TMP1
+	PHA
 	LDA _MAIN$A
-	STA __MATH0
+	STA __TMP1
 	LDA _MAIN$C
 	STA __TMP2
-	LDA __MATH0
+	LDA __TMP1
 	STA __TMP0
-	LDA __TMP2
-	BEQ __ZAP_LSHIFT8_END_2
 __ZAP_LSHIFT8_LOOP_1:
 	ASL __TMP0
 	DEC __TMP2
 	BNE __ZAP_LSHIFT8_LOOP_1
-__ZAP_LSHIFT8_END_2:
-	LDA __TMP0
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
+	PLA
 	CLC
-	ADC __MATH1
-	STA __MATH_STACK+1
+	ADC __TMP0
+	PHA
 	LDA _MAIN$B
-	STA __MATH0
+	STA __TMP1
 	LDA _MAIN$D
 	STA __TMP2
-	LDA __MATH0
+	LDA __TMP1
 	STA __TMP0
 	LDA __TMP2
 	BEQ __ZAP_RSHIFT8_END_4
@@ -111,23 +95,14 @@ __ZAP_RSHIFT8_LOOP_3:
 	DEC __TMP2
 	BNE __ZAP_RSHIFT8_LOOP_3
 __ZAP_RSHIFT8_END_4:
-	LDA __TMP0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH1
-	LDA __MATH0
+	PLA
 	CLC
-	ADC __MATH1
-	STA __MATH_STACK+2
+	ADC __TMP0
+	STA __TMP1
 	LDA _MAIN$A
 	ORA _MAIN$B
-	STA __MATH0
-	LDA __MATH_STACK+2
-	STA __MATH1
-	LDA __MATH0
 	CLC
-	ADC __MATH1
-	STA __MATH0
+	ADC __TMP1
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 10:     result = r
 	STA _RESULT
 	RTS

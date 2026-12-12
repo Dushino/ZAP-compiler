@@ -69,55 +69,13 @@ _MAIN$SUM               = __LVSLOT_5
 	LDA #$04
 	STA _MAIN$P+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 45:     s.data[0] = 11
-	LDA #<_MAIN$S
-	LDX #>_MAIN$S
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$00
-	LDX #$00
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDA #11
-	LDY #$00
-	STA (__TMP0),Y
+	LDA #$0B
+	STA _MAIN$S
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 46:     s.data[3] = 44
-	LDA #<_MAIN$S
-	LDX #>_MAIN$S
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$03
-	LDX #$00
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDA #44
-	LDY #$00
-	STA (__TMP0),Y
+	LDA #$2C
+	STA _MAIN$S+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 47:     if s.data[0] == 11
-	LDA #<_MAIN$S
-	LDX #>_MAIN$S
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$00
-	LDX #$00
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _MAIN$S
 	CMP #$0B
 	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 48:         result = result + 1     ; 1
@@ -126,21 +84,7 @@ _MAIN$SUM               = __LVSLOT_5
 __ZAP_else_1:
 __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 50:     if s.data[3] == 44
-	LDA #<_MAIN$S
-	LDX #>_MAIN$S
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$03
-	LDX #$00
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _MAIN$S+3
 	CMP #$2C
 	BNE __ZAP_else_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 51:         result = result + 1     ; 2
@@ -152,38 +96,20 @@ __ZAP_endif_5:
 	LDA #$02
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 56:     s.data[i] = 33
-	LDA #<_MAIN$S
-	LDX #>_MAIN$S
-	STA __TMP0
-	STX __TMP0+1
 	LDA _MAIN$I
 	LDX #$00
 	LDX #$00
 	CLC
-	ADC __TMP0
+	ADC #<_MAIN$S
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_MAIN$S
 	STA __TMP0+1
-	LDA #33
+	LDA #$21
 	LDY #$00
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 57:     if s.data[2] == 33
-	LDA #<_MAIN$S
-	LDX #>_MAIN$S
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$02
-	LDX #$00
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _MAIN$S+2
 	CMP #$21
 	BNE __ZAP_else_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 58:         result = result + 1     ; 3
@@ -192,18 +118,14 @@ __ZAP_endif_5:
 __ZAP_else_7:
 __ZAP_endif_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 60:     if s.data[i] == 33
-	LDA #<_MAIN$S
-	LDX #>_MAIN$S
-	STA __TMP0
-	STX __TMP0+1
 	LDA _MAIN$I
 	LDX #$00
 	LDX #$00
 	CLC
-	ADC __TMP0
+	ADC #<_MAIN$S
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_MAIN$S
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
@@ -215,21 +137,7 @@ __ZAP_endif_8:
 __ZAP_else_10:
 __ZAP_endif_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 65:     if p.data[0] == 1
-	LDA #<_MAIN$P
-	LDX #>_MAIN$P
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$00
-	LDX #$00
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _MAIN$P
 	CMP #$01
 	BNE __ZAP_else_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 66:         result = result + 1     ; 5
@@ -238,21 +146,7 @@ __ZAP_endif_11:
 __ZAP_else_13:
 __ZAP_endif_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 68:     if p.data[3] == 4
-	LDA #<_MAIN$P
-	LDX #>_MAIN$P
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$03
-	LDX #$00
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _MAIN$P+3
 	CMP #$04
 	BNE __ZAP_else_16
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 69:         result = result + 1     ; 6
@@ -268,18 +162,14 @@ __ZAP_endif_17:
 	STA _MAIN$J
 __ZAP_for_body_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 75:         sum = sum + p.data[j]
-	LDA #<_MAIN$P
-	LDX #>_MAIN$P
-	STA __TMP0
-	STX __TMP0+1
 	LDA _MAIN$J
 	LDX #$00
 	LDX #$00
 	CLC
-	ADC __TMP0
+	ADC #<_MAIN$P
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_MAIN$P
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
@@ -311,21 +201,7 @@ __ZAP_endif_24:
 	LDX #$04
 	JSR __COPY_BYTES
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 83:     if dst.data[0] == 1
-	LDA #<_MAIN$DST
-	LDX #>_MAIN$DST
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$00
-	LDX #$00
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _MAIN$DST
 	CMP #$01
 	BNE __ZAP_else_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 84:         result = result + 1     ; 8
@@ -334,21 +210,7 @@ __ZAP_endif_24:
 __ZAP_else_26:
 __ZAP_endif_27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 86:     if dst.data[3] == 4
-	LDA #<_MAIN$DST
-	LDX #>_MAIN$DST
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$03
-	LDX #$00
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _MAIN$DST+3
 	CMP #$04
 	BNE __ZAP_else_29
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 87:         result = result + 1     ; 9
@@ -358,49 +220,12 @@ __ZAP_else_29:
 __ZAP_endif_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 91:     w.vals[0] = 1000
 	LDA #$E8
-	LDX #$03
-	STA __TMP2
-	STX __TMP2+1
-	LDA #<_MAIN$W
-	LDX #>_MAIN$W
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$00
-	LDX #$00
-	ASL A
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDA __TMP2
-	LDY #$00
-	STA (__TMP0),Y
-	INY
-	LDA __TMP2+1
-	STA (__TMP0),Y
+	STA _MAIN$W
+	LDA #$03
+	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 92:     if w.vals[0] == 1000
-	LDA #<_MAIN$W
-	LDX #>_MAIN$W
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$00
-	LDX #$00
-	ASL A
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDY #1
-	LDA (__TMP0),Y
-	TAX
-	DEY
-	LDA (__TMP0),Y
+	LDA _MAIN$W
+	LDX _MAIN$W+1
 	CMP #$E8
 	BNE __ZAP_REL_ELSE_TMP_35
 	CPX #$03
@@ -417,94 +242,71 @@ __ZAP_endif_33:
 	LDA #$01
 	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 96:     w.vals[k] = 2000
-	LDA #$D0
-	LDX #$07
-	STA __TMP2
-	STX __TMP2+1
-	LDA #<_MAIN$W
-	LDX #>_MAIN$W
-	STA __TMP0
-	STX __TMP0+1
 	LDA _MAIN$K
 	LDX #$00
-	ASL A
 	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_36
+	INX
+__ZAP_NO_CARRY_36:
 	CLC
-	ADC __TMP0
+	ADC #<_MAIN$W
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_MAIN$W
 	STA __TMP0+1
-	LDA __TMP2
+	LDA #$D0
 	LDY #$00
 	STA (__TMP0),Y
+	LDA #$07
 	INY
-	LDA __TMP2+1
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 97:     if w.vals[1] == 2000
-	LDA #<_MAIN$W
-	LDX #>_MAIN$W
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$01
-	LDX #$00
-	ASL A
-	LDX #$00
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDY #1
-	LDA (__TMP0),Y
-	TAX
-	DEY
-	LDA (__TMP0),Y
+	LDA _MAIN$W+2
+	LDX _MAIN$W+3
 	CMP #$D0
-	BNE __ZAP_REL_ELSE_TMP_39
+	BNE __ZAP_REL_ELSE_TMP_40
 	CPX #$07
-	BEQ __ZAP_then_38
-__ZAP_REL_ELSE_TMP_39:
-	JMP __ZAP_else_36
-__ZAP_then_38:
+	BEQ __ZAP_then_39
+__ZAP_REL_ELSE_TMP_40:
+	JMP __ZAP_else_37
+__ZAP_then_39:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 98:         result = result + 1     ; 11
 	INC _RESULT
-	JMP __ZAP_endif_37
-__ZAP_else_36:
-__ZAP_endif_37:
+	JMP __ZAP_endif_38
+__ZAP_else_37:
+__ZAP_endif_38:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 100:     if w.vals[k] == 2000
-	LDA #<_MAIN$W
-	LDX #>_MAIN$W
-	STA __TMP0
-	STX __TMP0+1
 	LDA _MAIN$K
 	LDX #$00
-	ASL A
 	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_44
+	INX
+__ZAP_NO_CARRY_44:
 	CLC
-	ADC __TMP0
+	ADC #<_MAIN$W
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_MAIN$W
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
 	LDA (__TMP0),Y
 	CMP #$D0
-	BNE __ZAP_REL_ELSE_TMP_43
+	BNE __ZAP_REL_ELSE_TMP_45
 	CPX #$07
-	BEQ __ZAP_then_42
-__ZAP_REL_ELSE_TMP_43:
-	JMP __ZAP_else_40
-__ZAP_then_42:
+	BEQ __ZAP_then_43
+__ZAP_REL_ELSE_TMP_45:
+	JMP __ZAP_else_41
+__ZAP_then_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 101:         result = result + 1     ; 12
 	INC _RESULT
-	JMP __ZAP_endif_41
-__ZAP_else_40:
-__ZAP_endif_41:
+	JMP __ZAP_endif_42
+__ZAP_else_41:
+__ZAP_endif_42:
 	RTS
 ; ---------------------------------------------------------------------------
 

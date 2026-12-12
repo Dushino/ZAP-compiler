@@ -52,10 +52,10 @@ _MAIN$C                 = __LVSLOT_1
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/087-expressions/087-expressions.zap 6:     byte c = a + b * (a + 1) - 1 ; 2 + 3 * 3 - 1 = 10
 	LDA _MAIN$A
+	CLC
+	ADC #$01
 	STA __MATH0
-	INC __MATH0
 	LDA _MAIN$B
-	LDX #$00
 	JSR __MUL8_A
 	CLC
 	ADC _MAIN$A

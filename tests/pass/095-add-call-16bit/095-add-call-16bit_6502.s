@@ -11,17 +11,13 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_4
-__MATH1                 = __LVSLOT_5
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 2
-__LVSLOT_4:	.res 4
-__LVSLOT_5:	.res 4
 ; Word variables
-; ZP usage: 12 of 256 bytes ($00-$0B), 244 free
+; ZP usage: 4 of 256 bytes ($00-$03), 252 free
 
 
 .segment "CODE"
@@ -46,14 +42,13 @@ _ADDW$B                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/095-add-call-16bit/095-add-call-16bit.zap 4:     return a + b
 	LDA _ADDW$A
 	LDX _ADDW$A+1
-	STA __MATH0
+	CLC
+	ADC _ADDW$B
+	TAY
 	TXA
-	STA __MATH0+1
-	LDA _ADDW$B
-	LDX _ADDW$B+1
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	ADC _ADDW$B+1
+	TAX
+	TYA
 	RTS
 
 
@@ -76,25 +71,4 @@ _MAIN:
 
 
 .segment "CODE"
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	RTS
 ; End of file

@@ -173,7 +173,7 @@ __ZAP_endif_2:
 __ZAP_else_4:
 __ZAP_endif_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 154:     if b257[0] == 7
-	LDA _MAIN$B257+0
+	LDA _MAIN$B257
 	CMP #$07
 	BNE __ZAP_else_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 155:         result = result + 1     ; 3
@@ -221,7 +221,7 @@ __ZAP_then_19:
 __ZAP_else_17:
 __ZAP_endif_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 170:     if w129[0] == 200
-	LDA _MAIN$W129+0
+	LDA _MAIN$W129
 	LDX _MAIN$W129+1
 	CMP #$C8
 	BNE __ZAP_REL_ELSE_TMP_24
@@ -287,16 +287,7 @@ __ZAP_endif_36:
 __ZAP_else_38:
 __ZAP_endif_39:
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 194:     if p129[0].x == 50
-	LDA #$00
-	LDX #$00
-	CLC
-	ADC #<_MAIN$P129
-	STA __TMP0
-	TXA
-	ADC #>_MAIN$P129
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _MAIN$P129
 	CMP #$32
 	BNE __ZAP_else_41
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 195:         result = result + 1     ; 13
@@ -305,16 +296,7 @@ __ZAP_endif_39:
 __ZAP_else_41:
 __ZAP_endif_42:
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 197:     if p129[128].y == 60
-	LDA #$00
-	LDX #$01
-	CLC
-	ADC #<_MAIN$P129
-	STA __TMP0
-	TXA
-	ADC #>_MAIN$P129
-	STA __TMP0+1
-	LDY #$01
-	LDA (__TMP0),Y
+	LDA _MAIN$P129+257
 	CMP #$3C
 	BNE __ZAP_else_44
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 198:         result = result + 1     ; 14

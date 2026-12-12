@@ -62,64 +62,25 @@ _MAIN$Z                 = __LVSLOT_2
 	STZ _MAIN$Z+2
 	STZ _MAIN$Z+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 24:     if a && a
-	LDA _MAIN$A
-	ORA _MAIN$A+1
-	ORA _MAIN$A+2
-	ORA _MAIN$A+3
-	BEQ __ZAP_else_1
-	LDA _MAIN$A
-	ORA _MAIN$A+1
-	ORA _MAIN$A+2
-	ORA _MAIN$A+3
-	BEQ __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 25:         result = result + 1
 	INC _RESULT
-__ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 29:     if z && a
-	LDA _MAIN$Z
-	ORA _MAIN$Z+1
-	ORA _MAIN$Z+2
-	ORA _MAIN$Z+3
-	BEQ __ZAP_else_5
-	LDA _MAIN$A
-	ORA _MAIN$A+1
-	ORA _MAIN$A+2
-	ORA _MAIN$A+3
-	BNE __ZAP_endif_6
-__ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 31:         result = result + 1
 	INC _RESULT
-__ZAP_endif_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 35:     if a || z
-	LDA _MAIN$A
-	ORA _MAIN$A+1
-	ORA _MAIN$A+2
-	ORA _MAIN$A+3
-	BNE __ZAP_then_11
-	LDA _MAIN$Z
-	ORA _MAIN$Z+1
-	ORA _MAIN$Z+2
-	ORA _MAIN$Z+3
-	BEQ __ZAP_else_9
-__ZAP_then_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 36:         result = result + 1
 	INC _RESULT
-__ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 40:     if z || z
 	LDA _MAIN$Z
 	ORA _MAIN$Z+1
 	ORA _MAIN$Z+2
 	ORA _MAIN$Z+3
-	BNE __ZAP_then_16
+	BNE __ZAP_endif_15
 	LDA _MAIN$Z
 	ORA _MAIN$Z+1
 	ORA _MAIN$Z+2
 	ORA _MAIN$Z+3
 	BNE __ZAP_endif_15
-	JMP __ZAP_else_14
-__ZAP_then_16:
-	JMP __ZAP_endif_15
-__ZAP_else_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 42:         result = result + 1
 	INC _RESULT
 __ZAP_endif_15:

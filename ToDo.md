@@ -1,22 +1,22 @@
 # ToDO
 
-[ ] check if HIGH(BYTE) or HIGHW(BYTE) or HIGHW(WORD) allways results in 0 - issue a warning
+[x] check if HIGH(BYTE) or HIGHW(BYTE) or HIGHW(WORD) allways results in 0 - issue a warning — DONE 2026-12-12: HIGH of a BYTE expression gives a warning; HIGHW/LOWW of anything but a LONG is an error
 
 ## Follow-ups of optimisation C1 — indexed addressing of small arrays (2026-12-10)
 
 [ ] WORD index into a small array (<= 256 B) still uses the TMP0 pointer path; could use the low byte in Y (changes only out-of-bounds behaviour)
-[ ] Pointer-variable subscripts `p[i]` (p in zero page, byte element, BYTE index) → `LDY i / LDA (p),Y` instead of TMP0 arithmetic (rare in current code: 6 uses)
+[x] Pointer-variable subscripts `p[i]` (p in zero page, byte element, BYTE index) → `LDY i / LDA (p),Y` instead of TMP0 arithmetic (rare in current code: 6 uses) — DONE 2026-12-12
 [ ] PORT arrays keep the TMP0 path (deliberately; revisit if indexed port access is needed)
-[ ] Multiplication by a constant is inefficient: `i * $100` → 8× ASL/ROL instead of a byte move; `i * 10` goes through TMP3/TMP4 in 16 bit; several variable indices of a multi-dim array with an odd stride call `__MUL8_A`
+[x] Multiplication by a constant is inefficient: `i * $100` → 8× ASL/ROL instead of a byte move; `i * 10` goes through TMP3/TMP4 in 16 bit; several variable indices of a multi-dim array with an odd stride call `__MUL8_A` — DONE 2026-12-12: Horner scheme in `_gen_index_multiply`, byte moves for multiples of 256
 [x] `switch arr[i]` is rejected ("SWITCH expression must be a value" — array element is an LVALUE); `switch` of any element expression should be allowed — DONE in C7 (sema accepts element / field selectors)
-[ ] `_gen_field_access`: the `ptr^.array_field` branch emits `INC A+1` (not valid code); currently unreachable because `p^.arr` is rejected earlier — remove or fix together with supporting `p^.arr`
-[ ] Struct base memo slots (`__SBM_n`, `_predeclare_struct_base_memos`) are still declared for small struct arrays that no longer use them (harmless shared slot, but dead locals)
+[x] `_gen_field_access`: the `ptr^.array_field` branch emits `INC A+1` (not valid code); currently unreachable because `p^.arr` is rejected earlier — remove or fix together with supporting `p^.arr` — DONE 2026-12-12: it was reachable (`p^.arr[0] = v`); replaced by `_gen_location`, `p^.arr[i]` works
+[x] Struct base memo slots (`__SBM_n`, `_predeclare_struct_base_memos`) are still declared for small struct arrays that no longer use them (harmless shared slot, but dead locals) — DONE 2026-12-12: removed: the memo was wrong after branches and calls
 [ ] Loop strength reduction (running pointer, arrays > 256 B) costs +2 cycles/iteration on 6502 after the Y=0 / hoisted-constant fixes (`LDY #0` and `LDA #k` per access); a correct hoisting needs a register the loop condition does not clobber
 [ ] Index register cache treats only `__ZAP_(then|else|endif|REL_*|while_body|endwhile|CMP_*|INC_WORD)_N` labels as forward-only; extend carefully when new label kinds appear
 
 ## Follow-ups of optimisation C2 — conditions as jump code (2026-12-10)
 
-[ ] Boolean values assigned to a LONG target (`l = a && b`, `l = a < b`) and booleans nested inside arithmetic (`x = (a<b) + 1`) still go through the RPN / `_gen_logical` LAND/LOR code; route them through `_gen_bool_value` (+ zero-extension into MATH0) and remove the duplicate logic
+[x] Boolean values assigned to a LONG target (`l = a && b`, `l = a < b`) and booleans nested inside arithmetic (`x = (a<b) + 1`) still go through the RPN / `_gen_logical` LAND/LOR code; route them through `_gen_bool_value` (+ zero-extension into MATH0) and remove the duplicate logic — DONE 2026-12-12: all booleans go through `_gen_bool_value`
 [ ] `_emit_relational_branch_impl` emits `CPX #$00` / `BCC` for constants with a zero high byte; fixed only by the -O1 peephole `_drop_never_taken_bcc` — emit the short form directly (also helps the default variant)
 [ ] Single relation as a value could be branchless (e.g. `a < b` → `LDA a / CMP b / LDA #0 / ROL / EOR #1`)
 
@@ -25,16 +25,15 @@
 [x] `volatile` modifier implemented (2026-12-11, variant B: all variables optimised, `volatile` / `@addr` / `#PORT` never) — BIOS (other repo) must declare its interrupt-shared variables volatile: `SYS_TMR`, `ACIA_WPOS`, `ACIA_BUFPTR`, the ACIA receive buffer and everything `VGA_ON_TIMER` (called from the IRQ) shares with the main program
 [ ] Values are not carried across labels: reloads after a merge point (e.g. `else:` reached only by branches with the same A) remain — needs predecessor-aware merging, safe only together with `volatile`
 [x] Peephole rules overlapping with regopt removed by measurement (2026-12-11, `generated_tests/opt_audit/rule_ablation.py`, see PROGRESS "Peephole consolidation")
-[ ] Remaining peephole rules with a small measured benefit that regopt could absorb: Rule A (STA/STZ same address, +4 B), 8-instruction AND/ORA/EOR temp shuffle (+2 B), OPT-10 `LDA addr / TAX` → `LDX addr` (+2 B), OPT-7 CMP #0 incl. carry use (+340 B — regopt handles only the N/Z case); re-run rule_ablation.py after every regopt extension
+[x] Remaining peephole rules with a small measured benefit that regopt could absorb: Rule A (STA/STZ same address, +4 B), 8-instruction AND/ORA/EOR temp shuffle (+2 B), OPT-10 `LDA addr / TAX` → `LDX addr` (+2 B), OPT-7 CMP #0 incl. carry use (+340 B — regopt handles only the N/Z case); re-run rule_ablation.py after every regopt extension — DONE 2026-12-12: all value-dependent rules moved to regopt.py
 [ ] Indirect WORD load into a variable is emitted as `LDA (p),Y / TAX / DEY / LDA (p),Y / STA d / STX d+1`; emit `STA d+1` directly in codegen (the peephole pass that did it was removed — it hurt more than it helped, and after regopt it is unsafe)
 [ ] Remaining audit findings are codegen-level: copies through `__MATH0` (LONG, ~170), PHA/PLA of constants for 3 register arguments (~130) — see plan C3/C5
-[ ] Example `examples/advanced/adv_03_inline_asm.zap`: local `total` referenced from an ASM block is not allocated (`_COMPUTE$TOTAL` undefined at assembly) — pre-existing
 
 ## Follow-ups of optimisation C3 — register arguments, 8-bit memory operands (2026-12-11)
 
 [ ] `global + f()` (left operand a global that the call might change) still keeps the left value on the stack (`LDA g / PHA / JSR f / STA TMP0 / PLA / CLC / ADC TMP0`); evaluating f() first and using `ADC g` needs per-function side-effect information (which globals a function may write)
-[ ] 16-bit `+ - & | ^` with an addressable operand still goes through ADD16/SUB16 or TMP spills in some paths (`LDA lo / CLC / ADC m / TAY / TXA / ADC m+1 / TAX / TYA` would avoid MATH0)
-[ ] SUB with a computed right operand and an addressable left (`3 - f(x)`) needs a temporary; `EOR #$FF / SEC / ADC m` (negate-and-add) would avoid it
+[x] 16-bit `+ - & | ^` with an addressable operand still goes through ADD16/SUB16 or TMP spills in some paths (`LDA lo / CLC / ADC m / TAY / TXA / ADC m+1 / TAX / TYA` would avoid MATH0) — DONE 2026-12-12: `_gen_inline_alu`; ADD16/SUB16 no longer exist
+[x] SUB with a computed right operand and an addressable left (`3 - f(x)`) needs a temporary; `EOR #$FF / SEC / ADC m` (negate-and-add) would avoid it — DONE 2026-12-12
 [ ] Several variable indices of a multi-dim array with an odd stride build the offset via `__MUL8_A` (expression MUL); use `_gen_index_multiply` per term
 
 ## Follow-ups of optimisation C5 — WORD/LONG without MATH0 copies (2026-12-11)
@@ -43,12 +42,12 @@
 [x] BYTE arithmetic semantics are asymmetric — resolved 2026-12-10: ADD/SUB promotion is symmetric in every wider context (WORD/LONG target, element, field, argument, return, pointer offset, array index, WORD-typed operand); see PROGRESS "Symmetric ADD/SUB promotion"
 [x] A comparison is evaluated in the width of its wider side (C-like) — user decision 2026-12-11, implemented (`_promote_compare_operands`)
 [ ] Promoted BYTE index/argument arithmetic: `LDA i / ASL / LDA #0 / ROL` would be shorter than the generic 16-bit `STA TMP0 / STZ TMP0+1 / ASL TMP0 / ROL TMP0+1` for byte × 2^k
-[ ] Tests 200/206/207 dump a fixed zero-page window, so any change of temporary allocation shifts their expected output; dump the variables by label instead (simulator config) to make them layout-independent
+[x] Tests 200/206/207 dump a fixed zero-page window, so any change of temporary allocation shifts their expected output; dump the variables by label instead (simulator config) to make them layout-independent — DONE 2026-12-12: tests 200, 205, 206, 207 record their results at fixed addresses
 
 ## Requested by the user (2026-12-11)
 
 [ ] Short branches (Bxx) vs JMP: check that a short branch is used wherever the target is in range. It depends on code size; typically loops and SWITCH, possibly other constructs. Goal: a short branch wherever possible (today codegen emits "Bxx skip / JMP target" and relies on `_branch_inversion`, which uses conservative size estimates — audit the cases where the JMP stays)
-[ ] The Action! compiler gets slightly better results for `test_f()` in benchmarks/benchmarks.zap: find out why and whether ZAP can do a similar optimisation
+[x] The Action! compiler gets slightly better results for `test_f()` in benchmarks/benchmarks.zap: find out why and whether ZAP can do a similar optimisation — DONE 2026-12-12: the inner loop built the address of `POKE(scr + j, 255)` in TMP0 with a 16-bit addition; now `LDY j / LDA #$FF / STA (scr),Y` (15 → 7 instructions in the loop). To be measured on the Atari with benchmarks/go.sh
 [x] Fix the broken VS Code plugin zap-language: no icon, no name "ZAP! Language", no Details and no Features in the extension view. First findings (2026-12-11): package.json has `displayName` "Zap language support" (not "ZAP! Language") and `icon` icons/icon.png (present in the .vsix); the .vsix was repackaged at 11:28 by IDE_Integration/create_vsix.sh (modified in the working tree) — check the generated extension.vsixmanifest / [Content_Types].xml, the README/CHANGELOG pickup (Details, Features) and the packaging script — DONE 2026-12-11: after rebuilding the .vsix (vsce installed) the user confirmed icon, name, Details and Features are shown
 [x] Raise the language version to 0.9.6 — DONE 2026-12-11: version.py was already 0.9.6; README badge, plugin package.json (zap-language-0.9.6.vsix) and CHANGELOG ([0.9.6], [0.9.5] recovered from the old [Unreleased]) updated
 [ ] Loops generally run better from N down to 0: a counting loop such as the array-copy loop
@@ -59,12 +58,65 @@
     COPY_BYTES), `for` loops whose variable is used only as a counter / index where the
     order does not matter, math routine loops
 
+## One treatment of <expression> in every place (requested by the user, 2026-12-12)
+
+Checked with `python3 generated_tests/exprpos/exprpos.py`: 43 expression shapes in 33 places
+of the grammar (assignments, initializers, argument, default parameter, return, if / elseif /
+while / until, for start / to / step, switch, case, index, p[e], (p + e)^, PEEK / POKE, LOW,
+array size, @address, enum value). 1 221 of 1 311 cases agree with the model. The value is
+right everywhere except in the first two items; the other differences are in the checks around
+the expression. Goal: one function for the value (`_gen_store_value`) and one for the type
+check in every place, and the tool reports only intended differences.
+
+Wrong code or wrong error:
+
+[ ] Struct initializer / struct literal with a non-constant value (`ST s = {1, b1 + b2}`): computed in its own width instead of the width of the field (44 instead of 300; `-b`, `~b` the same), a LONG value gives 0. `_emit_struct_literal_store` (`emit_scalar`) and `gen_init` call `gen_expr` directly
+[ ] Default parameter value: a call (`proc p(word x = f(1))`) passes the checks, but `f` is removed as unused → undefined symbol in ca65; a LONG value for a WORD parameter gives a wrong number
+[ ] `until <non-zero constant>`: a `break` in the body is reported as "BREAK outside of loop or switch"
+
+Accepted in one place, rejected in another:
+
+[ ] Constants are not visible in default parameters and enum values ("Undefined variable 'CB'"), SIZEOF() in an enum value gives "Struct registry not available"; a literal, an enum member and an expression of literals work
+[ ] A pointer or `@x` can be assigned to a WORD variable and a WORD array element, but not to a WORD field or through `word ^` ("Cannot assign address to lvalue")
+[ ] `switch` on a pointer is rejected although pointers can be compared with `==`
+[ ] `case` accepts literals, constants, enum members and arithmetic of them, but not `SIZEOF(S)`, which is a constant as well. The grammar (docs/grammar.ebnf) says `"case" expression` and the comment says "may be any type", sema_shared.py requires a constant
+[ ] A function call in a global initializer is rejected with a misleading "Undefined function" — allow it or say why it is not possible
+
+To be decided by the user:
+
+[ ] `case <expression>` with a value known only at run time. It would work like `if / elseif`: the cases are compared in source order and each expression is evaluated when its turn comes. Lost for such a switch: the check for duplicate values, free order of the comparisons (grouping by high bytes) and a later jump table. Proposal: keep constants only, accept every constant expression and write `const_expression` in the grammar
+
+Intended differences (documented, no change): LONG passed to a WORD parameter, WORD to POKE / a BYTE parameter and LONG to PEEK need LOW() / LOWW(); an enum value must fit its type
+
+Code: direct `gen_expr()` calls outside the shared functions remain in `_emit_relational_branch_impl` (13), `_emit_call_args` (4), `_emit_struct_literal_store` (2), `gen_init`, `_gen_byte_op_with_mem_operand`, `_emit_index_to_reg_uncached`; the matrices find no wrong value there, but each of them handles width and flags on its own
+
+## Follow-ups of the operand / address rewrite (2026-12-12)
+
+[ ] regopt: a local whose address is never taken (`#<LABEL` nowhere in the code) cannot be read or written through a pointer or by a called routine; today every indirect access and every JSR keeps all memory live (dead `STA _P$I` stores of parameters remain)
+[ ] regopt: liveness of the registers at RTS from the actual callers (as is done for the flags)
+[ ] `h.ptr[i]` and `(h.ptr + i)^` (pointer in a field or array element) are rejected; `_gen_location` could handle them, only sema_expr.py would have to allow it
+[ ] `word_array[k] = pointer` is rejected ("Cannot assign address to lvalue") while `word_var = pointer` is allowed — unify
+[ ] `a[f()] op= e` evaluates `f()` twice (documented: exactly `a[f()] = a[f()] op e`); evaluating the target once like C would need a temporary address
+[ ] `@` of complex operands (`@arr[i + 1]`, `@p^.f`, `@m[i][j]`) could use `_gen_location` (documented limitation)
+[ ] Small struct copies (≤ 4 bytes) could be inline instead of COPY_BYTES
+[ ] BIOS (other repo): rebuild with the new compiler and test on the hardware; interrupt-shared data must be `volatile` first (see below)
+
+
+## Requested by the user (2026-12-12)
+
+[ ] Documentation: the option for the 6502 is `-6502`, not `--cpu 6502` (user, 2026-12-12: `zapc adv_03_inline_asm.zap --cpu 6502 -O1` generated `STZ`, i.e. 65C02 code; `-6502` works). Correct docs/GETTING_STARTED.md lines 155 and 175 and docs/index.md line 28; no `--cpu` option will be added (the ca65 command lines with `--cpu` are right)
+[ ] Suggestion (to be decided): `compiler.py` silently ignores unknown options and extra arguments ("Ignore extra args for now"), which is why the wrong option went unnoticed — report an error
+[ ] Emit `.SETCPU` into the generated assembler according to the target processor (`.SETCPU "6502"` / `.SETCPU "65C02"`), so that ca65 rejects an instruction the CPU does not have
+[ ] After that, check all tests and all examples (assemble every variant; user ASM blocks with 65C02 instructions must be guarded or compiled for 65c02)
+[ ] After correcting the option also check the examples in the documentation (README, docs/*.md, IDE_Integration), not only the stand-alone source files: every command line must work as written, every ZAP code block must compile (fragments wrapped in a small program) and assemble for both CPUs
+[x] examples/advanced/adv_03_inline_asm.zap: the locals `result` and `total` of `proc compute()` disappear (`_COMPUTE$RESULT` is undefined at assembly), `volatile` does not help. Cause: `prune_unused_locals()` (compiler_pipeline.py) removes locals not used by ZAP statements and does not look into ASM blocks, although the same scan exists for globals (`_walk_stmt`, AsmBlock). Solution: the `#KEEP` modifier after the initializer (`byte result = 0 #KEEP`; `byte result #KEEP = 0` is a syntax error) — DONE 2026-12-12: solved by the user with the `#KEEP` modifier in the example
+
 ## Follow-ups of VOLATILE (2026-12-11)
 
 [ ] BIOS (other repo): replace the deprecated `#PORT` suffix (src/via.zap, src/acia.zap, lib/atari copies) by the `port` prefix; then remove the deprecated `#PORT` alias from the parser after a transition period
 [ ] The test runner cannot observe volatile behaviour (no interrupts in the simulator); `generated_tests/volatile/check_volatile.py` checks the generated code — consider an "asm expectations" file type for tests/pass so such checks run in `make tests`
 [x] A FOR loop with a plain non-volatile variable as bound compares against the variable in every pass; if the body changes the variable, this differs from the documented "bound evaluated once" (pre-existing) — use a temp when the body assigns the variable or calls a procedure that may change a global bound — DONE 2026-12-11 (`ast_walker.stmts_may_write`, test 282)
-[ ] Pointer to volatile data: `p^` reads are value-tracked by regopt (key = pointer); only the pointer variable itself can be volatile today
+[x] Pointer to volatile data: `p^` reads are value-tracked by regopt (key = pointer); only the pointer variable itself can be volatile today — DONE 2026-12-12: a `volatile` pointer protects the data too; PEEK / POKE always performed
 
 ## Follow-ups of optimisation C7 — SWITCH (2026-12-11)
 
@@ -77,9 +129,9 @@
 [ ] Full matrix check: `python3 generated_tests/combo/combo.py [context-filter]` (205 expressions × 30 contexts × 4 variants, ~1 min on 16 cores); run it after every change to expression codegen. `--suite` regenerates tests/pass/267–276 (do not edit those by hand)
 [ ] BYTE operands promoted to LONG use the ADD32 / SUB32 routines (`l = b1 + b2`); the C5 inline ALU could handle zero-extended byte operands too (`CLC / LDA b1 / ADC b2 / STA d / LDA #0 / ADC #0 / STA d+1 …`)
 [ ] 8/16-bit compare with a computed right operand and a plain left one stores the right one in TMP0; swapping the operands (mirrored relation) would CMP the plain one directly
-[ ] `MUL16_8` is documented as "16x8=24 multiply" but shifts the multiplicand only within 16 bits (bits beyond 16 are lost); it is used only where the low 16 bits matter — fix the routine or the comment
-[ ] gen_assign still has many store paths for array elements / derefs (Case 1, 2a, 2b, ZP pointer, pointer arrays, small arrays); all now evaluate the RHS through `_gen_store_value`, the address part could be unified as well
-[ ] Peephole rules compare instruction text; check the remaining rules for whole-line comparisons like the `"JSR DIV32" in {"JSR", …}` bug
+[x] `MUL16_8` is documented as "16x8=24 multiply" but shifts the multiplicand only within 16 bits (bits beyond 16 are lost); it is used only where the low 16 bits matter — fix the routine or the comment — DONE 2026-12-12: comment corrected; LONG products use MUL16
+[x] gen_assign still has many store paths for array elements / derefs (Case 1, 2a, 2b, ZP pointer, pointer arrays, small arrays); all now evaluate the RHS through `_gen_store_value`, the address part could be unified as well — DONE 2026-12-12: `_analyse_location` / `_gen_location` / `_gen_memory_store`
+[x] Peephole rules compare instruction text; check the remaining rules for whole-line comparisons like the `"JSR DIV32" in {"JSR", …}` bug — DONE 2026-12-12: audit: 12 rules were unsound; they were removed and replaced in regopt.py
 
 ## Follow-ups of optimisation C6 — FOR loops: constant bounds, loop rotation (2026-12-10)
 
@@ -87,7 +139,7 @@
 [x] Variable step uses the same rotated loop (`_gen_for`; `_gen_for_general` removed); a variable step is treated as positive (documented)
 [ ] BYTE loops counting up to a constant could count a hidden register (`LDX #n / … / DEX / BNE`) when the variable is not used after the loop; this needs liveness of the loop variable
 [ ] After `STZ i` the entry test reloads `LDA i` (regopt could use `LDA #0`); `0 < n` could be `LDA n / BEQ`
-[ ] `high(big[299])` with a constant index into a large array builds the pointer at run time (`LDA #$56 / LDX #$02 / ADC #<_BIG …`); a constant index should give `LDA _BIG+599`
+[x] `high(big[299])` with a constant index into a large array builds the pointer at run time (`LDA #$56 / LDX #$02 / ADC #<_BIG …`); a constant index should give `LDA _BIG+599` — DONE 2026-12-12
 
 Here is the full audit report with implementation plan.
 

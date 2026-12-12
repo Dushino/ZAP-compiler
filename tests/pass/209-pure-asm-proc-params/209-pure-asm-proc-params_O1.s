@@ -30,6 +30,7 @@ _MY_POKE:
 _MY_POKE$VAL            = __LVSLOT_1
 	STA _MY_POKE$VAL
 ; ASM_BLOCK_BEGIN
+	lda _MY_POKE$VAL
 	sta $4200
 	rts
 ; ASM_BLOCK_END

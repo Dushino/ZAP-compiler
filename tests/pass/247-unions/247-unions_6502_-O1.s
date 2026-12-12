@@ -50,6 +50,7 @@ _CHECK:
 _CHECK$COND             = __LVSLOT_1
 	STA _CHECK$COND
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 44:     if cond != 0
+	LDA _CHECK$COND
 	BEQ __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 45:         result += 1
 	INC _RESULT
@@ -113,8 +114,6 @@ __ZAP_bool_end_14:
 	LDX #$00
 	CMP #$02
 	BNE __ZAP_bool_false_16
-	CPX #$00
-	BNE __ZAP_bool_false_16
 	LDA #$01
 	JMP __ZAP_bool_end_17
 __ZAP_bool_false_16:
@@ -125,8 +124,6 @@ __ZAP_bool_end_17:
 	LDA #$04
 	LDX #$00
 	CMP #$04
-	BNE __ZAP_bool_false_20
-	CPX #$00
 	BNE __ZAP_bool_false_20
 	LDA #$01
 	JMP __ZAP_bool_end_21
@@ -139,8 +136,6 @@ __ZAP_bool_end_21:
 	LDX #$00
 	CMP #$02
 	BNE __ZAP_bool_false_24
-	CPX #$00
-	BNE __ZAP_bool_false_24
 	LDA #$01
 	JMP __ZAP_bool_end_25
 __ZAP_bool_false_24:
@@ -151,8 +146,6 @@ __ZAP_bool_end_25:
 	LDA #$04
 	LDX #$00
 	CMP #$04
-	BNE __ZAP_bool_false_28
-	CPX #$00
 	BNE __ZAP_bool_false_28
 	LDA #$01
 	JMP __ZAP_bool_end_29
@@ -230,11 +223,8 @@ __ZAP_bool_end_42:
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 89:     check(arr[0].lo == 1)                                                    ; [12]
 	LDA _MAIN$ARR
 	CMP #$01
-	BNE __ZAP_bool_false_44
-	LDA #$01
-	JMP __ZAP_bool_end_45
-__ZAP_bool_false_44:
-	LDA #$00
+	BEQ __ZAP_bool_end_45
+	TXA
 __ZAP_bool_end_45:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/247-unions/247-unions.zap 90:     check(arr[1].lo == 2)                                                    ; [13]

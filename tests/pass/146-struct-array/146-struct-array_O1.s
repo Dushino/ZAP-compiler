@@ -10,21 +10,19 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP0                  = __LVSLOT_10
-__TMP3                  = __LVSLOT_12
-__TMP4                  = __LVSLOT_13
+__TMP0                  = __LVSLOT_9
+__TMP3                  = __LVSLOT_11
+__TMP4                  = __LVSLOT_12
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
-__LVSLOT_10:	.res 2
+__LVSLOT_11:	.res 2
 __LVSLOT_12:	.res 2
-__LVSLOT_13:	.res 2
 __LVSLOT_4:	.res 1
 __LVSLOT_5:	.res 1
-__LVSLOT_6:	.res 2
+__LVSLOT_9:	.res 2
 ; Byte variables
-; Word variables
-; ZP usage: 10 of 256 bytes ($00-$09), 246 free
+; ZP usage: 8 of 256 bytes ($00-$07), 248 free
 ; ---------------------------------------------------------------------------
 
 
@@ -55,8 +53,6 @@ _MAIN$GRID              = __LVSLOT_3
 _MAIN$I                 = __LVSLOT_5
 _MAIN$J                 = __LVSLOT_4
 _MAIN$SUM               = __LVSLOT_5
-_MAIN$__SBM_1           = __LVSLOT_6
-_MAIN$__SBM_2           = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 38:     Point src[3] = {{1, 2}, {3, 4}, {5, 6}}
 	LDA #$01
 	STA _MAIN$SRC+0
@@ -181,42 +177,9 @@ __ZAP_for_body_28:
 	INC _RESULT
 __ZAP_else_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 96:     grid[1].col[2] = 77
-	LDA #$03
-	LDX #$00
-	CLC
-	ADC #<_MAIN$GRID
-	STA __TMP0
-	TXA
-	ADC #>_MAIN$GRID
-	TAX
-	STX __TMP0+1
-	LDA #$02
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	LDA #$00
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDA #77
-	STA (__TMP0)
+	LDA #$4D
+	STA _MAIN$GRID+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 97:     if grid[1].col[2] == 77
-	LDA #$03
-	LDX #$00
-	CLC
-	ADC #<_MAIN$GRID
-	STA __TMP0
-	TXA
-	ADC #>_MAIN$GRID
-	TAX
-	STX __TMP0+1
-	LDA #$02
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	LDA #$00
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDA (__TMP0)
 	CMP #$4D
 	BNE __ZAP_else_35
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 98:         result = result + 1     ; 11
@@ -225,67 +188,48 @@ __ZAP_else_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 100:     j = 0
 	STZ _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 101:     grid[j].col[1] = 88
+	LDA _MAIN$J
 	STZ __TMP3
 	STZ __TMP4
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDX #$00
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_38
+	INC __TMP4
+__ZAP_NO_CARRY_38:
 	CLC
 	ADC #<_MAIN$GRID
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_MAIN$GRID
-	TAX
-	STX __TMP0+1
-	LDA #$01
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	LDA #$00
-	ADC __TMP0+1
 	STA __TMP0+1
-	LDA #88
-	STA (__TMP0)
+	LDA #$58
+	LDY #$01
+	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 102:     if grid[j].col[1] == 88
 	LDA _MAIN$J
 	STA __TMP3
 	STZ __TMP4
-	CLC
-	ADC __TMP4
-	STA __TMP4
-	ASL __TMP3
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDX #$00
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_42
+	INC __TMP4
+__ZAP_NO_CARRY_42:
+	LDX __TMP4
 	CLC
 	ADC #<_MAIN$GRID
 	STA __TMP0
 	TXA
 	ADC #>_MAIN$GRID
-	TAX
-	STX __TMP0+1
-	LDA #$01
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	LDA #$00
-	ADC __TMP0+1
 	STA __TMP0+1
-	LDA (__TMP0)
+	LDY #$01
+	LDA (__TMP0),Y
 	CMP #$58
-	BNE __ZAP_else_38
+	BNE __ZAP_else_39
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 103:         result = result + 1     ; 12
 	INC _RESULT
-__ZAP_else_38:
+__ZAP_else_39:
 	RTS
 
 

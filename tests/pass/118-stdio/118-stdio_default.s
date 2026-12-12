@@ -11,27 +11,23 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_9
-__MATH1                 = __LVSLOT_10
 __TMP0                  = __LVSLOT_11
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_12
 __TMP3                  = __LVSLOT_13
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_10:	.res 4
 __LVSLOT_11:	.res 2
 __LVSLOT_12:	.res 2
 __LVSLOT_13:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 2
 __LVSLOT_7:	.res 2
-__LVSLOT_9:	.res 4
 ; Pointer variables
 _CURPTR:	.res 2
 ; Byte variables
 ; Word variables
-; ZP usage: 24 of 256 bytes ($00-$17), 232 free
+; ZP usage: 16 of 256 bytes ($00-$0F), 240 free
 ; ---------------------------------------------------------------------------
 
 
@@ -112,40 +108,42 @@ _TEST1$S                = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 51:     return s.a + s.b + s.c + s.ptr + s.e + s.p.x + s.p.y
 	LDA _TEST1$S
 	LDX #$00
-	STA __MATH0
-	STX __MATH0+1
-	LDA _TEST1$S+1
-	LDX #$00
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA _TEST1$S+2
-	LDX _TEST1$S+3
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA _TEST1$S+4
-	LDX _TEST1$S+5
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA _TEST1$S+6
-	LDX #$00
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA _TEST1$S+7
-	LDX #$00
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA _TEST1$S+8
-	LDX _TEST1$S+9
-	STA __MATH1
-	STX __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _TEST1$S+1
+	BCC __ZAP_NO_CARRY_6
+	INX
+__ZAP_NO_CARRY_6:
+	CLC
+	ADC _TEST1$S+2
+	TAY
+	TXA
+	ADC _TEST1$S+3
+	TAX
+	TYA
+	CLC
+	ADC _TEST1$S+4
+	TAY
+	TXA
+	ADC _TEST1$S+5
+	TAX
+	TYA
+	CLC
+	ADC _TEST1$S+6
+	BCC __ZAP_NO_CARRY_7
+	INX
+__ZAP_NO_CARRY_7:
+	CLC
+	ADC _TEST1$S+7
+	BCC __ZAP_NO_CARRY_8
+	INX
+__ZAP_NO_CARRY_8:
+	CLC
+	ADC _TEST1$S+8
+	TAY
+	TXA
+	ADC _TEST1$S+9
+	TAX
+	TYA
 	RTS
 
 
@@ -311,36 +309,6 @@ COPY_BYTES_LOOP:
 	DEX
 	BNE COPY_BYTES_LOOP
 COPY_BYTES_DONE:
-	RTS
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
-; __SUB16: 16-bit subtraction (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=difference (32-bit, high word cleared)
-__SUB16:
-	LDA __MATH0
-	SEC
-	SBC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	SBC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	RTS
 ; ---------------------------------------------------------------------------
 ; Constant Data

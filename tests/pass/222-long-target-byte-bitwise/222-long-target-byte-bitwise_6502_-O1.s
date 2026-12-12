@@ -51,15 +51,19 @@ _MAIN$LL                = __LVSLOT_3
 	LDA #$AA
 	STA _MAIN$BB
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 16:     ll = aa & bb
+	LDA _MAIN$AA
+	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	STA __MATH0+2
+	STA __MATH0+3
+	LDA _MAIN$BB
 	STA __MATH1
 	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA _MAIN$AA
+	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
 	STA _MAIN$LL
@@ -68,9 +72,6 @@ _MAIN$LL                = __LVSLOT_3
 	STA _MAIN$LL+2
 	STA _MAIN$LL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 17:     if ll == $AA
-	BNE __ZAP_else_1
-	BNE __ZAP_else_1
-	BNE __ZAP_else_1
 	LDA _MAIN$LL
 	CMP #$AA
 	BNE __ZAP_else_1
@@ -93,15 +94,19 @@ __ZAP_else_5:
 	LDA #$AA
 	STA _MAIN$BB
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 27:     ll = aa | bb
+	LDA _MAIN$AA
+	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	STA __MATH0+2
+	STA __MATH0+3
+	LDA _MAIN$BB
 	STA __MATH1
 	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA _MAIN$AA
+	LDA __MATH0
 	ORA __MATH1
 	STA __MATH0
 	STA _MAIN$LL
@@ -110,9 +115,6 @@ __ZAP_else_5:
 	STA _MAIN$LL+2
 	STA _MAIN$LL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 28:     if ll == $FF
-	BNE __ZAP_else_8
-	BNE __ZAP_else_8
-	BNE __ZAP_else_8
 	LDA _MAIN$LL
 	CMP #$FF
 	BNE __ZAP_else_8
@@ -135,15 +137,19 @@ __ZAP_else_12:
 	LDA #$55
 	STA _MAIN$BB
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 38:     ll = aa ^ bb
+	LDA _MAIN$AA
+	STA __MATH0
+	LDA #$00
+	STA __MATH0+1
+	STA __MATH0+2
+	STA __MATH0+3
+	LDA _MAIN$BB
 	STA __MATH1
 	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA _MAIN$AA
+	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
 	STA _MAIN$LL
@@ -152,10 +158,6 @@ __ZAP_else_12:
 	STA _MAIN$LL+2
 	STA _MAIN$LL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 39:     if ll == $AA
-	CMP #$00
-	BNE __ZAP_else_15
-	BNE __ZAP_else_15
-	BNE __ZAP_else_15
 	LDA _MAIN$LL
 	CMP #$AA
 	BNE __ZAP_else_15

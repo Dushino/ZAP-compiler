@@ -10,18 +10,16 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP2                  = __LVSLOT_6
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
-__LVSLOT_6:	.res 2
 ; Pointer variables
 ; Byte variables
 _BVAL:	.res 1
 ; Word variables
 _WVAL:	.res 2
-; ZP usage: 7 of 256 bytes ($00-$06), 249 free
+; ZP usage: 5 of 256 bytes ($00-$04), 251 free
 ; ---------------------------------------------------------------------------
 
 
@@ -96,12 +94,10 @@ __ZAP_else_3:
 	STX _MAIN$WPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 42:     wptr^ = $1234
 	LDA #$34
-	LDX #$12
-	STX __TMP2+1
 	LDY #$00
 	STA (_MAIN$WPTR),Y
+	LDA #$12
 	INY
-	LDA __TMP2+1
 	STA (_MAIN$WPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 43:     if wval == $1234
 	LDA _WVAL
@@ -143,7 +139,7 @@ __ZAP_else_11:
 	INC _MAIN$WPTR+1
 __ZAP_CARRY_ADD_PTR_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 57:     if wptr^ == $2345
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
 	DEY
@@ -167,7 +163,7 @@ __ZAP_else_15:
 	INC _MAIN$WPTR+1
 __ZAP_CARRY_ADD_PTR_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 64:     if wptr^ == $3456
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
 	DEY
@@ -205,12 +201,10 @@ __ZAP_else_25:
 	STX _MAIN$WPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 77:     wptr^ = $AABB
 	LDA #$BB
-	LDX #$AA
-	STX __TMP2+1
 	LDY #$00
 	STA (_MAIN$WPTR),Y
+	LDA #$AA
 	INY
-	LDA __TMP2+1
 	STA (_MAIN$WPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 78:     if wval == $AABB
 	LDA _WVAL

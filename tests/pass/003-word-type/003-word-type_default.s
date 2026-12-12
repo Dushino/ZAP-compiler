@@ -50,19 +50,21 @@ _MAIN$Z                 = __LVSLOT_1
 	STA _MAIN$Y+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/003-word-type/003-word-type.zap 6:     word z = x + y + 5    ; z = 3000
 	LDA _MAIN$X
+	LDX _MAIN$X+1
 	CLC
 	ADC _MAIN$Y
-	STA _MAIN$Z
-	LDA _MAIN$X+1
+	TAY
+	TXA
 	ADC _MAIN$Y+1
-	STA _MAIN$Z+1
-	LDA #$05
+	TAX
+	TYA
 	CLC
-	ADC _MAIN$Z
+	ADC #$05
+	BCC __ZAP_NO_CARRY_1
+	INX
+__ZAP_NO_CARRY_1:
 	STA _MAIN$Z
-	LDA #$00
-	ADC _MAIN$Z+1
-	STA _MAIN$Z+1
+	STX _MAIN$Z+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/003-word-type/003-word-type.zap 7:     result = z
 	LDA _MAIN$Z
 	STA _RESULT

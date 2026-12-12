@@ -56,8 +56,7 @@ _MAIN$B                 = __LVSLOT_2
 	LDA _MAIN$A
 	LDX _MAIN$A+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
+	STX __MATH0+1
 	LDA _MAIN$B
 	LDX _MAIN$B+1
 	JSR __DIV16_AX

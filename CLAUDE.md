@@ -73,8 +73,20 @@ Every test is compiled four ways; all four must pass:
 
 The runner: compile → assemble (ca65) → link (ld65, `cfg/my_atari.cfg`) → simulate (6502_simulator) → compare output against `.ref`. For fail tests it verifies the compiler rejects the file and the error message matches `.err`.
 
-### Mixed-width matrix
-`python3 generated_tests/combo/combo.py` checks 205 BYTE/WORD/LONG expressions in 30 contexts (all 4 variants) against a Python model of the width rules; run it after changing expression codegen. `--suite` regenerates tests/pass/267–276.
+### Matrices checked against a model
+Run the matching one after changing code generation (all 4 variants, results computed in Python):
+
+| Command (in `generated_tests/combo/`) | Checks |
+|---|---|
+| `combo.py [context]` | 205 BYTE/WORD/LONG expressions in 30 contexts |
+| `combo.py --truth [--leaves]` | truth values (`if e`, `!e`, `e == 0`, `if f()`); run it also with `COMBO_VARS=1` and `2` |
+| `combo.py --leaves [context]` | the same expressions with calls, elements, dereferences and fields as operands |
+| `storecombo.py [filter]` | every kind of assignment target × operator, neighbours unchanged |
+| `ptrcombo.py [filter]` | every pointer source × sink for byte^ / word^ / long^ / struct^ |
+
+`generated_tests/exprpos/exprpos.py` compiles 43 expression shapes in every place where the grammar allows an expression and lists what is rejected or has a different value there.
+`combo.py --suite` regenerates tests/pass/267–276, `suite2.py` tests/pass/292–307.
+`generated_tests/volatile/check_volatile.py` checks that volatile accesses stay in the code.
 
 ### Rules for new tests
 - New regression tests go in `tests/pass/` or `tests/fail/` in their own numbered subdirectory.
@@ -106,12 +118,12 @@ Source text
   ├─ constsubst.py      Replace const references with literals
   ├─ constfold.py       Fold compile-time arithmetic
   │
-  ├─ codegen_expr.py    Code generation (~18 k lines — see below)
+  ├─ codegen_expr.py    Code generation (~10 k lines — see below)
   │
-  ├─ regopt.py          -O1 only: register/flag/memory value tracking after the peephole
-  │                     (redundant/dead loads & stores, transfers, STZ; see docs/ARCHITECTURE.md)
-  ├─ jump_threading.py  } -O1 only: post-process generated assembly
-  ├─ dce.py             }
+  ├─ regopt.py          -O1 only: value tracking and liveness of registers, flags and memory;
+  │                     alternates with CodeGen.peephole_optimize (control flow only)
+  ├─ asm_blocks.py      hides user ASM blocks from the text passes
+  ├─ jump_threading.py  } post-process generated assembly
   └─ label_cleanup.py   }
 ```
 
@@ -121,12 +133,15 @@ This is the largest and most complex file. Key concepts:
 
 - **Result registers**: byte → `A`; word/pointer → `A` (low) + `X` (high); 32-bit → `MATH0`…`MATH0+3`.
 - **MATH scratch**: `MATH0`/`MATH1` are 4-byte zeropage slots used by all 32-bit routines. `MATH_STACK` saves/restores them during nested expressions.
-- **`assign_target_type`** (CodeGen field): carries the LHS type into expression codegen. When it is `LONG`, the RPN evaluator sets `_long_target_widen=True` and uses 32-bit routines even for BYTE/WORD operands. ADD/SUB promotion is symmetric: a BYTE `+`/`-` in any wider context (WORD/LONG target, element, field, argument, return value, pointer offset, array index, WORD-typed operand) is computed in that width, so carry and borrow both reach the high bytes (`_arith_ctx_width()`, `_gen_index_value()`).
+- **`assign_target_type`** (CodeGen field): carries the LHS type into expression codegen. With a LONG target the whole arithmetic tree is computed in 32 bits. ADD/SUB promotion is symmetric: a BYTE `+`/`-` in any wider context (WORD/LONG target, element, field, argument, return value, pointer offset, array index, WORD-typed operand) is computed in that width, so carry and borrow both reach the high bytes.
 - **`force_word_result`**: forces 16-bit evaluation (preserves carry to bit 15) without widening to 32 bits.
-- **`_is_rpn_safe(expr)`**: `True` when all leaves are `Identifier` or `IntLiteral`. RPN-safe expressions use `rpn_eval_to_code`; others use `_gen_binary`.
-- **`_collect_add_sub_chain` / `_gen_add_sub_chain_rpn`**: optimise 3+ element ADD/SUB chains — *guarded* by `_is_long_assign` so LONG context is not bypassed.
+- **`_gen_binary`** → `_gen_inline_alu` (8/16-bit `+ - & | ^`, inline), `_gen_shift`, `_gen_mul_div_const` / `_gen_mul_div_16`, `_gen_math_binop` (32-bit). Operands are evaluated by `_gen_operand(expr, wide)`.
+- **`_gen_with_saved_left`**: keeps a value while other code runs. It generates that code first and uses TMP1 only when the code neither mentions TMP1 nor calls anything, else the CPU stack. Never assume that a temporary survives an expression: use this function.
+- **`_analyse_location` / `_gen_location`**: the only address computation for elements, fields and `p^` (load and store): label or pointer + offset + Σ index × scale. Indices are evaluated first, so they may contain calls.
+- **`SemType.is_long` / `pointee_size`**: use these instead of `base == "LONG"` (a `long ^` is a 16-bit value) and instead of computing the pointer scale by hand.
 - **`_gen_store_value(lhs_t, rhs, rhs_t)`**: the single RHS evaluation path — assignments, array elements, struct fields, `ptr^ =`, return values (`ReturnStmt`) and arguments (`_gen_arg_value`, used by `_emit_call_args` for register, stacked and memory parameters). Result: BYTE → A, WORD/pointer → A/X, LONG → MATH0. An expression is evaluated in max(target width, widest operand); narrowing to the target is used only when it cannot change the low bytes (no LONG operand, no `/ % >>`).
-- **`_gen_math_binop(long_target=)`**: 32-bit math stack path for MUL/DIV/MOD and LONG arithmetic. When `long_target=True` all bytes of MATH0 are preserved.
+- **`_gen_math_binop(expr, lt, rt, width)`**: 32-bit operations in MATH0/MATH1 (and the entry for `* / %`). The left value waits in MATH_STACK, or on the CPU stack when the right operand contains a call (MATH_STACK has fixed offsets that a callee would overwrite).
+- **`_volatile_access`**: set while code for data behind a `volatile` pointer, `PEEK` or `POKE` is emitted; `emit()` then marks indirect accesses with `; volatile access` for regopt.
 
 ### Key data structures
 - `ast_nodes.py` — frozen dataclasses for every AST node.
@@ -159,7 +174,8 @@ This is the largest and most complex file. Key concepts:
 
 ## Code Generation Rules
 
-- `ASM…END` blocks must **never** be optimised by peephole passes. Labels, instructions, and directives inside ASM blocks are user-controlled and must be emitted verbatim.
+- `ASM…END` blocks must **never** be optimised by peephole passes. Labels, instructions, and directives inside ASM blocks are user-controlled and must be emitted verbatim. New text passes run between `hide_asm_blocks()` and `restore_asm_blocks()`.
+- Rules that depend on register/flag/memory values or liveness belong to `regopt.py`, not to text patterns in `peephole_optimize`.
 - Only `__ZAP_*`-prefixed labels are compiler-generated internal labels. All other labels must be preserved by optimisation passes.
 
 ## Compact mode

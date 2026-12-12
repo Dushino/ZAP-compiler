@@ -10,7 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_11
 __MATH0                 = __LVSLOT_12
 __MATH1                 = __LVSLOT_13
 __TMP0                  = __LVSLOT_14
@@ -25,7 +24,6 @@ _LIMIT                  = $07
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_10:	.res 2
-__LVSLOT_11:	.res 32
 __LVSLOT_12:	.res 4
 __LVSLOT_13:	.res 4
 __LVSLOT_14:	.res 2
@@ -42,7 +40,7 @@ __LVSLOT_9:	.res 4
 ; Byte variables
 ; Word variables
 ; Long variables
-; ZP usage: 63 of 256 bytes ($00-$3E), 193 free
+; ZP usage: 31 of 256 bytes ($00-$1E), 225 free
 ; ---------------------------------------------------------------------------
 
 
@@ -379,8 +377,8 @@ __ZAP_LSR_NC_66:
 	STZ _MAIN$J+1
 __ZAP_for_body_67:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 110:         ws += j
-	LDA _MAIN$WS
 	CLC
+	LDA _MAIN$WS
 	ADC _MAIN$J
 	STA _MAIN$WS
 	LDA _MAIN$WS+1
@@ -446,58 +444,45 @@ __ZAP_endfor_77:
 	STX _MAIN$P+1
 	LDA #<(_WA+6)
 	LDX #>(_WA+6)
+	CLC
+	ADC #$02
+	BCC __ZAP_NO_CARRY_82
+	INX
+__ZAP_NO_CARRY_82:
 	STA _MAIN$FOR_END_1
 	STX _MAIN$FOR_END_1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA #$02
-	STA __MATH1
-	LDA #$00
-	STZ __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
-	STA _MAIN$FOR_END_1
-	STX _MAIN$FOR_END_1+1
-	JMP __ZAP_for_next_84
-__ZAP_for_body_82:
+	JMP __ZAP_for_next_85
+__ZAP_for_body_83:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 121:         ws += p^
-	LDA _MAIN$WS
-	LDX _MAIN$WS+1
-	STA __TMP1
-	STX __TMP1+1
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$P),Y
 	TAX
 	LDA (_MAIN$P)
-	STA __MATH1
-	STX __MATH1+1
-	LDA __TMP1
-	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _MAIN$WS
+	TAY
+	TXA
+	ADC _MAIN$WS+1
+	TAX
+	TYA
 	STA _MAIN$WS
 	STX _MAIN$WS+1
 	LDA _MAIN$P
 	CLC
 	ADC #$02
 	STA _MAIN$P
-	BCC __ZAP_CARRY_ADD_PTR_86
+	BCC __ZAP_CARRY_ADD_PTR_87
 	INC _MAIN$P+1
-__ZAP_CARRY_ADD_PTR_86:
-__ZAP_for_next_84:
+__ZAP_CARRY_ADD_PTR_87:
+__ZAP_for_next_85:
 	LDX _MAIN$P+1
 	CPX _MAIN$FOR_END_1+1
-	BCC __ZAP_for_body_82
-	BNE __ZAP_endfor_85
+	BCC __ZAP_for_body_83
+	BNE __ZAP_endfor_86
 	LDA _MAIN$P
 	CMP _MAIN$FOR_END_1
-	BCC __ZAP_for_body_82
-__ZAP_endfor_85:
+	BCC __ZAP_for_body_83
+__ZAP_endfor_86:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 123:     rw[2] = ws                      ; 100 = 0064
 	LDA _MAIN$WS
 	LDX _MAIN$WS+1
@@ -511,76 +496,58 @@ __ZAP_endfor_85:
 	STA _MAIN$L+1
 	STZ _MAIN$L+2
 	STZ _MAIN$L+3
-__ZAP_for_body_89:
+__ZAP_for_body_90:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 127:         rl += 1
 	INC _RL
-	BNE __ZAP_SKIP_INC32_93
+	BNE __ZAP_SKIP_INC32_94
 	INC _RL+1
-	BNE __ZAP_SKIP_INC32_93
+	BNE __ZAP_SKIP_INC32_94
 	INC _RL+2
-	BNE __ZAP_SKIP_INC32_93
+	BNE __ZAP_SKIP_INC32_94
 	INC _RL+3
-__ZAP_SKIP_INC32_93:
-	INC _MAIN$L
-	BNE __ZAP_SKIP_INC32_94
-	INC _MAIN$L+1
-	BNE __ZAP_SKIP_INC32_94
-	INC _MAIN$L+2
-	BNE __ZAP_SKIP_INC32_94
-	INC _MAIN$L+3
 __ZAP_SKIP_INC32_94:
+	INC _MAIN$L
+	BNE __ZAP_SKIP_INC32_95
+	INC _MAIN$L+1
+	BNE __ZAP_SKIP_INC32_95
+	INC _MAIN$L+2
+	BNE __ZAP_SKIP_INC32_95
+	INC _MAIN$L+3
+__ZAP_SKIP_INC32_95:
 	LDA _MAIN$L+3
 	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_95
+	BNE __ZAP_CMP32_DECIDE_96
 	LDA _MAIN$L+2
 	CMP #$01
-	BNE __ZAP_CMP32_DECIDE_95
+	BNE __ZAP_CMP32_DECIDE_96
 	LDA _MAIN$L+1
 	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_95
+	BNE __ZAP_CMP32_DECIDE_96
 	LDA _MAIN$L
 	CMP #$02
-__ZAP_CMP32_DECIDE_95:
-	BCC __ZAP_for_body_89
+__ZAP_CMP32_DECIDE_96:
+	BCC __ZAP_for_body_90
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 129:     rw[3] = low(loww(l)) + 256 * high(loww(l))  ; 0002
 	LDA _MAIN$L
-	LDX #$00     ; widen byte builtin
+	LDX #$00
 	PHA
 	PHX
 	LDA _MAIN$L+1
-	STA __MATH_STACK+0
-	STX __MATH_STACK+1
-	STX __MATH_STACK+2
-	STX __MATH_STACK+3
-	LDX #$01
-	STZ __MATH1+2
-	STZ __MATH1+3
-	STZ __MATH0+2
-	STZ __MATH0+3
-	STA __TMP0
-	STZ __TMP0+1
 	STZ __MATH0
-	TXA
-	STA __MATH0+1
-	LDA __TMP0
-	STA __MATH1
-	STZ __MATH1+1
-	JSR __MUL16_8
-	LDA __MATH0
-	LDX __MATH0+1
+	LDX #$01
+	STX __MATH0+1
+	JSR __MUL16_8_A
 	STA __TMP0
 	STX __TMP0+1
 	PLX
 	PLA
-	STA __MATH0
-	STX __MATH0+1
-	LDA __TMP0
-	STA __MATH1
-	LDA __TMP0+1
-	STA __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC __TMP0
+	TAY
+	TXA
+	ADC __TMP0+1
+	TAX
+	TYA
 	STA _RW+6
 	STX _RW+7
 	RTS
@@ -589,20 +556,12 @@ __ZAP_CMP32_DECIDE_95:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
+; __MUL16_8_A: right operand (byte) in A
+__MUL16_8_A:
+	STA __MATH1
+; __MUL16_8: 16x8 multiply, low 16 bits of the product
+; Input: __MATH0 low word (multiplicand), __MATH1 low byte (multiplier)
+; Output: __MATH0=product (low word; the multiplicand is shifted in 16 bits)
 __MUL16_8:
 	LDA __MATH0
 	STA __TMP0

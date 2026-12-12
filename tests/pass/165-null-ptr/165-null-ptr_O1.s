@@ -65,23 +65,15 @@ __ZAP_endif_5:
 	STZ _MAIN$PTR
 	STZ _MAIN$PTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-null-ptr/165-null-ptr.zap 28:     if ptr == NULL
-	LDA _MAIN$PTR
-	ORA _MAIN$PTR+1
-	BNE __ZAP_else_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-null-ptr/165-null-ptr.zap 29:         result = result | 4
 	LDA _RESULT
 	ORA #$04
 	STA _RESULT
-__ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-null-ptr/165-null-ptr.zap 33:     if ptr == $0000
-	LDA _MAIN$PTR
-	ORA _MAIN$PTR+1
-	BNE __ZAP_else_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-null-ptr/165-null-ptr.zap 34:         result = result | 8
 	LDA _RESULT
 	ORA #$08
 	STA _RESULT
-__ZAP_else_10:
 	RTS
 
 

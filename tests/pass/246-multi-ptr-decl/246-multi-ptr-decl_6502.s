@@ -134,7 +134,7 @@ __ZAP_bool_end_10:
 	STA _MAIN$WP2
 	STX _MAIN$WP2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 36:     check(wp1^ == $1234)  ; 3
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$WP1),Y
 	TAX
 	DEY
@@ -153,7 +153,7 @@ __ZAP_bool_false_12:
 __ZAP_bool_end_13:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 37:     check(wp2^ == $5678)  ; 4
-	LDY #1
+	LDY #$01
 	LDA (_MAIN$WP2),Y
 	TAX
 	DEY

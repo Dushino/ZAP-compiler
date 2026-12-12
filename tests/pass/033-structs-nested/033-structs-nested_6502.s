@@ -11,10 +11,9 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP1:	.res 2
 ; Fixed-address variables
 _RESULT                 = $9C40
-; ZP usage: 2 of 256 bytes ($00-$01), 254 free
+; ZP usage: 0 of 256 bytes ($00-$00), 256 free
 ; ---------------------------------------------------------------------------
 
 
@@ -48,10 +47,8 @@ _MAIN$O                 = __LVSLOT_1
 	STA _MAIN$O+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/033-structs-nested/033-structs-nested.zap 16:     result = o.inner.v + o.extra
 	LDA _MAIN$O
-	STA __TMP1
-	LDA _MAIN$O+1
 	CLC
-	ADC __TMP1
+	ADC _MAIN$O+1
 	STA _RESULT
 	RTS
 ; ---------------------------------------------------------------------------

@@ -10,12 +10,8 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_8
 __MATH0                 = __LVSLOT_9
 __MATH1                 = __LVSLOT_10
-__TMP0                  = __LVSLOT_11
-__TMP1:	.res 2
-__TMP2                  = __LVSLOT_12
 __TMP3                  = __LVSLOT_13
 ; Fixed-address variables
 _R                      = $9C40
@@ -24,8 +20,6 @@ _LT                     = $9CA4
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 4
 __LVSLOT_10:	.res 4
-__LVSLOT_11:	.res 2
-__LVSLOT_12:	.res 2
 __LVSLOT_13:	.res 2
 __LVSLOT_2:	.res 4
 __LVSLOT_3:	.res 2
@@ -33,13 +27,12 @@ __LVSLOT_4:	.res 2
 __LVSLOT_5:	.res 1
 __LVSLOT_6:	.res 1
 __LVSLOT_7:	.res 2
-__LVSLOT_8:	.res 32
 __LVSLOT_9:	.res 4
 ; Pointer variables
 ; Byte variables
 ; Word variables
 ; Long variables
-; ZP usage: 64 of 256 bytes ($00-$3F), 192 free
+; ZP usage: 26 of 256 bytes ($00-$19), 230 free
 ; ---------------------------------------------------------------------------
 
 
@@ -75,13 +68,6 @@ _KEEP:
 _KEEP$X                 = __LVSLOT_2
 _KEEP$Y                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 22:     r[11] = x + y
-	LDA _KEEP$Y
-	LDX _KEEP$Y+1
-	STA __MATH1
-	TXA
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _KEEP$X
 	STA __MATH0
 	LDA _KEEP$X+1
@@ -90,10 +76,17 @@ _KEEP$Y                 = __LVSLOT_3
 	STA __MATH0+2
 	LDA _KEEP$X+3
 	STA __MATH0+3
+	LDA _KEEP$Y
+	STA __MATH1
+	LDA _KEEP$Y+1
+	STA __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _R+44
-	LDA __MATH0+1
+	TXA
 	STA _R+45
 	LDA __MATH0+2
 	STA _R+46
@@ -174,11 +167,6 @@ _MAIN$WP                = __LVSLOT_7
 	LDA _MAIN$A+3
 	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 37:     r[1] = a + b                    ; 11223354
-	LDA _MAIN$B
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA _MAIN$A
 	STA __MATH0
 	LDA _MAIN$A+1
@@ -187,10 +175,16 @@ _MAIN$WP                = __LVSLOT_7
 	STA __MATH0+2
 	LDA _MAIN$A+3
 	STA __MATH0+3
+	LDA _MAIN$B
+	STA __MATH1
+	STZ __MATH1+1
+	STZ __MATH1+2
+	STZ __MATH1+3
 	JSR ADD32
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _R+4
-	LDA __MATH0+1
+	TXA
 	STA _R+5
 	LDA __MATH0+2
 	STA _R+6
@@ -205,42 +199,19 @@ _MAIN$WP                = __LVSLOT_7
 	STA __MATH0+2
 	LDA _MAIN$A+3
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA _S+1
-	STA __MATH0
-	LDA _S+2
-	STA __MATH0+1
-	LDA _S+3
-	STA __MATH0+2
-	LDA _S+4
-	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
+	LDA _S+2
 	STA __MATH1+1
-	LDA __MATH0+2
+	LDA _S+3
 	STA __MATH1+2
-	LDA __MATH0+3
+	LDA _S+4
 	STA __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
 	JSR SUB32
+	LDX __MATH0+1
 	LDA __MATH0
 	STA _R+8
-	LDA __MATH0+1
+	TXA
 	STA _R+9
 	LDA __MATH0+2
 	STA _R+10
@@ -259,21 +230,12 @@ _MAIN$WP                = __LVSLOT_7
 	STA __MATH0+2
 	LDA _LA+3,Y
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA _MAIN$W
-	LDX _MAIN$W+1
 	STA __MATH1
-	STX __MATH1+1
+	LDA _MAIN$W+1
+	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
-	LDA __MATH_STACK+3
 	JSR ADD32
 	LDA __MATH0
 	STA _R+12
@@ -292,17 +254,22 @@ _MAIN$WP                = __LVSLOT_7
 	STA __MATH0+2
 	LDA _S+4
 	STA __MATH0+3
+	STZ __MATH1
+	STZ __MATH1+1
+	LDA #$FF
+	STA __MATH1+2
+	STA __MATH1+3
 	LDA __MATH0
-	AND #$00
+	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND #$00
+	AND __MATH1+1
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND #$FF
+	AND __MATH1+2
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND #$FF
+	AND __MATH1+3
 	STA __MATH0+3
 	LDA __MATH0
 	STA _R+16
@@ -321,38 +288,14 @@ _MAIN$WP                = __LVSLOT_7
 	STA __MATH0+2
 	LDA _LA+15
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA _MAIN$A
-	STA __MATH0
-	LDA _MAIN$A+1
-	STA __MATH0+1
-	LDA _MAIN$A+2
-	STA __MATH0+2
-	LDA _MAIN$A+3
-	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
+	LDA _MAIN$A+1
 	STA __MATH1+1
-	LDA __MATH0+2
+	LDA _MAIN$A+2
 	STA __MATH1+2
-	LDA __MATH0+3
+	LDA _MAIN$A+3
 	STA __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
@@ -435,38 +378,14 @@ _MAIN$WP                = __LVSLOT_7
 	STA __MATH0+2
 	LDA _S+4
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA _MAIN$B
-	STA __MATH0
-	LDA _MAIN$B+1
-	STA __MATH0+1
-	LDA _MAIN$B+2
-	STA __MATH0+2
-	LDA _MAIN$B+3
-	STA __MATH0+3
-	LDA __MATH0
 	STA __MATH1
-	LDA __MATH0+1
+	LDA _MAIN$B+1
 	STA __MATH1+1
-	LDA __MATH0+2
+	LDA _MAIN$B+2
 	STA __MATH1+2
-	LDA __MATH0+3
+	LDA _MAIN$B+3
 	STA __MATH1+3
-	LDA __MATH_STACK+0
-	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
 	LDA __MATH0
 	ORA __MATH1
 	STA __MATH0
@@ -504,43 +423,20 @@ _MAIN$WP                = __LVSLOT_7
 	LDA #$AA
 	STA _U+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 48:     u.l = u.l + u.h[1]              ; AABBCCDD + AABB = AABC7798 (overlapping union fields)
-	LDA _U
-	STA __MATH0
-	LDA _U+1
-	STA __MATH0+1
 	LDA _U+2
-	STA __MATH0+2
-	LDA _U+3
-	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
-	LDA #<_U
-	LDX #>_U
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$01
-	ASL A
-	ADC __TMP0
-	STA __TMP0
-	LDA #$00
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDY #1
-	LDA (__TMP0),Y
-	TAX
-	DEY
-	LDA (__TMP0),Y
+	LDX _U+3
+	STA __MATH0
+	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
+	LDA _U
 	STA __MATH1
-	STX __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
-	LDA __MATH_STACK+3
+	LDA _U+1
+	STA __MATH1+1
+	LDA _U+2
+	STA __MATH1+2
+	TXA
+	STA __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA _U
@@ -568,21 +464,18 @@ _MAIN$WP                = __LVSLOT_7
 	INC _MAIN$WP+1
 __ZAP_CARRY_ADD_PTR_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 51:     r[10] = wp - @wa                ; 1 (distance in elements)
-	LDA _MAIN$WP
-	LDX _MAIN$WP+1
-	STA __TMP1
-	STX __TMP1+1
 	LDA #<_WA
-	LDX #>_WA
-	STA __TMP2
-	STX __TMP2+1
+	EOR #$FF
 	SEC
-	LDA __TMP1
-	SBC __TMP2
+	ADC _MAIN$WP
+	TAY
+	LDA #>_WA
+	EOR #$FF
+	ADC _MAIN$WP+1
+	TAX
+	TYA
 	STA __TMP3
-	LDA __TMP1+1
-	SBC __TMP2+1
-	STA __TMP3+1
+	STX __TMP3+1
 	LSR __TMP3+1
 	ROR __TMP3
 	LDA __TMP3
@@ -697,12 +590,10 @@ __ZAP_else_12:
 	STA _MAIN$K
 __ZAP_else_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 65:     if !(wa[2] >= $8000)
-	LDA _WA+4
 	LDX _WA+5
 	CPX #$80
 	BCC __ZAP_then_21
 	BNE __ZAP_else_19
-	CMP #$00
 	JMP __ZAP_else_19
 __ZAP_then_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 66:         k = k | $80
@@ -765,20 +656,12 @@ __ZAP_else_27:
 	STA _RB
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 75:     rb[1] = high(wa[2] + w)         ; 7F (16-bit wrap)
 	LDA _WA+4
-	LDX _WA+5
-	STA __TMP1
-	STX __TMP1+1
-	LDA _MAIN$W
-	LDX _MAIN$W+1
-	STA __MATH1
-	STX __MATH1+1
-	LDA __TMP1
-	STA __MATH0
-	LDA __TMP1+1
-	STA __MATH0+1
-	JSR __ADD16
-	LDX __MATH0+1
-	TXA
+	CLC
+	ADC _MAIN$W
+	TAY
+	LDA _WA+5
+	ADC _MAIN$W+1
+	TAX
 	STA _RB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 76:     w = wa[2] + wa[2]               ; 0000 (16-bit wrap)
 	CLC
@@ -794,20 +677,7 @@ __ZAP_else_27:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
+; ADD32: __MATH0 = __MATH0 + __MATH1
 ADD32:
 	LDA __MATH0
 	CLC

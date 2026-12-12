@@ -54,10 +54,12 @@ Source file (.zap)
      │
      ▼
 8. Post-processing
+   ├── Register Opt.    regopt.py           Values and liveness of registers, flags, memory (-O1)
+   ├── Control flow     codegen_expr.py     Tail calls, branch threading, dead code (-O1)
+   ├── Branch inversion codegen_expr.py     Bxx skip / JMP target → B~xx target
    ├── Jump Threading   jump_threading.py   Eliminates redundant branch/jump chains
    ├── Label Cleanup    label_cleanup.py    Removes unreferenced labels
-   ├── Peephole Opt.    codegen_expr.py     Pattern-based assembly optimization (-O1 flag)
-   └── Register Opt.    regopt.py           Register/flag/memory value tracking (-O1 flag)
+   └── ASM blocks       asm_blocks.py       Hides user ASM…END blocks from the text passes
      │
      ▼
 Output assembly (.s)    ca65 format
@@ -70,7 +72,7 @@ Output assembly (.s)    ca65 format
 | File | Lines | Role |
 |---|---|---|
 | `compiler.py` | ~235 | CLI entry point; parses flags, invokes pipeline |
-| `compiler_pipeline.py` | ~2075 | Full pipeline orchestration; `compile_program()` |
+| `compiler_pipeline.py` | ~1970 | Full pipeline orchestration; `compile_program()` |
 | `preprocessor.py` | ~125 | Macro/include preprocessor |
 | `module_system.py` | ~905 | Multi-file module resolution |
 | `tokenizer.py` | ~515 | Lexer; produces token stream |
@@ -78,7 +80,7 @@ Output assembly (.s)    ca65 format
 | `parser.py` | ~1845 | Recursive-descent parser → AST |
 | `ast_nodes.py` | ~590 | AST dataclass definitions |
 | `sema.py` | ~855 | Declaration, struct, and enum analysis |
-| `sema_expr.py` | ~525 | Expression type checker |
+| `sema_expr.py` | ~600 | Expression type checker |
 | `sema_proc.py` | ~735 | Procedure body analysis |
 | `sema_func.py` | ~565 | Function body analysis; return type validation |
 | `sema_types.py` | ~25 | `ExprType` / `ExprKind` definitions |
@@ -88,8 +90,9 @@ Output assembly (.s)    ca65 format
 | `dce.py` | ~100 | Dead code elimination |
 | `jump_threading.py` | ~90 | Jump chain threading |
 | `label_cleanup.py` | ~85 | Unused label removal |
-| `regopt.py` | ~750 | Register / flag / memory value tracking pass (-O1) |
-| `codegen_expr.py` | ~17600 | Code generation + peephole optimizer |
+| `regopt.py` | ~1080 | Register / flag / memory value tracking pass (-O1) |
+| `asm_blocks.py` | ~50 | Hides user ASM blocks from the text passes |
+| `codegen_expr.py` | ~10100 | Code generation + control-flow passes |
 | `errors.py` | ~60 | `SemanticError` with file/line/col context |
 | `identifier.py` | ~145 | Identifier validation helpers |
 | `version.py` | 1 | Version string (`0.2.0`) |
@@ -152,7 +155,7 @@ Handled in `sema_expr.py` by `ExprTypeChecker`:
 
 ## Code Generation
 
-All code generation is in `codegen_expr.py` via the `CodeGen` class (~13,670 lines).
+All code generation is in `codegen_expr.py` via the `CodeGen` class (~10,100 lines).
 
 ### Registers and Zero Page
 ```
@@ -167,23 +170,66 @@ Zero page (compiler-reserved):
   TMP0–TMP15  2 bytes each — temporary pointers and intermediate values
 ```
 
-### RPN Expression Evaluation
+### Expressions
 
-Expressions are compiled via a Reverse Polish Notation (RPN) evaluator:
-1. `ast_to_rpn()` walks the expression AST and produces a flat postfix list of `RPNNode` objects.
-2. `rpn_eval_to_code()` processes the list left-to-right, tracking the current value in A/X and spilling to `MATH0`/`MATH1`/`MATH_STACK` when needed.
-3. For complex sub-expressions the result is stacked; the final value is returned in A (8-bit) or X:A (16-bit/pointer).
+`gen_expr()` walks the expression tree. The result is in A (BYTE), A/X (WORD, pointer) or
+`MATH0` (LONG). The width of the evaluation comes from the context (`assign_target_type`,
+`force_word_result`) and from the operand types, see *Expression Width* in the Language
+Reference.
 
-This approach reduces code size by ~22% compared to naive recursive code generation.
+`_gen_binary()` chooses the width and one of three generators:
 
-### Fast Paths
+| Operation | Generator |
+|---|---|
+| `+ - & \| ^`, 8/16 bits | `_gen_inline_alu` — inline code, no runtime routine |
+| `<< >>`, 8/16 bits | `_gen_shift` |
+| `* / %` up to 16 bits | `_gen_mul_div_const` (constants: shifts, additions, masks), `_gen_mul_div_16` (runtime routine) |
+| any operation in 32 bits | `_gen_math_binop` — `MATH0 op MATH1` |
 
-Before entering the general RPN path, `gen_expr()` checks for many special cases that produce shorter code:
+`_gen_inline_alu` decides how the first operand survives the evaluation of the second one:
+
+1. The right operand is addressable (`_direct_operand`): compute the left one, then
+   `ADC m` / `SBC m` / `AND m` directly from memory.
+2. The left operand is addressable and nothing in the right one can change it
+   (`_can_read_late`): compute the right one first. Subtraction uses `EOR #$FF / SEC / ADC m`.
+3. Otherwise the left value waits in `TMP1` or on the CPU stack. `_gen_with_saved_left()`
+   generates the code of the right operand and then looks at it. `TMP1` is used only if that
+   code neither mentions `TMP1` nor contains a `JSR`.
+
+Rule 3 applies everywhere a value must survive other code. Where a value is kept is decided
+from the code that was actually generated, not from a guess about the expression.
+`MATH_STACK` has fixed offsets and is used only when the other operand contains no call;
+with a call the value goes to the CPU stack.
+
+### Memory Locations
+
+Every access to an element, a field or pointed-to data goes through the same steps, for
+reading and writing:
+
+1. `_analyse_location(expr)` splits the address into *label or pointer* + constant offset +
+   Σ index × scale. It emits nothing.
+2. `_gen_location()` emits the address computation and returns how the data are reached:
+   `abs` (label + offset), `ptr` (`(p),Y` from an offset), `yind` (`(p),Y` with Y = index)
+   or `xind` (`(pa,X)` for a zero-page array of pointers). Indices are evaluated before
+   anything is put into a temporary, so they may contain calls.
+3. `_emit_location_load()` / `_emit_location_store()` move the value.
+
+`_gen_memory_store()` evaluates the value first. While the address is computed, the value
+waits in `TMP2` (LONG: `MATH0`), or on the stack when the address code uses that place.
+
+Arrays up to 256 bytes do not need a pointer: `_small_element_access()` describes them as
+`label + offset, Y` (see `_gen_indexed_array_store`, `_emit_small_array_load`). An address or
+index that is still in `TMP0`, X or Y is reused only when `_index_reg_holds()` proves from
+the code emitted since then that it is unchanged.
+
+### Fast Paths for `var = var op x`
+
+`gen_assign()` keeps shortcuts that work in place on a scalar variable:
 
 | Pattern | Output |
 |---|---|
 | `byte_var = byte_var + imm` | `INC`/`DEC` or `LDA; ADC #imm; STA` (3 instr) |
-| `word_var = word_var + imm` | `CLC; LDA; ADC #lo; STA; LDA; ADC #hi; STA` |
+| `word_var = word_var + imm` | `LDA; CLC; ADC #lo; STA; LDA; ADC #hi; STA` |
 | `var = var << N` (byte, N=1) | `ASL addr` (1 instr) |
 | `var = var << N` (word) | N × `ASL addr; ROL addr+1` |
 | `var = var & imm` | `LDA; AND #imm; STA` per byte |
@@ -208,7 +254,10 @@ Complex operations are delegated to generated subroutines appended to the output
 | `COPY_BYTES` | Byte copy; X = count (1–255), TMP0=src, TMP2=dst |
 | `COPY_BYTES16` | Byte copy; TMP4/TMP4+1 = 16-bit count, for blocks > 255 bytes |
 
-**LONG-target widening:** When the assignment LHS is `long`, all arithmetic and bitwise sub-expressions (even byte/word operands) are promoted to 32-bit and evaluated via the `*32` routines. The compiler tracks natural operand widths (`_nat_*_width`) to avoid reading beyond each variable's actual memory footprint; zero-extension of narrower values to 4 bytes is handled by `emit_move_to_math`. Result is always placed in `MATH0` (4 bytes).
+**LONG-target widening:** When the target is `long`, arithmetic and bitwise sub-expressions
+(even with byte/word operands) are evaluated in 32 bits. Plain operands keep their own width
+and are zero-extended, so `* / %` of narrow operands still use the 8/16-bit routines. The
+result is in `MATH0` (4 bytes).
 
 ### Array Initialization
 
@@ -233,15 +282,18 @@ Supported element types: BYTE, WORD, LONG, and multi-dimensional arrays of any o
 
 ### Struct Copy
 
-Three struct copy paths exist in `gen_assign()`:
+`_gen_struct_copy(dst, src)` copies a struct value from any location to any location: a
+variable, an array element, a field, `p^`, a const struct (ROM) or the return buffer of a
+function (`__RETBUF_FUNCNAME`). `_gen_two_addresses()` puts the source address into `TMP0`
+and the destination into `TMP2`, then `COPY_BYTES` is called. Initializers and struct
+parameters use the same function; the comparison of structs uses `_gen_two_addresses()`
+with `MEMCMP`.
 
-| Source | Handler |
-|---|---|
-| Const struct `→` var | `_gen_const_struct_copy()` — src is ROM label |
-| Var struct `→` var struct | Inline COPY_BYTES/COPY_BYTES16 with symbol addresses |
-| Function return `→` var struct | JSR to function; copy from `__RETBUF_FUNCNAME` (global BSS buffer) |
+### Constant Data
 
-Both the `COPY_BYTES` and `COPY_BYTES16` routines are used for struct copy when the struct size exceeds 255 bytes.
+`_const_data_label()` stores the data of const arrays and structs in ROM. The bytes are laid
+out by the declared types (`_init_image`, `_struct_image`): nested structs, array fields,
+LONG and pointer fields, multi-dimensional arrays. Equal data are stored once.
 
 ### Parameter Passing
 
@@ -253,64 +305,65 @@ For struct-returning functions, the compiler generates a global BSS buffer `__RE
 
 ---
 
-## Peephole Optimizer (-O1)
+## Optimizer (-O1)
 
-`CodeGen.peephole_optimize()` runs over the generated assembly before `regopt.py`. It
-keeps only the rules that value tracking cannot express:
+`compile_program()` alternates two passes until nothing changes: `regopt.py` and
+`CodeGen.peephole_optimize()`. They divide the work strictly:
 
-- **Control flow:**
-  - tail call `JSR f / RTS` → `JMP f`;
-  - jumps to the next label removed;
-  - never-taken branches dropped;
-  - branch threading (`Bxx l1 … l1: JMP l2` → `Bxx l2`);
-  - dead code after `JMP` / `RTS`;
-  - unreferenced labels removed;
-  - branch inversion (`Bxx skip / JMP target / skip:` → `B~xx target` when in range).
-- **Multi-instruction patterns:**
-  - 16-bit add / sub / logic through temporaries;
-  - TMP0 round trips around calls;
-  - `INC`/`DEC` pairs;
-  - `STA`/`STZ` pairs;
-  - a dead `STA` before an overwrite;
-  - indirect WORD loads (`LDY #1 / LDA (p),Y / TAX …`);
-  - `LDX #0 … TXA` → `LDA #0`.
-- **Register details:**
-  - `LDX #0` before 8-bit math routines and dead `LDX #0`;
-  - `CMP #0` after a load (OPT-7, also when the carry is used);
-  - `LDA addr / TAX` → `LDX addr` (OPT-10);
-  - repeated immediate loads across long windows (`_eliminate_redundant_imm_lda`,
-    `_replace_imm_load_with_transfer`, `_replace_transfer_sta_with_direct_store`).
+- everything that depends on the value or the liveness of a register, a flag or a memory
+  cell belongs to `regopt.py`, which computes both;
+- `peephole_optimize()` works only with control flow: tail calls (`JSR f / RTS` → `JMP f`),
+  jumps to the next label, branch threading, code after `JMP` / `RTS`, unreferenced labels,
+  branch inversion.
 
-The rule set is maintained by measurement. `generated_tests/opt_audit/rule_ablation.py`
-disables one rule at a time, compiles and simulates all tests in the -O1 variants, and
-reports the change in bytes and cycles. Rules whose removal did not make any test bigger
-or slower, because `regopt.py` covers them, were removed on 2026-12-11. Rules that only
-hurt were removed too.
+The older text rules (dead `LDX #0`, `LDA`/`STA` pairs, `CMP #0`, 16-bit stores through
+registers, repeated immediates) were removed on 2026-12-12. They compared instruction text
+and missed aliases, branch targets, changed index registers and ASM blocks.
+`generated_tests/opt_audit/rule_ablation.py` measures what a rule is worth.
 
-### Register value tracking (`regopt.py`, -O1)
+### ASM blocks
 
-Runs after the pattern-based peephole. The code is split into segments between barriers
-(labels, ASM blocks, directives); conditional branches do not end a segment. Inside a
-segment the values held by A/X/Y, memory cells, the stack, N/Z and C are tracked by value
-numbering (numeric and symbolic immediates, direct and `(zp),Y` reads). Liveness of
-registers, flags and memory is computed over the whole program (branch targets are known
-labels; RTS/JSR/unknown targets/ASM keep everything live, except that slot-shared locals of
-a procedure are dead at its RTS). Rewrites, applied in rounds until nothing changes:
+User `asm … end` blocks are emitted verbatim. The text passes never see them:
+`asm_blocks.hide_asm_blocks()` replaces every block by one opaque line with its size, and
+`restore_asm_blocks()` puts it back. `regopt.py` sees the block markers and treats a block
+as a barrier where everything is live.
+
+### Register value tracking (`regopt.py`)
+
+The code is split into segments between barriers (labels, ASM blocks, directives);
+conditional branches do not end a segment. Inside a segment the values held by A/X/Y,
+memory cells, the stack, N/Z and C are tracked by value numbering (numeric and symbolic
+immediates, direct and indirect reads).
+
+Liveness of registers, flags and memory is computed over the whole program:
+
+- branch and `JMP` targets are known labels; an unknown target keeps everything live;
+- `JSR f`: what is live at the entry of `f` or after the call; the math routines read only
+  `__MATH0/1` and `__TMPn`;
+- `RTS`: the registers; a flag only if some call in the program uses the flag it returns
+  (all flags when an ASM block calls a routine); slot-shared locals and `__TMPn` are dead.
+
+Rewrites, applied to a segment until nothing changes (after each one the state is updated
+only where it can differ):
 
 - redundant load / transfer removed; load of a value another register holds → `TAX/TAY/TXA/TYA`;
 - dead register-only instruction removed; load that only re-creates valid N/Z removed;
-- `CMP/CPX/CPY #0` with N/Z already set and redundant `CLC`/`SEC` removed;
-- store of the value a cell already holds, or store overwritten before it is read,
-  removed (any non-volatile variable; all memory is live at `JSR`, `RTS`, indirect and
-  indexed accesses);
-- `STA` of a known zero → `STZ` (65C02) or `STX`/`STY` of a register holding zero (6502).
+- `LDA m / TAX` → `LDX m`; `LDX m … TXA` → `LDA m` when X only carries the value;
+- `op lo / TAY / op hi / TAX / TYA / STA d / STX d+1` → both bytes stored directly;
+- `CMP/CPX/CPY #0` with N/Z already set, redundant `CLC`/`SEC`, `INC m / DEC m` removed;
+- a conditional branch with a known flag is removed or becomes `JMP`;
+- store of the value a cell already holds, or store overwritten before it is read, removed;
+- zero stored with `STZ` (65C02) or a register holding zero (6502);
+- `(p),Y` with Y = 0 → `(p)` (65C02).
 
 Nothing is carried across a label. VOLATILE, PORT and fixed-address operands are never
-tracked: the code generator collects their labels in `CodeGen.volatile_labels`, and the
-same set guards the peephole rules (`_is_volatile_operand`), the AST-level dead-store
-elimination, the index-register cache and the FOR-loop shortcuts. Every other variable,
-global or local, is optimised. A variable shared with an interrupt handler must therefore
-be declared `volatile`.
+tracked: the code generator collects their labels in `CodeGen.volatile_labels`, which also
+guards the AST-level dead-store elimination, the index-register cache and the FOR-loop
+shortcuts. An indirect access that must always happen (`PEEK`, `POKE`, data behind a
+`volatile` pointer) carries the comment `; volatile access` (`regopt.VOLATILE_MARK`);
+`CodeGen.emit()` adds it while `_volatile_access` is set. Every other variable, global or
+local, is optimised. A variable shared with an interrupt handler must therefore be declared
+`volatile`.
 
 ---
 

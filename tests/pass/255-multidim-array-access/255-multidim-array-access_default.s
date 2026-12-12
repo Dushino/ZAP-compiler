@@ -11,9 +11,7 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_5
 __MATH0                 = __LVSLOT_6
-__MATH1                 = __LVSLOT_7
 __TMP0                  = __LVSLOT_8
 __TMP1:	.res 2
 __TMP2                  = __LVSLOT_9
@@ -31,13 +29,11 @@ __LVSLOT_11:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
-__LVSLOT_5:	.res 32
 __LVSLOT_6:	.res 4
-__LVSLOT_7:	.res 4
 __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Byte variables
-; ZP usage: 54 of 256 bytes ($00-$35), 202 free
+; ZP usage: 18 of 256 bytes ($00-$11), 238 free
 ; ---------------------------------------------------------------------------
 
 
@@ -80,39 +76,19 @@ __ZAP_for_body_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 24:             m[i][j] = i * 10 + j            ; computed value, two variable indices
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
+	ASL A
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
+	ADC __TMP3
+	ASL A
+	LDX #$00
 	CLC
 	ADC _MAIN$J
 	PHA
 	LDA _MAIN$I
+	ASL A
+	ASL A
 	LDX #$00
-	ASL
-	ASL
 	CLC
 	ADC _MAIN$J
 	TAY
@@ -145,75 +121,29 @@ __ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 32:             wm[i][j] = i * $100 + j         ; word elements, odd stride 3*2
 	LDA _MAIN$I
 	LDX #$00
-	STA __TMP0
-	STX __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	ASL __TMP0
-	ROL __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA _MAIN$J
-	LDX #$00
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	TAX
+	LDA #$00
+	CLC
+	ADC _MAIN$J
+	BCC __ZAP_NO_CARRY_17
+	INX
+__ZAP_NO_CARRY_17:
 	PHA
 	TXA
 	PHA
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	STA __MATH_STACK+0
-	STX __MATH_STACK+1
-	LDA _MAIN$J
+	ADC __TMP3
+	ASL A
 	LDX #$00
-	ASL
-	STA __MATH0
-	STZ __MATH0+1
-	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	STA __TMP1
+	LDA _MAIN$J
+	ASL A
+	LDX #$00
+	CLC
+	ADC __TMP1
 	TAY
 	PLA
 	STA _WM+1,Y
@@ -222,15 +152,11 @@ __ZAP_for_body_13:
 	INC _MAIN$J
 	LDA _MAIN$J
 	CMP #$03
-	BCS __ZAP_endfor_16
-	JMP __ZAP_for_body_13
-__ZAP_endfor_16:
+	BCC __ZAP_for_body_13
 	INC _MAIN$I
 	LDA _MAIN$I
 	CMP #$02
-	BCS __ZAP_endfor_12
-	JMP __ZAP_for_body_9
-__ZAP_endfor_12:
+	BCC __ZAP_for_body_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 35:     lm[1][1] = $11223344
 	LDA #$44
 	STA _LM+12
@@ -259,13 +185,13 @@ __ZAP_endfor_12:
 	STA _LM+3,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 38:     for i = 0 to 2
 	STZ _MAIN$I
-__ZAP_for_body_17:
+__ZAP_for_body_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 39:         for j = 0 to 3
 	STZ _MAIN$J
-__ZAP_for_body_21:
+__ZAP_for_body_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 40:             for k = 0 to 4
 	STZ _MAIN$K
-__ZAP_for_body_25:
+__ZAP_for_body_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 41:                 cube[i][j][k] = i + j + k
 	LDA _MAIN$I
 	CLC
@@ -275,45 +201,19 @@ __ZAP_for_body_25:
 	PHA
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	STA __MATH_STACK+0
-	STX __MATH_STACK+1
-	LDA _MAIN$J
+	ADC __TMP3
+	ASL A
+	ASL A
 	LDX #$00
-	ASL
-	ASL
-	STA __MATH0
-	STZ __MATH0+1
-	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	STA __TMP1
+	LDA _MAIN$J
+	ASL A
+	ASL A
+	LDX #$00
+	CLC
+	ADC __TMP1
 	CLC
 	ADC _MAIN$K
 	TAY
@@ -322,32 +222,18 @@ __ZAP_for_body_25:
 	INC _MAIN$K
 	LDA _MAIN$K
 	CMP #$04
-	BCS __ZAP_endfor_28
-	JMP __ZAP_for_body_25
-__ZAP_endfor_28:
+	BCC __ZAP_for_body_26
 	INC _MAIN$J
 	LDA _MAIN$J
 	CMP #$03
-	BCS __ZAP_endfor_24
-	JMP __ZAP_for_body_21
-__ZAP_endfor_24:
+	BCC __ZAP_for_body_22
 	INC _MAIN$I
 	LDA _MAIN$I
 	CMP #$02
-	BCS __ZAP_endfor_20
-	JMP __ZAP_for_body_17
-__ZAP_endfor_20:
+	BCC __ZAP_for_body_18
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 45:     bigm[19][19] = 7                        ; 400 bytes: generic path
-	LDA #<_BIGM
-	LDX #>_BIGM
-	CLC
-	ADC #$8F
-	STA __TMP0
-	TXA
-	ADC #$01
-	STA __TMP0+1
-	LDA #7
-	STA (__TMP0)
+	LDA #$07
+	STA _BIGM+399
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 46:     i = 19
 	LDA #$13
 	STA _MAIN$I
@@ -355,131 +241,78 @@ __ZAP_endfor_20:
 	LDA _MAIN$I
 	LDX #$00
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	PHA
-	TXA
-	PHA
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_30
+	INC __TMP4
+__ZAP_NO_CARRY_30:
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
+	STA __TMP1
+	STX __TMP1+1
 	LDA _MAIN$I
 	LDX #$00
 	LDX #$00
-	PHA
-	TXA
-	PHA
-	LDA #<_BIGM
-	LDX #>_BIGM
-	STA __TMP0
-	STX __TMP0+1
-	PLA
-	TAX
-	PLA
 	CLC
-	ADC __TMP0
-	STA __TMP0
+	ADC __TMP1
+	TAY
 	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	PLA
+	ADC __TMP1+1
 	TAX
-	PLA
+	TYA
 	CLC
-	ADC __TMP0
+	ADC #<_BIGM
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_BIGM
 	STA __TMP0+1
+	LDA (__TMP0)
+	CLC
+	ADC #$01
+	STA __TMP2
 	LDA _MAIN$I
 	LDX #$00
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	PHA
-	TXA
-	PHA
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_31
+	INC __TMP4
+__ZAP_NO_CARRY_31:
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
+	STA __TMP1
+	STX __TMP1+1
 	LDA _MAIN$I
 	LDX #$00
 	LDX #$00
-	PHA
+	CLC
+	ADC __TMP1
+	TAY
 	TXA
-	PHA
-	LDA #<_BIGM
-	LDX #>_BIGM
-	STA __TMP0
-	STX __TMP0+1
-	PLA
+	ADC __TMP1+1
 	TAX
-	PLA
+	TYA
 	CLC
-	ADC __TMP0
+	ADC #<_BIGM
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_BIGM
 	STA __TMP0+1
-	PLA
-	TAX
-	PLA
-	CLC
-	ADC __TMP0
-	STA __TMP0
-	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
-	CLC
-	ADC #$01
+	LDA __TMP2
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 49:     r[0] = m[0][0]          ; 00
 	LDA _M
@@ -501,9 +334,9 @@ __ZAP_endfor_20:
 	STA _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 55:     r[4] = m[i][j]          ; 15
 	LDA _MAIN$I
+	ASL A
+	ASL A
 	LDX #$00
-	ASL
-	ASL
 	CLC
 	ADC _MAIN$J
 	TAY
@@ -517,23 +350,20 @@ __ZAP_endfor_20:
 	STA _R+6
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 58:     r[7] = high(wm[i - 1][j])   ; 01
 	LDA _MAIN$I
-	STA __MATH0
-	DEC __MATH0
-	LDA #$06
-	LDX #$00
-	JSR __MUL8_A
-	STA __MATH_STACK+0
-	LDA _MAIN$J
-	LDX #$00
-	ASL
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
+	SEC
+	SBC #$01
+	STA __TMP3
+	ASL A
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0
+	ADC __TMP3
+	ASL A
+	LDX #$00
+	STA __TMP1
+	LDA _MAIN$J
+	ASL A
+	LDX #$00
+	CLC
+	ADC __TMP1
 	TAY
 	LDA _WM+1,Y
 	STA _R+7
@@ -585,45 +415,19 @@ __ZAP_endfor_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 66:     r[11] = cube[i][j][k]   ; 04
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	STA __MATH_STACK+0
-	STX __MATH_STACK+1
-	LDA _MAIN$J
+	ADC __TMP3
+	ASL A
+	ASL A
 	LDX #$00
-	ASL
-	ASL
-	STA __MATH0
-	STZ __MATH0+1
-	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	STA __TMP1
+	LDA _MAIN$J
+	ASL A
+	ASL A
+	LDX #$00
+	CLC
+	ADC __TMP1
 	CLC
 	ADC _MAIN$K
 	TAY
@@ -635,56 +439,29 @@ __ZAP_endfor_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 68:     r[13] = tbl[i][j]       ; 06
 	LDA _MAIN$I
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
+	ASL A
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
+	ADC __TMP3
+	LDX #$00
 	CLC
 	ADC _MAIN$J
 	TAY
 	LDA __ARRAY_DATA_1,Y
 	STA _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 69:     r[14] = bigm[19][19]    ; 08
-	LDA #<_BIGM
-	LDX #>_BIGM
-	CLC
-	ADC #$8F
-	STA __TMP0
-	TXA
-	ADC #$01
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _BIGM+399
 	STA _R+14
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 70:     for i = 0 to ROWS
 	STZ _MAIN$I
-__ZAP_for_body_29:
+__ZAP_for_body_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 71:         for j = 0 to COLS
 	STZ _MAIN$J
-__ZAP_for_body_33:
+__ZAP_for_body_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 72:             s = s + m[i][j]
 	LDA _MAIN$I
+	ASL A
+	ASL A
 	LDX #$00
-	ASL
-	ASL
 	CLC
 	ADC _MAIN$J
 	TAY
@@ -695,11 +472,11 @@ __ZAP_for_body_33:
 	INC _MAIN$J
 	LDA _MAIN$J
 	CMP #$04
-	BCC __ZAP_for_body_33
+	BCC __ZAP_for_body_36
 	INC _MAIN$I
 	LDA _MAIN$I
 	CMP #$03
-	BCC __ZAP_for_body_29
+	BCC __ZAP_for_body_32
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 75:     r[15] = s               ; $AB
 	LDA _MAIN$S
 	STA _R+15
@@ -711,106 +488,55 @@ __ZAP_for_body_33:
 	STA _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 80:     lbig[3][7] = $11223344
 	LDA #$44
-	STA __MATH0
+	STA _LBIG+148
 	LDA #$33
-	STA __MATH0+1
+	STA _LBIG+149
 	LDA #$22
-	STA __MATH0+2
+	STA _LBIG+150
 	LDA #$11
-	STA __MATH0+3
-	STA __TMP2
-	STX __TMP2+1
-	LDA #<_LBIG
-	LDX #>_LBIG
-	CLC
-	ADC #$94
-	STA __TMP0
-	TXA
-	ADC #$00
-	STA __TMP0+1
-	LDY #$00
-	LDA __MATH0
-	STA (__TMP0),Y
-	INY
-	LDA __MATH0+1
-	STA (__TMP0),Y
-	INY
-	LDA __MATH0+2
-	STA (__TMP0),Y
-	INY
-	LDA __MATH0+3
-	STA (__TMP0),Y
+	STA _LBIG+151
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 81:     r[16] = low(loww(lbig[i][j]))     ; 44
 	LDA _MAIN$I
 	LDX #$00
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	PHA
-	TXA
-	PHA
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_40
+	INC __TMP4
+__ZAP_NO_CARRY_40:
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
+	STA __TMP1
+	STX __TMP1+1
 	LDA _MAIN$J
 	LDX #$00
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
-	PHA
-	TXA
-	PHA
-	LDA #<_LBIG
-	LDX #>_LBIG
-	STA __TMP0
-	STX __TMP0+1
-	PLA
-	TAX
-	PLA
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
-	ADC __TMP0
-	STA __TMP0
+	ADC __TMP1
+	TAY
 	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	PLA
+	ADC __TMP1+1
 	TAX
-	PLA
+	TYA
 	CLC
-	ADC __TMP0
+	ADC #<_LBIG
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_LBIG
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
@@ -831,73 +557,44 @@ __ZAP_for_body_33:
 	LDA _MAIN$I
 	LDX #$00
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	PHA
-	TXA
-	PHA
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_41
+	INC __TMP4
+__ZAP_NO_CARRY_41:
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
+	STA __TMP1
+	STX __TMP1+1
 	LDA _MAIN$J
 	LDX #$00
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
-	PHA
-	TXA
-	PHA
-	LDA #<_LBIG
-	LDX #>_LBIG
-	STA __TMP0
-	STX __TMP0+1
-	PLA
-	TAX
-	PLA
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
-	ADC __TMP0
-	STA __TMP0
+	ADC __TMP1
+	TAY
 	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	PLA
+	ADC __TMP1+1
 	TAX
-	PLA
+	TYA
 	CLC
-	ADC __TMP0
+	ADC #<_LBIG
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_LBIG
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
@@ -916,549 +613,288 @@ __ZAP_for_body_33:
 	TXA
 	STA _R+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 83:     lbig[i][j] = $55667788
-	LDA #$88
-	STA __MATH0
-	LDA #$77
-	STA __MATH0+1
-	LDA #$66
-	STA __MATH0+2
-	LDA #$55
-	STA __MATH0+3
-	STA __TMP2
-	STX __TMP2+1
-	LDA __MATH0
-	PHA
-	LDA __MATH0+1
-	PHA
-	LDA __MATH0+2
-	PHA
-	LDA __MATH0+3
-	PHA
 	LDA _MAIN$I
 	LDX #$00
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	PHA
-	TXA
-	PHA
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_42
+	INC __TMP4
+__ZAP_NO_CARRY_42:
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
+	STA __TMP1
+	STX __TMP1+1
 	LDA _MAIN$J
 	LDX #$00
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
-	PHA
-	TXA
-	PHA
-	LDA #<_LBIG
-	LDX #>_LBIG
-	STA __TMP0
-	STX __TMP0+1
-	PLA
-	TAX
-	PLA
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
 	CLC
-	ADC __TMP0
-	STA __TMP0
+	ADC __TMP1
+	TAY
 	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	PLA
+	ADC __TMP1+1
 	TAX
-	PLA
+	TYA
 	CLC
-	ADC __TMP0
+	ADC #<_LBIG
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_LBIG
 	STA __TMP0+1
-	LDY #$03
-	PLA
+	LDA #$88
+	LDY #$00
 	STA (__TMP0),Y
-	DEY
-	PLA
+	LDA #$77
+	INY
 	STA (__TMP0),Y
-	DEY
-	PLA
+	LDA #$66
+	INY
 	STA (__TMP0),Y
-	DEY
-	PLA
+	LDA #$55
+	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 84:     r[18] = low(loww(lbig[3][7]))     ; 88
-	LDA #<_LBIG
-	LDX #>_LBIG
-	CLC
-	ADC #$94
-	STA __TMP0
-	TXA
-	ADC #$00
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _LBIG+148
 	STA __MATH0
-	INY
-	LDA (__TMP0),Y
+	LDA _LBIG+149
 	STA __MATH0+1
-	INY
-	LDA (__TMP0),Y
+	LDA _LBIG+150
 	STA __MATH0+2
-	INY
-	LDA (__TMP0),Y
+	LDA _LBIG+151
 	STA __MATH0+3
 	LDA __MATH0
 	LDX __MATH0+1
 	STA _R+18
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 85:     r[19] = high(highw(lbig[3][7]))   ; 55
-	LDA #<_LBIG
-	LDX #>_LBIG
-	CLC
-	ADC #$94
-	STA __TMP0
-	TXA
-	ADC #$00
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _LBIG+148
 	STA __MATH0
-	INY
-	LDA (__TMP0),Y
+	LDA _LBIG+149
 	STA __MATH0+1
-	INY
-	LDA (__TMP0),Y
+	LDA _LBIG+150
 	STA __MATH0+2
-	INY
-	LDA (__TMP0),Y
+	LDA _LBIG+151
 	STA __MATH0+3
 	LDA __MATH0+2
 	LDX __MATH0+3
 	TXA
 	STA _R+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 86:     wbig[i - 1][j] = $ABCD
-	LDA #$CD
-	LDX #$AB
-	STA __TMP2
-	STX __TMP2+1
 	LDA _MAIN$I
 	LDX #$00
-	STX __MATH0+1
 	SEC
 	SBC #$01
-	BCS __ZAP_SUB16C_NC_37
-	DEC __MATH0+1
-__ZAP_SUB16C_NC_37:
-	LDX __MATH0+1
+	BCS __ZAP_NO_CARRY_43
+	DEX
+__ZAP_NO_CARRY_43:
 	STA __TMP3
 	STX __TMP3+1
-	LDA #$00
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
+	STX __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
+	ADC __TMP3
+	TAX
 	LDA __TMP4
-	LDX __TMP4+1
-	PHA
+	ADC __TMP3+1
+	STA __TMP4
 	TXA
-	PHA
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
+	STA __TMP1
+	STX __TMP1+1
 	LDA _MAIN$J
 	LDX #$00
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
-	PHA
-	TXA
-	PHA
-	LDA #<_WBIG
-	LDX #>_WBIG
-	STA __TMP0
-	STX __TMP0+1
-	PLA
-	TAX
-	PLA
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_44
+	INX
+__ZAP_NO_CARRY_44:
 	CLC
-	ADC __TMP0
-	STA __TMP0
+	ADC __TMP1
+	TAY
 	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	PLA
+	ADC __TMP1+1
 	TAX
-	PLA
+	TYA
 	CLC
-	ADC __TMP0
+	ADC #<_WBIG
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_WBIG
 	STA __TMP0+1
-	LDA __TMP2
+	LDA #$CD
 	LDY #$00
 	STA (__TMP0),Y
+	LDA #$AB
 	INY
-	LDA __TMP2+1
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 87:     r[20] = low(wbig[2][7])           ; CD
-	LDA #<_WBIG
-	LDX #>_WBIG
-	CLC
-	ADC #$3E
-	STA __TMP0
-	TXA
-	ADC #$00
-	STA __TMP0+1
-	LDY #1
-	LDA (__TMP0),Y
-	TAX
-	DEY
-	LDA (__TMP0),Y
+	LDA _WBIG+62
+	LDX _WBIG+63
 	STA _R+20
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 88:     r[21] = high(wbig[i - 1][j])      ; AB
 	LDA _MAIN$I
 	LDX #$00
-	STX __MATH0+1
 	SEC
 	SBC #$01
-	BCS __ZAP_SUB16C_NC_38
-	DEC __MATH0+1
-__ZAP_SUB16C_NC_38:
-	LDX __MATH0+1
+	BCS __ZAP_NO_CARRY_45
+	DEX
+__ZAP_NO_CARRY_45:
 	STA __TMP3
 	STX __TMP3+1
-	LDA #$00
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
+	STX __TMP4
+	ASL A
+	ROL __TMP4
 	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
+	ADC __TMP3
+	TAX
 	LDA __TMP4
-	LDX __TMP4+1
-	PHA
+	ADC __TMP3+1
+	STA __TMP4
 	TXA
-	PHA
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
+	STA __TMP1
+	STX __TMP1+1
 	LDA _MAIN$J
 	LDX #$00
-	STA __TMP3
-	LDA #$00
-	ASL __TMP3
-	ROL A
-	TAX
-	LDA __TMP3
-	PHA
-	TXA
-	PHA
-	LDA #<_WBIG
-	LDX #>_WBIG
-	STA __TMP0
-	STX __TMP0+1
-	PLA
-	TAX
-	PLA
+	LDX #$00
+	ASL A
+	BCC __ZAP_NO_CARRY_46
+	INX
+__ZAP_NO_CARRY_46:
 	CLC
-	ADC __TMP0
-	STA __TMP0
+	ADC __TMP1
+	TAY
 	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	PLA
+	ADC __TMP1+1
 	TAX
-	PLA
+	TYA
 	CLC
-	ADC __TMP0
+	ADC #<_WBIG
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_WBIG
 	STA __TMP0+1
-	LDY #1
+	LDY #$01
 	LDA (__TMP0),Y
 	STA _R+21
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 89:     bbig[i][j + 2] = $5A
 	LDA _MAIN$I
 	LDX #$00
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	PHA
-	TXA
-	PHA
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_47
+	INC __TMP4
+__ZAP_NO_CARRY_47:
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
+	STA __TMP1
+	STX __TMP1+1
 	LDA _MAIN$J
 	LDX #$00
-	STX __MATH0+1
 	CLC
 	ADC #$02
-	BCC __ZAP_ADD16C_NC_39
-	INC __MATH0+1
-__ZAP_ADD16C_NC_39:
-	LDX __MATH0+1
-	PHA
-	TXA
-	PHA
-	LDA #<_BBIG
-	LDX #>_BBIG
-	STA __TMP0
-	STX __TMP0+1
-	PLA
-	TAX
-	PLA
+	BCC __ZAP_NO_CARRY_48
+	INX
+__ZAP_NO_CARRY_48:
 	CLC
-	ADC __TMP0
-	STA __TMP0
+	ADC __TMP1
+	TAY
 	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	PLA
+	ADC __TMP1+1
 	TAX
-	PLA
+	TYA
 	CLC
-	ADC __TMP0
+	ADC #<_BBIG
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_BBIG
 	STA __TMP0+1
-	LDA #90
+	LDA #$5A
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 90:     r[22] = bbig[3][9]                ; 5A
-	LDA #<_BBIG
-	LDX #>_BBIG
-	CLC
-	ADC #$45
-	STA __TMP0
-	TXA
-	ADC #$00
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA _BBIG+69
 	STA _R+22
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 91:     r[23] = bbig[i][j + 2]            ; 5A
 	LDA _MAIN$I
 	LDX #$00
 	STA __TMP3
-	LDA #$00
-	STA __TMP3+1
-	STA __TMP4
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	ASL __TMP3
-	ROL __TMP3+1
-	ASL __TMP3
-	ROL __TMP3+1
-	CLC
-	LDA __TMP3
-	ADC __TMP4
-	STA __TMP4
-	LDA __TMP3+1
-	ADC __TMP4+1
-	STA __TMP4+1
-	LDA __TMP4
-	LDX __TMP4+1
-	PHA
-	TXA
-	PHA
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_49
+	INC __TMP4
+__ZAP_NO_CARRY_49:
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
+	STA __TMP1
+	STX __TMP1+1
 	LDA _MAIN$J
 	LDX #$00
-	STX __MATH0+1
 	CLC
 	ADC #$02
-	BCC __ZAP_ADD16C_NC_40
-	INC __MATH0+1
-__ZAP_ADD16C_NC_40:
-	LDX __MATH0+1
-	PHA
-	TXA
-	PHA
-	LDA #<_BBIG
-	LDX #>_BBIG
-	STA __TMP0
-	STX __TMP0+1
-	PLA
-	TAX
-	PLA
+	BCC __ZAP_NO_CARRY_50
+	INX
+__ZAP_NO_CARRY_50:
 	CLC
-	ADC __TMP0
-	STA __TMP0
+	ADC __TMP1
+	TAY
 	TXA
-	ADC __TMP0+1
-	STA __TMP0+1
-	PLA
+	ADC __TMP1+1
 	TAX
-	PLA
+	TYA
 	CLC
-	ADC __TMP0
+	ADC #<_BBIG
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #>_BBIG
 	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDA (__TMP0)
 	STA _R+23
 	RTS
 ; ---------------------------------------------------------------------------
 
 
 .segment "CODE"
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
-; __MUL8_A: right operand in A
-__MUL8_A:
-	STA __MATH1
-; __MUL8: 8x8=16 multiply
-; Input: __MATH0 (multiplicand), __MATH1 (multiplier)
-; Output: __MATH0=product (low word), __MATH0+2/+3 cleared
-__MUL8:
-	LDA __MATH0
-	STA __TMP0
-	STZ __TMP0+1
-	LDA __MATH1
-	STA __TMP1
-	STZ __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	LDX #$08
-MUL8_LOOP:
-	LSR __TMP1
-	BCC MUL8_SKIP
-	LDA __MATH0
-	CLC
-	ADC __TMP0
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __TMP0+1
-	STA __MATH0+1
-MUL8_SKIP:
-	ASL __TMP0
-	ROL __TMP0+1
-	DEX
-	BNE MUL8_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
-	RTS
 ; ---------------------------------------------------------------------------
 ; Constant Data
 __ARRAY_DATA_1:

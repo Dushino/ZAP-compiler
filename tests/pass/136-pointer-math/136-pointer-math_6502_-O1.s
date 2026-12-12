@@ -10,11 +10,7 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_4
-__MATH1                 = __LVSLOT_5
 __TMP0                  = __LVSLOT_6
-__TMP1:	.res 2
-__TMP2                  = __LVSLOT_7
 __TMP3                  = __LVSLOT_8
 ; Fixed-address variables
 _RESULT                 = $9C40
@@ -27,13 +23,10 @@ _MAIN$PTR_LONG          = $9C4A
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 2
-__LVSLOT_4:	.res 4
-__LVSLOT_5:	.res 4
 __LVSLOT_6:	.res 2
-__LVSLOT_7:	.res 2
 __LVSLOT_8:	.res 2
 ; Word variables
-; ZP usage: 20 of 256 bytes ($00-$13), 236 free
+; ZP usage: 8 of 256 bytes ($00-$07), 248 free
 
 
 .segment "CODE"
@@ -128,18 +121,11 @@ __ZAP_CARRY_SUB_PTR_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 25:     if ptr_long == @long_var + 1
 	LDA #<$9C44
 	LDX #>$9C44
-	STA __TMP1
-	STX __TMP1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA #$04
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC #$04
+	BCC __ZAP_NO_CARRY_11
+	INX
+__ZAP_NO_CARRY_11:
 	STA __TMP0
 	STX __TMP0+1
 	LDA _MAIN$PTR_LONG
@@ -173,41 +159,38 @@ __ZAP_else_8:
 	CLC
 	ADC #$06
 	STA _MAIN$PTR_WORD
-	BCC __ZAP_CARRY_ADD_PTR_12
+	BCC __ZAP_CARRY_ADD_PTR_13
 	INC _MAIN$PTR_WORD+1
-__ZAP_CARRY_ADD_PTR_12:
+__ZAP_CARRY_ADD_PTR_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 35:     ptr_word = 3 + ptr_word  ; Should scale by 2
 	LDA _MAIN$PTR_WORD
 	CLC
 	ADC #$06
 	STA _MAIN$PTR_WORD
-	BCC __ZAP_CARRY_ADD_PTR_13
+	BCC __ZAP_CARRY_ADD_PTR_14
 	INC _MAIN$PTR_WORD+1
-__ZAP_CARRY_ADD_PTR_13:
+__ZAP_CARRY_ADD_PTR_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 38:     ptr_word = ptr_word - 2  ; Should scale by 2
 	LDA _MAIN$PTR_WORD
 	SEC
 	SBC #$04
 	STA _MAIN$PTR_WORD
-	BCS __ZAP_CARRY_SUB_PTR_14
+	BCS __ZAP_CARRY_SUB_PTR_15
 	DEC _MAIN$PTR_WORD+1
-__ZAP_CARRY_SUB_PTR_14:
+__ZAP_CARRY_SUB_PTR_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 41:     result_word = ptr_word - @word_var  ; Should divide by 2
-	LDA _MAIN$PTR_WORD
-	LDX _MAIN$PTR_WORD+1
-	STA _MAIN$RESULT_WORD
-	STX _MAIN$RESULT_WORD+1
 	LDA #<$9C42
-	LDX #>$9C42
-	STA __TMP2
-	STX __TMP2+1
+	EOR #$FF
 	SEC
-	LDA _MAIN$RESULT_WORD
-	SBC __TMP2
+	ADC _MAIN$PTR_WORD
+	TAY
+	LDA #>$9C42
+	EOR #$FF
+	ADC _MAIN$PTR_WORD+1
+	TAX
+	TYA
 	STA __TMP3
-	LDA _MAIN$RESULT_WORD+1
-	SBC __TMP2+1
-	STA __TMP3+1
+	STX __TMP3+1
 	LSR __TMP3+1
 	ROR __TMP3
 	LDA __TMP3
@@ -217,11 +200,11 @@ __ZAP_CARRY_SUB_PTR_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 44:     if ptr_word == 0
 	LDA _MAIN$PTR_WORD
 	ORA _MAIN$PTR_WORD+1
-	BNE __ZAP_else_15
+	BNE __ZAP_else_16
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 45:         byte_var = 1
 	LDA #$01
 	STA _MAIN$BYTE_VAR
-__ZAP_else_15:
+__ZAP_else_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 48:     if ptr_word > @word_var
 	LDA #<$9C42
 	LDX #>$9C42
@@ -230,63 +213,56 @@ __ZAP_else_15:
 	LDA _MAIN$PTR_WORD
 	LDX _MAIN$PTR_WORD+1
 	CPX __TMP0+1
-	BCC __ZAP_else_18
-	BNE __ZAP_then_20
+	BCC __ZAP_else_19
+	BNE __ZAP_then_21
 	CMP __TMP0
-	BEQ __ZAP_else_18
-	BCC __ZAP_else_18
-__ZAP_then_20:
+	BEQ __ZAP_else_19
+	BCC __ZAP_else_19
+__ZAP_then_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 49:         byte_var = 2
 	LDA #$02
 	STA _MAIN$BYTE_VAR
-__ZAP_else_18:
+__ZAP_else_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 54:     if !ptr_word
 	LDA _MAIN$PTR_WORD
 	ORA _MAIN$PTR_WORD+1
-	BNE __ZAP_else_22
+	BNE __ZAP_else_23
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 55:         byte_var = 3
 	LDA #$03
 	STA _MAIN$BYTE_VAR
-__ZAP_else_22:
+__ZAP_else_23:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 60:     for ptr_var = @byte_var to @byte_var + 10 step 1
 	LDA #<$9C41
 	LDX #>$9C41
 	STA _MAIN$PTR_VAR
 	STX _MAIN$PTR_VAR+1
+	CLC
+	ADC #$0A
+	BCC __ZAP_NO_CARRY_26
+	INX
+__ZAP_NO_CARRY_26:
 	STA _MAIN$FOR_END_1
 	STX _MAIN$FOR_END_1+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA #$0A
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
-	STA _MAIN$FOR_END_1
-	STX _MAIN$FOR_END_1+1
-	JMP __ZAP_for_next_27
-__ZAP_for_body_25:
+	JMP __ZAP_for_next_29
+__ZAP_for_body_27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 61:         result_word = result_word + 1
 	INC _MAIN$RESULT_WORD
-	BNE __ZAP_INC_WORD_29
+	BNE __ZAP_INC_WORD_31
 	INC _MAIN$RESULT_WORD+1
-__ZAP_INC_WORD_29:
+__ZAP_INC_WORD_31:
 	INC _MAIN$PTR_VAR
-	BNE __ZAP_INC_WORD_30
+	BNE __ZAP_INC_WORD_32
 	INC _MAIN$PTR_VAR+1
-__ZAP_INC_WORD_30:
-__ZAP_for_next_27:
+__ZAP_INC_WORD_32:
+__ZAP_for_next_29:
 	LDA _MAIN$PTR_VAR
 	LDX _MAIN$PTR_VAR+1
 	CPX _MAIN$FOR_END_1+1
-	BCC __ZAP_for_body_25
-	BNE __ZAP_endfor_28
+	BCC __ZAP_for_body_27
+	BNE __ZAP_endfor_30
 	CMP _MAIN$FOR_END_1
-	BCC __ZAP_for_body_25
-__ZAP_endfor_28:
+	BCC __ZAP_for_body_27
+__ZAP_endfor_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 65:     result = 1
 	LDA #$01
 	STA _RESULT
@@ -294,20 +270,4 @@ __ZAP_endfor_28:
 
 
 .segment "CODE"
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	RTS
+; End of file

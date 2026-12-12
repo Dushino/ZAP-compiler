@@ -11,11 +11,11 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_2
-__MATH1                 = __LVSLOT_3
+__TMP0                  = __LVSLOT_4
+; Fixed-address variables
+_RES                    = $9C40
 ; Shared slots (for aliased locals)
-__LVSLOT_2:	.res 4
-__LVSLOT_3:	.res 4
+__LVSLOT_4:	.res 2
 ; Byte variables
 _RESULT:	.res 1
 _VAL:	.res 1
@@ -26,23 +26,23 @@ _WVAL:	.res 2
 ; Long variables
 _LADDR:	.res 4
 _LVAL:	.res 4
-; ZP usage: 23 of 256 bytes ($00-$16), 233 free
+; ZP usage: 17 of 256 bytes ($00-$10), 239 free
 
 
 .segment "CODE"
 GLOBAL_START:
 ; Globals initialization
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 4: byte val = $42
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 5: byte val = $42
 	LDA #$42
 	STA _VAL
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 5: word addr = $D400
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 6: word addr = $D400
 	STZ _ADDR
 	LDA #$D4
 	STA _ADDR+1
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 6: byte baddr = $80
-	LDA #$80
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 7: byte baddr = $F0
+	LDA #$F0
 	STA _BADDR
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 7: long laddr = $12345678
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 8: long laddr = $12345678
 	LDA #$78
 	STA _LADDR
 	LDA #$56
@@ -51,12 +51,12 @@ GLOBAL_START:
 	STA _LADDR+2
 	LDA #$12
 	STA _LADDR+3
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 8: word wval = $1234
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 9: word wval = $1234
 	LDA #$34
 	STA _WVAL
 	LDA #$12
 	STA _WVAL+1
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 9: long lval = $12345678
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 10: long lval = $12345678
 	LDA #$78
 	STA _LVAL
 	LDA #$56
@@ -71,215 +71,249 @@ GLOBAL_START:
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 11: proc main()
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 14: proc main()
 ; -- Procedure MAIN --
 _MAIN:
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 13:     result = PEEK(baddr)
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 16:     POKE($F0, $11)
+	LDA #$11
+	STA $00F0
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 17:     POKE($F2, $13)
+	LDA #$13
+	STA $00F2
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 18:     POKE($D400, $21)
+	LDA #$21
+	STA $D400
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 19:     POKE($D401, $22)
+	LDA #$22
+	STA $D401
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 20:     POKE($D403, $24)
+	LDA #$24
+	STA $D403
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 21:     POKE($5678, $31)
+	LDA #$31
+	STA $5678
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 22:     POKE($1234, $32)
+	LDA #$32
+	STA $1234
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 25:     result = PEEK(baddr)
 	LDA _BADDR
-	STA __MATH0
-	STX __MATH0+1
-	LDY #$00
-	LDA (__MATH0),Y
 	LDX #$00
+	STA __TMP0
+	STX __TMP0+1
+	LDA (__TMP0)	; volatile access
 	STA _RESULT
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 16:     result = PEEK(addr)
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
-	LDY #$00
-	LDA (__MATH0),Y
-	LDX #$00
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 26:     res[0] = result
+	LDA _RESULT
+	STA _RES
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 29:     result = PEEK(addr)
+	LDA (_ADDR)	; volatile access
 	STA _RESULT
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 19:     result = PEEK($D400)
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 30:     res[1] = result
+	LDA _RESULT
+	STA _RES+1
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 33:     result = PEEK($D400)
 	LDA $D400
-	LDX #$00
 	STA _RESULT
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 20:     result = PEEK($80)
-	LDA $0080
-	LDX #$00
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 34:     res[2] = result
+	LDA _RESULT
+	STA _RES+2
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 35:     result = PEEK($F0)
+	LDA $00F0
 	STA _RESULT
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 23:     result = PEEK(addr + 1)
-	LDA _ADDR
-	STA __MATH0
-	LDA #$01
-	STA __MATH1
-	INC __MATH0
-	LDA __MATH0
-	LDY #$00
-	LDA (__MATH0),Y
-	LDX #$00
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 36:     res[3] = result
+	LDA _RESULT
+	STA _RES+3
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 39:     result = PEEK(addr + 1)
+	LDY #$01
+	LDA (_ADDR),Y	; volatile access
 	STA _RESULT
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 24:     result = PEEK(baddr + 2)
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 40:     res[4] = result
+	LDA _RESULT
+	STA _RES+4
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 41:     result = PEEK(baddr + 2)
 	LDA _BADDR
+	LDX #$00
 	CLC
 	ADC #$02
-	LDY #$00
-	LDA (__MATH0),Y
-	LDX #$00
+	BCC __ZAP_NO_CARRY_1
+	INX
+__ZAP_NO_CARRY_1:
+	STA __TMP0
+	STX __TMP0+1
+	LDA (__TMP0)	; volatile access
 	STA _RESULT
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 25:     result = PEEK($D400 + 3)
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 42:     res[5] = result
+	LDA _RESULT
+	STA _RES+5
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 43:     result = PEEK($D400 + 3)
 	LDA $D403
-	LDX #$00
 	STA _RESULT
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 28:     result = PEEK(LOWW(laddr))
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 44:     res[6] = result
+	LDA _RESULT
+	STA _RES+6
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 47:     result = PEEK(LOWW(laddr))
 	LDA _LADDR
 	LDX _LADDR+1
-	LDY #$00
-	LDA (__MATH0),Y
-	LDX #$00
+	STA __TMP0
+	STX __TMP0+1
+	LDA (__TMP0)	; volatile access
 	STA _RESULT
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 29:     result = PEEK(HIGHW(laddr))
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 48:     res[7] = result
+	LDA _RESULT
+	STA _RES+7
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 49:     result = PEEK(HIGHW(laddr))
 	LDA _LADDR+2
 	LDX _LADDR+3
-	LDY #$00
-	LDA (__MATH0),Y
-	LDX #$00
+	STA __TMP0
+	STX __TMP0+1
+	LDA (__TMP0)	; volatile access
 	STA _RESULT
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 32:     POKE($D400, $42)
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 50:     res[8] = result
+	LDA _RESULT
+	STA _RES+8
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 53:     POKE($D400, $42)
 	LDA #$42
 	STA $D400
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 33:     POKE($D400, val)
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 54:     res[9] = PEEK($D400)
+	LDA $D400
+	STA _RES+9
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 55:     POKE($D400, val)
 	LDA _VAL
 	LDX #$00
 	STA $D400
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 34:     POKE(addr, val)
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 56:     res[10] = PEEK($D400)
+	LDA $D400
+	STA _RES+10
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 57:     POKE(addr, val)
 	LDA _VAL
-	LDX #$00
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 35:     POKE(baddr, val)
+	STA (_ADDR)	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 58:     res[11] = PEEK(addr)
+	LDA (_ADDR)	; volatile access
+	STA _RES+11
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 59:     POKE(baddr, val)
 	LDA _BADDR
 	LDX #$00
-	STA __MATH0
-	STX __MATH0+1
+	STA __TMP0
+	STX __TMP0+1
 	LDA _VAL
-	LDX #$00
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 38:     POKE(addr + 1, val)
-	LDA _ADDR
-	LDX _ADDR+1
-	STX __MATH0+1
-	CLC
-	ADC #$01
-	BCC __ZAP_ADD16C_NC_1
-	INC __MATH0+1
-__ZAP_ADD16C_NC_1:
-	LDX __MATH0+1
-	LDA _VAL
-	LDX #$00
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 39:     POKE(baddr + 2, val)
+	STA (__TMP0)	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 60:     res[12] = PEEK(baddr)
 	LDA _BADDR
+	LDX #$00
+	STA __TMP0
+	STX __TMP0+1
+	LDA (__TMP0)	; volatile access
+	STA _RES+12
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 63:     POKE(addr + 1, val)
+	LDA _VAL
+	LDY #$01
+	STA (_ADDR),Y	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 64:     res[13] = PEEK(addr + 1)
+	LDY #$01
+	LDA (_ADDR),Y	; volatile access
+	STA _RES+13
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 65:     POKE(baddr + 2, val)
+	LDA _BADDR
+	LDX #$00
 	CLC
 	ADC #$02
+	BCC __ZAP_NO_CARRY_2
+	INX
+__ZAP_NO_CARRY_2:
+	STA __TMP0
+	STX __TMP0+1
 	LDA _VAL
+	STA (__TMP0)	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 66:     res[14] = PEEK(baddr + 2)
+	LDA _BADDR
 	LDX #$00
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 40:     POKE($D400 + 3, $FF)
+	CLC
+	ADC #$02
+	BCC __ZAP_NO_CARRY_3
+	INX
+__ZAP_NO_CARRY_3:
+	STA __TMP0
+	STX __TMP0+1
+	LDA (__TMP0)	; volatile access
+	STA _RES+14
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 67:     POKE($D400 + 3, $FF)
 	LDA #$FF
 	STA $D403
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 43:     POKE(addr, LOW(wval))
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 68:     res[15] = PEEK($D400 + 3)
+	LDA $D403
+	STA _RES+15
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 71:     POKE(addr, LOW(wval))
 	LDA _WVAL
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 44:     POKE(addr, HIGH(wval))
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
+	STA (_ADDR)	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 72:     res[16] = PEEK(addr)
+	LDA (_ADDR)	; volatile access
+	STA _RES+16
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 73:     POKE(addr, HIGH(wval))
 	LDA _WVAL+1
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 47:     POKE(addr, LOW(LOWW(lval)))
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
+	STA (_ADDR)	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 74:     res[17] = PEEK(addr)
+	LDA (_ADDR)	; volatile access
+	STA _RES+17
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 77:     POKE(addr, LOW(LOWW(lval)))
 	LDA _LVAL
 	LDX _LVAL+1
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 48:     POKE(addr, HIGH(LOWW(lval)))
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
+	STA (_ADDR)	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 78:     res[18] = PEEK(addr)
+	LDA (_ADDR)	; volatile access
+	STA _RES+18
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 79:     POKE(addr, HIGH(LOWW(lval)))
 	LDA _LVAL
 	LDX _LVAL+1
 	TXA
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 49:     POKE(addr, LOW(HIGHW(lval)))
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
+	STA (_ADDR)	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 80:     res[19] = PEEK(addr)
+	LDA (_ADDR)	; volatile access
+	STA _RES+19
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 81:     POKE(addr, LOW(HIGHW(lval)))
 	LDA _LVAL+2
 	LDX _LVAL+3
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 50:     POKE(addr, HIGH(HIGHW(lval)))
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
+	STA (_ADDR)	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 82:     res[20] = PEEK(addr)
+	LDA (_ADDR)	; volatile access
+	STA _RES+20
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 83:     POKE(addr, HIGH(HIGHW(lval)))
 	LDA _LVAL+2
 	LDX _LVAL+3
 	TXA
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 53:     POKE(addr, val + 1)
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
+	STA (_ADDR)	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 84:     res[21] = PEEK(addr)
+	LDA (_ADDR)	; volatile access
+	STA _RES+21
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 87:     POKE(addr, val + 1)
 	LDA _VAL
 	CLC
 	ADC #$01
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 54:     POKE(addr, $42 + $10)
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
+	STA (_ADDR)	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 88:     res[22] = PEEK(addr)
+	LDA (_ADDR)	; volatile access
+	STA _RES+22
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 89:     POKE(addr, $42 + $10)
 	LDA #$52
-	LDY #$00
-	STA (__MATH0),Y
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 57:     result = PEEK(addr) + 1
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
-	LDY #$00
-	LDA (__MATH0),Y
-	LDX #$00
+	STA (_ADDR)	; volatile access
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 90:     res[23] = PEEK(addr)
+	LDA (_ADDR)	; volatile access
+	STA _RES+23
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 93:     result = PEEK(addr) + 1
+	LDA (_ADDR)	; volatile access
 	CLC
 	ADC #$01
 	STA _RESULT
-; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 58:     result = PEEK(addr) + val
-	LDA _ADDR
-	LDX _ADDR+1
-	STA __MATH0
-	STX __MATH0+1
-	LDY #$00
-	LDA (__MATH0),Y
-	LDX #$00
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 94:     res[24] = result
+	LDA _RESULT
+	STA _RES+24
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 95:     result = PEEK(addr) + val
+	LDA (_ADDR)	; volatile access
 	CLC
 	ADC _VAL
 	STA _RESULT
+; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 96:     res[25] = result
+	LDA _RESULT
+	STA _RES+25
 	RTS
 ; ---------------------------------------------------------------------------
 

@@ -289,6 +289,13 @@ error: POKE() value must be BYTE, use LOW()/HIGH()/LOWW()/HIGHW() for LONG value
 **Cause**: PEEK/POKE operate on single bytes. Address must fit in 16 bits; value must be 8 bits.
 **Fix**: Use narrowing functions as suggested in the error message.
 
+### HIGH() of a BYTE expression (warning)
+```
+warning: HIGH() of a BYTE expression is always 0
+```
+**Cause**: A BYTE value has no high byte. Often a WORD operand was intended: `HIGH(b + 1)` is computed in 8 bits.
+**Fix**: Make the argument a WORD (assign it to a `word` variable first), or remove the call. Constants and enum members do not produce the warning.
+
 ### Return type mismatch
 ```
 error: RETURN type mismatch: expected BYTE, got WORD

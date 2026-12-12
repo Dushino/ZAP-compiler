@@ -10,13 +10,9 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_11
-__MATH1                 = __LVSLOT_12
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
-__LVSLOT_11:	.res 4
-__LVSLOT_12:	.res 4
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
@@ -28,7 +24,7 @@ __LVSLOT_9:	.res 2
 ; Pointer variables
 ; Byte variables
 ; Word variables
-; ZP usage: 21 of 256 bytes ($00-$14), 235 free
+; ZP usage: 13 of 256 bytes ($00-$0C), 243 free
 ; ---------------------------------------------------------------------------
 
 
@@ -101,16 +97,14 @@ _COMBINE$EXTRA          = __LVSLOT_3
 _ADD_W:
 _ADD_W$A                = __LVSLOT_6
 _ADD_W$B                = __LVSLOT_7
-	STA _ADD_W$A
-	STX _ADD_W$A+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 32:     return a + b
-	STA __MATH0
-	STX __MATH0+1
-	LDA _ADD_W$B
-	LDX _ADD_W$B+1
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
+	CLC
+	ADC _ADD_W$B
+	TAY
+	TXA
+	ADC _ADD_W$B+1
+	TAX
+	TYA
 	RTS
 
 
@@ -119,13 +113,11 @@ _ADD_W$B                = __LVSLOT_7
 _GET_VAL:
 _GET_VAL$X              = __LVSLOT_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 36:     return x + 100
-	STX __MATH0+1
 	CLC
 	ADC #$64
-	BCC __ZAP_ADD16C_NC_6
-	INC __MATH0+1
-__ZAP_ADD16C_NC_6:
-	LDX __MATH0+1
+	BCC __ZAP_NO_CARRY_6
+	INX
+__ZAP_NO_CARRY_6:
 	RTS
 
 
@@ -146,11 +138,11 @@ __ZAP_ARR_COPY_7:
 	BNE __ZAP_ARR_COPY_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 48:     r = combine(buf, walk_ptr(buf, 3))
 	LDA #<_MAIN$BUF
-	LDX #>_MAIN$BUF
 	PHA
-	TXA
+	LDA #>_MAIN$BUF
 	PHA
 	LDA #<_MAIN$BUF
+	LDX #>_MAIN$BUF
 	LDY #$03
 	JSR _WALK_PTR
 	TAY
@@ -186,11 +178,11 @@ __ZAP_else_8:
 __ZAP_else_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 63:     r = combine(buf, walk_ptr(buf, 1))
 	LDA #<_MAIN$BUF
-	LDX #>_MAIN$BUF
 	PHA
-	TXA
+	LDA #>_MAIN$BUF
 	PHA
 	LDA #<_MAIN$BUF
+	LDX #>_MAIN$BUF
 	LDY #$01
 	JSR _WALK_PTR
 	TAY
@@ -236,26 +228,7 @@ __ZAP_else_18:
 
 .segment "CODE"
 ; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	RTS
+; Constant Data
 __ARRAY_DATA_1:
 	.byte $0A, $14, $1E, $28, $32
 ; End of file

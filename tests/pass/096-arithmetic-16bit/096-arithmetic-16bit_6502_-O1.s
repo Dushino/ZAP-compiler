@@ -69,28 +69,28 @@ _MAIN$C                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/096-arithmetic-16bit/096-arithmetic-16bit.zap 8:     result = a + b * (c + 1) - 10 ; 1000 + 200 * 51 - 10 = 1000 + 10200 - 10 = 11190 (0x2B96)
 	LDA _MAIN$C
 	LDX _MAIN$C+1
-	STX __MATH0+1
 	CLC
 	ADC #$01
-	BCC __ZAP_ADD16C_NC_1
-	INC __MATH0+1
-__ZAP_ADD16C_NC_1:
+	BCC __ZAP_NO_CARRY_1
+	INX
+__ZAP_NO_CARRY_1:
 	STA __MATH0
+	STX __MATH0+1
 	LDA _MAIN$B
 	LDX _MAIN$B+1
 	JSR __MUL16_AX
-	STA __MATH0
-	STX __MATH0+1
-	LDA _MAIN$A
-	LDX _MAIN$A+1
-	JSR __ADD16_AX
-	LDA __MATH0
+	CLC
+	ADC _MAIN$A
+	TAY
+	TXA
+	ADC _MAIN$A+1
+	TAX
+	TYA
 	SEC
 	SBC #$0A
-	BCS __ZAP_SUB16C_NC_2
-	DEC __MATH0+1
-__ZAP_SUB16C_NC_2:
-	LDX __MATH0+1
+	BCS __ZAP_NO_CARRY_2
+	DEX
+__ZAP_NO_CARRY_2:
 	STA _RESULT
 	STX _RESULT+1
 	RTS
@@ -99,25 +99,7 @@ __ZAP_SUB16C_NC_2:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	RTS
+; __MUL16_AX: right operand (word) in A/X
 __MUL16_AX:
 	STA __MATH1
 	STX __MATH1+1

@@ -10,11 +10,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_17
-__MATH1                 = __LVSLOT_18
-__TMP0                  = __LVSLOT_19
-__TMP1:	.res 2
-__TMP2                  = __LVSLOT_20
 __TMP3                  = __LVSLOT_21
 __TMP4                  = __LVSLOT_22
 ; Fixed-address variables
@@ -27,11 +22,7 @@ __LVSLOT_12:	.res 4
 __LVSLOT_13:	.res 4
 __LVSLOT_14:	.res 4
 __LVSLOT_15:	.res 2
-__LVSLOT_17:	.res 4
-__LVSLOT_18:	.res 4
-__LVSLOT_19:	.res 2
 __LVSLOT_2:	.res 1
-__LVSLOT_20:	.res 2
 __LVSLOT_21:	.res 2
 __LVSLOT_22:	.res 2
 __LVSLOT_3:	.res 1
@@ -46,7 +37,7 @@ __LVSLOT_9:	.res 2
 _MAIN$TARGET:	.res 1
 ; Word variables
 ; Long variables
-; ZP usage: 49 of 256 bytes ($00-$30), 207 free
+; ZP usage: 35 of 256 bytes ($00-$22), 221 free
 ; ---------------------------------------------------------------------------
 
 
@@ -124,10 +115,10 @@ __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 62:     for i = a + 1 to b * 2     ; start=3, end=10, iters: 3..9 -> 7
 	LDA _MAIN$A
 	CLC
-	ADC #1
+	ADC #$01
 	STA _MAIN$I
 	LDA _MAIN$B
-	ASL
+	ASL A
 	STA _MAIN$FOR_END_1
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_1
@@ -186,8 +177,8 @@ __ZAP_else_21:
 __ZAP_for_body_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 82:         cnt = cnt + 1
 	INC _MAIN$CNT
-	LDA _MAIN$W
 	CLC
+	LDA _MAIN$W
 	ADC _MAIN$WS
 	STA _MAIN$W
 	LDA _MAIN$W+1
@@ -244,19 +235,27 @@ __ZAP_else_40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 100:     cnt = 0
 	STZ _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 101:     for w = wa + 2 to wb * 3   ; start=5, end=15, iters: 5..14 -> 10
-	LDA _MAIN$WA
 	CLC
+	LDA _MAIN$WA
 	ADC #$02
 	STA _MAIN$W
 	LDA _MAIN$WA+1
 	ADC #$00
 	STA _MAIN$W+1
 	LDA _MAIN$WB
-	STA __MATH0
-	STZ __MATH0+1
-	LDA #$03
-	LDX #$00
-	JSR __MUL16_AX
+	STA __TMP3
+	STZ __TMP3+1
+	STZ __TMP4
+	ASL A
+	ROL __TMP4
+	CLC
+	ADC __TMP3
+	TAX
+	LDA __TMP4
+	ADC __TMP3+1
+	STA __TMP4
+	TXA
+	LDX __TMP4
 	STA _MAIN$FOR_END_2
 	STX _MAIN$FOR_END_2+1
 	JMP __ZAP_for_next_45
@@ -490,38 +489,31 @@ __ZAP_else_87:
 	LDX #>_MAIN$ARR
 	STA _MAIN$PTR
 	STX _MAIN$PTR+1
+	CLC
+	ADC #$04
+	BCC __ZAP_NO_CARRY_90
+	INX
+__ZAP_NO_CARRY_90:
 	STA _MAIN$FOR_END_4
 	STX _MAIN$FOR_END_4+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA #$04
-	STA __MATH1
-	LDA #$00
-	STZ __MATH1+1
-	JSR __ADD16
-	LDA __MATH0
-	LDX __MATH0+1
-	STA _MAIN$FOR_END_4
-	STX _MAIN$FOR_END_4+1
-	JMP __ZAP_for_next_92
-__ZAP_for_body_90:
+	JMP __ZAP_for_next_93
+__ZAP_for_body_91:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 148:         ptr^ = 1
 	LDA #$01
 	STA (_MAIN$PTR)
 	INC _MAIN$PTR
-	BNE __ZAP_INC_WORD_94
+	BNE __ZAP_INC_WORD_95
 	INC _MAIN$PTR+1
-__ZAP_INC_WORD_94:
-__ZAP_for_next_92:
+__ZAP_INC_WORD_95:
+__ZAP_for_next_93:
 	LDX _MAIN$PTR+1
 	CPX _MAIN$FOR_END_4+1
-	BCC __ZAP_for_body_90
-	BNE __ZAP_endfor_93
+	BCC __ZAP_for_body_91
+	BNE __ZAP_endfor_94
 	LDA _MAIN$PTR
 	CMP _MAIN$FOR_END_4
-	BCC __ZAP_for_body_90
-__ZAP_endfor_93:
+	BCC __ZAP_for_body_91
+__ZAP_endfor_94:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 150:     sum = arr[0] + arr[1] + arr[2] + arr[3]
 	LDA _MAIN$ARR
 	CLC
@@ -533,10 +525,10 @@ __ZAP_endfor_93:
 	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 151:     if sum == 4
 	CMP #$04
-	BNE __ZAP_else_97
+	BNE __ZAP_else_98
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 152:         result = result + 1     ; 11
 	INC _RESULT
-__ZAP_else_97:
+__ZAP_else_98:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 156:     ptr = @target               ; target = 6
 	LDA #<_MAIN$TARGET
 	LDX #>_MAIN$TARGET
@@ -550,88 +542,24 @@ __ZAP_else_97:
 	STA _MAIN$FOR_END_5
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_5
-	BCS __ZAP_endfor_103
-__ZAP_for_body_100:
+	BCS __ZAP_endfor_104
+__ZAP_for_body_101:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 159:         cnt = cnt + 1
 	INC _MAIN$CNT
 	INC _MAIN$I
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_5
-	BCC __ZAP_for_body_100
-__ZAP_endfor_103:
+	BCC __ZAP_for_body_101
+__ZAP_endfor_104:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 161:     if cnt == 6
 	LDA _MAIN$CNT
 	CMP #$06
-	BNE __ZAP_else_104
+	BNE __ZAP_else_105
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 162:         result = result + 1     ; 12
 	INC _RESULT
-__ZAP_else_104:
+__ZAP_else_105:
 	RTS
 
 
 .segment "CODE"
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
-__MUL16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __MUL16: 16x16=32 multiply (shift-add implementation)
-; Input: __MATH0 low word (multiplicand), __MATH1 low word (multiplier)
-; Output: __MATH0=product (32-bit)
-__MUL16:
-	LDA __MATH0
-	STA __TMP0
-	LDA __MATH0+1
-	STA __TMP1
-	STZ __TMP2
-	STZ __TMP3
-	LDA __MATH1
-	STA __TMP4
-	LDA __MATH1+1
-	STA __TMP4+1
-	STZ __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	LDX #$10
-MUL16_LOOP:
-	LSR __TMP4+1
-	ROR __TMP4
-	BCC MUL16_SKIP
-	LDA __MATH0
-	CLC
-	ADC __TMP0
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __TMP1
-	STA __MATH0+1
-	LDA __MATH0+2
-	ADC __TMP2
-	STA __MATH0+2
-	LDA __MATH0+3
-	ADC __TMP3
-	STA __MATH0+3
-MUL16_SKIP:
-	ASL __TMP0
-	ROL __TMP1
-	ROL __TMP2
-	ROL __TMP3
-	DEX
-	BNE MUL16_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
-	RTS
+; End of file

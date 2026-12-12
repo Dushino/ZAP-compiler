@@ -13,9 +13,6 @@
 ; System variables
 __MATH0                 = __LVSLOT_3
 __MATH1                 = __LVSLOT_4
-__TMP0                  = __LVSLOT_5
-__TMP1:	.res 2
-__TMP2                  = __LVSLOT_6
 __TMP3                  = __LVSLOT_7
 __TMP4                  = __LVSLOT_8
 ; Fixed-address variables
@@ -24,12 +21,10 @@ _RESULT                 = $0200
 __LVSLOT_1:	.res 2
 __LVSLOT_3:	.res 4
 __LVSLOT_4:	.res 4
-__LVSLOT_5:	.res 2
-__LVSLOT_6:	.res 2
 __LVSLOT_7:	.res 2
 __LVSLOT_8:	.res 2
 ; Word variables
-; ZP usage: 20 of 256 bytes ($00-$13), 236 free
+; ZP usage: 14 of 256 bytes ($00-$0D), 242 free
 
 
 .segment "CODE"
@@ -56,12 +51,19 @@ _MAIN$W                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 20:     w *= 3
 	LDA _MAIN$W
 	LDX _MAIN$W+1
-	STA __MATH0
+	STA __TMP3
+	STX __TMP3+1
+	STX __TMP4
+	ASL A
+	ROL __TMP4
+	CLC
+	ADC __TMP3
+	TAX
+	LDA __TMP4
+	ADC __TMP3+1
+	STA __TMP4
 	TXA
-	STA __MATH0+1
-	LDA #$03
-	LDX #$00
-	JSR __MUL16_AX
+	LDX __TMP4
 	STA _MAIN$W
 	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 21:     if w == 300
@@ -83,11 +85,9 @@ __ZAP_endif_2:
 	LDA _MAIN$W
 	LDX _MAIN$W+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
+	STX __MATH0+1
 	LDA #$05
-	LDX #$00
-	JSR __DIV16_AX
+	JSR __DIV16_8_A
 	STA _MAIN$W
 	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 27:     if w == 60
@@ -109,11 +109,9 @@ __ZAP_endif_6:
 	LDA _MAIN$W
 	LDX _MAIN$W+1
 	STA __MATH0
-	TXA
-	STA __MATH0+1
+	STX __MATH0+1
 	LDA #$11
-	LDX #$00
-	JSR __MOD16_AX
+	JSR __MOD16_8_A
 	STA _MAIN$W
 	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 33:     if w == 9
@@ -197,92 +195,29 @@ __ZAP_endif_22:
 .segment "CODE"
 ; ---------------------------------------------------------------------------
 ; Math Runtime Routines
-; __MUL16_AX: right operand (word) in A/X
-__MUL16_AX:
+; __DIV16_8_A: right operand (byte) in A
+__DIV16_8_A:
 	STA __MATH1
-	STX __MATH1+1
-; __MUL16: 16x16=32 multiply (shift-add implementation)
-; Input: __MATH0 low word (multiplicand), __MATH1 low word (multiplier)
-; Output: __MATH0=product (32-bit)
-__MUL16:
-	LDA __MATH0
-	STA __TMP0
-	LDA __MATH0+1
-	STA __TMP1
-	LDA #$00
-	STA __TMP2
-	LDA #$00
-	STA __TMP3
-	LDA __MATH1
-	STA __TMP4
-	LDA __MATH1+1
-	STA __TMP4+1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDX #$10
-MUL16_LOOP:
-	LSR __TMP4+1
-	ROR __TMP4
-	BCC MUL16_SKIP
-	LDA __MATH0
-	CLC
-	ADC __TMP0
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __TMP1
-	STA __MATH0+1
-	LDA __MATH0+2
-	ADC __TMP2
-	STA __MATH0+2
-	LDA __MATH0+3
-	ADC __TMP3
-	STA __MATH0+3
-MUL16_SKIP:
-	ASL __TMP0
-	ROL __TMP1
-	ROL __TMP2
-	ROL __TMP3
-	DEX
-	BNE MUL16_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
-	RTS
-; __DIV16_AX: right operand (word) in A/X
-__DIV16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __DIV16: 16/16=16 divide
-; Input: __MATH0 low word (dividend), __MATH1 low word (divisor)
+; __DIV16_8: 16/8=16 divide
+; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
 ; Output: __MATH0=quotient (low word)
-__DIV16:
+__DIV16_8:
 	LDA #$00
 	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
-	LDX #16
+	LDX #$10
 	CLC
-DIV16_LOOP:
+DIV16_8_LOOP:
 	ROL __MATH0
 	ROL __MATH0+1
 	ROL __MATH0+2
-	ROL __MATH0+3
 	LDA __MATH0+2
 	CMP __MATH1
-	LDA __MATH0+3
-	SBC __MATH1+1
-	BCC DIV16_SKIP
-	LDA __MATH0+2
+	BCC DIV16_8_SKIP
 	SBC __MATH1
 	STA __MATH0+2
-	LDA __MATH0+3
-	SBC __MATH1+1
-	STA __MATH0+3
-DIV16_SKIP:
+DIV16_8_SKIP:
 	DEX
-	BNE DIV16_LOOP
+	BNE DIV16_8_LOOP
 	ROL __MATH0
 	ROL __MATH0+1
 	LDA #$00
@@ -291,47 +226,35 @@ DIV16_SKIP:
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
-; __MOD16_AX: right operand (word) in A/X
-__MOD16_AX:
+; __MOD16_8_A: right operand (byte) in A
+__MOD16_8_A:
 	STA __MATH1
-	STX __MATH1+1
-; __MOD16: 16%16=16 modulo
-; Input: __MATH0 low word (dividend), __MATH1 low word (divisor)
-; Output: __MATH0=remainder (low word)
-__MOD16:
+; __MOD16_8: 16%8=8 modulo
+; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
+; Output: __MATH0=remainder (low byte)
+__MOD16_8:
 	LDA #$00
 	STA __MATH0+2
-	LDA #$00
-	STA __MATH0+3
 	LDX #16
 	CLC
-MOD16_LOOP:
+MOD16_8_LOOP:
 	ROL __MATH0
 	ROL __MATH0+1
 	ROL __MATH0+2
-	ROL __MATH0+3
 	LDA __MATH0+2
 	CMP __MATH1
-	LDA __MATH0+3
-	SBC __MATH1+1
-	BCC MOD16_SKIP
-	LDA __MATH0+2
+	BCC MOD16_8_SKIP
 	SBC __MATH1
 	STA __MATH0+2
-	LDA __MATH0+3
-	SBC __MATH1+1
-	STA __MATH0+3
-MOD16_SKIP:
+MOD16_8_SKIP:
 	DEX
-	BNE MOD16_LOOP
+	BNE MOD16_8_LOOP
 	LDA __MATH0+2
 	STA __MATH0
-	LDA __MATH0+3
-	STA __MATH0+1
 	LDA #$00
+	STA __MATH0+1
 	STA __MATH0+2
 	STA __MATH0+3
 	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 ; End of file

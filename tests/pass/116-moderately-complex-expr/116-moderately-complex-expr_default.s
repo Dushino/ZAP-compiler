@@ -11,30 +11,24 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_7
 __MATH0                 = __LVSLOT_8
 __MATH1                 = __LVSLOT_9
 __TMP0                  = __LVSLOT_10
 __TMP1:	.res 2
-__TMP2                  = __LVSLOT_11
-__TMP3                  = __LVSLOT_12
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
 __LVSLOT_10:	.res 2
-__LVSLOT_11:	.res 2
-__LVSLOT_12:	.res 2
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 1
 __LVSLOT_5:	.res 1
 __LVSLOT_6:	.res 1
-__LVSLOT_7:	.res 32
 __LVSLOT_8:	.res 4
 __LVSLOT_9:	.res 4
 ; Byte variables
-; ZP usage: 54 of 256 bytes ($00-$35), 202 free
+; ZP usage: 18 of 256 bytes ($00-$11), 238 free
 
 
 .segment "CODE"
@@ -79,31 +73,21 @@ _MAIN$F                 = __LVSLOT_6
 	LDA _MAIN$A
 	CLC
 	ADC _MAIN$B
-	STA __MATH0
-	LDA __MATH0
-	STA __MATH_STACK+0
+	STA __TMP1
 	LDA _MAIN$C
 	CLC
 	ADC _MAIN$D
 	STA __MATH0
-	LDA __MATH_STACK+0
-	LDX #$00
+	LDA __TMP1
 	JSR __MUL8_A
-	STA __MATH_STACK+0
+	STA __TMP1
 	LDA _MAIN$E
 	CLC
 	ADC _MAIN$F
-	STA __MATH0
-	LDA __MATH0
-	ASL
-	STA __MATH0
-	LDA __MATH_STACK+0
-	STA __MATH1
-	LDA __MATH0
+	ASL A
+	LDX #$00
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0
+	ADC __TMP1
 	STA _RESULT
 	RTS
 ; ---------------------------------------------------------------------------

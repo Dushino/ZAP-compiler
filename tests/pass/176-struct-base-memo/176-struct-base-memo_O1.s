@@ -14,10 +14,8 @@
 _VECS                   = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_2:	.res 2
 ; Byte variables
-; Word variables
-; ZP usage: 3 of 256 bytes ($00-$02), 253 free
+; ZP usage: 1 of 256 bytes ($00-$00), 255 free
 
 
 .segment "CODE"
@@ -38,7 +36,6 @@ _HELPER:
 ; -- Procedure MAIN --
 _MAIN:
 _MAIN$I                 = __LVSLOT_1
-_MAIN$__SBM_1           = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/176-struct-base-memo/176-struct-base-memo.zap 17:     byte i = 3
 	LDA #$03
 	STA _MAIN$I

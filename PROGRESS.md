@@ -1,5 +1,84 @@
 # Progress Tracker
 
+## Operands, addresses and optimizer rewritten on a checked base (2026-12-12)
+
+Started as group 1 of the ToDo (pointer to volatile data, peephole audit, small items). Test
+matrices written for it showed that many ordinary statements were compiled wrongly, so the
+affected parts of the code generator were replaced instead of patched.
+
+### Errors found (all of them also in the previous versions)
+
+| Source | Wrong result |
+|---|---|
+| `a + f(x) + 1`, `w & f(x)`, `p + f(x)` | left operand kept in `__MATH0` / `__TMP1` / the target, destroyed by the call |
+| `g - a[i] * 2`, `g + (a[i] - a[i-1])`, `(a & 48) ^ ~b` | the same without a call |
+| `x = 5` / `x = f()` with `f` reading `x` | first store removed (AST dead-store elimination) |
+| `s.arr[i]`, array field at offset > 0 | `#>_S+3` is `(>_S)+3` in ca65: wrong page |
+| `arr[i].f` after a branch / call / changed `i` | address memo `__SBM_n` used although not computed |
+| `p = q` (struct pointers) | copied sizeof(struct) bytes over the following variables |
+| `s.lp = @l` (`long ^` field) | stored 4 bytes of `__MATH0` |
+| `word w = p + i`, `lp = lp + 1 + 2` | offset not scaled by the element size |
+| `a[f(x)] = v`, `p[f(x)]`, `p^.arr[i] = v` | address or value destroyed by the index computation |
+| `w &= b` | read the byte behind `b` |
+| `p[i] + 1`, `p[i] == 20` | element typed as a pointer (wrong width / rejected) |
+| `arr + i` | loaded the contents of the array |
+| `if a * b`, `if f()` with `return w1 * b2` | Z flag reflected X, not the BYTE result |
+| `PEEK(b + 2)`, `PEEK(LOWW(l))` | read through an unset `__MATH0` |
+| const struct with LONG / pointer / array fields | wrong layout in ROM |
+| -O1: `LDX #0` before `ASL`, dead `LDX`, `LDX … TXA`, `TAX/STX`, `STA/LDA` rules | ignored later use of X, Y changes, aliases, branch targets |
+| user ASM blocks | rewritten by three -O1 passes, by jump threading and by branch inversion |
+
+### What changed
+
+- **RPN evaluator removed** (about 1 500 lines). `_gen_binary` → `_gen_inline_alu`,
+  `_gen_shift`, `_gen_mul_div_const`, `_gen_mul_div_16`, `_gen_math_binop`. Measured before
+  the removal: without RPN the tests ran 12 % faster and were 2 % smaller.
+- **`_gen_with_saved_left`** decides from the generated code of the other operand whether a
+  value may stay in TMP1 or must go to the stack.
+- **One address computation** for loads and stores: `_analyse_location`, `_gen_location`,
+  `_emit_location_load`, `_emit_location_store`, `_gen_memory_load`, `_gen_memory_store`.
+  Replaces `_gen_subscript`, `_gen_multidim_subscript`, `_gen_field_access`, `_gen_deref`,
+  `_emit_field_via_ptr` and nine store paths in `gen_assign`.
+- **Struct values** at any location (`_gen_struct_copy`, `_gen_two_addresses`), constant data
+  laid out by types (`_const_data_label`).
+- **Constant multiplication** by Horner's scheme; constant shifts with byte moves.
+- **`SemType.is_long`, `SemType.pointee_size`** instead of `base == "LONG"` and eight copies
+  of the pointer scaling.
+- **`regopt.py`**: interprocedural register liveness (live at `JSR f` = live at the entry of
+  `f`), flags at `RTS` only if a caller uses them, math routines do not touch user memory, new
+  rules (see ARCHITECTURE), complete rewriting of a segment per round. The old limit of 400
+  rewrites left long code without labels unoptimised. Compile time of large programs with
+  -O1 dropped from 3.3 s to 0.5 s.
+- **Peephole**: only control flow is left; it alternates with regopt.
+- **`asm_blocks.py`**: ASM blocks are hidden from all text passes.
+- **`volatile` pointers** protect the data behind them; PEEK / POKE are always performed
+  (`; volatile access` mark).
+- **PEEK / POKE** with `word_var + byte_var` or `+ constant` use `(p),Y` directly
+  (`_gen_raw_location`). This was the reason why Action! won in `test_f()` of
+  benchmarks.zap: the inner loop has 7 instructions instead of 15 (not yet timed on the
+  machine).
+- **Zero-page budget**: scalar locals with a shared slot were counted twice in
+  `assign_zeropage`; in larger programs the compiler did not know that they are in zero page.
+- **Parser**: `^` before `(`, `~` or `@` is XOR (`_caret_is_xor`).
+- **`_set_flags_from_a()`** before every BEQ/BNE on a BYTE value and before the RTS of a BYTE
+  function (callers rely on `JSR _F / BEQ`).
+- **Sema**: warning for `HIGH()` of a BYTE expression; element type of `p[i]`.
+- 36 unused methods removed (`generated_tests/opt_audit/unused_methods.py` lists them).
+  `codegen_expr.py` went from 17 700 to 10 100 lines.
+
+### Verification
+
+- `combo.py --truth` (new): 7 380 results × 3 value sets.
+- `combo.py`: 23 484 results; `combo.py --leaves` (new): about 20 000–30 000 per context, 10
+  contexts; `storecombo.py` (new): 38 376; `ptrcombo.py` (new): 27 552. No differences from
+  the models in all 4 variants.
+- Tests: 275 pass + 154 fail, 0 errors. New tests 283–309; 200, 205, 206 and 207 now check
+  every result at a fixed address.
+- Size / speed over all old tests: default −11.1 % bytes, −14.4 % cycles; -O1 −10.8 % /
+  −14.8 %; -6502 -O1 −12.4 % / −14.9 %.
+- All examples assemble in 4 variants. The BIOS compiles and links (code 829 → 820 bytes,
+  all 11 ASM blocks identical); it was not run.
+
 ## Fix: FOR bound / step evaluated once (2026-12-11)
 
 ### Problem (pre-existing)

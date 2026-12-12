@@ -77,8 +77,7 @@ _MAKE_FLAT$R            = __LVSLOT_3
 	LDA _MAKE_FLAT$V+3
 	STA _MAKE_FLAT$R+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 42:     r.pad = 0
-	LDA #$00
-	STA _MAKE_FLAT$R+5
+	STZ _MAKE_FLAT$R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 43:     return r
 	LDA #<_MAKE_FLAT$R
 	STA __TMP0
@@ -182,23 +181,15 @@ __ZAP_endif_6:
 	STZ _PT+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 66:     fptr^.val = $11223344
 	LDA #$44
-	STA __MATH0
-	LDA #$33
-	STA __MATH0+1
-	LDA #$22
-	STA __MATH0+2
-	LDA #$11
-	STA __MATH0+3
-	LDA __MATH0
 	LDY #$01
 	STA (_FPTR),Y
-	LDA __MATH0+1
+	LDA #$33
 	INY
 	STA (_FPTR),Y
-	LDA __MATH0+2
+	LDA #$22
 	INY
 	STA (_FPTR),Y
-	LDA __MATH0+3
+	LDA #$11
 	INY
 	STA (_FPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 67:     if fptr^.val == $11223344
@@ -235,8 +226,7 @@ __ZAP_then_11:
 __ZAP_else_9:
 __ZAP_endif_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 72:     ou.x = 0
-	LDA #$00
-	STA _OU
+	STZ _OU
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 73:     ou.sub.n = $0A0B0C0D
 	LDA #$0D
 	STA _OU+1

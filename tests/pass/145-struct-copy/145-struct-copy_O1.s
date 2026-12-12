@@ -129,9 +129,9 @@ __ZAP_else_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/145-struct-copy/145-struct-copy.zap 66:     p4 = make_point()
 	JSR _MAKE_POINT
 	LDA #<__RETBUF_MAKE_POINT
+	LDX #>__RETBUF_MAKE_POINT
 	STA __TMP0
-	LDA #>__RETBUF_MAKE_POINT
-	STA __TMP0+1
+	STX __TMP0+1
 	LDA #<_MAIN$P4
 	STA __TMP2
 	LDA #>_MAIN$P4

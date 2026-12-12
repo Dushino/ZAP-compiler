@@ -11,19 +11,15 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_5
-__MATH1                 = __LVSLOT_6
 ; Fixed-address variables
 _RESULT                 = $0200
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 1
-__LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 4
 ; Byte variables
 ; Word variables
-; ZP usage: 13 of 256 bytes ($00-$0C), 243 free
+; ZP usage: 5 of 256 bytes ($00-$04), 251 free
 
 
 .segment "CODE"
@@ -53,14 +49,9 @@ _MAIN$B                 = __LVSLOT_3
 	STA _MAIN$W2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/217-byte-target-word-operands/217-byte-target-word-operands.zap 13:     b = w1 + w2     ; BYTE target -> low byte of $0300 = $00
 	LDA _MAIN$W1
-	STA __MATH0
-	LDA _MAIN$W2
-	STA __MATH1
-	LDA __MATH0
+	LDX _MAIN$W1+1
 	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0
+	ADC _MAIN$W2
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/217-byte-target-word-operands/217-byte-target-word-operands.zap 14:     result = b
 	LDA _MAIN$B

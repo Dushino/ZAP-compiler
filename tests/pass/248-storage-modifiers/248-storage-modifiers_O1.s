@@ -62,6 +62,7 @@ _CHECK:
 _CHECK$COND             = __LVSLOT_1
 	STA _CHECK$COND
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 24:     if cond != 0
+	LDA _CHECK$COND
 	BEQ __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 25:         result += 1
 	INC _RESULT
@@ -173,10 +174,7 @@ __ZAP_bool_end_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 53:     check(zp_arr[0] == 1)              ; [6]
 	LDA _ZP_ARR
 	CMP #$01
-	BNE __ZAP_bool_false_23
-	LDA #$01
-	JMP __ZAP_bool_end_24
-__ZAP_bool_false_23:
+	BEQ __ZAP_bool_end_24
 	LDA #$00
 __ZAP_bool_end_24:
 	JSR _CHECK

@@ -167,23 +167,15 @@ __ZAP_else_5:
 	STZ _PT+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 66:     fptr^.val = $11223344
 	LDA #$44
-	STA __MATH0
-	LDA #$33
-	STA __MATH0+1
-	LDA #$22
-	STA __MATH0+2
-	LDA #$11
-	STA __MATH0+3
-	LDA __MATH0
 	LDY #$01
 	STA (_FPTR),Y
-	LDA __MATH0+1
+	LDA #$33
 	INY
 	STA (_FPTR),Y
-	LDA __MATH0+2
+	LDA #$22
 	INY
 	STA (_FPTR),Y
-	LDA __MATH0+3
+	LDA #$11
 	INY
 	STA (_FPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 67:     if fptr^.val == $11223344

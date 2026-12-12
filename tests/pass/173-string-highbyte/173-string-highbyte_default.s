@@ -11,9 +11,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH0                 = __LVSLOT_4
-__MATH1                 = __LVSLOT_5
-__TMP0                  = __LVSLOT_6
 ; Fixed-address variables
 _GNAME                  = $9C4A
 _OUT0                   = $9C40
@@ -26,12 +23,9 @@ _OUT6                   = $9C46
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 1
-__LVSLOT_4:	.res 4
-__LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 2
 ; Pointer variables
 ; Byte variables
-; ZP usage: 13 of 256 bytes ($00-$0C), 243 free
+; ZP usage: 3 of 256 bytes ($00-$02), 253 free
 
 
 .segment "CODE"
@@ -72,20 +66,8 @@ _BYTE_AT$IDX            = __LVSLOT_2
 	STX _BYTE_AT$PTR+1
 	STY _BYTE_AT$IDX
 ; /home/dusan/src/ZAP-compiler/tests/pass/173-string-highbyte/173-string-highbyte.zap 12:     return (ptr + idx)^
-	LDA _BYTE_AT$PTR
-	LDX _BYTE_AT$PTR+1
-	STA __MATH0
-	TXA
-	STA __MATH0+1
-	LDA _BYTE_AT$IDX
-	LDX #$00
-	JSR __ADD16_AX
-	LDA __MATH0
-	LDX __MATH0+1
-	STA __TMP0
-	STX __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDY _BYTE_AT$IDX
+	LDA (_BYTE_AT$PTR),Y
 	RTS
 
 
@@ -125,26 +107,6 @@ _MAIN:
 
 
 .segment "CODE"
-; ---------------------------------------------------------------------------
-; Math Runtime Routines
-; __ADD16_AX: right operand (word) in A/X
-__ADD16_AX:
-	STA __MATH1
-	STX __MATH1+1
-; __ADD16: 16-bit addition (accumulator style)
-; Input: __MATH0 low word (left operand), __MATH1 low word (right operand)
-; Output: __MATH0=sum (32-bit, high word cleared)
-__ADD16:
-	LDA __MATH0
-	CLC
-	ADC __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	ADC __MATH1+1
-	STA __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
-	RTS
 ; ---------------------------------------------------------------------------
 ; Constant Data
 __STR_DATA_1:
