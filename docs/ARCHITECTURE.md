@@ -21,8 +21,7 @@ The pipeline is implemented in `compiler.py` (entry point) and `compiler_pipelin
 Source file (.zap)
      │
      ▼
-1. Preprocessor        preprocessor.py     .define, .ifdef/.ifndef/.else/.endif,
-                                           .include, .incbin, .error/.warning/.info
+1. Preprocessor        preprocessor.py     .define, .undef, .ifdef/.ifndef/.else/.endif
      │
      ▼
 2. Module System       module_system.py    Resolves .module / .include dependencies,
@@ -33,13 +32,16 @@ Source file (.zap)
      │
      ▼
 4. Semantic Analysis
-   ├── EnumAnalyzer     sema.py             Registers enum members as compile-time consts
-   ├── StructAnalyzer   sema.py             Calculates struct sizes and field offsets
+   ├── EnumAnalyzer     sema.py             ┐ enums, structs / unions and scalar constants in
+   ├── StructAnalyzer   sema.py             ┘ any order (_analyze_compile_time_decls)
    ├── DeclarationAnalyzer sema.py          Resolves global variable/const/array/port declarations
    ├── ProcAnalyzer     sema_proc.py        Registers and type-checks procedure bodies
    ├── FuncAnalyzer     sema_func.py        Registers and type-checks function bodies;
    │                                        validates return type against declaration
    └── ExprTypeChecker  sema_expr.py        Validates all expressions; handles promotion and casts
+     │
+     ▼
+   Default arguments    compiler_pipeline.py _fill_default_args() completes all calls
      │
      ▼
 5. Constant Folding     constfold.py        Folds constant expressions at compile time
@@ -71,31 +73,33 @@ Output assembly (.s)    ca65 format
 
 | File | Lines | Role |
 |---|---|---|
-| `compiler.py` | ~235 | CLI entry point; parses flags, invokes pipeline |
-| `compiler_pipeline.py` | ~1970 | Full pipeline orchestration; `compile_program()` |
-| `preprocessor.py` | ~125 | Macro/include preprocessor |
-| `module_system.py` | ~905 | Multi-file module resolution |
-| `tokenizer.py` | ~515 | Lexer; produces token stream |
-| `token_types.py` | ~25 | Token type constants |
-| `parser.py` | ~1845 | Recursive-descent parser → AST |
-| `ast_nodes.py` | ~590 | AST dataclass definitions |
-| `sema.py` | ~855 | Declaration, struct, and enum analysis |
+| `compiler.py` | ~300 | CLI entry point; parses flags, invokes pipeline |
+| `compiler_pipeline.py` | ~2050 | Full pipeline orchestration; `compile_program()` |
+| `preprocessor.py` | ~130 | Macro/include preprocessor |
+| `module_system.py` | ~810 | Multi-file module resolution |
+| `tokenizer.py` | ~560 | Lexer; produces token stream |
+| `token_types.py` | ~30 | Token type constants |
+| `parser.py` | ~1800 | Recursive-descent parser → AST |
+| `ast_nodes.py` | ~610 | AST dataclass definitions |
+| `sema.py` | ~1000 | Declaration, struct, and enum analysis |
 | `sema_expr.py` | ~600 | Expression type checker |
-| `sema_proc.py` | ~735 | Procedure body analysis |
-| `sema_func.py` | ~565 | Function body analysis; return type validation |
-| `sema_types.py` | ~25 | `ExprType` / `ExprKind` definitions |
-| `symbols.py` | ~305 | Symbol tables, `SemType`, `StructInfo`, `ProcSymbol` |
-| `constfold.py` | ~130 | Constant expression folding |
-| `constsubst.py` | ~65 | Const/enum → literal substitution |
+| `sema_proc.py` | ~330 | Procedure body analysis |
+| `sema_func.py` | ~320 | Function body analysis; return type validation |
+| `sema_types.py` | ~30 | `ExprType` / `ExprKind` definitions |
+| `symbols.py` | ~360 | Symbol tables, `SemType`, `StructInfo`, `ProcSymbol` |
+| `constfold.py` | ~210 | Constant expression folding |
+| `constsubst.py` | ~90 | Const/enum → literal substitution |
 | `dce.py` | ~100 | Dead code elimination |
-| `jump_threading.py` | ~90 | Jump chain threading |
-| `label_cleanup.py` | ~85 | Unused label removal |
-| `regopt.py` | ~1080 | Register / flag / memory value tracking pass (-O1) |
-| `asm_blocks.py` | ~50 | Hides user ASM blocks from the text passes |
-| `codegen_expr.py` | ~10100 | Code generation + control-flow passes |
-| `errors.py` | ~60 | `SemanticError` with file/line/col context |
-| `identifier.py` | ~145 | Identifier validation helpers |
-| `version.py` | 1 | Version string (`0.2.0`) |
+| `jump_threading.py` | ~110 | Jump chain threading |
+| `label_cleanup.py` | ~90 | Unused label removal |
+| `regopt.py` | ~1100 | Register / flag / memory value tracking pass (-O1) |
+| `asm_blocks.py` | ~60 | Hides user ASM blocks from the text passes |
+| `codegen_expr.py` | ~9850 | Code generation + control-flow passes |
+| `errors.py` | ~80 | `SemanticError` with file/line/col context |
+| `ast_walker.py` | ~420 | Traversal of the AST used by all analyses |
+| `sema_shared.py` | ~720 | Checks shared by procedures and functions: statements, definite assignment, argument widths, CASE labels |
+| `cfgparser.py` | ~190 | Reads the zero-page start from an ld65 configuration |
+| `version.py` | ~7 | Version string |
 
 ---
 
@@ -167,7 +171,7 @@ Zero page (compiler-reserved):
   MATH0       4 bytes — primary math operand / result (LONG-capable)
   MATH1       4 bytes — secondary math operand
   MATH_STACK  32 bytes — spill stack for nested expressions
-  TMP0–TMP15  2 bytes each — temporary pointers and intermediate values
+  TMP0–TMP5   2 bytes each — temporary pointers and intermediate values
 ```
 
 ### Expressions
@@ -241,16 +245,11 @@ Complex operations are delegated to generated subroutines appended to the output
 
 | Routine | Operation |
 |---|---|
-| `MUL8` | 8-bit unsigned multiply |
-| `MUL16` | 16-bit unsigned multiply |
-| `MUL32` | 32-bit unsigned multiply |
-| `DIV8` | 8-bit unsigned divide/modulo |
-| `DIV16` | 16-bit unsigned divide/modulo |
-| `DIV32` | 32-bit divide/modulo |
-| `ADD32` | 32-bit addition |
-| `SUB32` | 32-bit subtraction |
-| `MOD32` | 32-bit modulo |
-| `LSHIFT32` / `RSHIFT32` | 32-bit shifts by ≥5 |
+| `MUL8`, `MUL16_8`, `MUL16`, `MUL32` | unsigned multiplication |
+| `DIV8`, `DIV16_8`, `DIV16`, `DIV32` | unsigned division |
+| `MOD8`, `MOD16_8`, `MOD16`, `MOD32` | modulo |
+| `ADD32`, `SUB32`, `NEG32` | 32-bit addition, subtraction, negation |
+| `LSHIFT32` / `RSHIFT32` | 32-bit shifts |
 | `COPY_BYTES` | Byte copy; X = count (1–255), TMP0=src, TMP2=dst |
 | `COPY_BYTES16` | Byte copy; TMP4/TMP4+1 = 16-bit count, for blocks > 255 bytes |
 
@@ -258,6 +257,9 @@ Complex operations are delegated to generated subroutines appended to the output
 (even with byte/word operands) are evaluated in 32 bits. Plain operands keep their own width
 and are zero-extended, so `* / %` of narrow operands still use the 8/16-bit routines. The
 result is in `MATH0` (4 bytes).
+
+`generated_tests/combo/mathcheck.py` compares every operator with a model for limit values of
+all operand widths.
 
 ### Array Initialization
 
@@ -292,8 +294,13 @@ with `MEMCMP`.
 ### Constant Data
 
 `_const_data_label()` stores the data of const arrays and structs in ROM. The bytes are laid
-out by the declared types (`_init_image`, `_struct_image`): nested structs, array fields,
-LONG and pointer fields, multi-dimensional arrays. Equal data are stored once.
+out by the declared types: nested structs, array fields, LONG and pointer fields,
+multi-dimensional arrays. Equal data are stored once.
+
+`_init_slots()` is the only place that assigns the values of an initializer list to memory
+(offset, type, expression). It serves constant data, initialized variables and struct
+literals; computed values go through `_emit_init_value()` → `_gen_store_value()` like the
+right side of an assignment.
 
 ### Parameter Passing
 
@@ -370,9 +377,10 @@ local, is optimised. A variable shared with an interrupt handler must therefore 
 ## Module System
 
 `.module` files export their symbols and procedures for use by including files. The module system:
-- Resolves circular dependencies via a visited-set.
-- Filters exported symbols based on `#NOEXPORT` / `#EXPORT` attributes.
-- Ensures module constructors (`proc X() #KEEP #NOEXPORT`) are always included even if not directly called.
+- Loads every file once; files that include each other are accepted, but types are not visible across such a cycle.
+- Hides procedures and types marked `#NOEXPORT`; types of files without `.module` need `#EXPORT`. (`#NOEXPORT` of functions and variables is not checked.)
+- Finds `.module` and `.include` lines in one place (`_split_directives`), outside of ASM blocks.
+- Ensures module constructors (`proc Constructor()`) are always included even if not directly called.
 - Propagates struct and enum definitions across module boundaries.
 
 ---
@@ -396,6 +404,14 @@ Locals that are live-range-disjoint are also assigned to shared slots (`__LVSLOT
 
 Enums are parsed as `EnumDecl` nodes. `EnumAnalyzer` registers each member as a compile-time `const` symbol. Before code generation, `constsubst.py` replaces all `Identifier` and `FieldAccess` references to consts and enum members with `IntLiteral` nodes. This ensures all constant-valued sub-expressions are visible to `constfold.py` for compile-time evaluation, and that code generation never needs to load const values from memory.
 
+Places that need a constant (const, enum value, array size, address, CASE label) use the single evaluator `sema.eval_const_expr()`. It shares the operators with `constfold.py` and also knows `SIZEOF`, `LOW`, `HIGH`, `LOWW` and `HIGHW`.
+
+Constants are computed exactly. `IntLiteral.width` keeps the width of the operands for a negative result, `IntLiteral.complement` marks the result of `~`, whose higher bits are ones in every width. `/`, `%` and `>>` of a negative number depend on the width of the evaluation; `eval_binary()` returns `None` when that is not known, and the operation is then computed at run time.
+
+## Names in ASM Blocks
+
+`ast_walker.asm_names()` extracts `_NAME` and `_PROC$NAME` from assembler text (ASM blocks and `#ASM` routines). Pruning treats them as uses and calls; in the liveness analysis all locals of the routine are live in an ASM block, and a routine called there must not share memory with them.
+
 ---
 
 ## Error Reporting
@@ -413,7 +429,9 @@ All errors are reported as `SemanticError` (defined in `errors.py`) with:
 |---|---|---|
 | *(default)* | 65C02 | Enables `STZ`, `PHX`/`PLX`/`PHY`/`PLY`, `BRA`, indirect-indexed improvements |
 | `-6502` | NMOS 6502 | Disables 65C02-only instructions; uses `LDA #0; STA addr` instead of `STZ` |
-| `-O1` | either | Enables peephole optimizer |
+| `-O1` | either | Enables the optimizer |
+
+The header of the output contains `.SETCPU "6502"`, or for the 65C02 `.IFP02 / .SETCPU "65C02" / .ENDIF`, which keeps a CPU with more instructions selected on the ca65 command line.
 
 ## Segment Name Options
 

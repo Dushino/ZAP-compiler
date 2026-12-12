@@ -16,6 +16,7 @@ from ast_nodes import (
     ReturnStmt
 )
 from ast_nodes import IntLiteral
+from constfold import const_is_true
 
 
 def dce_block(stmts: list, stmt_src: dict[int, tuple] | None = None) -> list:
@@ -48,10 +49,7 @@ def _dce_stmt(stmt, stmt_src: dict[int, tuple] | None = None):
         cond: Expr = stmt.cond
 
         if isinstance(cond, IntLiteral):
-            if cond.value == 0:
-                return None
-            else:
-                return dce_block(stmt.then_body, stmt_src)
+            return dce_block((stmt.then_body if const_is_true(cond) else stmt.else_body) or [], stmt_src)
 
         then_body = dce_block(stmt.then_body, stmt_src)
         else_body = dce_block(stmt.else_body, stmt_src) if stmt.else_body else None
@@ -64,7 +62,7 @@ def _dce_stmt(stmt, stmt_src: dict[int, tuple] | None = None):
     if isinstance(stmt, WhileStmt):
         cond: Expr = stmt.cond
 
-        if isinstance(cond, IntLiteral) and cond.value == 0:
+        if isinstance(cond, IntLiteral) and not const_is_true(cond):
             return None
 
         body = dce_block(stmt.body, stmt_src)
@@ -72,15 +70,11 @@ def _dce_stmt(stmt, stmt_src: dict[int, tuple] | None = None):
         _copy_src_mapping(stmt, new_stmt, stmt_src)
         return new_stmt
 
-    # REPEAT-UNTIL
+    # REPEAT-UNTIL (also with a constant condition: the body may contain BREAK / CONTINUE of
+    # this loop, so it cannot replace the statement; the code generator emits no jump back)
     if isinstance(stmt, RepeatUntilStmt):
-        cond: Expr = stmt.cond
-
         body = dce_block(stmt.body, stmt_src)
-        if isinstance(cond, IntLiteral) and (cond.value & 0xFFFF) != 0:
-            return body
-
-        new_stmt = RepeatUntilStmt(body, cond)
+        new_stmt = RepeatUntilStmt(body, stmt.cond)
         _copy_src_mapping(stmt, new_stmt, stmt_src)
         return new_stmt
 

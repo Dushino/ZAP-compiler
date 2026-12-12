@@ -1,0 +1,1 @@
+2:1: error: Unknown directive '.SEGMENT' (assembler directives can only be used in an ASM block)

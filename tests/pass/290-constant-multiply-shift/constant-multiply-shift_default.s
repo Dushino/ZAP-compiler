@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap -o tests/pass/290-constant-multiply-shift/constant-multiply-shift_default.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers

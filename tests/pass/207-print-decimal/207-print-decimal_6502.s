@@ -3,6 +3,7 @@
 ; Optimized out unused procedures (definitions and calls removed): PUTCHAR
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers

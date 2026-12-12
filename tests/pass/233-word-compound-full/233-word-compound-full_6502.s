@@ -2,6 +2,7 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -6502 tests/pass/233-word-compound-full/233-word-compound-full.zap -o tests/pass/233-word-compound-full/233-word-compound-full_6502.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
@@ -203,18 +204,16 @@ __DIV16_8_A:
 ; Output: __MATH0=quotient (low word)
 __DIV16_8:
 	LDA #$00
-	STA __MATH0+2
 	LDX #$10
 	CLC
 DIV16_8_LOOP:
 	ROL __MATH0
 	ROL __MATH0+1
-	ROL __MATH0+2
-	LDA __MATH0+2
+	ROL
+	BCS DIV16_8_SUB9
 	CMP __MATH1
 	BCC DIV16_8_SKIP
 	SBC __MATH1
-	STA __MATH0+2
 DIV16_8_SKIP:
 	DEX
 	BNE DIV16_8_LOOP
@@ -226,6 +225,10 @@ DIV16_8_SKIP:
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
+DIV16_8_SUB9:
+	SBC __MATH1
+	SEC
+	BCS DIV16_8_SKIP
 ; __MOD16_8_A: right operand (byte) in A
 __MOD16_8_A:
 	STA __MATH1
@@ -234,22 +237,19 @@ __MOD16_8_A:
 ; Output: __MATH0=remainder (low byte)
 __MOD16_8:
 	LDA #$00
-	STA __MATH0+2
-	LDX #16
+	LDX #$10
 	CLC
 MOD16_8_LOOP:
 	ROL __MATH0
 	ROL __MATH0+1
-	ROL __MATH0+2
-	LDA __MATH0+2
+	ROL
+	BCS MOD16_8_SUB9
 	CMP __MATH1
 	BCC MOD16_8_SKIP
 	SBC __MATH1
-	STA __MATH0+2
 MOD16_8_SKIP:
 	DEX
 	BNE MOD16_8_LOOP
-	LDA __MATH0+2
 	STA __MATH0
 	LDA #$00
 	STA __MATH0+1
@@ -257,4 +257,8 @@ MOD16_8_SKIP:
 	STA __MATH0+3
 	LDA __MATH0
 	RTS
+MOD16_8_SUB9:
+	SBC __MATH1
+	SEC
+	BCS MOD16_8_SKIP
 ; End of file

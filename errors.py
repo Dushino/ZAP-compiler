@@ -40,6 +40,11 @@ class SemanticError(CompileError):
     pass
 
 
+class NotConstantError(SemanticError):
+    """Raised when an expression that must be constant depends on run-time values."""
+    pass
+
+
 class TokenizerError(CompileError):
     """Raised for lexical/tokenization errors in the input."""
     pass

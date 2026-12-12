@@ -22,6 +22,7 @@ Functions exported
   check_port_write        -- raise if an assignment targets a read-only port
   build_local_symtab      -- create a SymbolTable and register all parameters
   build_init_set          -- build the initial "known-initialized" name set
+  case_label_value        -- value of a CASE label (any constant expression)
   validate_body_exprs     -- type-check an entire statement list with init tracking
 
 Adding support for a new statement type
@@ -32,9 +33,10 @@ handling (supply it via the on_call_stmt or on_return_stmt callback slots, or
 add a new callback parameter).
 """
 
+from dataclasses import dataclass, field
 from typing import Callable
 from symbols import Symbol, SymbolTable, SemType, StructFieldInfo
-from errors import SemanticError
+from errors import SemanticError, NotConstantError
 
 
 # ---------------------------------------------------------------------------
@@ -152,6 +154,7 @@ def check_uninitialized(
     symtab,
     routine_name: str,
     initialized: set[str],
+    strict: bool = False,
 ) -> None:
     """Raise SemanticError if a local variable is read before initialization.
 
@@ -161,6 +164,8 @@ def check_uninitialized(
     silently skipped.
 
     symtab must support .lookup(name) returning a Symbol with proc_name, is_array.
+    strict: for initializers, which run in the order of the declarations: a local with an
+    initializer counts only when it is in `initialized` already.
     """
     from ast_nodes import (
         Identifier, UnaryExpr, BinaryExpr, SubscriptExpr, FieldAccess,
@@ -177,7 +182,7 @@ def check_uninitialized(
                 return
             if sym.is_array:
                 return
-            if is_considered_initialized(sym):
+            if is_considered_initialized(sym) and not (strict and sym.init is not None and not sym.is_static):
                 return
             if sym.name.upper() not in initialized:
                 raise SemanticError(
@@ -195,7 +200,8 @@ def check_uninitialized(
             walk(node.right)
             return
         if isinstance(node, SubscriptExpr):
-            # Base address is always valid; only the index expression is read.
+            # The base address of an array is always valid, a pointer variable is read.
+            walk(node.array)
             walk(node.index)
             return
         if isinstance(node, FieldAccess):
@@ -365,23 +371,29 @@ def build_local_symtab(
 # Init-set construction
 # ---------------------------------------------------------------------------
 
-def build_init_set(params, local_tbl, routine_name: str) -> set[str]:
-    """Return the initial set of upper-case names known to be initialized.
-
-    Seeds with all parameter names (always initialized at call entry), then
-    adds locals that are considered initialized by declaration (const, @addr,
-    explicit initializer, or struct instance).
-    """
-    init_set: set[str] = set()
-    for param in params:
-        init_set.add(param.name.upper())
-    if local_tbl is not None:
-        for sym in list(local_tbl):
-            if sym.proc_name != routine_name:
-                continue
-            if is_considered_initialized(sym):
-                init_set.add(sym.name.upper())
+# Names of a routine that have a value when its first statement runs.
+def build_init_set(params, local_tbl, symtab, routine_name: str) -> set[str]:
+    """Parameters and the locals that are initialized by their declaration (const, @addr,
+    initializer, struct).  Initializers run in the order of the declarations: they may only
+    read what has a value before them."""
+    init_set: set[str] = {param.name.upper() for param in params}
+    for sym in list(local_tbl or ()):
+        if sym.proc_name != routine_name:
+            continue
+        for expr in _initializer_exprs(sym.init):
+            check_uninitialized(expr, symtab, routine_name, init_set, strict=True)
+        if is_considered_initialized(sym):
+            init_set.add(sym.name.upper())
     return init_set
+
+
+# Expressions of an initializer, nested lists included.
+def _initializer_exprs(init) -> list:
+    """Strings contain no expression."""
+    from ast_nodes import ExprInit, ListInit, StringInit
+    if isinstance(init, ListInit):
+        return [e for v in init.values for e in _initializer_exprs(v)]
+    return [] if init is None or isinstance(init, StringInit) else [init.expr if isinstance(init, ExprInit) else init]
 
 
 # ---------------------------------------------------------------------------
@@ -444,75 +456,97 @@ def resolve_param_types(params, struct_registry) -> list:
 # Call argument width validation
 # ---------------------------------------------------------------------------
 
+# Width check of one value passed to a parameter (argument or default value).
+def check_param_value_width(tc, value, param_sem: SemType, what: str) -> None:
+    """Raise SemanticError when the value is wider than the parameter, unless it is a constant
+    expression that fits.  Pointers and structs have no width mismatch."""
+    from ast_nodes import StructLiteral
+    from constfold import stored_value
+    from sema import eval_const_expr
+    if param_sem.is_pointer or param_sem.is_struct or isinstance(value, StructLiteral):
+        return
+    value_sem: SemType = tc.check(value).sem_type
+    if value_sem.is_pointer or value_sem.is_struct or value_sem.width <= param_sem.width:
+        return
+    try:
+        if stored_value(eval_const_expr(value, tc.symtab, width=param_sem.width), param_sem.width) is not None:
+            return
+    except SemanticError:
+        pass
+
+    hint = {("BYTE", "WORD"): "use LOW() or HIGH()",
+            ("BYTE", "LONG"): "use LOW()/HIGH()/LOWW()/HIGHW()",
+            ("WORD", "LONG"): "use LOWW() or HIGHW()"}[param_sem.base.upper(), value_sem.base.upper()]
+    raise SemanticError(f"{what}: cannot pass {value_sem.base.upper()} to {param_sem.base.upper()} parameter, {hint}", node=value)
+
+
+# Argument widths of one call.
 def validate_call_arg_widths(tc, call_node, param_types: list, callee_name: str) -> None:
-    """Validate that call arguments do not silently truncate to narrower param types.
+    """Validate that call arguments do not silently truncate to narrower param types."""
+    for i, (arg, param_sem) in enumerate(zip(call_node.args, param_types)):
+        if arg is not None:
+            check_param_value_width(tc, arg, param_sem, f"Argument {i + 1} of '{callee_name}'")
 
-    Raises SemanticError when an argument is wider than the corresponding
-    parameter, unless the argument is a constant expression that fits.
-    """
-    from ast_nodes import IntLiteral, StructLiteral
-    from constfold import fold_expr
 
-    _WIDTH = {"BYTE": 1, "WORD": 2, "LONG": 4}
-
-    for i, arg in enumerate(call_node.args):
-        if arg is None or i >= len(param_types):
+# Checks of default parameter values, the same for procedures and functions.
+def check_default_values(tc, params, param_types: list, routine: str) -> None:
+    """Parameters with defaults come last; a default value is an expression in the global scope
+    and follows the rules of an argument.  tc: type checker with the global symbol table."""
+    from ast_nodes import StructLiteral
+    has_default = False
+    for param, param_sem in zip(params, param_types):
+        if param.default_value is None:
+            if has_default:
+                err = SemanticError(f"In {routine}: non-default parameter '{param.name}' "
+                                    f"cannot follow parameters with default values", line=param.line, col=param.col)
+                err.filename = param.filename or None
+                raise err
             continue
-
-        param_sem: SemType = param_types[i]
-
-        # Skip struct and pointer params — no width mismatch issue
-        if (param_sem.is_struct and not param_sem.is_pointer) or param_sem.is_pointer:
-            continue
-
-        if isinstance(arg, StructLiteral):
-            continue
-
-        arg_type = tc.check(arg)
-
-        # Skip pointer/struct arguments
-        if arg_type.sem_type.is_pointer:
-            continue
-        if arg_type.sem_type.is_struct and not arg_type.sem_type.is_pointer:
-            continue
-
-        arg_base = arg_type.sem_type.base.upper()
-        param_base = param_sem.base.upper()
-
-        arg_w = _WIDTH.get(arg_base, 0)
-        param_w = _WIDTH.get(param_base, 0)
-
-        if arg_w <= param_w:
-            continue  # no truncation
-
-        # Exception: constant expression that fits in the param width
-        folded = fold_expr(arg)
-        if isinstance(folded, IntLiteral):
-            val = folded.value
-            if param_base == "BYTE" and 0 <= val <= 0xFF:
-                continue
-            if param_base == "WORD" and 0 <= val <= 0xFFFF:
-                continue
-
-        # Build error message with cast hints
-        if param_base == "BYTE" and arg_base == "WORD":
-            hint = "use LOW() or HIGH()"
-        elif param_base == "BYTE" and arg_base == "LONG":
-            hint = "use LOW()/HIGH()/LOWW()/HIGHW()"
-        elif param_base == "WORD" and arg_base == "LONG":
-            hint = "use LOWW() or HIGHW()"
-        else:
-            hint = "explicit narrowing required"
-
-        raise SemanticError(
-            f"Argument {i + 1} of '{callee_name}': cannot pass {arg_base} to {param_base} parameter, {hint}",
-            node=arg)
+        has_default = True
+        if not isinstance(param.default_value, StructLiteral):
+            tc.check(param.default_value)
+        check_param_value_width(tc, param.default_value, param_sem, f"Default value of parameter '{param.name}'")
 
 
 # ---------------------------------------------------------------------------
 # Unified body expression validator
 # ---------------------------------------------------------------------------
 
+# True for the name of an array (array variable, array field, row of a multidimensional array).
+def is_array_name(expr, t, symtab) -> bool:
+    """Such an expression is an address, but not the value of a pointer variable."""
+    from ast_nodes import FieldAccess, Identifier, SubscriptExpr
+    from sema_types import ExprKind
+    if t.kind != ExprKind.ADDR:
+        return False
+    return symtab.lookup(expr.name).is_array if isinstance(expr, Identifier) else isinstance(expr, (SubscriptExpr, FieldAccess))
+
+
+# Value of a CASE label; used by the check here and by the code generator.
+def case_label_value(label, switch_t: SemType, symtab) -> int:
+    """Any constant expression; it must fit into the type of the SWITCH expression."""
+    from constfold import stored_value
+    from sema import eval_const_expr
+    width = switch_t.width
+    try:
+        val = eval_const_expr(label, symtab, width=width)
+    except NotConstantError:
+        raise SemanticError("CASE label must be constant", node=label)
+    stored = stored_value(val, width)
+    if stored is None:
+        raise SemanticError(f"CASE label out of range for {'pointer' if switch_t.is_pointer else switch_t.base}", node=label)
+    return stored
+
+
+# Initialized locals at the places from where BREAK / CONTINUE leave a loop or switch.
+@dataclass
+class _Exits:
+    """breaks: states at BREAK, continues: states at CONTINUE of the innermost statement."""
+    breaks: list[set[str]] = field(default_factory=list)
+    continues: list[set[str]] = field(default_factory=list)
+
+
+# Check of a statement list; used for procedures and functions.
 def validate_body_exprs(
     statements: list,
     initialized: set[str],
@@ -523,6 +557,7 @@ def validate_body_exprs(
     *,
     on_call_stmt: Callable | None = None,
     on_return_stmt: Callable | None = None,
+    exits: _Exits | None = None,
 ) -> set[str]:
     """Type-check all expressions in a statement list and track initialization.
 
@@ -546,7 +581,11 @@ def validate_body_exprs(
                        handled separately in analyze_func for full return-type
                        checking).
 
-    Returns the updated initialized set after processing all statements.
+    exits            : collects the states at BREAK / CONTINUE of the enclosing loop or
+                       switch (None outside of them)
+
+    Returns the updated initialized set after processing all statements.  Behind RETURN,
+    BREAK and CONTINUE every local counts as initialized: no path leads there.
 
     Statement types handled
     -----------------------
@@ -562,13 +601,18 @@ def validate_body_exprs(
     """
     from ast_nodes import (
         AssignStmt, ReturnStmt, IfStmt, WhileStmt, RepeatUntilStmt,
-        ForStmt, SwitchStmt, CallStmt, IntLiteral,
+        ForStmt, SwitchStmt, CallStmt, BreakStmt, ContinueStmt, Identifier,
     )
-    from constsubst import subst_const
-    from constfold import fold_expr
-    from sema_types import ExprKind
-    from symbols import SymbolTable
-    from typing import cast
+    unreachable: set[str] = {sym.name.upper() for sym in getattr(symtab, "local", ())}
+    if exits is None:
+        exits = _Exits()
+
+    def _check_body(body, start: set[str], body_exits: _Exits) -> set[str]:
+        """State after a nested statement list."""
+        return validate_body_exprs(
+            body, set(start), validate_expr_fn, symtab, debug, routine_name,
+            on_call_stmt=on_call_stmt, on_return_stmt=on_return_stmt, exits=body_exits,
+        )
 
     def _check_uninit(expr, stmt) -> None:
         """check_uninitialized with stmt source-location attached on error."""
@@ -584,52 +628,40 @@ def validate_body_exprs(
             validate_expr_fn(st.lhs, st, read_check_enabled=False)
             validate_expr_fn(st.rhs, st)
             _check_uninit(st.rhs, st)
+            if not isinstance(st.lhs, Identifier):
+                _check_uninit(st.lhs, st)       # indices and pointers of the target are read
             check_port_write(st.lhs, symtab, debug, st)
             mark_initialized_from_lhs(st.lhs, symtab, routine_name, initialized)
 
         elif on_call_stmt is not None and isinstance(st, CallStmt):
             on_call_stmt(st, initialized)
 
-        elif on_return_stmt is not None and isinstance(st, ReturnStmt):
-            on_return_stmt(st, initialized)
+        elif isinstance(st, ReturnStmt):
+            if on_return_stmt is not None:
+                on_return_stmt(st, initialized)
+            initialized = initialized | unreachable
+
+        elif isinstance(st, (BreakStmt, ContinueStmt)):
+            (exits.breaks if isinstance(st, BreakStmt) else exits.continues).append(set(initialized))
+            initialized = initialized | unreachable
 
         elif isinstance(st, IfStmt):
             validate_expr_fn(st.cond, st)
             _check_uninit(st.cond, st)
-            then_init = validate_body_exprs(
-                st.then_body, set(initialized), validate_expr_fn,
-                symtab, debug, routine_name,
-                on_call_stmt=on_call_stmt, on_return_stmt=on_return_stmt,
-            )
-            if st.else_body:
-                else_init = validate_body_exprs(
-                    st.else_body, set(initialized), validate_expr_fn,
-                    symtab, debug, routine_name,
-                    on_call_stmt=on_call_stmt, on_return_stmt=on_return_stmt,
-                )
-                initialized = then_init & else_init
-            else:
-                initialized = set(initialized)
+            initialized = (_check_body(st.then_body, initialized, exits)
+                           & _check_body(st.else_body or [], initialized, exits))
 
         elif isinstance(st, WhileStmt):
             validate_expr_fn(st.cond, st)
             _check_uninit(st.cond, st)
-            validate_body_exprs(
-                st.body, set(initialized), validate_expr_fn,
-                symtab, debug, routine_name,
-                on_call_stmt=on_call_stmt, on_return_stmt=on_return_stmt,
-            )
+            _check_body(st.body, initialized, _Exits())
 
         elif isinstance(st, RepeatUntilStmt):
-            body_init = validate_body_exprs(
-                st.body, set(initialized), validate_expr_fn,
-                symtab, debug, routine_name,
-                on_call_stmt=on_call_stmt, on_return_stmt=on_return_stmt,
-            )
-            initialized = body_init
+            loop = _Exits()
+            initialized = _check_body(st.body, initialized, loop).intersection(*loop.continues)
             validate_expr_fn(st.cond, st)
             _check_uninit(st.cond, st)
-            initialized = body_init
+            initialized = initialized.intersection(*loop.breaks)
 
         elif isinstance(st, ForStmt):
             validate_expr_fn(st.start, st)
@@ -646,21 +678,17 @@ def validate_body_exprs(
                     initialized.add(loop_sym.name.upper())
             except Exception:
                 pass
-            validate_body_exprs(
-                st.body, set(initialized), validate_expr_fn,
-                symtab, debug, routine_name,
-                on_call_stmt=on_call_stmt, on_return_stmt=on_return_stmt,
-            )
+            _check_body(st.body, initialized, _Exits())
 
         elif isinstance(st, SwitchStmt):
             sw_type = validate_expr_fn(st.expr, st)
             _check_uninit(st.expr, st)
             # Validate the switch structure: kind, case uniqueness, label ranges.
-            case_inits: list[set[str]] = []
+            switch = _Exits(continues=exits.continues)
+            after: set[str] = set(initialized)      # state when the last case is left at its end
             try:
-                # A value or an lvalue (array element, struct field); not an address
-                # (array name) and not a whole struct
-                if (sw_type.kind == ExprKind.ADDR
+                # Any scalar value, also a pointer; not an array name and not a whole struct
+                if (is_array_name(st.expr, sw_type, symtab)
                         or (sw_type.sem_type.is_struct and not sw_type.sem_type.is_pointer)):
                     raise SemanticError("SWITCH expression must be a value", node=st.expr)
 
@@ -676,33 +704,19 @@ def validate_body_exprs(
                     for label in case.labels:
                         validate_expr_fn(label, st)
                         _check_uninit(label, st)
-                        folded = fold_expr(subst_const(label, cast(SymbolTable, symtab)))
-                        if not isinstance(folded, IntLiteral):
-                            raise SemanticError("CASE label must be constant", node=label)
-                        val = folded.value
-                        if sw_type.sem_type.base == "BYTE" and not sw_type.sem_type.is_pointer:
-                            if val < 0 or val > 0xFF:
-                                raise SemanticError("CASE label out of range for BYTE", node=label)
-                        if sw_type.sem_type.base == "WORD" and not sw_type.sem_type.is_pointer:
-                            if val < 0 or val > 0xFFFF:
-                                raise SemanticError("CASE label out of range for WORD", node=label)
+                        val = case_label_value(label, sw_type.sem_type, symtab)
                         if val in seen_values:
                             raise SemanticError("Duplicate CASE label", node=label)
                         seen_values.add(val)
 
-                    case_inits.append(validate_body_exprs(
-                        case.body, set(initialized), validate_expr_fn,
-                        symtab, debug, routine_name,
-                        on_call_stmt=on_call_stmt, on_return_stmt=on_return_stmt,
-                    ))
+                    after = _check_body(case.body, initialized, switch)
+
+                # Without DEFAULT the switch may do nothing
+                after = after.intersection(*switch.breaks) if seen_default else set(initialized)
 
             except SemanticError as e:
                 _raise_with_stmt_info(e, debug, st)
 
-            if case_inits:
-                merged = set(initialized)
-                for ci in case_inits:
-                    merged &= ci
-                initialized = merged
+            initialized = after
 
     return initialized

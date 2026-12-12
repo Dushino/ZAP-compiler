@@ -14,7 +14,7 @@ from sema_shared import (
     map_debug_line, attach_source_text, map_stmt_info,
     build_local_symtab, build_init_set,
     check_uninitialized, validate_body_exprs, validate_poke_types,
-    resolve_param_types, validate_call_arg_widths,
+    resolve_param_types, validate_call_arg_widths, check_default_values,
 )
 
 
@@ -167,18 +167,10 @@ class ProcAnalyzer:
         # Build local symbol table and register all parameters.
         local_symtab = build_local_symtab(proc.params, proc.name, self.struct_registry, self.debug)
 
-        # Validate parameter ordering: parameters with defaults must come last.
-        has_default = False
-        for param in proc.params:
-            if param.default_value is not None:
-                has_default = True
-            elif has_default:
-                from errors import CompileError
-                raise CompileError(
-                    f"In procedure '{proc.name}': non-default parameter '{param.name}' "
-                    f"cannot follow parameters with default values",
-                    param.line, param.col
-                )
+        if self.func_table is not None:
+            from sema_expr import ExprTypeChecker
+            check_default_values(ExprTypeChecker(global_symtab, self.func_table, self.struct_registry), proc.params,
+                                 resolve_param_types(proc.params, self.struct_registry), f"procedure '{proc.name}'")
 
         # Analyze local variable declarations.
         decl_an = DeclarationAnalyzer(
@@ -301,7 +293,7 @@ class ProcAnalyzer:
                             raise err
                         raise
 
-            init_set = build_init_set(proc.params, scoped.local, proc.name)
+            init_set = build_init_set(proc.params, scoped.local, scoped, proc.name)
             validate_body_exprs(
                 proc.body, init_set, _validate_expr, tc.symtab, self.debug, proc.name,
                 on_call_stmt=_on_call_stmt,

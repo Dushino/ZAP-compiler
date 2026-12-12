@@ -222,6 +222,8 @@ class SymbolTable:
         self._symbols: dict[str, Symbol] = {}
         # Registry for enum definitions: enum_name -> {'base': 'BYTE'|'WORD', 'members': {NAME: value}}
         self._enums: dict[str, dict] = {}
+        # Struct definitions; set only in the global table (SIZEOF in constant expressions)
+        self.struct_registry: StructRegistry | None = None
         # Name of the owning procedure for local symbol tables (empty for globals)
         self._proc_name: str = ""
 
@@ -307,6 +309,10 @@ class ProcTable:
         raise SemanticError(f"Undefined procedure '{name}'", node=node)
 
 
+# "::name" names a global even where a local of the same name exists (default parameter values).
+GLOBAL_SCOPE = "::"
+
+
 class ScopedSymbolTable:
     def __init__(self, parent: SymbolTable) -> None:
         """Create a scoped lookup that falls back to a parent table."""
@@ -315,6 +321,8 @@ class ScopedSymbolTable:
 
     def lookup(self, name: str, node=None) -> Symbol:
         """Lookup a symbol, preferring locals then globals; node is attached to any raised error."""
+        if name.startswith(GLOBAL_SCOPE):
+            return self.parent.lookup(name[len(GLOBAL_SCOPE):], node=node)
         try:
             return self.local.lookup(name, node=node)
         except SemanticError:

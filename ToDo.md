@@ -47,7 +47,7 @@
 ## Requested by the user (2026-12-11)
 
 [ ] Short branches (Bxx) vs JMP: check that a short branch is used wherever the target is in range. It depends on code size; typically loops and SWITCH, possibly other constructs. Goal: a short branch wherever possible (today codegen emits "Bxx skip / JMP target" and relies on `_branch_inversion`, which uses conservative size estimates — audit the cases where the JMP stays)
-[x] The Action! compiler gets slightly better results for `test_f()` in benchmarks/benchmarks.zap: find out why and whether ZAP can do a similar optimisation — DONE 2026-12-12: the inner loop built the address of `POKE(scr + j, 255)` in TMP0 with a 16-bit addition; now `LDY j / LDA #$FF / STA (scr),Y` (15 → 7 instructions in the loop). To be measured on the Atari with benchmarks/go.sh
+[x] The Action! compiler gets slightly better results for `test_f()` in benchmarks/benchmarks.zap: find out why and whether ZAP can do a similar optimisation — DONE 2026-12-12: the inner loop built the address of `POKE(scr + j, 255)` in TMP0 with a 16-bit addition; now `LDY j / LDA #$FF / STA (scr),Y` (15 → 7 instructions in the loop). Confirmed by the user's measurement on 2026-12-12: Action! 0.52 s, ZAP! 0.16 s
 [x] Fix the broken VS Code plugin zap-language: no icon, no name "ZAP! Language", no Details and no Features in the extension view. First findings (2026-12-11): package.json has `displayName` "Zap language support" (not "ZAP! Language") and `icon` icons/icon.png (present in the .vsix); the .vsix was repackaged at 11:28 by IDE_Integration/create_vsix.sh (modified in the working tree) — check the generated extension.vsixmanifest / [Content_Types].xml, the README/CHANGELOG pickup (Details, Features) and the packaging script — DONE 2026-12-11: after rebuilding the .vsix (vsce installed) the user confirmed icon, name, Details and Features are shown
 [x] Raise the language version to 0.9.6 — DONE 2026-12-11: version.py was already 0.9.6; README badge, plugin package.json (zap-language-0.9.6.vsix) and CHANGELOG ([0.9.6], [0.9.5] recovered from the old [Unreleased]) updated
 [ ] Loops generally run better from N down to 0: a counting loop such as the array-copy loop
@@ -60,55 +60,53 @@
 
 ## One treatment of <expression> in every place (requested by the user, 2026-12-12)
 
-Checked with `python3 generated_tests/exprpos/exprpos.py`: 43 expression shapes in 33 places
-of the grammar (assignments, initializers, argument, default parameter, return, if / elseif /
-while / until, for start / to / step, switch, case, index, p[e], (p + e)^, PEEK / POKE, LOW,
-array size, @address, enum value). 1 221 of 1 311 cases agree with the model. The value is
-right everywhere except in the first two items; the other differences are in the checks around
-the expression. Goal: one function for the value (`_gen_store_value`) and one for the type
-check in every place, and the tool reports only intended differences.
+Checked with `python3 generated_tests/exprpos/exprpos.py` (49 expression shapes in 35 places of the grammar): no wrong value; what is rejected is documented. Done on 2026-12-12:
 
-Wrong code or wrong error:
+[x] `case` accepts every constant expression (decided by the user) — one evaluator `sema.eval_const_expr()` for const, enum values, array sizes, addresses and case labels; all operators, SIZEOF, LOW / HIGH / LOWW / HIGHW
+[x] Struct initializers and struct literals: values evaluated like the right side of an assignment (`_init_slots`)
+[x] Default parameter values: calls, constants, global scope, width check; completed in the AST (`_fill_default_args`)
+[x] `until <constant>` with `break`; `if 0 ... else` lost the ELSE branch (dce.py)
+[x] Constants and SIZEOF visible in enum values and in array sizes of struct fields; enums, structs and constants may refer to each other in any order
+[x] Pointers and addresses can be stored in WORD fields and through `word ^`; `switch` accepts pointers
+[x] Function calls in global initializers
+[x] `~` and negative constants in the width of the evaluation; negative constants accepted in const, enum, return and case
 
-[ ] Struct initializer / struct literal with a non-constant value (`ST s = {1, b1 + b2}`): computed in its own width instead of the width of the field (44 instead of 300; `-b`, `~b` the same), a LONG value gives 0. `_emit_struct_literal_store` (`emit_scalar`) and `gen_init` call `gen_expr` directly
-[ ] Default parameter value: a call (`proc p(word x = f(1))`) passes the checks, but `f` is removed as unused → undefined symbol in ca65; a LONG value for a WORD parameter gives a wrong number
-[ ] `until <non-zero constant>`: a `break` in the body is reported as "BREAK outside of loop or switch"
+Still open:
 
-Accepted in one place, rejected in another:
+[ ] Direct `gen_expr()` calls outside the shared functions remain in `_emit_relational_branch_impl`, `_emit_call_args`, `_gen_byte_op_with_mem_operand`, `_emit_index_to_reg_uncached`; the matrices find no wrong value there
 
-[ ] Constants are not visible in default parameters and enum values ("Undefined variable 'CB'"), SIZEOF() in an enum value gives "Struct registry not available"; a literal, an enum member and an expression of literals work
-[ ] A pointer or `@x` can be assigned to a WORD variable and a WORD array element, but not to a WORD field or through `word ^` ("Cannot assign address to lvalue")
-[ ] `switch` on a pointer is rejected although pointers can be compared with `==`
-[ ] `case` accepts literals, constants, enum members and arithmetic of them, but not `SIZEOF(S)`, which is a constant as well. The grammar (docs/grammar.ebnf) says `"case" expression` and the comment says "may be any type", sema_shared.py requires a constant
-[ ] A function call in a global initializer is rejected with a misleading "Undefined function" — allow it or say why it is not possible
+Intended differences (documented, no change): LONG passed to a WORD parameter, WORD to POKE / a BYTE parameter and LONG to PEEK need LOW() / LOWW(); a constant must fit into its type in const, enum, return, case
 
-To be decided by the user:
+## Found during the check of the documentation (2026-12-12)
 
-[ ] `case <expression>` with a value known only at run time. It would work like `if / elseif`: the cases are compared in source order and each expression is evaluated when its turn comes. Lost for such a switch: the check for duplicate values, free order of the comparisons (grouping by high bytes) and a later jump table. Proposal: keep constants only, accept every constant expression and write `const_expression` in the grammar
-
-Intended differences (documented, no change): LONG passed to a WORD parameter, WORD to POKE / a BYTE parameter and LONG to PEEK need LOW() / LOWW(); an enum value must fit its type
-
-Code: direct `gen_expr()` calls outside the shared functions remain in `_emit_relational_branch_impl` (13), `_emit_call_args` (4), `_emit_struct_literal_store` (2), `gen_init`, `_gen_byte_op_with_mem_operand`, `_emit_index_to_reg_uncached`; the matrices find no wrong value there, but each of them handles width and flags on its own
+[ ] `#NOEXPORT` is not enforced for functions, variables and constants (only for procedures and types). Enforcing it may reject existing programs — decide
+[ ] Types of an included file without `.module` need `#EXPORT`, procedures and variables do not — unify?
+[ ] Conditional directives of ca65 (`.if` ... `.endif`) inside ASM blocks collide with the ZAP preprocessor, which takes the `.endif`
+[ ] `for i = 0 to 256` with a BYTE `i` never ends — a warning for a constant bound that the loop variable cannot reach
+[ ] Recursive calls compile without a warning, although locals are not on a stack
+[ ] BIOS (other repo): lib/atari/PIA.zap contains `.moduloe "PIA.zap"`, which is an error now (nothing includes the file); delete the line like in this repo
+[ ] PDF versions in docs/ are older than the *.md files — regenerate
+[ ] VS Code extension: snippet `ford` and the AI prompt used `downto`, which does not exist — corrected in the sources, the .vsix has to be rebuilt
 
 ## Follow-ups of the operand / address rewrite (2026-12-12)
 
 [ ] regopt: a local whose address is never taken (`#<LABEL` nowhere in the code) cannot be read or written through a pointer or by a called routine; today every indirect access and every JSR keeps all memory live (dead `STA _P$I` stores of parameters remain)
 [ ] regopt: liveness of the registers at RTS from the actual callers (as is done for the flags)
 [ ] `h.ptr[i]` and `(h.ptr + i)^` (pointer in a field or array element) are rejected; `_gen_location` could handle them, only sema_expr.py would have to allow it
-[ ] `word_array[k] = pointer` is rejected ("Cannot assign address to lvalue") while `word_var = pointer` is allowed — unify
+[x] `word_array[k] = pointer` is rejected ("Cannot assign address to lvalue") while `word_var = pointer` is allowed — DONE 2026-12-12: allowed for every target
 [ ] `a[f()] op= e` evaluates `f()` twice (documented: exactly `a[f()] = a[f()] op e`); evaluating the target once like C would need a temporary address
-[ ] `@` of complex operands (`@arr[i + 1]`, `@p^.f`, `@m[i][j]`) could use `_gen_location` (documented limitation)
+[x] `@` of complex operands (`@arr[i + 1]`, `@p^.f`, `@m[i][j]`) — DONE 2026-12-12 (`_gen_address_of` uses `_gen_location`, test 324)
 [ ] Small struct copies (≤ 4 bytes) could be inline instead of COPY_BYTES
 [ ] BIOS (other repo): rebuild with the new compiler and test on the hardware; interrupt-shared data must be `volatile` first (see below)
 
 
 ## Requested by the user (2026-12-12)
 
-[ ] Documentation: the option for the 6502 is `-6502`, not `--cpu 6502` (user, 2026-12-12: `zapc adv_03_inline_asm.zap --cpu 6502 -O1` generated `STZ`, i.e. 65C02 code; `-6502` works). Correct docs/GETTING_STARTED.md lines 155 and 175 and docs/index.md line 28; no `--cpu` option will be added (the ca65 command lines with `--cpu` are right)
-[ ] Suggestion (to be decided): `compiler.py` silently ignores unknown options and extra arguments ("Ignore extra args for now"), which is why the wrong option went unnoticed — report an error
-[ ] Emit `.SETCPU` into the generated assembler according to the target processor (`.SETCPU "6502"` / `.SETCPU "65C02"`), so that ca65 rejects an instruction the CPU does not have
-[ ] After that, check all tests and all examples (assemble every variant; user ASM blocks with 65C02 instructions must be guarded or compiled for 65c02)
-[ ] After correcting the option also check the examples in the documentation (README, docs/*.md, IDE_Integration), not only the stand-alone source files: every command line must work as written, every ZAP code block must compile (fragments wrapped in a small program) and assemble for both CPUs
+[x] Documentation: the option for the 6502 is `-6502`, not `--cpu 6502` (user, 2026-12-12: `zapc adv_03_inline_asm.zap --cpu 6502 -O1` generated `STZ`, i.e. 65C02 code; `-6502` works). Correct docs/GETTING_STARTED.md lines 155 and 175 and docs/index.md line 28; no `--cpu` option will be added (the ca65 command lines with `--cpu` are right) — DONE 2026-12-12, also `--peepholes` → `-O1`
+[x] `compiler.py` silently ignored unknown options and extra arguments, which is why the wrong option went unnoticed — DONE 2026-12-12: an error (decided by the user); the same for unknown directives and stray names at the top level
+[x] Emit `.SETCPU` into the generated assembler according to the target processor (`.SETCPU "6502"` / `.SETCPU "65C02"`), so that ca65 rejects an instruction the CPU does not have — DONE 2026-12-12; for the 65C02 only when ca65 runs in plain 6502 mode, so that `--cpu w65c02` stays in effect
+[x] After that, check all tests and all examples — DONE 2026-12-12
+[x] After correcting the option also check the examples in the documentation (README, docs/*.md, IDE_Integration), not only the stand-alone source files: every command line must work as written, every ZAP code block must compile (fragments wrapped in a small program) and assemble for both CPUs — DONE 2026-12-12: `generated_tests/docs/check_docs.py` (389 blocks) and `check_messages.py`; run them after every change of the documentation or the language
 [x] examples/advanced/adv_03_inline_asm.zap: the locals `result` and `total` of `proc compute()` disappear (`_COMPUTE$RESULT` is undefined at assembly), `volatile` does not help. Cause: `prune_unused_locals()` (compiler_pipeline.py) removes locals not used by ZAP statements and does not look into ASM blocks, although the same scan exists for globals (`_walk_stmt`, AsmBlock). Solution: the `#KEEP` modifier after the initializer (`byte result = 0 #KEEP`; `byte result #KEEP = 0` is a syntax error) — DONE 2026-12-12: solved by the user with the `#KEEP` modifier in the example
 
 ## Follow-ups of VOLATILE (2026-12-11)

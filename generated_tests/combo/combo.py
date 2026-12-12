@@ -9,8 +9,10 @@ result with a Python model of the documented rule:
 usage: combo.py [filter-substring]
        combo.py --truth [--leaves] [filter]   truth-value contexts (also with COMBO_VARS=1, 2)
        combo.py --leaves [filter-substring]   operands that are calls, elements, dereferences, fields
+       combo.py --const [filter-substring]    operands that are numbers and named constants
+       combo.py --suite [--const]             regenerate tests/pass/267-276 (318-...)
 """
-import os, re, subprocess, sys, concurrent.futures as cf
+import itertools, os, re, subprocess, sys, concurrent.futures as cf
 
 ROOT = '/home/dusan/src/ZAP-compiler'
 OUT = os.path.join(ROOT, 'generated_tests/combo/out')
@@ -70,6 +72,10 @@ def leaf_text(name, kind):
     f call with math inside, e small array element (computed index), E large array element,
     d (pointer + k)^, D pointer^, p pointer^.field, a pointer[k]; index with a call:
     F small array, G pointer, H large array."""
+    if kind == 'K':
+        return str(VARS[name][1])
+    if kind == 'k':
+        return f"c_{name}"
     t, k = VARS[name][0].lower(), LEAF_POS[name]
     return {'f': f"f{t}x({name})", 'e': f"s{t}[i1 + {k}]", 'E': f"g{t}a[i9 - {k}]", 'd': f"(p{t}x + {k})^",
             'D': f"p{t}{k}^", 'p': f"sp^.{name}f", 'a': f"p{t}x[{k}]",
@@ -127,6 +133,52 @@ def leaf_exprs():
     return out
 
 
+# Constant parts of an expression.
+def const_exact(e):
+    """Value of a constant expression as the compiler computes it, None for a variable part."""
+    if e[0] == 'v':
+        return VARS[e[1]][1] if e[2:] and e[2] in 'Kk' else None
+    if e[0] == 'c':
+        return e[1]
+    if e[0] == 'un':
+        a = const_exact(e[2])
+        return None if a is None else -a if e[1] == '-' else ~a
+    a, b = const_exact(e[2]), const_exact(e[3])
+    return None if a is None or b is None else eval(f"a {e[1].replace('/', '//')} b")
+
+
+# Can the model (modulo 2^W) and the compiler (exact) be compared?
+def const_fits(e):
+    """False when an exact constant part needs more bits than its operands have (200 + 100):
+    the compiler keeps the exact value, the model would compute it modulo 2^W."""
+    if e[0] not in ('un', 'bin'):
+        return True
+    v, w = const_exact(e), 8 * leafw(e)
+    if v is not None and v >= 1 << w:
+        return False
+    return all(const_fits(x) for x in e[2:])
+
+
+# Expressions for --const.
+def const_exprs():
+    """Every expression with numbers (K) and named constants (k) as operands."""
+    out = []
+    for e in exprs():
+        c = nleaves(e)
+        pats = {p for p in itertools.product(('', 'K', 'k'), repeat=c) if any(p)}
+        if c > 2:
+            pats = {p for p in pats if len({x for x in p if x}) == 1}
+        out += [x for x in (with_leaves(e, p) for p in sorted(pats)) if const_fits(x)]
+    # a negated / complemented constant on either side
+    for u, tx, ty, op in itertools.product('-~', 'BWL', 'BWL', ['+', '-', '*', '/', '%', '&', '|', '^', '>>', '<<']):
+        c = ('un', u, ('v', Y[ty], 'K'))
+        if op in ('>>', '<<'):
+            out.append(B(op, c, V('s') if tx == 'B' else ('c', 1)))
+        else:
+            out += [B(op, c, V(X[tx])), B(op, V(X[tx]), c), B(op, c, ('v', X[tx], 'K'))]
+    return [e for i, e in enumerate(out) if e not in out[:i]]
+
+
 def text(e, top=True):
     """ZAP source of e."""
     if e[0] == 'v':
@@ -135,7 +187,10 @@ def text(e, top=True):
         return str(e[1])
     if e[0] == 'un':
         return f"{e[1]}{text(e[2], False)}"
-    s = f"{text(e[2], False)} {e[1]} {text(e[3], False)}"
+    right = text(e[3], False)
+    if e[1] == '^' and right[0] == '-':
+        right = f"({right})"        # `a ^ -b` is a dereference followed by a minus
+    s = f"{text(e[2], False)} {e[1]} {right}"
     return s if top else f"({s})"
 
 
@@ -202,6 +257,8 @@ def expected(ctx, e):
 
 def valid(ctx, e):
     """A wider value cannot be passed to a narrower parameter (compile error by design)."""
+    if ctx.startswith(('ret_', 'ifret_')) and const_exact(e) is not None:
+        return False        # RETURN of a constant has a range check
     return not (ctx.startswith('arg_') and leafw(e) > WID[ctx[-1]])
 
 
@@ -221,6 +278,8 @@ def program(entries, title):
              "; operand), truncated to the target; a comparison in its wider side's width."]
     for nm, (tt, v) in VARS.items():
         lines.append(f"{TN[tt]} {nm} = {v}")
+    if any(len(v) > 2 and v[2] == 'k' for _, e in entries for v in all_vars(e)):
+        lines += [f"const {TN[tt]} c_{nm} = {v}" for nm, (tt, v) in VARS.items()]
     lines.append(f"long res[{n}] @40000")
     lines.append("struct SS\n    byte fb\n    word fw\n    long fl\nend\nSS st")
     lines.append(f"byte eb[{n}]\nword ew[{n}]\nlong el[{n}]")
@@ -228,7 +287,7 @@ def program(entries, title):
     lines.append(f"byte bb[{n + 300}]\nword bw[{n + 150}]\nlong bl[{n + 80}]")
     lines.append("byte^ qb\nword^ qw\nlong^ ql\nbyte iv")
     lines.append("byte gb\nword gw\nlong gl")
-    leafy = any(len(v) > 2 for _, e in entries for v in all_vars(e))
+    leafy = any(len(v) > 2 and v[2] not in 'Kk' for _, e in entries for v in all_vars(e))
     if leafy:
         lines.append(leaf_decls())
     lines.append("proc pB(byte x)\n    gb = x\nend\nproc pW(word x)\n    gw = x\nend\nproc pL(long x)\n    gl = x\nend")
@@ -358,8 +417,9 @@ REGRESSION = ['(b1 - b2) >> 1', '(w1 + b2) >> 1', '(b1 * b2) + l2', '(w1 * w2) +
               'b1 << s', 'w1 << s', 'b1 >> 1', 'b1 ^ w2', 'b1 * b2', 'b2 - b1', 'l1 + b2', 'b1 ^ l2']
 
 
-def suite():
-    """Write the permanent regression tests tests/pass/267.. (model-generated .ref).
+def suite(const=False):
+    """Write the permanent regression tests tests/pass/267.. (model-generated .ref); with const
+    tests/pass/318.. with constant operands.
 
     Subset: the REGRESSION expressions plus every 16th one, in every context; at most
     CHUNK results per test so that each program fits below the result area ($9C40)."""
@@ -373,6 +433,10 @@ def suite():
               ('mixed-width-large-arrays-pointers', ['big_B', 'big_W', 'big_L', 'vbig_B', 'vbig_W', 'vbig_L',
                                                      'deref_B', 'deref_W', 'deref_L'])]
     num = 267
+    if const:
+        num, pick = 318, const_exprs()[::40]
+        groups = [('constant-operands-targets', ['scalar_B', 'scalar_W', 'scalar_L', 'field_W', 'arg_L', 'ret_W']),
+                  ('constant-operands-compare', ['cmp_B', 'cmp_W', 'cmp_L', 'cmpr_W', 'if_X', 'ifn_X'])]
     for gname, ctxs in groups:
         entries = [(c, e) for c in ctxs for e in pick if valid(c, e)]
         chunks = [entries[i:i + CHUNK] for i in range(0, len(entries), CHUNK)]
@@ -395,12 +459,13 @@ def suite():
 
 def main():
     if sys.argv[1:2] == ['--suite']:
-        suite()
+        suite('--const' in sys.argv)
         return
     leaves = '--leaves' in sys.argv
     flt = next((a for a in sys.argv[1:] if not a.startswith('--')), '')
     os.makedirs(OUT, exist_ok=True)
-    ex = leaf_exprs() if leaves else exprs()
+    const = '--const' in sys.argv
+    ex = leaf_exprs() if leaves else const_exprs() if const else exprs()
     CH = 40 if leaves else 45
     files = []
     for ctx in (TRUTH if '--truth' in sys.argv else LEAF_CONTEXTS if leaves else CONTEXTS):
@@ -408,7 +473,7 @@ def main():
             continue
         cex = [e for e in ex if valid(ctx, e)]
         for i in range(0, len(cex), CH):
-            files.append((ctx,) + gen_file([(ctx, e) for e in cex[i:i + CH]], f"{'lf_' if leaves else ''}{ctx}_{i // CH}"))
+            files.append((ctx,) + gen_file([(ctx, e) for e in cex[i:i + CH]], f"{'lf_' if leaves else 'cn_' if const else ''}{ctx}_{i // CH}"))
     variants = ['', '-6502', '-O1', '-6502 -O1']
     jobs = {}
     with cf.ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:

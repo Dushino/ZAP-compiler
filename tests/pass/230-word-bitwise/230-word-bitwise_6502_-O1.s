@@ -2,6 +2,7 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -6502 -O1 tests/pass/230-word-bitwise/230-word-bitwise.zap -o tests/pass/230-word-bitwise/230-word-bitwise_6502_-O1.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
 ; ---------------------------------------------------------------------------

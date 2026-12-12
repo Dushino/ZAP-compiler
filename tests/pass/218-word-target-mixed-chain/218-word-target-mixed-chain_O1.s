@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -O1 tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap -o tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain_O1.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
 ; ---------------------------------------------------------------------------

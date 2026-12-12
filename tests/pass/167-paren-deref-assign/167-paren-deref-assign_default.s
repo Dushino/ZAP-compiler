@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap -o tests/pass/167-paren-deref-assign/167-paren-deref-assign_default.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
@@ -80,7 +83,7 @@ __ZAP_ARR_COPY_2:
 	JSR __COPY_BYTES
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 29: MyPt  sarr[3] = {{1, 2}, {3, 4}, {5, 6}}
 	LDA #$01
-	STA _SARR+0
+	STA _SARR
 	LDA #$02
 	STA _SARR+1
 	LDA #$03

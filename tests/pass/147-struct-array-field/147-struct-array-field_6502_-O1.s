@@ -59,7 +59,7 @@ _MAIN$K                 = __LVSLOT_4
 _MAIN$SUM               = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 36:     BArr p = {{1, 2, 3, 4}}
 	LDA #$01
-	STA _MAIN$P+0
+	STA _MAIN$P
 	LDA #$02
 	STA _MAIN$P+1
 	LDA #$03

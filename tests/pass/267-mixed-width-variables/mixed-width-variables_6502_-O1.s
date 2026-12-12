@@ -3,6 +3,7 @@
 ; Optimized out unused procedures (definitions and calls removed): PB, PL, PW
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
 ; ---------------------------------------------------------------------------
@@ -3026,18 +3027,16 @@ __DIV16_8_A:
 ; Output: __MATH0=quotient (low word)
 __DIV16_8:
 	LDA #$00
-	STA __MATH0+2
 	LDX #$10
 	CLC
 DIV16_8_LOOP:
 	ROL __MATH0
 	ROL __MATH0+1
-	ROL __MATH0+2
-	LDA __MATH0+2
+	ROL
+	BCS DIV16_8_SUB9
 	CMP __MATH1
 	BCC DIV16_8_SKIP
 	SBC __MATH1
-	STA __MATH0+2
 DIV16_8_SKIP:
 	DEX
 	BNE DIV16_8_LOOP
@@ -3049,6 +3048,10 @@ DIV16_8_SKIP:
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
+DIV16_8_SUB9:
+	SBC __MATH1
+	SEC
+	JMP DIV16_8_SKIP
 __DIV16_AX:
 	STA __MATH1
 	STX __MATH1+1

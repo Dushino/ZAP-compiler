@@ -178,25 +178,25 @@ _MAIN$RV                = __LVSLOT_7
 	JSR _PUTS
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 68:     s1 = {1, 2, 1204, 40000, MyEnum.B, {10, 20}}
 	LDA #$01
-	STA _MAIN$S1+0
+	STA _MAIN$S1
 	LDA #$02
 	STA _MAIN$S1+1
 	LDA #$B4
-	LDX #$04
 	STA _MAIN$S1+2
-	STX _MAIN$S1+3
+	LDA #$04
+	STA _MAIN$S1+3
 	LDA #$40
-	LDX #$9C
 	STA _MAIN$S1+4
-	STX _MAIN$S1+5
+	LDA #$9C
+	STA _MAIN$S1+5
 	LDA #$02
 	STA _MAIN$S1+6
 	LDA #$0A
 	STA _MAIN$S1+7
 	LDA #$14
-	LDX #$00
 	STA _MAIN$S1+8
-	STX _MAIN$S1+9
+	LDA #$00
+	STA _MAIN$S1+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 69:     rv = test1(s1)
 	LDA #<_MAIN$S1
 	STA __TMP0
@@ -239,25 +239,25 @@ _MAIN$RV                = __LVSLOT_7
 	JSR _PUTCHAR
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 77:     rv = test1({1, 2, 1204, 40000, MyEnum.B, {10, 20}})
 	LDA #$01
-	STA _TEST1$S+0
+	STA _TEST1$S
 	LDA #$02
 	STA _TEST1$S+1
 	LDA #$B4
-	LDX #$04
 	STA _TEST1$S+2
-	STX _TEST1$S+3
+	LDA #$04
+	STA _TEST1$S+3
 	LDA #$40
-	LDX #$9C
 	STA _TEST1$S+4
-	STX _TEST1$S+5
+	LDA #$9C
+	STA _TEST1$S+5
 	LDA #$02
 	STA _TEST1$S+6
 	LDA #$0A
 	STA _TEST1$S+7
 	LDA #$14
-	LDX #$00
 	STA _TEST1$S+8
-	STX _TEST1$S+9
+	LDA #$00
+	STA _TEST1$S+9
 	JSR _TEST1
 	STA _MAIN$RV
 	STX _MAIN$RV+1
@@ -269,25 +269,25 @@ _MAIN$RV                = __LVSLOT_7
 	JSR _PUTCHAR
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 81:     test1({1, 2, 1204, 40000, MyEnum.B, {10, 20}})
 	LDA #$01
-	STA _TEST1$S+0
+	STA _TEST1$S
 	LDA #$02
 	STA _TEST1$S+1
 	LDA #$B4
-	LDX #$04
 	STA _TEST1$S+2
-	STX _TEST1$S+3
+	LDA #$04
+	STA _TEST1$S+3
 	LDA #$40
-	LDX #$9C
 	STA _TEST1$S+4
-	STX _TEST1$S+5
+	LDA #$9C
+	STA _TEST1$S+5
 	LDA #$02
 	STA _TEST1$S+6
 	LDA #$0A
 	STA _TEST1$S+7
 	LDA #$14
-	LDX #$00
 	STA _TEST1$S+8
-	STX _TEST1$S+9
+	LDA #$00
+	STA _TEST1$S+9
 	JSR _TEST1
 	RTS
 ; ---------------------------------------------------------------------------

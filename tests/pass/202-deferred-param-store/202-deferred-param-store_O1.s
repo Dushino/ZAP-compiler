@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -O1 tests/pass/202-deferred-param-store/202-deferred-param-store.zap -o tests/pass/202-deferred-param-store/202-deferred-param-store_O1.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
 ; ---------------------------------------------------------------------------

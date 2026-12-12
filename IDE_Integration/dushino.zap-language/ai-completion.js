@@ -17,7 +17,7 @@ Language syntax:
 - Constants: "const byte MAX = 255", "const word SCREEN = $E000"
 - Procedures: "proc name(byte param1, word param2) ... end"
 - Functions: "func byte name(byte a, byte b) ... return value ... end"
-- Control flow: if/elseif/else/end, while/end, for i = 0 to N/end, for i = N downto 0/end, for i = 0 to N step 2/end, repeat/until, switch/case/default/break/end
+- Control flow: if/elseif/else/end, while/end, for i = 0 to N/end, for i = N to 0 step -1/end, for i = 0 to N step 2/end, repeat/until, switch/case/default/break/end
 - Structs: "struct Name ... byte field ... end"
 - Enums: "enum Name ... Member1, Member2 = 5 ... end"
 - Comments: ; line comment, /* block comment */

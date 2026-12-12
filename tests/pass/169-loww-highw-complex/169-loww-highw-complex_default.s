@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap -o tests/pass/169-loww-highw-complex/169-loww-highw-complex_default.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers

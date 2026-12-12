@@ -8,6 +8,7 @@
 Module system for handling .module and .include directives
 """
 import os
+import re
 from dataclasses import dataclass, field
 from typing import NoReturn, cast
 from parser import Parser
@@ -91,130 +92,14 @@ class ModuleSystem:
             if platform_symbol_added is not None:
                 self.preprocessor.defined_symbols.discard(platform_symbol_added)
         
-        # Extract module/include directives
-        module_name: str | None = None
-        is_module: bool = False
-        includes: list[str] = []
-        # module_directive_info is either a tuple (line, col, text) or None
-        module_directive_info: tuple[int, int, str] | None = None
-        include_directives: dict[str, tuple[int, int, str]] = {}
-        
         orig_lines: list[str] = raw_source.split('\n')
-        cleaned_lines: list[str] = []
-        cleaned_line_map: list[int] = []
-        # Initialize loop variables so static analysis sees them as always defined
-        ln: int = 0
-        line: str = ""
-        
-        # If the preprocessor provided a list of kept original line numbers, iterate
-        # over those so we can preserve original file line numbers for diagnostics.
-        kept_line_nums = getattr(self.preprocessor, 'last_kept_line_numbers', None)
-        if kept_line_nums is not None:
-            # Iterate over original line numbers that were kept by the preprocessor
-            in_asm: bool = False
-            in_pure_asm_proc: bool = False
-            for ln in kept_line_nums:
-                line = orig_lines[ln-1]
-                stripped: str = line.strip()
-                lower_stripped: str = stripped.lower()
-                if lower_stripped == 'asm':
-                    in_asm = True
-                elif lower_stripped == 'end' and in_asm:
-                    in_asm = False
-                if (lower_stripped.startswith('proc') or lower_stripped.startswith('func')) and '#asm' in lower_stripped:
-                    in_pure_asm_proc = True
-                elif lower_stripped == 'end' and in_pure_asm_proc:
-                    in_pure_asm_proc = False
-                skip = in_asm or in_pure_asm_proc
-                if not skip and stripped.startswith('.module'):
-                    # Extract module name from .module "filename" and validate quotes
-                    is_module = True
-                    # Find quotes in the original line to get accurate column
-                    first_q: int = line.find('"')
-                    if first_q == -1:
-                        # No opening quote -> error
-                        err = SemanticError("Invalid .module directive: module name must be enclosed in double quotes", line=ln, col=line.find('.module')+1)
-                        err.filename = filepath
-                        err.source_text = raw_source
-                        raise err
-                    second_q: int = line.find('"', first_q+1)
-                    if second_q == -1:
-                        # No closing quote -> error
-                        err = SemanticError("Invalid .module directive: module name must be enclosed in double quotes", line=ln, col=first_q+1)
-                        err.filename = filepath
-                        err.source_text = raw_source
-                        raise err
-                    module_name = line[first_q+1:second_q]
-                    module_directive_info = (ln, first_q+1, line)
-                elif not skip and stripped.startswith('.include'):
-                    # Extract include filename from .include "filename"
-                    parts: list[str] = line.split('"')
-                    if len(parts) >= 2:
-                        inc_name = parts[1]
-                        includes.append(inc_name)
-                        # Record include directive location: name -> (line, col, text)
-                        first_q = line.find('"')
-                        if first_q != -1:
-                            include_directives[inc_name] = (ln, first_q+1, line)
-                else:
-                    # Keep non-directive lines for parsing (including all asm block content)
-                    cleaned_lines.append(line)
-                    cleaned_line_map.append(ln)
-        else:
-            # Fallback: operate on the processed_source lines (no kept mapping available)
-            lines: list[str] = processed_source.split('\n')
-            in_asm = False
-            in_pure_asm_proc = False
-            for ln, line in enumerate(lines, start=1):
-                stripped: str = line.strip()
-                lower_stripped: str = stripped.lower()
-                if lower_stripped == 'asm':
-                    in_asm = True
-                elif lower_stripped == 'end' and in_asm:
-                    in_asm = False
-                if (lower_stripped.startswith('proc') or lower_stripped.startswith('func')) and '#asm' in lower_stripped:
-                    in_pure_asm_proc = True
-                elif lower_stripped == 'end' and in_pure_asm_proc:
-                    in_pure_asm_proc = False
-                skip = in_asm or in_pure_asm_proc
-                if not skip and stripped.startswith('.module'):
-                    # Extract module name from .module "filename" and validate quotes
-                    is_module = True
-                    # Find quotes in the original line to get accurate column
-                    first_q: int = line.find('"')
-                    if first_q == -1:
-                        # No opening quote -> error
-                        err = SemanticError("Invalid .module directive: module name must be enclosed in double quotes", line=ln, col=line.find('.module')+1)
-                        err.filename = filepath
-                        err.source_text = processed_source
-                        raise err
-                    second_q: int = line.find('"', first_q+1)
-                    if second_q == -1:
-                        # No closing quote -> error
-                        err = SemanticError("Invalid .module directive: module name must be enclosed in double quotes", line=ln, col=first_q+1)
-                        err.filename = filepath
-                        err.source_text = processed_source
-                        raise err
-                    module_name = line[first_q+1:second_q]
-                    module_directive_info = (ln, first_q+1, line)
-                elif not skip and stripped.startswith('.include'):
-                    # Extract include filename from .include "filename"
-                    # Capture the directive position so we can report errors at the include site
-                    parts: list[str] = line.split('"')
-                    if len(parts) >= 2:
-                        inc_name = parts[1]
-                        includes.append(inc_name)
-                        # Record include directive location: name -> (line, col, text)
-                        first_q = line.find('"')
-                        if first_q != -1:
-                            if 'include_directives' not in locals():
-                                include_directives: dict[str, tuple[int, int, str]] = {}
-                        include_directives[inc_name] = (ln, first_q+1, line)
-                else:
-                    # Keep non-directive lines for parsing (including all asm block content)
-                    cleaned_lines.append(line)
-                    cleaned_line_map.append(ln)
-        
+        module_name, module_directive_info, include_lines, kept = self._split_directives(raw_source, filepath)
+        is_module: bool = module_name is not None
+        includes: list[str] = [name for name, _ln, _col, _text in include_lines]
+        include_directives: dict[str, tuple[int, int, str]] = {name: (ln, col, text) for name, ln, col, text in include_lines}
+        cleaned_line_map: list[int] = [ln for ln, _text in kept]
+        cleaned_lines: list[str] = [text for _ln, text in kept]
+
         # Parse the cleaned source
         cleaned_source: str = '\n'.join(cleaned_lines)
         
@@ -468,6 +353,48 @@ class ModuleSystem:
         err.filename = relative_to_dir
         raise err
 
+    # .module / .include lines of a file that the preprocessor has just processed.
+    def _split_directives(self, raw_source: str, filepath: str) -> tuple[str | None, tuple[int, int, str] | None, list[tuple[str, int, int, str]], list[tuple[int, str]]]:
+        """Returns (module name, (line, col, text) of .module, includes (name, line, col, text),
+        other lines (number, text)).  Line numbers are those of the original file.  Directive
+        names are case-insensitive; the contents of ASM blocks are left alone."""
+        module_name: str | None = None
+        module_info: tuple[int, int, str] | None = None
+        includes: list[tuple[str, int, int, str]] = []
+        kept: list[tuple[int, str]] = []
+        lines: list[str] = raw_source.split('\n')
+        in_asm: bool = False
+
+        def quoted(ln: int, line: str, directive: str, what: str) -> tuple[str, int]:
+            """Text in double quotes and the column of the opening quote."""
+            first: int = line.find('"')
+            second: int = line.find('"', first + 1) if first != -1 else -1
+            if second == -1:
+                col: int = first + 1 if first != -1 else line.lower().find(directive) + 1
+                err = SemanticError(f"Invalid {directive} directive: {what} must be enclosed in double quotes", line=ln, col=col)
+                err.filename = filepath
+                err.source_text = raw_source
+                raise err
+            return line[first + 1:second], first + 1
+
+        for ln in self.preprocessor.last_kept_line_numbers:
+            line: str = lines[ln - 1]
+            code: str = line.split(';', 1)[0].strip().lower()
+            if in_asm:
+                in_asm = code != 'end'
+            elif code == 'asm' or code.startswith(('proc', 'func')) and '#asm' in code:
+                in_asm = True
+            elif re.match(r'\.module\b', code):
+                module_name, col = quoted(ln, line, '.module', 'module name')
+                module_info = (ln, col, line)
+                continue
+            elif re.match(r'\.include\b', code):
+                name, col = quoted(ln, line, '.include', 'file name')
+                includes.append((name, ln, col, line))
+                continue
+            kept.append((ln, line))
+        return module_name, module_info, includes, kept
+
     def _scan_file_directives(self, filepath: str) -> tuple[bool, str | None, list[tuple[str, int, int]], set[str] | None, tuple[int, int, str] | None]:
         """Scan .module/.include directives without parsing declarations/statements."""
         with open(filepath, 'r', encoding='utf-8-sig') as f:
@@ -493,90 +420,9 @@ class ModuleSystem:
             if platform_symbol_added is not None:
                 self.preprocessor.defined_symbols.discard(platform_symbol_added)
 
-        is_module: bool = False
-        module_name: str | None = None
-        includes: list[tuple[str, int, int]] = []
-        module_directive_info: tuple[int, int, str] | None = None
-
-        orig_lines: list[str] = raw_source.split('\n')
-        kept_line_nums = getattr(self.preprocessor, 'last_kept_line_numbers', None)
-
-        if kept_line_nums is not None:
-            in_asm: bool = False
-            in_pure_asm_proc: bool = False
-            for ln in kept_line_nums:
-                line = orig_lines[ln - 1]
-                stripped: str = line.strip()
-                lower_stripped: str = stripped.lower()
-                if lower_stripped == 'asm':
-                    in_asm = True
-                elif lower_stripped == 'end' and in_asm:
-                    in_asm = False
-                if (lower_stripped.startswith('proc') or lower_stripped.startswith('func')) and '#asm' in lower_stripped:
-                    in_pure_asm_proc = True
-                elif lower_stripped == 'end' and in_pure_asm_proc:
-                    in_pure_asm_proc = False
-                skip = in_asm or in_pure_asm_proc
-                if not skip and stripped.startswith('.module'):
-                    is_module = True
-                    first_q: int = line.find('"')
-                    if first_q == -1:
-                        err = SemanticError("Invalid .module directive: module name must be enclosed in double quotes", line=ln, col=line.find('.module') + 1)
-                        err.filename = filepath
-                        err.source_text = raw_source
-                        raise err
-                    second_q: int = line.find('"', first_q + 1)
-                    if second_q == -1:
-                        err = SemanticError("Invalid .module directive: module name must be enclosed in double quotes", line=ln, col=first_q + 1)
-                        err.filename = filepath
-                        err.source_text = raw_source
-                        raise err
-                    module_name = line[first_q + 1:second_q]
-                    module_directive_info = (ln, first_q + 1, line)
-                elif not skip and stripped.startswith('.include'):
-                    parts: list[str] = line.split('"')
-                    if len(parts) >= 2:
-                        first_q: int = line.find('"')
-                        includes.append((parts[1], ln, first_q + 1 if first_q != -1 else 1))
-        else:
-            lines: list[str] = processed_source.split('\n')
-            in_asm = False
-            in_pure_asm_proc = False
-            for ln, line in enumerate(lines, start=1):
-                stripped: str = line.strip()
-                lower_stripped: str = stripped.lower()
-                if lower_stripped == 'asm':
-                    in_asm = True
-                elif lower_stripped == 'end' and in_asm:
-                    in_asm = False
-                if (lower_stripped.startswith('proc') or lower_stripped.startswith('func')) and '#asm' in lower_stripped:
-                    in_pure_asm_proc = True
-                elif lower_stripped == 'end' and in_pure_asm_proc:
-                    in_pure_asm_proc = False
-                skip = in_asm or in_pure_asm_proc
-                if not skip and stripped.startswith('.module'):
-                    is_module = True
-                    first_q: int = line.find('"')
-                    if first_q == -1:
-                        err = SemanticError("Invalid .module directive: module name must be enclosed in double quotes", line=ln, col=line.find('.module') + 1)
-                        err.filename = filepath
-                        err.source_text = processed_source
-                        raise err
-                    second_q: int = line.find('"', first_q + 1)
-                    if second_q == -1:
-                        err = SemanticError("Invalid .module directive: module name must be enclosed in double quotes", line=ln, col=first_q + 1)
-                        err.filename = filepath
-                        err.source_text = processed_source
-                        raise err
-                    module_name = line[first_q + 1:second_q]
-                    module_directive_info = (ln, first_q + 1, line)
-                elif not skip and stripped.startswith('.include'):
-                    parts: list[str] = line.split('"')
-                    if len(parts) >= 2:
-                        first_q: int = line.find('"')
-                        includes.append((parts[1], ln, first_q + 1 if first_q != -1 else 1))
-
-        return is_module, module_name, includes, defined_symbols, module_directive_info
+        module_name, module_directive_info, include_lines, _kept = self._split_directives(raw_source, filepath)
+        includes = [(name, ln, col) for name, ln, col, _text in include_lines]
+        return module_name is not None, module_name, includes, defined_symbols, module_directive_info
     
     def load_module(self, module_path: str) -> ModuleInfo:
         """Load a module and its dependencies"""

@@ -7,7 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — what used to be ignored is now an error
+
+- **Unknown command line options**, a second source file and missing option values.
+  (`--cpu 6502` in older documentation never had any effect; the option is `-6502`.)
+- **Unknown directives** (`.segment` outside of an `asm` block, misspelled names), `.include`
+  without quotes and stray names between declarations.
+- **Uninitialized local variables** are also found in initializers of other locals
+  (`byte y = x + 1`), in the index or pointer on the left side of an assignment
+  (`arr[i] = 1`, `p^ = 1`) and after a `break` out of a `repeat` loop. On the other hand
+  a variable that is assigned in all branches of a `switch` with `default`, or in an `if`
+  whose other branch returns, is accepted.
+- A default parameter value that is wider than the parameter, and an omitted argument
+  without a default value.
+
 ### Fixed — wrong code in all versions so far
+
+- **`word / byte` and `word % byte`** gave a wrong result for divisors above 128
+  (`60001 / 251` was 0). Also used for the distance of pointers to large structs.
+- **`~` of a constant** was computed in 16 bits: `l & ~$0F` cleared the upper half of a
+  `long`, `b == ~$0F` was never true for a `byte`. Negative constants as operands of wider
+  operations (`w = b * -3`) had the same problem.
+- **`if 0 ... else ... end`** lost the `else` branch; constants above 65535 whose low 16
+  bits are zero counted as false.
+- **`repeat ... until <constant>` inside another loop**: `break` left the outer loop.
+- **Struct initializers and literals with computed values**: wrong carry (44 instead of
+  300), `long` fields got one byte.
+- **Default parameter values**: a called function was removed as unused, its locals could
+  share memory with the caller, names were looked up in the caller.
+- **`HIGHW()` / `LOWW()` of a `const long`** read memory instead of the constant; the
+  assembler symbol of a `const long` contained one byte only.
+- **`if f()` with a function written in assembler (`#asm`)** tested processor flags that the
+  function did not have to set.
+- Names used only in `asm` blocks nested in `if` / loops, or only in struct literals, were
+  removed as unused.
+- `lib/atari/PIA.zap` contained a misspelled directive.
 
 - **An operand next to a function call** could be destroyed by the call: `a + f(x) + 1`,
   `w & f(x)`, `p + f(x)`, `g - a[i] * 2`, `g + (a[i] - a[i-1])`. The same held for an index
@@ -41,6 +75,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`case` accepts every constant expression** (`case 1 << 3`, `case SIZEOF(Point)`,
+  `case MAX - 1`), and `switch` accepts pointers.
+- **Constant expressions** with all operators everywhere: `const`, `enum` values, array sizes
+  (also in structs), addresses. Constants, enums and structs may be declared in any order.
+- Negative constants in `const`, `enum`, `return` and `case` (`const byte A = -1`).
+- `@` of any element or field: `@arr[i + 1]`, `@p^.field`, `@m[i][j]`.
+- Function calls in initializers of global variables; initialized arrays of struct pointers.
+- Pointers and addresses can be assigned to `word` fields and through `word ^` pointers.
+- Procedures, functions and local variables used only in `asm` blocks are kept without
+  `#KEEP`.
+- `.SETCPU` in the generated file: `ca65` needs no `--cpu` option and rejects instructions
+  that the target processor does not have.
+- Directives in upper case and with comments, `end ; comment` after an `asm` block.
+- Tools `generated_tests/docs/check_docs.py` and `check_messages.py` (documentation against
+  the compiler), `combo.py --const`, `mathcheck.py`. New tests 310–329 and fail/149–166.
 - A `volatile` pointer also protects the data behind it; `PEEK` and `POKE` are always
   performed.
 - Struct values can be assigned, passed and compared at any location (`arr[i] = p^`,
@@ -60,6 +109,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   off; shifts by 8 or more are byte moves; `p[i]`
   and `POKE(address + i, v)` are `LDY i / … (p),Y`.
 - Text-based peephole rules were replaced by value and liveness analysis in `regopt.py`.
+
+### Documentation
+
+- The whole documentation was checked against the compiler: every example compiles, every
+  listed error message exists. Corrected among others: operator precedence, memory is not
+  cleared at program start, locals do not keep their values, linking for the Atari.
 
 ## [0.9.6] - 2026-12
 

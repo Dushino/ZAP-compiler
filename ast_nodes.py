@@ -237,11 +237,19 @@ class Expr(ASTNode):
 
 @dataclass(frozen=True)
 class IntLiteral(Expr):
-    """Integer literal expression."""
+    """Integer literal expression.
+
+    width (bytes) is set on a negative result of constant folding: there the operands decide
+    the width, not the value (200 - 300 is a WORD expression).
+    complement marks the result of ~: ~15 is -16 (ones in all higher bits), but it stands for
+    an unsigned number in the width of the evaluation, see constfold.const_value.
+    """
     value: int
     line: int = 0
     col: int = 0
     filename: str = ""
+    width: int | None = None
+    complement: bool = False
 
     def __repr__(self) -> str:
         """Return the literal as a string for debugging."""

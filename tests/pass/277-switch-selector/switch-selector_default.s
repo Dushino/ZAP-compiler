@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py tests/pass/277-switch-selector/switch-selector.zap -o tests/pass/277-switch-selector/switch-selector_default.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
@@ -845,18 +848,17 @@ __DIV16_8_A:
 ; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
 ; Output: __MATH0=quotient (low word)
 __DIV16_8:
-	STZ __MATH0+2
+	LDA #$00
 	LDX #$10
 	CLC
 DIV16_8_LOOP:
 	ROL __MATH0
 	ROL __MATH0+1
-	ROL __MATH0+2
-	LDA __MATH0+2
+	ROL
+	BCS DIV16_8_SUB9
 	CMP __MATH1
 	BCC DIV16_8_SKIP
 	SBC __MATH1
-	STA __MATH0+2
 DIV16_8_SKIP:
 	DEX
 	BNE DIV16_8_LOOP
@@ -867,6 +869,10 @@ DIV16_8_SKIP:
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
+DIV16_8_SUB9:
+	SBC __MATH1
+	SEC
+	BCS DIV16_8_SKIP
 ; ADD32: __MATH0 = __MATH0 + __MATH1
 ADD32:
 	LDA __MATH0

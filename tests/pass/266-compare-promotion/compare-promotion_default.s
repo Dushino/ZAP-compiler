@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py tests/pass/266-compare-promotion/compare-promotion.zap -o tests/pass/266-compare-promotion/compare-promotion_default.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
@@ -614,13 +617,9 @@ __ZAP_endif_72:
 	BCC __ZAP_NO_CARRY_79
 	INX
 __ZAP_NO_CARRY_79:
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$2C
-	LDX #$01
-	CMP __TMP0
+	CMP #$2C
 	BNE __ZAP_REL_ELSE_TMP_80
-	CPX __TMP0+1
+	CPX #$01
 	BEQ __ZAP_then_78
 __ZAP_REL_ELSE_TMP_80:
 	JMP __ZAP_else_76

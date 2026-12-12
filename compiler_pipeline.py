@@ -11,8 +11,9 @@ dead-code elimination, local-variable liveness sharing, code generation,
 and post-processing (peephole, jump threading, label cleanup).
 """
 
-from ast_nodes import Program, ProcDecl, FuncDecl, IncbinDirective, StructDef
-from symbols import SymbolTable, ProcTable, FuncTable, StructRegistry, Symbol, SemType, StructInfo
+from ast_nodes import Program, ProcDecl, FuncDecl, IncbinDirective, StructDef, EnumDecl, AsmBlock, Declaration, ExprInit
+from constsubst import subst_const
+from symbols import GLOBAL_SCOPE, SymbolTable, ProcTable, FuncTable, StructRegistry, Symbol, SemType, StructInfo
 from sema import DeclarationAnalyzer, StructAnalyzer, UnionAnalyzer, EnumAnalyzer
 from sema_expr import ExprTypeChecker
 from sema_proc import ProcAnalyzer
@@ -21,9 +22,10 @@ from codegen_expr import CodeGen
 from dce import dce_block
 from asm_blocks import hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError
-from ast_walker import walk_expr, walk_stmt, walk_initializer, address_taken_names
+from ast_walker import walk_expr, walk_stmt, walk_initializer, address_taken_names, map_identifiers
 from collections import deque
-from typing import Any, cast
+from dataclasses import replace
+from typing import Any, Callable, cast
 
 # Pseudo-function names handled in codegen that are excluded from call-graph
 # tracking (they take no real JSR and appear in no proc/func table).
@@ -39,9 +41,10 @@ def _make_global_callbacks(ctx, global_symtab):
     """
     def on_ident(node):
         # Mark global usage (locals shadow automatically via scope lookup).
-        sym = global_symtab._symbols.get(global_symtab._key(node.name))
+        key = global_symtab._key(node.name.removeprefix(GLOBAL_SCOPE))
+        sym = global_symtab._symbols.get(key)
         if sym is not None and not getattr(sym, "proc_name", ""):
-            ctx["used_globals"].add(global_symtab._key(node.name))
+            ctx["used_globals"].add(key)
 
     def on_call(node):
         if node.name.upper() not in _BUILTIN_CALLS:
@@ -69,22 +72,9 @@ def _walk_stmt(stmt, ctx, global_symtab):
     supplies the Identifier, CallExpr, and CallStmt callbacks for the
     global-analysis pass.
 
-    AsmBlock nodes are handled specially: the raw assembly text is scanned
-    for global symbol references (e.g. _VARNAME) so that globals used only
-    from inline assembly are not pruned.
+    Names in ASM blocks count as used globals and called routines, so that what is
+    used only from inline assembly is not pruned.
     """
-    from ast_nodes import AsmBlock
-    if isinstance(stmt, AsmBlock):
-        # Scan ASM text for references to global symbols
-        asm_upper = stmt.text.upper()
-        for name, sym in global_symtab._symbols.items():
-            if getattr(sym, "proc_name", ""):
-                continue  # skip locals
-            asm_label = sym.asm_name()
-            if asm_label in asm_upper:
-                ctx["used_globals"].add(name)
-        return
-
     on_ident, on_call_e = _make_global_callbacks(ctx, global_symtab)
 
     def on_call_s(node):
@@ -94,7 +84,18 @@ def _walk_stmt(stmt, ctx, global_symtab):
         ctx["proc_calls"].add(node.name)
         ctx["func_calls"].add(node.name)
 
-    walk_stmt(stmt, on_call_stmt=on_call_s, on_identifier=on_ident, on_call_expr=on_call_e)
+    def on_asm(names):
+        ctx["used_globals"].update(n for n in names if n in global_symtab._symbols)
+        ctx["proc_calls"].update(names)
+        ctx["func_calls"].update(names)
+
+    walk_stmt(stmt, on_call_stmt=on_call_s, on_identifier=on_ident, on_call_expr=on_call_e, on_asm=on_asm)
+
+
+# Statements of a routine; the body of an #ASM routine is one ASM block.
+def _routine_stmts(ast) -> list:
+    """Used by the analyses that have to see calls and names in assembler text."""
+    return ast.body + [AsmBlock(ast.asm_body)] if getattr(ast, "pure_asm", False) else ast.body
 
 
 def _walk_initializer(init, ctx, global_symtab):
@@ -106,6 +107,61 @@ def _walk_initializer(init, ctx, global_symtab):
     """
     on_ident, on_call = _make_global_callbacks(ctx, global_symtab)
     walk_initializer(init, on_identifier=on_ident, on_call_expr=on_call)
+
+
+# Put the default parameter values into all calls that omit arguments.
+def _fill_default_args(program, procs, funcs, global_symtab):
+    """After this pass every call has all its arguments, so pruning, slot sharing and code
+    generation need not know about default values.  Call nodes are changed in place (their
+    identity is the key of the debug information).
+
+    A default value belongs to the global scope: constants are replaced by their values and a
+    global hidden by a local of the caller is written as ::name (ScopedSymbolTable.lookup)."""
+    params = {r.ast.name: r.ast.params for r in list(procs) + list(funcs)}
+    values: dict[tuple[str, int], Any] = {}
+
+    def default_value(name: str, index: int, call) -> Any:
+        """Default value of a parameter with the calls inside it completed."""
+        key = (name, index)
+        if key not in values:
+            values[key] = None      # being evaluated
+            value = params[name][index].default_value
+            if value is not None:
+                value = subst_const(value, global_symtab)
+                walk_expr(value, on_call_expr=lambda node: fill(node, None))
+            values[key] = value
+        elif values[key] is None and params[name][index].default_value is not None:
+            raise SemanticError(f"Default value of parameter '{params[name][index].name}' of '{name}' depends on itself", node=call)
+        return values[key]
+
+    def fill(call, local) -> None:
+        """Complete the arguments of one call; local: symbols of the calling routine."""
+        def qualified(node):
+            """Global name hidden by a local one → ::name."""
+            return replace(node, name=GLOBAL_SCOPE + node.name) if local._key(node.name) in local._symbols else node
+
+        for i, prm in enumerate(params.get(call.name, ())):
+            if i < len(call.args) and call.args[i] is not None:
+                continue
+            value = default_value(call.name, i, call)
+            if value is None:
+                raise SemanticError(f"Parameter '{prm.name}' of '{call.name}' has no default value, the argument cannot be omitted", node=call)
+            if local is not None:
+                value = map_identifiers(value, qualified)
+            call.args[i:i + 1] = [value]
+
+    for decl in program.decls:
+        for d in getattr(decl, "declarators", ()):
+            walk_initializer(d.initializer, on_call_expr=lambda node: fill(node, None))
+    for r in list(procs) + list(funcs):
+        def on_call(node, local=r.symtab.local):
+            """Call in the routine r."""
+            fill(node, local)
+        for decl in r.ast.locals:
+            for d in decl.declarators:
+                walk_initializer(d.initializer, on_call_expr=on_call)
+        for st in r.ast.body:
+            walk_stmt(st, on_call_stmt=on_call, on_call_expr=on_call)
 
 
 def prune_unused(program, analyzed_procs, analyzed_funcs, global_symtab):
@@ -176,7 +232,7 @@ def prune_unused(program, analyzed_procs, analyzed_funcs, global_symtab):
                         _walk_expr(d.array_size, ctx, global_symtab)
                     if d.initializer is not None:
                         _walk_initializer(d.initializer, ctx, global_symtab)
-            for st in proc.ast.body:
+            for st in _routine_stmts(proc.ast):
                 _walk_stmt(st, ctx, global_symtab)
             for called in ctx["proc_calls"]:
                 if called not in reachable_procs:
@@ -202,7 +258,7 @@ def prune_unused(program, analyzed_procs, analyzed_funcs, global_symtab):
                         _walk_expr(d.array_size, ctx, global_symtab)
                     if d.initializer is not None:
                         _walk_initializer(d.initializer, ctx, global_symtab)
-            for st in func.ast.body:
+            for st in _routine_stmts(func.ast):
                 _walk_stmt(st, ctx, global_symtab)
             for called in ctx["proc_calls"]:
                 if called not in reachable_procs:
@@ -348,7 +404,10 @@ def _walk_stmt_locals(stmt, used: set[str], local_symtab):
         if local_symtab._key(node.name) in local_symtab._symbols:
             used.add(local_symtab._key(node.name))
 
-    walk_stmt(stmt, on_identifier=on_ident)
+    def on_asm(names):
+        used.update(n.split("$", 1)[1] for n in names if n.startswith(f"{local_symtab._proc_name.upper()}$"))
+
+    walk_stmt(stmt, on_identifier=on_ident, on_asm=on_asm)
 
 
 def _walk_initializer_locals(init, used: set[str], local_symtab):
@@ -476,6 +535,7 @@ def _stmt_call_names(stmt) -> set[str]:
         stmt,
         on_call_stmt=lambda node: calls.add(node.name),
         on_call_expr=lambda node: calls.add(node.name),
+        on_asm=calls.update,        # (callers select the names that are routines)
     )
     return calls
 
@@ -528,6 +588,8 @@ def _liveness_block(
         if isinstance(st, AsmBlock):
             live = set(name_to_id.values()) | live
             _add_interference(live, graph, class_key)
+            for callee in _stmt_call_names(st) & valid_callees:
+                call_live_across.setdefault((caller_name, callee), set()).update(live)
             continue
 
         if isinstance(st, CallStmt):
@@ -981,7 +1043,7 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
             for local_id in routine_locals.get(ap.ast.name, [])
         }
         live_after_body = _liveness_block(
-            ap.ast.body,
+            _routine_stmts(ap.ast),
             set(),
             name_to_id,
             valid_callees,
@@ -1008,7 +1070,7 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
             for local_id in routine_locals.get(af.ast.name, [])
         }
         live_after_body = _liveness_block(
-            af.ast.body,
+            _routine_stmts(af.ast),
             set(),
             name_to_id,
             valid_callees,
@@ -1536,6 +1598,36 @@ def prioritize_locals_to_zp(analyzed_procs, analyzed_funcs) -> None:
             sym.zp_priority = -1  # Mark as "not allocated to ZP"
 
 
+# Declaration of scalar constants (no storage, only compile-time values).
+def _is_scalar_const(d) -> bool:
+    """const byte / word / long / pointer without dimensions."""
+    return (isinstance(d, Declaration) and d.is_const
+            and all(isinstance(x.initializer, ExprInit) and x.array_size is None and not x.array_sizes for x in d.declarators))
+
+
+# Enums, struct definitions and scalar constants: they may refer to each other in any order.
+def _analyze_compile_time_decls(program, global_symtab, struct_registry, decl_an) -> None:
+    """Enum values and array sizes of fields may contain constants, constants may contain enum
+    members and SIZEOF().  Items that fail are tried again as long as others succeed; then the
+    first remaining one reports its error."""
+    enum_an = EnumAnalyzer(global_symtab)
+    struct_an = StructAnalyzer(struct_registry, enum_symtab=global_symtab)
+    union_an = UnionAnalyzer(struct_registry, enum_symtab=global_symtab)
+    pending: list[tuple[Callable, Any]] = [(enum_an.analyze, d) for d in program.decls if isinstance(d, EnumDecl)]
+    pending += [((union_an if d.is_union else struct_an).analyze, d) for d in program.procs if isinstance(d, StructDef)]
+    pending += [(decl_an.analyze, replace(d, declarators=[x])) for d in program.decls if _is_scalar_const(d) for x in d.declarators]
+    while pending:
+        failed: list[tuple[Callable, Any]] = []
+        for analyze, node in pending:
+            try:
+                analyze(node)
+            except SemanticError:
+                failed.append((analyze, node))
+        if len(failed) == len(pending):
+            failed[0][0](failed[0][1])
+        pending = failed
+
+
 def compile_program(program: Program, *, target_6502: bool = False, command_line: str | None = None, defined_symbols: set[str] | None = None, enable_peephole: bool = False, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS", seg_code: str = "CODE", module_mode: bool = False, zp_start: int = 0) -> str:
     """Run the full compile pipeline from AST to assembly output."""
     # --- symbol tables ---
@@ -1543,26 +1635,9 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     proc_table = ProcTable()
     func_table = FuncTable()
     struct_registry = StructRegistry()
+    global_symtab.struct_registry = struct_registry     # SIZEOF() in constant expressions
 
-    # --- enums (compile-time constants) ---
-    enum_an = EnumAnalyzer(global_symtab)
-    # Run enum analyzer first so their members are available as consts for later declarations
-    for d in program.decls:
-        from ast_nodes import EnumDecl
-        if isinstance(d, EnumDecl):
-            enum_an.analyze(d)
-
-    # --- struct and union definitions (processed in source order) ---
-    struct_an = StructAnalyzer(struct_registry, enum_symtab=global_symtab)
-    union_an = UnionAnalyzer(struct_registry, enum_symtab=global_symtab)
-    for item in program.procs:
-        if isinstance(item, StructDef):
-            if item.is_union:
-                union_an.analyze(item)
-            else:
-                struct_an.analyze(item)
-
-    # --- declarations ---    
+    # --- declarations ---
     decl_an = DeclarationAnalyzer(
         global_symtab,
         struct_registry,
@@ -1570,13 +1645,11 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         global_symtab=None,
         debug_info=getattr(program, "debug", None),
     )
+    _analyze_compile_time_decls(program, global_symtab, struct_registry, decl_an)
     for d in program.decls:
-        # Skip enum declarations; they were processed above
-        from ast_nodes import EnumDecl
-        if isinstance(d, EnumDecl):
-            continue
-        decl_an.analyze(d)
-    
+        if not isinstance(d, EnumDecl) and not _is_scalar_const(d):
+            decl_an.analyze(d)
+
     # --- debug info ---
     debug = getattr(program, "debug", None) or {}
 
@@ -1680,6 +1753,11 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
                     raise e
                 raise SemanticError(f"Function '{p.name}' conflicts with .define symbol", node=p)
     
+    # Initializers of globals (they may call functions, which are known now)
+    for d in program.decls:
+        if isinstance(d, Declaration):
+            decl_an.check_initializers(d)
+
     # Check for collision with built-in keywords (POKE, PEEK, LOW, HIGH, etc.)
     _BUILTIN_NAMES = {"LOW", "HIGH", "LOWW", "HIGHW", "SIZEOF", "POKE", "PEEK"}
     for p in program.procs:
@@ -1712,6 +1790,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     # --- codegen ---
     # reuse func_table from analysis (already has all functions registered)
     tc = ExprTypeChecker(global_symtab, func_table, struct_registry)
+    _fill_default_args(program, analyzed_procs, analyzed_funcs, global_symtab)
     pruned_procs, pruned_funcs, used_globals, removed_procs = prune_unused(
         program, analyzed_procs, analyzed_funcs, global_symtab
     )
@@ -1811,6 +1890,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         seg_code=seg_code,
         zp_start=zp_start,
     )
+    cg.pure_asm_funcs = {cg.asm_symbol_name(af.ast.name).upper() for af in analyzed_funcs if getattr(af.ast, 'pure_asm', False)}
     # Recompute exports to reflect pruned (removed) procs/funcs and globals
     original_exports = set(getattr(program, 'exports', set()) or set())
     final_proc_names = set(ap.ast.name for ap in analyzed_procs)

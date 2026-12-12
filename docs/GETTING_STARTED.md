@@ -12,7 +12,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 **Beginner's Guide to Programming in ZAP!**
 
 **Version**: 1.0  
-**Date**: January 2026
+**Date**: December 2026
 
 ---
 
@@ -152,10 +152,16 @@ This is the **minimal** ZAP program. Every program needs:
 ### Compile It
 
 ```bash
-zapc --cpu 6502 -O1 hello.zap -o hello.s
+zapc -6502 -O1 hello.zap -o hello.s
 ```
 
 This generates `hello.s` (6502 assembly code).
+
+- `-6502` — code for the 6502 (Atari 400/800/XL/XE). Without it the compiler uses the
+  additional instructions of the 65C02.
+- `-O1` — turns on the optimizer.
+
+An unknown option is reported as an error.
 
 ### A More Interesting Example
 
@@ -172,15 +178,20 @@ end
 Save as `first.zap` and compile:
 
 ```bash
-zapc --cpu 6502 -O1 first.zap -o first.s
+zapc -6502 -O1 first.zap -o first.s
 ```
 
 ### Assemble and Link
 
 ```bash
 ca65 first.s -o first.o
-ld65 first.o -o first.prg
+ca65 lib/atari/exehdr.s -o exehdr.o
+ld65 -C cfg/my_atari.cfg exehdr.o first.o -o first.xex
 ```
+
+The linker needs a memory configuration; `cfg/my_atari.cfg` is made for the Atari.
+`exehdr.s` adds the header of an Atari executable file. Programs that include
+`lib/atari/atari_stdio.zap` get the header from the library and are linked without `exehdr.o`.
 ---
 
 ## Basic Concepts
@@ -288,7 +299,7 @@ proc unsafe_example()
 end
 ```
 
-The compiler checks all code paths to ensure variables are initialized before use. This is like Rust's safety features, but for 6502 assembly! See [Uninitialized Variable Detection](UNINITIALIZED_VARIABLE_DETECTION.md) for full details.
+The compiler checks all code paths to ensure variables are initialized before use. This is like Rust's safety features, but for 6502 assembly! See [Uninitialized Variable Detection](ADVANCED_TOPICS.md#uninitialized-variable-detection) for full details.
 
 ### Global vs Local Variables
 
@@ -613,20 +624,21 @@ end
 ### Example: Initialize Screen
 
 ```zap
+byte screen_memory[960] @$BC40
 byte i
 byte x, y
 
 proc clear_screen()
-    ; Clear using a loop
-    for i = 0 to 255
+    ; Clear the first 200 characters
+    for i = 0 to 200
         screen_memory[i] = 0
     end
 end
 
 proc fill_pattern()
     ; Fill with checkerboard pattern
-    for x = 0 to 39
-        for y = 0 to 24
+    for x = 0 to 40             ; columns 0-39
+        for y = 0 to 24         ; rows 0-23
             screen_memory[y * 40 + x] = (x + y) & 1
         end
     end
@@ -758,7 +770,7 @@ end
 
 ```zap
 byte data[10]           ; Array of 10 bytes, uninitialized
-byte data[] = {1,2,3}   ; Size determined by initializer
+byte primes[] = {2,3,5} ; Size determined by initializer
 ```
 
 ### Accessing Array Elements
@@ -777,21 +789,24 @@ end
 
 ```zap
 byte data[256]
-byte i
+word i                  ; a byte could never reach the bound 256
 
 proc initialize_array()
-    for i = 0 to 255
+    for i = 0 to 256
         data[i] = i
     end
 end
 
 proc sum_array()
-    byte sum = 0
-    for i = 0 to 255
+    word sum = 0
+    for i = 0 to 256
         sum = sum + data[i]
     end
 end
 ```
+
+The loop variable must be able to hold the bound: with `byte i` the loop `for i = 0 to 256`
+would never end, because `i` wraps from 255 to 0.
 
 ### Strings
 
@@ -860,7 +875,6 @@ end
 
 **Loop doesn't execute:**
 ```zap
-byte i
 for i = 10 to 5         ; Won't run - start > end
     ; Never runs
 end
@@ -875,18 +889,23 @@ end
 
 **Variable changes don't persist:**
 ```zap
+byte my_var = 10
+
 proc modify(byte x)
-    x = 0           ; Changes local copy only
+    x = 0               ; Changes local copy only
 end
 
-byte my_var = 10
-modify(my_var)      ; my_var still 10!
+proc main()
+    modify(my_var)      ; my_var still 10!
+end
 ```
 
 **Fix:** Use return value or global:
 ```zap
+byte my_var = 10
+
 proc modify()
-    global_x = 0    ; Changes global
+    my_var = 0          ; Changes the global variable
 end
 ```
 
@@ -909,7 +928,7 @@ end
 ### Learn More
 
 1. **Read the [ZAP! Language Reference](ZAP_LANGUAGE_REFERENCE.md)** - Complete language documentation
-2. **Study example programs** - Look in `tests/pass/` directory
+2. **Study example programs** - Look in the `examples/` directory
 3. **Explore advanced features** - Pointers, inline assembly, optimization
 
 ### Practice Exercises
@@ -995,25 +1014,28 @@ end
 
 ### Variable Declaration
 ```zap
-byte name              ; 0-255
-word name              ; 0-65535
-byte name = value      ; With initializer
-const byte NAME = 10   ; Constant
+byte a                 ; 0-255
+word b                 ; 0-65535
+long c                 ; 0-4294967295
+byte d = 5             ; With initializer
+const byte MAX = 10    ; Constant
 ```
 
 ### Control Flow
-```zap
+```text
 if x == 5 ... elseif x == 3 ... else ... end
 while x < 10 ... end
-for i = 0 to 9 ... end
+for i = 0 to 9 ... end              (i = 0 ... 8)
 repeat ... until x == 10
+switch x ... case 1 ... break ... default ... end
 break
+continue
 return [value]
 ```
 
 ### Functions & Procedures
-```zap
-proc name() ... end
+```text
+proc name(params) ... end
 func type name(params) ... return value end
 name(args)
 ```
@@ -1021,16 +1043,17 @@ name(args)
 ### Arrays
 ```zap
 byte arr[10]
-byte arr[] = {1,2,3}
+byte list[] = {1,2,3}
 value = arr[0]
 arr[0] = value
 ```
 
 ### Operators
-```zap
-+, -, *, /, %          ; Math
-==, !=, <, >, <=, >=   ; Compare
-&&, ||, !              ; Logic
+```text
++, -, *, /, %          Math
+&, |, ^, ~, <<, >>     Bits
+==, !=, <, >, <=, >=   Compare
+&&, ||, !              Logic
 ```
 
 ---

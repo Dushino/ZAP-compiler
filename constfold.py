@@ -30,7 +30,7 @@ def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
     if isinstance(expr, UnaryExpr):
         inner: Expr = fold_expr(expr.expr)
         if isinstance(inner, IntLiteral):
-            return _eval_unary(expr.op, inner.value, node=expr)
+            return eval_unary(expr.op, inner, node=expr)
         return UnaryExpr(expr.op, inner)
 
     if isinstance(expr, BinaryExpr):
@@ -39,7 +39,8 @@ def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
         
         # Constant folding: const op const
         if isinstance(l, IntLiteral) and isinstance(r, IntLiteral):
-            return _eval_binary(expr.op, l.value, r.value, node=expr)
+            folded = eval_binary(expr.op, l, r, node=expr)
+            return folded if folded is not None else BinaryExpr(l, expr.op, r)
         
         # Neutral element removal and algebraic simplifications
         op: BinOp = expr.op
@@ -78,68 +79,136 @@ def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
     return expr
 
 
-def _eval_unary(op: UnOp, v: int, node: Expr | None = None) -> IntLiteral:
-    """Evaluate a unary operator on a constant value."""
+# Width of a constant in bytes: that of the operands for a folded negative value, else by value.
+def const_width(lit: IntLiteral) -> int:
+    """Smallest of 1/2/4 bytes that holds the two's complement bit pattern."""
+    if lit.width is not None:
+        return lit.width
+    v = lit.value
+    return 1 if -128 <= v <= 0xFF else 2 if -32768 <= v <= 0xFFFF else 4
+
+
+# Value of a constant in an expression computed in `width` bytes.
+def const_value(lit: IntLiteral, width: int) -> int:
+    """The result of ~ has as many ones as the evaluation width; other constants are exact."""
+    if not lit.complement:
+        return lit.value
+    return lit.value & ((1 << (8 * max(width, const_width(lit)))) - 1)
+
+
+# A constant as it is stored in `width` bytes; None when it does not fit.
+def stored_value(value: int, width: int) -> int | None:
+    """Negative numbers are accepted down to the sign bit (-128 for a BYTE) and stored as
+    two's complement."""
+    bits = 8 * width
+    return value & ((1 << bits) - 1) if -(1 << (bits - 1)) <= value < 1 << bits else None
+
+
+# Truth value of a constant.
+def const_is_true(lit: IntLiteral) -> bool:
+    """Any non-zero bit in its own width (as for a variable of that width)."""
+    return const_value(lit, 1) != 0
+
+
+# Constant unary operation.
+def eval_unary(op: UnOp, operand: IntLiteral, node: Expr | None = None) -> IntLiteral:
+    """Evaluate a unary operator on a constant."""
     if op == UnOp.NOT:
-        return IntLiteral(0 if v else 1)
-    if op == UnOp.BNOT:
-        # Bitwise NOT - invert all 16 bits
-        return IntLiteral((~v) & 0xFFFF)
-    if op == UnOp.NEG:
-        return IntLiteral(-v)
-
-    raise SemanticError(f"Unsupported unary op in constant fold: {op}", node=node)
+        return IntLiteral(0 if const_is_true(operand) else 1)
+    if op not in (UnOp.BNOT, UnOp.NEG):
+        raise SemanticError(f"Unsupported unary op in constant fold: {op}", node=node)
+    value = ~operand.value if op == UnOp.BNOT else -operand.value
+    return _result(value, op == UnOp.BNOT, operand)
 
 
-def _eval_binary(op: BinOp, a: int, b: int, node: Expr | None = None) -> IntLiteral:
-    """Evaluate a binary operator on two constant values."""
+# Result of constant folding with the width of its operands.
+def _result(value: int, complement: bool, *operands: IntLiteral) -> IntLiteral:
+    """A value >= 0 counts by its size."""
+    if value >= 0:
+        return IntLiteral(value)
+    return IntLiteral(value, width=max(const_width(x) for x in operands), complement=complement)
+
+
+# Operations whose low result bits depend on the high bits of the operands.
+_WIDTH_DEPENDENT = {BinOp.DIV, BinOp.MOD, BinOp.RSHIFT}
+
+
+# Constant binary operation; width = evaluation width when the place determines it.
+def eval_binary(op: BinOp, left: IntLiteral, right: IntLiteral, node: Expr | None = None,
+                width: int | None = None) -> IntLiteral | None:
+    """Evaluate a binary operator on two constants.
+
+    Results are exact (200 + 100 is 300), but all values are unsigned: a negative number and
+    the result of ~ stand for their bit pattern in the width of the evaluation.  None is
+    returned when the result depends on a width that is not known here (-100 / 3, ~5 >> 1)."""
+    natural = max(const_width(left), const_width(right))
+    if op in _LOW_BITS_EXACT:
+        return _result(_exact_binary(op, left.value, right.value, node), left.complement or right.complement, left, right)
+    if op in (BinOp.LAND, BinOp.LOR):
+        return IntLiteral(_exact_binary(op, const_is_true(left), const_is_true(right), node))
+    if op in _WIDTH_DEPENDENT and width is None and min(left.value, right.value) < 0:
+        return None
+    # relations compare in the width of the wider side
+    mask = (1 << (8 * (max(natural, width or 1) if op in _WIDTH_DEPENDENT else natural))) - 1
+    a, b = (x.value & mask if x.value < 0 else x.value for x in (left, right))
+    return IntLiteral(_exact_binary(op, a, b, node))
+
+
+# Operations whose low result bits depend only on the low bits of the operands.
+_LOW_BITS_EXACT = {BinOp.ADD, BinOp.SUB, BinOp.MUL, BinOp.BAND, BinOp.BOR, BinOp.BXOR, BinOp.LSHIFT}
+
+
+# The operation on Python integers.
+def _exact_binary(op: BinOp, a: int, b: int, node: Expr | None) -> int:
+    """Evaluate a binary operator without any width."""
     if op == BinOp.ADD:
-        return IntLiteral(a + b)
+        return a + b
     if op == BinOp.SUB:
-        return IntLiteral(a - b)
+        return a - b
     if op == BinOp.MUL:
-        return IntLiteral(a * b)
+        return a * b
     if op == BinOp.DIV:
         if b == 0:
             raise SemanticError("Division by zero in constant expression", node=node)
-        return IntLiteral(a // b)
+        return a // b
     if op == BinOp.MOD:
         if b == 0:
             raise SemanticError("Modulo by zero in constant expression", node=node)
-        return IntLiteral(a % b)
+        return a % b
 
     # relational
     if op == BinOp.EQ:
-        return IntLiteral(1 if a == b else 0)
+        return 1 if a == b else 0
     if op == BinOp.NE:
-        return IntLiteral(1 if a != b else 0)
+        return 1 if a != b else 0
     if op == BinOp.LT:
-        return IntLiteral(1 if a < b else 0)
+        return 1 if a < b else 0
     if op == BinOp.LE:
-        return IntLiteral(1 if a <= b else 0)
+        return 1 if a <= b else 0
     if op == BinOp.GT:
-        return IntLiteral(1 if a > b else 0)
+        return 1 if a > b else 0
     if op == BinOp.GE:
-        return IntLiteral(1 if a >= b else 0)
+        return 1 if a >= b else 0
 
     # logical
     if op == BinOp.LAND:
-        return IntLiteral(1 if (a and b) else 0)
+        return 1 if (a and b) else 0
     if op == BinOp.LOR:
-        return IntLiteral(1 if (a or b) else 0)
+        return 1 if (a or b) else 0
 
     # bitwise
     if op == BinOp.BAND:
-        return IntLiteral(a & b)
+        return a & b
     if op == BinOp.BOR:
-        return IntLiteral(a | b)
+        return a | b
     if op == BinOp.BXOR:
-        return IntLiteral(a ^ b)
-    if op == BinOp.LSHIFT:
-        return IntLiteral(a << b)
-    if op == BinOp.RSHIFT:
-        return IntLiteral(a >> b)
+        return a ^ b
+    if op in (BinOp.LSHIFT, BinOp.RSHIFT):
+        if b < 0:
+            raise SemanticError("Negative shift count in constant expression", node=node)
+        if op == BinOp.RSHIFT:
+            return a >> b
+        # 32 bits are the widest result; a huge count must not build a huge number
+        return a << b if b <= 64 else 0
 
     raise SemanticError(f"Unsupported binary op in constant fold: {op}", node=node)
-
-

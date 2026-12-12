@@ -64,10 +64,10 @@ _MAIN$PTR               = __LVSLOT_2
 	LDA #$9C
 	STA _MAIN$PTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/106-lo-hi/106-lo-hi.zap 15:     result1 = low(a)
-	LDA #<_MAIN$A
+	LDA #$34
 	STA _RESULT1
 ; /home/dusan/src/ZAP-compiler/tests/pass/106-lo-hi/106-lo-hi.zap 16:     result2 = high(a)
-	LDA #>_MAIN$A
+	LDA #$12
 	STA _RESULT2
 ; /home/dusan/src/ZAP-compiler/tests/pass/106-lo-hi/106-lo-hi.zap 18:     result3 = low(b)
 	LDA _MAIN$B

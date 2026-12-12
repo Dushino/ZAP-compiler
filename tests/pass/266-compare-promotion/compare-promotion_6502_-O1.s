@@ -2,6 +2,7 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -6502 -O1 tests/pass/266-compare-promotion/compare-promotion.zap -o tests/pass/266-compare-promotion/compare-promotion_6502_-O1.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
 ; ---------------------------------------------------------------------------
@@ -530,16 +531,12 @@ __ZAP_else_71:
 	BCC __ZAP_NO_CARRY_79
 	INX
 __ZAP_NO_CARRY_79:
-	STA __TMP0
-	STX __TMP0+1
-	LDA #$2C
-	LDX #$01
-	CMP __TMP0
+	CMP #$2C
 	BNE __ZAP_else_76
-	CPX __TMP0+1
+	CPX #$01
 	BNE __ZAP_else_76
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 77:         rb[15] = 1
-	TXA
+	LDA #$01
 	STA _RB+15
 __ZAP_else_76:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 79:     if a + b > 255                   ; 16: BYTE vs BYTE constant: 8-bit (44 > 255 false)

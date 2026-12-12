@@ -9,7 +9,7 @@ Full API documentation: [docs/STDLIB.md](../docs/STDLIB.md) · [online version](
 | Module name     | File                         | Platform       | Description |
 |-----------------|------------------------------|----------------|-------------|
 | `"errno"`       | `lib/errno.zap`              | All            | Error code enum (`ERRNO`) using Atari CIO status bytes |
-| `"types"`       | `lib/types.zap`              | All            | Core types: `BOOL`, `FILE`, `SEEK`, `NULL` |
+| `"types"`       | `lib/types.zap`              | All            | Core types: `BOOL`, `FILE`, `NULL`, `FILE_HANDLE_MAX` |
 | `"string"`      | `lib/string.zap`             | All            | Memory & string functions (C `string.h`-style) |
 | `"stdio"`       | `lib/stdio.zap`              | Multi-platform | I/O coordinator; selects platform at compile time; shared print helpers |
 | `"atari_stdio"` | `lib/atari/atari_stdio.zap`  | Atari 8-bit    | Screen, keyboard, and file I/O via Atari CIO |
@@ -23,7 +23,7 @@ Full API documentation: [docs/STDLIB.md](../docs/STDLIB.md) · [online version](
 |----------------------------------|---------|
 | `lib/atari/atari.inc`            | Atari system equates (ca65 include) |
 | `lib/atari/atari_antic.inc`      | ANTIC display-list chip equates (ca65 include) |
-| `lib/atari/exehdr.s`             | Atari executable header (ca65 assembly, auto-linked) |
+| `lib/atari/exehdr.s`             | Atari executable header (ca65 assembly); link it with programs that do not include `atari_stdio.zap` |
 | `lib/sbc/vectors.s`              | 6502 SBC reset/NMI/IRQ vector table (experimental) |
 
 Files without a `.module` declaration are plain include files with no module name and no dependencies. They expose `port` hardware-register declarations that any `.zap` source can `.include` directly.
@@ -140,11 +140,8 @@ All decimal print functions share a single BCD conversion engine (`print_convert
 | `rename`   | func  | ✅ OK  | Rename file |
 | `remove`   | func  | ✅ OK  | Delete file |
 | `CIO`      | func  | ✅ OK  | Low-level CIO dispatch — usually called indirectly |
-| `rewind`   | func  | ⚠️  stub  | Calls `fseek` — not implemented |
-| `fseek`    | func  | ❌ TODO | Seek in file |
-| `ftell`    | func  | ❌ TODO | Get file position |
-| `fprintf`  | func  | ❌ TODO | Formatted print to file |
-| `fscanf`   | func  | ❌ TODO | Formatted read from file |
+
+Not available: `fseek`, `ftell`, `rewind`, `fprintf`, `fscanf`.
 
 ### errno.zap — Status & Error Codes
 
@@ -158,7 +155,6 @@ All decimal print functions share a single BCD conversion engine (`print_convert
 |--------------------|---------------|-------------|
 | `BOOL`             | enum          | `FALSE = 0`, `TRUE = 1` |
 | `FILE`             | struct        | Open-file handle (fd, error, eof flags) |
-| `SEEK`             | enum          | `SET`, `CUR`, `END` (placeholders for future `fseek`) |
 | `NULL`             | const word    | Null pointer (`$0000`) |
 | `FILE_HANDLE_MAX`  | const byte    | Maximum simultaneous open handles (`4`) |
 

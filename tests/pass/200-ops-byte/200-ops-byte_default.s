@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py tests/pass/200-ops-byte/200-ops-byte.zap -o tests/pass/200-ops-byte/200-ops-byte_default.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
@@ -355,13 +358,20 @@ _MAIN:
 	LDA _A
 	STA _RES+45
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 116:    a = ~ca / 5
-	LDA #$32
+	LDA #$FA
+	STA __MATH0
+	LDA #$05
+	JSR __DIV8_A
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 117:    res[46] = a
 	LDA _A
 	STA _RES+46
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 118:    a = ~ca % 5
-	STZ _A
+	LDA #$FA
+	STA __MATH0
+	LDA #$05
+	JSR __MOD8_A
+	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 119:    res[47] = a
 	LDA _A
 	STA _RES+47
@@ -372,7 +382,12 @@ _MAIN:
 	LDA _A
 	STA _RES+48
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 122:    a = ~ca >> 5
-	LDA #$FF
+	LDA #$FA
+	LSR
+	LSR
+	LSR
+	LSR
+	LSR
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 123:    res[49] = a
 	LDA _A
@@ -1517,18 +1532,17 @@ __DIV16_8_A:
 ; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
 ; Output: __MATH0=quotient (low word)
 __DIV16_8:
-	STZ __MATH0+2
+	LDA #$00
 	LDX #$10
 	CLC
 DIV16_8_LOOP:
 	ROL __MATH0
 	ROL __MATH0+1
-	ROL __MATH0+2
-	LDA __MATH0+2
+	ROL
+	BCS DIV16_8_SUB9
 	CMP __MATH1
 	BCC DIV16_8_SKIP
 	SBC __MATH1
-	STA __MATH0+2
 DIV16_8_SKIP:
 	DEX
 	BNE DIV16_8_LOOP
@@ -1539,6 +1553,10 @@ DIV16_8_SKIP:
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
+DIV16_8_SUB9:
+	SBC __MATH1
+	SEC
+	BCS DIV16_8_SKIP
 ; __MOD8_A: right operand in A
 __MOD8_A:
 	STA __MATH1
@@ -1571,28 +1589,30 @@ __MOD16_8_A:
 ; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
 ; Output: __MATH0=remainder (low byte)
 __MOD16_8:
-	STZ __MATH0+2
-	LDX #16
+	LDA #$00
+	LDX #$10
 	CLC
 MOD16_8_LOOP:
 	ROL __MATH0
 	ROL __MATH0+1
-	ROL __MATH0+2
-	LDA __MATH0+2
+	ROL
+	BCS MOD16_8_SUB9
 	CMP __MATH1
 	BCC MOD16_8_SKIP
 	SBC __MATH1
-	STA __MATH0+2
 MOD16_8_SKIP:
 	DEX
 	BNE MOD16_8_LOOP
-	LDA __MATH0+2
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA __MATH0
 	RTS
+MOD16_8_SUB9:
+	SBC __MATH1
+	SEC
+	BCS MOD16_8_SKIP
 ; ---------------------------------------------------------------------------
 ; Constant Data
 __ARRAY_DATA_1:

@@ -6,6 +6,7 @@
 
 from typing import Literal
 from symbols import FuncSymbol, SemType, Symbol, StructInfo, SymbolLookup, FuncTable
+from constfold import const_width
 from sema import SemanticError
 from sema_types import ExprKind, ExprType
 from ast_nodes import (
@@ -64,15 +65,8 @@ class ExprTypeChecker:
     def check(self, expr, read_check_enabled: bool = True) -> ExprType:
         """Type-check an expression and return its semantic type info."""
         if isinstance(expr, IntLiteral):
-            # Classify by minimum type that can hold the two's-complement bit pattern.
-            # Negative values wrap: -128..−1 → BYTE (0x80..0xFF), -32768..−129 → WORD, etc.
-            v = expr.value
-            if 0 <= v <= 255 or -128 <= v <= -1:
-                return ExprType(SemType("BYTE", False), ExprKind.VALUE)
-            elif 0 <= v <= 65535 or -32768 <= v <= -1:
-                return ExprType(SemType("WORD", False), ExprKind.VALUE)
-            else:
-                return ExprType(SemType("LONG", False), ExprKind.VALUE)
+            # Smallest type that holds the two's complement bit pattern (-128..255 → BYTE)
+            return ExprType(SemType({1: "BYTE", 2: "WORD", 4: "LONG"}[const_width(expr)], False), ExprKind.VALUE)
 
         if isinstance(expr, StringLiteral):
             # String literals evaluate to a pointer to constant byte data

@@ -40,7 +40,24 @@ walk_stmt().  No other file needs to change to pick up the new traversal in
 all consumers (prune_unused, prune_unused_locals, liveness analysis, etc.).
 """
 
-from typing import Callable
+import re
+from dataclasses import fields, is_dataclass, replace
+from typing import Any, Callable
+
+
+# Copy of an expression with every variable name mapped (SIZEOF takes a type name).
+def map_identifiers(node: Any, fn: Callable) -> Any:
+    """fn(Identifier) returns the replacement; nodes without a change are kept as they are."""
+    from ast_nodes import CallExpr, Identifier
+    if isinstance(node, Identifier):
+        return fn(node)
+    if isinstance(node, list):
+        return [map_identifiers(v, fn) for v in node]
+    if not is_dataclass(node) or isinstance(node, type) or (isinstance(node, CallExpr) and node.name.upper() == "SIZEOF"):
+        return node
+    old = {f.name: getattr(node, f.name) for f in fields(node)}
+    new = {k: map_identifiers(v, fn) for k, v in old.items()}
+    return replace(node, **new) if any(new[k] is not old[k] and new[k] != old[k] for k in old) else node
 
 
 def walk_expr(
@@ -61,10 +78,11 @@ def walk_expr(
         UnaryExpr                  — recurses into .expr
         DerefExpr                  — recurses into .pointer
         SubscriptExpr              — recurses into .array and .index
+        StructLiteral              — recurses into its values and nested lists
     """
     from ast_nodes import (
         IntLiteral, StringLiteral, Identifier, BinaryExpr, UnaryExpr,
-        DerefExpr, SubscriptExpr, CallExpr, FieldAccess,
+        DerefExpr, SubscriptExpr, CallExpr, FieldAccess, StructLiteral, InitValue,
     )
 
     if expr is None:
@@ -112,6 +130,20 @@ def walk_expr(
         walk_expr(expr.index, **kw)
         return
 
+    if isinstance(expr, StructLiteral):
+        for v in expr.values:
+            (walk_initializer if isinstance(v, InitValue) else walk_expr)(v, **kw)
+        return
+
+
+# ZAP names in assembler text: _NAME (global, procedure) and _PROC$NAME (local), upper case.
+def asm_names(text: str) -> set[str]:
+    """Comments are skipped.  The names are returned without the leading underscore."""
+    found: set[str] = set()
+    for line in text.splitlines():
+        found.update(re.findall(r"(?<![A-Z0-9_$@.])_([A-Z][A-Z0-9_$]*)", line.split(";", 1)[0].upper()))
+    return found
+
 
 def walk_stmt(
     stmt,
@@ -120,6 +152,7 @@ def walk_stmt(
     on_identifier: Callable | None = None,
     on_call_expr: Callable | None = None,
     on_unary_expr: Callable | None = None,
+    on_asm: Callable | None = None,
 ) -> None:
     """Recursively visit every node in a statement tree.
 
@@ -128,6 +161,7 @@ def walk_stmt(
 
     Handled statement types:
         BreakStmt, ContinueStmt    — no sub-expressions, no-op
+        AsmBlock                   — calls on_asm(asm_names(text)) if provided
         CallStmt                   — calls on_call_stmt if provided, recurses into .args
         AssignStmt                 — recurses into .lhs and .rhs
         ReturnStmt                 — recurses into .expr
@@ -139,12 +173,17 @@ def walk_stmt(
     """
     from ast_nodes import (
         CallStmt, AssignStmt, ReturnStmt, IfStmt, WhileStmt, RepeatUntilStmt,
-        ForStmt, SwitchStmt, BreakStmt, ContinueStmt,
+        ForStmt, SwitchStmt, BreakStmt, ContinueStmt, AsmBlock,
     )
+
+    if isinstance(stmt, AsmBlock):
+        if on_asm is not None:
+            on_asm(asm_names(stmt.text))
+        return
 
     # Keyword arguments forwarded to every recursive call.
     kw_expr = dict(on_identifier=on_identifier, on_call_expr=on_call_expr, on_unary_expr=on_unary_expr)
-    kw_stmt = dict(on_call_stmt=on_call_stmt, **kw_expr)
+    kw_stmt = dict(on_call_stmt=on_call_stmt, on_asm=on_asm, **kw_expr)
 
     if isinstance(stmt, (BreakStmt, ContinueStmt)):
         return

@@ -2,6 +2,7 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -6502 -O1 tests/pass/153-array-init-boundary/153-array-init-boundary.zap -o tests/pass/153-array-init-boundary/153-array-init-boundary_6502_-O1.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
 ; ---------------------------------------------------------------------------
@@ -114,24 +115,24 @@ _MAIN$P129              = __LVSLOT_6
 	JSR COPY_BYTES16
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 89:     Pair p127[127] = {
 	LDA #<__ARRAY_DATA_5
-	LDX #>__ARRAY_DATA_5
 	STA __TMP0
-	STX __TMP0+1
+	LDA #>__ARRAY_DATA_5
+	STA __TMP0+1
 	LDA #<_MAIN$P127
-	LDX #>_MAIN$P127
 	STA __TMP2
-	STX __TMP2+1
-	LDX #254
+	LDA #>_MAIN$P127
+	STA __TMP2+1
+	LDX #$FE
 	JSR __COPY_BYTES
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 107:     Pair p128[128] = {
 	LDA #<__ARRAY_DATA_6
-	LDX #>__ARRAY_DATA_6
 	STA __TMP0
-	STX __TMP0+1
+	LDA #>__ARRAY_DATA_6
+	STA __TMP0+1
 	LDA #<_MAIN$P128
-	LDX #>_MAIN$P128
 	STA __TMP2
-	STX __TMP2+1
+	LDA #>_MAIN$P128
+	STA __TMP2+1
 	LDA #$00
 	STA __TMP4
 	LDA #$01
@@ -139,13 +140,13 @@ _MAIN$P129              = __LVSLOT_6
 	JSR COPY_BYTES16
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 125:     Pair p129[129] = {
 	LDA #<__ARRAY_DATA_7
-	LDX #>__ARRAY_DATA_7
 	STA __TMP0
-	STX __TMP0+1
+	LDA #>__ARRAY_DATA_7
+	STA __TMP0+1
 	LDA #<_MAIN$P129
-	LDX #>_MAIN$P129
 	STA __TMP2
-	STX __TMP2+1
+	LDA #>_MAIN$P129
+	STA __TMP2+1
 	LDA #$02
 	STA __TMP4
 	LDA #$01

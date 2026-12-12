@@ -21,8 +21,10 @@ filename:line:column: error: message
 
 For example:
 ```
-main.zap:15:5: error: Undefined variable 'count'
+main.zap:15:5: error: Undefined variable 'COUNT'
 ```
+
+Names are printed in upper case, because ZAP! does not distinguish the case of letters.
 
 This tells you:
 - **File**: main.zap
@@ -38,7 +40,7 @@ These occur when the compiler cannot understand the raw text of your source file
 
 ### Unknown character
 ```
-error: Unknown character: @
+error: Unknown character: ?
 ```
 **Cause**: A character that is not part of ZAP! syntax.
 **Fix**: Check for typos or unsupported characters.
@@ -63,6 +65,13 @@ error: Unknown escape sequence: \q
 ```
 **Cause**: Unrecognized escape in a string or character literal.
 **Fix**: Valid escapes: `\n`, `\t`, `\0`, `\\`, `\"`, `\'`, `\xHH`, `\OOO`, `\bBBBBBBBB`.
+
+### Non-ASCII character in a string
+```
+error: Non-ASCII character in string literal (U+00E9). Use \xE9 escape instead.
+```
+**Cause**: A string literal contains a character above 127.
+**Fix**: Write the code of the character in the character set of the target computer as `\xHH`. Comments may contain any characters.
 
 ---
 
@@ -100,17 +109,31 @@ These occur when the parser encounters unexpected tokens.
 
 ### Expected declaration
 ```
-error: Expected declaration, PROC, FUNC, or STRUCT
+error: Expected declaration, PROC, FUNC, STRUCT, or UNION
 ```
-**Cause**: The parser found something at the top level that is not a valid declaration, procedure, function, or struct definition.
-**Fix**: Check for misplaced statements outside of procedures/functions.
+**Cause**: The parser found something at the top level that is not a valid declaration, procedure, function, struct or union definition.
+**Fix**: Check for misplaced statements outside of procedures/functions and for an `end` that closes a procedure too early.
+
+### Unknown directive
+```
+error: Unknown directive '.SEGMENT' (assembler directives can only be used in an ASM block)
+```
+**Cause**: A word with a dot that is not a directive of ZAP!, or a typing error in its name.
+**Fix**: Put assembler directives into an `asm` ... `end` block.
+
+### File names without quotes
+```
+error: Invalid .include directive: file name must be enclosed in double quotes
+error: Invalid .module directive: module name must be enclosed in double quotes
+```
+**Fix**: `.include "lib/string.zap"`, `.module "name"`.
 
 ### Unknown type
 ```
-error: Unknown type 'integer'
+error: Unknown type 'INTEGER'
 ```
-**Cause**: A type name was used that is not `byte`, `word`, `long`, or a defined struct.
-**Fix**: Use one of the built-in types or define a struct first.
+**Cause**: A type name was used that is not `byte`, `word`, `long`, or a defined struct. Also: a struct from an included file that is not a `.module` and has no `#EXPORT`, or a struct marked `#NOEXPORT`.
+**Fix**: Use one of the built-in types or define a struct. In the included file add `.module "name"` or `#EXPORT`.
 
 ### Local declarations must precede statements
 ```
@@ -129,8 +152,8 @@ end
 
 ### Duplicate parameter / local
 ```
-error: Duplicate parameter 'value' in procedure
-error: Duplicate local 'count' in procedure
+error: Duplicate parameter 'VALUE' in procedure
+error: Duplicate local 'COUNT' in procedure
 ```
 **Cause**: Two parameters or locals with the same name.
 **Fix**: Rename one of them.
@@ -150,16 +173,23 @@ These occur after parsing when the compiler checks meaning and correctness.
 
 ### Undefined variable / procedure / function
 ```
-error: Undefined variable 'count'
-error: Undefined procedure 'init'
-error: Undefined function 'calculate'
+error: Undefined variable 'COUNT'
+error: Undefined procedure 'INIT'
+error: Undefined function 'CALCULATE'
 ```
-**Cause**: Using a name that has not been declared.
-**Fix**: Declare it before use, or check for typos (names are case-insensitive).
+**Cause**: Using a name that has not been declared. A call of an unknown procedure is usually reported as an undefined function.
+**Fix**: Declare it, include the file that contains it, or check for typos (names are case-insensitive). Enum members are written `EnumName.Member`.
+
+### Use of uninitialized variable
+```
+error: Use of uninitialized variable 'X'
+```
+**Cause**: A local variable is read before it has a value on every path to that place, also in the initializer of another local.
+**Fix**: Give it an initial value: `byte x = 0`.
 
 ### Variable already defined
 ```
-error: Variable 'x' already defined
+error: Variable 'X' already defined
 ```
 **Cause**: Declaring a variable with a name that is already in use.
 **Fix**: Use a different name.
@@ -177,6 +207,31 @@ error: CONST must have initializer (expression, list, or string)
 ```
 **Cause**: A `const` variable declared without a value.
 **Fix**: Provide an initial value: `const byte MAX = 100`.
+
+### Constant expression required
+```
+error: Constant expression required
+error: 'COUNT' is not a const
+```
+**Cause**: The value of a `const`, an array size, a fixed address or an `enum` value depends on a variable, a function call or the address of a variable.
+**Fix**: Use numbers, constants, enum members, `SIZEOF()`, `LOW()`, `HIGH()` and operators only.
+
+### Constant does not fit
+```
+error: Constant value 300 (0x12C) does not fit in BYTE (0-255)
+error: Return value 256 (0x100) does not fit in BYTE (0-255)
+error: Enum value 300 out of range for byte
+error: CASE label out of range for BYTE
+```
+**Cause**: The constant is larger than the type can hold, or a negative constant is lower than -128 (BYTE) or -32768 (WORD).
+**Fix**: Use a wider type or take a part of the value with `LOW()` / `HIGH()`.
+
+### Array initializer size mismatch
+```
+error: Array initializer size mismatch
+```
+**Cause**: The number of values differs from the declared size.
+**Fix**: Write all values or leave the size out: `byte a[] = {1, 2, 3}`.
 
 ### STATIC and CONST cannot be combined
 ```
@@ -248,9 +303,33 @@ error: Fixed variable address cannot be negative: -1
 ### Read from write-only port
 ```
 error: Read from write-only port
+error: Write to read-only port
 ```
-**Cause**: Reading a variable declared with `#WR` (write-only).
-**Fix**: Use `#RD`, or no direction modifier (`port` alone allows both read and write), if the port supports reading.
+**Cause**: Reading a variable or field declared with `#WR` (write-only), or writing one declared with `#RD` (read-only).
+**Fix**: Use `#RD #WR` or no direction modifier (`port` alone allows both read and write), if the hardware supports it.
+
+### Invalid pointer comparison
+```
+error: Invalid pointer comparison
+```
+**Cause**: A pointer is compared with a BYTE value. Only pointers, WORD values and the constant 0 are allowed.
+**Fix**: Compare with an address (`p == @x`) or with a `word`.
+
+### Cannot take address of this expression
+```
+error: Cannot take address of this expression
+```
+**Cause**: `@` is used with a value that is not stored in memory, such as `@(i + 1)`.
+**Fix**: Use `@` with a variable, an array element or a struct field.
+
+### SWITCH errors
+```
+error: SWITCH expression must be a value
+error: CASE label must be constant
+error: Duplicate CASE label
+```
+**Cause**: The `switch` expression is an array name or a struct; a `case` value depends on a variable or a function call; two `case` values are the same.
+**Fix**: `case` accepts every constant expression. For run-time values use `if` / `elseif`.
 
 ### Struct values in binary expressions
 ```
@@ -265,17 +344,19 @@ error: Struct values cannot be used in binary expressions
 
 ### Wrong number of arguments
 ```
-error: Procedure 'draw' expects 3 parameter(s), but 2 were/was provided
-error: Function 'add' expects 2 parameter(s), but 4 were/was provided
+error: Procedure 'DRAW' expects 3 parameters, but 2 were provided
+error: Function 'ADD' expects 2 parameters, but 4 were provided
+error: Parameter 'X' of 'DRAW' has no default value, the argument cannot be omitted
 ```
 **Cause**: Calling with the wrong number of arguments.
 **Fix**: Match the parameter count. Use `,` for skipped default parameters: `draw(1, , 3)`.
 
 ### Argument width mismatch
 ```
-error: Argument 1 of 'draw': cannot pass WORD to BYTE parameter, use LOW() or HIGH()
-error: Argument 2 of 'calc': cannot pass LONG to BYTE parameter, use LOW()/HIGH()/LOWW()/HIGHW()
-error: Argument 1 of 'move': cannot pass LONG to WORD parameter, use LOWW() or HIGHW()
+error: Argument 1 of 'DRAW': cannot pass WORD to BYTE parameter, use LOW() or HIGH()
+error: Argument 2 of 'CALC': cannot pass LONG to BYTE parameter, use LOW()/HIGH()/LOWW()/HIGHW()
+error: Argument 1 of 'MOVE': cannot pass LONG to WORD parameter, use LOWW() or HIGHW()
+error: Default value of parameter 'COLOR': cannot pass WORD to BYTE parameter, use LOW() or HIGH()
 ```
 **Cause**: Passing a wider type to a narrower parameter would silently truncate data.
 **Fix**: Use explicit narrowing functions: `LOW()`, `HIGH()` for WORD-to-BYTE; `LOWW()`, `HIGHW()` for LONG-to-WORD. Constants that fit in the parameter type are allowed (e.g., `foo(42)` is valid for a BYTE parameter).
@@ -298,17 +379,26 @@ warning: HIGH() of a BYTE expression is always 0
 
 ### Return type mismatch
 ```
-error: RETURN type mismatch: expected BYTE, got WORD
+error: RETURN type mismatch: expected struct 'POINT', got BYTE
+error: RETURN type mismatch: expected BYTE, got struct 'POINT'
+error: RETURN in function must have an expression
 ```
-**Cause**: Returning a value that does not match the function's declared return type.
+**Cause**: Returning a struct where a number is declared or the other way round, another struct type, or nothing. (Numbers of different width are converted.)
 **Fix**: Ensure the return expression matches the function signature.
 
 ### Function must have RETURN
 ```
 error: FUNC must have RETURN
 ```
-**Cause**: A function body does not end with a `return` statement.
+**Cause**: A function has no `return` statement outside of `if`, loops and `switch`.
 **Fix**: Add `return expression` at the end of every function.
+
+### Default parameter values
+```
+error: In procedure 'DRAW': non-default parameter 'Y' cannot follow parameters with default values
+error: Default value of parameter 'X' of 'F' depends on itself
+```
+**Fix**: Put parameters with default values last. A default value must not call the same function without the argument.
 
 ---
 
@@ -317,8 +407,9 @@ error: FUNC must have RETURN
 ### Cannot assign to const
 ```
 error: Cannot assign to const variable 'MAX'
-error: Cannot assign to field of const struct 'config'
-error: Cannot assign to element of const array 'table'
+error: Cannot assign to field of const struct 'CONFIG'
+error: Cannot assign to element of const array 'TABLE'
+error: Cannot write through pointer to const 'TABLE'
 ```
 **Cause**: Attempting to modify a `const` value at runtime.
 **Fix**: Remove the `const` modifier if the value needs to change.
@@ -352,17 +443,27 @@ error: Expression too complex: requires N temporary slot(s) but hard limit is M.
 
 ## CLI Errors
 
+Errors in the command line start with `<cli>:1:1:` and are followed by the list of options.
+
+### Unknown option or extra argument
+```
+error: Unknown option '--cpu' (use -6502 to compile for the 6502; the default is the 65C02)
+error: Unexpected argument 'b.zap': the source file is already 'a.zap'
+error: -o requires an output filename
+```
+**Cause**: A typing error, an option that does not exist, a missing value or a second source file. The compiler takes one source file; other files are included with `.include`.
+
 ### ZPSTART value out of range
 ```
-error: -ZPSTART value must be 0-255
+error: -ZPSTART value must be 0-255, got 300
 ```
 **Cause**: The zero-page start address is outside the valid 8-bit range.
 **Fix**: Use a value between 0 and 255.
 
 ### Configuration file errors
 ```
-error: Config file 'linker.cfg' not found
-error: No ZP segment start found in config file
+error: Linker config file not found: linker.cfg
+error: Cannot resolve ZEROPAGE start address from 'linker.cfg'. Ensure MEMORY and SEGMENTS blocks define a ZEROPAGE segment with a literal start address.
 ```
 **Cause**: The `-cfg` flag points to a missing or invalid ld65 linker configuration file.
 **Fix**: Verify the file path and ensure it contains a ZEROPAGE memory segment.

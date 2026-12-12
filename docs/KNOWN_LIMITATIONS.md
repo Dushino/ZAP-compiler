@@ -11,7 +11,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 **A quick-reference guide to what ZAP! intentionally does not support and how to work around each constraint.**
 
 **Version**: 1.0
-**Date**: March 2026
+**Date**: December 2026
 
 ---
 
@@ -29,14 +29,16 @@ All pointers are 2 bytes (WORD). The maximum addressable memory is 64 KB ($0000-
 
 The 6502 zero-page ($00-$FF) is shared between system temporaries (MATH_STACK, TMP0-TMP5) and user variables. Programs with many pointers or small variables can exhaust it. Use `-cfg <path>` to automatically read the ZP budget from your ld65 linker config, or `-ZPSTART <addr>` to set it manually (e.g., `-ZPSTART 0x82` for Atari 8-bit). The compiler detects ZP overflow at compile time and reports a clear error.
 
-**Workaround:** Reduce pointer count; use WORD variables instead of extra pointers where possible:
+**Workaround:** Reduce pointer count; keep addresses in WORD variables outside of zero-page:
 ```zap
 ; Instead of many pointers:
 byte ^ptr1, ^ptr2, ^ptr3      ; 6 ZP bytes
 
 ; Store addresses in words and load into one pointer when needed:
-byte ^ptr
-word addr1, addr2, addr3      ; 6 ZP bytes but only 2 for the pointer
+byte ^ptr                     ; 2 ZP bytes
+word addr1 #BSS
+word addr2 #BSS
+word addr3 #BSS
 ```
 
 ### All Types Are Unsigned
@@ -140,7 +142,7 @@ byte c = 'A'             ; OK: c = 65
 
 ### Enum Qualification: Dot Notation Only
 
-When two enums share a member name, use `EnumName.Member`. Colon syntax (`EnumName:Member`) is not supported.
+An enum member is always written `EnumName.Member`; its name alone is not visible. Colon syntax (`EnumName:Member`) is not supported.
 
 ```zap
 byte val = Color.RED     ; OK
@@ -173,7 +175,7 @@ end
 
 - Must have an initializer (`const byte X` alone is invalid)
 - Cannot have a fixed address (`const byte X @$2000` is invalid)
-- `SIZEOF()` in const expressions requires a **type name**, not a variable: `const word SZ = SIZEOF(Point)` works, but `const word SZ = SIZEOF(p)` does not (use the type name instead)
+- The initializer must be a constant expression: numbers, other constants, enum members, `SIZEOF()`, `LOW()`, `HIGH()`, `LOWW()`, `HIGHW()` and all operators. Constants, enums and structs may be declared in any order
 
 ### STATIC Restrictions
 
@@ -216,9 +218,9 @@ byte data[SIZE]              ; OK
 You cannot initialize an entire array to a single value in the declaration.
 
 ```zap
-byte arr[10]                 ; OK: uninitialized (BSS-zeroed)
-byte arr[] = {1, 2, 3}      ; OK: explicit initializer list
-; byte arr[10] = 0           ; ERROR: scalar init not supported
+byte arr[10]                 ; OK: not initialized
+byte list[] = {1, 2, 3}      ; OK: explicit initializer list
+; byte buf[10] = 0           ; ERROR: scalar init not supported
 ```
 
 **Workaround:** Use a loop to fill the array:
@@ -264,6 +266,9 @@ proc example()
 end
 ```
 
+The loop variable must be able to exceed the last value: `for i = 0 to 256` with a BYTE `i`
+never ends (255 + 1 wraps to 0). Use a WORD variable for 256 iterations.
+
 ### BREAK and CONTINUE Target Innermost Loop Only
 
 There is no labeled break or multi-level break. `break` exits only the immediately enclosing loop or switch. `continue` skips to the next iteration of the immediately enclosing loop.
@@ -290,7 +295,9 @@ end
 
 ### SWITCH: Case Labels Must Be Constants
 
-Case labels must be compile-time constant expressions. Variables or function calls are not allowed.
+Every constant expression is allowed: numbers, constants, enum members, `SIZEOF()`, `LOW()`,
+`HIGH()`, `LOWW()`, `HIGHW()` and all operators (`case 1 << 3`, `case MAX - 1`). Variables and
+function calls are not. The value must fit into the type of the `switch` expression.
 
 ```zap
 const byte STATE_PLAY = 1
@@ -319,7 +326,7 @@ Each case value must be unique within the same switch statement.
 
 ### Expression Nesting Depth Limited
 
-The compiler uses an 8-slot math stack for evaluating complex expressions. Extremely deeply nested expressions (more than ~8 levels of binary operators) will fail with "Math stack overflow."
+The compiler uses an 8-slot math stack for intermediate 32-bit results and for `*`, `/`, `%`. An expression that needs more than 8 of them at the same time fails with "Math stack overflow".
 
 **Workaround:** Break complex expressions into temporary variables:
 ```zap
@@ -327,9 +334,9 @@ The compiler uses an 8-slot math stack for evaluating complex expressions. Extre
 ; result = a + b * (c + d * (e + f * (g + h * (i + j))))
 
 ; Use temps:
-byte t1 = i + j
-byte t2 = h * t1
-byte t3 = g + t2
+long t1 = i + j
+long t2 = h * t1
+long t3 = g + t2
 ; ... and so on
 ```
 
@@ -387,19 +394,24 @@ fields behave like ordinary scalars, and pointers to structs behave like
 ordinary pointers:
 
 ```zap
-Point ^a, ^b
-
-; Allowed — scalar fields:
-byte sum = p1.x + p2.x     ; OK: BYTE + BYTE
-if p1.x == p2.x            ; OK: comparing scalar fields
-    ; ...
+struct Point
+    byte x
+    byte y
 end
 
-; Allowed — struct pointers:
-if a == b                  ; OK: pointer comparison (compares addresses)
-    ; ...
+proc fields_and_pointers(Point p1, Point p2)
+    Point ^a = @p1
+    Point ^b = @p2
+    byte sum = p1.x + p2.x     ; OK: BYTE + BYTE
+
+    if p1.x == p2.x            ; OK: comparing scalar fields
+        sum = 0
+    end
+    if a == b                  ; OK: pointer comparison (compares addresses)
+        sum = 1
+    end
+    a = a + 1                  ; OK: pointer arithmetic
 end
-a = a + 1                  ; OK: pointer arithmetic
 ```
 
 **Workaround for unsupported operators:** Operate on fields one by one, or
@@ -409,23 +421,18 @@ write a helper PROC that does the field-wise work for you.
 
 Bitwise operators (`&`, `|`, `^`, `~`, `<<`, `>>`) cannot be applied to pointer types.
 
-**Workaround:** Cast the pointer to a WORD first if you truly need bit manipulation on an address.
+**Workaround:** Copy the pointer into a WORD variable if you truly need bit manipulation on an address.
 
-### Address-Of (@) Limited to Simple LValues
+### Address-Of (@) Needs an Object in Memory
 
-The `@` operator works with simple variables, array elements with simple indices, and struct fields. Complex computed expressions are not supported.
+The `@` operator works with variables, array elements and struct fields, also with computed
+indices and through pointers. A value that has no address is rejected:
 
 ```zap
 byte arr[10]
 byte i = 5
-word addr = @arr[i]         ; OK: simple index
-; word addr = @arr[i + 1]   ; ERROR: complex subscript
-```
-
-**Workaround:** Store the index in a variable first:
-```zap
-byte idx = i + 1
-word addr = @arr[idx]       ; OK
+word addr = @arr[i + 1]     ; OK
+; word bad = @(i + 1)       ; ERROR: Cannot take address of this expression
 ```
 
 ### LOW/HIGH: Not for Structs
@@ -475,14 +482,14 @@ b = q[i]
 
 ### Pointer Comparison Restricted
 
-Pointers can only be compared against other pointers of the same type or the literal constant `0`. Comparing a pointer to a BYTE variable or arbitrary integer is rejected.
+Pointers can be compared against other pointers (also of a different type), WORD values and the literal constant `0`. Comparing a pointer to a BYTE variable or a constant from 1 to 255 is rejected.
 
 ```zap
 byte ^ptr = @data
 if ptr != 0          ; OK: compare to NULL/0
     ; ...
 end
-; if ptr > 100       ; ERROR: cannot compare pointer to arbitrary integer
+; if ptr > 100       ; ERROR: Invalid pointer comparison (100 is a BYTE)
 ```
 
 ### Port Dereference Checks: Simple Identifiers Only
@@ -523,7 +530,7 @@ The definite-assignment analysis does not track per-field initialization for str
 
 ### Local Arrays Always Considered Initialized
 
-Similarly, local arrays bypass uninitialized-variable detection. Array elements in BSS are zero on first call but retain values on subsequent calls to the same procedure.
+Similarly, local arrays bypass uninitialized-variable detection. The memory is not cleared: an element that was never written contains whatever the memory contained before.
 
 ### No Runtime Array Bounds Checking
 
@@ -535,16 +542,30 @@ The compiler does not insert bounds checks at runtime. Accessing an out-of-bound
 
 Accessing different fields of a function return value causes the function to be called multiple times:
 ```zap
-; Each field access calls make_point() separately:
-byte x = make_point(10, 20).x   ; call 1
-byte y = make_point(10, 20).y   ; call 2
+struct Point
+    byte x
+    byte y
+end
+
+func Point make_point(byte x, byte y)
+    Point p = {x, y}
+    return p
+end
+
+proc two_calls()
+    ; Each field access calls make_point() separately:
+    byte x = make_point(10, 20).x   ; call 1
+    byte y = make_point(10, 20).y   ; call 2
+end
 ```
 
 **Workaround:** Store the result in a temporary struct:
 ```zap
-Point p = make_point(10, 20)     ; single call
-byte x = p.x
-byte y = p.y
+proc one_call()
+    Point p = make_point(10, 20)    ; single call
+    byte x = p.x
+    byte y = p.y
+end
 ```
 
 ---
@@ -623,19 +644,26 @@ end
 Parameters with default values must come after all required parameters.
 
 ```zap
-proc draw(byte x, byte y, byte color = 1)   ; OK
-; proc draw(byte x = 0, byte y)              ; ERROR
+proc draw(byte x, byte y, byte color = 1)    ; OK
+end
+
+; proc plot(byte x = 0, byte y)              ; ERROR
+; end
 ```
 
 ---
 
 ## Module System
 
-### No Circular Includes
+### No Shared Types in Circular Includes
 
-If module A includes module B and module B includes module A, compilation fails.
+If module A includes module B and module B includes module A, the structs, unions and enums of one of them are not known in the other.
 
 **Workaround:** Extract shared definitions into a third module that both A and B include.
+
+### #NOEXPORT Is Not Checked for Functions and Variables
+
+`#NOEXPORT` hides procedures, structs, unions and enums of a module. For functions, variables and constants it is accepted, but files that include the module can still use them.
 
 ### Module Files Cannot Define main()
 
@@ -653,18 +681,20 @@ The `.module` directive requires a quoted string:
 
 ## Inline Assembly
 
-### Directives Only Inside asm...end Blocks
+### Assembler Directives Only Inside asm...end Blocks
 
-Assembler directives like `.segment`, `.incbin`, `.byte` are only recognized inside `asm ... end` blocks. They cannot appear at the ZAP top level. 
+Assembler directives like `.segment` and `.byte` are only allowed inside `asm ... end` blocks; elsewhere they are reported as unknown directives. The exception is `.incbin`, which ZAP! also accepts outside of procedures.
 
 ```zap
 proc load_data() #keep
     asm
         .segment "DATA"
-        .incbin "sprite.dat"
+        .byte 1, 2, 3
     end
 end
 ```
+
+`.ifdef`, `.ifndef`, `.else` and `.endif` are processed by the ZAP! preprocessor everywhere, also inside `asm` blocks. The conditional directives of ca65 (`.if` ... `.endif`) therefore cannot be used there.
 
 **Notes**
 - The compiler automatically restores the CODE segment after each `asm ... end` block, so manual `.segment "CODE"` is not needed.
@@ -686,8 +716,9 @@ Parameter passing is optimized per compilation. Register assignments (A, X, Y) f
 No optimization pass analyzes or changes the code inside `asm ... end` blocks, with or
 without `-O1`. The instructions appear in the output exactly as written.
 
-A local variable that is used only inside an `asm` block looks unused to the compiler and is
-removed. Declare it with `#KEEP`: `byte result = 0 #KEEP`.
+Names that occur in an `asm` block (`_NAME`, `_PROC$NAME`) count as used, so the variables,
+procedures and functions behind them are not removed. When assembler code from another file
+uses them, declare them with `#KEEP`.
 
 ---
 
@@ -710,19 +741,13 @@ ZAP! identifiers are case-insensitive. `myVar`, `MyVar`, and `MYVAR` all refer t
 
 ## Source File Encoding
 
-### ASCII Only
+### ASCII Only in Code and Strings
 
-ZAP! source files must contain only ASCII characters (0-127). Unicode characters (including common symbols like `→`, `—`, `≥`, accented letters, emoji, etc.) in comments, string literals, or identifiers will cause a compilation error:
-
-```
-UnicodeEncodeError: 'charmap' codec can't encode character ...
-```
-
-This is because the generated assembly is processed by the ca65 assembler which uses platform-specific character encoding. Use ASCII equivalents instead:
+Source files are read as UTF-8. Other than ASCII characters are allowed only in comments; in a string literal or an identifier they are an error:
 
 ```zap
-; byte val → result      ; ERROR: Unicode arrow
-; byte val -> result     ; OK: ASCII arrow
+byte title[] = "Skore"       ; comment in any language: skóre → OK
+; byte name[] = "Skóre"      ; ERROR: Non-ASCII character in string literal
 ```
 
 String literals support escape sequences for special characters: `\n`, `\t`, `\xHH`, `\\`, `\"`, etc. See the Language Reference for the full list.

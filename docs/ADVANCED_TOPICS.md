@@ -42,10 +42,14 @@ Pointers store memory addresses. In ZAP!, pointers are 16-bit values (word-sized
 
 ```zap
 byte x = 42
-byte ^ptr           ; Pointer type
-ptr = @x            ; Store address of x (address-of operator)
-byte value = ptr^   ; Dereference (read from address)
-ptr^ = 99           ; Dereference (write to address)
+byte value
+byte ^ptr               ; Pointer type
+
+proc main()
+    ptr = @x            ; Store address of x (address-of operator)
+    value = ptr^        ; Dereference (read from address)
+    ptr^ = 99           ; Dereference (write to address)
+end
 ```
 
 ### Taking Addresses
@@ -82,6 +86,9 @@ Point p = {50, 100}
 word field_addr = @p.x      ; Address of p.x field
 ```
 
+Indices may be computed (`@arr[i + 1]`) and the object may be reached through a pointer
+(`@sp^.x`, `@ptr[i]`).
+
 ### Dereferencing
 
 The `^` operator also reads/writes through pointers:
@@ -103,30 +110,36 @@ ptr^ = 99
 Pointers support strict C-style addition and subtraction. **Type matters**:
 
 ```zap
-; BYTE pointer: +1 moves 1 byte
 byte arr[] = {10, 20, 30}
-byte ^ptr = @arr
-ptr = ptr + 1           ; Points to second element
-byte second = ptr^      ; second = 20
-
-; WORD pointer: +1 moves 2 bytes (word size)
 word addresses[] = {$1000, $2000, $3000}
-word ^wptr = @addresses
-wptr = wptr + 1         ; Points to second WORD (2 bytes later)
-word addr2 = wptr^      ; addr2 = $2000
 
-; Pointer Difference: Distance in elements
-word distance = wptr - @addresses  ; Returns 1 (1 element apart)
+proc main()
+    byte ^ptr = @arr
+    word ^wptr = @addresses
+    byte second
+    word addr2, distance
+
+    ; BYTE pointer: +1 moves 1 byte
+    ptr = ptr + 1           ; Points to second element
+    second = ptr^           ; second = 20
+
+    ; WORD pointer: +1 moves 2 bytes (word size)
+    wptr = wptr + 1         ; Points to second WORD (2 bytes later)
+    addr2 = wptr^           ; addr2 = $2000
+
+    ; Pointer Difference: Distance in elements
+    distance = wptr - @addresses  ; Returns 1 (1 element apart)
+end
 ```
 
 **The scaling is automatic:**
-- `byte ^ptr + 1` moves 1 byte
-- `word ^ptr + 1` moves 2 bytes
-- `long ^ptr + 1` moves 4 bytes
-- `struct Point ^ptr + 1` moves by the `sizeof(Point)`
+- `ptr + 1` moves 1 byte for `byte ^ptr`
+- 2 bytes for `word ^ptr`
+- 4 bytes for `long ^ptr`
+- `sizeof(Point)` bytes for `Point ^ptr`
 
 **Pointer comparisons**:
-Pointers cleanly support all relational operators (`==`, `!=`, `<`, `>`, `<=`, `>=`) against other pointers or the literal constant `0`. Comparing a pointer to an arbitrary numeric threshold or scalar variable is heavily restricted by the semantic checker.
+Pointers support all relational operators (`==`, `!=`, `<`, `>`, `<=`, `>=`) against other pointers, `word` values and the literal constant `0`. Comparing a pointer to a `byte` is an error.
 
 ### Pointer Arrays
 
@@ -135,13 +148,13 @@ Array of pointers to data:
 ```zap
 byte data1[] = "First"
 byte data2[] = "Second"
-byte ^ptrs[2]
-ptrs[0] = @data1
-ptrs[1] = @data2
+byte ^ptrs[2] = {@data1, @data2}
 
-; Access through array
-byte char1 = ptrs[0]^   ; 'F' from data1
-byte char2 = ptrs[1]^   ; 'S' from data2
+proc main()
+    ; Access through array
+    byte char1 = ptrs[0]^   ; 'F' from data1
+    byte char2 = ptrs[1]^   ; 'S' from data2
+end
 ```
 
 **Note:** Pointer arrays are stored in zero page if they fit; otherwise they are placed in BSS. ZP-only optimizations apply only when the array is in zero page.
@@ -161,7 +174,7 @@ byte ^ptr2 = ptr1       ; NOT pointer to ptr1, but copy of address
 **Invalid Dereference:**
 ```zap
 byte x = 10
-byte y = ^x    ; ERROR: y is byte, not pointer!
+byte y = x^    ; ERROR: Cannot dereference non-pointer
 ```
 
 **Non-ZP Pointers:**
@@ -172,19 +185,13 @@ byte v = ptr^      ; Works via TMP0 (slower), no ZP-only optimizations
 
 ### Pointer Optimization
 
-The compiler can optimize pointer usage:
-
-```zap
-; Compiler optimizes this:
-byte ^ptr = @array
-byte val1 = ptr^
-ptr = ptr + 1
-byte val2 = ptr^
-
-; Into:
-; LDA array+0     ; Load first value
-; LDA array+1     ; Load second value
-```
+- `ptr^`, `ptr^.field`, `ptr[i]` and `(ptr + i)^` with a `byte` index or a constant up to 255
+  use the pointer in zero-page directly: `LDY i / LDA (ptr),Y`. A `word` index needs an
+  address calculation.
+- A `for` loop that walks through a large array with its loop variable uses a running
+  pointer (with `-O1`).
+- With `-O1` a value read through a pointer is not read again as long as nothing can change
+  it. Use `volatile` for memory that changes by itself.
 
 ### Advanced Example: Linked List
 
@@ -196,9 +203,10 @@ byte list_start = 0         ; Start of list
 
 proc traverse_list()
     byte current = list_start
+    byte node_value
     
     while current != 255
-        byte node_value = value[current]
+        node_value = value[current]
         current = next_index[current]
     end
 end
@@ -228,36 +236,25 @@ byte arr[256]       ; Too big - goes to BSS (high RAM)
 
 ### ZP Allocation Order
 
-Compiler allocates in this order:
+The compiler allocates in this order:
 
-1. **Pointers** - ZP if they fit; otherwise BSS
-2. **Byte variables** - ZP first, then BSS
-3. **Word variables** - ZP first, then BSS
-4. **Arrays** - Always BSS (pointer arrays go to ZP only if they fit)
-5. **Temporaries** - TMP0-TMP4 in ZP
+1. **System temporaries** - TMP0-TMP5, MATH0/MATH1 and the math stack, only those that the program uses
+2. **Variables marked `#ZP`**
+3. **Pointers** - must be in ZP; if they do not fit, the compiler reports an error
+4. **Other scalars** - those that are used most first; the rest goes to BSS
+5. **Arrays and structs** - BSS (arrays of pointers go to ZP if they fit)
 
-Example layout:
-
-```
-$00-$01     System variables
-$02-$03     User pointer 1
-$04-$05     User pointer 2
-$06         User byte variable
-$07-$08     System temporaries (if used)
-$09+        More variables
-...
-$FF         Last ZP byte
-
-High RAM    Arrays and strings
-```
+See [Zero Page Prioritization](#zero-page-prioritization) for details.
 
 ### BSS (Uninitialized RAM)
 
-Memory pool starting at high address (e.g., $3000):
+The linker places BSS behind the program (see `cfg/my_atari.cfg`). It is not part of the
+program file and nothing clears it, so variables without an initializer have an undefined
+value at program start.
 
 ```zap
-byte large_array[256]  @0x3000    ; Fixed address
-byte another[512]                  ; Auto-placed in BSS
+byte large_array[256] @$3000      ; Fixed address, not in BSS
+byte another[512]                 ; Auto-placed in BSS
 ```
 
 ### Fixed-Address Variables
@@ -265,8 +262,8 @@ byte another[512]                  ; Auto-placed in BSS
 Explicitly place variables for hardware access:
 
 ```zap
-byte GTIA_HPOS0 @$D000    ; Hardware register
-byte screen_data[256] @$4000  ; Screen memory
+port byte GTIA_HPOS0 @$D000 #WR ; Hardware register
+byte screen_data[256] @$BC40    ; Screen memory
 
 proc set_player_pos(byte x)
     GTIA_HPOS0 = x          ; Direct hardware access
@@ -280,11 +277,12 @@ end
 
 ### Memory Collision
 
-Be careful with fixed addresses:
+Be careful with fixed addresses. The compiler checks neither whether two variables share an
+address (which can be intended) nor whether the address belongs to the program:
 
 ```zap
 byte var1 @$2000
-byte var2 @$2000   ; ERROR: Collision!
+byte var2 @$2000   ; the same memory as var1
 ```
 
 ### Dynamic Memory (Not Supported)
@@ -299,7 +297,7 @@ Static variables are local variables that retain their values between procedure 
 **Syntax and Behavior:**
 
 ```zap
-proc increment_counter()
+func byte increment_counter()
     static byte counter = 0    ; Initialized once at program start
     counter = counter + 1
     return counter
@@ -317,7 +315,7 @@ end
 1. Program starts
 2. Global variables are initialized
 3. Static local variables are initialized (in order of procedures)
-4. CONSTRUCTORs are called in the same order as as .include includes modules
+4. Module constructors are called, the most deeply included module first
 5. MAIN is called
 6. After MAIN ends, endless loop is performed
 
@@ -332,7 +330,7 @@ end
 
 1. **Call counters:**
 ```zap
-proc get_object_id()
+func byte get_object_id()
     static byte next_id = 1
     byte id = next_id
     next_id = next_id + 1
@@ -368,17 +366,14 @@ See also ENUM and SWITCH for state machines implementation.
 ```zap
 const byte MAX_SPRITES = 10
 
-proc allocate_sprite()
+func byte allocate_sprite()
     static byte sprite_count = 0
-    byte id
 
-    if sprite_count < MAX_SPRITES
-        id = sprite_count
-        sprite_count = sprite_count + 1
-        return id
-    else
-        return 255  ; Error code
+    if sprite_count == MAX_SPRITES
+        return 255  ; no sprite is free
     end
+    sprite_count = sprite_count + 1
+    return sprite_count - 1
 end
 ```
 
@@ -414,29 +409,34 @@ Create local labels:
 
 ```zap
 proc loop_example()
-    byte i = 0
+    byte i = 10
     
     asm
     LOOP:
         INC $D000
-        DEC _LOOP_EXAMPLE_I          ; Decrement local i (internal name: _LOOP_EXAMPLE_I)
+        DEC _LOOP_EXAMPLE$I          ; Decrement local i (internal name: _LOOP_EXAMPLE$I)
         BNE LOOP
     end
 end
 ```
 
+Variables, procedures and functions whose names occur in an `asm` block are not removed as
+unused. (Use `#KEEP` for those that only separately assembled code refers to.)
+
 ### Accessing ZAP Variables
 
-Variables are prefixed with `_`:
+Variables are prefixed with `_` and written in upper case (ca65 distinguishes the case):
 
 ```zap
 byte my_var = 0
 word my_word = 0
 
-asm
-    LDA _MY_VAR     ; Load byte variable
-    LDX _MY_WORD    ; Load low byte of word
-    LDY _MY_WORD+1  ; Load high byte of word
+proc use_globals()
+    asm
+        LDA _MY_VAR     ; Load byte variable
+        LDX _MY_WORD    ; Load low byte of word
+        LDY _MY_WORD+1  ; Load high byte of word
+    end
 end
 ```
 
@@ -473,15 +473,15 @@ proc main()
     asm
         ; Access variables with _ prefix
         LDA _COUNTER
-        STA _ADDRESS
+        STA _ADDRESS        ; low byte
         
         ; Call procedures/functions with _ prefix
         JSR _INITIALIZE
         JSR _CALCULATE
         
         ; Access array with _ prefix
-        LDA _DATA
-        LDX _DATA+1
+        LDA _DATA           ; data[0]
+        LDX _DATA+1         ; data[1]
     end
 end
 ```
@@ -502,47 +502,36 @@ The compiler generates many internal labels and helpers that use `__` prefix. Yo
 Core 6502 working registers in zero page:
 
 ```
-__TMP0, __TMP1, __TMP2, __TMP3, __TMP4, __TMP5  ; Multi-byte temporaries
-__MATH_STACK    ; Math expression evaluation stack (8 bytes)
-__MATH0         ; Math operand 0 (4 bytes)
-__MATH1         ; Math operand 1 (2 bytes)
+__TMP0, __TMP1, __TMP2, __TMP3, __TMP4, __TMP5  ; Temporaries (2 bytes each)
+__MATH_STACK    ; Intermediate results (8 slots of 4 bytes)
+__MATH0         ; Math operand 0 and result (4 bytes)
+__MATH1         ; Math operand 1 (4 bytes)
 ```
 
-**Example** (advanced usage only):
-```zap
-asm
-    ; Compiler uses these internally - avoid in most cases
-    LDA __TMP0
-    STA __TMP1
-end
-```
+Only those that the program needs exist, so an `asm` block should not use them. They are not
+preserved between two statements.
 
 ##### Runtime Helper Routines
 
 The compiler generates helper routines for complex operations:
 
-**Arithmetic (16-bit):**
+**Arithmetic** (the name gives the width of the operands; `_A` / `_AX`: the right operand is
+in registers):
 ```
-__ADD16         ; 16-bit addition
-__SUB16         ; 16-bit subtraction
-__MUL8          ; 8-bit multiplication
-__MUL16         ; 16-bit multiplication
-__DIV8          ; 8-bit division
-__DIV16         ; 16-bit division
-__MOD8          ; 8-bit modulo
-__MOD16         ; 16-bit modulo
+__MUL8, __MUL16_8, __MUL16, __MUL32       ; multiplication
+__DIV8, __DIV16_8, __DIV16, __DIV32       ; division
+__MOD8, __MOD16_8, __MOD16, __MOD32       ; modulo
+__ADD32, __SUB32, __NEG32                 ; 32-bit addition, subtraction, negation
+__LSHIFT32, __RSHIFT32                    ; 32-bit shifts
 ```
 
-**Array/Memory Operations:**
-```
-__COPY_BYTES    ; Block memory copy (TMP0=src, TMP2=dst, X=count)
-```
+8- and 16-bit addition, subtraction, bit operations and comparisons are inline code.
 
-**Comparison Helpers:**
+**Memory operations:**
 ```
-__CMP16_EQ      ; 16-bit equality
-__CMP16_LT      ; 16-bit less-than
-__CMP16_GT      ; 16-bit greater-than
+__COPY_BYTES    ; copy up to 255 bytes (TMP0=source, TMP2=destination, X=count)
+__COPY_BYTES16  ; copy more bytes (count in TMP4)
+__MEMCMP        ; compare two structs
 ```
 
 ##### Control Flow Labels
@@ -562,21 +551,15 @@ proc example()
 end
 ```
 
-Generates assembly labels like:
+The labels describe the structure (the numbers are unique in the whole program):
 ```
-__ZAP_while_1:
-__ZAP_while_end_1:
-__ZAP_if_2:
-__ZAP_then_2:
-__ZAP_else_2:
-__ZAP_if_end_2:
+__ZAP_while_*, __ZAP_endwhile_*                       ; WHILE
+__ZAP_repeat_*, __ZAP_repeat_cond_*, __ZAP_endrepeat_*  ; REPEAT
+__ZAP_for_body_*, __ZAP_for_cont_*, __ZAP_endfor_*    ; FOR
+__ZAP_then_*, __ZAP_else_*, __ZAP_endif_*             ; IF
+__ZAP_case_*, __ZAP_switch_next_*, __ZAP_endswitch_*  ; SWITCH
+__ZAP_bool_*, __ZAP_REL_*                             ; logical values and comparisons
 ```
-
-Other control flow prefixes:
-- `__ZAP_for_*` - FOR loops
-- `__ZAP_switch_*` - SWITCH statements
-- `__ZAP_case_*` - CASE labels
-- `__ZAP_REL_TRUE_*` - Boolean short-circuit evaluation
 
 ##### Loop Temporary Variables and Loop Shape
 
@@ -651,7 +634,8 @@ A case body that is too far for a branch is reached by `BNE skip / JMP case / sk
 
 ##### String and Array Data Labels
 
-Literal strings and array initializers in ROM:
+Literal strings and initial values of arrays are stored with the program and copied to the
+variables at start (constant arrays are used directly):
 
 ```zap
 byte msg[] = "Hello"
@@ -660,8 +644,8 @@ byte data[] = {1, 2, 3, 4, 5}
 
 Generates:
 ```
-__STR_DATA_1:    .byte "Hello", 0
-__ARRAY_DATA_2:  .byte 1, 2, 3, 4, 5
+__STR_DATA_1:    .byte "Hello", $00
+__ARRAY_DATA_1:  .byte $01, $02, $03, $04, $05
 ```
 
 ##### Shared Local Variable Slots
@@ -708,7 +692,12 @@ end
 
 **Passing through a compiler temp (advanced):**
 ```zap
+byte some_array[300]
+
 proc unsafe_temp_access()
+    byte x
+    word y = 5
+
     asm
         ; Store something in compiler temp
         LDA #$FF
@@ -717,7 +706,7 @@ proc unsafe_temp_access()
         ; WARNING: Compiler may overwrite __TMP0 after ASM block!
     end
     
-    byte x = some_pointer^  ; This operation may use __TMP0
+    x = some_array[y + 1]   ; This operation may use __TMP0
 end
 ```
 
@@ -743,18 +732,18 @@ end
 
 #### Debugging Assembly Output
 
-To see the exact mangled names, compile with the `-S` flag and inspect the `.s` output:
+To see the exact mangled names, inspect the `.s` output:
 
 ```bash
-python compiler.py myprogram.zap -o myprogram.s
-cat myprogram.s | grep "^_"     # See all source symbols
-cat myprogram.s | grep "^__"    # See all compiler-generated symbols
+zapc myprogram.zap -o myprogram.s
+grep "^_[A-Z]" myprogram.s      # See all source symbols
+grep "^__" myprogram.s          # See all compiler-generated symbols
 ```
 
 ### Calling Procedures from Assembly
 
 All procedures and functions are prefixed with `_` in assembly. See [Assembly Label Naming Convention](#assembly-label-naming-convention) for complete details. 
-Note: parameter passing is register-optimized and the register assignment (A, X, Y) can change between compilations. When calling ZAP procedures **from inside an `asm` block**, check the generated assembly for the actual calling convention. Avoid calling procedures with more than 3 bytes of total parameters from inline assembly — the compiler has no way to verify correctness of hand-written calls. Accessing local variables by name (e.g. `_PROCNAME$VAR`) is always safe.
+The registers for the parameters are described in the Language Reference under [Register Calling Convention](ZAP_LANGUAGE_REFERENCE.md#register-calling-convention-procfunc). The compiler cannot verify hand-written calls, so compare them with the generated assembly when you change the parameters. A procedure may change all registers.
 
 ```zap
 proc setup()
@@ -770,14 +759,13 @@ end
 
 ### Assembler-only directives
 
-Assembler directives like `.segment` and `.incbin` are only recognized inside `asm ... end` blocks and are not supported as top-level ZAP directives. Example:
+Assembler directives like `.segment` are only allowed inside `asm ... end` blocks (`.incbin` also outside of procedures). Example:
 
 ```zap
-proc load_font()
+proc load_font() #KEEP
     asm
         .segment "FONT"
-        .incbin "font.dat"
-        .incbin "font.dat"
+        .res 1024, 0        ; or .incbin "font.dat"
     end
 end
 ```
@@ -787,39 +775,53 @@ end
 For compile-time diagnostics, ZAP provides the following directives (used outside of `asm` blocks):
 
 ```zap
-.error "This is a compile error"    ; Emits an error and stops compilation
 .warning "This is a warning"        ; Emits a warning but continues compilation
 .info "Informational message"       ; Emits an info message but continues compilation
+; .error "This is a compile error"  ; ERROR: Emits an error and stops compilation
 ```
 
 ### Assembly Gotchas
 
 **Segment switching is safe — the compiler restores the CODE segment automatically:**
 ```zap
-asm
-    .segment "DATA"
-    .byte 1, 2, 3
-    ; No need to restore CODE segment — the compiler does it for you
+proc data_block() #KEEP
+    asm
+        .segment "DATA"
+        .byte 1, 2, 3
+        ; No need to restore CODE segment - the compiler does it for you
+    end
 end
 ```
 
 **Be careful with labels:**
 ```zap
-asm
-    JMP MY_LABEL       ; Unique names only
-MY_LABEL:
-    RTS
+proc skip_data()
+    asm
+        JMP MY_LABEL    ; Unique names only
+        .byte 1, 2, 3
+    MY_LABEL:
+        NOP
+    end
 end
 ```
 
+Do not leave a procedure by `RTS` in the middle of a block unless you mean it; the compiler
+adds its own `RTS` at the end.
+
 **Don't use END in assembly:**
 ```zap
-asm
-    LOOP: INC A
-    JMP LOOP
-    END             ; ERROR: This ends the ASM block!
+proc endless()
+    asm
+    LOOP:
+        INC $D01A
+        JMP LOOP
+    end                 ; the first line that contains only END closes the block
 end
 ```
+
+**65C02 instructions:** the compiler writes `.SETCPU` for the target processor. With `-6502`
+ca65 rejects instructions like `STZ` or `BRA` also in `asm` blocks. Use
+`.ifdef 6502` ... `.else` ... `.endif` for code that depends on the processor.
 
 ---
 
@@ -836,7 +838,7 @@ port byte GTIA_P0PL @$D00D #RD     ; Player 0 collision (read-only)
 port byte GTIA_HPOS0 @$D000 #WR    ; Player 0 horizontal position (write-only)
 
 ; ANTIC (Display) Registers
-port word ANTIC_DLIST @$D402        ; Display list pointer (read/write)
+port word ANTIC_DLIST @$D402 #WR    ; Display list pointer (write-only)
 port byte ANTIC_HSCROL @$D404 #WR  ; Horizontal scroll (write-only)
 
 ; POKEY (Sound/I/O) Registers
@@ -853,6 +855,8 @@ The `port` prefix marks a variable as a hardware port. The compiler uses this to
 ### Reading Registers
 
 ```zap
+port byte GTIA_M0PL @$D00C #RD
+
 proc check_collision()
     byte collision = GTIA_M0PL
     if collision != 0
@@ -864,6 +868,9 @@ end
 ### Writing to Registers
 
 ```zap
+port byte GTIA_HPOS0 @$D000 #WR
+port word ANTIC_DLIST @$D402 #WR
+
 proc move_player(byte x)
     GTIA_HPOS0 = x      ; Set player X position
 end
@@ -876,17 +883,18 @@ end
 ### Sound Output
 
 ```zap
-proc play_note(byte frequency, byte duration)
+port byte POKEY_AUDF1 @$D200 #WR
+port byte POKEY_AUDC1 @$D201 #WR
+volatile byte RTCLOK @20    ; frame counter of the OS
+
+proc play_note(byte frequency, byte frames)
+    byte start = RTCLOK
+
     POKEY_AUDF1 = frequency
-    POKEY_AUDC1 = $A8      ; Enable audio
-    
-    ; Wait
-    byte i
-    for i = 0 to duration
-        ; Busy-wait
+    POKEY_AUDC1 = $A8       ; pure tone, volume 8
+    while RTCLOK - start < frames
     end
-    
-    POKEY_AUDC1 = 0        ; Stop audio
+    POKEY_AUDC1 = 0         ; Stop audio
 end
 ```
 
@@ -895,16 +903,17 @@ end
 Monitor register changes:
 
 ```zap
+port byte PORTA @$D300 #RD      ; joysticks
 byte last_joystick = 0
 
 proc poll_joystick()
-    byte joystick = POKEY_STICK0    ; Read joystick
-    
+    byte joystick = PORTA       ; Read joystick
+
     if joystick != last_joystick
         ; Joystick changed
         handle_input(joystick)
     end
-    
+
     last_joystick = joystick
 end
 ```
@@ -964,36 +973,31 @@ end
 
 ### Compiler Optimizations
 
-The compiler applies several passes:
-
 ```bash
-# Basic compilation
-python compiler.py program.zap
+# 6502 code, optimized
+zapc -6502 -O1 program.zap -o program.s
 
-# With all peephole optimizations
-python compiler.py --peepholes program.zap
-
-# For 6502 (older CPU, may be slower)
-python compiler.py -6502 program.zap
+# without -O1: straightforward code, useful for reading and debugging
+zapc -6502 program.zap -o program.s
 ```
+
+Constant expressions, dead code, unused names and shared memory of locals are handled always.
+`-O1` adds an optimizer that follows the values of registers, flags and variables through the
+whole program: it removes repeated loads, stores that nobody reads and superfluous compares,
+uses registers for parameters and shortens branches. The contents of `asm` blocks are never
+changed.
 
 ### Constant Folding
 
-Compiler evaluates constants at compile-time:
+The compiler evaluates constants at compile-time:
 
 ```zap
 const byte SIZE = 100
-byte data[SIZE + 50]    ; Array size = 150 (compile-time)
+byte data[SIZE + 50]    ; Array size = 150
 
 proc init()
-    byte x = 2 + 3 * 4  ; x = 14 (computed at compile-time)
+    byte x = 2 + 3 * 4  ; LDA #$0E / STA x
 end
-```
-
-**Compiler generates:**
-```asm
-data:   .res 150        ; Not calculated at runtime
-x:      .byte 14        ; Not calculated at runtime
 ```
 
 ### Dead Code Elimination
@@ -1001,63 +1005,70 @@ x:      .byte 14        ; Not calculated at runtime
 Unreachable code is removed:
 
 ```zap
+const byte DEBUG = 0
+
 proc dce_example()
-    return
-    byte unused = 42    ; Never reaches here - removed!
-    
-    if 0           ; Condition always false
-        unused = 1      ; Removed
+    if DEBUG            ; Condition always false
+        POKE(710, 15)   ; Removed
     end
+    return
+    POKE(710, 0)        ; Never reaches here - removed
 end
 ```
 
 ### Loop Unrolling for Small Loops
 
-Manual optimization:
+Manual optimization (the compiler does not unroll loops):
 
 ```zap
-; Original (5 iterations)
-byte i
-for i = 0 to 4
-    process(i)
+proc with_loop()
+    byte i
+    for i = 0 to 5      ; 5 passes
+        process(i)
+    end
 end
 
-; Unrolled (faster, more code)
-process(0)
-process(1)
-process(2)
-process(3)
-process(4)
+proc unrolled()         ; faster, more code
+    process(0)
+    process(1)
+    process(2)
+    process(3)
+    process(4)
+end
 ```
 
 ### Lookup Tables vs Calculation
 
 ```zap
 ; Slow: calculated each time
-func byte sin_approx(byte angle)
-    return (angle * 127) / 128
+func byte scale(byte x)
+    return (x * 100) / 11
 end
 
 ; Fast: lookup table (pre-computed)
-byte sine_table[] = {0, 13, 26, 38, 50, ...}
+const byte scale_table[] = {0, 9, 18, 27, 36, 45, 54, 63, 72, 81, 90}
 
-proc sin_table_lookup()
-    byte angle = 10
-    byte value = sine_table[angle]
+func byte scale_fast(byte x)
+    return scale_table[x]
 end
 ```
 
-### Cache Data in Registers
+### Keep Loops Simple
+
+The optimizer keeps values in registers by itself. It helps when the loop variable is a local
+`byte`, arrays have at most 256 bytes and the body does not call procedures:
 
 ```zap
-proc process_loop()
-    byte index = 0
-    byte temp = data[index]
-    
-    for index = 0 to 255
-        process_value(temp)
-        temp = data[index + 1]  ; Pre-load next
-    next index
+byte data[200]
+
+func word sum_data()
+    word sum = 0
+    byte i
+
+    for i = 0 to 200
+        sum = sum + data[i]
+    end
+    return sum
 end
 ```
 
@@ -1081,24 +1092,23 @@ end
 Sprite sprites[32] @$5000
 
 proc update(byte i)
-    sprites[i].tile = 5    ; index*16 via 4 shifts — 14 instructions total
+    sprites[i].tile = 5    ; index*16 via 4 shifts
 end
 ```
 
 Generated code for `i * 16`:
 ```asm
-    STA TMP3       ; save index
-    LDA #$00
-    ASL TMP3       ; ─┐
-    ROL A          ;  ├ × 4  (log2 16 = 4 shifts)
-    ASL TMP3       ;  │
-    ROL A          ;  │
-    ASL TMP3       ;  │
-    ROL A          ;  │
-    ASL TMP3       ;  │
-    ROL A          ; ─┘
-    TAX            ; X = high byte of offset
-    LDA TMP3       ; A = low byte of offset
+    LDX #$00
+    STX __TMP4     ; high byte of the offset
+    ASL A          ; ─┐
+    ROL __TMP4     ;  ├ × 4  (log2 16 = 4 shifts)
+    ASL A          ;  │
+    ROL __TMP4     ;  │
+    ASL A          ;  │
+    ROL __TMP4     ;  │
+    ASL A          ;  │
+    ROL __TMP4     ; ─┘
+    LDX __TMP4     ; X = high byte, A = low byte of offset
 ```
 
 **Non-power-of-2 element sizes (3, 5, 6, 10, 12 bytes)** — shift-add decomposition:
@@ -1114,8 +1124,7 @@ struct Entry           ; 12 bytes
 end
 ```
 
-`index * 12` emits: shift to ×4, add; shift again to ×8, add. About 20 instructions vs 60
-for a repeated-add loop.
+`index * 12` = (`index` × 2 + `index`) × 4: one shift, one addition, two shifts.
 
 **Compile-time constant indexes** — when the array index is a compile-time constant
 expression (e.g., `SCREEN_Y_SIZE - 1` where `SCREEN_Y_SIZE` is a `const`), the compiler
@@ -1138,19 +1147,19 @@ result goes straight to `Y` (see *How Arrays Are Accessed*).
 ### Multiply by Small Constant (Shift-Add)
 
 The compiler uses shift-add decomposition for multiplying a `byte` variable by a small
-non-power-of-2 constant with at most 3 set bits. This replaces the general `JSR MUL8`
-routine call with inline shifts and adds — typically 3× faster:
+non-power-of-2 constant with at most 3 set bits. This replaces the general `JSR __MUL8`
+routine call with inline shifts and adds, which is several times faster:
 
-| Expression | Decomposition | Code |
-|---|---|---|
-| `a * 3`  | 2 + 1 | shift-add, ~6 instr |
-| `a * 5`  | 4 + 1 | shift-add, ~8 instr |
-| `a * 6`  | 4 + 2 | shift-add, ~10 instr |
-| `a * 10` | 8 + 2 | shift-add, ~10 instr |
-| `a * 12` | 8 + 4 | shift-add, ~10 instr |
+| Expression | Decomposition |
+|---|---|
+| `a * 3`  | 2 + 1 |
+| `a * 5`  | 4 + 1 |
+| `a * 6`  | (2 + 1) × 2 |
+| `a * 10` | (4 + 1) × 2 |
+| `a * 12` | (2 + 1) × 4 |
 
 Power-of-2 constants (`*2`, `*4`, `*8`, …) use pure shifts (even fewer instructions).
-Constants with more than 3 set bits fall back to `JSR MUL8`.
+For a `word` operand the limit is 2 set bits. Other constants fall back to the general routine.
 
 ### Byte vs Word
 
@@ -1164,19 +1173,17 @@ word large_value = 40000
 
 ### Minimize Pointer Dereference
 
-```zap
-; Slow: multiple dereferences
-byte ^ptr = @data
-byte v1 = ptr^
-byte v2 = ptr^
-byte v3 = ptr^
+With `-O1` a value that was just read through a pointer is reused as long as nothing can
+change it. A call, an `asm` block or a store through a pointer ends this; a local variable
+keeps the value:
 
-; Faster: cache value
-byte ^ptr = @data
-byte value = ptr^
-byte v1 = value
-byte v2 = value
-byte v3 = value
+```zap
+proc draw_twice(byte ^ptr)
+    byte value = ptr^       ; read once
+
+    draw(value)
+    draw(value)             ; draw(ptr^) would read the memory again
+end
 ```
 
 ### Profile Your Code
@@ -1184,7 +1191,7 @@ byte v3 = value
 Check generated assembly for hotspots:
 
 ```bash
-python compiler.py program.zap -o program.s
+zapc -6502 -O1 program.zap -o program.s
 # Review program.s for performance-critical sections
 ```
 
@@ -1194,24 +1201,24 @@ python compiler.py program.zap -o program.s
 
 ### Module Structure
 
-**library.zaplib** - Reusable module:
+**library.zap** - Reusable module:
 ```zap
 .module "math"
 
-func byte abs(byte x)
-    if x < 0
-        return -x
+func byte abs_diff(byte a, byte b)
+    if a < b
+        return b - a
     end
-    return x
+    return a - b
 end
 ```
 
 **program.zap** - Main program:
 ```zap
-.include "library.zaplib"
+.include "library.zap"
 
 proc main()
-    byte result = abs(-5)
+    byte result = abs_diff(5, 12)
 end
 ```
 
@@ -1219,11 +1226,11 @@ end
 
 ```
 main.zap
-├── lib_graphics.zaplib
-│   └── lib_colors.zaplib
-├── lib_math.zaplib
-└── lib_physics.zaplib
-    └── lib_math.zaplib (already loaded)
+├── lib_graphics.zap
+│   └── lib_colors.zap
+├── lib_math.zap
+└── lib_physics.zap
+    └── lib_math.zap (already loaded)
 ```
 
 ### Symbol Visibility
@@ -1231,18 +1238,25 @@ main.zap
 Included modules' symbols become available:
 
 ```zap
-; vector.zaplib
+; vector.zap
+.module "vector"
+
 func word cross_product(byte ax, byte ay, byte bx, byte by)
     return (ax * by) - (ay * bx)
 end
+```
 
+```zap
 ; main.zap
-.include "vector.zaplib"
+.include "vector.zap"
 
 proc main()
     word result = cross_product(1, 2, 3, 4)
 end
 ```
+
+`#NOEXPORT` hides a procedure or a type of a module, see
+[Declaration Modifiers](ZAP_LANGUAGE_REFERENCE.md#declaration-modifiers-keep-noexport-export-rd-wr-asm-).
 
 ### Include Organization
 
@@ -1252,48 +1266,38 @@ Best practices:
 project/
 ├── main.zap
 ├── lib/
-│   ├── graphics.zaplib
-│   ├── sound.zaplib
-│   ├── physics.zaplib
-│   └── util.zaplib
+│   ├── graphics.zap
+│   ├── sound.zap
+│   ├── physics.zap
+│   └── util.zap
 └── game/
-    ├── player.zaplib
-    ├── enemies.zaplib
-    └── items.zaplib
+    ├── player.zap
+    ├── enemies.zap
+    └── items.zap
 ```
 
-### Avoiding Circular Dependencies
+### Files That Include Each Other
 
-**Bad:**
-```zap
-; a.zaplib
-.include "b.zaplib"
+Every file is loaded only once, so files may include each other. Types are not visible across
+such a cycle, however:
 
-; b.zaplib
-.include "a.zaplib"    ; Circular!
+```text
+a.zap:  .include "b.zap"    struct A ... end
+b.zap:  .include "a.zap"    A value          ; ERROR: Unknown type 'A'
 ```
 
-**Good:**
-```zap
-; a.zaplib
-func byte func_a() ... end
-
-; b.zaplib
-func byte func_b() ... end
-
-; main.zap
-.include "a.zaplib"
-.include "b.zaplib"
-```
+Put the types that both files need into a third file that both include.
 
 ### Standard Library Modules
 
-ZAP! ships with a ready-to-use standard library in `work/lib/`. Include the modules you need:
+ZAP! ships with a ready-to-use standard library in `lib/`. Include the modules you need:
 
 ```zap
 .include "string.zap"    ; memcpy, memset, strlen, strncmp, …
 .include "stdio.zap"     ; puts, putchar, getchar, fopen, fwrite, …
 ```
+
+(compiled with `-I lib`)
 
 The `stdio` module uses conditional compilation to select the right platform backend:
 
@@ -1329,7 +1333,7 @@ See [STDLIB.md](STDLIB.md) for the complete API reference.
 ### Analyzing Generated Assembly
 
 ```bash
-python compiler.py program.zap -o program.s
+zapc -O1 program.zap -o program.s
 ```
 
 Look for:
@@ -1351,11 +1355,13 @@ Look for:
 Count assembly instructions:
 
 ```zap
+byte data[200]
+
 proc critical_inner_loop()
     byte i, sum = 0
     
     ; This loop is critical - minimize instructions
-    for i = 0 to 255
+    for i = 0 to 200
         sum = sum + data[i]
     end
 end
@@ -1363,18 +1369,13 @@ end
 
 ### Memory Usage
 
-Track variable allocation:
+The generated file contains the usage of the zero-page, for example:
 
 ```
-Zero-page usage:
-- Pointers: ~10 bytes
-- Variables: ~20 bytes
-- Temporaries: ~5 bytes
-Total: ~35 bytes (plenty remaining)
-
-High RAM:
-- Arrays: ~1KB
+; ZP usage: 35 of 126 bytes ($82-$A4), 91 free
 ```
+
+The map file of the linker (`ld65 -m program.map`) shows the sizes of all segments.
 
 ---
 
@@ -1506,12 +1507,12 @@ proc game_update()
     
     ; Every 30 frames
     if frame_counter == 30
-        do_expensive_operation()
+        redraw_status()
         frame_counter = 0
     end
     
     ; Do fast updates every frame
-    do_fast_operation()
+    move_objects()
 end
 ```
 
@@ -1521,8 +1522,10 @@ end
 
 ### Reading Generated Assembly
 
+Every statement is preceded by a comment with its source line:
+
 ```asm
-; C:\path\to\program.zap 4: proc main()
+; program.zap 4: proc main()
 ; -- Procedure MAIN --
 _MAIN:
     ; Actual assembly instructions
@@ -1573,10 +1576,10 @@ _MY_PTR:  .res 2        ; _MY_PTR at ZP address
 
 ```
 Global byte x          → _X
-Local byte x in TEST   → _TEST_X
+Local byte x in TEST   → _TEST$X
 Pointer ptr            → _PTR (2 bytes)
-Procedure P1           → P1 (label)
-Parameter in P1        → _P1_PARAM
+Procedure P1           → _P1 (label)
+Parameter A in P1      → _P1$A
 ```
 
 ### Math Runtime Registers (6502)
@@ -1585,72 +1588,15 @@ The compiler uses a dedicated zero-page math area when lowering `*`, `/`, and `%
 
 ```asm
 .segment "ZEROPAGE"
-MATH_STACK: .res 8      ; 4x 16-bit slots for expression evaluation
-MATH0:      .res 4      ; 32-bit accumulator (result)
-MATH1:      .res 2      ; 16-bit operand
+__MATH_STACK: .res 32   ; 8 slots of 4 bytes, only as many as the program needs
+__MATH0:      .res 4    ; 32-bit accumulator (result)
+__MATH1:      .res 4    ; second operand
 ```
 
-- `MATH0` holds the final result (low word in `MATH0`/`MATH0+1`).
+- `MATH0` holds the final result (low word in `MATH0`/`MATH0+1`). 8- and 16-bit addition, subtraction, bit operations and shifts are computed inline in `A` and `X`.
 - `MATH1` holds the second operand for math routines.
 - `MATH_STACK` is used to spill intermediate operands in complex expressions.
 - Runtime math routines use `TMP0..TMP4` as scratch and will reserve them when emitted.
-
-### Accumulator-Mode Arithmetic (ADD16/SUB16)
-
-For better efficiency with chained arithmetic, the compiler uses `ADD16` and `SUB16` runtime routines:
-
-```asm
-; ADD16 - Accumulator-style 16-bit addition
-; Input:  MATH0 (left operand), MATH1 (right operand)
-; Output: MATH0 (sum)
-ADD16:
-    LDA MATH0
-    CLC
-    ADC MATH1
-    STA MATH0
-    LDA MATH0+1
-    ADC MATH1+1
-    STA MATH0+1
-    RTS
-
-; SUB16 - Accumulator-style 16-bit subtraction  
-; Input:  MATH0 (left operand), MATH1 (right operand)
-; Output: MATH0 (difference)
-SUB16:
-    LDA MATH0
-    SEC
-    SBC MATH1
-    STA MATH0
-    LDA MATH0+1
-    SBC MATH1+1
-    STA MATH0+1
-    RTS
-```
-
-When evaluating expressions like `a + b * (c + 1) - 10`:
-1. `b * (c + 1)` is evaluated and stored in MATH0
-2. `ADD16` is called to compute MATH0 += a
-3. Immediate subtraction handles the final `-10`
-
-This avoids repeated temp spilling compared to fully inline arithmetic, reducing code size and improving instruction cache locality for complex expressions.
-
-**Note on SUB16 with immediate constants:** The compiler uses SUB16 (subroutine) instead of inline SBC instructions for 16-bit immediate subtractions of constants. This unifies the subtraction ABI and allows for future optimization opportunities where intermediate results are cached in MATH0.
-
-### Future Optimization: MATH0 Result Caching
-
-The accumulator-based architecture supports a future optimization: **keeping results in MATH0 across expression chains** to eliminate unnecessary temp shuttling. Currently, each operation loads its result to A/X for downstream use, then the next operation in a chain loads from A/X back to MATH0 for its computation.
-
-**Proposed enhancement:**
-- Add `result_location` parameter to `gen_expr()` ("A/X" or "MATH0")
-- For nested expressions, keep intermediate results in MATH0
-- Only load to A/X at expression boundaries (assignments, function calls, external returns)
-- Would save ~10+ bytes of ZP temp pressure and improve code efficiency
-  
-**Implementation notes:**
-- Infrastructure partially in place (result_location parameter added)
-- Requires propagating result_location through all recursive `gen_expr()` calls
-- Needs special handling for each expression type (literals, identifiers, math ops, etc.)
-- May require two-pass or lookahead logic to determine when result will be immediately re-used in another math operation
 
 ### Function Return Type Validation
 
@@ -1680,9 +1626,12 @@ byte m[3][4]
 byte i = 2
 byte v = arr[i]       ; LDY _I / LDA _ARR,Y
 word w = warr[i]      ; LDA _I / ASL A / TAY / LDA _WARR,Y / LDX _WARR+1,Y
-arr[i] = v            ; LDY _I / LDA _V / STA _ARR,Y
-v = m[2][i]           ; LDY _I / LDA _M+8,Y        (constant indices fold into the address)
-v = arr[3]            ; LDA _ARR+3                 (all indices constant: absolute address)
+
+proc main()
+    arr[i] = v        ; LDY _I / LDA _V / STA _ARR,Y
+    v = m[2][i]       ; LDY _I / LDA _M+8,Y        (constant indices fold into the address)
+    v = arr[3]        ; LDA _ARR+3                 (all indices constant: absolute address)
+end
 ```
 
 This applies to 1-D and multi-dimensional arrays of `byte`, `word`, `long` and pointers,
@@ -1809,15 +1758,21 @@ const byte MAX = 10
 const byte table[] = {1, 2, 3}
 const Point origin = {0, 0}
 
-MAX = 20            ; ERROR: Cannot assign to const variable 'MAX'
-table[0] = 99       ; ERROR: Cannot assign to element of const array 'TABLE'
-origin.x = 5        ; ERROR: Cannot assign to field of const struct 'ORIGIN'
+proc main()
+    MAX = 20            ; ERROR: Cannot assign to const variable 'MAX'
+    table[0] = 99       ; ERROR: Cannot assign to element of const array 'TABLE'
+    origin.x = 5        ; ERROR: Cannot assign to field of const struct 'ORIGIN'
+end
 ```
 
 The compiler also detects writes through pointers when the address-of target is visibly const:
 
 ```zap
-(@table + 1)^ = 99  ; ERROR: Cannot write through pointer to const 'TABLE'
+const byte table[] = {1, 2, 3}
+
+proc main()
+    (@table + 1)^ = 99  ; ERROR: Cannot write through pointer to const 'TABLE'
+end
 ```
 
 #### Runtime Implications: RAM vs ROM
@@ -1826,10 +1781,12 @@ On the 65(c)02 8-bit, a loaded program resides in **RAM**. This means the CODE s
 
 ```zap
 const byte table[] = {1, 2, 3}
-word addr = @table      ; Store address in plain word (no const tracking)
-byte ^ptr
-ptr = addr              ; Compiler loses track of const origin
-ptr^ = 99              ; NO compile error — modifies table[0] in RAM
+
+proc main()
+    word addr = @table  ; Store address in plain word (no const tracking)
+    byte ^ptr = addr    ; Compiler loses track of const origin
+    ptr^ = 99           ; accepted, modifies table[0] in RAM
+end
 ```
 
 This works because the program runs from RAM. However, if the program is placed in **ROM** (e.g., an Atari cartridge image), writing to const data will have no effect or cause undefined behavior, since ROM is not writable by the CPU.
@@ -1849,42 +1806,33 @@ This works because the program runs from RAM. However, if the program is placed 
 7. **Check generated assembly** - Understand output
 8. **Use fixed addresses carefully** - Avoid collisions
 9. **Monitor zero-page usage** - Most precious resource
-10. **Leverage compiler optimizations** - Use --peepholes
+10. **Leverage compiler optimizations** - Use -O1
 
 ---
 
 ## Troubleshooting Advanced Issues
 
-### "Zero-page exhausted"
+### Zero-page exhausted
 
-Too many pointers or small variables:
-
-```zap
-; Current:
-byte ^ptr1, ^ptr2, ^ptr3  ; 6 bytes
-byte x, y, z              ; 3 bytes
-; Total: 9 bytes
-
-; Solution: Reduce pointer count
-byte ^ptr1                ; Only needed pointer
-word address1, address2   ; Use word arrays instead
-```
-
-### "Circular dependency"
-
-Modules include each other:
+Pointers and variables marked `#ZP` must fit into zero-page; other variables move to BSS by
+themselves. Keep addresses that are not used at the same time in `word` variables outside of
+zero-page and load them into one pointer:
 
 ```zap
-; Break cycle:
-; a.zaplib - defines func_a
-; b.zaplib - defines func_b
-; main.zap - includes both
+byte ^ptr                 ; 2 bytes of zero-page
+word address1 #BSS
+word address2 #BSS
 ```
+
+### "Unknown type" for a type from an included file
+
+The included file is neither a `.module` nor marks the type by `#EXPORT`, or the two files
+include each other (see [above](#files-that-include-each-other)).
 
 ### Performance unexpectedly poor
 
 ```bash
-python compiler.py -o program.s program.zap
+zapc -6502 -O1 program.zap -o program.s
 # Review program.s for:
 # - Repeated dereferences
 # - Inefficient loops
@@ -1897,298 +1845,155 @@ python compiler.py -o program.s program.zap
 
 ### Overview
 
-The ZAP compiler uses sophisticated variable allocation strategies to optimize memory usage on 6502/65C02 systems. This document explains how local variables are allocated, how slot sharing works, and how variables are prioritized for Zero Page allocation.
+This chapter explains where variables are stored, how local variables share memory, and which variables are placed in Zero Page.
 
 ### Memory Segments
 
-Variables are stored in different segments based on their properties and type:
+#### ZEROPAGE Segment
 
-#### ZEROPAGE Segment (256 bytes, $0000-$00FF)
+The free part of the zero page is given by the linker configuration (`-cfg`) or by `-ZPSTART`; without them the compiler uses all 256 bytes.
 
-**Highest priority**: Contains frequently-accessed variables for fast access.
+**System variables**, only those that the program needs:
+- `__TMP0`-`__TMP5`: temporaries, 2 bytes each
+- `__MATH0`, `__MATH1`: 4 bytes each
+- `__MATH_STACK`: intermediate results, up to 8 slots of 4 bytes
 
-**System variables** (reserved):
-- `MATH_STACK`: 8 bytes - Stack for mathematical operations
-- `MATH0`: 4 bytes - Math temporary storage
-- `MATH1`: 2 bytes - Math temporary storage
-- Temporary registers: `TMP0`-`TMP5` - 2-12 bytes (allocated as needed)
+**User variables**:
+- Pointers: ALL pointers without a fixed address must be in zero page
+- Arrays of pointers, if they fit
+- Variables marked `#ZP`
+- `byte`, `word` and `long` variables, as many as fit
 
-**User variables** (allocated after system variables):
-- **Shared slots**: Local variables that share storage through aliasing
-- **Pointer variables**: ALL pointers must be in zero page (mandatory for fast indexing)
-- **Byte variables** (high priority): Short-lived or frequently-used byte locals
-- **Word variables** (high priority): Short-lived or frequently-used word locals
+#### BSS Segment (RAM)
 
-#### BSS Segment (RAM, typically $0300+)
+- Scalars that don't fit in zero page
+- Struct variables
+- Array variables (except pointer arrays that fit in zero page)
+- Variables marked `#BSS`
 
-**Lower priority**: Overflow variables and large structures.
-
-**Contains**:
-- Word variables that don't fit in zero page
-- Byte variables that don't fit in zero page
-- Struct variables (all structs go to BSS by default)
-- Array variables (all arrays go to BSS, except pointer arrays which go to ZP if they fit)
+BSS is not cleared at program start.
 
 #### CODE Segment
 
-Not typically used for data, but may contain:
-- Runtime constant data
-- String literals (with null terminators)
-- Array initialization data (const arrays)
+Besides the code it contains the data of constant arrays and structs, string literals and the initial values of arrays.
 
 ### Variable Types and Storage
 
 #### Fixed-Address Variables
 
-Variables declared with `@address` syntax:
+Variables declared with `@address` syntax take no memory of the program:
 ```zap
 word port_a @$FF00
 ```
 
-These are emitted in the ZEROPAGE segment:
+They are emitted as symbols:
 ```asm
-byte result = $FF
+_PORT_A                 = $FF00
 ```
 
-**Characteristics**:
-- Cannot be modified by ZP allocation algorithm
-- Used for hardware ports and memory-mapped I/O
-- Protected from peephole optimization
+They are always volatile: every access in the source is performed.
 
 #### Pointers and Pointer Arrays
 
-**Requirement**: ALL pointers MUST be in zero page.
-
-**Rationale**: 
-- 6502 indirect addressing `(addr),Y` requires the address to be in zero page
-- Without specific addressing modes, pointers would require 3-4 byte sequences instead of optimal 1-2 byte sequences
-
-**Example**:
+The 6502 indirect addressing `(addr),Y` requires the address to be in zero page:
 ```zap
-proc print(byte *str)
-    ; str pointer is in zero page for efficient `(str),Y` addressing
+proc print(byte ^str)
+    ; str is in zero page: LDA (_PRINT$STR),Y
 end
 ```
 
-#### Scalar Variables (BYTE and WORD)
+#### Scalar Variables
 
-Local variables that can potentially share storage:
+Local variables that are never needed at the same time can share storage:
 
 ```zap
 proc calculate()
     byte x = 10
-    byte y = 20
-    word total = 0
+    byte y
+    word total
+
+    total = x * 2       ; last use of x
+    y = 20              ; y can use the memory of x
+    total = total + y
 end
 ```
 
-If `x` and `y` don't overlap in their liveness (x is dead before y is used), they can share the same zero page slot.
-
-#### Arrays
-
-All non-pointer arrays are allocated in BSS:
+#### Arrays and Structs
 
 ```zap
-proc process()
-    byte buffer[256]  ; Goes to BSS, too large for ZP
-    byte temp[4]      ; Still goes to BSS (arrays don't fit in ZP)
-end
-```
-
-#### Structs
-
-All struct variables are allocated in BSS:
-
-```zap
-struct point
+struct Point
     byte x
     byte y
 end
 
-proc main()
-    point p              ; Goes to BSS
-    point *ptr_p = @p    ; ptr_p goes to ZP if fits, points to p in BSS
+proc process()
+    byte buffer[256]    ; BSS
+    Point p             ; BSS
+    Point ^ptr_p = @p   ; the pointer is in zero page, p in BSS
 end
 ```
+
+`#ZP` places a small array or struct into zero page.
 
 ### Slot Sharing Strategy
 
 #### What is Slot Sharing?
 
-Slot sharing (or variable aliasing) is when multiple local variables use the same storage location because their liveness ranges don't overlap.
+Slot sharing (or variable aliasing) is when several local variables use the same storage location because they are never live at the same time. This concerns
 
-#### Liveness Analysis
+- variables of one procedure whose ranges of use don't overlap,
+- variables of different procedures that never run at the same time (neither calls the other, directly or indirectly).
 
-The compiler performs **liveness analysis** on each procedure to determine:
-- **Live-in**: Variables that are live at procedure entry
-- **Live-out**: Variables that are live at procedure exit
-- **Live-gen**: Variables used in this statement
-- **Live-kill**: Variables that are dead after this statement
-
-#### Example of Slot Sharing
-
-```zap
-proc example()
-    word x = 100
-    word y = 200
-    word z = x + y
-end
-```
-
-All three variables (`x`, `y`, `z`) might share a single 2-byte slot because:
-1. `x` is live during `x + y` computation
-2. `y` is live during `x + y` computation
-3. After assignment to `z`, both `x` and `y` are dead
-4. If `z` is not used later, it's also dead
-
-This results in a single `__LVSLOT_1` being used for all three.
-
-#### Graph Coloring Algorithm
-
-The compiler uses **greedy graph coloring** to assign slots:
-
-```
-Input: Interference graph with nodes (variables) and edges (conflicts)
-1. Sort nodes by degree (number of conflicts) - descending
-2. For each node:
-   a. Collect colors used by neighbors
-   b. Assign the lowest available color
-3. Group by color
-4. For each color group with > 1 variable:
-   a. Create a shared slot (`__LVSLOT_n`)
-   b. Assign it to all variables in that group
-```
+Names that occur in an `asm` block, `static` and `volatile` variables and variables whose address is taken (`@`) are treated carefully: they are not shared with anything that could be live at the same time, or not shared at all.
 
 #### Shared Slot Naming
 
-Shared slots are named sequentially: `__LVSLOT_1`, `__LVSLOT_2`, etc.
-
-In assembly output:
+In assembly output the locals are aliases of a slot:
 ```asm
-; Shared slots (for aliased locals)
-__LVSLOT_1:     .res 2      ; 2 bytes for word-type variables
-__LVSLOT_2:     .res 4      ; 4 bytes for array-type variables
-```
+__LVSLOT_1:     .res 2
+__LVSLOT_2:     .res 1
 
-In procedure code, individual locals are aliased:
-```asm
-MAIN:
-_MAIN_X = __LVSLOT_1
-_MAIN_Y = __LVSLOT_1
-_MAIN_Z = __LVSLOT_1
+_MAIN$X                 = __LVSLOT_1
+_MAIN$Y                 = __LVSLOT_2
+_DRAW$COLOR             = __LVSLOT_2
 ```
-
-This means:
-- `_MAIN_X`, `_MAIN_Y`, `_MAIN_Z` all reference the same location
-- Assembler replaces all references with `__LVSLOT_1`
-- No separate storage is allocated for each variable
 
 ### Zero Page Prioritization
 
-#### Priority Levels
+Scalars are sorted by a **frequency score**, the sum of their accesses weighted by the depth of the loops around them:
 
-Variables are prioritized for zero page allocation using a **frequency score** (`zp_priority`):
-
-**Score = loop_depth_weight × access_count**
-
-Where `loop_depth_weight` is exponential:
 - **Outside loops**: weight = 1
 - **Loop depth 1**: weight = 10
 - **Loop depth 2**: weight = 100
-- **Loop depth 3+**: weight = 1000+
-
-#### Example Priority Calculation
+- and so on
 
 ```zap
 proc loop_demo()
-    byte counter = 0           ; zp_priority = 10 (accessed 1x in loop depth 1)
-    byte total = 0             ; zp_priority = 30 (accessed 3x in loop depth 1)
-    
-    while counter < 10
+    byte counter = 0
+    byte total = 0
+
+    while counter < 10              ; accesses in the loop count ten times
         total = total + counter
         counter = counter + 1
     end
 end
 ```
 
-Priorities:
-- `counter`: Loaded and stored twice per iteration (depth 1) → 2 × 10 = 20
-- `total`: Loaded twice and stored once per iteration (depth 1) → 3 × 10 = 30
-
-If space permits, `total` gets priority because it has higher access frequency.
-
 #### Allocation Order
 
-1. **Fixed-address variables** - Cannot be moved
-2. **All pointers** - Mandatory in zero page
-3. **High-frequency scalars** - Sorted by priority, descending
-4. **Regular scalars** - Fill remaining space
-5. **Overflow** - Spill to BSS
+1. **System variables**
+2. **Variables marked `#ZP`** (an error is reported if they don't fit)
+3. **All pointers** (an error is reported if they don't fit)
+4. **Other scalars** by their score; those that don't fit go to BSS
 
 ### Allocation Algorithm
 
-#### Phase 1: Liveness Analysis
+1. **Liveness analysis**: for every procedure the compiler walks backwards through the statements and determines which locals still hold a value that will be read.
+2. **Interference graph**: two locals that are live at the same time get an edge. Locals that are live across a call get edges to all locals of the called procedure and of everything it calls.
+3. **Greedy coloring**: variables with the most conflicts first, each one gets the lowest color that no neighbor uses.
+4. **Slots**: variables with the same color share one slot `__LVSLOT_n` (arrays and structs `__BSSSLOT_n`).
 
-For each procedure:
-```
-1. Compute control flow graph (CFG)
-2. For each block in reverse order:
-   a. Live-out = union of Live-in of successors
-   b. Live-gen = variables used before being defined
-   c. Live-kill = variables defined in this block
-   d. Live-in = Live-gen ∪ (Live-out - Live-kill)
-3. Mark variables as live/dead at each instruction
-```
-
-#### Phase 2: Interference Graph
-
-Build a graph where:
-- **Nodes** = local variables (per procedure)
-- **Edges** = conflict (two variables are live simultaneously)
-
-```
-if (x and y are both alive at any point)
-    add edge(x, y)
-```
-
-Also add **call-live-across** constraints:
-- Variables live across procedure calls interfere with callee locals
-
-#### Phase 3: Greedy Coloring
-
-```python
-# Sort by degree (conflicts) descending
-variables = sorted(vars, key=lambda v: -len(conflicts[v]))
-
-colors = {}
-for var in variables:
-    # Find colors used by neighbors
-    neighbor_colors = {colors[n] for n in neighbors(var) if n in colors}
-    
-    # Assign lowest available color
-    color = 0
-    while color in neighbor_colors:
-        color += 1
-    colors[var] = color
-```
-
-#### Phase 4: Slot Assignment
-
-```python
-# Group variables by color
-color_groups = {}
-for var, color in colors.items():
-    color_groups.setdefault(color, []).append(var)
-
-# For each color group with multiple variables
-slot_counter = 0
-for color, group in color_groups.items():
-    if len(group) > 1:
-        slot_counter += 1
-        slot_label = f"__LVSLOT_{slot_counter}"
-        for var in group:
-            var.shared_slot = slot_label
-```
+---
 
 ## Safety Features
 
@@ -2240,15 +2045,17 @@ proc test()
 end
 ```
 
+Initializers run in the order of the declarations, so an initializer can only use what was initialized before it.
+
 #### 2. Assignment Statement
 
 Variables become initialized after assignment:
 
 ```zap
 proc test()
-    byte x
+    byte x, y
     x = 42             ; x becomes initialized here
-    byte y = x + 10    ; OK: x is initialized
+    y = x + 10         ; OK: x is initialized
 end
 ```
 
@@ -2281,7 +2088,7 @@ proc test(byte flag)
         x = 10
     end
     
-    result = x         ; ERROR: x not initialized in else branch
+    result = x         ; ERROR: Use of uninitialized variable 'X'
 end
 ```
 
@@ -2300,6 +2107,8 @@ proc test(byte flag)
     result = x         ; OK: x initialized in all paths
 end
 ```
+
+A branch that ends with `return`, `break` or `continue` does not count, because the code behind the `if` is not reached from it.
 
 #### WHILE Loops
 
@@ -2329,7 +2138,7 @@ proc test()
     
     repeat
         x = 42
-    until x > 100
+    until x >= 42
     
     result = x         ; OK: x is initialized (loop runs at least once)
 end
@@ -2361,6 +2170,8 @@ proc test(byte n)
 end
 ```
 
+A case without `break` continues into the next one and gets the assignments from there.
+
 #### Nested Control Flow
 
 Initialization tracking works across nested conditionals and loops. A variable is considered initialized after a nested block only if **all possible paths** within that block assign it.
@@ -2386,6 +2197,10 @@ end
 However, if you initialize the variable before passing its address, it's valid:
 
 ```zap
+proc set_ptr(byte ^ptr)
+    ptr^ = 99
+end
+
 proc test()
     byte x = 0         ; Initialize first
     set_ptr(@x)        ; OK
@@ -2395,20 +2210,18 @@ end
 
 #### Subscript and Field Access
 
-Array subscripts and struct field accesses are considered reads only of the base variable (for the address), not the contents. The index expression is fully checked:
+The contents of arrays and structs are not tracked. Indices and pointers are checked, also on the left side of an assignment:
 
 ```zap
 proc test()
     byte arr[10]
     byte i
     
-    arr[i] = 42        ; ERROR: i is uninitialized
+    arr[i] = 42        ; ERROR: Use of uninitialized variable 'I'
 end
 ```
 
-The array `arr` itself doesn't trigger an error because we're computing its address, not reading its value. But the index `i` must be initialized.
-
-Field access on structs is treated similarly: the base struct variable is considered initialized (see below), while any index or expression inside the access is fully checked.
+The array `arr` itself doesn't trigger an error because we're computing its address, not reading its value. But the index `i` must be initialized. In the same way `ptr^ = 1` and `ptr[2] = 1` need an initialized `ptr`.
 
 #### Const Variables
 
@@ -2507,7 +2320,7 @@ ZAP!'s approach is similar to Rust's, catching errors at compile time.
 
 #### Java/C#
 
-These languages initialize all variables to zero/null by default, avoiding the problem but with a runtime cost. ZAP! requires explicit initialization for better performance and cleaner semantics.
+Java and C# have the same rule for local variables; fields are set to zero. ZAP! does not clear global variables either.
 
 ### Summary
 
@@ -2524,142 +2337,38 @@ This feature prevents a common source of bugs and makes ZAP! programs more relia
 
 ## Debugger Symbol Support
 
-The ZAP! compiler now generates debug information that allows you to debug your compiled programs using emulator debuggers like VICE (Commodore emulator) and Oricutron (Oric emulator) with meaningful symbol names instead of raw hex addresses.
-
-### What Is Debugger Symbol Support?
-
-Debugger symbol support enables your debugging tools to:
-- **Reference code by procedure/function names** instead of hex addresses
-- **Set breakpoints by symbol name** (e.g., `break _main` instead of `break $4006`)
-- **Inspect variables by name** in memory
-- **View disassembly with label names** for better readability
-- **Understand program structure** through symbol information
+The generated code contains symbols, so that a debugger can show names instead of addresses.
 
 ### How It Works
 
-#### Generation Pipeline
+1. The compiler writes `.DEBUGINFO +` into the assembly file.
+2. `ca65 -g` stores all symbols in the object file.
+3. `ld65 -Ln program.lbl` writes a file with the address of every label (the format of the VICE emulator, which other debuggers can read as well).
 
-```
-ZAP Source Code
-    ↓
-Compiler generates assembly with .DEBUGINFO directive
-    ↓
-ca65 assembler (-g flag) embeds debug info in object file
-    ↓
-ld65 linker generates .lbl or .sym label file
-    ↓
-VICE/Oricutron loads label file
-    ↓
-Debugging with symbol names enabled!
-```
-
-#### Automatic Features
-
-1. **`.DEBUGINFO +` Directive** - Automatically emitted in generated assembly
-   - Tells ca65 assembler to include all symbols (not just exports)
-   - Includes local labels, procedures, functions, and variables
-
-2. **Assembly with Debug Info** - Build process uses `-g` flag
-   - `ca65 -g` embeds symbol information in object files
-   - Increases object file size by ~30% (acceptable trade-off)
-
-3. **Label File Generation** - Linker generates symbol mapping
-   - VICE: Creates `.lbl` file with symbol → address mappings
-   - Oricutron: Creates `.sym` file with symbol → address mappings
-   - Automatically generated during `make` or `make.bat`
-
-### Usage
-
-#### Building with Debug Symbols
-
-**Using Make (Linux/macOS):**
 ```bash
-make atari              # Generates p1.com and p1.lbl
+zapc -6502 -O1 program.zap -o program.s
+ca65 -g program.s -o program.o
+ca65 lib/atari/exehdr.s -o exehdr.o
+ld65 -C cfg/my_atari.cfg -Ln program.lbl exehdr.o program.o -o program.xex
 ```
 
-**Using make.bat (Windows):**
-```batch
-make.bat atari          # Generates p1.com and p1.lbl
+The label file contains lines like
+
+```
+al 004006 ._MAIN
 ```
 
-Both will generate:
-- `out/p1.com` - Your compiled Atari executable
-- `out/p1.lbl` - Label file with debug symbols (VICE format)
-
-#### Debugging with VICE
-
-1. **Start VICE with your program:**
-   ```bash
-   x64sc -moncommands out/p1.lbl out/p1.prg
-   ```
-
-2. **Or load labels in the VICE monitor:**
-   ```
-   ll "out/p1.lbl"
-   ```
-
-3. **Use symbol names in the monitor:**
-   ```
-   # Disassemble from a procedure
-   d ._main
-   
-   # Set breakpoint at procedure
-   break ._main
-   
-   # Display variable contents
-   print _my_variable
-   
-   # Jump to address by name
-   jump ._my_procedure
-   ```
-
-#### Debugging with Oricutron
-
-1. **Start Oricutron with your program:**
-   ```bash
-   oricutron -symfile out/p1.sym out/p1.com
-   ```
-
-2. **Or load symbols in the Oricutron monitor:**
-   ```
-   sl out/p1.sym
-   ```
-
-3. **Use symbol names:**
-   ```
-   # Disassemble from a procedure
-   d ._main
-   
-   # Set breakpoint
-   break ._main
-   ```
+Load it in the debugger of your emulator; see its documentation for the command.
 
 ### Symbol Naming Conventions
 
-Symbols generated from your ZAP code follow cc65 conventions:
+- **Procedures and functions**: `_PROC_NAME`
+- **Global variables**: `_VAR_NAME`
+- **Local variables and parameters**: `_PROC_NAME$VAR_NAME`
+- **Compiler-generated labels**: `__ZAP_...`, `__TMP0`, `__MATH0`
 
-- **Procedures**: `_proc_name` (underscore prefix for public symbols)
-- **Functions**: `_func_name`
-- **Global variables**: `_var_name`
-- **Local variables**: Generated with scope qualifiers (visible to debugger)
-- **Labels**: Internal labels like `L1`, `L2`, etc.
+All names are in upper case.
 
-### troubleshooting
+### Label file not generated
 
-#### Label file not generated
-
-**Problem**: No `.lbl` file appears after build
-
-**Solutions**:
-1. Check that `make atari` or `make.bat atari` completes without errors
-2. Verify `out/` directory exists and is writable
-3. Ensure ld65 has `-Ln` option (should be automatic)
-
-#### Symbols not recognized in VICE
-
-**Problem**: VICE says "Unknown command" when using symbol names
-
-**Solutions**:
-1. Ensure label file is loaded: `ll "path/to/p1.lbl"`
-2. Check that symbols have `.` prefix in VICE: `d ._main`
-3. Verify label file path is correct and file exists
+Check that `ca65` is called with `-g` and `ld65` with `-Ln <file>`.

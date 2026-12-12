@@ -18,7 +18,7 @@ Collapse `proc`, `func`, `if`, `while`, `for`, `repeat`, `switch`, `struct`, `en
 ### IntelliSense — Struct Member Completions
 Type `fd.` on a `FILE`-typed variable and get a popup listing all fields with types and comments.
 
-```zap
+```text
 FILE fd
 fd.          ; → fd : byte, error : ERRNO, eof : BOOL
 ```
@@ -26,7 +26,7 @@ fd.          ; → fd : byte, error : ERRNO, eof : BOOL
 ### IntelliSense — Enum Member Completions
 Type `ICAX1_Mode.` to see all enum members with their values.
 
-```zap
+```text
 ICAX1_Mode.  ; → Read = 4, Write = 8, Append = 9, ...
 ```
 
@@ -45,7 +45,7 @@ Hover over any identifier to see:
 ### Signature Help
 While typing a call, a tooltip appears showing the full signature with the current parameter highlighted. Updates live as you type `,` to move to the next argument.
 
-```zap
+```text
 rv = fopen(      ; shows: proc fopen(byte^ fd, byte^ name, byte mode)
                  ;                   ^^^^^^^^^  highlighted
 ```
@@ -106,7 +106,7 @@ Type a prefix and press **Tab** to expand:
 | `ifee` | `if … elseif … else … end` |
 | `while` | `while … end` |
 | `for` | `for i = 0 to N … end` |
-| `ford` | `for … downto … end` |
+| `ford` | `for … to … step -1 … end` |
 | `fors` | `for … to … step … end` |
 | `repeat` | `repeat … until condition` |
 | `switch` | `switch` with `case` and `default` |
@@ -156,7 +156,7 @@ All IntelliSense features follow `.include` directives recursively. Symbols defi
 ## Supported Syntax
 
 ### Keywords
-Control flow: `IF`, `ELSE`, `ELSEIF`, `WHILE`, `FOR`, `TO`, `DOWNTO`, `STEP`, `REPEAT`, `UNTIL`, `SWITCH`, `CASE`, `DEFAULT`, `RETURN`, `BREAK`, `CONTINUE`, `END`
+Control flow: `IF`, `ELSE`, `ELSEIF`, `WHILE`, `FOR`, `TO`, `STEP`, `REPEAT`, `UNTIL`, `SWITCH`, `CASE`, `DEFAULT`, `RETURN`, `BREAK`, `CONTINUE`, `END`
 
 Declarations: `PROC`, `FUNC`, `STRUCT`, `ENUM`, `CONST`
 

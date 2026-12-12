@@ -1,5 +1,55 @@
 # Progress Tracker
 
+## One treatment of constants, default values and initializers; documentation checked (2026-12-12)
+
+Decided by the user: `case` accepts every constant expression; unknown command line options
+are an error. The check of `<expression>` in all places (`exprpos.py`) and the check of the
+documentation against the compiler found further errors, which were corrected as well.
+
+### Errors found
+
+| Source | Wrong result |
+|---|---|
+| `word / byte`, `word % byte`, divisor > 128 | DIV16_8 / MOD16_8 lost the 9th bit of the remainder (60001 / 251 = 0) |
+| `l & ~$0F`, `b == ~$0F`, `w = b * -3` | `~` folded in 16 bits; negative constants zero-extended from 8 bits |
+| `if 0 … else …` | `dce.py` removed the ELSE branch |
+| `repeat … until 1` with `break` | body moved out of the loop, `break` left the outer loop (or was an error) |
+| `ST s = {1, b1 + b2}`, `s = {…}` | computed in its own width, LONG fields one byte |
+| `proc p(word x = f(1))` | `f` pruned, its locals shared slots with the caller, names resolved in the caller |
+| `HIGHW(CONST_LONG)` | memory at the value of the constant; `_NAME` equate of a LONG constant one byte |
+| `if f()` with `#asm` function | flags of the user's code tested |
+| `s = {f(1), x}`, names in `asm` nested in `if` | `walk_expr` / `_walk_stmt` did not visit them: pruned |
+
+### What changed
+
+- **Constants** (`constfold.py`): exact arithmetic; `IntLiteral.width` (width of the operands
+  for a negative result) and `IntLiteral.complement` (result of `~`). `/ % >>` of a negative
+  constant is folded only when the width is known. `sema.eval_const_expr(expr, symtab,
+  registry, width)` is the one evaluator for const, enum, array size, address and CASE
+  (`case_label_value`); `stored_value()` decides what fits (negative down to the sign bit).
+- **`_analyze_compile_time_decls`**: enums, structs and scalar constants are retried until all
+  are resolved, so the order of the declarations does not matter.
+- **`_init_slots`**: one function assigns initializer values to memory (constant data,
+  variables, struct literals); values go through `_emit_init_value`.
+- **`_fill_default_args`**: completes all calls in the AST right after the semantic analysis;
+  a global hidden by a local of the caller is written `::name`.
+- **Definite assignment** (`sema_shared.py`): states at BREAK / CONTINUE (`_Exits`), SWITCH with
+  DEFAULT, branches that return, initializers, index and pointer of the target.
+- **Names in assembler text**: `ast_walker.asm_names`, used for pruning and slot sharing.
+- **`@`** uses `_gen_location`; comparisons with a constant on the left are mirrored;
+  `_gen_const_value` is the only place that loads a constant.
+- **Directives**: one scanner (`module_system._split_directives`) instead of four copies.
+- **`compiler.py`**: unknown option, extra argument → error; `.SETCPU` in the header.
+
+### Verification
+
+- `make tests`: @@SUITE@@
+- Matrices: @@MATRIX@@
+- `exprpos.py`: 1 499 cases, no wrong value.
+- Documentation: 389 code blocks compiled (`check_docs.py`), messages compared
+  (`check_messages.py`).
+- Measured by the user on the Atari: `test_f()` Action! 0.52 s, ZAP! 0.16 s.
+
 ## Operands, addresses and optimizer rewritten on a checked base (2026-12-12)
 
 Started as group 1 of the ToDo (pointer to volatile data, peephole audit, small items). Test
@@ -55,8 +105,8 @@ affected parts of the code generator were replaced instead of patched.
   (`; volatile access` mark).
 - **PEEK / POKE** with `word_var + byte_var` or `+ constant` use `(p),Y` directly
   (`_gen_raw_location`). This was the reason why Action! won in `test_f()` of
-  benchmarks.zap: the inner loop has 7 instructions instead of 15 (not yet timed on the
-  machine).
+  benchmarks.zap: the inner loop has 7 instructions instead of 15. Measured by the user:
+  Action! 0.52 s, ZAP! 0.16 s.
 - **Zero-page budget**: scalar locals with a shared slot were counted twice in
   `assign_zeropage`; in larger programs the compiler did not know that they are in zero page.
 - **Parser**: `^` before `(`, `~` or `@` is XOR (`_caret_is_xor`).

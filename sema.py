@@ -4,8 +4,9 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
-from errors import SemanticError
-from typing import Any
+from errors import SemanticError, NotConstantError
+from typing import Any, cast
+from constfold import const_value, eval_binary, eval_unary, stored_value
 from symbols import SemType, Symbol, SymbolTable, StructRegistry, StructInfo, StructFieldInfo, ScopedSymbolTable
 from ast_nodes import (
     Expr, IntLiteral, Identifier, BinaryExpr, BinOp, FieldAccess, CallExpr,
@@ -15,100 +16,95 @@ from ast_nodes import (
 
 
 
-def eval_const_expr(expr, symtab=None, struct_registry=None):
-    """Evaluate a constant expression using optional symbol and struct context."""
-    if isinstance(expr, IntLiteral):
-        return expr.value
-    
-    # Handle identifiers - look up const variables
-    if isinstance(expr, Identifier):
-        if symtab is None:
-            raise SemanticError("Constant expression required", node=expr)
+# Enum definitions or the struct registry, both kept in the global symbol table.
+def _from_global_symtab(symtab, attr: str):
+    """Attribute attr of symtab or of its parent (None when symtab is None)."""
+    value = getattr(symtab, attr, None)
+    return value if value is not None else getattr(getattr(symtab, 'parent', None), attr, None)
+
+
+# Size of the struct type or struct variable named by the argument of SIZEOF().
+def _const_sizeof(arg, symtab, struct_registry, node) -> int:
+    """SIZEOF() in a constant expression."""
+    if not isinstance(arg, Identifier):
+        raise SemanticError("SIZEOF expects a struct name", node=node)
+    if struct_registry is None:
+        struct_registry = _from_global_symtab(symtab, 'struct_registry')
+    if struct_registry is not None and struct_registry.is_defined(arg.name):
+        return struct_registry.lookup(arg.name).size
+    sym = None
+    if symtab is not None:
         try:
-            sym = symtab.lookup(expr.name)
-        except KeyError:
-            raise SemanticError(f"Undefined identifier: {expr.name}", node=expr)
-        if sym is None:
-            raise SemanticError(f"Undefined identifier: {expr.name}", node=expr)
+            sym = symtab.lookup(arg.name)
+        except SemanticError:
+            pass
+    if sym is None:
+        raise SemanticError(f"'{arg.name}' is not a defined struct", node=node)
+    if not sym.type.is_struct or not sym.type.struct_info:
+        raise SemanticError("SIZEOF expects a struct type", node=node)
+    return sym.type.struct_info.size
+
+
+# Constant expression as a literal (keeps the marks of ~ and of negative results).
+def const_literal(expr, symtab=None, struct_registry=None, width: int | None = None) -> IntLiteral:
+    """Value of a constant expression as a literal; NotConstantError when it is not constant.
+
+    width: evaluation width in bytes where the place determines it, see constfold.eval_binary."""
+    def sub(e) -> IntLiteral:
+        """Value of an operand."""
+        return const_literal(e, symtab, struct_registry, width)
+
+    if isinstance(expr, IntLiteral):
+        return expr
+
+    if isinstance(expr, Identifier) and symtab is not None:
+        sym = symtab.lookup(expr.name, node=expr)
         if not sym.is_const:
-            raise SemanticError(f"'{expr.name}' is not a const", node=expr)
+            raise NotConstantError(f"'{expr.name}' is not a const", node=expr)
         if sym.const_value is None:
-            raise SemanticError(f"'{expr.name}' const has no value", node=expr)
-        return sym.const_value
+            raise NotConstantError(f"'{expr.name}' const has no value", node=expr)
+        return IntLiteral(sym.const_value)
 
-    # Qualified enum member access, e.g., EnumName.Member
-    if isinstance(expr, FieldAccess):
-        if symtab is None:
-            raise SemanticError("Constant expression required", node=expr)
-        # Only support EnumName.Member (object must be Identifier)
-        if isinstance(expr.object, Identifier):
-            enum_name = expr.object.name.upper()
-            enums = getattr(symtab, '_enums', None)
-            # If symtab is a ScopedSymbolTable, check parent for enums
-            if enums is None:
-                parent = getattr(symtab, 'parent', None)
-                if parent is not None:
-                    enums = getattr(parent, '_enums', None)
-            if enums and enum_name in enums:
-                members = enums[enum_name]['members']
-                mname = expr.field.upper()
-                if mname not in members:
-                    raise SemanticError(f"Enum '{expr.object.name}' has no member '{expr.field}'", node=expr)
-                return members[mname]
-        raise SemanticError("Constant expression required", node=expr)
+    # EnumName.Member
+    if isinstance(expr, FieldAccess) and isinstance(expr.object, Identifier) and symtab is not None:
+        enum_def = (_from_global_symtab(symtab, '_enums') or {}).get(expr.object.name.upper())
+        if enum_def is not None:
+            members = enum_def['members']
+            if expr.field.upper() not in members:
+                raise SemanticError(f"Enum '{expr.object.name}' has no member '{expr.field}'", node=expr)
+            return IntLiteral(members[expr.field.upper()])
 
-    if isinstance(expr, UnaryExpr):
-        operand = eval_const_expr(expr.expr, symtab, struct_registry)
-        if expr.op == UnOp.NEG:
-            return -operand
-        if expr.op == UnOp.NOT:
-            return 0 if operand else 1
-        if expr.op == UnOp.BNOT:
-            return (~operand) & 0xFFFF
-        raise SemanticError("Unsupported unary op in constant expression", node=expr)
+    if isinstance(expr, UnaryExpr) and expr.op in (UnOp.NEG, UnOp.NOT, UnOp.BNOT):
+        return eval_unary(expr.op, sub(expr.expr), node=expr)
 
     if isinstance(expr, BinaryExpr):
-        left = eval_const_expr(expr.left, symtab, struct_registry)
-        right = eval_const_expr(expr.right, symtab, struct_registry)
-        if expr.op == BinOp.ADD:
-            return left + right
-        elif expr.op == BinOp.SUB:
-            return left - right
-        elif expr.op == BinOp.MUL:
-            return left * right
-        elif expr.op == BinOp.DIV:
-            return left // right
-        elif expr.op == BinOp.MOD:
-            return left % right
-        else:
-            raise SemanticError("Unsupported operation in constant expression", node=expr)
-    if isinstance(expr, CallExpr):
-        name_upper = expr.name.upper()
-        if name_upper in {"LOW", "HIGH", "SIZEOF", "LOWW", "HIGHW"}:
-            if len(expr.args) != 1 or expr.args[0] is None:
-                raise SemanticError(f"{name_upper}() expects exactly one argument", node=expr)
-            arg = expr.args[0]
-            if name_upper == "SIZEOF":
-                if not isinstance(arg, Identifier):
-                    raise SemanticError("SIZEOF expects a struct name", node=expr)
-                if struct_registry is None:
-                    raise SemanticError("Struct registry not available", node=expr)
-                info = struct_registry.lookup(arg.name.upper()) if struct_registry else None
-                if not info:
-                    raise SemanticError(f"'{arg.name}' is not a defined struct", node=expr)
-                return info.size
-            value = eval_const_expr(arg, symtab, struct_registry)
-            if name_upper == "LOW":
-                return value & 0xFF
-            if name_upper == "HIGH":
-                return (value >> 8) & 0xFF
-            if name_upper == "LOWW":
-                return value & 0xFFFF
-            # HIGHW
-            return (value >> 16) & 0xFFFF
-        raise SemanticError("Constant expression required", node=expr)
+        value = eval_binary(expr.op, sub(expr.left), sub(expr.right), node=expr, width=width)
+        if value is not None:
+            return value
 
-    raise SemanticError("Constant expression required", node=expr)
+    if isinstance(expr, CallExpr):
+        name = expr.name.upper()
+        if name in {"LOW", "HIGH", "SIZEOF", "LOWW", "HIGHW"}:
+            if len(expr.args) != 1 or expr.args[0] is None:
+                raise SemanticError(f"{name}() expects exactly one argument", node=expr)
+            arg = expr.args[0]
+            if name == "SIZEOF":
+                return IntLiteral(_const_sizeof(arg, symtab, struct_registry, expr))
+            value = eval_const_expr(arg, symtab, struct_registry)
+            shift, mask = {"LOW": (0, 0xFF), "HIGH": (8, 0xFF), "LOWW": (0, 0xFFFF), "HIGHW": (16, 0xFFFF)}[name]
+            return IntLiteral((value >> shift) & mask)
+
+    raise NotConstantError("Constant expression required", node=expr)
+
+
+# Constant expression as a number.
+def eval_const_expr(expr, symtab=None, struct_registry=None, width: int = 2) -> int:
+    """Value of a constant expression for a place of `width` bytes (the default is WORD).
+
+    The only evaluator of constant declarations, array sizes, addresses, enum values and
+    case labels; it knows every operator, constants, enum members, LOW/HIGH/LOWW/HIGHW and
+    SIZEOF."""
+    return const_value(const_literal(expr, symtab, struct_registry, width), width)
 
 
 def eval_array_dimensions(array_sizes, symtab, d_obj=None, struct_registry=None):
@@ -206,7 +202,7 @@ class StructAnalyzer:
                 array_sizes = []
                 for size_expr in field_ast.array_sizes:
                     try:
-                        size = eval_const_expr(size_expr, struct_registry=self.registry)
+                        size = eval_const_expr(size_expr, self.enum_symtab, self.registry)
                         array_sizes.append(size)
                     except SemanticError as e:
                         raise SemanticError(f"Invalid array size in struct field '{field_ast.name}': {e.message}", node=field_ast)
@@ -223,7 +219,7 @@ class StructAnalyzer:
             fixed_addr = None
             if field_ast.address is not None:
                 try:
-                    fixed_addr = eval_const_expr(field_ast.address, struct_registry=self.registry)
+                    fixed_addr = eval_const_expr(field_ast.address, self.enum_symtab, self.registry)
                 except SemanticError as e:
                     raise SemanticError(f"Invalid field address: {e.message}", node=field_ast)
 
@@ -313,7 +309,7 @@ class UnionAnalyzer:
                 array_sizes = []
                 for size_expr in field_ast.array_sizes:
                     try:
-                        size = eval_const_expr(size_expr, struct_registry=self.registry)
+                        size = eval_const_expr(size_expr, self.enum_symtab, self.registry)
                         array_sizes.append(size)
                     except SemanticError as e:
                         raise SemanticError(
@@ -331,7 +327,7 @@ class UnionAnalyzer:
             fixed_addr = None
             if field_ast.address is not None:
                 try:
-                    fixed_addr = eval_const_expr(field_ast.address, struct_registry=self.registry)
+                    fixed_addr = eval_const_expr(field_ast.address, self.enum_symtab, self.registry)
                 except SemanticError as e:
                     raise SemanticError(f"Invalid field address: {e.message}", node=field_ast)
 
@@ -408,6 +404,43 @@ class DeclarationAnalyzer:
                 if getattr(e, "filename", None) is None:
                     self._attach_decl_error_context(e, d)
                 raise
+
+    # Type check of the initializers of global variables.
+    def check_initializers(self, decl: Declaration) -> None:
+        """Run after all procedures and functions are registered: an initializer may call them."""
+        for d in decl.declarators:
+            if d.initializer is not None and not decl.is_const:
+                try:
+                    self._check_initializer(d)
+                except SemanticError as e:
+                    if getattr(e, "filename", None) is None:
+                        self._attach_decl_error_context(e, d)
+                    raise
+
+    # Type check of the expressions of one initializer (array bounds, undefined names, calls ...).
+    def _check_initializer(self, d: Declarator) -> None:
+        """Every scalar in the initializer is checked."""
+        if self.func_table is None:
+            return
+        from ast_nodes import StructLiteral
+        from sema_expr import ExprTypeChecker
+        symtab: Any = self.symtab
+        if self.global_symtab is not None:
+            symtab = ScopedSymbolTable(self.global_symtab)
+            symtab.local = self.symtab
+        tc = ExprTypeChecker(symtab, self.func_table, self.struct_registry)
+
+        def check(value: Any) -> None:
+            """Nested lists down to the expressions."""
+            if isinstance(value, ListInit):
+                for v in value.values:
+                    check(v)
+            elif isinstance(value, ExprInit):
+                check(value.expr)
+            elif isinstance(value, Expr) and not isinstance(value, StructLiteral):
+                tc.check(value)
+
+        check(d.initializer)
 
     def _attach_decl_error_context(self, err: SemanticError, d: Declarator) -> None:
         """Attach filename/line/col to errors based on debug maps."""
@@ -616,23 +649,16 @@ class DeclarationAnalyzer:
                         lookup_symtab.local = self.symtab
                     else:
                         lookup_symtab = self.symtab
-                    val = eval_const_expr(d.initializer.expr, lookup_symtab, self.struct_registry)
+                    val = eval_const_expr(d.initializer.expr, lookup_symtab, self.struct_registry, width=sem_type.width)
                 except SemanticError as e:
                     raise SemanticError(e.message, node=d)
 
                 # Check if constant fits in its type
-                if sem_type.base == "BYTE" and not sem_type.is_pointer:
-                    if val < 0 or val > 0xFF:
-                        raise SemanticError(
-                            f"Constant value {val} (0x{val:X}) does not fit in BYTE (0-255)",
-                            node=d.initializer.expr
-                        )
-                elif sem_type.base == "WORD" or sem_type.is_pointer:
-                    if val < 0 or val > 0xFFFF:
-                        raise SemanticError(
-                            f"Constant value {val} (0x{val:X}) does not fit in WORD (0-65535)",
-                            node=d.initializer.expr
-                        )
+                stored = stored_value(val, sem_type.width)
+                if stored is None:
+                    kind, limit = {1: ("BYTE", "0-255"), 2: ("WORD", "0-65535")}.get(sem_type.width, ("LONG", "0-4294967295"))
+                    raise SemanticError(f"Constant value {val} (0x{val:X}) does not fit in {kind} ({limit})", node=d.initializer.expr)
+                val = stored
 
                 # Use effective rd/wr computed earlier
                 sym = Symbol(
@@ -790,7 +816,7 @@ class DeclarationAnalyzer:
         if is_array:
             if isinstance(d.initializer, ListInit):
                 # Check if this is a struct array with nested initializers
-                is_struct_array: bool = sem_type.is_struct and sem_type.struct_info is not None
+                is_struct_array: bool = sem_type.is_struct and not sem_type.is_pointer and sem_type.struct_info is not None
                 
                 if is_struct_array:
                     # For struct arrays, each element should be a nested list matching the struct field count
@@ -894,20 +920,9 @@ class DeclarationAnalyzer:
                             node=d.initializer.expr
                         )
             
-            # Type-check all expression initializers to trigger validation
-            # (e.g., array bounds checking for subscript expressions)
-            if isinstance(d.initializer, ExprInit) and self.func_table is not None:
-                from sema_expr import ExprTypeChecker
-                
-                # Create a scoped symbol table that includes both local and global symbols
-                # if global_symtab is available (for local variables), otherwise use symtab as-is
-                if self.global_symtab is not None:
-                    scoped_symtab = ScopedSymbolTable(self.global_symtab)
-                    scoped_symtab.local = self.symtab
-                    tc = ExprTypeChecker(scoped_symtab, self.func_table, self.struct_registry)
-                else:
-                    tc = ExprTypeChecker(self.symtab, self.func_table, self.struct_registry)
-                tc.check(d.initializer.expr)
+            # Initializers of globals are checked when all functions are known (check_initializers)
+            if self.global_symtab is not None:
+                self._check_initializer(d)
 
         # Use effective rd/wr computed earlier
         sym = Symbol(
@@ -974,7 +989,7 @@ class EnumAnalyzer:
             # Evaluate explicit value if provided
             if item.value is not None:
                 try:
-                    val = eval_const_expr(item.value, self.symtab)
+                    val = eval_const_expr(item.value, self.symtab, width=1 if base == "BYTE" else 2)
                 except SemanticError as e:
                     self._raise_item_error(e.message, item)
                     val = 0  # unreachable; satisfies type checker
@@ -982,10 +997,10 @@ class EnumAnalyzer:
                 val = current
 
             # Range check
-            if base == "BYTE" and (val < 0 or val > 0xFF):
-                self._raise_item_error(f"Enum value {val} out of range for byte", item)
-            if base == "WORD" and (val < 0 or val > 0xFFFF):
-                self._raise_item_error(f"Enum value {val} out of range for word", item)
+            stored = stored_value(val, 1 if base == "BYTE" else 2)
+            if stored is None:
+                self._raise_item_error(f"Enum value {val} out of range for {base.lower()}", item)
+            val = cast(int, stored)
 
             name: str = item.name.upper()
             if name in seen:

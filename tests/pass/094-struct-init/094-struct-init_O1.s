@@ -38,7 +38,7 @@ _MAIN:
 _MAIN$S                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/094-struct-init/094-struct-init.zap 9:     S s = {1,2}
 	LDA #$01
-	STA _MAIN$S+0
+	STA _MAIN$S
 	LDA #$02
 	STA _MAIN$S+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/094-struct-init/094-struct-init.zap 10:     result = s.a + s.b ; expect 3

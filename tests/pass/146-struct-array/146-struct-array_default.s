@@ -57,7 +57,7 @@ _MAIN$J                 = __LVSLOT_4
 _MAIN$SUM               = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 38:     Point src[3] = {{1, 2}, {3, 4}, {5, 6}}
 	LDA #$01
-	STA _MAIN$SRC+0
+	STA _MAIN$SRC
 	LDA #$02
 	STA _MAIN$SRC+1
 	LDA #$03

@@ -26,8 +26,6 @@
 ; https://www.atariarchives.org/mapping/memorymap.php
 ;-------------------------------------------------------------------------
 
-.moduloe "PIA.zap"
-
 ; Read / write Addresses
 port struct PIA_RD_struct
     byte PORTA         ;$00

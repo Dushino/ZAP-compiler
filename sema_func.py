@@ -6,6 +6,7 @@
 
 from dataclasses import dataclass
 from typing import Any, cast
+from constfold import const_value, stored_value
 from ast_nodes import Declaration, Expr, FuncDecl, Parameter, ReturnStmt
 from sema_types import ExprType
 from symbols import StructFieldInfo, Symbol, SymbolTable, ScopedSymbolTable, SymbolLookup, SemType, FuncTable, FuncSymbol
@@ -16,7 +17,7 @@ from sema_shared import (
     map_debug_line, attach_source_text, map_stmt_info,
     build_local_symtab, build_init_set,
     validate_body_exprs, check_uninitialized, validate_poke_types,
-    resolve_param_types, validate_call_arg_widths,
+    resolve_param_types, validate_call_arg_widths, check_default_values,
 )
 
 
@@ -77,6 +78,9 @@ class FuncAnalyzer:
 
         # Build local symbol table and register all parameters.
         local_symtab = build_local_symtab(func.params, func.name, self.struct_registry, self.debug)
+
+        check_default_values(ExprTypeChecker(global_symtab, self.func_table, self.struct_registry), func.params,
+                             resolve_param_types(func.params, self.struct_registry), f"function '{func.name}'")
 
         # Analyze local variable declarations.
         decl_an = DeclarationAnalyzer(
@@ -186,7 +190,7 @@ class FuncAnalyzer:
         # Type-check all statements in the body.
         # on_return_stmt is None: top-level returns are validated separately
         # below so that full return-type checking can be applied.
-        init_set = build_init_set(func.params, scoped.local, func.name)
+        init_set = build_init_set(func.params, scoped.local, scoped, func.name)
         validate_body_exprs(
             func.body, init_set, validate_expr, self.expr_tc.symtab,
             self.debug, func.name,
@@ -223,15 +227,10 @@ class FuncAnalyzer:
                 if stmt.expr is not None:
                     folded: Expr = fold_expr(stmt.expr)
                     if isinstance(folded, IntLiteral):
-                        val: int = folded.value
-                        if ret_sem.base == "BYTE" and not ret_sem.is_pointer and not ret_sem.is_struct:
-                            if val < 0 or val > 0xFF:
-                                msg = f"Return value {val} (0x{val:X}) does not fit in BYTE (0-255)"
-                                raise SemanticError(msg, node=stmt.expr)
-                        if ret_sem.base == "WORD" and not ret_sem.is_pointer and not ret_sem.is_struct:
-                            if val < 0 or val > 0xFFFF:
-                                msg = f"Return value {val} (0x{val:X}) does not fit in WORD (0-65535)"
-                                raise SemanticError(msg, node=stmt.expr)
+                        val: int = const_value(folded, ret_sem.width)
+                        if not ret_sem.is_struct and ret_sem.width <= 2 and stored_value(val, ret_sem.width) is None:
+                            limits = "BYTE (0-255)" if ret_sem.width == 1 else "WORD (0-65535)"
+                            raise SemanticError(f"Return value {val} (0x{val:X}) does not fit in {limits}", node=stmt.expr)
 
                 # Helper to raise a type-mismatch error with source context.
                 def _ret_type_error(msg: str) -> None:

@@ -39,10 +39,8 @@ class Preprocessor:
         i = 0
         while i < len(lines):
             line = lines[i]
-            stripped = line.strip().lower()
-            
-
-            
+            # Directive without a comment and with single spaces ('.ifdef x', '.else')
+            stripped = ' '.join(line.split(';', 1)[0].split()).lower()
             # Check for directives
             if stripped.startswith('.define '):
                 if cond_stack[-1][0]:  # only process if active

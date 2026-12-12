@@ -9,7 +9,7 @@ We believe in a world where international borders are respected and human rights
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
-This document describes all modules and hardware-definition files shipped with the ZAP! compiler in the `work/lib/` directory.
+This document describes all modules and hardware-definition files shipped with the ZAP! compiler in the `lib/` directory.
 
 ---
 
@@ -80,7 +80,7 @@ PIA          (hardware defs, no module)
 
 ## Module: errno — Error Codes
 
-**File:** `work/lib/errno.zap`
+**File:** `lib/errno.zap`
 **Module name:** `"errno"`
 **Platform:** All
 **Depends:** nothing
@@ -132,7 +132,7 @@ Defines the `ERRNO` enum with Atari CIO status byte values. `OK = 0` is the API-
 
 ## Module: types — Core Types
 
-**File:** `work/lib/types.zap`
+**File:** `lib/types.zap`
 **Module name:** `"types"`
 **Platform:** All
 **Depends:** `errno`
@@ -167,21 +167,11 @@ end
 | `NULL` | `word` | `$0000` | Null pointer |
 | `FILE_HANDLE_MAX` | `byte` | `4` | Maximum simultaneously open file handles |
 
-### Enum `SEEK`
-
-Seek-position anchors for `fseek()`.
-
-| Value | Code | Meaning |
-|-------|------|---------|
-| 0 | `SEEK_SET` | Seek from start of file |
-| 1 | `SEEK_CUR` | Seek from current position |
-| 2 | `SEEK_END` | Seek from end of file |
-
 ---
 
 ## Module: string — Memory & String Functions
 
-**File:** `work/lib/string.zap`
+**File:** `lib/string.zap`
 **Module name:** `"string"`
 **Platform:** All
 **Depends:** `errno`, `types`
@@ -197,9 +187,15 @@ Scans `len` bytes starting at `ptr` for the first occurrence of `val`.
 - **Returns:** pointer to the matching byte, or `NULL` if not found.
 
 ```zap
-byte^ found = memchr(buffer, '$', 256)
-if found != NULL
-    ; ...
+.include "lib/string.zap"
+
+byte buffer[256]
+
+proc find_dollar()
+    byte ^found = memchr(@buffer, '$', 256)
+    if found != NULL
+        ; ...
+    end
 end
 ```
 
@@ -221,7 +217,7 @@ Returns the length of a null-terminated string, up to `max` characters.
 - Default `max` is 255.
 
 ```zap
-byte len = strlen(mystr)
+byte len = strlen(@mystr)
 ```
 
 ---
@@ -246,13 +242,7 @@ Searches up to `max` characters of string `ptr` for `val`. Stops at null termina
 
 #### `proc memcpy(byte^ dst, byte^ src, const word len)`
 
-Copies `len` bytes from `src` to `dst`. Regions must not overlap (use `memmove` for overlapping regions).
-
----
-
-#### `proc memmove(byte^ dst, byte^ src, const word len)`
-
-Copies `len` bytes from `src` to `dst`, correctly handling overlapping regions by copying backwards when `dst > src`.
+Copies `len` bytes from `src` to `dst`. Overlapping regions are copied correctly (backwards when `dst > src`).
 
 ---
 
@@ -261,12 +251,12 @@ Copies `len` bytes from `src` to `dst`, correctly handling overlapping regions b
 Fills `len` bytes starting at `dst` with `val`.
 
 ```zap
-memset(screen_buf, 0, 1000)   ; clear 1000 bytes
+memset(@screen_buf, 0, 1000)   ; clear 1000 bytes
 ```
 
 ---
 
-#### `proc strncat(byte^ dst, byte^ src, const byte max)`
+#### `proc strncat(byte^ dst, byte^ src, byte max=255)`
 
 Appends up to `max` bytes from `src` to the end of null-terminated string `dst`. Locates the end of `dst` with `strlen` first.
 
@@ -280,7 +270,7 @@ Copies up to `max` characters from `src` to `dst`. Stops at (and includes) the n
 
 ## Module: stdio — I/O Coordinator
 
-**File:** `work/lib/stdio.zap`
+**File:** `lib/stdio.zap`
 **Module name:** `"stdio"`
 **Platform:** Multi-platform (conditional)
 **Depends:** `errno`, `types`
@@ -296,9 +286,11 @@ Acts as a thin coordinator that selects the platform-specific I/O implementation
 
 | Symbol | Kind | Description |
 |--------|------|-------------|
+| `putx`, `putxw` | proc | Hexadecimal output of a `byte` / `word` |
+| `printb`, `printw`, `printl` | proc | Decimal output of a `byte` / `word` / `long` |
 | `CONSTRUCTOR` | proc | Module init stub (empty; actual init is in platform file) |
 
-All I/O functions (putchar, puts, getchar, fopen, …) are provided by the included platform file and become part of the `stdio` module's exported namespace.
+They are described below together with the other output procedures. All other I/O functions (putchar, puts, getchar, fopen, …) are provided by the included platform file.
 
 ### Usage
 
@@ -320,7 +312,7 @@ zapc program.zap -D ATARI -6502 -o program.s
 
 ## Module: atari_stdio — Atari 8-bit I/O
 
-**File:** `work/lib/atari/atari_stdio.zap`
+**File:** `lib/atari/atari_stdio.zap`
 **Module name:** `"atari_stdio"`
 **Platform:** Atari 400/800/XL/XE (6502/65C02)
 **Depends:** `errno`, `types`, `string`
@@ -364,7 +356,6 @@ ATASCII key codes for special keys, used with `getchar()`, `getcblink()`, and `g
 | `KBHIT` | `@764` | Keyboard status — 255 = no key pressed |
 | `TIMER` | `@20` | Atari vertical blank counter (60 Hz) |
 | `kbcode` | `@$D209` | POKEY keyboard scan code |
-| `scr1` | `@40000` | Default screen memory base |
 
 ### Struct `IOCB_Block`
 
@@ -478,18 +469,28 @@ Turns off the cursor by clearing the inverse-video bit of the current screen cel
 
 ---
 
-#### `proc putx(byte value)`
+#### `proc graphics(byte mode)`
+
+Opens the screen in the graphics mode `mode` through the OS (device `S:`, channel 6). Mode + 16 means without a text window, e.g. `graphics(24)` for full-screen mode 8. Afterwards the OS variable `SAVMSC` (`$58`) contains the address of the screen memory. For mode 0 the line table and the cursor are initialized again.
+
+---
+
+#### `proc putx(byte value)` *(stdio.zap)*
 
 Prints a byte as two uppercase hexadecimal characters (e.g., `$2A` → `"2A"`).
 
 ```zap
-puts("Status: $")
-putx(IOCB[3].ICSTA)
+.include "lib/stdio.zap"
+
+proc show_status()
+    puts("Status: $")
+    putx(IOCB[3].ICSTA)
+end
 ```
 
 ---
 
-#### `proc printb(byte arg, const byte lzero=1, const byte ralign=1)`
+#### `proc printb(byte arg, const byte lzero=1, const byte ralign=1)` *(stdio.zap)*
 
 Prints a byte (0–255) as a 3-digit decimal number. Uses the shared BCD conversion engine (6502 decimal mode).
 
@@ -497,13 +498,20 @@ Prints a byte (0–255) as a 3-digit decimal number. Uses the shared BCD convers
 - `ralign=1` — right-align by padding spaces on the left; `0` = no padding
 
 ```zap
-printb(score)           ; "042" (default: leading zeros, right-align)
-printb(score, 0, 0)     ; "42"  (no leading zeros, no padding)
+.include "lib/stdio.zap"
+
+byte score = 42
+
+proc show_score()
+    printb(score)           ; "042" (default: leading zeros, right-align)
+    printb(score, 0)        ; " 42" (spaces instead of zeros)
+    printb(score, 0, 0)     ; "42"  (no leading zeros, no padding)
+end
 ```
 
 ---
 
-#### `proc printw(word arg, const byte lzero=1, const byte ralign=1)`
+#### `proc printw(word arg, const byte lzero=1, const byte ralign=1)` *(stdio.zap)*
 
 Prints a word (0–65535) as a 5-digit decimal number. Uses the shared BCD conversion engine.
 
@@ -511,13 +519,19 @@ Prints a word (0–65535) as a 5-digit decimal number. Uses the shared BCD conve
 - `ralign=1` — right-align with spaces; `0` = no padding
 
 ```zap
-printw(total)           ; "01234" (default)
-printw(total, 0, 0)     ; "1234"  (no leading zeros, no padding)
+.include "lib/stdio.zap"
+
+word total = 1234
+
+proc show_total()
+    printw(total)           ; "01234" (default)
+    printw(total, 0, 0)     ; "1234"  (no leading zeros, no padding)
+end
 ```
 
 ---
 
-#### `proc printl(long arg, const byte lzero=1, const byte ralign=1)`
+#### `proc printl(long arg, const byte lzero=1, const byte ralign=1)` *(stdio.zap)*
 
 Prints a long (0–4294967295) as a 10-digit decimal number. Uses the shared BCD conversion engine.
 
@@ -530,7 +544,7 @@ printl(big_value, 0, 0)   ; "123456789" (no leading zeros)
 
 ---
 
-#### `proc putxw(word value)`
+#### `proc putxw(word value)` *(stdio.zap)*
 
 Prints a word as four uppercase hexadecimal characters (e.g., `$1A2B` → `"1A2B"`). Calls `putx()` twice for high and low bytes.
 
@@ -586,7 +600,7 @@ Reads a line of input from the keyboard into `buffer` (up to `max_len` character
 - `LEFT` / `RIGHT` move the cursor within the input.
 - `RETURN`, `ESCAPE`, `UP`, `DOWN` terminate input immediately.
 
-- **Returns:** the terminating key code (`ATARI_KEY_RETURN`, `ATARI_KEY_ESCAPE`, etc.).
+- **Returns:** the terminating key code (`KEY.ENTER`, `KEY.ESCAPE`, etc.).
 
 ---
 
@@ -623,10 +637,15 @@ Opens a file or device.
 - Sets `fd^.error` and `fd^.eof` accordingly.
 
 ```zap
+.include "lib/stdio.zap"
+
 FILE myfile
-if fopen(@myfile, "D:HELLO.TXT", ICAX1_Mode.Write) == ERRNO.OK
-    fwrite(@myfile, "Hello!\n", 7)
-    fclose(@myfile)
+
+proc save()
+    if fopen(@myfile, "D:HELLO.TXT", ICAX1_Mode.Write) == ERRNO.OK
+        fwrite(@myfile, "Hello!\x9B", 7)     ; $9B = end of line on the Atari
+        fclose(@myfile)
+    end
 end
 ```
 
@@ -667,9 +686,15 @@ Reads a single byte from the open file. Uses `cio_char` as a 1-byte buffer passe
 - On EOF, the last valid byte is still returned (Atari CIO delivers the final byte together with the EOF status).
 
 ```zap
-byte ch = fgetc(@myfile)
-if feof(@myfile) == BOOL.TRUE
-    ; end of file reached
+.include "lib/stdio.zap"
+
+FILE myfile
+
+proc read_char()
+    byte ch = fgetc(@myfile)
+    if feof(@myfile) == BOOL.TRUE
+        ; end of file reached
+    end
 end
 ```
 
@@ -723,14 +748,6 @@ Deletes a file using CIO Delete command.
 
 ---
 
-#### Formatted I/O *(TODO)*
-
-The following function is declared but not yet implemented (returns 0 and sets `fd^.error = ERRNO.NOT_SUPPORTED`):
-
-- `func byte fscanf(FILE^ fd, const byte^ format, word arg1..arg8)`
-
----
-
 ### Internal / Low-Level
 
 These symbols are exported but intended for internal library use:
@@ -761,7 +778,7 @@ These files define Atari hardware chip registers as port-mapped structs. They ha
 
 ### atari_gtia.zap — GTIA Chip
 
-**File:** `work/lib/atari/atari_gtia.zap`
+**File:** `lib/atari/atari_gtia.zap`
 **Platform:** Atari 8-bit
 **Depends:** nothing
 
@@ -799,7 +816,7 @@ Defines register layouts for the CTIA/GTIA (Color Television Interface Adapter /
 | `$1F` | `CONSOL` | Sound/speaker control |
 
 Hardware instances:
-```zap
+```text
 GTIA_RD_struct GTIA_RD @$D000   ; read from this struct
 GTIA_WR_struct GTIA_WR @$D000   ; write to this struct
 ```
@@ -813,40 +830,43 @@ GTIA_WR_struct GTIA_WR @$D000   ; write to this struct
 | `M0COLOR–M3COLOR` | `713–716` | Missile 0–3 color shadows |
 | `GPRIOR` | `717` | Graphics priority shadow |
 
-#### Color Constants
+#### Enum `GTIA_Colors` — Color Constants
 
 16 base hue values (add 2–14 in steps of 2 for brightness):
 
-| Constant | Value | Color |
+| Member | Value | Color |
 |----------|-------|-------|
-| `COLOR_BLACK` | `$00` | Black |
-| `COLOR_RUST` | `$10` | Rust |
-| `COLOR_RED_ORANGE` | `$20` | Red-orange |
-| `COLOR_DARK_ORANGE` | `$30` | Dark orange |
-| `COLOR_RED` | `$40` | Red |
-| `COLOR_DARK_LAVENDER` | `$50` | Dark lavender |
-| `COLOR_COBALT_BLUE` | `$60` | Cobalt blue |
-| `COLOR_ULTRAMARINE` | `$70` | Ultramarine |
-| `COLOR_MEDIUM_BLUE` | `$80` | Medium blue |
-| `COLOR_DARK_BLUE` | `$90` | Dark blue |
-| `COLOR_BLUE_GREY` | `$A0` | Blue-grey |
-| `COLOR_OLIVE_GREEN` | `$B0` | Olive green |
-| `COLOR_MEDIUM_GREEN` | `$C0` | Medium green |
-| `COLOR_DARK_GREEN` | `$D0` | Dark green |
-| `COLOR_ORANGE_GREEN` | `$E0` | Orange-green |
-| `COLOR_ORANGE` | `$F0` | Orange |
+| `BLACK` | `$00` | Black |
+| `RUST` | `$10` | Rust |
+| `RED_ORANGE` | `$20` | Red-orange |
+| `DARK_ORANGE` | `$30` | Dark orange |
+| `RED` | `$40` | Red |
+| `DARK_LAVENDER` | `$50` | Dark lavender |
+| `COBALT_BLUE` | `$60` | Cobalt blue |
+| `ULTRAMARINE` | `$70` | Ultramarine |
+| `MEDIUM_BLUE` | `$80` | Medium blue |
+| `DARK_BLUE` | `$90` | Dark blue |
+| `BLUE_GREY` | `$A0` | Blue-grey |
+| `OLIVE_GREEN` | `$B0` | Olive green |
+| `MEDIUM_GREEN` | `$C0` | Medium green |
+| `DARK_GREEN` | `$D0` | Dark green |
+| `ORANGE_GREEN` | `$E0` | Orange-green |
+| `ORANGE` | `$F0` | Orange |
 
 Example — set background to medium blue, brightness 8:
 ```zap
 .include "lib/atari/atari_gtia.zap"
-COLOR4 = COLOR_MEDIUM_BLUE + 8
+
+proc main()
+    COLOR4 = GTIA_Colors.MEDIUM_BLUE + 8
+end
 ```
 
 ---
 
 ### atari_pokey.zap — POKEY Chip
 
-**File:** `work/lib/atari/atari_pokey.zap`
+**File:** `lib/atari/atari_pokey.zap`
 **Platform:** Atari 8-bit
 **Depends:** nothing
 
@@ -879,7 +899,7 @@ Defines register layouts for the POKEY (Programmable Operator Keyboard Interface
 | `$0E` | `SKCTL` | Serial/keyboard control |
 
 Hardware instances:
-```zap
+```text
 POKEY_WR_struct POKEY_WR @$D200
 POKEY_RD_struct POKEY_RD @$D200
 ```
@@ -896,15 +916,18 @@ POKEY_RD_struct POKEY_RD @$D200
 Example — play a tone on channel 1:
 ```zap
 .include "lib/atari/atari_pokey.zap"
-POKEY_WR.AUDF1 = 100    ; frequency
-POKEY_WR.AUDC1 = $A8    ; pure tone, volume 8
+
+proc main()
+    POKEY_WR.AUDF1 = 100    ; frequency
+    POKEY_WR.AUDC1 = $A8    ; pure tone, volume 8
+end
 ```
 
 ---
 
 ### PIA.zap — PIA Chip
 
-**File:** `work/lib/atari/PIA.zap`
+**File:** `lib/atari/PIA.zap`
 **Platform:** Atari 8-bit
 **Depends:** nothing
 
@@ -920,14 +943,17 @@ Defines register layout for the PIA (Motorola 6520 Peripheral Interface Adapter)
 | `$03` | `PBCTL` | Port B control register |
 
 Hardware instance:
-```zap
+```text
 PIA_RD_struct PIA @$D300
 ```
 
 Example — read joystick 0 direction:
 ```zap
 .include "lib/atari/PIA.zap"
-byte joy = PIA.PORTA & $0F   ; lower nibble = joystick 0
+
+func byte joystick0()
+    return PIA.PORTA & $0F   ; lower nibble = joystick 0
+end
 ```
 
 On Atari XL/XE, `PORTB` controls OS ROM bank-switching and the built-in BASIC ROM enable/disable.
@@ -938,15 +964,14 @@ On Atari XL/XE, `PORTB` controls OS ROM bank-switching and the built-in BASIC RO
 
 | Module / File | Exports | Status |
 |---------------|---------|--------|
-| `errno.zap` | `ERRNO` enum (76 values) | Complete |
-| `types.zap` | `BOOL`, `FILE`, `SEEK`, `NULL`, `FILE_HANDLE_MAX` | Complete |
-| `string.zap` | `memchr`, `memcmp`, `strlen`, `strncmp`, `strnchr`, `memcpy`, `memmove`, `memset`, `strncat`, `strncpy` | Complete |
-| `stdio.zap` | Platform coordinator + `CONSTRUCTOR` | Complete (stub) |
-| `atari_stdio.zap` — screen I/O | `cls`, `putchar`, `puts`, `crlf`, `gotoxy`, `cursor_on/off`, `putx`, `printb`, `ascii_to_screen` | Complete |
+| `errno.zap` | `ERRNO` enum (34 values) | Complete |
+| `types.zap` | `BOOL`, `FILE`, `NULL`, `FILE_HANDLE_MAX` | Complete |
+| `string.zap` | `memchr`, `memcmp`, `strlen`, `strncmp`, `strnchr`, `memcpy`, `memset`, `strncat`, `strncpy` | Complete |
+| `stdio.zap` | Platform coordinator, `putx`, `putxw`, `printb`, `printw`, `printl` | Complete |
+| `atari_stdio.zap` — screen I/O | `cls`, `putchar`, `puts`, `crlf`, `gotoxy`, `cursor_on/off`, `graphics`, `ascii_to_screen` | Complete |
 | `atari_stdio.zap` — keyboard | `getchar`, `getc`, `getcblink`, `gets`, `delay` | Complete |
-| `atari_stdio.zap` — file I/O | `fopen`, `fclose`, `fwrite`, `feof`, `ferror`, `rewind` | Partial |
-| `atari_stdio.zap` — file I/O | `fread`, `fseek`, `ftell`, `fgetc`, `fputc`, `rename`, `remove` | TODO |
-| `atari_stdio.zap` — formatted I/O | `fprintf`, `fputs`, `fscanf` | TODO |
+| `atari_stdio.zap` — file I/O | `fopen`, `fclose`, `fread`, `fwrite`, `fgetc`, `fputc`, `fputs`, `feof`, `ferror`, `rename`, `remove` | Complete |
+| — | `fseek`, `ftell`, `rewind`, `fprintf`, `fscanf` | Not available |
 | `atari_gtia.zap` | `GTIA_RD/WR` structs, shadow regs, color constants | Complete |
 | `atari_pokey.zap` | `POKEY_RD/WR` structs, shadow regs | Complete |
 | `PIA.zap` | `PIA` struct | Complete |
@@ -980,10 +1005,12 @@ zapc hello.zap -D ATARI -6502 -o hello.s
 
 proc main()
     byte buf[32]
-    memset(buf, 0, 32)
-    strncpy(buf, "ZAP!", 5)
+    byte len
+
+    memset(@buf, 0, 32)
+    strncpy(@buf, "ZAP!", 5)
     ; buf now contains "ZAP!\0"
-    byte len = strlen(buf)    ; len = 4
+    len = strlen(@buf)        ; len = 4
 end
 ```
 
@@ -1017,7 +1044,7 @@ proc main()
 
     result = fopen(@f, "D:TEST.TXT", ICAX1_Mode.Write)
     if result == ERRNO.OK
-        fwrite(@f, "Hello from ZAP!\n", 16)
+        fwrite(@f, "Hello from ZAP!\x9B", 16)     ; $9B = end of line
         fclose(@f)
         puts("File written.\n")
     else
@@ -1057,6 +1084,6 @@ proc main()
     ; Position player 0 sprite at horizontal position 80
     GTIA_WR.HPOSP0 = 80
     ; Set its color to red (luminance 10)
-    COLOR0 = COLOR_RED + 10
+    PCOLR0 = GTIA_Colors.RED + 10
 end
 ```

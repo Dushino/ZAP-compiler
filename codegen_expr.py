@@ -8,7 +8,7 @@ import re
 import sys
 from typing import Any, Callable, Literal, NoReturn, Sequence, cast
 from version import __version__
-from constfold import fold_expr
+from constfold import const_is_true, const_value, fold_expr
 from constsubst import subst_const
 from ast_walker import address_taken_names, stmts_may_write
 from symbols import StructInfo, StructFieldInfo, Symbol, SymbolTable, SemType, StructRegistry
@@ -30,7 +30,8 @@ from ast_nodes import (
     AsmBlock, FieldAccess, StringLiteral
 )
 from regopt import VOLATILE_MARK
-from sema import eval_const_expr
+from sema import const_literal
+from sema_shared import case_label_value
 from sema_expr import ExprTypeChecker
 from sema_proc import AnalyzedProc
 from sema_func import AnalyzedFunc
@@ -91,6 +92,8 @@ class CodeGen:
         # Parameter specs: mapping name -> list of (param_name, width_bytes, default_value, sem_type)
         self.proc_param_specs: dict[str, list[tuple[str, int, object, SemType]]] = proc_param_specs or {}
         self.func_param_specs: dict[str, list[tuple[str, int, object, SemType]]] = func_param_specs or {}
+        # Labels of functions written completely in assembler (#ASM), upper case; set by the pipeline
+        self.pure_asm_funcs: set[str] = set()
         self.func_return_buffers: dict[str, tuple[str, StructInfo]] = func_return_buffers or {}
         self.pruned_procs: list[str] = pruned_procs or []
         # Exports set (populated by pipeline)
@@ -193,13 +196,14 @@ class CodeGen:
 
     # FOR-loop bound/step as used by codegen: the folded IntLiteral when constant, else expr.
     @staticmethod
-    def for_loop_operand(expr: Expr, symtab: SymbolTable) -> Expr:
-        """Shared with compiler_pipeline._predeclare_for_loop_temps (temps must match)."""
+    def for_loop_operand(expr: Expr, symtab: SymbolTable, width: int = 2) -> Expr:
+        """Shared with compiler_pipeline._predeclare_for_loop_temps (temps must match).
+        width: of the loop variable; the result of a constant ~ is taken unsigned in it."""
         try:
             folded: Expr = fold_expr(subst_const(expr, symtab))
         except Exception:
             return expr
-        return folded if isinstance(folded, IntLiteral) else expr
+        return IntLiteral(const_value(folded, width)) if isinstance(folded, IntLiteral) else expr
 
     # True when a FOR-loop bound/step can be used directly: a constant, or a variable the
     # loop cannot change (the documented semantics: bound and step are evaluated once).
@@ -241,7 +245,7 @@ class CodeGen:
     # FOR-loop end bound: the constant / variable itself, or a hidden temp holding the value.
     def _for_end_operand(self, stmt) -> Expr:
         """The temp (pre-declared by the pipeline) is assigned the end value once, before the loop."""
-        end_expr: Expr = self.for_loop_operand(stmt.end, cast(SymbolTable, self.current_symtab))
+        end_expr: Expr = self.for_loop_operand(stmt.end, cast(SymbolTable, self.current_symtab), self.tc_check(stmt.var).sem_type.width)
         if self._for_operand_direct(end_expr, cast(SymbolTable, self.current_symtab), stmt,
                                     self._routine_addr_taken):
             return end_expr
@@ -266,7 +270,7 @@ class CodeGen:
         """No step means 1.  The temp (pre-declared by the pipeline) is set once, before the loop."""
         if stmt.step is None:
             return IntLiteral(1)
-        step_expr: Expr = self.for_loop_operand(stmt.step, cast(SymbolTable, self.current_symtab))
+        step_expr: Expr = self.for_loop_operand(stmt.step, cast(SymbolTable, self.current_symtab), self.tc_check(stmt.var).sem_type.width)
         if self._for_operand_direct(step_expr, cast(SymbolTable, self.current_symtab), stmt,
                                     self._routine_addr_taken):
             return step_expr
@@ -1339,6 +1343,14 @@ class CodeGen:
             self.emit(f"; ZAP_EXPORTS {exports_list}")
             self.emit("")
         self.emit(".DEBUGINFO +  ; Enable debug information for symbol names")
+        # Instruction set for ca65.  A CPU chosen on its command line that has more instructions
+        # than the 65C02 (w65c02, 65816) is kept: user ASM blocks may need it.
+        if self.is_65c02:
+            self.emit('.IFP02')
+            self.emit('.SETCPU "65C02"')
+            self.emit('.ENDIF')
+        else:
+            self.emit('.SETCPU "6502"')
         self.emit("; ---------------------------------------------------------------------------")
         self.emit("; ---------------------------------------------------------------------------")
         self.emit(".FEATURE\tdollar_in_identifiers")
@@ -1504,31 +1516,55 @@ class CodeGen:
 
         self._emit_block_copy(self._get_label_for_symbol(src_sym), self._get_label_for_symbol(dst_sym), total_bytes)
 
-    def _build_struct_init_layout(self, fields: list[StructFieldInfo]) -> list[tuple[int, int]]:
-        """Build (byte_offset, elem_width) list matching _flatten_init order for one struct.
+    # Scalars of an initializer list: (byte offset, type, expression) in memory order.
+    def _init_slots(self, init: Any, t: SemType, dims: Sequence[int | None], offset: int = 0) -> list[tuple[int, SemType, Expr]]:
+        """The only place that assigns initializer values to memory (variables, constant data,
+        struct literals).  Lists of a multidimensional array may be nested by dimension or
+        written flat; a nested struct needs its own list."""
+        if dims:
+            items: list = init.values if isinstance(init, ListInit) else [init]
+            nested: bool = len(dims) > 1 and all(isinstance(v, ListInit) for v in items)
+            rest: Sequence[int | None] = dims[1:] if nested else []
+            limit: int = 1
+            for d in dims[:1] if nested else dims:
+                limit *= d or len(items)
+            if len(items) > limit:
+                self._raise_error(f"Too many initializers: {len(items)} value(s) for {limit} element(s)")
+            step: int = t.width
+            for d in rest:
+                step *= d or 1
+            return [slot for k, v in enumerate(items) for slot in self._init_slots(v, t, rest, offset + k * step)]
 
-        One entry per init-value slot: scalar/pointer fields → one entry; array fields
-        expand to N entries; nested struct fields are recursively expanded.
-        Offsets are relative to the start of the struct.
-        """
-        layout: list[tuple[int, int]] = []
-        for fi in fields:
-            if fi.array_sizes:
-                total = 1
-                for s in fi.array_sizes:
-                    total *= s
-                ew: int = fi.width // total  # per-element width
-                for k in range(total):
-                    layout.append((fi.offset + k * ew, ew))
-            elif fi.is_pointer or fi.base_type.upper() in ("BYTE", "WORD", "LONG"):
-                layout.append((fi.offset, fi.width))
-            else:
-                # Nested struct field — recursively expand into constituent slots
-                nested = self.struct_registry.lookup(fi.base_type)
-                if nested:
-                    sub = self._build_struct_init_layout(nested.fields)
-                    layout.extend((fi.offset + off, w) for off, w in sub)
-        return layout
+        if t.is_struct and not t.is_pointer:
+            info: StructInfo = cast(StructInfo, t.struct_info)
+            if not isinstance(init, ListInit):
+                self._raise_error(f"Initializer of struct '{info.name}' must be a list")
+            if len(init.values) != len(info.fields):
+                self._raise_error(f"Struct '{info.name}' has {len(info.fields)} field(s) but {len(init.values)} value(s) provided")
+            return [slot for f, v in zip(info.fields, init.values)
+                    for slot in self._init_slots(v, self._field_element_type(f), list(f.array_sizes or []), offset + f.offset)]
+
+        if isinstance(init, ExprInit):
+            init = init.expr
+        if not isinstance(init, Expr):
+            self._raise_error("Initializer of a scalar must be an expression")
+        return [(offset, t, init)]
+
+    # Store the values of an initializer list at the label `dest`.
+    def _emit_init_slots(self, dest: str, slots: list[tuple[int, SemType, Expr]]) -> None:
+        """Every value is evaluated like the right side of an assignment to its element or field."""
+        for offset, t, expr in slots:
+            self._emit_init_value(self._label_plus(dest, offset), t, expr)
+
+    # Byte image of constant initializer values.
+    def _slots_image(self, slots: list[tuple[int, SemType, Expr]], size: int) -> list[int]:
+        """Bytes without an initializer are 0."""
+        image: list[int] = [0] * size
+        for offset, t, expr in slots:
+            n: int = self._init_scalar(expr)
+            width: int = t.width
+            image[offset:offset + width] = [(n >> (8 * k)) & 0xFF for k in range(width)]
+        return image
 
     # Label of initialized data in ROM (equal data are stored once).
     def _data_label(self, values: list[int], dtype: str) -> str:
@@ -1551,11 +1587,17 @@ class CodeGen:
         if not isinstance(sym.init, ListInit):
             self._raise_error(f"Const {'array' if sym.is_array else 'struct'} '{sym.name}' has no initialization")
         dims: list[int | None] = list(sym.array_dims or [sym.array_len]) if sym.is_array else []
+        slots = self._init_slots(sym.init, t, dims)
         if t.is_struct and not t.is_pointer:
-            info: StructInfo = cast(StructInfo, t.struct_info)
-            return self._data_label(self._init_image(sym.init, dims, lambda v: self._struct_image(v, info), info.size), "BYTE")
-        values: list[int] = self._init_image(sym.init, dims, lambda v: [self._init_scalar(v)], 1)
-        return self._data_label(values, "WORD" if t.is_pointer else t.base.upper())
+            size: int = t.width
+            for d in dims:
+                size *= d or 1
+            return self._data_label(self._slots_image(slots, size), "BYTE")
+        values: list[int] = [self._init_scalar(expr) for _off, _t, expr in slots]
+        total: int = 1
+        for d in dims:
+            total *= d or len(values)
+        return self._data_label(values + [0] * (total - len(values)), "WORD" if t.is_pointer else t.base.upper())
 
     # Value of one constant initializer.
     def _init_scalar(self, value: Any) -> int:
@@ -1564,47 +1606,6 @@ class CodeGen:
         if n is None:
             self._raise_error("Initializer of constant data must be a constant expression")
         return n
-
-    # Flat image of a (nested) initializer list for an object with the given dimensions.
-    def _init_image(self, init: Any, dims: list[int | None], element: Callable[[Any], list[int]], size: int) -> list[int]:
-        """element(v) returns the image of one element (`size` numbers).  Lists may be nested by
-        dimension or written flat."""
-        if not dims:
-            return element(init)
-        items: list = init.values if isinstance(init, ListInit) else [init]
-        rest: int = size
-        for d in dims[1:]:
-            rest *= d or 1
-        out: list[int] = []
-        if len(dims) > 1 and all(isinstance(v, ListInit) for v in items):
-            for v in items:
-                out += self._init_image(v, dims[1:], element, size)
-        else:
-            for v in items:
-                out += element(v)
-        return out + [0] * ((dims[0] or 0) * rest - len(out))
-
-    # Byte image of a struct initializer.
-    def _struct_image(self, init: Any, info: StructInfo) -> list[int]:
-        """Fields in memory order; nested structs and array fields take nested lists."""
-        if not isinstance(init, ListInit):
-            self._raise_error(f"Initializer of struct '{info.name}' must be a list")
-        if len(init.values) > len(info.fields):
-            self._raise_error(f"Too many initializers for struct (has {len(info.fields)} fields)")
-        image: list[int] = [0] * info.size
-        for f, value in zip(info.fields, init.values):
-            size: int = self._field_element_size(f)
-
-            def element(v: Any, f=f, size=size) -> list[int]:
-                """Bytes of one element of the field."""
-                if not f.is_pointer and f.base_type.upper() not in ("BYTE", "WORD", "LONG"):
-                    return self._struct_image(v, cast(StructInfo, self.struct_registry.lookup(f.base_type)))
-                n: int = self._init_scalar(v)
-                return [(n >> (8 * k)) & 0xFF for k in range(size)]
-
-            data: list[int] = self._init_image(value, list(f.array_sizes or []), element, size)
-            image[f.offset:f.offset + len(data)] = data
-        return image
 
     # Copy `size` bytes; src / dst are labels, None: the address is already in TMP0 / TMP2.
     def _emit_block_copy(self, src: str | None, dst: str | None, size: int) -> None:
@@ -1831,6 +1832,33 @@ class CodeGen:
             self.emit("\tLDA MATH0")
             self.emit("\tRTS")
 
+        def emit_divide_16_by_8(name: str) -> None:
+            """Division loop shared by DIV16_8 and MOD16_8; the remainder stays in A.
+
+            A remainder below a divisor > 128 needs 9 bits after the shift: the carry of
+            ROL A means that it is certainly not smaller than the divisor."""
+            self.emit("\tLDA #$00")
+            self.emit("\tLDX #$10")
+            self.emit("\tCLC")
+            self.emit(f"{name}_LOOP:")
+            self.emit("\tROL MATH0")
+            self.emit("\tROL MATH0+1")
+            self.emit("\tROL")
+            self.emit(f"\tBCS {name}_SUB9")
+            self.emit("\tCMP MATH1")
+            self.emit(f"\tBCC {name}_SKIP")
+            self.emit("\tSBC MATH1")
+            self.emit(f"{name}_SKIP:")
+            self.emit("\tDEX")
+            self.emit(f"\tBNE {name}_LOOP")
+
+        def emit_subtract_9th_bit(name: str) -> None:
+            """Out-of-line part of emit_divide_16_by_8 (C = 1 on entry and in the quotient)."""
+            self.emit(f"{name}_SUB9:")
+            self.emit("\tSBC MATH1")
+            self.emit("\tSEC")
+            self.emit(f"\tBCS {name}_SKIP")
+
         def emit_div16_8() -> None:
             """Emit div16 8.
             Internal helper used during code generation.
@@ -1839,27 +1867,14 @@ class CodeGen:
             self.emit("; Input: MATH0 low word (dividend), MATH1 low byte (divisor)")
             self.emit("; Output: MATH0=quotient (low word)")
             self.emit("DIV16_8:")
-            self._stz("MATH0+2")
-            self.emit("\tLDX #$10")
-            self.emit("\tCLC")
-            self.emit("DIV16_8_LOOP:")
-            self.emit("\tROL MATH0")
-            self.emit("\tROL MATH0+1")
-            self.emit("\tROL MATH0+2")
-            self.emit("\tLDA MATH0+2")
-            self.emit("\tCMP MATH1")
-            self.emit("\tBCC DIV16_8_SKIP")
-            self.emit("\tSBC MATH1")
-            self.emit("\tSTA MATH0+2")
-            self.emit("DIV16_8_SKIP:")
-            self.emit("\tDEX")
-            self.emit("\tBNE DIV16_8_LOOP")
+            emit_divide_16_by_8("DIV16_8")
             self.emit("\tROL MATH0")
             self.emit("\tROL MATH0+1")
             self._stz_multiple(["MATH0+2", "MATH0+3"])
             self.emit("\tLDA MATH0")
             self.emit("\tLDX MATH0+1")
             self.emit("\tRTS")
+            emit_subtract_9th_bit("DIV16_8")
 
         def emit_div8_16() -> None:
             """Emit div8 16.
@@ -1945,26 +1960,12 @@ class CodeGen:
             self.emit("; Input: MATH0 low word (dividend), MATH1 low byte (divisor)")
             self.emit("; Output: MATH0=remainder (low byte)")
             self.emit("MOD16_8:")
-            self._stz("MATH0+2")
-            self.emit("\tLDX #16")
-            self.emit("\tCLC")
-            self.emit("MOD16_8_LOOP:")
-            self.emit("\tROL MATH0")
-            self.emit("\tROL MATH0+1")
-            self.emit("\tROL MATH0+2")
-            self.emit("\tLDA MATH0+2")
-            self.emit("\tCMP MATH1")
-            self.emit("\tBCC MOD16_8_SKIP")
-            self.emit("\tSBC MATH1")
-            self.emit("\tSTA MATH0+2")
-            self.emit("MOD16_8_SKIP:")
-            self.emit("\tDEX")
-            self.emit("\tBNE MOD16_8_LOOP")
-            self.emit("\tLDA MATH0+2")
+            emit_divide_16_by_8("MOD16_8")
             self.emit("\tSTA MATH0")
             self._stz_multiple(["MATH0+1", "MATH0+2", "MATH0+3"])
             self.emit("\tLDA MATH0")
             self.emit("\tRTS")
+            emit_subtract_9th_bit("MOD16_8")
 
         def emit_mod8_16() -> None:
             """Emit mod8 16.
@@ -2779,21 +2780,7 @@ class CodeGen:
             self.emit("")
 
         # Constants (scalar consts)
-        const_scalars: list[Symbol] = [
-            s for s in all_vars
-            if s.is_const and not s.is_array and not s.type.is_struct and getattr(s, 'address', None) is None
-        ]
-        if const_scalars:
-            self.emit("\n; Constants")
-            for sym in const_scalars:
-                if sym.const_value is None:
-                    # should not happen for scalar const
-                    continue
-                if sym.type.base == "WORD" or sym.type.is_pointer:
-                    self.emit_equate(sym.asm_name(), f"${sym.const_value & 0xFFFF:04X}")
-                else:
-                    self.emit_equate(sym.asm_name(), f"${sym.const_value & 0xFF:02X}")
-            self.emit("")
+        self._emit_const_equates(all_vars)
 
         # Shared slots for aliased locals (need to be emitted before individual locals)
         shared_slots_zp: dict[str, int] = {}   # slot_label -> size (in bytes)
@@ -3192,21 +3179,7 @@ class CodeGen:
                 self.emit("")
 
             # Constants (scalar consts)
-            const_scalars: list[Symbol] = [
-                s for s in all_vars
-                if s.is_const and not s.is_array and not s.type.is_struct and getattr(s, 'address', None) is None
-            ]
-            if const_scalars:
-                self.emit("\n; Constants")
-                for sym in const_scalars:
-                    if sym.const_value is None:
-                        # should not happen for scalar const
-                        continue
-                    if sym.type.base == "WORD" or sym.type.is_pointer:
-                        self.emit_equate(sym.asm_name(), f"${sym.const_value & 0xFFFF:04X}")
-                    else:
-                        self.emit_equate(sym.asm_name(), f"${sym.const_value & 0xFF:02X}")
-                self.emit("")
+            self._emit_const_equates(all_vars)
 
             # Zero page offset tracking (starts after platform-reserved area + system temps)
             # zp_start = first usable ZP address (from -cfg or -ZPSTART, default 0)
@@ -3717,120 +3690,18 @@ class CodeGen:
         if isinstance(sym.init, ListInit):
             # Check if this is a struct (array or single)
             struct_info: StructInfo | None = sym.type.struct_info
-            is_struct_type: bool = sym.type.is_struct and struct_info is not None
+            is_struct_type: bool = sym.type.is_struct and not sym.type.is_pointer
             
-            if is_struct_type and struct_info is not None:
-                assert struct_info is not None  # Help Pylance understand struct_info is not None
-                struct_size: int = struct_info.size
-                flattened_values: list = []
-
-                def _flatten_init(values: list, out: list) -> None:
-                    """Recursively flatten nested ListInit into a flat list of expressions."""
-                    for v in values:
-                        if isinstance(v, ListInit):
-                            _flatten_init(v.values, out)
-                        else:
-                            out.append(v)
-
-                if sym.is_array:
-                    # Struct array: each element should be a ListInit
-                    # Recursively flatten nested lists into a single sequence of values
-                    for struct_init in sym.init.values:
-                        if isinstance(struct_init, ListInit):
-                            _flatten_init(struct_init.values, flattened_values)
-                        else:
-                            # Include declaration source info if available
-                            info = self.global_decl_src.get(sym.name) if not sym.proc_name else self.local_decl_src.get((sym.proc_name, sym.name))
-                            if info:
-                                fname, line, col, _ = info
-                                err = SemanticError(f"Expected ListInit for struct element, got {type(struct_init)}", line=line, col=col)
-                                err.filename = fname
-                                if self.source_lines:
-                                    err.source_text = "\n".join(self.source_lines)
-                                raise err
-                            # Fall back to generic error attached to current stmt if possible
-                            self._raise_error(f"Expected ListInit for struct element, got {type(struct_init)}")
+            if is_struct_type:
+                dims: list[int | None] = list(sym.array_dims or [sym.array_len]) if sym.is_array else []
+                slots = self._init_slots(sym.init, sym.type, dims)
+                size: int = max(off + t.width for off, t, _expr in slots)
+                if size > 8 and all(self._try_eval_const(expr) is not None for _off, _t, expr in slots):
+                    self._emit_block_copy(self._data_label(self._slots_image(slots, size), "BYTE"), sym.asm_name(), size)
                 else:
-                    # Single struct: recursively flatten any nested ListInit values
-                    _flatten_init(sym.init.values, flattened_values)
-                
-                # Use field layout to correctly handle mixed-width struct fields
-                # (byte, word, pointer, long) and array/nested sub-fields.
-                is_const: bool = all(isinstance(ex, IntLiteral) for ex in flattened_values)
-                dest_var: str = sym.asm_name()
-                COPY_THRESHOLD = 8
-                one_struct_layout: list[tuple[int, int]] = self._build_struct_init_layout(struct_info.fields)
-                num_elements: int = len(sym.init.values) if sym.is_array else 1
-
-                if is_const:
-                    # Build the exact byte image of the struct(s) in memory order, then
-                    # emit it either inline (LDA #byte / STA dest+offset) or via COPY_BYTES.
-                    total_bytes_s: int = struct_size * num_elements
-                    byte_arr: list[int] = [0] * total_bytes_s
-                    slots_per_elem: int = len(one_struct_layout)
-                    for elem_idx in range(num_elements):
-                        base_s: int = elem_idx * struct_size
-                        for slot_idx, (off, width) in enumerate(one_struct_layout):
-                            iv = flattened_values[elem_idx * slots_per_elem + slot_idx]
-                            n: int = iv.value  # type: ignore[attr-defined]  # always IntLiteral
-                            byte_arr[base_s + off] = n & 0xFF
-                            if width >= 2:
-                                byte_arr[base_s + off + 1] = (n >> 8) & 0xFF
-                            if width >= 4:
-                                byte_arr[base_s + off + 2] = (n >> 16) & 0xFF
-                                byte_arr[base_s + off + 3] = (n >> 24) & 0xFF
-
-                    if total_bytes_s <= COPY_THRESHOLD:
-                        # Inline: LDA #byte / STA dest+offset for every byte
-                        for byte_offset, byte_val in enumerate(byte_arr):
-                            self.emit(f"\tLDA #${byte_val:02X}")
-                            self.emit(f"\tSTA {dest_var}+{byte_offset}")
-                    else:
-                        data_key: tuple[tuple[int, ...], str] = (tuple(byte_arr), "BYTE")
-                        if data_key not in self.array_literals:
-                            self.array_id += 1
-                            self.array_literals[data_key] = f"__ARRAY_DATA_{self.array_id}"
-                        arr_label: str = self.array_literals[data_key]
-                        if total_bytes_s <= 255:
-                            self.copy_bytes_needed = True
-                            self.emit(f"\tLDA #<{arr_label}")
-                            self.emit(f"\tLDX #>{arr_label}")
-                            self.emit("\tSTA TMP0")
-                            self.emit("\tSTX TMP0+1")
-                            self.emit(f"\tLDA #<{dest_var}")
-                            self.emit(f"\tLDX #>{dest_var}")
-                            self.emit("\tSTA TMP2")
-                            self.emit("\tSTX TMP2+1")
-                            self.emit(f"\tLDX #{total_bytes_s}")
-                            self.emit("\tJSR COPY_BYTES")
-                        else:
-                            self.copy_bytes16_needed = True
-                            self.emit(f"\tLDA #<{arr_label}")
-                            self.emit(f"\tLDX #>{arr_label}")
-                            self.emit("\tSTA TMP0")
-                            self.emit("\tSTX TMP0+1")
-                            self.emit(f"\tLDA #<{dest_var}")
-                            self.emit(f"\tLDX #>{dest_var}")
-                            self.emit("\tSTA TMP2")
-                            self.emit("\tSTX TMP2+1")
-                            self.emit(f"\tLDA #${total_bytes_s & 0xFF:02X}")
-                            self.emit("\tSTA TMP4")
-                            self.emit(f"\tLDA #${(total_bytes_s >> 8) & 0xFF:02X}")
-                            self.emit("\tSTA TMP4+1")
-                            self.emit("\tJSR COPY_BYTES16")
-                else:
-                    # Non-const: gen_expr per slot, store using actual field offsets/widths.
-                    # gen_expr leaves low byte in A and (for WORD/pointer) high byte in X.
-                    full_layout: list[tuple[int, int]] = []
-                    for k in range(num_elements):
-                        full_layout.extend((struct_size * k + off, w) for off, w in one_struct_layout)
-                    for ex, (offset, width) in zip(flattened_values, full_layout):
-                        self.gen_expr(ex)
-                        self.emit(f"\tSTA {dest_var}+{offset}")
-                        if width >= 2:
-                            self.emit(f"\tSTX {dest_var}+{offset+1}")
+                    self._emit_init_slots(sym.asm_name(), slots)
                 return
-            
+
             # Regular (non-struct) array; values folded first (-1, constant names / expressions)
             _symtab_li = cast(SymbolTable, self.current_symtab)
 
@@ -3943,6 +3814,20 @@ class CodeGen:
         pad = max(1, self._EQUATE_ALIGN - len(name))
         self.emit(f"{name}{' ' * pad}= {value}")
 
+    # NAME = $value for every scalar constant (ASM blocks and LOW()/HIGH() refer to them).
+    def _emit_const_equates(self, all_vars: list[Symbol]) -> None:
+        """The value is written in the full width of the constant."""
+        consts: list[Symbol] = [s for s in all_vars if s.is_const and not s.is_array and not s.type.is_struct
+                                and s.address is None and s.const_value is not None]
+        if not consts:
+            return
+        self.emit("\n; Constants")
+        for sym in consts:
+            bits: int = 8 * sym.type.width
+            self.emit_equate(sym.asm_name(), f"${cast(int, sym.const_value) & ((1 << bits) - 1):0{bits // 4}X}")
+        self.emit("")
+
+    # One line of the generated code.
     def emit(self, line: str) -> None:
         """Append an assembly line to the output buffer.
         Rewrites internal names and tracks usage.
@@ -4180,33 +4065,28 @@ class CodeGen:
             return self._sym_operand(sym, low_byte=True)
         return None
 
+    # Constant → A, A/X or MATH0.
     def _gen_literal(self, expr: IntLiteral) -> None:
-        """Generate literal.
-        Internal helper used during code generation.
-        """
-        t: ExprType = self.tc_check(expr)
-        val: int = expr.value
-        self.emit(f"\tLDA #${val & 0xFF:02X}")
-        # Set X = high byte when needed; skip for byte-return ABI in return context
-        if t.sem_type.base == "WORD" or t.sem_type.is_pointer or self.force_word_result:
-            self.emit(f"\tLDX #${(val >> 8) & 0xFF:02X}")
-        elif t.sem_type.is_long:
-            # LONG literal: load all 4 bytes into MATH0 (LONG convention)
-            self.emit("\tSTA MATH0")
-            self.emit(f"\tLDA #${(val >> 8) & 0xFF:02X}")
-            self.emit("\tSTA MATH0+1")
-            self.emit(f"\tLDA #${(val >> 16) & 0xFF:02X}")
-            self.emit("\tSTA MATH0+2")
-            self.emit(f"\tLDA #${(val >> 24) & 0xFF:02X}")
-            self.emit("\tSTA MATH0+3")
-        elif not self.suppress_byte_return_x:
-            # Skip clearing X when assigning to a BYTE target
-            target_is_byte: None | bool = (self.assign_target_type and
-                            hasattr(self.assign_target_type, 'base') and
-                            self.assign_target_type.base == "BYTE" and
-                            not getattr(self.assign_target_type, 'is_pointer', False))
-            if not target_is_byte:
-                self.emit("\tLDX #$00")
+        """The high byte of a BYTE constant in a 16-bit context comes from its value: it is
+        $FF for a negative number and for the result of ~."""
+        t: SemType = self.tc_check(expr).sem_type
+        target: SemType | None = self.assign_target_type
+        if t.is_long and not self.force_word_result:
+            self._gen_const_value(expr.value, 4)
+            return
+        byte_target: bool = target is not None and target.base == "BYTE" and not target.is_pointer
+        wide: bool = t.width == 2 or self.force_word_result or not (self.suppress_byte_return_x or byte_target)
+        self._gen_const_value(expr.value, 2 if wide else 1)
+
+    # Number → A (1 byte), A/X (2 bytes) or MATH0 (4 bytes).
+    def _gen_const_value(self, value: int, width: int) -> None:
+        """Two's complement bytes of the value."""
+        if width == 4:
+            self._emit_const_bytes_to_addr("MATH0", value, 4)
+            return
+        self.emit(f"\tLDA #${value & 0xFF:02X}")
+        if width == 2:
+            self.emit(f"\tLDX #${(value >> 8) & 0xFF:02X}")
 
     def _str_to_bytes(self, content: str) -> list[int]:
         """Convert a string literal value to a list of byte values (0–255).
@@ -4421,7 +4301,10 @@ class CodeGen:
     # result, so it must be evaluated in that wider width.
     @staticmethod
     def _expr_may_overflow(expr: Expr) -> bool:
-        """Only the arithmetic tree is inspected (not subscripts or call arguments)."""
+        """Only the arithmetic tree is inspected (not subscripts or call arguments).  A negative
+        constant has ones in all higher bits."""
+        if isinstance(expr, IntLiteral):
+            return expr.value < 0
         if isinstance(expr, BinaryExpr):
             if expr.op in (BinOp.ADD, BinOp.SUB, BinOp.MUL, BinOp.LSHIFT):
                 return True
@@ -4543,7 +4426,7 @@ class CodeGen:
         members, LOW/HIGH/SIZEOF calls, and arithmetic on any of the above.
         """
         try:
-            return int(eval_const_expr(expr, self.current_symtab))
+            return const_literal(expr, self.current_symtab, self.struct_registry).value
         except Exception:
             return None
 
@@ -5311,15 +5194,12 @@ class CodeGen:
     # _emit_location_load / _emit_location_store move the value.  Index expressions are always
     # evaluated before anything is kept in a temporary, so they may contain calls.
 
-    # Size of one element of an array field.
-    def _field_element_size(self, f: StructFieldInfo) -> int:
-        """Pointers take 2 bytes, structs their size."""
-        if not f.is_pointer and f.base_type.upper() not in ("BYTE", "WORD", "LONG"):
-            info: StructInfo | None = self.struct_registry.lookup(f.base_type) if self.struct_registry else None
-            if info is None:
-                self._raise_error(f"Struct '{f.base_type}' not found")
-            return info.size
-        return 2 if f.is_pointer else SemType(f.base_type.upper(), False).width
+    # Type of a struct field (of one element for an array field).
+    def _field_element_type(self, f: StructFieldInfo) -> SemType:
+        """Type with the struct description for fields that are structs."""
+        base: str = f.base_type.upper()
+        is_struct: bool = base not in ("BYTE", "WORD", "LONG") and self.struct_registry.is_defined(base)
+        return SemType(base, f.is_pointer, is_struct=is_struct, struct_info=self.struct_registry.lookup(base) if is_struct else None)
 
     # Declaration of the struct field a FieldAccess refers to.
     def _field_info(self, expr: FieldAccess) -> StructFieldInfo:
@@ -5350,7 +5230,7 @@ class CodeGen:
             dims: list
             if isinstance(base, FieldAccess):
                 field: StructFieldInfo = self._field_info(base)
-                dims, size = list(field.array_sizes or []), self._field_element_size(field)
+                dims, size = list(field.array_sizes or []), self._field_element_type(field).width
                 label, pointer, off, terms = self._analyse_location(base)
             else:
                 asym: Symbol = self.current_symtab.lookup(base.name)
@@ -5932,7 +5812,14 @@ class CodeGen:
         pointers: bool = left_t.sem_type.is_pointer or right_t.sem_type.is_pointer
         long_target: bool = self.assign_target_type is not None and self.assign_target_type.is_long and not pointers
         wide: bool = self._binary_is_wide(expr, t, left_t, right_t)
-        if long_target or t.sem_type.is_long:
+        long_op: bool = long_target or t.sem_type.is_long
+        if not pointers:
+            # A negative constant has its sign bits in the whole evaluation width
+            sides: list[Expr] = [self._unsigned_operand(e, 4 if long_op else 2 if wide else 1) for e in (expr.left, expr.right)]
+            if sides != [expr.left, expr.right]:
+                expr = BinaryExpr(sides[0], expr.op, sides[1], line=expr.line, col=expr.col, filename=expr.filename)
+                left_t, right_t = self.tc_check(expr.left), self.tc_check(expr.right)
+        if long_op:
             self._gen_math_binop(expr, left_t, right_t, 4)
         elif expr.op in (BinOp.MUL, BinOp.DIV, BinOp.MOD):
             if not self._gen_mul_div_const(expr, left_t, wide):
@@ -5941,6 +5828,14 @@ class CodeGen:
             self._gen_shift(expr, wide)
         else:
             self._gen_inline_alu(expr, left_t, right_t, wide)
+
+    # Operand of an operation computed in `width` bytes; a negative constant as unsigned number.
+    def _unsigned_operand(self, expr: Expr, width: int) -> Expr:
+        """Other operands are returned as they are."""
+        folded: Expr = fold_expr(subst_const(expr, cast(SymbolTable, self.current_symtab)))
+        if isinstance(folded, IntLiteral) and folded.value < 0:
+            return IntLiteral(folded.value & ((1 << (8 * width)) - 1))
+        return expr
 
     # BYTE/WORD * small constant, / and % by a power of two: shifts, additions and masks.
     def _gen_mul_div_const(self, expr: BinaryExpr, left_t: ExprType, wide: bool) -> bool:
@@ -6417,100 +6312,16 @@ class CodeGen:
         self.emit(f"\tLDX #${struct_size:02X}")
         self.emit("\tJSR MEMCMP")
 
+    # @operand → A/X.
     def _gen_address_of(self, operand: Expr) -> None:
-        """Generate code to load address of operand into A (low byte) and X (high byte)"""
+        """Variables directly, every element and field through the common address computation."""
         if isinstance(operand, Identifier):
-            # Simple variable: load its address
-            sym: Symbol = self.current_symtab.lookup(operand.name)
-            label: str = self._get_label_for_symbol(sym)
-            
-            # Load address into A (low) and X (high)
+            label: str = self._get_label_for_symbol(self.current_symtab.lookup(operand.name))
             self.emit(f"\tLDA #<{label}")
             self.emit(f"\tLDX #>{label}")
-        
-        elif isinstance(operand, SubscriptExpr):
-            # Array element: calculate base + index*element_size
-            # Get array symbol
-            if not isinstance(operand.array, Identifier):
-                raise SemanticError("Complex array subscripts not supported with @", node=operand)
-            array_sym: Symbol = self.current_symtab.lookup(operand.array.name)
-            label: str = self._get_label_for_symbol(array_sym)
-            
-            # Get element size
-            elem_size: int = array_sym.type.get_size()
-
-            # OPTIMIZATION: try compile-time constant fold for index
-            _addr_const_idx: int | None = self._try_eval_const(operand.index)
-            if _addr_const_idx is not None:
-                const_offset: int = _addr_const_idx * elem_size
-                if const_offset == 0:
-                    self.emit(f"\tLDA #<{label}")
-                    self.emit(f"\tLDX #>{label}")
-                else:
-                    self.emit(f"\tLDA #<({label}+{const_offset})")
-                    self.emit(f"\tLDX #>({label}+{const_offset})")
-                return
-
-            # Runtime: generate index value into A (or A/X for word index)
-            self.gen_expr(operand.index)
-            _addr_idx_type: ExprType = self.tc_check(operand.index)
-            _addr_is_word_idx: bool = _addr_idx_type.sem_type.base != "BYTE" or _addr_idx_type.sem_type.is_pointer
-
-            # Calculate address = base + index * elem_size
-            if elem_size == 1 and _addr_is_word_idx:
-                # 16-bit index, no scaling: A/X = index, add base address directly
-                self.emit("\tCLC")
-                self.emit(f"\tADC #<{label}")
-                self.emit("\tSTA TMP0")
-                self.emit("\tTXA")
-                self.emit(f"\tADC #>{label}")
-                self.emit("\tTAX")
-                self.emit("\tLDA TMP0")
-            elif elem_size == 1:
-                # 8-bit index, no scaling
-                self.emit("\tSTA TMP0")
-                self.emit(f"\tLDA #<{label}")
-                self.emit("\tCLC")
-                self.emit("\tADC TMP0")
-                self.emit("\tSTA TMP1")       # Save low byte of result
-                self.emit(f"\tLDA #>{label}")
-                self.emit("\tADC #$00")       # Add carry to high byte
-                self.emit("\tTAX")            # High byte to X
-                self.emit("\tLDA TMP1")       # Low byte to A
-            else:
-                # Multiply index by element size.
-                # _gen_index_multiply for optimal code (shifts, shift-add, or fallback).
-                # Result: A = offset low byte, X = offset high byte.
-                self._gen_index_multiply(elem_size, word_index=_addr_is_word_idx)
-                self.emit("\tSTA TMP0")             # TMP0 = offset low byte
-                self.emit("\tSTX TMP1")             # TMP1 = offset high byte
-                self.emit(f"\tLDA #<{label}")
-                self.emit("\tCLC")
-                self.emit("\tADC TMP0")             # A = base_lo + offset_lo
-                self.emit("\tSTA TMP0")             # save low byte of result
-                self.emit(f"\tLDA #>{label}")
-                self.emit("\tADC TMP1")             # A = base_hi + offset_hi + carry
-                self.emit("\tTAX")                  # X = high byte of address
-                self.emit("\tLDA TMP0")             # A = low byte of address
-        
-        elif isinstance(operand, FieldAccess):
-            # Struct field: base address + field offset
-            if not isinstance(operand.object, Identifier):
-                raise SemanticError("Complex field access not supported with @", node=operand)
-            
-            struct_sym: Symbol = self.current_symtab.lookup(operand.object.name)
-            struct_label: str = self._get_label_for_symbol(struct_sym)
-            
-            # Get field offset
-            field_offset: int = self._get_field_offset(operand.object, operand.field)
-            
-            addr: str = self._label_plus(struct_label, field_offset)
-            self.emit(f"\tLDA #<{addr}")
-            self.emit(f"\tLDX #>{addr}")
-        
         else:
-            raise SemanticError("Invalid operand for address-of operator", node=operand)
-    
+            self._gen_address_value(operand)
+
     def _get_label_for_symbol(self, sym: Symbol) -> str:
         """Get the label name for a symbol"""
         if sym.address is not None:
@@ -6522,23 +6333,6 @@ class CodeGen:
         # Dynamic address - use symbol label (supports shared slots)
         return sym.asm_name()
     
-    def _get_field_offset(self, struct_expr: Expr, field_name: str) -> int:
-        """Calculate byte offset of field within struct"""
-        if not isinstance(struct_expr, Identifier):
-            raise SemanticError("Complex struct access not supported", node=struct_expr)
-        
-        sym: Symbol = self.current_symtab.lookup(struct_expr.name)
-        if not sym.type.is_struct or not sym.type.struct_info:
-            raise SemanticError("Not a struct", node=struct_expr)
-        
-        offset = 0
-        for field in sym.type.struct_info.fields:
-            if field.name.upper() == field_name.upper():
-                return offset
-            offset += field.width
-        
-        raise SemanticError(f"Field '{field_name}' not found in struct", node=struct_expr)
-
     def _expr_mentions_identifier(self, expr: Expr, name: str) -> bool:
         """Helper for expr mentions identifier.
         Internal helper used during code generation.
@@ -6562,51 +6356,6 @@ class CodeGen:
         if isinstance(expr, CallExpr):
             return any(arg is not None and self._expr_mentions_identifier(arg, name) for arg in expr.args)
         return False
-
-    def _try_eval_const_word(self, e: Expr) -> int | None:
-        """Try to evaluate e to a compile-time integer constant without emitting any code.
-        Returns the integer value, or None if e is not a compile-time constant.
-        Handles: IntLiteral, sizeof(T), low(const), high(const).
-        """
-        if isinstance(e, IntLiteral):
-            return e.value
-        if isinstance(e, CallExpr) and len(e.args) == 1 and e.args[0] is not None:
-            name = e.name.upper()
-            if name == "SIZEOF":
-                try:
-                    return self._sizeof_struct_arg(e.args[0])
-                except Exception:
-                    return None
-            if name in {"LOW", "HIGH"}:
-                inner = self._try_eval_const_word(e.args[0])
-                if inner is None:
-                    return None
-                return inner & 0xFF if name == "LOW" else (inner >> 8) & 0xFF
-        return None
-
-    def _sizeof_struct_arg(self, arg: Expr) -> int:
-        """Helper for sizeof struct arg.
-        Internal helper used during code generation.
-        """
-        if not isinstance(arg, Identifier):
-            self._raise_error("SIZEOF expects a struct name")
-
-        if self.struct_registry and self.struct_registry.is_defined(arg.name):
-            info = self.struct_registry.lookup(arg.name)
-            if info:
-                return info.size
-
-        try:
-            sym: Symbol = self.current_symtab.lookup(arg.name)
-        except KeyError:
-            self._raise_error(f"'{arg.name}' is not a defined struct")
-            return 0
-
-        if sym.type.is_struct and sym.type.struct_info:
-            return sym.type.struct_info.size
-
-        self._raise_error("SIZEOF expects a struct type")
-        return 0
 
     # Location addressed by a computed PEEK / POKE address (see _gen_location).
     def _gen_raw_location(self, addr: Expr) -> tuple[str, str, int]:
@@ -6690,11 +6439,13 @@ class CodeGen:
             self._raise_error(f"{name_upper}() expects exactly one argument")
 
         arg = expr.args[0]
-        if name_upper == "SIZEOF":
-            size = self._sizeof_struct_arg(arg)
-            self.emit(f"\tLDA #${size & 0xFF:02X}")
-            self.emit(f"\tLDX #${(size >> 8) & 0xFF:02X}")
+        constant: int | None = self._try_eval_const(expr)
+        if constant is not None:
+            byte_only: bool = name_upper in ("LOW", "HIGH") and not self.force_word_result
+            self._gen_const_value(constant, 1 if byte_only else 2)
             return True
+        if name_upper == "SIZEOF":
+            const_literal(expr, self.current_symtab, self.struct_registry)      # raises the error
 
         arg_t: ExprType = self.tc_check(arg)
         if arg_t.sem_type.is_struct and not arg_t.sem_type.is_pointer:
@@ -6708,8 +6459,6 @@ class CodeGen:
                     self.emit(f"\tLDA #<{sym.asm_name()}")
                 else:
                     self.emit(f"\tLDA {sym.asm_name()}")
-            elif isinstance(arg, IntLiteral):
-                self.emit(f"\tLDA #${arg.value & 0xFF:02X}")
             elif isinstance(arg, SubscriptExpr) and self._small_array_access(arg) is not None:
                 # Element of a small array: load just byte 0 (LDA arr+off,Y)
                 self._emit_small_array_byte(cast(tuple, self._small_array_access(arg)), 0)
@@ -6736,8 +6485,6 @@ class CodeGen:
                         self.emit(f"\tLDA #>{sym.asm_name()}")
                     else:
                         self.emit(f"\tLDA {sym.asm_name()}+1")
-                elif isinstance(arg, IntLiteral):
-                    self.emit(f"\tLDA #${(arg.value >> 8) & 0xFF:02X}")
                 elif isinstance(arg, SubscriptExpr) and self._small_array_access(arg) is not None:
                     # Element of a small array: load just byte 1 (LDA arr+off+1,Y)
                     self._emit_small_array_byte(cast(tuple, self._small_array_access(arg)), 1)
@@ -6771,9 +6518,6 @@ class CodeGen:
                 sym: Symbol = self.current_symtab.lookup(arg.name)
                 self.emit(f"\tLDA {sym.asm_name()}")
                 self.emit(f"\tLDX {sym.asm_name()}+1")
-            elif isinstance(arg, IntLiteral):
-                self.emit(f"\tLDA #${arg.value & 0xFF:02X}")
-                self.emit(f"\tLDX #${(arg.value >> 8) & 0xFF:02X}")
             else:
                 # Complex expression: evaluate into MATH0, then read bytes 0-1
                 self.gen_expr(arg)
@@ -6786,9 +6530,6 @@ class CodeGen:
                 sym = self.current_symtab.lookup(arg.name)
                 self.emit(f"\tLDA {sym.asm_name()}+2")
                 self.emit(f"\tLDX {sym.asm_name()}+3")
-            elif isinstance(arg, IntLiteral):
-                self.emit(f"\tLDA #${(arg.value >> 16) & 0xFF:02X}")
-                self.emit(f"\tLDX #${(arg.value >> 24) & 0xFF:02X}")
             else:
                 # Complex expression: evaluate into MATH0, then read bytes 2-3
                 self.gen_expr(arg)
@@ -6929,6 +6670,9 @@ class CodeGen:
         (32-bit promotion, result in MATH0).  Any other non-LONG RHS is evaluated in
         its own type (A/X) and zero-extended into MATH0.
         """
+        if isinstance(rhs, IntLiteral):
+            self._gen_const_value(rhs.value, lhs_t.sem_type.width)
+            return
         lhs_is_long: bool = lhs_t.sem_type.is_long
         rhs_is_long: bool = rhs_t.sem_type.is_long
         ptr_arith: bool = False
@@ -6985,7 +6729,7 @@ class CodeGen:
         # (only operations that can exceed 8 bits are computed in 16 bits; BYTE & | ^ / %
         # keep the 8-bit path and need X cleared)
         is_arith: bool = rhs_is_arith and self._expr_may_overflow(rhs)
-        is_simple_rhs: bool = isinstance(rhs, (Identifier, IntLiteral))
+        is_simple_rhs: bool = isinstance(rhs, Identifier)
         if (rhs_t.sem_type.base == "BYTE" and not rhs_t.sem_type.is_pointer and
                 lhs_t.sem_type.base == "WORD" and not is_arith and not is_simple_rhs):
             self.emit("\tLDX #$00")
@@ -7134,16 +6878,8 @@ class CodeGen:
                 # Both sides are lvalues, treat RHS as reading a value
                 rhs_t = ExprType(rhs_t.sem_type, ExprKind.VALUE)
 
-            # Allow assigning an address to an lvalue if the lvalue is a pointer
-            if rhs_t.kind != ExprKind.VALUE:
-                if lhs_t.sem_type.is_pointer and rhs_t.kind == ExprKind.ADDR:
-                    # Allow assignment of an address literal (ADDR) into a pointer field
-                    pass
-                else:
-                    self._raise_error("Cannot assign address to lvalue")
-
-            # Allow implicit narrowing (WORD to BYTE) - just truncate low byte
-            # This is common in low-level code (e.g., ptr^ = word_counter)
+            # An address is a 16-bit value; implicit narrowing just takes the low byte
+            # (common in low-level code, e.g. ptr^ = word_counter)
         
         # Allow ADDR = ADDR for pointer assignments
         if lhs_t.kind == ExprKind.ADDR and lhs_t.sem_type.is_pointer:
@@ -7632,10 +7368,7 @@ class CodeGen:
             if case.is_default:
                 default_label = lbl
             for label_expr in case.labels:
-                folded = fold_expr(subst_const(label_expr, symtab))
-                if not isinstance(folded, IntLiteral):
-                    self._raise_error("CASE label must be constant")
-                values.append((folded.value & ((1 << (8 * width)) - 1), lbl))
+                values.append((case_label_value(label_expr, sel_t, symtab), lbl))
 
         def _match_chain(items: list[tuple[int, str]], miss: str | None) -> None:
             """A holds the low byte: CMP #lo / BNE skip / JMP case / skip: … [/ JMP miss].
@@ -8022,19 +7755,16 @@ class CodeGen:
         if prev_tc_symtab is not None:
             self.tc.symtab = prev_tc_symtab
 
+    # Arguments with the data of their parameters (default values are already filled in).
     def _resolve_call_args(self, args: list[Expr | None], specs: list[tuple[str, int, object, SemType]]) -> list[tuple[int, str, int, SemType, Expr]]:
         """Resolve call args.
         Internal helper used during code generation.
         """
         resolved: list[tuple[int, str, int, SemType, Expr]] = []
         for i, spec in enumerate(specs):
-            pname, width, default_value, sem_type = spec
-            arg: object | None
-            if i < len(args) and args[i] is not None:
-                arg = args[i]
-            elif default_value is not None:
-                arg = default_value
-            else:
+            pname, width, _default, sem_type = spec
+            arg: Expr | None = args[i] if i < len(args) else None
+            if arg is None:
                 continue
 
             # Substitute consts and fold before codegen
@@ -8120,7 +7850,7 @@ class CodeGen:
         Simple = constant, non-volatile scalar variable, or @variable (AX only)."""
         c: int | None = self._try_eval_const(arg)
         if c is None:
-            c = self._try_eval_const_word(arg)
+            c = self._try_eval_const(arg)
         if c is not None:
             if reg == "AX":
                 return [f"\tLDA #${c & 0xFF:02X}", f"\tLDX #${(c >> 8) & 0xFF:02X}"]
@@ -8478,109 +8208,18 @@ class CodeGen:
             for line in self._reg_arg_simple_load(arg_at[i], reg_of[i]) or []:
                 self.emit(line)
 
-    def _emit_struct_literal_store(
-        self,
-        base_asm: str,
-        struct_info: StructInfo,
-        values: Sequence[Expr | InitValue],
-        *,
-        base_offset: int = 0,
-        ctx_name: str | None = None,
-    ) -> None:
-        """Store a struct literal into memory at base_asm + base_offset."""
+    # Struct literal → memory at the label base_asm.
+    def _emit_struct_literal_store(self, base_asm: str, struct_info: StructInfo, values: Sequence[Expr | InitValue], *,
+                                   ctx_name: str | None = None) -> None:
+        """Store a struct literal (assignment, argument, return value)."""
         if len(values) != len(struct_info.fields):
             ctx = f"'{ctx_name}'" if ctx_name else "struct"
             self._raise_error(
                 f"Struct literal for {ctx} has {len(values)} field(s), "
                 f"expected {len(struct_info.fields)}"
             )
-
-        def emit_scalar(field: StructFieldInfo, val: Expr | InitValue, offset: int) -> int:
-            if isinstance(val, ExprInit):
-                val = val.expr
-            if not isinstance(val, Expr):
-                self._raise_error("Struct literal field requires expression")
-            if field.is_pointer or field.base_type == "WORD":
-                prev_force = self.force_word_result
-                prev_suppress = self.suppress_byte_return_x
-                self.force_word_result = True
-                self.suppress_byte_return_x = False
-                try:
-                    self.gen_expr(val)
-                finally:
-                    self.force_word_result = prev_force
-                    self.suppress_byte_return_x = prev_suppress
-                self.emit(f"\tSTA {base_asm}+{offset}")
-                self.emit(f"\tSTX {base_asm}+{offset+1}")
-                return 2
-
-            prev_suppress = self.suppress_byte_return_x
-            self.suppress_byte_return_x = True
-            try:
-                self.gen_expr(val)
-            finally:
-                self.suppress_byte_return_x = prev_suppress
-            self.emit(f"\tSTA {base_asm}+{offset}")
-            return 1
-
-        def is_struct_type(field: StructFieldInfo) -> bool:
-            if field.is_pointer:
-                return False
-            if not self.struct_registry:
-                return False
-            return self.struct_registry.is_defined(field.base_type)
-
-        offset = base_offset
-        for field, val in zip(struct_info.fields, values):
-            if field.array_sizes:
-                if not isinstance(val, ListInit):
-                    self._raise_error("Struct literal array field requires list initializer")
-                total = 1
-                for dim in field.array_sizes:
-                    if dim is None:
-                        self._raise_error("Struct literal array field has unknown size")
-                    total *= dim
-                if len(val.values) != total:
-                    self._raise_error(
-                        f"Struct literal array field has {len(val.values)} value(s), expected {total}"
-                    )
-                for elem in val.values:
-                    if is_struct_type(field):
-                        if not isinstance(elem, ListInit):
-                            self._raise_error("Struct array element requires list initializer")
-                        nested = self.struct_registry.lookup(field.base_type) if self.struct_registry else None
-                        if nested is None:
-                            self._raise_error("Struct array element type is undefined")
-                        self._emit_struct_literal_store(
-                            base_asm,
-                            nested,
-                            elem.values,
-                            base_offset=offset,
-                            ctx_name=ctx_name,
-                        )
-                        offset += nested.size
-                    else:
-                        offset += emit_scalar(field, elem, offset)
-                continue
-
-            if is_struct_type(field):
-                if not isinstance(val, ListInit):
-                    self._raise_error("Nested struct field requires list initializer")
-                nested = self.struct_registry.lookup(field.base_type) if self.struct_registry else None
-                if nested is None:
-                    self._raise_error("Nested struct type is undefined")
-                self._emit_struct_literal_store(
-                    base_asm,
-                    nested,
-                    val.values,
-                    base_offset=offset,
-                    ctx_name=ctx_name,
-                )
-                offset += nested.size
-                continue
-
-            offset += emit_scalar(field, val, offset)
-
+        t = SemType(struct_info.name, False, is_struct=True, struct_info=struct_info)
+        self._emit_init_slots(base_asm, self._init_slots(ListInit(cast(list, values)), t, []))
 
     def gen_stmt(self, stmt):
         """Generate assembly for a statement node.
@@ -8719,7 +8358,7 @@ class CodeGen:
             cond: Expr = fold_expr(cond)
 
             if isinstance(cond, IntLiteral):
-                if (cond.value & 0xFFFF) != 0:
+                if const_is_true(cond):
                     for s in stmt.then_body:
                         self.gen_stmt(s)
                 elif stmt.else_body:
@@ -8764,7 +8403,7 @@ class CodeGen:
             self.emit(f"{lbl_start}:")
 
             if isinstance(cond, IntLiteral):
-                if (cond.value & 0xFFFF) == 0:
+                if not const_is_true(cond):
                     self.emit(f"{lbl_end}:")
                     self.loop_stack.pop()
                     self.break_stack.pop()
@@ -8812,7 +8451,7 @@ class CodeGen:
             cond: Expr = fold_expr(cond)
 
             if isinstance(cond, IntLiteral):
-                if (cond.value & 0xFFFF) != 0:
+                if const_is_true(cond):
                     self.emit(f"{lbl_end}:")
                     self.loop_stack.pop()
                     self.break_stack.pop()
@@ -9133,7 +8772,8 @@ class CodeGen:
     # Make Z and N reflect A when the code emitted so far does not guarantee it.
     def _set_flags_from_a(self) -> None:
         """A BYTE value is followed by BEQ / BNE here or, for a function result, in the caller
-        (`JSR _F / BEQ`).  With -O1 regopt removes the CMP when the flags are not used."""
+        (`JSR _F / BEQ`; a function written in assembler by the user, #ASM, need not end with
+        the flags of A).  With -O1 regopt removes the CMP when the flags are not used."""
         for line in reversed(self.code):
             code: str = line.split(";", 1)[0].strip()
             if not code or "=" in code and not code.endswith(":"):
@@ -9142,7 +8782,8 @@ class CodeGen:
             operand = operand.strip()
             from_a: bool = (op in {"LDA", "ADC", "SBC", "AND", "ORA", "EOR", "TXA", "TYA", "PLA"}
                             or op in {"ASL", "LSR", "ROL", "ROR", "INC", "DEC"} and operand in ("", "A")
-                            or op == "JSR" and operand.startswith("_") and not operand.startswith("__"))
+                            or op == "JSR" and operand.startswith("_") and not operand.startswith("__")
+                            and operand not in self.pure_asm_funcs)
             if not from_a:
                 self.emit("\tCMP #$00")
             return
@@ -9240,7 +8881,10 @@ class CodeGen:
 
     # Relational branch with operand types as seen by tc_check (promotions already applied).
     def _emit_relational_branch_body(self, cond: BinaryExpr, *, lbl_true: str, lbl_false: str) -> None:
-        """8-bit compares suppress the LDX #$00 of BYTE loads."""
+        """8-bit compares suppress the LDX #$00 of BYTE loads.  A constant on the left side is
+        moved to the right one, where it is an immediate operand."""
+        if isinstance(cond.left, IntLiteral) and not isinstance(cond.right, IntLiteral):
+            cond = BinaryExpr(cond.right, self._REL_SWAPPED[cond.op], cond.left)
         # For 8-bit comparisons, suppress LDX #$00 — only A matters for CMP.
         left_t_br: ExprType = self.tc_check(cond.left)
         right_t_br: ExprType = self.tc_check(cond.right)

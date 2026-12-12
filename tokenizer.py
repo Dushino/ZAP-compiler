@@ -186,7 +186,7 @@ class Tokenizer:
         self.tokenList.append(t1)
 
     def _consume_asm_block(self) -> None:
-        """Read an inline ASM block until the matching END line."""
+        """Read an inline ASM block until the matching END line (a comment may follow END)."""
         start_line: int = self.line
         start_col: int = self.col
         block_parts: list[str] = []
@@ -197,8 +197,7 @@ class Tokenizer:
             while self._peek() not in (None, "\n"):
                 self._advance()
             line_text: str = self.src[line_start:self.pos]
-            stripped: str = line_text.strip().upper()
-            if stripped == "END":
+            if line_text.split(";", 1)[0].strip().upper() == "END":
                 if self._peek() == "\n":
                     self._advance()
                 break
@@ -271,7 +270,7 @@ class Tokenizer:
                     if ord(c) > 127:
                         raise TokenizerError(
                             f"Non-ASCII character in string literal (U+{ord(c):04X}). "
-                            f"Use \\x{ord(c):02X} escape instead.",
+                            + (f"Use \\x{ord(c):02X} escape instead." if ord(c) < 256 else "A character is one byte, use an \\xHH escape."),
                             line=self.line, col=self.col)
                     buf.append(c)
                     self._advance(1)

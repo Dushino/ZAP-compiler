@@ -107,10 +107,10 @@
         "description": "For loop with literal step"
     },
 
-    "For (downto)": {
+    "For (counting down)": {
         "prefix": "ford",
         "body": [
-            "for ${1:i} = ${2:N} downto ${3:0}",
+            "for ${1:i} = ${2:N} to ${3:0} step -1",
             "\t$0",
             "end"
         ],

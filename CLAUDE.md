@@ -81,11 +81,14 @@ Run the matching one after changing code generation (all 4 variants, results com
 | `combo.py [context]` | 205 BYTE/WORD/LONG expressions in 30 contexts |
 | `combo.py --truth [--leaves]` | truth values (`if e`, `!e`, `e == 0`, `if f()`); run it also with `COMBO_VARS=1` and `2` |
 | `combo.py --leaves [context]` | the same expressions with calls, elements, dereferences and fields as operands |
+| `combo.py --const [context]` | the same expressions with numbers, named constants, `-k` and `~k` as operands (all contexts: ~20 min) |
+| `mathcheck.py [BWL_div]` | every operator × operand widths × target with limit values |
 | `storecombo.py [filter]` | every kind of assignment target × operator, neighbours unchanged |
 | `ptrcombo.py [filter]` | every pointer source × sink for byte^ / word^ / long^ / struct^ |
 
 `generated_tests/exprpos/exprpos.py` compiles 43 expression shapes in every place where the grammar allows an expression and lists what is rejected or has a different value there.
-`combo.py --suite` regenerates tests/pass/267–276, `suite2.py` tests/pass/292–307.
+`combo.py --suite` regenerates tests/pass/267–276, `combo.py --suite --const` 318–323, `suite2.py` 292–307.
+`generated_tests/docs/check_docs.py [file.md]` compiles every ```` ```zap ```` block of the documentation and checks command lines; `check_messages.py` compares docs/ERROR_MESSAGES.md with the sources. Run both after changing the language or the documentation.
 `generated_tests/volatile/check_volatile.py` checks that volatile accesses stay in the code.
 
 ### Rules for new tests
@@ -141,6 +144,9 @@ This is the largest and most complex file. Key concepts:
 - **`SemType.is_long` / `pointee_size`**: use these instead of `base == "LONG"` (a `long ^` is a 16-bit value) and instead of computing the pointer scale by hand.
 - **`_gen_store_value(lhs_t, rhs, rhs_t)`**: the single RHS evaluation path — assignments, array elements, struct fields, `ptr^ =`, return values (`ReturnStmt`) and arguments (`_gen_arg_value`, used by `_emit_call_args` for register, stacked and memory parameters). Result: BYTE → A, WORD/pointer → A/X, LONG → MATH0. An expression is evaluated in max(target width, widest operand); narrowing to the target is used only when it cannot change the low bytes (no LONG operand, no `/ % >>`).
 - **`_gen_math_binop(expr, lt, rt, width)`**: 32-bit operations in MATH0/MATH1 (and the entry for `* / %`). The left value waits in MATH_STACK, or on the CPU stack when the right operand contains a call (MATH_STACK has fixed offsets that a callee would overwrite).
+- **Constants**: `sema.eval_const_expr()` is the only evaluator for places that need a constant (const, enum, array size, address, case); `constfold.eval_binary` shares the operators. `IntLiteral.complement` marks the result of `~`: take its value with `const_value(lit, width)`. A negative literal has ones in all higher bits — never zero-extend it from its type.
+- **`_init_slots`** / `_emit_init_value`: the only assignment of initializer values to memory.
+- **Default arguments** are filled into the AST by `compiler_pipeline._fill_default_args`; codegen never sees a missing argument.
 - **`_volatile_access`**: set while code for data behind a `volatile` pointer, `PEEK` or `POKE` is emitted; `emit()` then marks indirect accesses with `; volatile access` for regopt.
 
 ### Key data structures

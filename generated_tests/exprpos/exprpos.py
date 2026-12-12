@@ -5,6 +5,8 @@ Every expression shape is compiled in every position.  Printed: where a shape is
 although the plain assignment accepts it, and where the value differs from the model.
 Values: own = value in the width of the expression itself, word = value in 16-bit context.
 usage: exprpos.py [-v]        (-v keeps the generated sources in out/)
+The places that need a constant (case, array size, address, enum value, const) are tested only with
+constant shapes.
 Note: "the program does not end" is right for `step 0` and a bound above 65535.
 """
 import collections, concurrent.futures as cf, os, re, subprocess, sys
@@ -12,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = os.path.join(ROOT, 'generated_tests/exprpos/out')
 DECL = '''const byte CB = 7
 const word CW = 1234
+const long CL = 200000
 enum E
     ONE = 1
     SIX = 6
@@ -50,6 +53,8 @@ end
 SHAPES = {
     'literal': ('5', 5, 5, 1), 'word literal': ('1000', 1000, 1000, 2), 'const': ('CB', 7, 7, 1), 'const word': ('CW', 1234, 1234, 2),
     'const expr': ('CB * 2 + 1', 15, 15, 1), 'enum member': ('E.SIX', 6, 6, 1), 'SIZEOF': ('SIZEOF(ST)', 8, 8, 2),
+    'const shift': ('CB << 2', 28, 28, 1), 'const bits': ('CW & 255 | 32 ^ 1', 243, 243, 2), '~const': ('~CB', 248, 65528, 1), 'LOW(const)': ('LOW(CW)', 210, 210, 1),
+    'HIGHW(const)': ('HIGHW(CL)', 3, 3, 2), 'const relation': ('(CW > CB) + 1', 2, 2, 1),
     'byte var': ('b3', 3, 3, 1), 'word var': ('w2', 300, 300, 2), 'LOWW(long)': ('LOWW(l1)', 4467, 4467, 2), 'HIGH(word)': ('HIGH(w2)', 1, 1, 1),
     'byte + byte (carry)': ('b1 + b2', 44, 300, 1), 'byte - byte (borrow)': ('b3 - b2', 159, 65439, 1), 'byte * byte': ('b2 * b3', 44, 300, 1),
     'byte + word': ('b1 + w2', 500, 500, 2), 'word / byte': ('w2 / b3', 100, 100, 2), 'shift': ('b3 << 2', 12, 12, 1), 'parenthesised': ('(b3)', 3, 3, 1),
@@ -101,6 +106,8 @@ POSITIONS = {
     'POKE(a, e)': ('', '', '    POKE(40000, {e})\n    r[0] = r[0] & 255', lambda o, w, n: None if o is None else o & 255),
     'array size [e]': ('byte za[{e}]\n', '', '    za[1] = 5\n    r[0] = za[1]', lambda o, w, n: 5),
     'address @e': ('byte zb @{e}\n', '', '    r[0] = 1', lambda o, w, n: 1),
+    'const word = e': ('const word cc = {e}\n', '', '    r[0] = cc', lambda o, w, n: w),
+    'const array element': ('const word cc[2] = {{ 1, {e} }}\n', '', '    r[0] = cc[1]', lambda o, w, n: w),
     'enum value = e': ('enum E2\n    X = {e}\nend\n', '', '    r[0] = E2.X', lambda o, w, n: o),
     'LOW(e)': ('', '', '    r[0] = LOW({e})', lambda o, w, n: None if o is None else o & 255),
 }
@@ -141,9 +148,10 @@ def run_case(job):
 
 
 def main():
-    constant = ('literal', 'word literal', 'const', 'const word', 'const expr', 'enum member', 'SIZEOF')
+    constant = ('literal', 'word literal', 'const', 'const word', 'const expr', 'enum member', 'SIZEOF', 'const shift', 'const bits',
+                '~const', 'LOW(const)', 'HIGHW(const)', 'const relation')
     jobs = [(p, s) for p in POSITIONS for s in SHAPES
-            if s in constant or p not in ('array size [e]', 'address @e', 'enum value = e')]
+            if s in constant or p not in ('case e', 'array size [e]', 'address @e', 'enum value = e', 'const word = e', 'const array element')]
     os.makedirs(OUT, exist_ok=True)
     with cf.ThreadPoolExecutor(os.cpu_count()) as ex:
         res = dict(zip(jobs, ex.map(run_case, jobs)))

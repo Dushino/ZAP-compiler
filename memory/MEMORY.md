@@ -3,7 +3,7 @@
 ## Project identity
 - ZAP! is a high-level language that compiles to 6502/65C02 assembly using ca65/ld65
 - Primary targets: Atari 8-bit, also Apple II, C64, NES
-- Written in Python 3.10+; version 0.2.0
+- Written in Python 3.10+; version 0.9.6
 - CLI entry point: `compiler.py`
 
 ## Key source files
@@ -31,7 +31,8 @@
 | preprocessor.py | .ifdef/.define conditional compilation |
 | module_system.py | Multi-file module loading & merging |
 | errors.py | CompileError/SemanticError/SyntaxError/TokenizerError |
-| identifier.py | Legacy Identifier dataclass (mostly superseded) |
+| ast_walker.py | Generic AST traversal, names in assembler text |
+| sema_shared.py | Statement checks shared by procs and funcs, definite assignment |
 
 ## Compilation pipeline (in order)
 1. preprocessor.py — conditional compilation (.ifdef/.define)
@@ -58,6 +59,7 @@
 - Type promotion: BYTE → WORD → LONG when operand widths differ
 - Pointer arithmetic (C-style): PTR+INT, INT+PTR, PTR-INT allowed; PTR-PTR → WORD (element count); PTR+PTR forbidden
 - Enum members → CONST nodes via constsubst.py before code gen
+- Constants are exact; `~` and negative results keep ones in all higher bits (IntLiteral.width / .complement)
 - Relational operators always return BYTE
 - Logical ops (&&, ||, !) always return BYTE
 - Bitwise ops preserve operand type

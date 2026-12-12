@@ -111,7 +111,7 @@ When you type `.` after a variable that has a struct type, a completion popup sh
 
 **Example:**
 
-```zap
+```text
 FILE fd
 
 rv = fopen(@fd, FName, ICAX1_Mode.Write)
@@ -137,7 +137,7 @@ When you type `.` after an enum type name, all members with their values appear.
 
 **Example:**
 
-```zap
+```text
 ICAX1_Mode.   ; ← type dot here
 ```
 
@@ -242,7 +242,7 @@ When you type `(` after a procedure or function name, a tooltip shows the full s
 
 **Example:**
 
-```zap
+```text
 rv = fopen(
 ;  ┌──────────────────────────────────────────┐
 ;  │ proc fopen(byte^ fd, byte^ name, byte mode) │
@@ -449,9 +449,9 @@ for i = 0 to N
 end
 ```
 
-**`ford` → for downto:**
+**`ford` → for loop counting down:**
 ```zap
-for i = N downto 0
+for i = N to 0 step -1
     │cursor│
 end
 ```

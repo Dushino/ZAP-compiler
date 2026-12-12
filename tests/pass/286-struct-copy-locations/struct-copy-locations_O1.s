@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -O1 tests/pass/286-struct-copy-locations/struct-copy-locations.zap -o tests/pass/286-struct-copy-locations/struct-copy-locations_O1.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
 ; ---------------------------------------------------------------------------
@@ -781,12 +784,15 @@ __ZAP_FIELD_NO_CARRY_20:
 	STX _R+33
 ; /home/dusan/src/ZAP-compiler/tests/pass/286-struct-copy-locations/struct-copy-locations.zap 73:     g1 = {1, 2, 3}
 	LDA #$01
-	STA _G1+0
+	STA _G1
 	LDA #$02
 	STA _G1+1
 	STZ _G1+2
 	LDA #$03
 	STA _G1+3
+	STZ _G1+4
+	STZ _G1+5
+	STZ _G1+6
 ; /home/dusan/src/ZAP-compiler/tests/pass/286-struct-copy-locations/struct-copy-locations.zap 74:     g2 = g1
 	LDA #<_G1
 	STA __TMP0

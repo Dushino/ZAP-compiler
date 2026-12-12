@@ -2,6 +2,7 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -6502 -O1 tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap -o tests/pass/177-struct-pointer-fields/177-struct-pointer-fields_6502_-O1.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
 ; ---------------------------------------------------------------------------
@@ -38,7 +39,7 @@ GLOBAL_START:
 	STA _WDATA+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 19: Target tdata  @$9C43 = { 55, 300, 10 }
 	LDA #$37
-	STA _TDATA+0
+	STA _TDATA
 	LDA #$2C
 	STA _TDATA+1
 	LDA #$01

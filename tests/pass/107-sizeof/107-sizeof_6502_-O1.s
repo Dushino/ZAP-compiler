@@ -57,12 +57,14 @@ GLOBAL_START:
 _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/107-sizeof/107-sizeof.zap 17:     result1 = sizeof(MyStruct)
 	LDA #$04
-	LDX #$00
 	STA _RESULT1
-	STX _RESULT1+1
+	LDA #$00
+	STA _RESULT1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/107-sizeof/107-sizeof.zap 18:     result2 = sizeof(ms)
+	LDA #$04
 	STA _RESULT2
-	STX _RESULT2+1
+	LDA #$00
+	STA _RESULT2+1
 	RTS
 
 

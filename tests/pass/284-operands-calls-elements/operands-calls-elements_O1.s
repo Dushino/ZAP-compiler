@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -O1 tests/pass/284-operands-calls-elements/operands-calls-elements.zap -o tests/pass/284-operands-calls-elements/operands-calls-elements_O1.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
 ; ---------------------------------------------------------------------------
@@ -282,6 +285,7 @@ __ZAP_LSHIFT_END_3:
 	LDY #$01
 	LDA (_MAIN$Q),Y
 	TAX
+	DEY
 	LDA (_MAIN$Q)
 	CLC
 	ADC _MAIN$G
@@ -296,14 +300,15 @@ __ZAP_LSHIFT_END_3:
 	STX _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 33:     r[8] = g + (@b[k] - @b[0])  ; 1005
 	LDA _MAIN$K
-	STA __TMP0
-	LDA #<_B
 	CLC
-	ADC __TMP0
+	ADC #<_B
+	STA __TMP0
+	TYA
+	ADC #>_B
+	STA __TMP0+1
+	LDA __TMP0
+	LDX __TMP0+1
 	STA __TMP1
-	LDA #>_B
-	ADC #$00
-	TAX
 	STX __TMP1+1
 	LDA #<_B
 	EOR #$FF
@@ -698,18 +703,17 @@ __DIV16_8_A:
 ; Input: __MATH0 low word (dividend), __MATH1 low byte (divisor)
 ; Output: __MATH0=quotient (low word)
 __DIV16_8:
-	STZ __MATH0+2
+	LDA #$00
 	LDX #$10
 	CLC
 DIV16_8_LOOP:
 	ROL __MATH0
 	ROL __MATH0+1
-	ROL __MATH0+2
-	LDA __MATH0+2
+	ROL
+	BCS DIV16_8_SUB9
 	CMP __MATH1
 	BCC DIV16_8_SKIP
 	SBC __MATH1
-	STA __MATH0+2
 DIV16_8_SKIP:
 	DEX
 	BNE DIV16_8_LOOP
@@ -720,6 +724,10 @@ DIV16_8_SKIP:
 	LDA __MATH0
 	LDX __MATH0+1
 	RTS
+DIV16_8_SUB9:
+	SBC __MATH1
+	SEC
+	JMP DIV16_8_SKIP
 __DIV16_AX:
 	STA __MATH1
 	STX __MATH1+1

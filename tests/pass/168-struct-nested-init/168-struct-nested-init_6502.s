@@ -2,6 +2,7 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -6502 tests/pass/168-struct-nested-init/168-struct-nested-init.zap -o tests/pass/168-struct-nested-init/168-struct-nested-init_6502.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
@@ -67,14 +68,14 @@ _MAIN$O                 = __LVSLOT_1
 _MAIN$D                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/168-struct-nested-init/168-struct-nested-init.zap 30:     Outer o = {10, {20, 30}}
 	LDA #$0A
-	STA _MAIN$O+0
+	STA _MAIN$O
 	LDA #$14
 	STA _MAIN$O+1
 	LDA #$1E
 	STA _MAIN$O+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/168-struct-nested-init/168-struct-nested-init.zap 31:     Deep d = {1, {2, {3, 4}}}
 	LDA #$01
-	STA _MAIN$D+0
+	STA _MAIN$D
 	LDA #$02
 	STA _MAIN$D+1
 	LDA #$03

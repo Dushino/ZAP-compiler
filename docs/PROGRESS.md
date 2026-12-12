@@ -5,8 +5,8 @@ We believe in a world where international borders are respected and human rights
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
-**Current version**: 0.2.0
-**Test suite**: 170 pass-tests · 125 fail-tests · all passing
+**Current version**: 0.9.6
+**Test suite**: 298 pass-tests · 171 fail-tests · all passing
 **Benchmark**: Sieve of Eratosthenes — ZAP! **0.830s** vs Action! 1.52s (PAL, SDMCTL=0, 45.4% faster)
 
 ---
@@ -22,7 +22,8 @@ We encourage all users of this software to contribute to humanitarian efforts in
 | Address-of operator (`@var`) | Done |
 | `const` variables and arrays | Done |
 | `static` local variables (initialized once at program start) | Done |
-| `port` modifier for hardware-mapped variables | Done |
+| `port` prefix for hardware-mapped variables | Done |
+| `volatile` variables and pointers | Done |
 | `#RD` / `#WR` modifiers for read/write-only ports | Done |
 | `#KEEP` — prevent dead-stripping | Done |
 | `#NOEXPORT` / `#EXPORT` — module visibility control | Done |
@@ -33,7 +34,8 @@ We encourage all users of this software to contribute to humanitarian efforts in
 | Large array initialization (> 255 bytes) via `COPY_BYTES16` | Done |
 | Array-to-array copy (`dst = src`) for BYTE, WORD, LONG, and multi-dim arrays | Done |
 | Structs with field offsets, nested structs | Done |
-| Struct `#port` / field `#rd` / `#wr` modifiers | Done |
+| `port struct` / field `#rd` / `#wr` modifiers | Done |
+| Unions | Done |
 | Struct copy: const → var, var → var, function-return → var | Done |
 | Enum declarations with `EnumName.Member` qualified access | Done |
 | `proc` declarations with default parameters | Done |
@@ -55,7 +57,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 | `low()` / `high()` / `loww()` / `highw()` / `sizeof()` built-in functions | Done |
 | `continue` | Done |
 | `elseif` | Done |
-| String literals with escape sequences (`\n`, `\t`, `\r`, `\"`, `\'`, `\\`) | Done |
+| String literals with escape sequences (`\n`, `\t`, `\0`, `\"`, `\'`, `\\`, `\xHH`, `\OOO`, `\bBBBBBBBB`) | Done |
 | Character literals | Done |
 | Integer literals: decimal, hex (`$`), binary (`%`) | Done |
 | Fixed-address variables (`@address`) | Done |
@@ -64,14 +66,16 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 | Feature | Status |
 |---|---|
-| `.define NAME value` | Done |
+| `.define NAME` / `.undef NAME` | Done |
 | `.ifdef` / `.ifndef` / `.else` / `.endif` | Done |
 | `.include "file"` | Done |
 | `.incbin "file"` | Done |
 | `.error "msg"` / `.warning "msg"` / `.info "msg"` | Done |
 | `-D NAME` command-line defines | Done |
 | `-I path` include search path | Done |
-| CPU symbols (`_6502` / `_65C02`) auto-defined based on target | Done |
+| CPU symbols (`6502` / `65C02`) auto-defined based on target | Done |
+| Unknown options and directives are reported as errors | Done |
+| `.SETCPU` in the generated assembly | Done |
 | `-SEGZ/-SEGB/-SEGC` configurable segment names | Done |
 | `-cfg <path>` auto-read ZP start from ld65 linker config | Done |
 | `-ZPSTART <addr>` manual ZP start address | Done |
@@ -81,13 +85,13 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 | Feature | Status |
 |---|---|
-| RPN-based expression evaluator (default) | Done |
+| One evaluation path for every expression (width rule, constants, addresses) | Done |
 | Fast-path BYTE arithmetic (3–9 instr instead of 15+) | Done |
 | Fast-path WORD arithmetic | Done |
 | In-place shift optimization (`var = var << N`) | Done |
 | In-place bitwise optimization (`var = var & imm`) | Done |
 | IF condition optimization (direct `BEQ`/`BNE`) | Done |
-| Peephole optimizer (`-O1`) | Done |
+| Optimizer (`-O1`): value and liveness tracking of registers, flags and memory | Done |
 | Dead code elimination within proc/func bodies | Done |
 | Unused proc/func/global pruning | Done |
 | Zero page priority allocation for hot locals | Done |
@@ -95,7 +99,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 | Jump threading | Done |
 | Unused label removal | Done |
 | `COPY_BYTES` (≤ 255 bytes) and `COPY_BYTES16` (> 255 bytes) runtime routines | Done |
-| Math runtime routines: `MUL8`, `MUL16`, `DIV8`, `DIV16`, `DIV32`, `LSHIFT32`, `RSHIFT32` | Done |
+| Math runtime routines for 8, 16 and 32 bits | Done |
 | 65C02 vs NMOS 6502 code paths (target-specific instruction selection) | Done |
 | Source-level debug comments in generated assembly | Done |
 
@@ -105,9 +109,9 @@ We encourage all users of this software to contribute to humanitarian efforts in
 |---|---|
 | `.module` file compilation | Done |
 | Exported / unexported symbols per module | Done |
-| Module constructor pattern (`#KEEP #NOEXPORT`) | Done |
+| Module constructors (`proc Constructor()`) | Done |
 | Struct and enum propagation across module boundaries | Done |
-| Circular dependency detection | Done |
+| Files that include each other (types are not shared across the cycle) | Done |
 
 ### Tooling
 
@@ -168,7 +172,6 @@ Each pass-test directory contains:
 | VS Code: "Build: ZAP: Compile current file" command palette hotkey review | Low |
 | Auto short-branch generation (replace `JMP` with `BRA`/`Bxx` where range allows) | Medium |
 | Unify cosmetics in generated code (mixed `#$00` vs `#0`, extra blank lines) | Low |
-| Const struct literals with word/long fields store values as bytes — field widths not respected | Medium |
 | Tutorial examples and expanded language reference | Low |
 | VS Code extension: `loww`/`highw` keywords, `LONG` type, comparison operators updated | Done |
 | Documentation: return type validation, `elseif`, line counts updated across all DOC files | Done |

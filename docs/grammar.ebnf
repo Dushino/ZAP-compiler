@@ -2,7 +2,7 @@
 (* The author of this software stands in solidarity with 🇺🇦 Ukraine. *)
 (* We believe in a world where international borders are respected and human rights are upheld. *)
 (* We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine. *)
-(* Updated: March 2026 - Preprocessor directives, diagnostic directives, .incbin, continue-in-switch *)
+(* Updated: December 2026 - constant expressions, port / volatile prefix *)
 (* Lexical tokens: IDENT, NUMBER, STRING, DECLMOD, ASM_BLOCK *)
 (*
    Enums: compile-time-only named integer constants. Default base type is `byte` unless a `word` is specified before the enum name.
@@ -30,9 +30,9 @@ top_level       ::= declaration
 
 enum_decl       ::= "enum" [ type ] IDENT enum_body "END" ;
 enum_body       ::= { enum_item [ "," ] } ;
-enum_item       ::= IDENT [ "=" expression ] ;
+enum_item       ::= IDENT [ "=" const_expression ] ;
 
-module_decl     ::= ".module" STRING [ decl_modifiers ] ;
+module_decl     ::= ".module" STRING ;
 include_decl    ::= ".include" STRING ;
 incbin_decl     ::= ".incbin" STRING ;              (* include binary file verbatim *)
 
@@ -49,6 +49,8 @@ preproc_directive ::= ".define" IDENT                (* define a preprocessor sy
                     | ".else"                        (* alternative branch of .ifdef/.ifndef *)
                     | ".endif" ;                     (* end conditional block *)
 
+(* Directive names are case-insensitive.  Every other directive is an error outside of ASM blocks. *)
+
 (* ============ TYPES ============ *)
 type            ::= base_type [ "^" ] ;
 
@@ -61,10 +63,11 @@ base_type       ::= "byte" | "word" | "long" | STRUCT_NAME | UNION_NAME ;
    In all other contexts (struct fields, parameters, func return) ^ is part of the type. *)
 declaration     ::= [ type_modifier { type_modifier } ] base_type declarator_list [ decl_modifiers ] ;
 
-type_modifier   ::= "const" | "static" ;
+type_modifier   ::= "const" | "static" | "volatile" | "port" ;
 
 decl_modifiers  ::= { decl_modifier } ;
-decl_modifier   ::= "#KEEP" | "#NOEXPORT" | "#EXPORT" | "#PORT" | "#RD" | "#WR" | "#ASM"
+decl_modifier   ::= "#KEEP" | "#NOEXPORT" | "#EXPORT" | "#RD" | "#WR" | "#ASM"
+                  | "#PORT" (* deprecated suffix form of the port prefix *)
                   | "#ZP"   (* force variable into zero-page segment — overrides auto ZP allocation *)
                   | "#BSS"  (* force variable into BSS segment — bypasses ZP auto-promotion *) ;
 
@@ -75,24 +78,25 @@ declarator      ::= [ "^" ] IDENT
                     [ address_spec ]
                     [ initializer ] ;
 
-array_spec      ::= "[" [ expression ] "]" { "[" [ expression ] "]" } ;  (* multi-dimensional *)
-address_spec    ::= "@" NUMBER ;               (* NUMBER may be decimal, $hex, 0xhex, 0b... *)
+array_spec      ::= "[" [ const_expression ] "]" { "[" [ const_expression ] "]" } ;  (* multi-dimensional *)
+address_spec    ::= "@" const_expression ;
 
 initializer     ::= "=" expression             (* scalar init *)
                   | "=" STRING                 (* byte[] string init, NUL-terminated *)
                   | "=" array_init ;           (* list init for arrays and structs *)
 
 array_init      ::= "{" [ init_list ] "}" ;
-init_list       ::= expression { "," expression } ;
+init_list       ::= init_value { "," init_value } ;
+init_value      ::= expression | array_init ;  (* nested lists for structs and dimensions *)
 
 (* ============ STRUCT DEFINITIONS ============ *)
-struct_decl     ::= "struct" IDENT [ decl_modifiers ] struct_body "end" ;
+struct_decl     ::= [ "port" ] "struct" IDENT [ decl_modifiers ] struct_body "end" ;
 struct_body     ::= { struct_field } ;
-struct_field    ::= type IDENT [ array_spec ] [ address_spec ] [ decl_modifiers ] ;
+struct_field    ::= [ "port" ] type IDENT [ array_spec ] [ address_spec ] [ decl_modifiers ] ;
 
 (* ============ UNION DEFINITIONS ============ *)
 (* All fields share offset 0; sizeof(union) = max field size. *)
-union_decl      ::= "union" IDENT union_body "end" ;
+union_decl      ::= [ "port" ] "union" IDENT [ decl_modifiers ] union_body "end" ;
 union_body      ::= { union_field } ;
 union_field     ::= type IDENT [ array_spec ] ;
 
@@ -116,7 +120,8 @@ func_body       ::= { local_decl } { statement } "return" expression   (* normal
 
 (* ============ PARAMETERS ============ *)
 param_list      ::= param { "," param } ;
-param           ::= type IDENT [ array_spec ] [ "=" expression ] ;  (* array params, default values *)
+param           ::= [ "const" ] type IDENT [ array_spec ] [ "=" expression ] ;  (* array params, default values;
+                                                a default value is evaluated in the global scope *)
 
 (* ============ STATEMENTS ============ *)
 local_decl      ::= [ type_modifier { type_modifier } ] base_type declarator_list ;
@@ -161,7 +166,7 @@ switch_stmt     ::= "switch" expression
                     { switch_clause }
                     "end" ;
 
-switch_clause   ::= ( "case" expression | "default" ) { statement } ;
+switch_clause   ::= ( "case" const_expression | "default" ) { statement } ;
 
 break_stmt      ::= "break" ;
 
@@ -198,6 +203,10 @@ lvalue          ::= postfix_expr ;
 *)
 
 expression      ::= logical_or ;
+
+(* Same syntax; the value must be known at compile time: numbers, constants, enum members,
+   SIZEOF, LOW / HIGH / LOWW / HIGHW and all operators.  No variables, calls or addresses. *)
+const_expression ::= expression ;
 
 logical_or      ::= logical_and { "||" logical_and } ;
 
@@ -260,7 +269,7 @@ expr_list       ::= expression { "," expression } ;
                     - /* ... */ block comments (may span multiple lines; do not nest)
 
    Escape Sequences in strings and character literals:
-   - Standard: \n (CRLF), \t (tab), \0 (null), \" (double quote), \' (single quote), \\ (backslash)
+   - Standard: \n (line feed, 10), \t (tab, 9), \0 (null), \" (double quote), \' (single quote), \\ (backslash)
    - Hexadecimal: \xHH where H is hex digit (0-9, a-f, A-F), e.g., \xFF, \x41
    - Octal: \OOO where O is octal digit (0-7), e.g., \377 (255), \101 (65/'A')
    - Binary: \bBBBBBBBB where B is binary digit (0-1), e.g., \b11111111 (255), \b01000001 (65/'A')
@@ -272,15 +281,17 @@ expr_list       ::= expression { "," expression } ;
    - 32-bit unsigned integer type (0–4 294 967 295)
    - Valid wherever byte or word is used: variables, parameters, return types, expressions, control flow
    - FOR loop variable, bounds, and step may all be long
-   - SWITCH expression and CASE values may be long (multi-byte comparison generated)
+   - SWITCH expression and CASE values may be long or pointers (multi-byte comparison generated)
    - Truthiness in IF/WHILE/REPEAT: all four bytes are OR-ed; result is non-zero if any byte is non-zero
 
    Type Modifiers:
    - CONST: Compile-time constant values (all types: byte, word, long, pointers, arrays, structs)
    - STATIC: Local variables that retain value between procedure calls (locals only)
+   - VOLATILE: Every access in the source is performed (variables shared with interrupts)
+   - PORT: Hardware register at a fixed address (global variables only); #RD / #WR restrict the access
 
    Type Modifier Rules:
-   - CONST and STATIC cannot be used together
+   - CONST cannot be combined with STATIC, VOLATILE or PORT; PORT not with STATIC
    - STATIC requires initializer (local variables only)
 
    General Notes:
@@ -289,8 +300,8 @@ expr_list       ::= expression { "," expression } ;
    - Character literals ('x') are converted to numeric values at tokenization time
    - Pointer types: ^ is per-declarator in declarations (e.g., byte ^p1, ^p2 declares two independent pointers); ^ is part of the type in struct fields, parameters, and func return types
    - Fixed-address variables use @ specifier in declaration (e.g., byte x @$2000)
-   - ADDRESS-OF operator: @ prefix in expressions gets variable address (e.g., @var, @array[i], @struct.field)
-   - Procedures end with END, functions end with END (implicit return)
+   - ADDRESS-OF operator: @ prefix in expressions gets variable address (e.g., @var, @array[i + 1], @struct.field, @ptr^.field)
+   - Procedures end with END (implicit return); functions end with END and need a RETURN statement outside of IF, loops and SWITCH
    - FOR loops terminate with END
    - WHILE loops terminate with END
    - Binary \b escape sequences must have at least one binary digit following
@@ -302,7 +313,7 @@ expr_list       ::= expression { "," expression } ;
    - STRUCT INITIALIZATION: { value1, value2, ... } for creating struct instances
    - CONST STRUCTS: const <struct_type> name = { init_values } prevents modification
    - CONST STRUCT FIELDS: Cannot assign to fields of const structs at runtime
-   - CONST SUPPORT: All types (byte, word, pointers, arrays, structs) support const initialization
+   - CONST SUPPORT: All types (byte, word, long, pointers, arrays, structs) support const initialization
    - BITWISE OPERATORS: & (AND), | (OR), ^ (XOR) for bit manipulation
    - SHIFT OPERATORS: << (left shift), >> (right shift) for bit shifting
    - STRUCT ARRAYS: Arrays of structs support list-init (e.g., Point pts[3] = {{1,2},{3,4},{5,6}}),
@@ -311,18 +322,19 @@ expr_list       ::= expression { "," expression } ;
      use a for loop to copy elements individually.
    - COMPOUND ASSIGNMENT: lhs op= expr is syntax sugar for lhs = lhs op expr (all arithmetic, bitwise, and shift ops)
    - STATIC VARIABLES: Local variables that persist across procedure calls
-   - PORT VARIABLES: Hardware port-mapped variables declared with #PORT declaration modifier (e.g., byte POKEY_AUDF1 @$D200 #PORT); use #RD and #WR to restrict access direction
+   - PORT VARIABLES: Hardware port-mapped variables declared with the port prefix (e.g., port byte POKEY_AUDF1 @$D200 #WR); use #RD and #WR to restrict access direction
    - DECLARATION MODIFIERS: Trailing modifiers may be attached to top-level declarations, struct definitions,
      struct fields, procedures, and functions. Supported modifiers include `#KEEP` (prevent dead-code
      elimination), `#NOEXPORT` (do not export from a module), `#EXPORT` (force export from non-module file),
-     and `#PORT` / `#RD` / `#WR` (port-related modifiers). Modifiers may be combined and are case-insensitive.
+     and `#RD` / `#WR` (access direction of ports). Modifiers may be combined and are case-insensitive.
    - ELSEIF SUPPORT: Multiple conditional branches (if-elseif-elseif-else-end)
    - CONTINUE STATEMENT: Skip to next loop iteration in for/while/repeat loops.
      Inside a switch statement, continue targets the enclosing loop (not the switch itself)
    - STRUCT FIELD ASSIGNMENT: Can assign to struct fields (unless const)
    - POINTER DEREFERENCING: Both IDENT^ and (expr)^ syntax supported
    - SWITCH STATEMENT: Multi-way branch; multiple CASE labels can stack before a body,
-     DEFAULT is optional, BREAK exits the switch. Expression and case values may be any type.
+     DEFAULT is optional, BREAK exits the switch. The expression may be byte, word, long or a
+     pointer; case values are constant expressions that fit into its type.
    - DEFAULT PARAMETERS: Parameters with default values must come after required parameters.
      Caller may skip a default argument with empty slot: proc(1, , 3).
    - MULTI-DIMENSIONAL ARRAYS: Arrays may have multiple dimensions (e.g., byte arr[3][4][2]).

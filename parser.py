@@ -236,13 +236,12 @@ class Parser:
                         msg: str = self.cur.value
                         self.advance()
                         procs.append(InfoDirective(msg, dot_line, dot_col))
-                    else:
-                        # Unknown directive: try to skip optional argument (string or identifier)
+                    elif directive == "MODULE":
+                        # (removed by the module system; seen only when a source text is compiled)
                         if self.cur.type == TOK_STRING:
-                            # skip module/include style string argument
                             self.advance()
-                        # otherwise ignore and continue
-                        pass
+                    else:
+                        self._unknown_directive(directive, dot_line, dot_col)
                 else:
                     self.error("Expected identifier after '.'")
             elif self.cur.type == TOK_KEYWORD and self.cur.value == "STRUCT":
@@ -272,8 +271,7 @@ class Parser:
                 nxt = self._peek_next()
                 if nxt is not None and nxt.type in (TOK_IDENT, TOK_TYPE):
                     self.error(f"Unknown type '{self.cur.value}'")
-                # Otherwise skip stray identifier (e.g. BOM misinterpreted as 'Ï')
-                self.advance()
+                self.error(f"Expected declaration, PROC, FUNC, STRUCT, or UNION, got identifier '{self.cur.value}'")
             else:
                 self.error("Expected declaration, PROC, FUNC, STRUCT, or UNION")
         program = Program(decls, procs)
@@ -446,6 +444,11 @@ class Parser:
             noexport=noexport, export=export,
             line=sl, col=sc, filename=self.filename,
         )
+
+    # Error for a directive that does not exist in ZAP.
+    def _unknown_directive(self, name: str, line: int, col: int) -> NoReturn:
+        """Assembler directives belong into an ASM block."""
+        raise SyntaxError(f"Unknown directive '.{name}' (assembler directives can only be used in an ASM block)", line=line, col=col)
 
     def parse_enum(self) -> EnumDecl:
         """Parse enum declaration (END-style only):
@@ -1690,7 +1693,7 @@ class Parser:
                     self.advance()
                     return InfoDirective(msg, dot_line, dot_col)
                 else:
-                    self.error(f"Unknown directive '.{directive}'")
+                    self._unknown_directive(directive, dot_line, dot_col)
             else:
                 self.error("Expected identifier after '.'")
 

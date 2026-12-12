@@ -25,10 +25,14 @@ end
 Compile, assemble, and link:
 
 ```bash
-zapc --cpu 6502 -O1 -I lib hello.zap -o hello.s
+zapc -6502 -O1 hello.zap -o hello.s
 ca65 hello.s -o hello.o
 ld65 -C cfg/my_atari.cfg hello.o -o hello.xex
 ```
+
+`-6502` generates code for the 6502 of the 8-bit Atari; without it the compiler uses the
+instructions of the 65C02. The Atari file header comes from the included library; a program
+without it must also be linked with `lib/atari/exehdr.s`.
 
 The resulting `hello.xex` runs on any Atari 8-bit emulator (Altirra, Atari800) or real hardware.
 
