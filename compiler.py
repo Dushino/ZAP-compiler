@@ -18,6 +18,7 @@ from module_system import ModuleSystem
 from preprocessor import Preprocessor
 import os
 import sys
+from typing import NoReturn
 from version import __version__
 
 def compile_source(src: str, *, target_6502: bool = False, predefined_symbols: set[str] | None = None, command_line: str | None = None, enable_peephole: bool = False, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS", seg_code: str = "CODE", zp_start: int = 0) -> str:
@@ -147,9 +148,21 @@ def compile_file(filepath: str, *, target_6502: bool = False, predefined_symbols
         sys.exit(1)
 
 
+USAGE = ("Usage: zapc [-6502] [-O1] [-D <symbol>] [-I <directory>] [-o <output.s>] [--module] "
+         "[-cfg <ld65.cfg>] [-ZPSTART <addr>] [-SEGZ <name>] [-SEGB <name>] [-SEGC <name>] "
+         "[--version] <source.zap>")
+
+
+# Wrong command line: print the error and the usage, then stop.
+def _cli_error(message: str) -> NoReturn:
+    """Report an error in the command line and exit with status 1."""
+    print(f"<cli>:1:1: error: {message}", file=sys.stderr)
+    print(USAGE, file=sys.stderr)
+    sys.exit(1)
+
+
 if __name__ == "__main__":
     try:
-        import sys
         
         command_line = " ".join([sys.executable] + sys.argv)
         args = sys.argv[1:]
@@ -165,102 +178,66 @@ if __name__ == "__main__":
         zp_start = 0
         cfg_file = None
 
-        # Simple CLI parsing to support -6502, -o <file>, -D <symbol>, and -I <directory>
+        def option_value(index: int, requirement: str) -> str:
+            """Value that follows the option args[index]; an error when it is missing."""
+            if index + 1 >= len(args):
+                _cli_error(f"{args[index]} requires {requirement}")
+            return args[index + 1]
+
         i = 0
         src_file = None
         while i < len(args):
             a = args[i]
             if a == "-6502":
                 target_6502 = True
-                i += 1
-                continue
-            if a == "-o":
-                if i + 1 >= len(args):
-                    print("<cli>:1:1: error: -o requires an output filename", file=sys.stderr)
-                    print("Usage: zapc [-6502] [-D <symbol>] [-I <directory>] [-o <output.s>] [-O1] [--module] [-cfg <ld65.cfg>] [-ZPSTART <addr>] <source.zap>")
-                    sys.exit(1)
-                out_file = args[i + 1]
-                i += 2
-                continue
-            if a == "--version":
+            elif a == "-O1":
+                enable_peephole = True
+            elif a == "--module":
+                module_mode = True
+            elif a == "--version":
                 print(f"zapc {__version__}")
                 sys.exit(0)
-            if a == "-D":
-                if i + 1 >= len(args):
-                    print("<cli>:1:1: error: -D requires a symbol name", file=sys.stderr)
-                    print("Usage: zapc [-6502] [-D <symbol>] [-I <directory>] [-o <output.s>] [-O1] [--module] [-cfg <ld65.cfg>] [-ZPSTART <addr>] <source.zap>")
-                    sys.exit(1)
-                predefined_symbols.add(args[i + 1].upper())
-                i += 2
-                continue
-            if a == "-I":
-                if i + 1 >= len(args):
-                    print("<cli>:1:1: error: -I requires a directory path", file=sys.stderr)
-                    print("Usage: zapc [-6502] [-D <symbol>] [-I <directory>] [-o <output.s>] [-O1] [--module] [-cfg <ld65.cfg>] [-ZPSTART <addr>] <source.zap>")
-                    sys.exit(1)
-                include_dirs.append(args[i + 1])
-                i += 2
-                continue
-            if a == "-O1":
-                enable_peephole = True
+            elif a == "-o":
+                out_file = option_value(i, "an output filename")
                 i += 1
-                continue
-            if a == "--module":
-                module_mode = True
+            elif a == "-D":
+                predefined_symbols.add(option_value(i, "a symbol name").upper())
                 i += 1
-                continue
-            if a == "-SEGZ":
-                if i + 1 >= len(args):
-                    print("<cli>:1:1: error: -SEGZ requires a segment name", file=sys.stderr)
-                    sys.exit(1)
-                seg_zp = args[i + 1]
-                i += 2
-                continue
-            if a == "-SEGB":
-                if i + 1 >= len(args):
-                    print("<cli>:1:1: error: -SEGB requires a segment name", file=sys.stderr)
-                    sys.exit(1)
-                seg_bss = args[i + 1]
-                i += 2
-                continue
-            if a == "-SEGC":
-                if i + 1 >= len(args):
-                    print("<cli>:1:1: error: -SEGC requires a segment name", file=sys.stderr)
-                    sys.exit(1)
-                seg_code = args[i + 1]
-                i += 2
-                continue
-            if a == "-ZPSTART":
-                if i + 1 >= len(args):
-                    print("<cli>:1:1: error: -ZPSTART requires a start address (0-255)", file=sys.stderr)
-                    sys.exit(1)
+            elif a == "-I":
+                include_dirs.append(option_value(i, "a directory path"))
+                i += 1
+            elif a == "-SEGZ":
+                seg_zp = option_value(i, "a segment name")
+                i += 1
+            elif a == "-SEGB":
+                seg_bss = option_value(i, "a segment name")
+                i += 1
+            elif a == "-SEGC":
+                seg_code = option_value(i, "a segment name")
+                i += 1
+            elif a == "-ZPSTART":
+                value = option_value(i, "a start address (0-255)")
                 try:
-                    zp_start = int(args[i + 1], 0)  # supports decimal, 0x hex, etc.
+                    zp_start = int(value, 0)  # supports decimal, 0x hex, etc.
                 except ValueError:
-                    print(f"<cli>:1:1: error: -ZPSTART value '{args[i + 1]}' is not a valid integer", file=sys.stderr)
-                    sys.exit(1)
+                    _cli_error(f"-ZPSTART value '{value}' is not a valid integer")
                 if zp_start < 0 or zp_start > 255:
-                    print(f"<cli>:1:1: error: -ZPSTART value must be 0-255, got {zp_start}", file=sys.stderr)
-                    sys.exit(1)
-                i += 2
-                continue
-            if a == "-cfg":
-                if i + 1 >= len(args):
-                    print("<cli>:1:1: error: -cfg requires a path to ld65 linker config file", file=sys.stderr)
-                    sys.exit(1)
-                cfg_file = args[i + 1]
-                i += 2
-                continue
-            # First non-option is the source file
-            if src_file is None:
+                    _cli_error(f"-ZPSTART value must be 0-255, got {zp_start}")
+                i += 1
+            elif a == "-cfg":
+                cfg_file = option_value(i, "a path to ld65 linker config file")
+                i += 1
+            elif a.startswith("-"):
+                hint = " (use -6502 to compile for the 6502; the default is the 65C02)" if a.startswith("--cpu") else ""
+                _cli_error(f"Unknown option '{a}'{hint}")
+            elif src_file is None:
                 src_file = a
             else:
-                # Ignore extra args for now
-                pass
+                _cli_error(f"Unexpected argument '{a}': the source file is already '{src_file}'")
             i += 1
 
         if src_file is None:
-            print("Usage: zapc [-6502] [-D <symbol>] [-I <directory>] [-o <output.s>] [-O1] [--module] [-cfg <ld65.cfg>] [-ZPSTART <addr>] <source.zap>")
+            print(USAGE)
             sys.exit(1)
 
         # If -cfg is given, parse the linker config to extract ZP start address
