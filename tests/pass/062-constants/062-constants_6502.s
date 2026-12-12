@@ -2,6 +2,7 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -6502 tests/pass/062-constants/062-constants.zap -o tests/pass/062-constants/062-constants_6502.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers

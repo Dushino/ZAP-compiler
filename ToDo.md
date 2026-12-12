@@ -58,6 +58,22 @@
     COPY_BYTES), `for` loops whose variable is used only as a counter / index where the
     order does not matter, math routine loops
 
+## Optimisations proposed by the user (2026-12-12) — after the open errors are solved
+
+[ ] **Register loads that do not change in a loop → before the loop.** Example from benchmarks.s (`test_e()`, `for i=0 to max / flags[i] = 1`):
+    `L: LDA #$01 / LDY #$00 / STA (__TMP0),Y / INC __TMP0 … / INC i … / LDX i+1 / CPX #$20 / BCC L`
+    → `LDY #$00` (and `LDA #$01`) once before `L`. In general: any register that is set to the same value in every pass and not changed elsewhere in the loop.
+    A longer peephole window does not help, because the loop can have any length. Proposal (regopt.py, which already has segments, branch targets and liveness over the whole program):
+    1. build the control flow graph; a loop = a label `L` with a backward branch / `JMP L` and everything between them;
+    2. for `LDr #k` (or `LDr m`, if nothing in the loop writes `m` and it is not volatile) inside the loop: `r` has no other definition in the loop and is not live at `L` from outside → move the load in front of `L`; when the loop is entered by `JMP __ZAP_for_next_N`, in front of that jump;
+    3. the length of the loop does not matter, only the sets "registers / cells written in the loop". The same information lets values be carried across labels (see the item in the regopt section: value at a label = what all predecessors agree on), and solves the +2 cycles per pass of the running pointer (section C1).
+    Estimate for the example: 34 → 30 cycles per pass. When `i` is used only for the running pointer, the test could compare the pointer with its end address and `INC i` disappears: → about 22 cycles
+[ ] **Registers that a called routine does not change.** Today every `JSR` makes A, X, Y unknown. Compute for every routine the set of registers it changes, over the call tree (fixed point; recursion and unknown targets = all registers; runtime routines `__MUL8` … included; ASM blocks: all registers, or read the instructions of the block). Then
+    - a loop that contains a call can use the optimisation above,
+    - a sequence of calls need not load the same value again (`LDA #1 / JSR f / LDA #1 / JSR g`).
+    A register also counts as unchanged when the routine saves and restores it: `PHA … PLA`, `TXA / PHA … PLA / TAX`, `TYA / PHA … PLA / TAY`, on the 65C02 also `PHX / PLX / PHY / PLY`, and transfers `TAX / TXA / TAY / TYA` (`TSX / TXS` → give up). regopt already follows values through transfers and the stack, so the condition is: at every `RTS` the register holds the value it had at the entry of the routine.
+    The same summary for memory (cells a routine reads / writes) would help the item "every JSR keeps all memory live". Do both proposals together: they need the same control flow graph and routine summaries
+
 ## One treatment of <expression> in every place (requested by the user, 2026-12-12)
 
 Checked with `python3 generated_tests/exprpos/exprpos.py` (49 expression shapes in 35 places of the grammar): no wrong value; what is rejected is documented. Done on 2026-12-12:
@@ -79,11 +95,12 @@ Intended differences (documented, no change): LONG passed to a WORD parameter, W
 
 ## Found during the check of the documentation (2026-12-12)
 
-[ ] `#NOEXPORT` is not enforced for functions, variables and constants (only for procedures and types). Enforcing it may reject existing programs — decide
-[ ] Types of an included file without `.module` need `#EXPORT`, procedures and variables do not — unify?
-[ ] Conditional directives of ca65 (`.if` ... `.endif`) inside ASM blocks collide with the ZAP preprocessor, which takes the `.endif`
-[ ] `for i = 0 to 256` with a BYTE `i` never ends — a warning for a constant bound that the loop variable cannot reach
-[ ] Recursive calls compile without a warning, although locals are not on a stack
+[x] `#NOEXPORT` checked for functions, variables and constants, too — DONE 2026-12-12: a warning (`symbols.check_exported`), because the BIOS uses such a variable (`cursor_cnt` of vga.zap in system.zap:70)
+[ ] Decide (user): turn that warning into an error, as for procedures and types
+[x] Types of an included file without `.module` needed `#EXPORT`, procedures and variables did not — DONE 2026-12-12: everything of a plain file is visible
+[x] Conditional directives of ca65 (`.if` ... `.endif`) inside ASM blocks collided with the ZAP preprocessor — DONE 2026-12-12 (test 330)
+[x] `for i = 0 to 256` with a BYTE `i` never ends — DONE 2026-12-12: warning (`warn_endless_for`)
+[x] Recursive calls compiled without a warning, although locals are not on a stack — DONE 2026-12-12: warning when a local is needed after the call
 [ ] BIOS (other repo): lib/atari/PIA.zap contains `.moduloe "PIA.zap"`, which is an error now (nothing includes the file); delete the line like in this repo
 [ ] PDF versions in docs/ are older than the *.md files — regenerate
 [ ] VS Code extension: snippet `ford` and the AI prompt used `downto`, which does not exist — corrected in the sources, the .vsix has to be rebuilt
@@ -92,7 +109,7 @@ Intended differences (documented, no change): LONG passed to a WORD parameter, W
 
 [ ] regopt: a local whose address is never taken (`#<LABEL` nowhere in the code) cannot be read or written through a pointer or by a called routine; today every indirect access and every JSR keeps all memory live (dead `STA _P$I` stores of parameters remain)
 [ ] regopt: liveness of the registers at RTS from the actual callers (as is done for the flags)
-[ ] `h.ptr[i]` and `(h.ptr + i)^` (pointer in a field or array element) are rejected; `_gen_location` could handle them, only sema_expr.py would have to allow it
+[x] `h.ptr[i]`, `pa[k][i]` and `(h.ptr + i)^` (pointer in a field or array element) — DONE 2026-12-12 (`pointer_subscript`, test 331)
 [x] `word_array[k] = pointer` is rejected ("Cannot assign address to lvalue") while `word_var = pointer` is allowed — DONE 2026-12-12: allowed for every target
 [ ] `a[f()] op= e` evaluates `f()` twice (documented: exactly `a[f()] = a[f()] op e`); evaluating the target once like C would need a temporary address
 [x] `@` of complex operands (`@arr[i + 1]`, `@p^.f`, `@m[i][j]`) — DONE 2026-12-12 (`_gen_address_of` uses `_gen_location`, test 324)

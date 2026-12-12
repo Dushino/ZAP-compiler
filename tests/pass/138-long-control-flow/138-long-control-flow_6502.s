@@ -2,6 +2,7 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -6502 tests/pass/138-long-control-flow/138-long-control-flow.zap -o tests/pass/138-long-control-flow/138-long-control-flow_6502.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers

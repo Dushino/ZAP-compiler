@@ -4,9 +4,10 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
+import os
 from dataclasses import dataclass, field
 from typing import Iterator, Protocol
-from errors import SemanticError
+from errors import SemanticError, warn_once
 
 
 @dataclass(frozen=True)
@@ -216,10 +217,22 @@ class Symbol:
         return total
 
 
+# Variables, constants and functions marked #NOEXPORT in a .module file belong to that file.
+def check_exported(private: dict[str, str], name: str, node) -> None:
+    """private: name → file that owns it.  Nodes made by the compiler have no file name.
+    Only a warning: until 0.9.6 such a use was accepted silently."""
+    owner: str | None = private.get(name.upper())
+    used_in: str = getattr(node, "filename", "") or ""
+    if owner and used_in and used_in != owner:
+        warn_once(node, f"'{name}' is not exported by {os.path.basename(owner)} (#NOEXPORT)")
+
+
 class SymbolTable:
     def __init__(self) -> None:
         """Create a new symbol table with no entries."""
         self._symbols: dict[str, Symbol] = {}
+        # Variables and constants hidden in their module, see check_exported()
+        self.private: dict[str, str] = {}
         # Registry for enum definitions: enum_name -> {'base': 'BYTE'|'WORD', 'members': {NAME: value}}
         self._enums: dict[str, dict] = {}
         # Struct definitions; set only in the global table (SIZEOF in constant expressions)
@@ -245,6 +258,7 @@ class SymbolTable:
         key = self._key(name)
         if key not in self._symbols:
             raise SemanticError(f"Undefined variable '{name}'", node=node)
+        check_exported(self.private, name, node)
         return self._symbols[key]
 
     def __iter__(self) -> Iterator[Symbol]:
@@ -306,7 +320,11 @@ class ProcTable:
         if len(exported) > 1:
             raise SemanticError(f"Procedure '{name}' already defined", node=node)
         # No exported candidate - procedure exists but is internal to some module(s)
-        raise SemanticError(f"Undefined procedure '{name}'", node=node)
+        raise SemanticError(f"'{name}' is not exported by {os.path.basename(candidates[0].owner_file or '')} (#NOEXPORT)", node=node)
+
+    def defines(self, name: str) -> bool:
+        """True when a procedure of this name exists in any file."""
+        return name in self._procs
 
 
 # "::name" names a global even where a local of the same name exists (default parameter values).
@@ -342,6 +360,7 @@ class FuncTable:
     def __init__(self) -> None:
         """Initialize an empty function table."""
         self._funcs: dict[str, FuncSymbol] = {}
+        self.private: dict[str, str] = {}       # functions hidden in their module
 
     def define(self, f: FuncSymbol, node=None) -> None:
         """Register a function symbol with duplicate-definition checks."""
@@ -351,8 +370,8 @@ class FuncTable:
 
     def lookup(self, name: str, node=None) -> FuncSymbol:
         """Look up a function symbol by name."""
-        try:
-            return self._funcs[name]
-        except KeyError:
+        if name not in self._funcs:
             raise SemanticError(f"Undefined function '{name}'", node=node)
+        check_exported(self.private, name, node)
+        return self._funcs[name]
 

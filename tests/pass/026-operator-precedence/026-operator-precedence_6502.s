@@ -2,6 +2,7 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -6502 tests/pass/026-operator-precedence/026-operator-precedence.zap -o tests/pass/026-operator-precedence/026-operator-precedence_6502.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers

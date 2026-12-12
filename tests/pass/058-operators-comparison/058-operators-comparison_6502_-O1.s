@@ -2,6 +2,7 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -6502 -O1 tests/pass/058-operators-comparison/058-operators-comparison.zap -o tests/pass/058-operators-comparison/058-operators-comparison_6502_-O1.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
 ; ---------------------------------------------------------------------------

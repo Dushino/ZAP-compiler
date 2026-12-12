@@ -132,8 +132,8 @@ error: Invalid .module directive: module name must be enclosed in double quotes
 ```
 error: Unknown type 'INTEGER'
 ```
-**Cause**: A type name was used that is not `byte`, `word`, `long`, or a defined struct. Also: a struct from an included file that is not a `.module` and has no `#EXPORT`, or a struct marked `#NOEXPORT`.
-**Fix**: Use one of the built-in types or define a struct. In the included file add `.module "name"` or `#EXPORT`.
+**Cause**: A type name was used that is not `byte`, `word`, `long`, or a defined struct. Also: a struct marked `#NOEXPORT` in the module that defines it, or a struct from a file that includes the current one.
+**Fix**: Use one of the built-in types or define a struct.
 
 ### Local declarations must precede statements
 ```
@@ -179,6 +179,14 @@ error: Undefined function 'CALCULATE'
 ```
 **Cause**: Using a name that has not been declared. A call of an unknown procedure is usually reported as an undefined function.
 **Fix**: Declare it, include the file that contains it, or check for typos (names are case-insensitive). Enum members are written `EnumName.Member`.
+
+### Name is not exported
+```
+error: 'RESET_TIMER' is not exported by timer.zap (#NOEXPORT)
+warning: 'COUNTER' is not exported by timer.zap (#NOEXPORT)
+```
+**Cause**: The name is marked `#NOEXPORT` in a module, so only that module should use it. For a procedure it is an error, for variables, constants and functions a warning.
+**Fix**: Use a procedure or function of the module, or remove `#NOEXPORT`.
 
 ### Use of uninitialized variable
 ```
@@ -399,6 +407,22 @@ error: In procedure 'DRAW': non-default parameter 'Y' cannot follow parameters w
 error: Default value of parameter 'X' of 'F' depends on itself
 ```
 **Fix**: Put parameters with default values last. A default value must not call the same function without the argument.
+
+---
+
+### Recursive call overwrites a variable (warning)
+```
+warning: Recursive call of 'FAC' overwrites N of 'FAC', which is needed after the call (local variables are not stored on a stack)
+```
+**Cause**: Locals and parameters have fixed addresses. The inner call changes them.
+**Fix**: Use a loop, or keep the values in an array that serves as a stack.
+
+### FOR loop never ends (warning)
+```
+warning: FOR loop never ends: BYTE variable 'I' cannot reach the bound 256
+```
+**Cause**: The loop variable wraps around before it reaches the bound.
+**Fix**: Use a `word` loop variable, or another bound. The warning is not reported when the loop contains `break` or `return`.
 
 ---
 

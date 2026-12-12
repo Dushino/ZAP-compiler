@@ -97,8 +97,10 @@ class ModuleSystem:
         is_module: bool = module_name is not None
         includes: list[str] = [name for name, _ln, _col, _text in include_lines]
         include_directives: dict[str, tuple[int, int, str]] = {name: (ln, col, text) for name, ln, col, text in include_lines}
-        cleaned_line_map: list[int] = [ln for ln, _text in kept]
-        cleaned_lines: list[str] = [text for _ln, text in kept]
+        # Removed lines stay as empty ones, so line numbers are those of the original file
+        kept_text: dict[int, str] = dict(kept)
+        cleaned_lines: list[str] = [kept_text.get(ln, "") for ln in range(1, len(orig_lines) + 1)]
+        cleaned_line_map: list[int] = list(range(1, len(orig_lines) + 1))
 
         # Parse the cleaned source
         cleaned_source: str = '\n'.join(cleaned_lines)
@@ -534,20 +536,12 @@ class ModuleSystem:
             own_exported_types: set[str] = set()
             for decl in module_info.declarations:
                 if isinstance(decl, (StructDef, EnumDecl)):
-                    if module_info.is_module:
-                        if not getattr(decl, 'noexport', False):
-                            own_exported_types.add(decl.name.upper())
-                    else:
-                        if getattr(decl, 'export', False):
-                            own_exported_types.add(decl.name.upper())
+                    if not (module_info.is_module and getattr(decl, 'noexport', False)):
+                        own_exported_types.add(decl.name.upper())
             for item in module_info.top_level_items:
                 if isinstance(item, (StructDef, EnumDecl)):
-                    if module_info.is_module:
-                        if not getattr(item, 'noexport', False):
-                            own_exported_types.add(item.name.upper())
-                    else:
-                        if getattr(item, 'export', False):
-                            own_exported_types.add(item.name.upper())
+                    if not (module_info.is_module and getattr(item, 'noexport', False)):
+                        own_exported_types.add(item.name.upper())
             module_info.exported_types = dep_struct_names | own_exported_types
             
             return module_info

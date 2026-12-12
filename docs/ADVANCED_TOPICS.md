@@ -1826,8 +1826,7 @@ word address2 #BSS
 
 ### "Unknown type" for a type from an included file
 
-The included file is neither a `.module` nor marks the type by `#EXPORT`, or the two files
-include each other (see [above](#files-that-include-each-other)).
+The type is marked `#NOEXPORT` in its module, or the two files include each other (see [above](#files-that-include-each-other)).
 
 ### Performance unexpectedly poor
 

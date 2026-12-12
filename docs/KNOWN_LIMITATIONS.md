@@ -92,7 +92,7 @@ end
 
 ### No True Recursion
 
-Parameters and local variables are stored in fixed memory locations (zero-page or BSS), not on a call stack. A recursive call overwrites the caller's locals.
+Parameters and local variables are stored in fixed memory locations (zero-page or BSS), not on a call stack. A recursive call overwrites the caller's locals. The compiler reports a warning when one of them is still needed after the call; recursion without such a variable (the recursive call is the last thing a procedure does) works.
 
 **Workaround:** Rewrite recursive algorithms iteratively, using explicit arrays as a manual stack:
 ```zap
@@ -267,7 +267,8 @@ end
 ```
 
 The loop variable must be able to exceed the last value: `for i = 0 to 256` with a BYTE `i`
-never ends (255 + 1 wraps to 0). Use a WORD variable for 256 iterations.
+never ends (255 + 1 wraps to 0). Use a WORD variable for 256 iterations. The compiler reports
+a warning when the bounds are constants.
 
 ### BREAK and CONTINUE Target Innermost Loop Only
 
@@ -462,24 +463,6 @@ byte ^ptr2 = ptr1    ; ptr2 gets the same address as ptr1 (copy)
                      ; NOT a pointer to ptr1
 ```
 
-### Pointer Fields and Pointer Elements: Copy Before Indexing
-
-A pointer stored in a struct field or in an array can be dereferenced directly (`s.ptr^`,
-`pa[i]^`), but not indexed or used in pointer arithmetic that is dereferenced.
-
-```zap
-; byte b = s.ptr[i]          ; ERROR: Subscript requires array address
-; byte b = (s.ptr + i)^      ; ERROR: Cannot dereference non-pointer
-```
-
-**Workaround:** copy the pointer to a pointer variable first. This is also faster, because
-the variable is in zero page:
-```zap
-byte ^q
-q = s.ptr
-b = q[i]
-```
-
 ### Pointer Comparison Restricted
 
 Pointers can be compared against other pointers (also of a different type), WORD values and the literal constant `0`. Comparing a pointer to a BYTE variable or a constant from 1 to 255 is rejected.
@@ -661,9 +644,9 @@ If module A includes module B and module B includes module A, the structs, union
 
 **Workaround:** Extract shared definitions into a third module that both A and B include.
 
-### #NOEXPORT Is Not Checked for Functions and Variables
+### Hidden Names Are Not Separate Names
 
-`#NOEXPORT` hides procedures, structs, unions and enums of a module. For functions, variables and constants it is accepted, but files that include the module can still use them.
+`#NOEXPORT` hides a name of a module from other files, but all names of a program share one name space: two modules cannot both have a variable `state`, even when both are marked `#NOEXPORT` (procedures can).
 
 ### Module Files Cannot Define main()
 
@@ -694,7 +677,7 @@ proc load_data() #keep
 end
 ```
 
-`.ifdef`, `.ifndef`, `.else` and `.endif` are processed by the ZAP! preprocessor everywhere, also inside `asm` blocks. The conditional directives of ca65 (`.if` ... `.endif`) therefore cannot be used there.
+`.ifdef` and `.ifndef` are processed by the ZAP! preprocessor everywhere, also inside `asm` blocks, and test the symbols of ZAP! (`.define`, `-D`). The other conditional directives of ca65 (`.if`, `.ifblank`, ... with their `.else` and `.endif`) are left to the assembler.
 
 **Notes**
 - The compiler automatically restores the CODE segment after each `asm ... end` block, so manual `.segment "CODE"` is not needed.

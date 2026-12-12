@@ -40,11 +40,21 @@ documentation against the compiler found further errors, which were corrected as
   `_gen_const_value` is the only place that loads a constant.
 - **Directives**: one scanner (`module_system._split_directives`) instead of four copies.
 - **`compiler.py`**: unknown option, extra argument → error; `.SETCPU` in the header.
+- **Pointers in fields and elements**: `sema_expr.pointer_subscript` rewrites `h.ptr[i]` to
+  `(h.ptr + i)^`; a pointer read from a field is an address (`ExprKind.ADDR`) in arithmetic.
+- **Warnings** (`errors.warn_once`): `warn_endless_for`, `_warn_recursion` (uses the liveness
+  data: `_CallLiveness.needed` = locals read after a call), `symbols.check_exported`.
+- **Line numbers**: removed lines (`.include`, inactive `.ifdef` branches) stay as empty lines
+  in the parsed text, so no mapping is necessary.
+- **Preprocessor**: conditionals of ca65 in ASM blocks are kept with their `.else` / `.endif`.
 
 ### Verification
 
-- `make tests`: @@SUITE@@
-- Matrices: @@MATRIX@@
+- `make tests`: 297 pass + 178 fail, 0 errors.
+- Matrices: 0 wrong values: `combo.py` 23 484 × 3 value sets, `--const` 250 312,
+  `--truth` 73 632 + 7 380 × 2, `--leaves` 6 × 29 880, `storecombo.py` 38 376, `ptrcombo.py`
+  28 256 (132 cases rejected), `mathcheck.py` 325 620.
+- Size −0.02 %, cycles −1.1 % against the state before these changes; the BIOS compiles.
 - `exprpos.py`: 1 499 cases, no wrong value.
 - Documentation: 389 code blocks compiled (`check_docs.py`), messages compared
   (`check_messages.py`).

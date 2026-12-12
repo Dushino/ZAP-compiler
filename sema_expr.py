@@ -7,6 +7,7 @@
 from typing import Literal
 from symbols import FuncSymbol, SemType, Symbol, StructInfo, SymbolLookup, FuncTable
 from constfold import const_width
+from errors import warn_once
 from sema import SemanticError
 from sema_types import ExprKind, ExprType
 from ast_nodes import (
@@ -24,6 +25,13 @@ def promote(a: SemType, b: SemType) -> SemType:
     if a.base == "WORD" or b.base == "WORD":
         return SemType("WORD", False)
     return SemType("BYTE", False)
+
+
+# h.ptr[i], pa[k][i]: subscript of a pointer stored in a field or an array element.
+def pointer_subscript(expr: SubscriptExpr) -> Expr:
+    """The same access written with a dereference: (h.ptr + i)^."""
+    pos = {"line": expr.line, "col": expr.col, "filename": expr.filename}
+    return DerefExpr(BinaryExpr(expr.array, BinOp.ADD, expr.index, **pos), **pos)
 
 
 class ExprTypeChecker:
@@ -48,19 +56,6 @@ class ExprTypeChecker:
         except (KeyError, SemanticError):
             return isinstance(expr, FieldAccess)    # EnumName.Member
         return False
-
-    _warned: set[tuple] = set()
-
-    # Report a warning for an expression (an expression is checked several times).
-    def _warn_once(self, expr: Expr, message: str) -> None:
-        """One message per source position."""
-        line, col = getattr(expr, 'line', None), getattr(expr, 'col', None)
-        key = (getattr(expr, 'filename', None), line, col, message)
-        if line is None or key in self._warned:
-            return
-        self._warned.add(key)
-        from errors import print_error
-        print_error(None, line, col or 1, message, filename=key[0], severity='warning')
 
     def check(self, expr, read_check_enabled: bool = True) -> ExprType:
         """Type-check an expression and return its semantic type info."""
@@ -117,6 +112,8 @@ class ExprTypeChecker:
 
         if isinstance(expr, SubscriptExpr):
             arr_t: ExprType = self.check(expr.array, read_check_enabled=read_check_enabled)
+            if arr_t.kind == ExprKind.LVALUE and arr_t.sem_type.is_pointer:
+                return self.check(pointer_subscript(expr), read_check_enabled=read_check_enabled)
             if arr_t.kind != ExprKind.ADDR:
                 raise SemanticError("Subscript requires array address", node=expr)
             
@@ -263,11 +260,12 @@ class ExprTypeChecker:
 
             # Convert LVALUE to VALUE when used in expression context (reading)
             # LVALUE means "location that can be written to", but when used in
-            # an expression, we're reading from it (e.g., ptr^ + 1 or arr[i] + 1)
+            # an expression, we're reading from it (e.g., ptr^ + 1 or arr[i] + 1).
+            # A pointer read from a field or an element is an address like a pointer variable.
             if lt.kind == ExprKind.LVALUE:
-                lt = ExprType(lt.sem_type, ExprKind.VALUE)
+                lt = ExprType(lt.sem_type, ExprKind.ADDR if lt.sem_type.is_pointer else ExprKind.VALUE)
             if rt.kind == ExprKind.LVALUE:
-                rt = ExprType(rt.sem_type, ExprKind.VALUE)
+                rt = ExprType(rt.sem_type, ExprKind.ADDR if rt.sem_type.is_pointer else ExprKind.VALUE)
 
             # aritmetika
             if op in {
@@ -429,7 +427,7 @@ class ExprTypeChecker:
                 if arg_t.sem_type.is_struct and not arg_t.sem_type.is_pointer:
                     raise SemanticError("LOW/HIGH not supported for struct values", node=expr)
                 if name_upper == "HIGH" and arg_t.sem_type.width == 1 and not self._is_constant(arg):
-                    self._warn_once(expr, "HIGH() of a BYTE expression is always 0")
+                    warn_once(expr, "HIGH() of a BYTE expression is always 0")
                 return ExprType(SemType("BYTE", False), ExprKind.VALUE)
 
             fs: FuncSymbol = self.func_table.lookup(expr.name, node=expr)

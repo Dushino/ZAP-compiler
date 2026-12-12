@@ -1,0 +1,8 @@
+.module "hidden"
+byte v
+func byte twice(byte x) #NOEXPORT
+    return x * 2
+end
+proc open()
+    v = twice(5)
+end

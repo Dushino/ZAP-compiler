@@ -4,5 +4,10 @@ These messages was captured during Claude sessions. Shows complexity of the lang
 
 ## Claude messages
 
-- 2026-12-12 Všech 15 operátorů prochází všemi kombinacemi šířek bez chyby (přes **330 000** výsledků).
+2026-12-12
 
+- Všech 15 operátorů prochází všemi kombinacemi šířek bez chyby (přes **330 000** výsledků).
+- Všechny matice prošly bez jediné chybné hodnoty (mj. 250 312 konstantních a 325 620 mezních).
+
+- 7:03 PM Pokračuj po obnovení limitu
+- 7:10 You've hit your 5-hour limit · resets 9:10pm

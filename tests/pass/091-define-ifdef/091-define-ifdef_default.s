@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py tests/pass/091-define-ifdef/091-define-ifdef.zap -o tests/pass/091-define-ifdef/091-define-ifdef_default.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
@@ -27,7 +30,7 @@ GLOBAL_START:
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/091-define-ifdef/091-define-ifdef.zap 4: proc main()
+; /home/dusan/src/ZAP-compiler/tests/pass/091-define-ifdef/091-define-ifdef.zap 6: proc main()
 ; -- Procedure MAIN --
 _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/091-define-ifdef/091-define-ifdef.zap 9:     result = result + 1

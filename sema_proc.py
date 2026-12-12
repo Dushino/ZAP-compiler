@@ -97,7 +97,7 @@ class ProcAnalyzer:
         except SemanticError as proc_error:
             # If not a procedure, try to find it as a function (functions can be
             # called without using the return value).
-            if self.func_table is not None:
+            if self.func_table is not None and not self.procs.defines(call.name):
                 try:
                     fs = self.func_table.lookup(call.name, node=call)
                     if len(call.args) > fs.param_count:

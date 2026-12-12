@@ -554,8 +554,8 @@ port byte DATA_PORT @$D201 #WR
 
 Modifiers:
 - `#KEEP` — Prevents the symbol (procedure, function, global variable, or const) from being removed by dead-code elimination even if it is not referenced elsewhere.
-- `#NOEXPORT` — In a `.module` file: the procedure, struct, union or enum is not visible in files that include the module.
-- `#EXPORT` — In a file that is *not* a `.module`: makes a struct, union or enum visible in files that include it.
+- `#NOEXPORT` — In a `.module` file: the name belongs to the module. Files that include it cannot use the procedure, struct, union or enum; the use of a variable, constant or function is reported by a warning.
+- `#EXPORT` — Accepted for compatibility; everything without `#NOEXPORT` is visible.
 - `#RD` / `#WR` — Read/write qualifiers used together with the `port` prefix to indicate whether the port is readable and/or writable. If neither `#RD` nor `#WR` is specified, both are allowed by default. See the "Port Variables" section.
 - `#PORT` — Deprecated suffix form of the `port` prefix (accepted with a warning).
 - `#ASM` — Marks a `proc` or `func` as a **pure assembly procedure/function**. The entire body between the declaration and `end` is treated as raw ca65 assembly text. The parameter name equates are still emitted before the body so that assembly code can reference them. No automatic `RTS` is emitted. This is intended for interrupt service routines, hardware access routines, and other low-level code that must control its own exit sequence.
@@ -617,10 +617,8 @@ Rules and notes for `#asm` procedures and functions:
 Rules and notes (general modifiers):
 - What an including file sees:
 
-  | | procedures | functions, variables, constants | structs, unions, enums |
-  |---|---|---|---|
-  | from a `.module` file | all except `#NOEXPORT` | all (`#NOEXPORT` is accepted, but not checked yet) | all except `#NOEXPORT` |
-  | from a plain file | all | all | only with `#EXPORT` |
+  - from a `.module` file: everything except the names marked `#NOEXPORT`;
+  - from a plain file: everything. `#EXPORT` and `#NOEXPORT` have no effect there.
 - `#KEEP` does **not** imply exporting; use `#EXPORT` if you want the symbol to be visible to includes.
 - `#RD` and `#WR` are only valid on port declarations (`port` prefix; see "Port Variables"), on port struct definitions and on their fields.
 - Modifiers may be combined (e.g., `#KEEP #NOEXPORT`) and are parsed in any order.
@@ -1646,7 +1644,8 @@ variable is always treated as positive. The `to` bound and the step are evaluate
 before the first iteration: changing the bound or step variable inside the loop does not
 change the number of passes. The loop variable must not wrap around past 0 or past its
 maximum: `for i = 250 to 255 step 10` with a `byte` `i` does not stop, and neither does
-`for i = 0 to 256` (use a `word` variable for 256 iterations).
+`for i = 0 to 256` (use a `word` variable for 256 iterations). When the bounds are constants
+and the body contains no `break` or `return`, the compiler reports a warning.
 To include a specific last value, set `to` one step past it (e.g., `for i = 0 to 10` includes 9 with step 1; `for i = 0 to 110 step 10` includes 100).
 
 **Data types:** The loop variable may be `byte`, `word`, `long`, or a pointer. The `to` bound and `step` are widened to match the loop variable type.
@@ -2331,7 +2330,7 @@ proc main()
 end
 ```
 
-Note: parameters and local variables are not stored on the stack, so recursive calls overwrite them; true recursion is not supported. 
+Note: parameters and local variables are not stored on the stack, so recursive calls overwrite them; true recursion is not supported. The example works because `n` is not needed after the recursive call. When a variable is still needed (`return n * fac(n - 1)`), the compiler reports a warning.
 
 ---
 
@@ -2556,6 +2555,8 @@ proc use_pointer_fields()
     v = h.sptr^.val
 end
 ```
+
+A pointer field can also be indexed and used in pointer arithmetic: `h.bptr[i]`, `(h.wptr + 1)^`. The same holds for elements of arrays of pointers (`table[k][i]`). When a pointer is used many times, copy it to a pointer variable: the variable is in zero page, so the access is shorter.
 
 A pointer field to a struct type enables access to the target struct's fields using the `ptr^.field` syntax. Note that the compiler does not perform lifetime or aliasing checks; the programmer is responsible for ensuring that the pointed-to variable remains in scope.
 

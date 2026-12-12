@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py tests/pass/076-CPU-as-symbol1/076-CPU-as-symbol1.zap -o tests/pass/076-CPU-as-symbol1/076-CPU-as-symbol1_default.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
@@ -36,7 +39,7 @@ _HELPER:
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/076-CPU-as-symbol1/076-CPU-as-symbol1.zap 14: proc main()
+; /home/dusan/src/ZAP-compiler/tests/pass/076-CPU-as-symbol1/076-CPU-as-symbol1.zap 19: proc main()
 ; -- Procedure MAIN --
 _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/076-CPU-as-symbol1/076-CPU-as-symbol1.zap 20:     helper()

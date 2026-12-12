@@ -1,4 +1,4 @@
-te; Fail test: reading a local byte variable before any assignment
+; Fail test: reading a local byte variable before any assignment
 ; Expected: SemanticError "Use of uninitialized variable 'X'"
 
 proc main()

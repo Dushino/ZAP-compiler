@@ -1,0 +1,8 @@
+.module "hidden"
+byte v
+proc reset() #NOEXPORT
+    v = 0
+end
+proc open()
+    reset()
+end

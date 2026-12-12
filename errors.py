@@ -63,6 +63,18 @@ def print_error(src, line, col, msg, filename: str | None = None, severity: str 
         print(f"{fname}:{line_num}:{col_num}: {severity}: {msg}")
 
 
+_warned: set[tuple] = set()
+
+
+# Warning at the position of an AST node.
+def warn_once(node, message: str) -> None:
+    """One message per source position (expressions are checked several times)."""
+    line, col, fname = (getattr(node, name, None) for name in ("line", "col", "filename"))
+    if line and (fname, line, col, message) not in _warned:
+        _warned.add((fname, line, col, message))
+        print_error(None, line, col or 1, message, filename=fname, severity='warning')
+
+
 def print_exception(e: Exception, filename: str | None = None):
     """Format and print an exception using the compiler's error style."""
     if isinstance(e, CompileError) and e.line is not None:

@@ -538,6 +538,51 @@ def case_label_value(label, switch_t: SemType, symtab) -> int:
     return stored
 
 
+# Warning for a FOR loop with constant bounds whose variable wraps around before it reaches them.
+def warn_endless_for(st, var_t: SemType, symtab) -> None:
+    """`for i = 0 to 256` with a BYTE: i < 256 always holds.  Not reported when the body can
+    leave the loop by BREAK or RETURN."""
+    from errors import warn_once
+    from sema import eval_const_expr
+
+    def constant(expr) -> int | None:
+        """Value of a bound, None when it is known only at run time."""
+        try:
+            return eval_const_expr(expr, symtab, width=4)
+        except SemanticError:
+            return None
+
+    step: int | None = constant(st.step) if st.step is not None else 1
+    start, end, limit = constant(st.start), constant(st.end), 1 << (8 * var_t.width)
+    if step is None or end is None:
+        return
+    endless: bool = step == 0 or step > 0 and end >= limit
+    if start is not None and not endless and end >= 0:
+        # value with which the loop would stop
+        passes: int = max(0, -((start - end) // step) if step > 0 else -((end - start) // -step))
+        endless = not 0 <= start + passes * step < limit
+    if endless and not _leaves_loop(st.body):
+        kind: str = "pointer" if var_t.is_pointer else var_t.base.upper()
+        warn_once(st, f"FOR loop never ends: {kind} variable '{st.var.name}' cannot reach the bound {end}"
+                  + ("" if step == 1 else f" with step {step}"))
+
+
+# Does a loop body contain a RETURN or a BREAK that belongs to the loop?
+def _leaves_loop(body, own_break: bool = True) -> bool:
+    """own_break is False inside of nested loops and switches."""
+    from ast_nodes import BreakStmt, ForStmt, IfStmt, RepeatUntilStmt, ReturnStmt, SwitchStmt, WhileStmt
+    for st in body or []:
+        if isinstance(st, ReturnStmt) or own_break and isinstance(st, BreakStmt):
+            return True
+        if isinstance(st, IfStmt) and (_leaves_loop(st.then_body, own_break) or _leaves_loop(st.else_body, own_break)):
+            return True
+        if isinstance(st, (WhileStmt, RepeatUntilStmt, ForStmt)) and _leaves_loop(st.body, False):
+            return True
+        if isinstance(st, SwitchStmt) and any(_leaves_loop(c.body, False) for c in st.cases):
+            return True
+    return False
+
+
 # Initialized locals at the places from where BREAK / CONTINUE leave a loop or switch.
 @dataclass
 class _Exits:
@@ -679,6 +724,7 @@ def validate_body_exprs(
             except Exception:
                 pass
             _check_body(st.body, initialized, _Exits())
+            warn_endless_for(st, validate_expr_fn(st.var, st, read_check_enabled=False).sem_type, symtab)
 
         elif isinstance(st, SwitchStmt):
             sw_type = validate_expr_fn(st.expr, st)

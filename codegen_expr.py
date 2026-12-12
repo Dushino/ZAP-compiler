@@ -32,7 +32,7 @@ from ast_nodes import (
 from regopt import VOLATILE_MARK
 from sema import const_literal
 from sema_shared import case_label_value
-from sema_expr import ExprTypeChecker
+from sema_expr import ExprTypeChecker, pointer_subscript
 from sema_proc import AnalyzedProc
 from sema_func import AnalyzedFunc
 
@@ -4474,6 +4474,8 @@ class CodeGen:
         indices: list[Expr] = []
         cur: Expr = expr
         while isinstance(cur, SubscriptExpr):
+            if self._is_pointer_element(cur.array):
+                return None
             indices.append(cur.index)
             cur = cur.array
         if not isinstance(cur, Identifier):
@@ -5226,6 +5228,8 @@ class CodeGen:
         if isinstance(expr, DerefExpr):
             return self._analyse_pointer(fold_expr(subst_const(expr.pointer, cast(SymbolTable, self.current_symtab))))
         if isinstance(expr, SubscriptExpr):
+            if self._is_pointer_element(expr.array):
+                return self._analyse_location(pointer_subscript(expr))
             indices, base = self._collect_subscript_indices(expr)
             dims: list
             if isinstance(base, FieldAccess):
@@ -5255,6 +5259,14 @@ class CodeGen:
                     terms.append((index, scale))
             return label, pointer, off, terms
         return None, expr, 0, []        # struct-returning call: its value is the address
+
+    # A pointer stored in a struct field or in an array element (h.ptr, pa[i]).
+    def _is_pointer_element(self, expr: Expr) -> bool:
+        """Its subscript h.ptr[i] means (h.ptr + i)^."""
+        if not isinstance(expr, (SubscriptExpr, FieldAccess)):
+            return False
+        t: ExprType = self.tc_check(expr, read_check_enabled=False)
+        return t.kind == ExprKind.LVALUE and t.sem_type.is_pointer
 
     # Address given by a pointer-valued expression, in the form of _analyse_location.
     def _analyse_pointer(self, expr: Expr) -> tuple[str | None, Expr | None, int, list[tuple[Expr, int]]]:

@@ -2,6 +2,7 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py -6502 -O1 /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe.zap -o /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe_6502_O1.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.SETCPU "6502"
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
 ; ---------------------------------------------------------------------------

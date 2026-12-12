@@ -325,7 +325,7 @@ expr_list       ::= expression { "," expression } ;
    - PORT VARIABLES: Hardware port-mapped variables declared with the port prefix (e.g., port byte POKEY_AUDF1 @$D200 #WR); use #RD and #WR to restrict access direction
    - DECLARATION MODIFIERS: Trailing modifiers may be attached to top-level declarations, struct definitions,
      struct fields, procedures, and functions. Supported modifiers include `#KEEP` (prevent dead-code
-     elimination), `#NOEXPORT` (do not export from a module), `#EXPORT` (force export from non-module file),
+     elimination), `#NOEXPORT` (do not export from a module), `#EXPORT` (accepted, no effect),
      and `#RD` / `#WR` (access direction of ports). Modifiers may be combined and are case-insensitive.
    - ELSEIF SUPPORT: Multiple conditional branches (if-elseif-elseif-else-end)
    - CONTINUE STATEMENT: Skip to next loop iteration in for/while/repeat loops.

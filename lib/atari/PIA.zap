@@ -25,6 +25,8 @@
 ; PIA (6520) Address Equates
 ; https://www.atariarchives.org/mapping/memorymap.php
 ;-------------------------------------------------------------------------
+.module "PIA"
+
 
 ; Read / write Addresses
 port struct PIA_RD_struct

@@ -2,6 +2,9 @@
 ; Command: /home/dusan/src/ZAP-compiler/.venv/bin/python3 compiler.py tests/pass/073-directives/073-directives.zap -o tests/pass/073-directives/073-directives_default.s
 ; ==============================
 .DEBUGINFO +  ; Enable debug information for symbol names
+.IFP02
+.SETCPU "65C02"
+.ENDIF
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 .FEATURE	dollar_in_identifiers
@@ -27,7 +30,7 @@ GLOBAL_START:
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/073-directives/073-directives.zap 4: proc test1()
+; /home/dusan/src/ZAP-compiler/tests/pass/073-directives/073-directives.zap 5: proc test1()
 ; -- Procedure TEST1 --
 _TEST1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/073-directives/073-directives.zap 7:         result = result + $01
@@ -38,7 +41,7 @@ _TEST1:
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/073-directives/073-directives.zap 11: proc test2()
+; /home/dusan/src/ZAP-compiler/tests/pass/073-directives/073-directives.zap 21: proc test2()
 ; -- Procedure TEST2 --
 _TEST2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/073-directives/073-directives.zap 25:         result = result + $01
@@ -49,7 +52,7 @@ _TEST2:
 
 
 ; ---------------------------------------------------------------------------
-; /home/dusan/src/ZAP-compiler/tests/pass/073-directives/073-directives.zap 19: proc main()
+; /home/dusan/src/ZAP-compiler/tests/pass/073-directives/073-directives.zap 37: proc main()
 ; -- Procedure MAIN --
 _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/073-directives/073-directives.zap 38:     test1()

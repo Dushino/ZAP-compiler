@@ -6,7 +6,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 
 **Current version**: 0.9.6
-**Test suite**: 298 pass-tests · 171 fail-tests · all passing
+**Test suite**: 297 pass-tests · 178 fail-tests · all passing
 **Benchmark**: Sieve of Eratosthenes — ZAP! **0.830s** vs Action! 1.52s (PAL, SDMCTL=0, 45.4% faster)
 
 ---

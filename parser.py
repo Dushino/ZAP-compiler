@@ -242,6 +242,8 @@ class Parser:
                             self.advance()
                     else:
                         self._unknown_directive(directive, dot_line, dot_col)
+                elif self.cur.type == TOK_KEYWORD:
+                    self._unknown_directive(self.cur.value, dot_line, dot_col)
                 else:
                     self.error("Expected identifier after '.'")
             elif self.cur.type == TOK_KEYWORD and self.cur.value == "STRUCT":
@@ -1694,6 +1696,8 @@ class Parser:
                     return InfoDirective(msg, dot_line, dot_col)
                 else:
                     self._unknown_directive(directive, dot_line, dot_col)
+            elif self.cur.type == TOK_KEYWORD:
+                self._unknown_directive(self.cur.value, dot_line, dot_col)
             else:
                 self.error("Expected identifier after '.'")
 

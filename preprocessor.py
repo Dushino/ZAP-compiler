@@ -30,11 +30,13 @@ class Preprocessor:
         output_lines = []
         kept_line_numbers: list[int] = []
         
-        # Stack to track nested conditionals: (is_active, has_matched, start_line)
+        # Stack to track nested conditionals: (is_active, has_matched, start_line); has_matched
+        # is None for a conditional of ca65 (.if, .ifblank ... in an ASM block), which stays
+        # in the text with its .else and .endif
         # is_active: whether we're currently including code
         # has_matched: whether any branch in this if/elif/else chain has matched
         # start_line: 1-based line number of the opening .ifdef/.ifndef
-        cond_stack = [(True, False, 0)]
+        cond_stack: list[tuple[bool, bool | None, int]] = [(True, False, 0)]
         
         i = 0
         while i < len(lines):
@@ -65,8 +67,6 @@ class Preprocessor:
             
             if stripped.startswith('.ifdef '):
                 parts = line.strip().split()
-                if len(parts) < 2:
-                    raise PreprocessorError("Missing symbol in .ifdef", i + 1)
                 symbol = parts[1].strip().upper()
                 
                 # Only check condition if parent is active
@@ -79,8 +79,6 @@ class Preprocessor:
 
             if stripped.startswith('.ifndef '):
                 parts = line.strip().split()
-                if len(parts) < 2:
-                    raise PreprocessorError("Missing symbol in .ifndef", i + 1)
                 symbol = parts[1].strip().upper()
 
                 # Only check condition if parent is active
@@ -91,7 +89,17 @@ class Preprocessor:
                 i += 1
                 continue
             
-            if stripped == '.else':
+            if stripped in ('.ifdef', '.ifndef'):
+                raise PreprocessorError(f"Missing symbol in {stripped}", i + 1)
+
+            if stripped.startswith('.if'):
+                cond_stack.append((cond_stack[-1][0], None, i + 1))
+
+            elif stripped in ('.else', '.endif') and cond_stack[-1][1] is None:
+                if stripped == '.endif':
+                    cond_stack.pop()
+
+            elif stripped == '.else':
                 if len(cond_stack) <= 1:
                     raise PreprocessorError("Unexpected .else without .ifdef/.ifndef", i + 1)
                 
@@ -104,7 +112,7 @@ class Preprocessor:
                 i += 1
                 continue
             
-            if stripped == '.endif':
+            elif stripped == '.endif':
                 if len(cond_stack) <= 1:
                     raise PreprocessorError("Unexpected .endif without .ifdef/.ifndef", i + 1)
                 cond_stack.pop()

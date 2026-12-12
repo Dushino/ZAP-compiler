@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Structs, unions and enums of an included file without `.module` are visible like everything
+  else in it; `#EXPORT` is not needed any more.
+- The difference of two pointers stored in fields or array elements is the distance in
+  elements, as for pointer variables.
+
 ### Changed — what used to be ignored is now an error
 
 - **Unknown command line options**, a second source file and missing option values.
@@ -41,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function did not have to set.
 - Names used only in `asm` blocks nested in `if` / loops, or only in struct literals, were
   removed as unused.
+- Warnings showed a wrong line number in files with `.include` or `.ifdef` lines.
 - `lib/atari/PIA.zap` contained a misspelled directive.
 
 - **An operand next to a function call** could be destroyed by the call: `a + f(x) + 1`,
@@ -89,7 +97,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that the target processor does not have.
 - Directives in upper case and with comments, `end ; comment` after an `asm` block.
 - Tools `generated_tests/docs/check_docs.py` and `check_messages.py` (documentation against
-  the compiler), `combo.py --const`, `mathcheck.py`. New tests 310–329 and fail/149–166.
+  the compiler), `combo.py --const`, `mathcheck.py`. New tests 310–331 and fail/149–172.
+- `h.ptr[i]`, `table[k][i]` and `(h.ptr + i)^`: pointers stored in struct fields and arrays
+  can be indexed and used in pointer arithmetic directly.
+- **Warnings**: a FOR loop whose constant bounds can never be reached (`for i = 0 to 256` with
+  a `byte`), a recursive call that overwrites a local variable still needed after it, and the
+  use of a `#NOEXPORT` variable, constant or function in another file.
+- Conditional directives of ca65 (`.if` ... `.endif`) can be used in `asm` blocks.
 - A `volatile` pointer also protects the data behind it; `PEEK` and `POKE` are always
   performed.
 - Struct values can be assigned, passed and compared at any location (`arr[i] = p^`,

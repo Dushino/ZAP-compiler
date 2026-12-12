@@ -21,10 +21,10 @@ from sema_func import FuncAnalyzer
 from codegen_expr import CodeGen
 from dce import dce_block
 from asm_blocks import hide_asm_blocks, restore_asm_blocks
-from errors import SemanticError
+from errors import SemanticError, warn_once
 from ast_walker import walk_expr, walk_stmt, walk_initializer, address_taken_names, map_identifiers
 from collections import deque
-from dataclasses import replace
+from dataclasses import fields, is_dataclass, replace
 from typing import Any, Callable, cast
 
 # Pseudo-function names handled in codegen that are excluded from call-graph
@@ -563,12 +563,51 @@ def _add_edge(a: str, b: str, graph: dict[str, set[str]], class_key: dict[str, t
     graph.setdefault(b, set()).add(a)
 
 
+# Locals around the calls of every routine.
+class _CallLiveness(dict[tuple[str, str], set[str]]):
+    """(caller, callee) → locals that must not share memory with those of the callee.
+    needed: (caller, callee) → {local: statement}, those that are read after the call; a
+    recursive call would overwrite them."""
+
+    def __init__(self) -> None:
+        """No calls yet."""
+        super().__init__()
+        self.needed: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def record(self, caller: str, callee: str, across: set[str], after: set[str] | None = None, st: Any = None) -> None:
+        """One call; st is the statement that contains it."""
+        self.setdefault((caller, callee), set()).update(across)
+        for local in after or ():
+            self.needed.setdefault((caller, callee), {}).setdefault(local, st)
+
+
+# Locals in expressions that are read outside of the arguments of the calls of `callee`.
+def _used_beside_call(exprs: list, callee: str, name_to_id: dict[str, str]) -> set[str]:
+    """`n * f(n - 1)` → n, `f(n - 1)` → nothing."""
+    from ast_nodes import CallExpr, IntLiteral
+
+    def without_args(node: Any) -> Any:
+        """Copy of an expression with the calls of callee replaced by 0."""
+        if isinstance(node, CallExpr) and node.name == callee:
+            return IntLiteral(0)
+        if isinstance(node, list):
+            return [without_args(v) for v in node]
+        if not is_dataclass(node) or isinstance(node, type):
+            return node
+        return replace(node, **{f.name: without_args(getattr(node, f.name)) for f in fields(node)})
+
+    used: set[str] = set()
+    for e in exprs:
+        used |= _expr_used_locals(without_args(e), name_to_id)
+    return used
+
+
 def _liveness_block(
     statements: list,
     live_out: set[str],
     name_to_id: dict[str, str],
     valid_callees: set[str],
-    call_live_across: dict[tuple[str, str], set[str]],
+    call_live_across: _CallLiveness,
     caller_name: str,
     graph: dict[str, set[str]],
     class_key: dict[str, tuple],
@@ -589,7 +628,7 @@ def _liveness_block(
             live = set(name_to_id.values()) | live
             _add_interference(live, graph, class_key)
             for callee in _stmt_call_names(st) & valid_callees:
-                call_live_across.setdefault((caller_name, callee), set()).update(live)
+                call_live_across.record(caller_name, callee, live)
             continue
 
         if isinstance(st, CallStmt):
@@ -601,7 +640,10 @@ def _liveness_block(
             # variables must not share slots with any of their locals.
             for callee in _stmt_call_names(st):
                 if callee in valid_callees:
-                    call_live_across.setdefault((caller_name, callee), set()).update(live | uses)
+                    # the arguments of the statement's own call are not needed any more
+                    nested: bool = any(callee in _expr_call_names(a) for a in st.args)
+                    call_live_across.record(caller_name, callee, live | uses,
+                                            live | (_used_beside_call(st.args, callee, name_to_id) if nested else set()), st)
             live = live | uses
             _add_interference(live, graph, class_key)
             continue
@@ -612,20 +654,19 @@ def _liveness_block(
             if not isinstance(st.lhs, Identifier):
                 uses_lhs = _expr_used_locals(st.lhs, name_to_id)
 
-            call_names = _stmt_call_names(st)
-            for callee in call_names:
-                if callee in valid_callees:
-                    # Include both argument variables (uses_rhs) and lhs sub-expressions:
-                    # all are live AT the call point and must not share slots with callee locals.
-                    call_live_across.setdefault((caller_name, callee), set()).update(live | uses_lhs | uses_rhs)
-
             defs: set[str] = set()
             if isinstance(st.lhs, Identifier):
                 key = st.lhs.name.upper() if isinstance(st.lhs.name, str) else st.lhs.name
                 if key in name_to_id:
                     defs.add(name_to_id[key])
-            else:
-                uses_lhs = _expr_used_locals(st.lhs, name_to_id)
+
+            for callee in _stmt_call_names(st):
+                if callee in valid_callees:
+                    # Include both argument variables (uses_rhs) and lhs sub-expressions:
+                    # all are live AT the call point and must not share slots with callee locals.
+                    sides: list = [st.rhs] if defs or isinstance(st.lhs, Identifier) else [st.lhs, st.rhs]
+                    call_live_across.record(caller_name, callee, live | uses_lhs | uses_rhs,
+                                            (live - defs) | _used_beside_call(sides, callee, name_to_id), st)
 
             for d in defs:
                 for l in live:
@@ -639,7 +680,7 @@ def _liveness_block(
             call_names = _stmt_call_names(st)
             for callee in call_names:
                 if callee in valid_callees:
-                    call_live_across.setdefault((caller_name, callee), set()).update(uses)
+                    call_live_across.record(caller_name, callee, uses, _used_beside_call([st.expr], callee, name_to_id), st)
             live = uses
             _add_interference(live, graph, class_key)
             continue
@@ -678,7 +719,7 @@ def _liveness_block(
             cond_live_out = then_in | else_in
             for callee in cond_calls:
                 if callee in valid_callees:
-                    call_live_across.setdefault((caller_name, callee), set()).update(cond_live_out | cond_uses)
+                    call_live_across.record(caller_name, callee, cond_live_out | cond_uses, cond_live_out | _used_beside_call([st.cond], callee, name_to_id), st)
             live = cond_uses | cond_live_out
             _add_interference(live, graph, class_key)
             continue
@@ -708,7 +749,7 @@ def _liveness_block(
             cond_live_out = body_in | live
             for callee in cond_calls:
                 if callee in valid_callees:
-                    call_live_across.setdefault((caller_name, callee), set()).update(cond_live_out | cond_uses)
+                    call_live_across.record(caller_name, callee, cond_live_out | cond_uses, cond_live_out | _used_beside_call([st.cond], callee, name_to_id), st)
             live = loop_live_in
             _add_interference(live, graph, class_key)
             continue
@@ -738,7 +779,7 @@ def _liveness_block(
             cond_live_out = body_in | live
             for callee in cond_calls:
                 if callee in valid_callees:
-                    call_live_across.setdefault((caller_name, callee), set()).update(cond_live_out | cond_uses)
+                    call_live_across.record(caller_name, callee, cond_live_out | cond_uses, cond_live_out | _used_beside_call([st.cond], callee, name_to_id), st)
             live = loop_live_in
             _add_interference(live, graph, class_key)
             continue
@@ -807,7 +848,7 @@ def _liveness_block(
 
             for callee in loop_calls:
                 if callee in valid_callees:
-                    call_live_across.setdefault((caller_name, callee), set()).update(loop_live_in | loop_uses)
+                    call_live_across.record(caller_name, callee, loop_live_in | loop_uses, loop_live_in, st)
 
             live = loop_live_in
             _add_interference(live, graph, class_key)
@@ -837,7 +878,7 @@ def _liveness_block(
                 merged |= ci
             for callee in cond_calls:
                 if callee in valid_callees:
-                    call_live_across.setdefault((caller_name, callee), set()).update(merged | cond_uses)
+                    call_live_across.record(caller_name, callee, merged | cond_uses, merged | _used_beside_call([st.expr], callee, name_to_id), st)
             live = cond_uses | merged
             _add_interference(live, graph, class_key)
             continue
@@ -860,7 +901,7 @@ def _liveness_inits(
     live_out: set[str],
     name_to_id: dict[str, str],
     valid_callees: set[str],
-    call_live_across: dict[tuple[str, str], set[str]],
+    call_live_across: _CallLiveness,
     caller_name: str,
     graph: dict[str, set[str]],
     class_key: dict[str, tuple],
@@ -873,14 +914,13 @@ def _liveness_inits(
             continue
 
         uses = _init_used_locals(init, name_to_id)
-        call_names = _init_call_names(init)
-        for callee in call_names:
-            if callee in valid_callees:
-                call_live_across.setdefault((caller_name, callee), set()).update(live)
         defs: set[str] = set()
         key = sym.name.upper() if isinstance(sym.name, str) else sym.name
         if key in name_to_id:
             defs.add(name_to_id[key])
+        for callee in _init_call_names(init):
+            if callee in valid_callees:
+                call_live_across.record(caller_name, callee, live, live - defs, init)
 
         for d in defs:
             for l in live:
@@ -890,6 +930,23 @@ def _liveness_inits(
         _add_interference(live, graph, class_key)
 
     return live
+
+
+# Warning for recursive calls that destroy a local variable which is still needed.
+def _warn_recursion(calls: _CallLiveness, transitive_calls: dict[str, set[str]], routines: dict[str, Any]) -> None:
+    """Locals have fixed addresses.  Recursion without such a variable (`if n / f(n - 1)` as the
+    last statement) works and is not reported."""
+    for (caller, callee), needed in calls.needed.items():
+        if caller != callee and caller not in transitive_calls.get(callee, set()):
+            continue
+        by_statement: dict[int, tuple[Any, list[str]]] = {}
+        for local_id, st in needed.items():
+            node = st if getattr(st, "line", 0) else routines[caller]
+            by_statement.setdefault(id(node), (node, []))[1].append(local_id.split("::", 1)[1])
+        for node, names in by_statement.values():
+            names = [n for n in names if not n.startswith("FOR_")] or names
+            warn_once(node, f"Recursive call of '{callee}' overwrites {', '.join(sorted(names))} of '{caller}', "
+                            "which is needed after the call (local variables are not stored on a stack)")
 
 
 def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int, set[str]] | None = None) -> dict[str, str]:
@@ -1035,7 +1092,7 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
 
     # Liveness + interference
     graph: dict[str, set[str]] = {}
-    call_live_across: dict[tuple[str, str], set[str]] = {}
+    call_live_across = _CallLiveness()
 
     for ap in analyzed_procs:
         name_to_id = {
@@ -1111,6 +1168,8 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
                     if indirect_callee not in transitive_calls[caller]:
                         transitive_calls[caller].add(indirect_callee)
                         changed = True
+
+    _warn_recursion(call_live_across, transitive_calls, {r.ast.name: r.ast for r in list(analyzed_procs) + list(analyzed_funcs)})
 
     # Cross-call interference: locals live across a call interfere with callee locals
     # AND all transitively called locals.
@@ -1598,6 +1657,18 @@ def prioritize_locals_to_zp(analyzed_procs, analyzed_funcs) -> None:
             sym.zp_priority = -1  # Mark as "not allocated to ZP"
 
 
+# #NOEXPORT variables, constants and functions of .module files → hidden in other files.
+def _collect_private_names(program, global_symtab, func_table) -> None:
+    """Procedures carry the same information in ProcSymbol, types are hidden from the parser."""
+    is_module = (getattr(program, "debug", None) or {}).get("file_is_module") or {}
+    for d in program.decls:
+        if isinstance(d, Declaration) and d.noexport:
+            global_symtab.private.update({x.name.upper(): x.filename for x in d.declarators if is_module.get(x.filename)})
+    for p in program.procs:
+        if isinstance(p, FuncDecl) and p.noexport and is_module.get(p.filename):
+            func_table.private[p.name.upper()] = p.filename
+
+
 # Declaration of scalar constants (no storage, only compile-time values).
 def _is_scalar_const(d) -> bool:
     """const byte / word / long / pointer without dimensions."""
@@ -1636,6 +1707,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     func_table = FuncTable()
     struct_registry = StructRegistry()
     global_symtab.struct_registry = struct_registry     # SIZEOF() in constant expressions
+    _collect_private_names(program, global_symtab, func_table)
 
     # --- declarations ---
     decl_an = DeclarationAnalyzer(

@@ -378,7 +378,7 @@ local, is optimised. A variable shared with an interrupt handler must therefore 
 
 `.module` files export their symbols and procedures for use by including files. The module system:
 - Loads every file once; files that include each other are accepted, but types are not visible across such a cycle.
-- Hides procedures and types marked `#NOEXPORT`; types of files without `.module` need `#EXPORT`. (`#NOEXPORT` of functions and variables is not checked.)
+- Hides names marked `#NOEXPORT` in a `.module` file: types from the parser (`exported_types`), procedures in `ProcTable`, variables, constants and functions in `symbols.check_exported()`, which compares the file of the use with the file of the owner and prints a warning.
 - Finds `.module` and `.include` lines in one place (`_split_directives`), outside of ASM blocks.
 - Ensures module constructors (`proc Constructor()`) are always included even if not directly called.
 - Propagates struct and enum definitions across module boundaries.
@@ -395,6 +395,8 @@ The ZP budget is determined by the first usable ZP address:
 - **Default** (neither given): all 256 bytes of ZP are available (`zp_start = 0`).
 
 The available ZP space is always `256 - zp_start` bytes. The compiler detects ZP overflow at compile time and reports a clear error if allocations exceed the budget.
+
+The same liveness data give the warning about recursion (`_warn_recursion`): a local that is read after a call that can reach its own routine again.
 
 Locals that are live-range-disjoint are also assigned to shared slots (`__LVSLOT_N`) to reduce total memory usage, with structs and arrays going to BSS slots (`__BSSSLOT_N`) and scalars/pointers going to zero page slots.
 
