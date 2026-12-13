@@ -400,6 +400,25 @@ error: FUNC must have RETURN
 **Cause**: A function has no `return` statement outside of `if`, loops and `switch`.
 **Fix**: Add `return expression` at the end of every function.
 
+### Procedure cannot return a value
+```
+error: RETURN in a procedure cannot have a value (only a function returns one)
+```
+**Fix**: Use `func` with a result type, or `return` without a value.
+
+### Interrupt handlers (#INTERRUPT)
+```
+error: RTI in a procedure with #INTERRUPT: the compiler restores the registers and adds RTI itself (leave the procedure with 'return', or write it completely in assembler: #INTERRUPT #ASM)
+error: 'VBI' is an interrupt handler (#INTERRUPT) and cannot be called
+error: 'VBI' is an interrupt handler (#INTERRUPT) and cannot be called (JSR in 'INSTALL')
+error: Interrupt handler 'VBI' cannot have parameters
+error: #INTERRUPT is only for procedures: an interrupt handler has no result
+error: 'MAIN' cannot be an interrupt handler
+```
+**Cause**: The processor starts the handler. `RTI` expects the flags on the stack in addition to the return address, which `JSR` does not put there. `RTI` in an `asm` block would leave the saved registers on the stack.
+**Fix**: Put code that is needed elsewhere, too, into an ordinary procedure. See
+[Interrupt Handlers](ZAP_LANGUAGE_REFERENCE.md#interrupt-handlers-interrupt).
+
 ### Default parameter values
 ```
 error: In procedure 'DRAW': non-default parameter 'Y' cannot follow parameters with default values

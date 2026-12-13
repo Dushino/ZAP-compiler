@@ -16,6 +16,7 @@ from tokenizer import Tokenizer, Token
 from token_types import *
 from ast_nodes import *
 from errors import SyntaxError, print_error
+from write_analysis import find_rti
 
 class Parser:
     """Parse ZAP source text into an AST program."""
@@ -38,6 +39,7 @@ class Parser:
         self.pos = 0
         # Debug maps
         self.current_proc_name: str | None = None
+        self.in_interrupt_proc = False          # the body of a procedure with #INTERRUPT is being parsed
         # Statement source: id(node) -> (filename, line, col, line_text)
         self.stmt_src: dict[int, tuple[str, int, int, str]] = {}
         # Declaration source: (filename, line, col, line_text)
@@ -555,24 +557,11 @@ class Parser:
                 params.append(p)
         self.expect(TOK_RBRACE)
 
-        # Optional declaration modifiers: #KEEP, #NOEXPORT, #EXPORT, #ASM
-        keep = False
-        noexport = False
-        export = False
-        pure_asm = False
-        while self.cur.type == TOK_DECLMOD:
-            val: str = self.cur.value.upper()
-            if val == 'KEEP':
-                keep = True
-            elif val == 'NOEXPORT':
-                noexport = True
-            elif val == 'EXPORT':
-                export = True
-            elif val == 'ASM':
-                pure_asm = True
-            else:
-                self.error(f"Unsupported declaration modifier '{val}'")
-            self.advance()
+        mods = self._parse_routine_modifiers()
+        interrupt = 'INTERRUPT' in mods
+        if interrupt:
+            self._check_interrupt_header(name, params, mods['INTERRUPT'])
+        keep, noexport, export, pure_asm = interrupt or 'KEEP' in mods, 'NOEXPORT' in mods, 'EXPORT' in mods, 'ASM' in mods
 
         # #asm proc: body was consumed by tokenizer as a raw ASM_BLOCK token
         if pure_asm:
@@ -581,7 +570,7 @@ class Parser:
             asm_body: str = self.cur.value
             self.advance()
             self.current_proc_name = None
-            return ProcDecl(name, params, [], [], keep=keep, noexport=noexport, export=export,
+            return ProcDecl(name, params, [], [], keep=keep, noexport=noexport, export=export, interrupt=interrupt,
                             pure_asm=True, asm_body=asm_body, line=start_line, col=start_col,
                             filename=self.filename)
 
@@ -593,14 +582,49 @@ class Parser:
                 seen_names.add(d.name)
             locals.append(decl)
 
+        self.in_interrupt_proc = interrupt
         while not (self.cur.type == TOK_KEYWORD and self.cur.value == "END"):
             body.append(self.parse_stmt())
+        self.in_interrupt_proc = False
 
         # consume END keyword
         self.expect(TOK_KEYWORD, "END")
 
         self.current_proc_name = None
-        return ProcDecl(name, params, locals, body, keep=keep, noexport=noexport, export=export, line=start_line, col=start_col, filename=self.filename)
+        return ProcDecl(name, params, locals, body, keep=keep, noexport=noexport, export=export, interrupt=interrupt, line=start_line, col=start_col, filename=self.filename)
+
+    # Modifiers behind the parameters of a procedure or function: name → token.
+    def _parse_routine_modifiers(self) -> dict[str, Token]:
+        """#KEEP, #NOEXPORT, #EXPORT, #ASM, #INTERRUPT in any order."""
+        found: dict[str, Token] = {}
+        while self.cur.type == TOK_DECLMOD:
+            name: str = self.cur.value.upper()
+            if name not in ('KEEP', 'NOEXPORT', 'EXPORT', 'ASM', 'INTERRUPT'):
+                self.error(f"Unsupported declaration modifier '{name}'")
+            found[name] = self.cur
+            self.advance()
+        return found
+
+    # An interrupt handler is started by the processor, not by a call.
+    def _check_interrupt_header(self, name: str, params: list[Parameter], modifier: Token) -> None:
+        """modifier: the token #INTERRUPT."""
+        if params:
+            raise SyntaxError(f"Interrupt handler '{name}' cannot have parameters", line=params[0].line, col=params[0].col)
+        if name.upper() in ('MAIN', 'CONSTRUCTOR'):
+            raise SyntaxError(f"'{name}' cannot be an interrupt handler", line=modifier.line, col=modifier.col)
+
+    # RTI in an ASM block would leave the handler without restoring the registers.
+    def _check_no_rti(self, block: Token) -> None:
+        """block: ASM block in a procedure with #INTERRUPT, which the compiler ends itself."""
+        at: int | None = find_rti(block.value)
+        if at is None:
+            return
+        before: str = block.value[:at]
+        line: int = block.line + before.count("\n")
+        col: int = at - before.rfind("\n") if "\n" in before else block.col + at
+        raise SyntaxError("RTI in a procedure with #INTERRUPT: the compiler restores the registers and adds RTI itself "
+                          "(leave the procedure with 'return', or write it completely in assembler: #INTERRUPT #ASM)",
+                          line=line, col=col)
 
     def parse_func(self) -> FuncDecl:
         """Parse a function declaration and its body."""
@@ -650,24 +674,11 @@ class Parser:
                 params.append(p)
         self.expect(TOK_RBRACE)
         
-        # Optional declaration modifiers: #KEEP, #NOEXPORT, #EXPORT, #ASM
-        keep = False
-        noexport = False
-        export = False
-        pure_asm = False
-        while self.cur.type == TOK_DECLMOD:
-            val: str = self.cur.value.upper()
-            if val == 'KEEP':
-                keep = True
-            elif val == 'NOEXPORT':
-                noexport = True
-            elif val == 'EXPORT':
-                export = True
-            elif val == 'ASM':
-                pure_asm = True
-            else:
-                self.error(f"Unsupported declaration modifier '{val}'")
-            self.advance()
+        mods = self._parse_routine_modifiers()
+        if 'INTERRUPT' in mods:
+            token = mods['INTERRUPT']
+            raise SyntaxError("#INTERRUPT is only for procedures: an interrupt handler has no result", line=token.line, col=token.col)
+        keep, noexport, export, pure_asm = 'KEEP' in mods, 'NOEXPORT' in mods, 'EXPORT' in mods, 'ASM' in mods
 
         # #ASM func: consume raw assembly block token and return without parsing body
         if pure_asm:
@@ -1699,6 +1710,8 @@ class Parser:
                 if self.cur.type != TOK_ASM_BLOCK:
                     self.error("Expected ASM block after ASM")
                 block_text: str = self.cur.value
+                if self.in_interrupt_proc:
+                    self._check_no_rti(self.cur)
                 self.advance()
                 return AsmBlock(block_text)
             if self.cur.value == "IF":

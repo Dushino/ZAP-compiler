@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Programs interrupted at random places.  The main program is a random program of loopfuzz.py or
 fixed arithmetic; the handler calls ZAP routines that multiply, divide, copy structs and walk
-through arrays.  The results of the main program must be the same with and without interrupts, and
-the variables of the handler must be as if it had run alone (interrupts.py).
+through arrays.  The results of the main program must be the same with and without interrupts, the
+variables of the handler must be as if it had run alone, and every RTI must give back A, X and Y
+(interrupts.py).  Three kinds of programs: handlers written in assembler that call ZAP procedures,
+procedures with #INTERRUPT that call them, and procedures with #INTERRUPT that do the work themselves.
 
 usage: irqfuzz.py [first-seed] [count] [compiler-dir]     a failing program stays in out/
 """
@@ -101,6 +103,38 @@ proc nmi_handler() #keep
     end
 end
 '''
+# A handler that changes few registers and returns early.
+TINY = '''word tiny_count
+word tiny_sum
+byte tiny_last
+proc tiny_handler() #interrupt
+    tiny_count += 1
+    if low(tiny_count) & 1
+        return
+    end
+    tiny_sum += 300
+    if low(tiny_count) & 2
+        tiny_last = low(tiny_sum)
+        return
+    end
+end
+'''
+
+
+# Handlers of a program: 0 in assembler, 1 with #INTERRUPT and calls, 2 with #INTERRUPT alone.
+def handlers(kind):
+    if not kind:
+        return HANDLER
+    head, irq = HANDLER.split('proc irq_handler()')
+    middle, nmi = irq.split('proc nmi_work(byte n)')
+    work = nmi.split('proc nmi_handler()')[0]
+    if kind == 1:
+        return head + 'proc irq_handler() #interrupt\n    irq_work()\nend\nproc nmi_work(byte n)' + work + \
+            'proc nmi_handler() #interrupt\n    nmi_work(low(nmi_count))\nend\n' + TINY
+    return head.replace('proc irq_work()', 'proc irq_handler() #interrupt') + 'proc nmi_handler() #interrupt\n    byte n = low(nmi_count)' + \
+        work + TINY
+
+
 # Arithmetic with all temporaries, results in gs, gi, gj.
 MATH = '''
 proc heavy()
@@ -134,8 +168,8 @@ end
 '''
 
 
-# Expected variables of the handlers after n interrupts and m NMIs.
-def handler_memory(n, m):
+# Expected variables of the handlers after n interrupts, m NMIs and t calls of the tiny handler.
+def handler_memory(n, m, t=None):
     arr, big, p, q, total = [0] * 20, [0] * 300, [0, 0, 0], [[0, 0, 0] for _ in range(3)], 0
     for count in range(1, n + 1):
         count &= 0xFFFF
@@ -156,7 +190,9 @@ def handler_memory(n, m):
 
     def words(values, *sizes):
         return b''.join(v.to_bytes(s, 'little') for v, s in zip(values, sizes))
-    return {'_IRQ_COUNT': words([n & 0xFFFF], 2), '_IRQ_SUM': words([total], 4), '_IRQ_ARR': words(arr, *[2] * 20),
+    tiny = {} if t is None else {'_TINY_COUNT': words([t & 0xFFFF], 2), '_TINY_SUM': words([t // 2 * 300 & 0xFFFF], 2),
+                                 '_TINY_LAST': words([(t + 2) // 4 * 600 - 300 & 255 if t > 1 else 0], 1)}
+    return tiny | {'_IRQ_COUNT': words([n & 0xFFFF], 2), '_IRQ_SUM': words([total], 4), '_IRQ_ARR': words(arr, *[2] * 20),
             '_IRQ_BIG': bytes(big), '_IRQ_P': words(p, 1, 2, 4), '_IRQ_Q': b''.join(words(x, 1, 2, 4) for x in q),
             '_NMI_COUNT': words([m & 0xFFFF], 2), '_NMI_SUM': words([nmi], 4)}
 
@@ -193,6 +229,7 @@ def emulate(image, start, vectors=(), rnd=None, often=60):
     f = {'n': 0, 'v': 0, 'z': 0, 'c': 0, 'i': 0, 'd': 0}
     counts = [0] * len(vectors)
     nested: list = []
+    registers: list = []                    # A, X, Y when the interrupts came
     wait = rnd.randrange(1, often) if rnd else 0
 
     def push(v):
@@ -227,6 +264,7 @@ def emulate(image, start, vectors=(), rnd=None, often=60):
                 push(pc & 255)
                 push(status())
                 f['i'] = 1
+                registers.append((a, x, y))
                 pc = vectors[n]
         op, mode = MODES[mem[pc]]
         at = pc
@@ -342,6 +380,8 @@ def emulate(image, start, vectors=(), rnd=None, often=60):
             restore(pull())
             pc = pull() | pull() << 8
             nested.pop()
+            if registers.pop() != (a, x, y):
+                raise ValueError(f'RTI at {at:04X} with other registers')
         elif op[:2] in ('CL', 'SE') and op != 'CLV':
             f[op[2].lower()] = int(op[0] == 'S')
         elif op == 'CLV':
@@ -355,7 +395,8 @@ def emulate(image, start, vectors=(), rnd=None, often=60):
 
 # emulate() for a program that may be damaged by the interrupts.
 def run(*args):
-    """None also when it executes an unknown instruction or uses the stack wrongly."""
+    """None also when it executes an unknown instruction, uses the stack wrongly or when a handler
+    changes a register."""
     try:
         return emulate(*args)
     except (KeyError, ValueError, IndexError):
@@ -372,15 +413,16 @@ def load(path):
 
 # Source of a program; its variables that must not depend on the interrupts.
 def program(seed):
+    code = handlers(seed // 3 % 3)
     if seed % 3 == 0:
         head, tail = loopfuzz.HEAD, ''
-        text = head + HANDLER + MATH.format(n=random.Random(seed).randrange(3, 12)) + 'proc main()\n    heavy()\nend\n'
+        text = head + code + MATH.format(n=random.Random(seed).randrange(3, 12)) + 'proc main()\n    heavy()\nend\n'
         return text, {'_SS': 200, '_GS': 2, '_GI': 2, '_GJ': 2}
     for attempt in range(60):
         zap, py = loopfuzz.Gen(seed * 100 + attempt).program()
         want = loopfuzz.expected(py)
         if want is not None:
-            return zap.replace('proc main()', HANDLER + 'proc main()'), {n: len(d) for n, d in want.items()}
+            return zap.replace('proc main()', code + 'proc main()'), {n: len(d) for n, d in want.items()}
     return '', {}
 
 
@@ -417,9 +459,9 @@ def check(seed):
             errors.append(f'[{v}] does not end')
             continue
         for often in (alone[2] // 40, alone[2] // 100):     # about 80 and 200 interrupts
-            result = run(image, start, (labels['_IRQ_HANDLER'], labels['_NMI_HANDLER']), random.Random(seed), max(often, 3))
+            result = run(image, start, [labels[h] for h in ('_IRQ_HANDLER', '_NMI_HANDLER', '_TINY_HANDLER') if h in labels], random.Random(seed), max(often, 3))
             if result is None:
-                errors.append(f'[{v}] crashes or does not end with interrupts')
+                errors.append(f'[{v}] crashes, loses a register or does not end with interrupts')
                 break
             mem, counts, _ = result
             total += sum(counts)

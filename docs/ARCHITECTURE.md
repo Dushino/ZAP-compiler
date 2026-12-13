@@ -426,7 +426,7 @@ finds something, and the analysis starts again:
 
 Conditions: the register and N/Z are dead where the new load is inserted; the number of inserted
 loads is not higher than the number of removed ones; volatile variables and variables written
-by an interrupt handler (code that ends with `RTI` or jumps to an unknown address) are not
+by an interrupt handler (`#INTERRUPT`, code that ends with `RTI` or jumps to an unknown address) are not
 considered. Two changes that could influence each other are never made after one analysis.
 
 Tests: `generated_tests/flow/asmfuzz.py` (random assembly, both versions run in an emulator),
@@ -438,6 +438,14 @@ Tests: `generated_tests/flow/asmfuzz.py` (random assembly, both versions run in 
 `InterruptContexts` divides the routines: context 0 is the main program, context n the n-th handler with
 everything that it calls. Handlers are separated from each other as well, because an NMI can interrupt an IRQ.
 
+A handler is a procedure with `#INTERRUPT` (`WriteAnalysis.declared`), or a routine that ends with `RTI` or
+jumps to the operating system and that nobody calls.
+
+- `#INTERRUPT`: the parser checks the header and refuses `RTI` in ASM blocks, `sema_proc` refuses calls and
+  `_check_no_handler_called()` refuses `JSR`. `gen_proc()` generates the body, `RETURN` jumps to its end, and
+  `_end_interrupt_handler()` puts `save_and_restore()` around it for the registers found by
+  `changed_registers()`. After the optimisation `save_fewer_registers()` does the same again from the final
+  code, where it is known what the called routines change. With `#ASM` the body stays as it is.
 - `share_locals_liveness()` adds an edge between all locals of different contexts, so they never share a slot.
 - `CodeGen.gen_routine()` generates a routine with the usual names (`__TMP0`, `JSR ADD32`) while
   `use_context(n)` collects the temporaries and runtime routines of the context, and then renames them
@@ -449,7 +457,8 @@ everything that it calls. Handlers are separated from each other as well, becaus
 - A routine called from two contexts belongs to the handler; `_warn_shared_with_interrupt()` reports it.
 
 Test: `generated_tests/flow/irqfuzz.py` runs programs in an emulator and interrupts them at random
-instructions; the results of the main program and of the handlers must be as without the other one.
+instructions; the results of the main program and of the handlers must be as without the other one,
+and every `RTI` must give back A, X and Y.
 
 ### Arrays in loops (`codegen_loops.py`)
 

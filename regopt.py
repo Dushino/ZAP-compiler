@@ -313,9 +313,11 @@ def _mem_live(mem: tuple[bool, frozenset], key: tuple) -> bool:
 class _Optimizer:
     """Owns the line list and rewrites one segment at a time."""
 
-    def __init__(self, lines: list[str], is_65c02: bool, volatile_labels: set[str], procedures: set[str]) -> None:
+    def __init__(self, lines: list[str], is_65c02: bool, volatile_labels: set[str], procedures: set[str],
+                 handlers: set[str]) -> None:
         self.lines: list[str | None] = list(lines)
         self.procedures = {p.upper() for p in procedures}
+        self.handlers = {h.upper() for h in handlers}
         self.is_65c02 = is_65c02
         self.resolver = Resolver(lines, volatile_labels)
         self.touched: list[int] = []        # line numbers changed by the last rewrite
@@ -336,7 +338,7 @@ class _Optimizer:
         self.taken = self.taken or self.code.taken
         self.flow = Flow(self.code.nodes, self.code.opaque)
         if self.routines is None:
-            self.routines = Routines(self.code)
+            self.routines = Routines(self.code, self.handlers)
         self.routines.attach(self.code)
         segs: list[_Segment] = []
         cur: list[Ins] = []
@@ -885,9 +887,10 @@ class _Optimizer:
 
 # Entry point: optimise generated assembly lines.
 def optimize_registers(code: list[str], *, is_65c02: bool, volatile_labels: set[str] | None = None,
-                       procedures: set[str] | None = None) -> list[str]:
-    """See module docstring.  procedures: labels of the routines that return no value."""
+                       procedures: set[str] | None = None, handlers: set[str] | None = None) -> list[str]:
+    """See module docstring.  procedures: labels of the routines that return no value; handlers: of
+    those declared as interrupt handlers."""
     lines: list[str] = []
     for element in code:
         lines.extend(element.split('\n'))
-    return _Optimizer(lines, is_65c02, volatile_labels or set(), procedures or set()).run()
+    return _Optimizer(lines, is_65c02, volatile_labels or set(), procedures or set(), handlers or set()).run()

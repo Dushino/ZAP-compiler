@@ -281,6 +281,7 @@ class ProcSymbol:
     param_types: list[SemType] = field(default_factory=list)  # per-parameter SemType for width validation
     owner_file: str | None = None    # file where this proc was defined
     exported: bool = True            # whether this proc is visible outside its owner file
+    interrupt: bool = False          # interrupt handler (#INTERRUPT), cannot be called
 
 
 class ProcTable:

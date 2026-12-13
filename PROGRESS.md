@@ -1,5 +1,30 @@
 # Progress Tracker
 
+## `#INTERRUPT`: interrupt handlers in ZAP (2026-12-13)
+
+- **`proc vbi() #interrupt`**: the body is ordinary ZAP. The compiler saves the registers, `RETURN` jumps to the
+  common end, which restores them and ends with `RTI`. `#KEEP` is implied. Errors: `RTI` in an ASM block of the
+  body (decision of the user), parameters, `func`, `main()`, constructor, a call in ZAP or with `JSR`.
+- **`#interrupt #asm`**: the body stays verbatim (and may end with `rti`, `rts` or `jmp`); the modifier only
+  says that it runs in an interrupt. Handlers without the modifier are still recognised by `RTI`.
+- **Which registers** (`interrupts.py`): `changed_registers()` reads the generated body; a call counts as "all".
+  After the optimisation `save_fewer_registers()` decides again from the final code, where the changes of
+  the called routines are known. `ticks += 1` saves nothing, a call of a small procedure often only A.
+  The 6502 gets `CLD` when the handler adds or calls something (`printb` works in decimal mode, the 65C02
+  clears D itself).
+- **`parser.py`**: `_parse_routine_modifiers()` instead of two copies. **`sema_proc.py`**: `_stmt_error()` instead of
+  two copies, `check_calls()` also for functions.
+- **Found on the way**: calls of procedures inside functions were not checked at all (unknown name,
+  superfluous arguments); `return 5` in a procedure → "Unknown type: None" at 1:1; a macro in an ASM block
+  counted as 3 bytes, so a branch over the block could be out of range.
+- `irqfuzz.py`: three kinds of handlers (assembler, `#interrupt` with calls, `#interrupt` alone), a third handler
+  that changes few registers, and every `RTI` must give back A, X and Y. Five errors put into the new code
+  on purpose: all are found by `irqfuzz.py` or test 346.
+
+Verification: `make tests` 312 pass + 187 fail (new: 346, 173–181); `irqfuzz.py` 400 programs with 655 671 interrupts and
+`asmfuzz.py` 20 000 programs without a difference. The code of all other programs (tests, examples, benchmarks;
+1 376 compilations) and of the BIOS is the same as before, byte by byte, so the matrices were not repeated.
+
 ## Small items found during the work on loops and interrupts (2026-12-13)
 
 - **`regopt.py`**: `_load_where_needed()`: `LDA m / … / TAY` → `LDY m`, also with `STA v` in between

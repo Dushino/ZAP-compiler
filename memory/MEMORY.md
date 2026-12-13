@@ -305,6 +305,8 @@
 ## Interrupts (2026-12-13) — `interrupts.py`
 - Contexts: 0 = main program, n = n-th handler + everything it calls; different contexts share no slot, temporary or runtime routine. Code is generated with the usual names and renamed afterwards (`gen_routine`)
 - Changing temporaries or slots: compare the code of all tests with the previous compiler (it must be identical for programs without handlers) and run `irqfuzz.py`
+- `#INTERRUPT` (`ProcDecl.interrupt`, `WriteAnalysis.declared`): saving code is marked by the comments `; save registers` / `; restore registers`; `save_fewer_registers()` rewrites it from the final code, so nothing else may add or remove such lines
+- Imitate an interrupt in a test: return address and flags on the stack, JMP to the handler; an NMOS 6502 keeps D set, a 65C02 clears it (test 346 uses `.ifp02`)
 - Scripts with a process pool: Python 3.14 starts the workers fresh and re-imports the script, so `sys.argv` must not be changed at import; otherwise the workers test another compiler than intended. A new test must first FAIL on the old compiler
 
 ## Zero page and rounds of -O1 (2026-12-13)

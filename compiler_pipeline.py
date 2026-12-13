@@ -26,7 +26,7 @@ from asm_blocks import hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError, warn_once
 from ast_walker import (walk_expr, walk_stmt, walk_initializer, address_taken_names, asm_names, map_identifiers,
                         stmt_bodies, stmt_exprs)
-from interrupts import InterruptContexts
+from interrupts import InterruptContexts, save_fewer_registers
 from write_analysis import WriteAnalysis
 from collections import deque
 from dataclasses import fields, is_dataclass, replace
@@ -960,6 +960,15 @@ def _warn_recursion(calls: _CallLiveness, transitive_calls: dict[str, set[str]],
                             "which is needed after the call (local variables are not stored on a stack)")
 
 
+# JSR to a procedure with #INTERRUPT in an ASM block (calls in ZAP are checked in sema_proc.py).
+def _check_no_handler_called(writes: WriteAnalysis, routines: list) -> None:
+    """The handler takes one byte more from the stack than JSR puts there.  JMP is allowed: a
+    handler may continue in another one."""
+    for r in routines:
+        for name in sorted(writes.jsr[r.ast.name.upper()] & writes.declared):
+            raise SemanticError(f"'{name}' is an interrupt handler (#INTERRUPT) and cannot be called (JSR in '{r.ast.name}')", node=r.ast)
+
+
 # A routine called by an interrupt handler and by other code exists only once.
 def _warn_shared_with_interrupt(contexts: InterruptContexts, touched: set[str], routines: list) -> None:
     """touched: routines that write their own variables or temporaries; the others do no harm."""
@@ -1778,6 +1787,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
             af = func_an.analyze_func(p, global_symtab)
             if af is None:
                 raise RuntimeError(f"Internal compiler error: Func analyzer returned None for function '{p.name}'")
+            proc_an.check_calls(p)
             analyzed_funcs.append(af)
 
     # --- codegen ---
@@ -1955,6 +1965,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     roots: set[str] = {"MAIN"} | {str(c).upper() for c in getattr(program, 'constructors', None) or []}
     for sym in list(global_symtab) + [s for r in list(analyzed_procs) + list(analyzed_funcs) for s in r.locals if s.is_static]:
         roots |= {name.upper() for name in _init_call_names(sym.init)}
+    _check_no_handler_called(cg.writes, list(analyzed_procs) + list(analyzed_funcs))
     cg.contexts = InterruptContexts(cg.writes, roots)
     cg.long_functions = {cg.asm_symbol_name(af.ast.name).upper(): af.ast.name for af in analyzed_funcs
                          if af.ret_type.is_long}
@@ -2015,14 +2026,17 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         from regopt import optimize_registers
         volatile_labels = cg.volatile_labels | cg.port_labels | cg.fixed_address_labels
         procedures = {cg.asm_symbol_name(ap.ast.name) for ap in analyzed_procs}
+        handlers = {cg.asm_symbol_name(ap.ast.name) for ap in analyzed_procs if ap.ast.interrupt}
         seen: set[tuple[str, ...]] = set()
         while (state := tuple(ln.strip() for ln in cg.code)) not in seen:
             seen.add(state)
             cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02, volatile_labels=volatile_labels,
-                                         procedures=procedures)
+                                         procedures=procedures, handlers=handlers)
             cg.code, asm_blocks = hide_asm_blocks(cg.code, cg._instr_byte_size)
             cg.peephole_optimize()
             cg.code = restore_asm_blocks(cg.code, asm_blocks)
+        if handlers:
+            cg.code = save_fewer_registers(cg.code, handlers, cg.is_65c02)
     # Branch inversion: Bxx skip; JMP target; skip: → B~xx target (always safe,
     # runs unconditionally — saves 3 bytes per inverted branch).
     cg.code, asm_blocks = hide_asm_blocks(cg.code, cg._instr_byte_size)

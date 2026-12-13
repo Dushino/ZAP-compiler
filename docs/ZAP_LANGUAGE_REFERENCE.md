@@ -538,7 +538,7 @@ func byte allocate_handle()
 end
 ```
 
-#### Declaration Modifiers (#KEEP, #NOEXPORT, #EXPORT, #RD, #WR, #ASM) 🔖
+#### Declaration Modifiers (#KEEP, #NOEXPORT, #EXPORT, #RD, #WR, #ASM, #INTERRUPT) 🔖
 
 ZAP! supports a set of trailing declaration modifiers that influence export behaviour, dead-code elimination, and port access direction. (How a variable behaves — `const`, `static`, `volatile`, `port` — is written as a prefix before the type.) Modifiers are case-insensitive and are written after a declaration header (after the `)` of `proc`/`func`, or after a variable declarator list).
 
@@ -562,7 +562,8 @@ Modifiers:
 - `#EXPORT` — Accepted for compatibility; everything without `#NOEXPORT` is visible.
 - `#RD` / `#WR` — Read/write qualifiers used together with the `port` prefix to indicate whether the port is readable and/or writable. If neither `#RD` nor `#WR` is specified, both are allowed by default. See the "Port Variables" section.
 - `#PORT` — Deprecated suffix form of the `port` prefix (accepted with a warning).
-- `#ASM` — Marks a `proc` or `func` as a **pure assembly procedure/function**. The entire body between the declaration and `end` is treated as raw ca65 assembly text. The parameter name equates are still emitted before the body so that assembly code can reference them. No automatic `RTS` is emitted. This is intended for interrupt service routines, hardware access routines, and other low-level code that must control its own exit sequence.
+- `#ASM` — Marks a `proc` or `func` as a **pure assembly procedure/function**. The entire body between the declaration and `end` is treated as raw ca65 assembly text. The parameter name equates are still emitted before the body so that assembly code can reference them. No automatic `RTS` is emitted. This is intended for hardware access routines and other low-level code that must control its own exit sequence.
+- `#INTERRUPT` — The procedure is an **interrupt handler**. The compiler saves and restores the registers and ends it with `RTI`. See [Interrupt Handlers](#interrupt-handlers-interrupt).
 
 #### Pure Assembly Procedures and Functions (#ASM)
 
@@ -572,25 +573,7 @@ The `#asm` modifier turns the entire body into verbatim assembly code. The compi
 
 After that infrastructure, the raw assembly body is emitted verbatim. No automatic `RTS` or return sequence is appended — the programmer is responsible.
 
-**Interrupt handlers (no parameters):**
-```zap
-proc NMI_HANDLER() #keep #asm
-    ; NMI handler — must return with RTI, not RTS
-    rti
-end
-
-proc IRQ_HANDLER() #keep #asm
-    ; Acknowledge interrupt, then return
-    pha         ; save every register the handler changes
-    lda #$FF
-    sta $D200   ; clear IRQ source
-    pla
-    rti
-end
-```
-
-The interrupted program can have a value in any register at any time, so a handler must
-restore `A`, `X` and `Y` if it, or a procedure it calls, changes them.
+**Interrupt handlers** can be written in assembler as well, see [below](#interrupt-handlers-interrupt).
 
 **Parameterized proc — write a byte to an address:**
 ```zap
@@ -619,9 +602,72 @@ Rules and notes for `#asm` procedures and functions:
 - The body may contain any ca65 assembly syntax: instructions, directives, labels, comments.
 - **No automatic `RTS` is appended.** The programmer is responsible for the exit sequence (`rts`, `rti`, `jmp`, etc.).
 - No local variable declarations or ZAP statements are allowed in the body.
-- `#asm` may be combined with `#keep`, `#noexport`, and `#export`.
+- `#asm` may be combined with `#keep`, `#noexport`, `#export` and `#interrupt`.
 - The body is emitted verbatim into the output assembly surrounded by `; ASM_BLOCK_BEGIN` / `; ASM_BLOCK_END` markers.
 - Optimization passes never change the body. They read it to find out which registers and variables the routine uses and changes; code they do not know (macros, data) counts as "changes everything".
+
+#### Interrupt Handlers (#INTERRUPT)
+
+A procedure with `#interrupt` is started by the processor, not by a call:
+
+```zap
+volatile word ticks
+volatile byte key
+byte frames = 0
+
+proc on_irq() #interrupt
+    ticks += 1
+    if key == 0
+        return                  ; the same as reaching the end
+    end
+    frames += 1
+end
+
+proc install()
+    asm
+        sei
+        lda #<_ON_IRQ           ; the vector is set in assembler
+        sta $FFFE
+        lda #>_ON_IRQ
+        sta $FFFF
+        cli
+    end
+end
+```
+
+- The compiler saves the registers that the procedure, or anything it calls, changes, restores them at
+  the end and adds `RTI`. Without `-O1` it saves all three when the procedure calls something. On the
+  6502 it also switches the decimal mode off (the 65C02 does that itself).
+- The body is ordinary ZAP: local variables, calls, `return`, `asm` blocks. Its variables and
+  temporaries are separate from those of the main program, see
+  [Interrupt Handlers](ADVANCED_TOPICS.md#interrupt-handlers) in the advanced topics.
+- It has no parameters and cannot be called, neither in ZAP nor with `jsr`. Only a `proc` can be a
+  handler, not a `func`, `main()` or a constructor.
+- `#keep` is implied: the procedure stays in the program although nothing calls it.
+- **`rti` in an `asm` block of the body is an error.** It would leave the procedure with the saved
+  registers on the stack. Use `return`. The compiler does not recognise other ways to leave the
+  procedure from an `asm` block, such as `rts` or `jmp` to the operating system.
+
+**With `#asm`** the body is emitted exactly as written, including the saving of the registers and the
+ending. `#interrupt` then only tells the compiler that the code runs in an interrupt. It is needed
+when the handler does not end with `rti`, for example when the operating system calls it:
+
+```zap
+volatile byte ticks
+
+proc on_timer() #interrupt #asm     ; called by the OS, which saves the registers
+    inc _TICKS
+    rts
+end
+
+proc on_vbi() #interrupt #asm       ; deferred vertical blank interrupt of the Atari OS
+    inc _TICKS
+    jmp $E462
+end
+```
+
+The interrupted program can have a value in any register at any time, so a handler in assembler must
+restore `A`, `X` and `Y` if it, or a procedure it calls, changes them.
 
 Rules and notes (general modifiers):
 - What an including file sees:
@@ -2107,7 +2153,7 @@ end
 
 ### Return Statement
 
-In procedures (returns to caller, no value):
+In procedures (returns to caller; a value is an error):
 ```zap
 proc early_exit(byte x)
     if x == 0

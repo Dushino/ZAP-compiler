@@ -64,8 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Comparisons of `word` and `long` array elements** go byte by byte without temporaries (also
   without `-O1`); an index used by both sides is loaded once.
 - The test programs are 5.8 % (65C02) and 7.0 % (6502) shorter, array loops up to 28 % faster.
-- **An interrupt handler must save every register it changes**, `X` and `Y` included: the
-  program now keeps values in them during whole loops.
+- **An interrupt handler written in assembler must save every register it changes**, `X` and `Y`
+  included: the program now keeps values in them during whole loops. (See also `#INTERRUPT`.)
 
 ### Fixed — wrong code in all versions so far
 
@@ -110,6 +110,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   statement of a procedure.
 - The warning about a **recursive call that overwrites a variable** did not appear when the call
   was in the condition of an `if` or a loop.
+- **Calls of procedures inside functions** were not checked: an unknown procedure was found only by
+  the assembler, and superfluous arguments were ignored.
+- `return` with a value in a procedure gave a meaningless message at 1:1.
+- **A macro used in an `asm` block** counted as 3 bytes, so a branch over the block could be out of
+  range (`Range error` of the assembler).
 - Warnings showed a wrong line number in files with `.include` or `.ifdef` lines.
 - `lib/atari/PIA.zap` contained a misspelled directive.
 
@@ -145,6 +150,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Interrupt handlers in ZAP**: `proc on_irq() #interrupt`. The compiler saves the registers that the
+  procedure changes, restores them at its end and adds `RTI`. The handler cannot be called and has no
+  parameters; `rti` in an `asm` block of its body is an error. `#interrupt #asm` marks a handler that is
+  written completely in assembler, also one that ends with `rts` because the operating system calls it.
 - **`case` accepts every constant expression** (`case 1 << 3`, `case SIZEOF(Point)`,
   `case MAX - 1`), and `switch` accepts pointers.
 - **Constant expressions** with all operators everywhere: `const`, `enum` values, array sizes

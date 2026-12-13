@@ -15,8 +15,9 @@ loop changes it.  A variable is changed
   * through a pointer or by POKE: only when the program uses the address of the variable (@name);
   * in an ASM block: every variable when the block is among the statements, the variables that it
     mentions when it is in a called routine;
-  * by an interrupt handler (a routine that ends with RTI or jumps to the operating system, and
-    what it calls): such a global variable is never considered unchanged.
+  * by an interrupt handler (a procedure with #INTERRUPT, or a routine that ends with RTI or jumps
+    to the operating system, and what it calls): such a global variable is never considered
+    unchanged.
 """
 
 import re
@@ -32,11 +33,18 @@ _JSR_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JSR\s+_(\w+)", re.IGNORECASE | re.MULTI
 _JMP_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JMP\s+(\S+)", re.IGNORECASE | re.MULTILINE)
 
 
+# Position of the first RTI in assembler text, or None.
+def find_rti(text: str) -> int | None:
+    """Comments do not count."""
+    found = _RTI_RE.search(text)
+    return found.end() - 3 if found else None
+
+
 # True when assembler text can be (a part of) an interrupt handler.
 def is_handler(text: str) -> bool:
     """RTI, or JMP to something that is neither a routine (_NAME) nor a label in the text.  A reset
     routine that jumps to the start of the program is not one."""
-    if _RTI_RE.search(text):
+    if find_rti(text) is not None:
         return True
     labels = {"GLOBAL_START", *re.findall(r"^\s*(@?\w+):", text.upper(), re.MULTILINE)}
     return any(t.upper()[0] != '_' and t.upper() not in labels for t in _JMP_RE.findall(text))
@@ -54,7 +62,9 @@ class WriteAnalysis:
         self.taken_locals: set[str] = set()
         self.calls: dict[str, set[str]] = {}        # routine → all routines reached from it
         self.direct_calls: dict[str, set[str]] = {}
-        self.handlers: list[str] = []               # routines that end like an interrupt handler
+        self.handlers: list[str] = []               # routines that end like an interrupt handler, or have #INTERRUPT
+        self.declared: set[str] = set()             # those with #INTERRUPT
+        self.jsr: dict[str, set[str]] = {}          # routine → what its ASM blocks call with JSR
         self.called: set[str] = set()               # called by a statement or by JSR, not only mentioned
         calls, handlers = self.calls, self.handlers
         for r in routines:
@@ -64,15 +74,20 @@ class WriteAnalysis:
             self.taken |= address_taken_names(body, r.locals) - local
             self.writes[name] = self._direct_writes(body) - local
             calls[name] = self._calls(body)
+            if getattr(r.ast, 'interrupt', False):
+                handlers.append(name)
+                self.declared.add(name)
+            self.jsr[name] = set()
             mentioned: set[str] = set()
             for st in body:
                 walk_stmt(st, on_call_stmt=lambda n: self.called.add(n.name.upper()),
                           on_call_expr=lambda n: self.called.add(n.name.upper()))
             for text in self._asm_texts(body):
                 mentioned |= asm_names(text)
-                self.called.update(m.upper() for m in _JSR_RE.findall(text))
+                self.jsr[name].update(m.upper() for m in _JSR_RE.findall(text))
                 if is_handler(text) and name not in handlers:
                     handlers.append(name)
+            self.called |= self.jsr[name]
             self.taken |= mentioned
             self.writes[name] |= mentioned
         self.direct_calls = {name: {c for c in called if c in calls} for name, called in calls.items()}

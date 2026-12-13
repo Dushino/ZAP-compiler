@@ -995,19 +995,42 @@ proc poll_joystick()
 end
 ```
 
-### Procedures Called by an Interrupt Handler
+### Interrupt Handlers
 
-A handler is a routine that ends with `RTI`, or with a `JMP` to the operating system, and that nobody
-calls. Everything that it calls has its own memory: local variables and parameters never share a
-place with those of the main program or of another handler, and the generated code uses its own
-temporaries (`__IRQ1_TMP0`, `__IRQ1_MATH0`, …) and its own copies of the runtime routines
-(`__IRQ1_MUL32`). Only what is needed is created, in programs without handlers nothing.
+The simplest way is a procedure with [`#interrupt`](ZAP_LANGUAGE_REFERENCE.md#interrupt-handlers-interrupt).
+The compiler saves the registers, restores them and ends the procedure with `RTI`:
 
 ```zap
 volatile word seconds
 byte frames = 0
 
-proc count_time()               ; an ordinary procedure, long arithmetic is possible as well
+proc on_frame() #interrupt      ; calls, loops and long arithmetic are possible as well
+    frames += 1
+    if frames == 50
+        frames = 0
+        seconds += 1
+    end
+end
+```
+
+Only the registers that are changed are saved. The procedure above saves `A` and nothing else.
+
+### Procedures Called by an Interrupt Handler
+
+A handler is a procedure with `#interrupt`, or a routine that ends with `RTI` or with a `JMP` to the
+operating system and that nobody calls. The handler and everything that it calls have their own
+memory: local variables and parameters never share a place with those of the main program or of
+another handler, and the generated code uses its own temporaries (`__IRQ1_TMP0`, `__IRQ1_MATH0`, …)
+and its own copies of the runtime routines (`__IRQ1_MUL32`). Only what is needed is created, in
+programs without handlers nothing.
+
+A handler written in assembler has to save the registers itself:
+
+```zap
+volatile word seconds
+byte frames = 0
+
+proc count_time()
     frames += 1
     if frames == 50
         frames = 0
@@ -1015,12 +1038,13 @@ proc count_time()               ; an ordinary procedure, long arithmetic is poss
     end
 end
 
-proc vbi() #keep #asm
-    pha                         ; the handler has to save the registers
+proc vbi() #interrupt #asm
+    pha
     txa
     pha
     tya
     pha
+    cld                         ; only for the 6502: the program can be in decimal mode
     jsr _COUNT_TIME
     pla
     tay
@@ -1034,8 +1058,9 @@ end
 - A procedure that is called by a handler **and** by the main program exists only once, so an
   interrupt during its call overwrites its variables. The compiler gives a warning. Write a
   second copy of it, or disable the interrupts around the call in the main program (`SEI` / `CLI`).
-- A handler that ends with `RTS`, because the operating system calls it, cannot be recognised. It
-  must not call ZAP procedures with local variables or calculations.
+- A handler that ends with `RTS`, because the operating system calls it, needs `#interrupt #asm`. Without
+  `#interrupt` the compiler cannot know that it runs in an interrupt, and the procedures that it
+  calls would use the memory of the main program.
 
 ### Variables Shared with an Interrupt Handler
 
@@ -1107,14 +1132,14 @@ end
   interrupt can come between the reading and the writing, and the change made by the handler
   is lost. Let only one side change a variable, or disable the interrupts around the change.
 
-The handler must save every register it changes (`A`, `X` and `Y`), including those changed by
-the procedures it calls. With `-O1` the program keeps values in registers during whole loops,
+A handler written in assembler must save every register it changes (`A`, `X` and `Y`), including those
+changed by the procedures it calls (with `#interrupt` and without `#asm` the compiler does it). With `-O1` the program keeps values in registers during whole loops,
 so a register changed by a handler destroys a counter or a constant that is needed much later:
 
 ```zap
 volatile byte ticks
 
-proc IRQ_HANDLER() #keep #asm
+proc IRQ_HANDLER() #interrupt #asm
     pha
     txa
     pha

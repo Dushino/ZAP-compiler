@@ -29,7 +29,8 @@ from ast_nodes import (
     AsmBlock, FieldAccess, StringLiteral
 )
 from codegen_loops import Location, LoopCodegen
-from interrupts import TEMPS, InterruptContexts, context_name, rename, rename_runtime
+from interrupts import TEMPS, InterruptContexts, changed_registers, context_name, rename, rename_runtime, save_and_restore
+from asm_model import KNOWN_OPS
 from regopt import VOLATILE_MARK
 from write_analysis import WriteAnalysis
 from sema import const_literal
@@ -67,6 +68,7 @@ class CodeGen:
         self.writes: WriteAnalysis = WriteAnalysis()
         # Code that runs in interrupts (interrupts.py); set by compiler_pipeline
         self.contexts: InterruptContexts = InterruptContexts(self.writes, set())
+        self._interrupt_exit: str | None = None     # end of the procedure with #INTERRUPT that is generated
         self._context: int = 0              # the one whose code is being generated
         self._context_state: dict[int, tuple] = {}      # used temporaries and runtime routines of the others
         self._context_temps: dict[int, set[str]] = {}   # measured temporaries, see place_in_zeropage()
@@ -916,9 +918,12 @@ class CodeGen:
         # Equate: symbol = value (not a label)
         if "=" in code_part and not code_part.endswith(":"):
             return 0
-        # Label definition
-        if code_part.endswith(":") and " " not in code_part.split(":")[0]:
-            return 0
+        # Label definition, possibly with an instruction behind it (ASM blocks)
+        label = re.match(r"(?:[A-Za-z_@.][\w$@.]*)?:", code_part)
+        if label:
+            code_part = code_part[label.end():].strip()
+            if not code_part:
+                return 0
         parts = code_part.split(None, 1)
         mnemonic = parts[0].upper()
         operand = (parts[1].strip() if len(parts) > 1 else "").split(";")[0].strip()
@@ -931,6 +936,8 @@ class CodeGen:
             if mnemonic in (".RES", ".INCBIN", ".INCLUDE", ".ALIGN", ".REPEAT", ".REPT", ".MACRO"):
                 return 256          # out of range of any branch
             return 0
+        if mnemonic not in KNOWN_OPS and not re.fullmatch(r"(RMB|SMB|BBR|BBS)[0-7]|STP|WAI", mnemonic):
+            return 256                  # a macro: out of range of any branch
         # Implied / accumulator: 1 byte
         IMPLIED = {
             "NOP", "TAX", "TAY", "TXA", "TYA", "TSX", "TXS",
@@ -7187,6 +7194,14 @@ class CodeGen:
         for sym in all_locals:
             self._emit_local_name_equate(proc.ast.name, sym, param_names)
 
+        start: int = len(self.code)
+        body: list = proc.ast.body
+        handler: bool = proc.ast.interrupt and not proc.ast.pure_asm
+        if handler:
+            self._interrupt_exit = self.new_label("IRQ_EXIT")
+            if body and isinstance(body[-1], ReturnStmt) and body[-1].expr is None:
+                body = body[:-1]
+
         # init locals
         for sym in proc.locals:
             self.gen_init(cast(Symbol, sym))
@@ -7196,16 +7211,29 @@ class CodeGen:
             self._emit_pure_asm_body(proc.ast.asm_body)
         else:
             # body (dead-store pre-pass removes consecutive overwrites of same scalar)
-            for stmt in self._elim_dead_stores(proc.ast.body):
+            for stmt in self._elim_dead_stores(body):
                 self.gen_stmt(stmt)
 
-            if not (proc.ast.body and isinstance(proc.ast.body[-1], ReturnStmt)):
+            if handler:
+                self._end_interrupt_handler(start)
+            elif not (body and isinstance(body[-1], ReturnStmt)):
                 self.emit("\tRTS")
 
         # restore
         self.current_symtab = prev_symtab
         if prev_tc_symtab is not None:
             self.tc.symtab = prev_tc_symtab
+
+    # End of a procedure with #INTERRUPT: save the registers in front of its code and restore them.
+    def _end_interrupt_handler(self, start: int) -> None:
+        """start: index of the code behind the label of the procedure."""
+        label: str = cast(str, self._interrupt_exit)
+        self._interrupt_exit = None
+        save, restore = save_and_restore(changed_registers(self.code[start:]), self.is_65c02)
+        self.emit(f"{label}:")
+        for line in [*restore, "\tRTI"]:
+            self.emit(line)
+        self.code[start:start] = save
 
     # Arguments with the data of their parameters (default values are already filled in).
     def _resolve_call_args(self, args: list[Expr | None], specs: list[tuple[str, int, object, SemType]]) -> list[tuple[int, str, int, SemType, Expr]]:
@@ -7786,7 +7814,7 @@ class CodeGen:
                     if _ret_t.sem_type.width == 1:
                         self._set_flags_from_a()
 
-            self.emit("\tRTS")
+            self.emit(f"\tJMP {self._interrupt_exit}" if self._interrupt_exit else "\tRTS")
             return
 
         if isinstance(stmt, SwitchStmt):

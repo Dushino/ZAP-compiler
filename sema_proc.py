@@ -6,7 +6,8 @@
 
 from dataclasses import dataclass
 from typing import Any, cast
-from ast_nodes import Parameter, Declaration, ProcDecl, CallStmt
+from ast_nodes import CallStmt, Declaration, FuncDecl, Parameter, ProcDecl, ReturnStmt
+from ast_walker import walk_stmt
 from symbols import StructFieldInfo, Symbol, SymbolTable, ProcTable, ProcSymbol, ScopedSymbolTable, SymbolLookup
 from errors import SemanticError
 from sema import DeclarationAnalyzer
@@ -35,7 +36,7 @@ class ProcAnalyzer:
         self.struct_registry = struct_registry
         self.func_table = func_table
         # Track the currently-analyzed ProcDecl. May be None when no proc is active.
-        self.current_proc: ProcDecl | None = None
+        self.current_proc: ProcDecl | FuncDecl | None = None
 
     def _map_debug_line(self, fname: str | None, line: int | None) -> int | None:
         """Map cleaned-source line numbers back to original file lines."""
@@ -61,7 +62,8 @@ class ProcAnalyzer:
             exported = False
         try:
             ptypes = resolve_param_types(proc.params, self.struct_registry)
-            psym = ProcSymbol(proc.name, len(proc.params), required_params, param_types=ptypes, owner_file=owner, exported=exported)
+            psym = ProcSymbol(proc.name, len(proc.params), required_params, param_types=ptypes, owner_file=owner, exported=exported,
+                              interrupt=proc.interrupt)
             self.procs.define(psym, node=proc)
         except SemanticError as e:
             proc_src_map = self.debug.get("proc_src") or {}
@@ -78,6 +80,27 @@ class ProcAnalyzer:
                 self._attach_source_text(err, fname)
                 raise err
             raise
+
+    # Error at a statement, with its position in the original source.
+    def _stmt_error(self, stmt: CallStmt | ReturnStmt, message: str) -> SemanticError:
+        """Without debug information the position of the node is used."""
+        info = map_stmt_info(self.debug, stmt)
+        if not info:
+            return SemanticError(message, node=stmt)
+        fname, line, col = info
+        err = SemanticError(message, line=line, col=col)
+        err.filename = fname
+        setattr(err, "_line_mapped", True)
+        self._attach_source_text(err, fname)
+        return err
+
+    # Check all calls in the body of a procedure or function (they must refer to defined routines).
+    def check_calls(self, routine: ProcDecl | FuncDecl) -> None:
+        """Calls that are statements; function calls in expressions are checked with the types."""
+        self.current_proc = routine
+        for st in routine.body:
+            walk_stmt(st, on_call_stmt=self.analyze_call)
+        self.current_proc = None
 
     def analyze_call(self, call: CallStmt) -> None:
         """Validate a procedure or function call against the procedure/function table."""
@@ -119,43 +142,17 @@ class ProcAnalyzer:
                 except KeyError:
                     pass
 
-            stmt_src_map = self.debug.get("stmt_src") or {}
-            info = stmt_src_map.get(id(call))
-            if info:
-                if len(info) == 3:
-                    fname, line, _text = info
-                    col = 1
-                else:
-                    fname, line, col, _text = info
-                mapped_line = self._map_debug_line(fname, line)
-                err = SemanticError(proc_error.message, line=mapped_line, col=col)
-                err.filename = fname
-                setattr(err, "_line_mapped", True)
-                self._attach_source_text(err, fname)
-                raise err
-            raise proc_error
+            raise self._stmt_error(call, proc_error.message)
 
+        if proc_sym.interrupt:
+            raise self._stmt_error(call, f"'{call.name}' is an interrupt handler (#INTERRUPT) and cannot be called")
         if len(call.args) < proc_sym.required_params or len(call.args) > proc_sym.param_count:
             _n, _g = proc_sym.param_count, len(call.args)
             msg: str = (
                 f"Procedure '{call.name}' expects {_n} parameter{'s' if _n != 1 else ''}, "
                 f"but {_g} {'were' if _g != 1 else 'was'} provided"
             )
-            stmt_src_map = self.debug.get("stmt_src") or {}
-            info = stmt_src_map.get(id(call))
-            if info:
-                if len(info) == 3:
-                    fname, line, _text = info
-                    col = 1
-                else:
-                    fname, line, col, _text = info
-                mapped_line = self._map_debug_line(fname, line)
-                err = SemanticError(msg, line=mapped_line, col=col)
-                err.filename = fname
-                setattr(err, "_line_mapped", True)
-                self._attach_source_text(err, fname)
-                raise err
-            raise SemanticError(msg, node=call)
+            raise self._stmt_error(call, msg)
 
     def analyze_proc(
         self,
@@ -268,30 +265,10 @@ class ProcAnalyzer:
                             raise err
                         raise
 
-            def _on_return_stmt(st, cur_initialized):
-                """Type-check the return expression (procs have no declared return type)."""
+            def _on_return_stmt(st, _cur_initialized):
+                """A procedure has no result."""
                 if st.expr is not None:
-                    try:
-                        tc.check(st.expr)
-                        check_uninitialized(st.expr, tc.symtab, proc.name, cur_initialized)
-                    except SemanticError as e:
-                        info = map_stmt_info(self.debug, st)
-                        if info and getattr(e, "filename", None) is None:
-                            fname, line, col = info
-                            e_line = getattr(e, "line", None)
-                            if e_line is not None:
-                                orig_map = (self.debug.get("orig_line_map_per_file") or {}).get(fname)
-                                if orig_map and isinstance(e_line, int) and 1 <= e_line <= len(orig_map):
-                                    e_line = orig_map[e_line - 1]
-                            else:
-                                e_line = line
-                            err_col = getattr(e, "col", None) or col
-                            err = SemanticError(e.message, line=e_line, col=err_col)
-                            err.filename = fname
-                            setattr(err, "_line_mapped", True)
-                            attach_source_text(self.debug, err, fname)
-                            raise err
-                        raise
+                    raise self._stmt_error(st, "RETURN in a procedure cannot have a value (only a function returns one)")
 
             init_set = build_init_set(proc.params, scoped.local, scoped, proc.name)
             validate_body_exprs(
@@ -300,31 +277,7 @@ class ProcAnalyzer:
                 on_return_stmt=_on_return_stmt,
             )
 
-        # Validate procedure calls inside the body (must refer to defined procs).
-        self.current_proc = proc
-
-        def walk(statements: list) -> None:
-            from ast_nodes import CallStmt, IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt
-            for st in statements:
-                if isinstance(st, CallStmt):
-                    self.analyze_call(st)
-                elif isinstance(st, IfStmt):
-                    walk(st.then_body)
-                    if st.else_body:
-                        walk(st.else_body)
-                elif isinstance(st, WhileStmt):
-                    walk(st.body)
-                elif isinstance(st, RepeatUntilStmt):
-                    walk(st.body)
-                elif isinstance(st, ForStmt):
-                    walk(st.body)
-                elif isinstance(st, SwitchStmt):
-                    for case in st.cases:
-                        walk(case.body)
-                # AssignStmt, ReturnStmt, Break/Continue need no proc-call validation.
-
-        walk(proc.body)
-        self.current_proc = None
+        self.check_calls(proc)
 
         return AnalyzedProc(
             ast=proc,

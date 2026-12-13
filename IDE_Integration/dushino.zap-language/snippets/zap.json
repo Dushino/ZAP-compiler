@@ -19,6 +19,16 @@
         "description": "Pure assembly procedure — body is raw assembly, no automatic RTS"
     },
 
+    "Interrupt Handler": {
+        "prefix": "procirq",
+        "body": [
+            "proc ${1:name}() #interrupt",
+            "\t$0",
+            "end"
+        ],
+        "description": "Interrupt handler — the compiler saves the registers and adds RTI"
+    },
+
     "Function": {
         "prefix": "func",
         "body": [

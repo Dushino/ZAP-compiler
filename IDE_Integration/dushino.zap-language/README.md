@@ -170,6 +170,7 @@ Inline assembler: `ASM … END` (embedded ca65 syntax highlighting)
 ### Declaration Modifiers
 `#RD`, `#WR` — port access direction (`port byte JOY @$D300 #RD`); `#PORT` suffix is deprecated
 `#KEEP`, `#NOEXPORT`, `#EXPORT` — symbol visibility
+`#INTERRUPT` — interrupt handler: the compiler saves the registers and ends the procedure with `RTI`; `#ASM` — body written completely in assembler
 
 ### Preprocessor
 `.module`, `.include`, `.define`, `.undef`, `.ifdef`, `.ifndef`, `.else`, `.endif`, `.error`, `.warning`, `.info`

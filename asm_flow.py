@@ -339,9 +339,11 @@ def used_bases(ins: Ins, code: Code) -> tuple[frozenset[str] | None, frozenset[s
 class Routines:
     """Summaries of all called routines, computed over the call tree."""
 
-    def __init__(self, code: Code) -> None:
+    def __init__(self, code: Code, handlers: set[str] = set()) -> None:
+        """handlers: labels of declared interrupt handlers (others are recognised by their end)."""
         self.flow = Flow(code.full, code.opaque)
         self.code = code
+        self.handlers = handlers
         self.by_name: dict[str, Routine] = {
             str(code.full[i][1]): Routine() for i in self.flow.callers}
         changed = True
@@ -472,7 +474,7 @@ class Routines:
         work = [i for i, (kind, val) in enumerate(flow.nodes)
                 if kind == 'ins' and (val.op == 'RTI' or
                                       val.op == 'JMP' and flow.exit_all[i] and val.target != '*')]
-        nodes = flow.reach(work, flow.preds)
+        nodes = flow.reach(work, flow.preds) | flow.reach([flow.label_at[h] for h in self.handlers if h in flow.label_at])
         work = list(nodes)
         while work:
             called = {flow.label_at[val.target] for kind, val in (flow.nodes[i] for i in work)
