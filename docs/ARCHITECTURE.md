@@ -178,7 +178,7 @@ Y           Loop counter / indirect addressing offset
 Zero page (compiler-reserved):
   MATH0       4 bytes — primary math operand / result (LONG-capable)
   MATH1       4 bytes — secondary math operand
-  MATH_STACK  32 bytes — spill stack for nested expressions
+  MATH_STACK  up to 32 bytes — spill stack for nested expressions (as many as the code uses)
   TMP0–TMP5   2 bytes each — temporary pointers and intermediate values
 ```
 
@@ -520,6 +520,12 @@ with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_locatio
 ## Zero Page Allocation
 
 `prioritize_for_zeropage()` counts the uses of every scalar variable, weighted by the loops around them (`zp_priority`). `assign_zeropage()` gives zero page first to what must be there (`#ZP`, shared slots of local scalars, temporaries), then to pointers and finally to global and static scalars, the most used ones first. The rest uses absolute 3-byte addressing.
+
+Temporaries (`interrupts.TEMPS`: names and largest sizes): `_detect_temp_usage()` reads from the generated code
+which ones a context uses and how many bytes; `_math_stack_size()` takes the highest offset of `MATH_STACK`
+(all 32 bytes when an ASM block uses the stack with an index). `place_in_zeropage()` first keeps room for all
+temporaries of the main program. When something does not fit then, `#ZP` variables included, and always for
+interrupt handlers, it generates the code on trial and places the variables again with the measured sizes.
 
 The ZP budget is determined by the first usable ZP address:
 - **`-cfg <path>`** (recommended): reads the ld65 linker config and automatically extracts the ZP start address from the `MEMORY`/`SEGMENTS` blocks. This keeps the compiler and linker in sync.

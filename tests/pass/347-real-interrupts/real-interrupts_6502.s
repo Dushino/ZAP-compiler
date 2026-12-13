@@ -40,7 +40,7 @@ __LVSLOT_1:	.res 2
 __LVSLOT_10:	.res 4
 __LVSLOT_11:	.res 4
 __LVSLOT_12:	.res 4
-__LVSLOT_13:	.res 32
+__LVSLOT_13:	.res 4
 __LVSLOT_14:	.res 4
 __LVSLOT_15:	.res 4
 __LVSLOT_16:	.res 2
@@ -62,7 +62,7 @@ _IRQS:	.res 2
 ; Long variables
 _IRQ_SUM:	.res 4
 _NMI_MIX:	.res 4
-; ZP usage: 120 of 256 bytes ($00-$77), 136 free
+; ZP usage: 92 of 256 bytes ($00-$5B), 164 free
 ; ---------------------------------------------------------------------------
 
 

@@ -503,7 +503,7 @@ Core 6502 working registers in zero page:
 
 ```
 __TMP0, __TMP1, __TMP2, __TMP3, __TMP4, __TMP5  ; Temporaries (2 bytes each)
-__MATH_STACK    ; Intermediate results (8 slots of 4 bytes)
+__MATH_STACK    ; Intermediate results (as many bytes as the program needs, at most 32)
 __MATH0         ; Math operand 0 and result (4 bytes)
 __MATH1         ; Math operand 1 (4 bytes)
 ```
@@ -1831,7 +1831,7 @@ The compiler uses a dedicated zero-page math area when lowering `*`, `/`, and `%
 
 ```asm
 .segment "ZEROPAGE"
-__MATH_STACK: .res 32   ; 8 slots of 4 bytes, only as many as the program needs
+__MATH_STACK: .res 4    ; as many bytes as the program needs, at most 8 slots of 4 bytes
 __MATH0:      .res 4    ; 32-bit accumulator (result)
 __MATH1:      .res 4    ; second operand
 ```
@@ -2098,7 +2098,7 @@ The free part of the zero page is given by the linker configuration (`-cfg`) or 
 **System variables**, only those that the program needs:
 - `__TMP0`-`__TMP5`: temporaries, 2 bytes each
 - `__MATH0`, `__MATH1`: 4 bytes each
-- `__MATH_STACK`: intermediate results, up to 8 slots of 4 bytes
+- `__MATH_STACK`: intermediate results, as many bytes as the deepest expression needs (mostly 4, at most 32)
 
 **User variables**:
 - Pointers: ALL pointers without a fixed address must be in zero page

@@ -28,7 +28,9 @@ from asm_flow import Code, Routines
 from asm_model import Resolver, use_def
 from write_analysis import WriteAnalysis
 
-TEMPS: tuple[str, ...] = ("MATH_STACK", "MATH0", "MATH1", "TMP0", "TMP1", "TMP2", "TMP3", "TMP4", "TMP5")
+# Temporaries of the generated code: name → bytes.  A program gets only those that it uses, and only as
+# much of MATH_STACK as it needs (CodeGen._detect_temp_usage).
+TEMPS: dict[str, int] = {"MATH_STACK": 32, "MATH0": 4, "MATH1": 4, "TMP0": 2, "TMP1": 2, "TMP2": 2, "TMP3": 2, "TMP4": 2, "TMP5": 2}
 _TEMP_RE = re.compile(r"(?<![\w$])__((?:TMP\d+|MATH_STACK|MATH\d)(?![\w$]))")
 _JSR_RE = re.compile(r"^(\s*JSR\s+)([A-Za-z_]\w*)")
 _LABEL_RE = re.compile(r"^(?!__ZAP_)([A-Za-z_]\w*):")

@@ -71,7 +71,7 @@ class CodeGen:
         self._interrupt_exit: str | None = None     # end of the procedure with #INTERRUPT that is generated
         self._context: int = 0              # the one whose code is being generated
         self._context_state: dict[int, tuple] = {}      # used temporaries and runtime routines of the others
-        self._context_temps: dict[int, set[str]] = {}   # measured temporaries, see place_in_zeropage()
+        self._context_temps: dict[int, dict[str, int]] = {}     # measured temporaries, see place_in_zeropage()
         self._on_trial: bool = False
         self.touches_memory: set[str] = set()           # routines that write their locals or temporaries
         # True while the lines of a user ASM block are emitted (no rewriting of operands)
@@ -353,7 +353,7 @@ class CodeGen:
         """Build internal name map.
         Internal helper used during code generation.
         """
-        sys_names = {"MATH_STACK", "MATH0", "MATH1", "TMP0", "TMP1", "TMP2", "TMP3", "TMP4", "TMP5"}
+        sys_names = set(TEMPS)
         runtime_names = {
             "COPY_BYTES",
             "MEMCMP",
@@ -462,14 +462,19 @@ class CodeGen:
             self.emit("\tLDY #$00")
             self.emit(f"\tSTA ({ptr}),Y")
 
-    def _math_stack_push(self, width: int) -> None:
-        """Helper for math stack push.
-        Internal helper used during code generation.
-        """
+    # Offset of free bytes in MATH_STACK; the caller gives them back with self._ms_top -= size.
+    def _math_stack_reserve(self, size: int) -> int:
+        """The program gets only as many bytes as its code uses (_math_stack_size)."""
         offset: int = self._ms_top
-        if offset + 4 > 32:
-            self._raise_error("Math stack overflow: requires more than 8 slots. Simplify the expression.")
-        self._ms_top += 4
+        if offset + size > TEMPS["MATH_STACK"]:
+            self._raise_error(f"Math stack overflow: requires more than {TEMPS['MATH_STACK'] // 4} slots. Simplify the expression.")
+        self._ms_top += size
+        return offset
+
+    # Save A, A/X or MATH0 on MATH_STACK, zero-extended to 4 bytes.
+    def _math_stack_push(self, width: int) -> None:
+        """Counterpart: _math_stack_pop_to_op0()."""
+        offset: int = self._math_stack_reserve(4)
         
         if width > 2:
              # 32-bit: source in MATH0
@@ -2523,14 +2528,18 @@ class CodeGen:
                 contexts.add(0)
             if not contexts:
                 return
-            found: dict[int, set[str]] = self._measure_temporaries([*procs, *funcs], contexts)
-            if all(names <= self._context_temps.get(n, set()) for n, names in found.items()):
+            changed: bool = not contexts <= self._context_temps.keys()     # (nothing needed is a result, too)
+            for n, sizes in self._measure_temporaries([*procs, *funcs], contexts).items():
+                known: dict[str, int] = self._context_temps.setdefault(n, {})
+                for name, size in sizes.items():
+                    if size > known.get(name, 0):
+                        known[name] = size
+                        changed = True
+            if not changed:
                 return
-            for n, names in found.items():
-                self._context_temps[n] = self._context_temps.get(n, set()) | names
 
-    # Temporaries needed by the code of some contexts: context → names.
-    def _measure_temporaries(self, routines: list, contexts: set[int]) -> dict[int, set[str]]:
+    # Temporaries needed by the code of some contexts: context → name → bytes.
+    def _measure_temporaries(self, routines: list, contexts: set[int]) -> dict[int, dict[str, int]]:
         """The state of the generator is the same afterwards."""
         mark: int = len(self.code)
         label_id: int = self.label_id
@@ -2541,7 +2550,7 @@ class CodeGen:
             if self.contexts.number(routine.ast.name) in contexts:
                 self.gen_routine(routine)
         self._on_trial = False
-        found: dict[int, set[str]] = {}
+        found: dict[int, dict[str, int]] = {}
         for n in contexts:
             previous = self.use_context(n)
             found[n] = self._detect_temp_usage()
@@ -2554,9 +2563,9 @@ class CodeGen:
         self._forget_cached_positions(0)
         return found
 
-    def _detect_temp_usage(self, code: list[str] | None = None) -> set[str]:
-        """Scan generated code for temp usage and combine with flagged temps.  Names of the
-        context that is in use, see use_context()."""
+    # Temporaries of the context that is in use (use_context): name → bytes.
+    def _detect_temp_usage(self, code: list[str] | None = None) -> dict[str, int]:
+        """Scan generated code for temp usage and combine with flagged temps."""
         temps: set[str] = set(self.used_temps)
         code = self.code if code is None else code
         if self.copy_bytes_needed:
@@ -2582,13 +2591,26 @@ class CodeGen:
             for temp, name in names.items():
                 if name in line:
                     temps.add(temp)
-        return {self._temp_name(temp) for temp in temps}
+        sizes: dict[str, int] = {names[temp]: size for temp, size in TEMPS.items() if temp in temps}
+        if "MATH_STACK" in temps:
+            sizes[names["MATH_STACK"]] = self._math_stack_size(names["MATH_STACK"], code)
+        return sizes
 
-    # Bytes of a temporary.
+    # Bytes of MATH_STACK that the code uses.
     @staticmethod
-    def _temp_size(name: str) -> int:
-        """Any name with or without the prefix of a context."""
-        return 32 if name.endswith("MATH_STACK") else 4 if name.endswith(("MATH0", "MATH1")) else 2
+    def _math_stack_size(name: str, code: list[str]) -> int:
+        """The offsets are fixed, so the highest one decides.  An ASM block of the user that mentions
+        the stack in another way than as NAME+k (an index, an address) gets all of it."""
+        access = re.compile(rf"\s*(?:\w+:)?\s*[A-Za-z]{{3}}\s+{name}(?:\+(\d+))?\s*(?:;.*)?")
+        size: int = 1
+        for line in (part for element in code if name in element for part in element.split("\n")):
+            if name not in line or line.lstrip().startswith(";"):
+                continue
+            found = access.fullmatch(line)
+            if found is None:
+                return TEMPS["MATH_STACK"]
+            size = max(size, int(found[1] or 0) + 1)
+        return min(size, TEMPS["MATH_STACK"])
 
     # Name of a temporary in the context that is in use.
     def _temp_name(self, temp: str) -> str:
@@ -2634,15 +2656,12 @@ class CodeGen:
             if sym.shared_slot not in other_slots:
                 optional_slots.setdefault(sym.shared_slot or sym.asm_name(), []).append(sym)
         all_vars = [s for s in all_vars if not s.is_loop_pointer or s.shared_slot in other_slots]
-        measured: set[str] | None = self._context_temps.get(0)      # None: any of them may be needed
+        # Temporaries of the main program: until they are measured, any of them may be needed
+        measured: bool = 0 in self._context_temps
+        temp_sizes: dict[str, int] = self._context_temps[0] if measured else {f"__{t}": size for t, size in TEMPS.items()}
         for temp_name, slot_label in self.system_temp_slots.items():
-            if measured is not None and f"__{temp_name}" not in measured:
-                continue
-            ts = self._temp_size(temp_name)
-            if slot_label in shared_zp_sizes:
-                shared_zp_sizes[slot_label] = max(shared_zp_sizes[slot_label], ts)
-            else:
-                shared_zp_sizes[slot_label] = ts
+            if ts := temp_sizes.get(f"__{temp_name}"):
+                shared_zp_sizes[slot_label] = max(shared_zp_sizes.get(slot_label, 0), ts)
         for sym in all_vars:
             sl = getattr(sym, 'shared_slot', None)
             if sl and not sym.is_array and not sym.type.is_struct and not sym.type.is_pointer:
@@ -2655,12 +2674,9 @@ class CodeGen:
         # System temps without a shared slot get dedicated ZP bytes (TMP1 never shares a
         # slot); which ones are used is known only after codegen, so reserve them here —
         # the final ZP check in gen_vars_block counts them as well.
-        for temp_name in TEMPS:
-            if (temp_name not in self.system_temp_slots
-                    and (temp_name != "TMP5" if measured is None else f"__{temp_name}" in measured)):
-                zp_offset += self._temp_size(temp_name)
+        zp_offset += sum(size for name, size in temp_sizes.items() if name.lstrip("_") not in self.system_temp_slots)
         # ... and those of the interrupt handlers
-        zp_offset += sum(self._temp_size(name) for n, names in self._context_temps.items() if n for name in names)
+        zp_offset += sum(sum(sizes.values()) for n, sizes in self._context_temps.items() if n)
 
         def _forced_sym_size(sym: Symbol) -> int:
             """Return allocation size of a variable for ZP budget purposes."""
@@ -2684,14 +2700,16 @@ class CodeGen:
             if sym.is_const or sym.address is not None or getattr(sym, 'shared_slot', None):
                 continue
             size = _forced_sym_size(sym)
-            if zp_offset + size <= ZEROPAGE_SIZE:
+            # Without room it is placed as well when the temporaries were not measured yet: they need less
+            # than what is kept for them, and the second attempt decides
+            if zp_offset + size <= ZEROPAGE_SIZE or not measured:
                 sym.in_zeropage = True
                 zp_offset += size
             else:
                 from errors import CompileError
                 raise CompileError(
                     f"Zero page full: '#ZP' variable '{sym.name}' ({size} bytes) "
-                    f"cannot fit — only {ZEROPAGE_SIZE - zp_offset} bytes free "
+                    f"cannot fit — only {max(0, ZEROPAGE_SIZE - zp_offset)} bytes free "
                     f"in ZP range ${self.zp_start:02X}-$FF"
                 )
 
@@ -2772,7 +2790,8 @@ class CodeGen:
                 zp_offset += 2
                 for sym in group:
                     sym.in_zeropage = True
-        return all(s.in_zeropage for s in [*pointer_scalars, *pointer_arrays, *scalars, *loop_pointers])
+        return zp_offset <= ZEROPAGE_SIZE and all(
+            s.in_zeropage for s in [*pointer_scalars, *pointer_arrays, *scalars, *loop_pointers])
 
     # True for a hidden pointer of a loop that got no place in zero page.
     @staticmethod
@@ -2784,29 +2803,10 @@ class CodeGen:
         """Generate vars.
         Internal helper used during code generation.
         """
-        temp_sizes: dict[str, int] = {
-            self._internal_name_map.get("TMP0", "TMP0"): 2,
-            self._internal_name_map.get("TMP1", "TMP1"): 2,
-            self._internal_name_map.get("TMP2", "TMP2"): 2,
-            self._internal_name_map.get("TMP3", "TMP3"): 2,
-            self._internal_name_map.get("TMP4", "TMP4"): 2,
-            self._internal_name_map.get("TMP5", "TMP5"): 2,
-            self._internal_name_map.get("TMP6", "TMP6"): 2,
-            self._internal_name_map.get("TMP7", "TMP7"): 2,
-            self._internal_name_map.get("TMP8", "TMP8"): 2,
-            self._internal_name_map.get("TMP9", "TMP9"): 2,
-            self._internal_name_map.get("TMP10", "TMP10"): 2,
-            self._internal_name_map.get("TMP11", "TMP11"): 2,
-            self._internal_name_map.get("TMP12", "TMP12"): 2,
-            self._internal_name_map.get("TMP13", "TMP13"): 2,
-            self._internal_name_map.get("TMP14", "TMP14"): 2,
-            self._internal_name_map.get("TMP15", "TMP15"): 2,
-        }
-
         if code is None:
             code = self.code
 
-        temps_in_use: set[str] = self._detect_temp_usage(code)
+        temps_in_use: dict[str, int] = self._detect_temp_usage(code)
 
         # Capture output into a new list
         saved_code = self.code
@@ -2818,41 +2818,22 @@ class CodeGen:
         self.emit(f"\n\n.segment \"{self.seg_zp}\"")
         self.emit("; System variables")
 
-        # Emit system temps: use shared slots if assigned, otherwise dedicated slots
-        # Skip MATH slots that are not referenced in generated code
-        sys_temp_names = [("MATH_STACK", 32), ("MATH0", 4), ("MATH1", 4)]
-        for temp_name, temp_size in sys_temp_names:
-            internal_name = self._internal_name_map.get(temp_name, temp_name)
-            if internal_name not in temps_in_use:
-                continue
-            if temp_name in self.system_temp_slots:
-                # This temp uses a shared slot - emit as alias
-                slot_name = self.system_temp_slots[temp_name]
-                self.emit_equate(internal_name, slot_name)
+        # Temporaries that the code uses: an alias of a shared slot, or own memory
+        for name, size in temps_in_use.items():
+            slot: str | None = self.system_temp_slots.get(name.lstrip("_"))
+            if slot:
+                self.emit_equate(name, slot)
             else:
-                # No shared slot - emit dedicated allocation
-                self.emit(f"{internal_name}:\t.res {temp_size}")
-
-        for raw_name in ["TMP0", "TMP1", "TMP2", "TMP3", "TMP4", "TMP5", "TMP6", "TMP7", "TMP8", "TMP9", "TMP10", "TMP11", "TMP12", "TMP13", "TMP14", "TMP15"]:
-            name = self._internal_name_map.get(raw_name, raw_name)
-            if name in temps_in_use:
-                if raw_name in self.system_temp_slots:
-                    # This temp uses a shared slot - emit as alias
-                    slot_name = self.system_temp_slots[raw_name]
-                    self.emit_equate(name, slot_name)
-                else:
-                    # No shared slot - emit dedicated allocation
-                    size: int = temp_sizes[name]
-                    self.emit(f"{name}:\t.res {size}")
-        handler_temps: list[str] = []
+                self.emit(f"{name}:\t.res {size}")
+        handler_temps: dict[str, int] = {}
         for n in self.contexts.numbers():
             previous = self.use_context(n)
-            handler_temps += sorted(self._detect_temp_usage(code))
+            handler_temps |= dict(sorted(self._detect_temp_usage(code).items()))
             self.use_context(previous)
         if handler_temps:
             self.emit("; System variables of interrupt handlers")
-            for name in handler_temps:
-                self.emit(f"{name}:\t.res {self._temp_size(name)}")
+            for name, size in handler_temps.items():
+                self.emit(f"{name}:\t.res {size}")
         self.emit("")
 
         # Collect all variables (globals + locals from procs and funcs)
@@ -2899,28 +2880,9 @@ class CodeGen:
         
         # First, collect slots from system temps (always ZP) — only if actually used
         for temp_name, slot_label in self.system_temp_slots.items():
-            # Skip any system temp (MATH or TMP) not referenced in generated code
-            internal_name = self._internal_name_map.get(temp_name, temp_name)
-            if internal_name not in temps_in_use:
-                continue
-            # Determine size based on temp name
-            temp_sizes_map = {
-                "MATH_STACK": 32,
-                "MATH0": 4,
-                "MATH1": 4,
-                "TMP0": 2,
-                "TMP1": 2,
-                "TMP2": 2,
-                "TMP3": 2,
-                "TMP4": 2,
-                "TMP5": 2,
-            }
-            temp_size = temp_sizes_map.get(temp_name, 2)
-            if slot_label in shared_slots_zp:
-                shared_slots_zp[slot_label] = max(shared_slots_zp[slot_label], temp_size)
-            else:
-                shared_slots_zp[slot_label] = temp_size
-        
+            if size := temps_in_use.get(f"__{temp_name}"):
+                shared_slots_zp[slot_label] = max(shared_slots_zp.get(slot_label, 0), size)
+
         # Then collect slots from procedure/function locals
         for sym in all_vars:
             slot_label = getattr(sym, 'shared_slot', None)
@@ -3073,15 +3035,8 @@ class CodeGen:
 
         # ZP overflow check: compute actual total ZP usage and verify it fits
         # Count dedicated system temps (not aliases to shared slots)
-        zp_total = sum(map(self._temp_size, handler_temps))
-        for temp_name, temp_size in sys_temp_names:
-            internal_name = self._internal_name_map.get(temp_name, temp_name)
-            if internal_name in temps_in_use and temp_name not in self.system_temp_slots:
-                zp_total += temp_size
-        for raw_name in ["TMP0", "TMP1", "TMP2", "TMP3", "TMP4", "TMP5", "TMP6", "TMP7", "TMP8", "TMP9", "TMP10", "TMP11", "TMP12", "TMP13", "TMP14", "TMP15"]:
-            name = self._internal_name_map.get(raw_name, raw_name)
-            if name in temps_in_use and raw_name not in self.system_temp_slots:
-                zp_total += temp_sizes[name]
+        zp_total = sum(handler_temps.values())
+        zp_total += sum(size for name, size in temps_in_use.items() if name.lstrip("_") not in self.system_temp_slots)
         zp_total += sum(shared_slots_zp.values())
         for sym in pointer_scalars:
             if sym.in_zeropage and not getattr(sym, 'shared_slot', None):
@@ -9082,10 +9037,7 @@ class CodeGen:
                 self.gen_expr(cond.left)
                 if is_16bit and left_t.sem_type.base != "WORD" and not left_t.sem_type.is_pointer:
                     self.emit("\tLDX #$00")
-                _park: int = self._ms_top
-                if _park + 2 > 32:
-                    self._raise_error("Expression is too complex (MATH_STACK overflow): Please simplify the expression.")
-                self._ms_top += 2
+                _park: int = self._math_stack_reserve(2)
                 self.emit(f"\tSTA MATH_STACK+{_park}")
                 if is_16bit:
                     self.emit(f"\tSTX MATH_STACK+{_park + 1}")

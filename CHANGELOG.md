@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A default parameter value that is wider than the parameter, and an omitted argument
   without a default value.
 
+### Zero page
+
+- `__MATH_STACK` takes only as many bytes as the program needs (mostly 4 instead of 32), separately for the
+  main program and for every interrupt handler.
+- `#ZP` variables are accepted whenever they fit next to the temporaries that the program really uses.
+
 ### Improved optimizer (`-O1`)
 
 - **Loops**: a register that has the same value in every pass is loaded in front of the loop,

@@ -31,7 +31,7 @@ __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 2
 __LVSLOT_5:	.res 2
-__LVSLOT_6:	.res 32
+__LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 4
 __LVSLOT_8:	.res 4
 __LVSLOT_9:	.res 2
@@ -63,7 +63,7 @@ _JUNK:	.res 2
 _L1:	.res 4
 _L2:	.res 4
 _GL:	.res 4
-; ZP usage: 108 of 256 bytes ($00-$6B), 148 free
+; ZP usage: 80 of 256 bytes ($00-$4F), 176 free
 ; ---------------------------------------------------------------------------
 
 

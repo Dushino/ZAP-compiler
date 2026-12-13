@@ -26,7 +26,7 @@ __TMP4                  = __LVSLOT_7
 ; Fixed-address variables
 _RES                    = $9C40
 ; Shared slots (for aliased locals)
-__LVSLOT_1:	.res 32
+__LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 4
 __LVSLOT_3:	.res 4
 __LVSLOT_4:	.res 2
@@ -43,7 +43,7 @@ _W2:	.res 2
 ; Long variables
 _L1:	.res 4
 _L2:	.res 4
-; ZP usage: 65 of 256 bytes ($00-$40), 191 free
+; ZP usage: 35 of 256 bytes ($00-$22), 221 free
 ; ---------------------------------------------------------------------------
 
 

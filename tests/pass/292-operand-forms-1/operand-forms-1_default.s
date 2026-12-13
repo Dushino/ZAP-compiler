@@ -38,7 +38,7 @@ __LVSLOT_4:	.res 1
 __LVSLOT_5:	.res 1
 __LVSLOT_6:	.res 2
 __LVSLOT_7:	.res 2
-__LVSLOT_8:	.res 32
+__LVSLOT_8:	.res 4
 __LVSLOT_9:	.res 4
 ; Pointer variables
 _QB:	.res 2
@@ -68,7 +68,7 @@ _JUNK:	.res 2
 _L1:	.res 4
 _L2:	.res 4
 _GL:	.res 4
-; ZP usage: 113 of 256 bytes ($00-$70), 143 free
+; ZP usage: 85 of 256 bytes ($00-$54), 171 free
 ; ---------------------------------------------------------------------------
 
 

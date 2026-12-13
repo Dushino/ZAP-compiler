@@ -29,7 +29,7 @@ __LVSLOT_1:	.res 2
 __LVSLOT_10:	.res 2
 __LVSLOT_2:	.res 2
 __LVSLOT_3:	.res 1
-__LVSLOT_4:	.res 32
+__LVSLOT_4:	.res 4
 __LVSLOT_5:	.res 4
 __LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 2
@@ -43,7 +43,7 @@ _STAB:	.res 4
 _I:	.res 1
 ; Word variables
 _WI:	.res 2
-; ZP usage: 70 of 256 bytes ($00-$45), 186 free
+; ZP usage: 42 of 256 bytes ($00-$29), 214 free
 ; ---------------------------------------------------------------------------
 
 

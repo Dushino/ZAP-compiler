@@ -28,7 +28,7 @@ _RL                     = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 __LVSLOT_10:	.res 1
-__LVSLOT_11:	.res 32
+__LVSLOT_11:	.res 4
 __LVSLOT_12:	.res 4
 __LVSLOT_13:	.res 4
 __LVSLOT_14:	.res 2
@@ -47,7 +47,7 @@ __LVSLOT_9:	.res 1
 _PB:	.res 4
 _PL:	.res 4
 ; Byte variables
-; ZP usage: 87 of 256 bytes ($00-$56), 169 free
+; ZP usage: 59 of 256 bytes ($00-$3A), 197 free
 ; ---------------------------------------------------------------------------
 
 

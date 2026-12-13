@@ -23,7 +23,7 @@ _TABLE                  = $9C54
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
 __LVSLOT_2:	.res 2
-__LVSLOT_3:	.res 32
+__LVSLOT_3:	.res 1
 __LVSLOT_6:	.res 2
 __LVSLOT_9:	.res 2
 ; Pointer variables
@@ -37,7 +37,7 @@ _G1:	.res 2
 _G2:	.res 2
 ; Long variables
 _L:	.res 4
-; ZP usage: 54 of 256 bytes ($00-$35), 202 free
+; ZP usage: 23 of 256 bytes ($00-$16), 233 free
 ; ---------------------------------------------------------------------------
 
 

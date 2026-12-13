@@ -23,7 +23,7 @@ __TMP4                  = __LVSLOT_16
 _R                      = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_10:	.res 32
+__LVSLOT_10:	.res 4
 __LVSLOT_11:	.res 4
 __LVSLOT_12:	.res 4
 __LVSLOT_13:	.res 2
@@ -41,7 +41,7 @@ __LVSLOT_9:	.res 2
 ; Pointer variables
 ; Byte variables
 ; Word variables
-; ZP usage: 64 of 256 bytes ($00-$3F), 192 free
+; ZP usage: 36 of 256 bytes ($00-$23), 220 free
 ; ---------------------------------------------------------------------------
 
 

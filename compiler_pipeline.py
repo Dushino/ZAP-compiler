@@ -26,7 +26,7 @@ from asm_blocks import hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError, warn_once
 from ast_walker import (walk_expr, walk_stmt, walk_initializer, address_taken_names, asm_names, map_identifiers,
                         stmt_bodies, stmt_exprs)
-from interrupts import InterruptContexts, save_fewer_registers
+from interrupts import TEMPS, InterruptContexts, save_fewer_registers
 from write_analysis import WriteAnalysis
 from collections import deque
 from dataclasses import fields, is_dataclass, replace
@@ -1086,18 +1086,9 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
     # Add system temporaries as shareable "locals"
     # These are compiler-generated temps used during expression evaluation
     from symbols import Symbol, SemType
-    system_temps: list[tuple[str, int]] = [
-        ("MATH_STACK", 32),
-        ("MATH0", 4),
-        ("MATH1", 4),
-        ("TMP0", 2),
-        ("TMP2", 2),
-        ("TMP3", 2),
-        ("TMP4", 2),
-    ]
-    
     system_ids: list[str] = []
-    for temp_name, temp_size in system_temps:
+    for temp_name in ("MATH_STACK", "MATH0", "MATH1", "TMP0", "TMP2", "TMP3", "TMP4"):
+        temp_size: int = TEMPS[temp_name]
         # Create a symbol for the system temp
         # Treat it as a byte array to get the correct size
         temp_sym = Symbol(

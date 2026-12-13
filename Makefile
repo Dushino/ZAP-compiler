@@ -97,6 +97,9 @@ tests: clean
 			base=$$(basename $$zapfile .zap); \
 			dir=$$(dirname $$zapfile); \
 			ref_file="$${dir}/$${base}.ref"; \
+			flags_file="$${dir}/$${base}.flags"; \
+			extra_flags=""; \
+			if [ -f "$$flags_file" ]; then extra_flags=$$(cat "$$flags_file" | tr -d '\r' | head -n1); fi; \
 			variant_pass=0; variant_fail=0; variant_errors=""; \
 			for variant_flags in "" "-6502" "-O1" "-6502 -O1"; do \
 				variant_name=$$(echo "$$variant_flags" | sed 's/ /_/g' | sed 's/^$$/_default/' | sed 's/^-/_/'); \
@@ -112,12 +115,8 @@ tests: clean
 				if echo "$$variant_flags" | grep -q -- "-6502"; then as_cpu="6502"; else as_cpu="65c02"; fi; \
 				if echo "$$variant_flags" | grep -q -- "-6502"; then da_cpu="6502"; else da_cpu="65c02"; fi; \
 				echo "$$zapfile" >> $(TEST_REPORT); \
-				if [ -z "$$variant_flags" ]; then \
-					echo "$(ZC) \"$$zapfile\" -o \"$$output_file\"" >> $(TEST_REPORT); \
-				else \
-					echo "$(ZC) $$variant_flags \"$$zapfile\" -o \"$$output_file\"" >> $(TEST_REPORT); \
-				fi; \
-				if ! $(ZC) $$variant_flags $$zapfile -o $$output_file >> $(TEST_REPORT) 2>&1; then \
+				echo "$(ZC) $$variant_flags $$extra_flags \"$$zapfile\" -o \"$$output_file\"" >> $(TEST_REPORT); \
+				if ! $(ZC) $$variant_flags $$extra_flags $$zapfile -o $$output_file >> $(TEST_REPORT) 2>&1; then \
 					variant_errors="$$variant_errors [ZAP_ERROR:$$variant_name]"; \
 					variant_fail=$$((variant_fail + 1)); \
 					echo "ZAP compiler failed" >> $(TEST_REPORT); \

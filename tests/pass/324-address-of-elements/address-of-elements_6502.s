@@ -22,7 +22,7 @@ __TMP4                  = __LVSLOT_8
 _R                      = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 1
-__LVSLOT_2:	.res 32
+__LVSLOT_2:	.res 2
 __LVSLOT_5:	.res 2
 __LVSLOT_6:	.res 2
 __LVSLOT_7:	.res 2
@@ -34,7 +34,7 @@ _P:	.res 2
 _I:	.res 1
 ; Word variables
 _WI:	.res 2
-; ZP usage: 50 of 256 bytes ($00-$31), 206 free
+; ZP usage: 20 of 256 bytes ($00-$13), 236 free
 ; ---------------------------------------------------------------------------
 
 

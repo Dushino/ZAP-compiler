@@ -1,5 +1,29 @@
 # Progress Tracker
 
+## `__MATH_STACK` only as large as needed (2026-12-13)
+
+- **`codegen_expr.py`**: `_detect_temp_usage()` returns the temporaries of a context with their sizes; the size of
+  `MATH_STACK` is the highest offset in the generated code (`_math_stack_size()`). It used to take 32 bytes
+  once for the main program and once for every interrupt handler; 4 bytes are enough for all older tests.
+  The limit (8 slots) is the same, `_math_stack_reserve()` checks it in one place with one message.
+- **One table of temporaries** (`interrupts.TEMPS`: name → bytes) instead of five, two of them with `TMP6`–`TMP15`,
+  which do not exist.
+- **Errors found on the way** (both only with a small zero page):
+  - `#ZP` variables were refused although there was room ("only -19 bytes free"): the error came before the
+    needed temporaries were measured;
+  - a program without any temporaries got no variable into zero page: the measured result "nothing" was not used.
+- **`Makefile`**: pass tests can have a `.flags` file, as `make.bat` and the fail tests (and as `tests/README.md` says).
+- Test fail/storage-zp-overflow-forced: `-ZPSTART 254` as in its comment; with 205 its 4 bytes fit now.
+
+All tests with 6 sets of options (1 878 compilations): 1 806 bytes of zero page less, 4 compilations more fit. Test 347:
+92 bytes instead of 120.
+
+Verification: `make tests` 315 pass + 190 fail (new: 348, 349, 183, 184). The instructions of all tests, examples, benchmarks
+and of the BIOS are the same as before (697 compilations), only the reserved memory differs. No access outside of
+the reserved bytes in 2 742 compilations (tests and programs of the matrices). `smallzp.py` 3 140 runs, `irqfuzz.py`
+300 programs with 487 321 interrupts, `fuzz.py` 400 and `combo.py` 23 484 results without a difference. A stack that
+is one byte too small is noticed by tests 347 and 348.
+
 ## Warning for `RTS` / `JMP` in `#INTERRUPT`, tests with real interrupts (2026-12-13)
 
 - **`parser.py`**, **`write_analysis.find_exits()`**: an ASM block that leaves a procedure with `#INTERRUPT` by `RTS`, or by
