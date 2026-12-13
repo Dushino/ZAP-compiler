@@ -1061,6 +1061,11 @@ end
 - A handler that ends with `RTS`, because the operating system calls it, needs `#interrupt #asm`. Without
   `#interrupt` the compiler cannot know that it runs in an interrupt, and the procedures that it
   calls would use the memory of the main program.
+- A handler cannot interrupt **itself**: its variables have fixed addresses, as those of every
+  procedure. During an IRQ handler the processor accepts no other IRQ (unless the handler executes
+  `CLI`), but an NMI always. An NMI handler therefore must need less time than there is between two
+  NMIs. Long arithmetic is slow: four multiplications of `long` values take about 7000 cycles, a
+  fifth of a frame on the Atari (PAL).
 
 ### Variables Shared with an Interrupt Handler
 

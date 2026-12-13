@@ -1,5 +1,25 @@
 # Progress Tracker
 
+## Warning for `RTS` / `JMP` in `#INTERRUPT`, tests with real interrupts (2026-12-13)
+
+- **`parser.py`**, **`write_analysis.find_exits()`**: an ASM block that leaves a procedure with `#INTERRUPT` by `RTS`, or by
+  `JMP` to something that is not a label in the blocks of the procedure, gives a warning (decision of the
+  user: no error, the `RTS` can belong to a subroutine of the block; then it is not reported). All blocks of the
+  procedure are looked at together, at its end. Not for `#interrupt #asm`. `JMP label;comment` without a
+  space is read correctly.
+- **Simulator** (`~/src/6502_cmd_line_simulator`, own repository): `irq` and `nmi` in the `.json` file, `--irq` and `--nmi` on
+  the command line. Every request is accepted exactly once, a request that was never accepted is an error.
+- **Test 347**: both kinds of handlers with LONG arithmetic, calls, loops and structs, 12 IRQ and 9 NMI during
+  calculations of the main program, results computed in Python. It needs the new simulator; with the old one
+  it ends at `max_cycles`. Temporaries shared on purpose between the contexts: 14 of 22 cases are found, the rest
+  (`TMP1`, NMI against the main program) needs the random moments of `irqfuzz.py`.
+- The first version of the test had wrong results, because an NMI came during the NMI handler (192 runs: 68 wrong,
+  all of them with such an overlap; 124 without it, all correct). Locals are static, so this cannot work; it is now
+  described in ADVANCED_TOPICS.
+
+Verification: `make tests` 313 pass + 188 fail (new: 347, 182). The code of all other tests (1 248 files), of the examples, of the
+benchmarks and of the BIOS is the same as before.
+
 ## `#INTERRUPT`: interrupt handlers in ZAP (2026-12-13)
 
 - **`proc vbi() #interrupt`**: the body is ordinary ZAP. The compiler saves the registers, `RETURN` jumps to the

@@ -645,8 +645,12 @@ end
   handler, not a `func`, `main()` or a constructor.
 - `#keep` is implied: the procedure stays in the program although nothing calls it.
 - **`rti` in an `asm` block of the body is an error.** It would leave the procedure with the saved
-  registers on the stack. Use `return`. The compiler does not recognise other ways to leave the
-  procedure from an `asm` block, such as `rts` or `jmp` to the operating system.
+  registers on the stack. Use `return`. `rts`, and `jmp` to anything that is not a label in the `asm`
+  blocks of the procedure, are wrong for the same reason, but the compiler gives only a warning,
+  because it cannot always know what they do. `rts` is not reported when a block calls a subroutine
+  that is inside of the blocks.
+- A handler must end before the next interrupt of the same kind comes, see
+  [Interrupt Handlers](ADVANCED_TOPICS.md#procedures-called-by-an-interrupt-handler).
 
 **With `#asm`** the body is emitted exactly as written, including the saving of the registers and the
 ending. `#interrupt` then only tells the compiler that the code runs in an interrupt. It is needed

@@ -1,0 +1,5 @@
+11:9: warning: RTS leaves a procedure with #INTERRUPT without restoring the registers (use 'return', or write it completely in assembler: #INTERRUPT #ASM)
+15:13: warning: JMP $E462 leaves a procedure with #INTERRUPT without restoring the registers (use 'return', or write it completely in assembler: #INTERRUPT #ASM)
+16:13: warning: JMP (old) leaves a procedure with #INTERRUPT without restoring the registers (use 'return', or write it completely in assembler: #INTERRUPT #ASM)
+44:9: warning: JMP _WORK leaves a procedure with #INTERRUPT without restoring the registers (use 'return', or write it completely in assembler: #INTERRUPT #ASM)
+54:5: error: Undefined variable 'X'

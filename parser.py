@@ -16,7 +16,7 @@ from tokenizer import Tokenizer, Token
 from token_types import *
 from ast_nodes import *
 from errors import SyntaxError, print_error
-from write_analysis import find_rti
+from write_analysis import find_exits, find_rti
 
 class Parser:
     """Parse ZAP source text into an AST program."""
@@ -39,7 +39,7 @@ class Parser:
         self.pos = 0
         # Debug maps
         self.current_proc_name: str | None = None
-        self.in_interrupt_proc = False          # the body of a procedure with #INTERRUPT is being parsed
+        self.handler_blocks: list[Token] | None = None  # ASM blocks of the procedure with #INTERRUPT that is being parsed
         # Statement source: id(node) -> (filename, line, col, line_text)
         self.stmt_src: dict[int, tuple[str, int, int, str]] = {}
         # Declaration source: (filename, line, col, line_text)
@@ -582,10 +582,10 @@ class Parser:
                 seen_names.add(d.name)
             locals.append(decl)
 
-        self.in_interrupt_proc = interrupt
+        self.handler_blocks = [] if interrupt else None
         while not (self.cur.type == TOK_KEYWORD and self.cur.value == "END"):
             body.append(self.parse_stmt())
-        self.in_interrupt_proc = False
+        self._check_handler_exits()
 
         # consume END keyword
         self.expect(TOK_KEYWORD, "END")
@@ -619,12 +619,26 @@ class Parser:
         at: int | None = find_rti(block.value)
         if at is None:
             return
-        before: str = block.value[:at]
-        line: int = block.line + before.count("\n")
-        col: int = at - before.rfind("\n") if "\n" in before else block.col + at
+        line, col = self._position_in(block, at)
         raise SyntaxError("RTI in a procedure with #INTERRUPT: the compiler restores the registers and adds RTI itself "
                           "(leave the procedure with 'return', or write it completely in assembler: #INTERRUPT #ASM)",
                           line=line, col=col)
+
+    # Line and column of a character in an ASM block.
+    @staticmethod
+    def _position_in(block: Token, at: int) -> tuple[int, int]:
+        """at: index into the text of the block."""
+        before: str = block.value[:at]
+        return (block.line + before.count("\n"), at - before.rfind("\n") if "\n" in before else block.col + at)
+
+    # RTS and JMP in ASM blocks that leave a handler without restoring the registers.
+    def _check_handler_exits(self) -> None:
+        """Only a warning: what a JMP with an address does, or whose RTS it is, cannot be known
+        exactly.  Called at the end of the procedure, when all its labels are known."""
+        blocks, self.handler_blocks = self.handler_blocks or [], None
+        for n, at, what in find_exits([block.value for block in blocks]):
+            self.warn(f"{what} leaves a procedure with #INTERRUPT without restoring the registers "
+                      "(use 'return', or write it completely in assembler: #INTERRUPT #ASM)", *self._position_in(blocks[n], at))
 
     def parse_func(self) -> FuncDecl:
         """Parse a function declaration and its body."""
@@ -1710,8 +1724,9 @@ class Parser:
                 if self.cur.type != TOK_ASM_BLOCK:
                     self.error("Expected ASM block after ASM")
                 block_text: str = self.cur.value
-                if self.in_interrupt_proc:
+                if self.handler_blocks is not None:
                     self._check_no_rti(self.cur)
+                    self.handler_blocks.append(self.cur)
                 self.advance()
                 return AsmBlock(block_text)
             if self.cur.value == "IF":

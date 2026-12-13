@@ -441,7 +441,8 @@ everything that it calls. Handlers are separated from each other as well, becaus
 A handler is a procedure with `#INTERRUPT` (`WriteAnalysis.declared`), or a routine that ends with `RTI` or
 jumps to the operating system and that nobody calls.
 
-- `#INTERRUPT`: the parser checks the header and refuses `RTI` in ASM blocks, `sema_proc` refuses calls and
+- `#INTERRUPT`: the parser checks the header, refuses `RTI` in ASM blocks and warns about `RTS` and `JMP` that
+  leave the procedure (`write_analysis.find_exits()`), `sema_proc` refuses calls and
   `_check_no_handler_called()` refuses `JSR`. `gen_proc()` generates the body, `RETURN` jumps to its end, and
   `_end_interrupt_handler()` puts `save_and_restore()` around it for the registers found by
   `changed_registers()`. After the optimisation `save_fewer_registers()` does the same again from the final

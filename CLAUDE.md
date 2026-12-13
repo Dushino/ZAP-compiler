@@ -55,7 +55,7 @@ tests/
 Each **pass** test has:
 - `*.zap` — source
 - `*.ref` — expected simulator memory dump (e.g. `0200: 28 00 00 00`)
-- `*.json` — simulator config (`max_cycles`, `dump_memory` address ranges)
+- `*.json` — simulator config (`max_cycles`, `dump_memory` address ranges, `irq` / `nmi` = cycles at which interrupts are requested)
 
 Each **fail** test has:
 - `*.zap` — source that must be rejected

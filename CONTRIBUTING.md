@@ -119,7 +119,7 @@ See [tests/README.md](tests/README.md) for more details on the test harness and 
 
 At least one **pass test** in `tests/pass/NNN-descriptive-name/`:
 - `NNN-descriptive-name.zap` — test source
-- `NNN-descriptive-name.json` — simulator config (`max_cycles`, `dump_memory` ranges)
+- `NNN-descriptive-name.json` — simulator config (`max_cycles`, `dump_memory` ranges, `irq` / `nmi` cycles)
 - `NNN-descriptive-name.ref` — expected memory dump output
 
 At least one **fail test** in `tests/fail/NNN-descriptive-name/`:

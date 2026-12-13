@@ -140,6 +140,8 @@ Error codes in FAIL lines indicate the failing stage:
    }
    ```
    The `dump_memory` ranges should cover the memory addresses your test populates. The test harness compares these ranges against the `.ref` file.
+
+   `"irq": [2000, 4000]` and `"nmi": 3000` request interrupts after the given numbers of CPU cycles (see `tests/pass/347-real-interrupts`). The program sets the vectors `$FFFE` (IRQ) and `$FFFA` (NMI) and executes `CLI`. An interrupt that was not accepted before the end of the program is an error, so the program should wait for the last one. The four variants run at different speeds, so the result must not depend on the place where the program was interrupted. Older versions of the simulator ignore these settings.
 5. Generate the `.ref` file by running the compile-and-dump pipeline manually:
    ```bash
    cd tests/pass/NNN-descriptive-name

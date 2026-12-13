@@ -30,7 +30,9 @@ from symbols import Symbol
 
 _RTI_RE = re.compile(r"^\s*(?:@?\w+:)?\s*RTI\b", re.IGNORECASE | re.MULTILINE)
 _JSR_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JSR\s+_(\w+)", re.IGNORECASE | re.MULTILINE)
-_JMP_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JMP\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+_JMP_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JMP\s+([^\s;]+)", re.IGNORECASE | re.MULTILINE)
+_RTS_RE = re.compile(r"^\s*(?:@?\w+:)?\s*RTS\b", re.IGNORECASE | re.MULTILINE)
+_LOCAL_JSR_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JSR\s+(@?\w+|:[+-]+)", re.IGNORECASE | re.MULTILINE)
 
 
 # Position of the first RTI in assembler text, or None.
@@ -40,13 +42,35 @@ def find_rti(text: str) -> int | None:
     return found.end() - 3 if found else None
 
 
+# Labels defined in assembler text.
+def _asm_labels(text: str) -> set[str]:
+    """Upper case."""
+    return set(re.findall(r"^\s*(@?\w+):", text.upper(), re.MULTILINE))
+
+
+# Places where the ASM blocks of one procedure leave it: (block, position, instruction).
+def find_exits(blocks: list[str]) -> list[tuple[int, int, str]]:
+    """JMP to something that is not a label in the blocks, and RTS when no block calls a subroutine
+    inside of them (then the RTS can belong to the subroutine)."""
+    labels: set[str] = set().union(*map(_asm_labels, blocks))
+    subroutines = any(t[0] == ':' or t.upper() in labels for text in blocks for t in _LOCAL_JSR_RE.findall(text))
+    found: list[tuple[int, int, str]] = []
+    for n, text in enumerate(blocks):
+        for m in _JMP_RE.finditer(text):
+            if m[1][0] not in ':*' and m[1].upper() not in labels:
+                found.append((n, m.group().upper().rindex('JMP', 0, m.start(1) - m.start()) + m.start(), f'JMP {m[1]}'))
+        if not subroutines:
+            found += [(n, m.end() - 3, 'RTS') for m in _RTS_RE.finditer(text)]
+    return sorted(found)
+
+
 # True when assembler text can be (a part of) an interrupt handler.
 def is_handler(text: str) -> bool:
     """RTI, or JMP to something that is neither a routine (_NAME) nor a label in the text.  A reset
     routine that jumps to the start of the program is not one."""
     if find_rti(text) is not None:
         return True
-    labels = {"GLOBAL_START", *re.findall(r"^\s*(@?\w+):", text.upper(), re.MULTILINE)}
+    labels = {"GLOBAL_START"} | _asm_labels(text)
     return any(t.upper()[0] != '_' and t.upper() not in labels for t in _JMP_RE.findall(text))
 
 

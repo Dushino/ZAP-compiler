@@ -419,6 +419,15 @@ error: 'MAIN' cannot be an interrupt handler
 **Fix**: Put code that is needed elsewhere, too, into an ordinary procedure. See
 [Interrupt Handlers](ZAP_LANGUAGE_REFERENCE.md#interrupt-handlers-interrupt).
 
+### ASM block leaves an interrupt handler (warning)
+```
+warning: RTS leaves a procedure with #INTERRUPT without restoring the registers (use 'return', or write it completely in assembler: #INTERRUPT #ASM)
+warning: JMP $E462 leaves a procedure with #INTERRUPT without restoring the registers (use 'return', or write it completely in assembler: #INTERRUPT #ASM)
+```
+**Cause**: The saved registers stay on the stack, so the program continues at a wrong address. `JMP` is reported when its target is not a label in the `asm` blocks of the procedure, `RTS` when no block calls a subroutine inside of the blocks.
+**Fix**: Use `return`, or write the whole handler in assembler (`#interrupt #asm`), where this is allowed. See
+[Interrupt Handlers](ZAP_LANGUAGE_REFERENCE.md#interrupt-handlers-interrupt).
+
 ### Default parameter values
 ```
 error: In procedure 'DRAW': non-default parameter 'Y' cannot follow parameters with default values

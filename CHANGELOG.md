@@ -152,7 +152,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Interrupt handlers in ZAP**: `proc on_irq() #interrupt`. The compiler saves the registers that the
   procedure changes, restores them at its end and adds `RTI`. The handler cannot be called and has no
-  parameters; `rti` in an `asm` block of its body is an error. `#interrupt #asm` marks a handler that is
+  parameters; `rti` in an `asm` block of its body is an error, `rts` and `jmp` out of it give a warning. `#interrupt #asm` marks a handler that is
   written completely in assembler, also one that ends with `rts` because the operating system calls it.
 - **`case` accepts every constant expression** (`case 1 << 3`, `case SIZEOF(Point)`,
   `case MAX - 1`), and `switch` accepts pointers.
