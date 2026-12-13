@@ -75,7 +75,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/b.act
 ; Action!: 5 = 0.1s
-; Zap! $0003 = 3 / 50 = 0.06s
+; Zap! $0002 = 2 / 50 = 0.04s
 proc test_b()
     word I,X
 
@@ -90,7 +90,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/c.act
 ; Action!: 5 = 0.1s
-; Zap! $0003 = 3 / 50 = 0.06s
+; Zap! $0002 = 2 / 50 = 0.04s
 proc test_c()
     word I,X = 0
 
@@ -105,7 +105,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/d.act
 ; Action!: 167 = 3.34s; 
-; Zap! $0032 =  50 / 50 = 1.00s
+; Zap! $0031 =  49 / 50 = 0.98s
 proc test_d()
     word A,B,X,C 
 
@@ -126,7 +126,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/e.act
 ; Action!: 76 = 1.52s
-; Zap! $0032 =  50 / 50 = 1.00s
+; Zap! $0023 =  35 / 50 = 0.70s
 proc test_e()
     const word max = 8192
     byte flags[max]
@@ -159,7 +159,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/f.act
 ; Action!: 26 = 0.52s
-; Zap! $0008 =   8 / 50 = 0.16s
+; Zap! $0005 =   5 / 50 = 0.10s
 proc test_f()
     byte i,j
     word scrstart @88
@@ -173,7 +173,7 @@ proc test_f()
             POKE(scr + j, 255)
         end
         scr += 240
-    end
+    end    
     GRAPHICS(0)
     finish('F')      
 end
