@@ -312,12 +312,11 @@ _MAIN:
 	LDA #$32
 	JSR _WHICH
 	TAX
-	STZ __TMP0
 	STX __TMP0+1
 	PLX
 	PLA
 	CLC
-	ADC __TMP0
+	ADC #$00
 	TAY
 	TXA
 	ADC __TMP0+1
@@ -340,7 +339,7 @@ _MAIN:
 	PLX
 	PLA
 	CLC
-	ADC __TMP0
+	ADC #$00
 	TAY
 	TXA
 	ADC __TMP0+1
@@ -363,7 +362,7 @@ _MAIN:
 	PLX
 	PLA
 	CLC
-	ADC __TMP0
+	ADC #$00
 	TAY
 	TXA
 	ADC __TMP0+1
@@ -396,7 +395,7 @@ _MAIN:
 	PLX
 	PLA
 	CLC
-	ADC __TMP0
+	ADC #$00
 	TAY
 	TXA
 	ADC __TMP0+1
@@ -429,7 +428,7 @@ _MAIN:
 	PLX
 	PLA
 	CLC
-	ADC __TMP0
+	ADC #$00
 	TAY
 	TXA
 	ADC __TMP0+1
@@ -453,7 +452,7 @@ _MAIN:
 	PLX
 	PLA
 	CLC
-	ADC __TMP0
+	ADC #$00
 	TAY
 	TXA
 	ADC __TMP0+1

@@ -3057,9 +3057,7 @@ __ZAP_else_250:
 __ZAP_endif_251:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 371:     if (60000 % c_b2) == kw[6]
 	LDA _KW+12
-	LDX _KW+13
-	STX __TMP0
-	ORA __TMP0
+	ORA _KW+13
 	BNE __ZAP_else_254
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 372:         res[63] = 1
 	LDA #$01

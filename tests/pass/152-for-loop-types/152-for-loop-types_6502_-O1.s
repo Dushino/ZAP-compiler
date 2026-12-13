@@ -94,7 +94,7 @@ __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 52:         cnt = cnt + 1
 	INC _MAIN$CNT
 	CLC
-	ADC _MAIN$S
+	ADC #$03
 	STA _MAIN$I
 	CMP #$0C
 	BCC __ZAP_for_body_1
@@ -123,7 +123,7 @@ __ZAP_else_5:
 	ASL A
 	STA _MAIN$FOR_END_1
 	LDX _MAIN$I
-	CPX _MAIN$FOR_END_1
+	CPX #$0A
 	BCS __ZAP_endif_14
 __ZAP_for_body_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 63:         cnt = cnt + 1
@@ -173,10 +173,10 @@ __ZAP_for_body_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 82:         cnt = cnt + 1
 	INC _MAIN$CNT
 	CLC
-	ADC _MAIN$WS
+	ADC #$05
 	STA _MAIN$W
 	LDA _MAIN$W+1
-	ADC _MAIN$WS+1
+	ADC #$00
 	STA _MAIN$W+1
 	BNE __ZAP_endfor_27
 	LDA _MAIN$W
@@ -236,10 +236,10 @@ __ZAP_else_38:
 	ASL A
 	ROL __TMP4
 	CLC
-	ADC __TMP3
+	ADC #$05
 	TAX
 	LDA __TMP4
-	ADC __TMP3+1
+	ADC #$00
 	STA __TMP4
 	TXA
 	LDX __TMP4
@@ -272,14 +272,13 @@ __ZAP_endfor_44:
 	INC _RESULT
 __ZAP_else_49:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 109:     cnt = 0
-	LDA #$00
-	STA _MAIN$CNT
+	LDY #$00
+	STY _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 110:     for l = 0 to 15 step 3     ; iters: 0,3,6,9,12 -> 5
-	STA _MAIN$L+1
-	STA _MAIN$L+2
-	STA _MAIN$L+3
-	TAY
-	TAX
+	STY _MAIN$L+1
+	STY _MAIN$L+2
+	STY _MAIN$L+3
+	LDX #$00
 __ZAP_for_body_52:
 ; /home/dusan/src/ZAP-compiler/tests/pass/152-for-loop-types/152-for-loop-types.zap 111:         cnt = cnt + 1
 	INC _MAIN$CNT
@@ -347,16 +346,16 @@ __ZAP_for_body_63:
 	INC _MAIN$CNT
 	CLC
 	LDA _MAIN$L
-	ADC _MAIN$LS
+	ADC #$04
 	STA _MAIN$L
 	LDA _MAIN$L+1
-	ADC _MAIN$LS+1
+	ADC #$00
 	STA _MAIN$L+1
 	LDA _MAIN$L+2
-	ADC _MAIN$LS+2
+	ADC #$00
 	STA _MAIN$L+2
 	LDA _MAIN$L+3
-	ADC _MAIN$LS+3
+	ADC #$00
 	STA _MAIN$L+3
 	CMP #$00
 	BNE __ZAP_CMP32_DECIDE_67

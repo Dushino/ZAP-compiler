@@ -962,9 +962,7 @@ _T2:
 	PHA
 	LDA #$01
 	JSR _FI
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
 	PLA
 	TAX
 	PLA
@@ -972,7 +970,7 @@ _T2:
 	ADC __TMP0
 	TAY
 	TXA
-	ADC __TMP0+1
+	ADC #$00
 	TAX
 	TYA
 	CLC

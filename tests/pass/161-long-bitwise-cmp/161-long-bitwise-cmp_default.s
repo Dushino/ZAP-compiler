@@ -429,21 +429,19 @@ __ZAP_endif_29:
 	LDA #$01
 	STA _MAIN$Y+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 92:     if x <= y
-	LDA _MAIN$X+3
-	CMP _MAIN$Y+3
+	LDA _MAIN$Y+3
+	CMP _MAIN$X+3
 	BNE __ZAP_CMP32_DECIDE_35
-	LDA _MAIN$X+2
-	CMP _MAIN$Y+2
+	LDA _MAIN$Y+2
+	CMP _MAIN$X+2
 	BNE __ZAP_CMP32_DECIDE_35
-	LDA _MAIN$X+1
-	CMP _MAIN$Y+1
+	LDA _MAIN$Y+1
+	CMP _MAIN$X+1
 	BNE __ZAP_CMP32_DECIDE_35
-	LDA _MAIN$X
-	CMP _MAIN$Y
+	LDA _MAIN$Y
+	CMP _MAIN$X
 __ZAP_CMP32_DECIDE_35:
-	BCC __ZAP_then_34
-	BNE __ZAP_else_32
-__ZAP_then_34:
+	BCC __ZAP_else_32
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 93:         result = result + 1
 	INC _RESULT
 	JMP __ZAP_endif_33
@@ -462,23 +460,19 @@ __ZAP_endif_33:
 	LDA #$01
 	STA _MAIN$Y+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 99:     if x > y
-	LDA _MAIN$X+3
-	CMP _MAIN$Y+3
+	LDA _MAIN$Y+3
+	CMP _MAIN$X+3
 	BNE __ZAP_CMP32_DECIDE_39
-	LDA _MAIN$X+2
-	CMP _MAIN$Y+2
+	LDA _MAIN$Y+2
+	CMP _MAIN$X+2
 	BNE __ZAP_CMP32_DECIDE_39
-	LDA _MAIN$X+1
-	CMP _MAIN$Y+1
+	LDA _MAIN$Y+1
+	CMP _MAIN$X+1
 	BNE __ZAP_CMP32_DECIDE_39
-	LDA _MAIN$X
-	CMP _MAIN$Y
+	LDA _MAIN$Y
+	CMP _MAIN$X
 __ZAP_CMP32_DECIDE_39:
-	BEQ __ZAP_REL_ELSE_TMP_40
-	BCS __ZAP_then_38
-__ZAP_REL_ELSE_TMP_40:
-	JMP __ZAP_else_36
-__ZAP_then_38:
+	BCS __ZAP_else_36
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 100:         result = result + 1
 	INC _RESULT
 	JMP __ZAP_endif_37
@@ -499,22 +493,22 @@ __ZAP_endif_37:
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 106:     if x >= y
 	LDA _MAIN$X+3
 	CMP _MAIN$Y+3
-	BNE __ZAP_CMP32_DECIDE_44
+	BNE __ZAP_CMP32_DECIDE_43
 	LDA _MAIN$X+2
 	CMP _MAIN$Y+2
-	BNE __ZAP_CMP32_DECIDE_44
+	BNE __ZAP_CMP32_DECIDE_43
 	LDA _MAIN$X+1
 	CMP _MAIN$Y+1
-	BNE __ZAP_CMP32_DECIDE_44
+	BNE __ZAP_CMP32_DECIDE_43
 	LDA _MAIN$X
 	CMP _MAIN$Y
-__ZAP_CMP32_DECIDE_44:
-	BCC __ZAP_else_41
+__ZAP_CMP32_DECIDE_43:
+	BCC __ZAP_else_40
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 107:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_42
-__ZAP_else_41:
-__ZAP_endif_42:
+	JMP __ZAP_endif_41
+__ZAP_else_40:
+__ZAP_endif_41:
 	RTS
 ; ---------------------------------------------------------------------------
 

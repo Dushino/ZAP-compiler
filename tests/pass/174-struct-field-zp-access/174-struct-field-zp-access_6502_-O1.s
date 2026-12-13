@@ -51,12 +51,9 @@ _MAIN$R                 = __LVSLOT_2
 	LDA #$14
 	STA _MAIN$PTS+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 40:     if pts[2].x == 10
-	LDA #$0A
-	CMP #$0A
-	BNE __ZAP_then_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 41:         result = result + 1     ; 1
 	INC _RESULT
-__ZAP_then_6:
+; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 43:     if pts[2].y == 20
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 44:         result = result + 1     ; 2
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 48:     pp = @pts[1]
@@ -103,11 +100,11 @@ __ZAP_else_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 63:     if r.x0 + r.y0 + r.x1 + r.y1 == 26
 	LDA #$05
 	CLC
-	ADC _MAIN$R+1
+	ADC #$06
 	CLC
-	ADC _MAIN$R+2
+	ADC #$07
 	CLC
-	ADC _MAIN$R+3
+	ADC #$08
 	CMP #$1A
 	BNE __ZAP_else_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 64:         result = result + 1     ; 5

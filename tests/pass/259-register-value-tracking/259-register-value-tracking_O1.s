@@ -91,28 +91,15 @@ _MAIN$P                 = __LVSLOT_4
 _MAIN$ARR               = __LVSLOT_5
 _MAIN$W                 = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 23:     byte a = 7
-	LDA #$07
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 24:     byte b = 7
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 25:     byte c = 0
-	STZ _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 35:     if a == b
-	CMP _MAIN$B
-	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 36:         c = a
-	STA _MAIN$C
-__ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 38:     r[0] = c                    ; 07
-	LDA _MAIN$C
+	LDA #$07
 	STA _R
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 40:     d = a
-	LDA #$07
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 41:     if d != 7
-	CMP #$07
-	BEQ __ZAP_else_4
-; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 42:         d = 1
-	LDA #$01
-__ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 44:     r[1] = d                    ; 07
 	STA _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 46:     e = 3
@@ -134,8 +121,8 @@ __ZAP_else_4:
 	STX _MAIN$ARR+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 52:     k = arr[2]
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 53:     i = 2
-; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 54:     arr[i] = 6
 	LDY #$02
+; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 54:     arr[i] = 6
 	LDA #$06
 	STA _MAIN$ARR,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 55:     r[3] = arr[2]               ; 06
@@ -197,10 +184,10 @@ __ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 79:     gw = w + w
 	CLC
 	LDA #$FE
-	ADC _MAIN$W
+	ADC #$FE
 	STA _GW
 	TYA
-	ADC _MAIN$W+1
+	ADC #$00
 	STA _GW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 80:     r[14] = low(gw)             ; FC
 	LDA _GW

@@ -108,9 +108,8 @@ __ZAP_for_body_2:
 	LDA _WV+1,Y
 	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/317-division-limits/division-limits.zap 21:         for j = 0 to 4
-	LDA #$00
-	STA _MAIN$J
-	TAY
+	LDY #$00
+	STY _MAIN$J
 __ZAP_for_body_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/317-division-limits/division-limits.zap 22:             d = bv[j]
 	LDA _BV,Y

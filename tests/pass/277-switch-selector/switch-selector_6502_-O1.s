@@ -375,23 +375,10 @@ __ZAP_for_cont_60:
 	LDA _MAIN$N
 	STA _RB+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 130:     switch w
-	LDA #$FF
-	CMP #$FF
-	BEQ __ZAP_case_71
-	CMP #$10
-	BEQ __ZAP_case_72
-	JMP __ZAP_endswitch_70
-__ZAP_case_71:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 132:             rb[5] = 1
 	TYA
 	STA _RB+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 133:             break
-	JMP __ZAP_endswitch_70
-__ZAP_case_72:
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 135:             rb[5] = 2
-	LDA #$02
-	STA _RB+5
-__ZAP_endswitch_70:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 137:     rb[6] = wclass(0)                   ; 01
 	LDA #$00
 	TAX
@@ -433,14 +420,11 @@ __ZAP_endswitch_76:
 	LDA #$04
 	STA _ST
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 148:     switch st.f
-	CMP #$04
-	BNE __ZAP_endswitch_80
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 150:             rb[11] = rb[11] + 1
 	LDA _RB+11
 	CLC
 	ADC #$01
 	STA _RB+11
-__ZAP_endswitch_80:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 153:     rb[12] = lclass(l)                  ; 02
 	LDA #$05
 	STA _LCLASS$L
@@ -557,177 +541,6 @@ __ZAP_endswitch_90:
 	ADC __TMP0
 	STA _RB+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 171:     switch b
-	LDA #$FF
-	CMP #$01
-	BEQ __ZAP_case_97
-	CMP #$FF
-	BNE __ZAP_switch_skip_100
-	JMP __ZAP_case_98
-__ZAP_switch_skip_100:
-	JMP __ZAP_endswitch_96
-__ZAP_case_97:
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 173:             rw[0] = 1
-	LDA #$01
-	STA _RW
-	STX _RW+1
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 174:             rw[1] = 2
-	LDA #$02
-	STA _RW+2
-	STX _RW+3
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 175:             rw[2] = 3
-	LDA #$03
-	STA _RW+4
-	STX _RW+5
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 176:             rw[3] = 4
-	LDA #$04
-	STA _RW+6
-	STX _RW+7
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 177:             rw[0] = rw[0] + rw[1] + rw[2] + rw[3]
-	LDA _RW
-	LDX _RW+1
-	CLC
-	ADC _RW+2
-	TAY
-	TXA
-	ADC _RW+3
-	TAX
-	TYA
-	CLC
-	ADC _RW+4
-	TAY
-	TXA
-	ADC _RW+5
-	TAX
-	TYA
-	CLC
-	ADC _RW+6
-	TAY
-	TXA
-	ADC _RW+7
-	TAX
-	TYA
-	STA _RW
-	STX _RW+1
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 178:             rw[1] = rw[0] * 3 + rw[2]
-	LDA _RW
-	LDX _RW+1
-	STA __TMP3
-	STX __TMP3+1
-	STX __TMP4
-	ASL A
-	ROL __TMP4
-	CLC
-	ADC __TMP3
-	TAX
-	LDA __TMP4
-	ADC __TMP3+1
-	STA __TMP4
-	TXA
-	CLC
-	ADC _RW+4
-	TAY
-	LDA __TMP4
-	ADC _RW+5
-	TAX
-	TYA
-	STA _RW+2
-	STX _RW+3
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 179:             rw[2] = rw[1] - rw[0] + rw[3]
-	LDA _RW+2
-	LDX _RW+3
-	SEC
-	SBC _RW
-	TAY
-	TXA
-	SBC _RW+1
-	TAX
-	TYA
-	CLC
-	ADC _RW+6
-	TAY
-	TXA
-	ADC _RW+7
-	TAX
-	TYA
-	STA _RW+4
-	STX _RW+5
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 180:             rw[3] = rw[2] + rw[1] + rw[0]
-	LDA _RW+4
-	LDX _RW+5
-	CLC
-	ADC _RW+2
-	TAY
-	TXA
-	ADC _RW+3
-	TAX
-	TYA
-	CLC
-	ADC _RW
-	TAY
-	TXA
-	ADC _RW+1
-	TAX
-	TYA
-	STA _RW+6
-	STX _RW+7
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 181:             rw[0] = rw[3] / 2 + rw[1] / 3
-	LDA _RW+6
-	LDX _RW+7
-	STX __TMP0
-	LSR __TMP0
-	ROR A
-	PHA
-	LDA __TMP0
-	PHA
-	LDA _RW+2
-	LDX _RW+3
-	STA __MATH0
-	STX __MATH0+1
-	LDA #$03
-	JSR __DIV16_8_A
-	STA __TMP0
-	STX __TMP0+1
-	PLA
-	TAX
-	PLA
-	CLC
-	ADC __TMP0
-	TAY
-	TXA
-	ADC __TMP0+1
-	TAX
-	TYA
-	STA _RW
-	STX _RW+1
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 182:             rw[1] = rw[0] + rw[1] + rw[2] + rw[3]
-	LDA _RW
-	LDX _RW+1
-	CLC
-	ADC _RW+2
-	TAY
-	TXA
-	ADC _RW+3
-	TAX
-	TYA
-	CLC
-	ADC _RW+4
-	TAY
-	TXA
-	ADC _RW+5
-	TAX
-	TYA
-	CLC
-	ADC _RW+6
-	TAY
-	TXA
-	ADC _RW+7
-	TAX
-	TYA
-	STA _RW+2
-	STX _RW+3
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 183:             break
-	JMP __ZAP_endswitch_96
-__ZAP_case_98:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 185:             rw[0] = $1234
 	LDA #$34
 	LDX #$12
@@ -738,7 +551,6 @@ __ZAP_case_98:
 	LDX #$56
 	STA _RW+2
 	STX _RW+3
-__ZAP_endswitch_96:
 	RTS
 
 

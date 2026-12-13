@@ -84,13 +84,11 @@ _VALUE$B                = __LVSLOT_1
 _DEEP:
 _DEEP$Q                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/327-asm-references/asm-references.zap 15:     byte q = 5
-	LDA #$05
-	STA _DEEP$Q
 ; /home/dusan/src/ZAP-compiler/tests/pass/327-asm-references/asm-references.zap 16:     r[2] = helper() + q
 	JSR _HELPER
 	LDX #$00
 	CLC
-	ADC _DEEP$Q
+	ADC #$05
 	BCC __ZAP_NO_CARRY_3
 	INX
 __ZAP_NO_CARRY_3:

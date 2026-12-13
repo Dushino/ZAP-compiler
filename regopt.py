@@ -21,6 +21,8 @@ and applies, one at a time and re-analysing after every change, until nothing ch
     memory cell, indirect read) → removed;
   * load of a value another register holds → transfer (TAX/TAY/TXA/TYA);
   * redundant transfer → removed;
+  * LDA m / … / TAY → LDY m, when A is not needed otherwise (_load_where_needed);
+  * operand with a known value (CMP m, ADC m, AND m …) → immediate;
   * dead register-only instruction (no live result, no side effect) → removed;
   * load that only re-creates N/Z already valid → removed;
   * CMP/CPX/CPY #0 whose N/Z already reflect the register → removed;
@@ -48,6 +50,8 @@ from asm_flow import Code, Facts, Flow, LoopPass, Routine, Routines, effects, st
 from asm_model import (ALL, BRANCH_FLAG, FLAGS, NZ, STORE_OPS, VOLATILE_MARK, Ins, Resolver, imm_value, is_imm, mem_rw,
                        use_def)
 
+# Instructions that read a value, apart from the loads
+_VALUE_OPS: frozenset[str] = frozenset({'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY'})
 # 65C02 instructions with the (zp) addressing mode
 _IND_OPS: frozenset[str] = frozenset({'LDA', 'STA', 'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP'})
 # Instructions whose only effects are register / flag results (removable when dead).
@@ -235,8 +239,9 @@ class _Segment:
                 st.nz = a if a is not None else fresh('cmp')
                 st.c = 1
             else:
-                st.nz = fresh('cmp')
-                st.c = int(a[1] >= b[1]) if (is_imm(a) and is_imm(b)) else None
+                known = is_imm(a) and is_imm(b)         # the flags are those of the difference
+                st.nz = ('imm', cast(tuple, a)[1] - cast(tuple, b)[1] & 0xFF) if known else fresh('cmp')
+                st.c = int(cast(tuple, a)[1] >= cast(tuple, b)[1]) if known else None
         elif op == 'BIT':
             st.nz = fresh('bit')
         elif op == 'CLC':
@@ -701,6 +706,11 @@ class _Optimizer:
                     self._delete(ins)
                     self._delete(nxt)
                     return True
+
+            # --- operand with a known value → immediate ---
+            if op in _VALUE_OPS and mode == 'abs' and ins.key is not None and not ins.volatile and is_imm(st.mem.get(ins.key)):
+                self._replace(ins, f'{op} #${cast(tuple, st.mem[ins.key])[1]:02X}')
+                return True
 
             # --- compare with zero whose flags are already set ---
             if op in ('CMP', 'CPX', 'CPY') and mode == 'imm' and imm_value(ins.operand or '#1') == ('imm', 0):

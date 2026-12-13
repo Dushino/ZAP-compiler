@@ -36,21 +36,11 @@ _MAIN:
 _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/114-unary-bnot-rpn/114-unary-bnot-rpn.zap 4:     byte x = 0x0F  ; 0000 1111 in binary
-	LDA #$0F
 ; /home/dusan/src/ZAP-compiler/tests/pass/114-unary-bnot-rpn/114-unary-bnot-rpn.zap 5:     byte y = ~x    ; Should be 1111 0000 = 0xF0
-	EOR #$FF
 ; /home/dusan/src/ZAP-compiler/tests/pass/114-unary-bnot-rpn/114-unary-bnot-rpn.zap 6:     if y == 0xF0
-	CMP #$F0
-	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/114-unary-bnot-rpn/114-unary-bnot-rpn.zap 7:         result = 1
 	LDA #$01
 	STA _RESULT
-	JMP __ZAP_endif_2
-__ZAP_else_1:
-; /home/dusan/src/ZAP-compiler/tests/pass/114-unary-bnot-rpn/114-unary-bnot-rpn.zap 9:         result = 0
-	LDA #$00
-	STA _RESULT
-__ZAP_endif_2:
 	RTS
 
 

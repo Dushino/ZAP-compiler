@@ -165,21 +165,19 @@ __ZAP_INC_WORD_14:
 	BNE __ZAP_for_body_10
 	DEC _FILL$I+1
 	BNE __ZAP_for_body_10
-	LDX #$90
-	STX _FILL$I
-	LDA #$01
-	STA _FILL$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 47:   r[0] = sum(@wa, 400) + i          ; 800
-	STX _SUM$N
+	LDA #$90
+	STA _SUM$N
+	LDA #$01
 	STA _SUM$N+1
 	LDA #<_WA
 	LDX #>_WA
 	JSR _SUM
 	CLC
-	ADC _FILL$I
+	ADC #$90
 	TAY
 	TXA
-	ADC _FILL$I+1
+	ADC #$01
 	TAX
 	TYA
 	STA _R
@@ -205,21 +203,19 @@ __ZAP_for_body_17:
 __ZAP_INC_WORD_21:
 	DEX
 	BNE __ZAP_for_body_17
-	STZ _FILL$I
-	LDX #$01
-	STX _FILL$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 51:   r[1] = sum(@wa, 400) + i          ; 400 + 256 + 256
 	LDA #$90
 	STA _SUM$N
-	STX _SUM$N+1
+	LDA #$01
+	STA _SUM$N+1
 	LDA #<_WA
 	LDX #>_WA
 	JSR _SUM
 	CLC
-	ADC _FILL$I
+	ADC #$00
 	TAY
 	TXA
-	ADC _FILL$I+1
+	ADC #$01
 	TAX
 	TYA
 	STA _R+2
@@ -251,9 +247,6 @@ __ZAP_INC_WORD_27:
 	BNE __ZAP_for_body_23
 	DEC _FILL$I+1
 	BNE __ZAP_for_body_23
-	LDA #$63
-	STA _FILL$I
-	STZ _FILL$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 55:   r[2] = sum(@wa, 400) + i          ; 200 + 900 + 99
 	LDA #$90
 	STA _SUM$N
@@ -263,10 +256,10 @@ __ZAP_INC_WORD_27:
 	LDX #>_WA
 	JSR _SUM
 	CLC
-	ADC _FILL$I
+	ADC #$63
 	TAY
 	TXA
-	ADC _FILL$I+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+4
@@ -295,10 +288,6 @@ __ZAP_for_body_30:
 __ZAP_INC_WORD_34:
 	DEX
 	BNE __ZAP_for_body_30
-	LDA #$2D
-	STA _FILL$I
-	LDA #$01
-	STA _FILL$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 59:   r[3] = wa[10] + wa[12] + wa[13] + wa[298] + i     ; 0 + 2 + 0 + 0 + 301
 	LDA _WA+20
 	LDX _WA+21
@@ -327,10 +316,10 @@ __ZAP_INC_WORD_34:
 	TAX
 	TYA
 	CLC
-	ADC _FILL$I
+	ADC #$2D
 	TAY
 	TXA
-	ADC _FILL$I+1
+	ADC #$01
 	TAX
 	TYA
 	STA _R+6
@@ -340,9 +329,8 @@ __ZAP_INC_WORD_34:
 	STA _FILL$FOR_PTR_9
 	LDA #>_WB
 	STA _FILL$FOR_PTR_9+1
-	LDA #$C8
+	LDX #$C8
 	LDY #$00
-	TAX
 __ZAP_for_body_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 61:     wb[b] = 7
 	LDA #$07
@@ -357,8 +345,6 @@ __ZAP_for_body_36:
 __ZAP_INC_WORD_40:
 	DEX
 	BNE __ZAP_for_body_36
-	LDA #$C8
-	STA _FILL$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 63:   r[4] = sum(@wb, 400) + b          ; 1600
 	LDA #$90
 	STA _SUM$N
@@ -368,7 +354,7 @@ __ZAP_INC_WORD_40:
 	LDX #>_WB
 	JSR _SUM
 	CLC
-	ADC _FILL$B
+	ADC #$C8
 	BCC __ZAP_NO_CARRY_42
 	INX
 __ZAP_NO_CARRY_42:
@@ -855,13 +841,12 @@ __ZAP_INC_WORD_99:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 113:   r[13] = q[99].x + q[99].y + q[99].z + q[64].y     ; 99 + 29700 + 5 + 19200
 	LDA _Q+396
 	STA __TMP1
-	STZ __TMP1+1
 	LDA _Q+397
 	CLC
 	ADC __TMP1
 	STA __TMP1
 	LDA _Q+398
-	ADC __TMP1+1
+	ADC #$00
 	STA __TMP1+1
 	LDA _Q+399
 	CLC
@@ -889,9 +874,8 @@ __ZAP_INC_WORD_99:
 	STA _STRUCTS$FOR_PTR_35
 	LDA #>(_Q+1)
 	STA _STRUCTS$FOR_PTR_35+1
-	LDA #$64
+	LDX #$64
 	LDY #$00
-	TAX
 __ZAP_for_body_102:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 115:     q[k].y += q[k].x
 	CLC
@@ -1203,7 +1187,6 @@ __ZAP_endfor_140:
 	STX _R+39
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 148:   for i = 0 to e
 	STZ _COUNTERS$I
-	STZ _COUNTERS$I+1
 	LDA _COUNTERS$E
 	BEQ __ZAP_endfor_148
 	TAY
@@ -1213,7 +1196,6 @@ __ZAP_for_body_145:
 	DEY
 	BNE __ZAP_for_body_145
 	STA _COUNTERS$I
-	STZ _COUNTERS$I+1
 __ZAP_endfor_148:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 151:   r[20] = passes * 1000 + i         ; 176 + 3
 	LDA _COUNTERS$PASSES
@@ -1226,7 +1208,7 @@ __ZAP_endfor_148:
 	ADC _COUNTERS$I
 	TAY
 	TXA
-	ADC _COUNTERS$I+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+40
@@ -1238,8 +1220,6 @@ __ZAP_for_body_151:
 	INC _COUNTERS$PASSES
 	DEX
 	BNE __ZAP_for_body_151
-	LDA #$FA
-	STA _COUNTERS$E
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 155:   r[21] = passes * 1000 + e         ; 179 + 240 - 256
 	LDA _COUNTERS$PASSES
 	LDX #$E8
@@ -1248,7 +1228,7 @@ __ZAP_for_body_151:
 	STX __MATH0+1
 	JSR __MUL16_8_A
 	CLC
-	ADC _COUNTERS$E
+	ADC #$FA
 	BCC __ZAP_NO_CARRY_156
 	INX
 __ZAP_NO_CARRY_156:
@@ -1264,8 +1244,6 @@ __ZAP_for_body_157:
 	INC _COUNTERS$PASSES
 	DEX
 	BNE __ZAP_for_body_157
-	LDA #$01
-	STA _COUNTERS$E
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 159:   r[22] = passes * 1000 + e
 	LDA _COUNTERS$PASSES
 	LDX #$E8
@@ -1274,7 +1252,7 @@ __ZAP_for_body_157:
 	STX __MATH0+1
 	JSR __MUL16_8_A
 	CLC
-	ADC _COUNTERS$E
+	ADC #$01
 	BCC __ZAP_NO_CARRY_163
 	INX
 __ZAP_NO_CARRY_163:
@@ -1328,9 +1306,6 @@ __ZAP_endfor_167:
 	STX _R+47
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 168:   for i = 0 to 0
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 171:   for i = 5 to 5
-	LDA #$05
-	STA _COUNTERS$I
-	STZ _COUNTERS$I+1
 	JMP __ZAP_endfor_188
 __ZAP_for_body_185:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 172:     t = 0
@@ -1351,17 +1326,16 @@ __ZAP_endfor_188:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 174:   r[24] = t + i                     ; 102 + 5
 	LDA _COUNTERS$T
 	CLC
-	ADC _COUNTERS$I
+	ADC #$05
 	TAY
 	LDA _COUNTERS$T+1
-	ADC _COUNTERS$I+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+48
 	STX _R+49
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 175:   n = 0
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 176:   for i = 0 to n
-	STZ _COUNTERS$I
 	JMP __ZAP_endfor_196
 __ZAP_for_body_193:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 177:     t = 0
@@ -1371,16 +1345,14 @@ __ZAP_for_body_193:
 	BNE __ZAP_for_body_193
 	DEY
 	BNE __ZAP_for_body_193
-	STZ _COUNTERS$I
-	STZ _COUNTERS$I+1
 __ZAP_endfor_196:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 179:   r[25] = t + i                     ; 102
 	LDA _COUNTERS$T
 	CLC
-	ADC _COUNTERS$I
+	ADC #$00
 	TAY
 	LDA _COUNTERS$T+1
-	ADC _COUNTERS$I+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+50
@@ -1491,22 +1463,19 @@ __ZAP_for_body_214:
 	LDA #>_WA
 	STA _OTHERS$FOR_PTR_39+1
 	STZ _OTHERS$FOR_OFS_40
-	LDA #$90
-	STA _OTHERS$I
 	LDA #$02
 	STA _OTHERS$I+1
+	LDX #$90
 __ZAP_for_body_220:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 198:     if wa[i] == 2
 	LDY _OTHERS$FOR_OFS_40
-	INY
-	LDA (_OTHERS$FOR_PTR_39),Y
-	TAX
-	DEY
 	LDA (_OTHERS$FOR_PTR_39),Y
 	CMP #$02
 	BNE __ZAP_else_224
-	CPX #$00
+	INY
+	LDA (_OTHERS$FOR_PTR_39),Y
 	BEQ __ZAP_for_cont_221
+; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 199:       continue
 __ZAP_else_224:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 201:     g += 1
 	INC _G
@@ -1514,14 +1483,14 @@ __ZAP_else_224:
 	INC _G+1
 __ZAP_INC_WORD_228:
 __ZAP_for_cont_221:
-	TYA
+	LDA _OTHERS$FOR_OFS_40
 	CLC
 	ADC #$02
 	STA _OTHERS$FOR_OFS_40
 	BNE __ZAP_INC_WORD_229
 	INC _OTHERS$FOR_PTR_39+1
 __ZAP_INC_WORD_229:
-	DEC _OTHERS$I
+	DEX
 	BNE __ZAP_for_body_220
 	DEC _OTHERS$I+1
 	BNE __ZAP_for_body_220
@@ -1612,9 +1581,8 @@ _OVERLAPPING$FOR_OFS_52 = __LVSLOT_5
 	STA _OVERLAPPING$FOR_PTR_43
 	LDA #>_CELLS
 	STA _OVERLAPPING$FOR_PTR_43+1
-	LDA #$64
+	LDX #$64
 	LDY #$00
-	TAX
 __ZAP_for_body_243:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 218:     cells[i].all = $44332211
 	LDA #$11
@@ -1680,9 +1648,8 @@ __ZAP_INC_WORD_253:
 	STA _OVERLAPPING$FOR_PTR_49
 	LDA #>(_CELLS+1)
 	STA _OVERLAPPING$FOR_PTR_49+1
-	LDA #$64
+	LDX #$64
 	LDY #$00
-	TAX
 __ZAP_for_body_255:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 225:     cells[i].w = cells[i].s.b + cells[i].w      ; $2211 + $1111
 	CLC

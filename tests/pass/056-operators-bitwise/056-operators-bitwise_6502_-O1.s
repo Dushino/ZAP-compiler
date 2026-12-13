@@ -50,35 +50,25 @@ _MAIN$SHL               = __LVSLOT_5
 _MAIN$SHR               = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 4:     byte a = $3c
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 5:     byte b = $0f
-	LDA #$0F
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 7:     byte orv  = a | b     ; $3f
-	LDA #$3C
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 8:     byte xorv = a ^ b     ; $33
-	EOR _MAIN$B
-	STA _MAIN$XORV
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 9:     byte notv = ~a        ; $c3
-	LDA #$3C
-	EOR #$FF
-	STA _MAIN$NOTV
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 10:     byte shl  = b << 1    ; $1e
 	LDA #$0F
 	ASL
-	STA _MAIN$SHL
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 11:     byte shr  = a >> 2    ; $0f
 	LDA #$3C
 	LSR
 	LSR
-	STA _MAIN$SHR
 ; /home/dusan/src/ZAP-compiler/tests/pass/056-operators-bitwise/056-operators-bitwise.zap 13:     result = orv + xorv + notv + shl + shr   ; aggregated byte math -> $62
 	LDA #$3F
-	ADC _MAIN$XORV
+	ADC #$33
 	CLC
-	ADC _MAIN$NOTV
+	ADC #$C3
 	CLC
-	ADC _MAIN$SHL
+	ADC #$1E
 	CLC
-	ADC _MAIN$SHR
+	ADC #$0F
 	STA _RESULT
 	RTS
 

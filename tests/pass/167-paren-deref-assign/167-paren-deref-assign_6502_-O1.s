@@ -44,11 +44,10 @@ _SARR:	.res 6
 GLOBAL_START:
 ; Globals initialization
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 19: byte result @$9C40 = 0
-	LDA #$00
-	STA _RESULT
+	LDX #$00
+	STX _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 26: byte  barr[3] = {$AA, $BB, $CC}
 	; Copy array [170, 187, 204] (3 elements)
-	TAX
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X
 	STA _BARR,X

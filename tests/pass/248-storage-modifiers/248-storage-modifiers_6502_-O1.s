@@ -82,13 +82,7 @@ _MAIN:
 	LDA #$AB
 	STA _ZP_BYTE
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 32:     check(zp_byte == $AB)               ; [1]
-	CMP #$AB
-	BNE __ZAP_bool_false_6
 	LDA #$01
-	JMP __ZAP_bool_end_7
-__ZAP_bool_false_6:
-	LDA #$00
-__ZAP_bool_end_7:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 35:     zp_word = $1234
 	LDA #$34
@@ -96,17 +90,7 @@ __ZAP_bool_end_7:
 	LDA #$12
 	STA _ZP_WORD+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 36:     check(zp_word == $1234)             ; [2]
-	LDA #$34
-	CMP #$34
-	BNE __ZAP_bool_false_9
-	LDX #$12
-	CPX #$12
-	BNE __ZAP_bool_false_9
 	LDA #$01
-	JMP __ZAP_bool_end_10
-__ZAP_bool_false_9:
-	LDA #$00
-__ZAP_bool_end_10:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 39:     zp_long = $12345678
 	LDA #$78
@@ -118,22 +102,7 @@ __ZAP_bool_end_10:
 	LDA #$12
 	STA _ZP_LONG+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 40:     check(zp_long == $12345678)         ; [3]
-	CMP #$12
-	BNE __ZAP_bool_false_13
-	LDA #$34
-	CMP #$34
-	BNE __ZAP_bool_false_13
-	LDA #$56
-	CMP #$56
-	BNE __ZAP_bool_false_13
-	LDA #$78
-	CMP #$78
-	BNE __ZAP_bool_false_13
 	LDA #$01
-	JMP __ZAP_bool_end_14
-__ZAP_bool_false_13:
-	LDA #$00
-__ZAP_bool_end_14:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 43:     zp_struct.x = 10
 	LDA #$0A
@@ -142,24 +111,10 @@ __ZAP_bool_end_14:
 	LDA #$14
 	STA _ZP_STRUCT+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 45:     check(zp_struct.x == 10)            ; [4]
-	LDA #$0A
-	CMP #$0A
-	BNE __ZAP_bool_false_17
 	LDA #$01
-	JMP __ZAP_bool_end_18
-__ZAP_bool_false_17:
-	LDA #$00
-__ZAP_bool_end_18:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 46:     check(zp_struct.y == 20)            ; [5]
-	LDA #$14
-	CMP #$14
-	BNE __ZAP_bool_false_20
 	LDA #$01
-	JMP __ZAP_bool_end_21
-__ZAP_bool_false_20:
-	LDA #$00
-__ZAP_bool_end_21:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 49:     zp_arr[0] = 1
 	LDA #$01
@@ -175,31 +130,15 @@ __ZAP_bool_end_21:
 	STA _ZP_ARR+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 53:     check(zp_arr[0] == 1)              ; [6]
 	LDA #$01
-	CMP #$01
-	BEQ __ZAP_bool_end_24
-	LDA #$00
-__ZAP_bool_end_24:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 54:     check(zp_arr[3] == 4)              ; [7]
-	LDA #$04
-	CMP #$04
-	BNE __ZAP_bool_false_26
 	LDA #$01
-	JMP __ZAP_bool_end_27
-__ZAP_bool_false_26:
-	LDA #$00
-__ZAP_bool_end_27:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 57:     bss_byte = $CD
 	LDA #$CD
 	STA _BSS_BYTE
 ; /home/dusan/src/ZAP-compiler/tests/pass/248-storage-modifiers/248-storage-modifiers.zap 58:     check(bss_byte == $CD)             ; [8]
-	CMP #$CD
-	BNE __ZAP_bool_false_29
 	LDA #$01
-	JMP _CHECK
-__ZAP_bool_false_29:
-	LDA #$00
 	JMP _CHECK
 
 

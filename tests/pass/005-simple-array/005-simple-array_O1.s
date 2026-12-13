@@ -44,26 +44,20 @@ _MAIN:
 _MAIN$ARR               = __LVSLOT_1
 _MAIN$SUM               = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/005-simple-array/005-simple-array.zap 6:     arr[0] = 10
-	LDA #$0A
-	STA _MAIN$ARR
 ; /home/dusan/src/ZAP-compiler/tests/pass/005-simple-array/005-simple-array.zap 7:     arr[1] = 20
-	LDA #$14
-	STA _MAIN$ARR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/005-simple-array/005-simple-array.zap 8:     arr[2] = 30
-	LDA #$1E
-	STA _MAIN$ARR+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/005-simple-array/005-simple-array.zap 9:     sum = arr[0] + arr[1] + arr[2] + arr[1] - arr[0] - arr[0]  ; 60
 	LDA #$0A
 	CLC
-	ADC _MAIN$ARR+1
+	ADC #$14
 	CLC
-	ADC _MAIN$ARR+2
+	ADC #$1E
 	CLC
-	ADC _MAIN$ARR+1
+	ADC #$14
 	SEC
-	SBC _MAIN$ARR
+	SBC #$0A
 	SEC
-	SBC _MAIN$ARR
+	SBC #$0A
 ; /home/dusan/src/ZAP-compiler/tests/pass/005-simple-array/005-simple-array.zap 10:     result = sum
 	STA _RESULT
 	RTS

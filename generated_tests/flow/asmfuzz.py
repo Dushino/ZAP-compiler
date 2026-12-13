@@ -7,7 +7,7 @@ usage: asmfuzz.py [first-seed] [count] [compiler-dir]
        asmfuzz.py --show SEED [compiler-dir]      print a program before and after
        asmfuzz.py --reduce SEED [compiler-dir]    the same with the shortest program that fails
 """
-import multiprocessing, os, random, sys
+import multiprocessing, os, random, sys, typing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARGS = [a for a in sys.argv[1:] if a not in ('--show', '--reduce')]
@@ -347,16 +347,13 @@ def run(lines, seed):
             kind, pc = stack.pop()
             assert kind == 'ret'
             continue
-        if mode == 'imm':
-            addr = None
-        elif mode == 'abs':
+        addr: typing.Any = None             # None: the instruction has no address
+        if mode == 'abs':
             addr = arg
         elif mode in ('absx', 'absy'):
             addr = arg + reg[mode[-1].upper()]
         elif mode in ('ind', 'indy'):
             addr = (mem[arg] | mem[arg + 1] << 8) + (reg['Y'] if mode == 'indy' else 0)
-        else:
-            addr = None
         if addr == vol:
             trace.append((op[:2], steps if False else 0))
             if op not in ('STA', 'STX', 'STY', 'STZ'):

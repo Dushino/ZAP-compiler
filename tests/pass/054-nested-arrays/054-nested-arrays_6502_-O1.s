@@ -48,12 +48,10 @@ _MAIN$SUM               = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/054-nested-arrays/054-nested-arrays.zap 9:     arr[3] = 40
 ; /home/dusan/src/ZAP-compiler/tests/pass/054-nested-arrays/054-nested-arrays.zap 10:     arr[4] = 50
 ; /home/dusan/src/ZAP-compiler/tests/pass/054-nested-arrays/054-nested-arrays.zap 11:     arr[5] = 60
-	LDA #$3C
-	STA _MAIN$ARR+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/054-nested-arrays/054-nested-arrays.zap 12:     sum = arr[0] + arr[5]
 	LDA #$0A
 	CLC
-	ADC _MAIN$ARR+5
+	ADC #$3C
 ; /home/dusan/src/ZAP-compiler/tests/pass/054-nested-arrays/054-nested-arrays.zap 13:     result = sum
 	STA _RESULT
 	RTS

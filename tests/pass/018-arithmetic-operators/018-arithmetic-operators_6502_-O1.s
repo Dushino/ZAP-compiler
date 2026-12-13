@@ -39,12 +39,10 @@ _MAIN$B                 = __LVSLOT_2
 _MAIN$DIFF              = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/018-arithmetic-operators/018-arithmetic-operators.zap 4:     byte a = 100
 ; /home/dusan/src/ZAP-compiler/tests/pass/018-arithmetic-operators/018-arithmetic-operators.zap 5:     byte b = 50
-	LDA #$32
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/018-arithmetic-operators/018-arithmetic-operators.zap 9:     byte diff = a - b       ; 50
 	LDA #$64
 	SEC
-	SBC _MAIN$B
+	SBC #$32
 ; /home/dusan/src/ZAP-compiler/tests/pass/018-arithmetic-operators/018-arithmetic-operators.zap 12:     result = diff           ; Store diff = 50
 	STA _RESULT
 	RTS

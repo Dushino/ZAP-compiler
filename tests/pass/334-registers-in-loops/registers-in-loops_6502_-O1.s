@@ -189,13 +189,12 @@ __ZAP_INC_WORD_14:
 	LDA _B
 	LDX #$00
 	STA __TMP1
-	STX __TMP1+1
 	LDA _B+255
 	CLC
 	ADC __TMP1
 	STA __TMP1
 	TXA
-	ADC __TMP1+1
+	ADC #$00
 	STA __TMP1+1
 	LDA _B+256
 	CLC
@@ -222,9 +221,8 @@ __ZAP_INC_WORD_14:
 _WITH_CALLS:
 _WITH_CALLS$I           = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 74:     for i = 0 to 10
-	LDA #$00
-	STA _WITH_CALLS$I
-	TAY
+	LDY #$00
+	STY _WITH_CALLS$I
 	LDA #$05
 __ZAP_for_body_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 75:         a[i] = 5
@@ -253,9 +251,8 @@ __ZAP_NO_CARRY_21:
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 80:     for i = 0 to 10
-	LDA #$00
-	STA _WITH_CALLS$I
-	TAY
+	LDY #$00
+	STY _WITH_CALLS$I
 	LDA #$06
 __ZAP_for_body_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 81:         a[i] = 6
@@ -369,12 +366,11 @@ __ZAP_else_38:
 	STA _Q
 	STX _Q+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 119:     i = 0
-	LDA #$00
+	LDY #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 120:     passes = 0
-	STA _CHANGING_LIMIT$PASSES
+	STY _CHANGING_LIMIT$PASSES
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 121:     while i < limit
-	TAY
-	TAX
+	LDX #$00
 	JMP __ZAP_while_41
 __ZAP_while_body_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 122:         i += 1
@@ -409,10 +405,9 @@ _NESTED$I               = __LVSLOT_2
 _NESTED$J               = __LVSLOT_3
 _NESTED$TOTAL           = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 134:     byte total = 0
-	LDA #$00
-	STA _NESTED$TOTAL
+	LDX #$00
+	STX _NESTED$TOTAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 135:     for i = 0 to 4
-	TAX
 __ZAP_for_body_47:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 136:         for j = 0 to 5
 	LDY #$00
@@ -468,9 +463,8 @@ __ZAP_NO_CARRY_59:
 _WITH_ASM:
 _WITH_ASM$I             = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 150:     for i = 0 to 6
-	LDA #$00
-	STA _WITH_ASM$I
-	TAY
+	LDY #$00
+	STY _WITH_ASM$I
 __ZAP_for_body_60:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 151:         a[i] = 4
 	LDA #$04
@@ -541,27 +535,22 @@ _WORDS:
 _WORDS$I                = __LVSLOT_1
 _WORDS$T                = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 175:     word t = 0
-	LDA #$00
-	STA _WORDS$T
-	STA _WORDS$T+1
+	LDY #$00
+	STY _WORDS$T
+	STY _WORDS$T+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 176:     for i = 0 to 9
-	TAY
-	TAX
 __ZAP_for_body_70:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 177:         w = 256
-	STX _W
-	LDA #$01
-	STA _W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 178:         if i == 4
 	CPY #$04
 	BEQ __ZAP_for_cont_71
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 182:         t += w
 	CLC
 	LDA _WORDS$T
-	ADC _W
+	ADC #$00
 	STA _WORDS$T
 	LDA _WORDS$T+1
-	ADC _W+1
+	ADC #$01
 	STA _WORDS$T+1
 __ZAP_for_cont_71:
 	INY
@@ -573,8 +562,8 @@ __ZAP_for_cont_71:
 	STA _R+22
 	STX _R+23
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 185:     i = 0
-; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 186:     repeat
 	LDX #$00
+; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 186:     repeat
 	LDY #$00
 __ZAP_repeat_77:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 187:         w = 256

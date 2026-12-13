@@ -79,11 +79,10 @@ GLOBAL_START:
 	STX _GA+1
 	LDA #$07
 	STA _GA+2
-	LDA #$00
-	STA _GA+3
+	LDX #$00
+	STX _GA+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/315-declaration-order-addresses/declaration-order-addresses.zap 26: byte arr[4] = {9, 8, 7, 6}
 	; Copy array [9, 8, 7, 6] (4 elements)
-	TAX
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X
 	STA _ARR,X

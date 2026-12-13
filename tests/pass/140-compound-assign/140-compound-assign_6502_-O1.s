@@ -240,12 +240,8 @@ __ZAP_else_44:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 124:     l -= 1
 	DEC _MAIN$L
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 125:     if l == 65536
-	LDA #$01
-	CMP #$01
-	BNE __ZAP_else_56
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 126:         result = result + 1     ; 16
 	INC _RESULT
-__ZAP_else_56:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 130:     l <<= 1
 	ASL _MAIN$L
 	ROL _MAIN$L+1

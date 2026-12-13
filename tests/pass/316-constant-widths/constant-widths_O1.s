@@ -118,16 +118,16 @@ _MAIN:
 	STY __MATH1+2
 	STY __MATH1+3
 	LDA __MATH0
-	AND __MATH1
+	AND #$F0
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$FF
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$FF
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$FF
 	STA __MATH0+3
 	LDA __MATH0
 	STA _R
@@ -141,10 +141,10 @@ _MAIN:
 	LDA _W
 	STZ __MATH0+2
 	STZ __MATH0+3
-	AND __MATH1
+	AND #$F0
 	STA __MATH0
 	LDA _W+1
-	AND __MATH1+1
+	AND #$FF
 	STA __MATH0+1
 	LDA __MATH0
 	STA _R+4
@@ -156,7 +156,7 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 27:     r[2] = b & ~$0F
 	LDA _B
 	STZ __MATH0+1
-	AND __MATH1
+	AND #$F0
 	STA __MATH0
 	STA _R+8
 	LDA #$00

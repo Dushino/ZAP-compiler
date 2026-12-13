@@ -224,11 +224,8 @@ __ZAP_ARR_COPY_1:
 	TXA
 	ASL A
 	TAY
-	TXA
-	ASL A
-	TAX
 	LDA _GW,Y
-	ADC _GW,X
+	ADC _GW,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 58:     r[18] = low(w)          ; 04
 	STA _R+18
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 59:     r[19] = cb[3] + cb[i]   ; 28 + 1E = 46

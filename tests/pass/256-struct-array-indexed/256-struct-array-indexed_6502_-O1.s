@@ -129,9 +129,8 @@ __ZAP_for_body_8:
 	JSR _MOVE
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 54:     recs[k].a = $AA
 	LDA #$54
-	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$54
 	TAY
 	LDA #$AA
 	STA _RECS,Y
@@ -148,11 +147,10 @@ __ZAP_for_body_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 57:     i = 2
 	LDA #$02
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 58:     objs[i].id = 9
-	STA __TMP3
 	ASL A
 	ASL A
 	ASL A
-	ADC __TMP3
+	ADC #$02
 	TAY
 	LDA #$09
 	STA _OBJS,Y
@@ -184,12 +182,11 @@ __ZAP_for_body_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 64:     k = 99
 	LDA #$63
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 65:     bigrecs[k].a = bigrecs[k].a + 3
-	STA __TMP3
 	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$63
 	BCC __ZAP_NO_CARRY_12
 	INC __TMP4
 __ZAP_NO_CARRY_12:
@@ -227,9 +224,8 @@ __ZAP_NO_CARRY_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 73:     k = 84
 	LDA #$54
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 74:     r[5] = recs[k].a                    ; AA
-	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$54
 	TAY
 	LDA _RECS,Y
 	STA _R+5
@@ -241,7 +237,7 @@ __ZAP_NO_CARRY_12:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$54
 	BCC __ZAP_NO_CARRY_13
 	INC __TMP4
 __ZAP_NO_CARRY_13:
@@ -257,11 +253,10 @@ __ZAP_NO_CARRY_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 77:     i = 3
 	LDA #$03
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 78:     r[8] = high(recs[i].w)              ; 56
-	STA __TMP3
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_14
 	INC __TMP4
 __ZAP_NO_CARRY_14:
@@ -276,11 +271,10 @@ __ZAP_NO_CARRY_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 79:     i = 2
 	TYA
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 80:     r[9] = objs[i].id                   ; 09
-	STA __TMP3
 	ASL A
 	ASL A
 	ASL A
-	ADC __TMP3
+	ADC #$02
 	TAY
 	LDA _OBJS,Y
 	STA _R+9
@@ -312,11 +306,10 @@ __ZAP_NO_CARRY_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 85:     i = 1
 	LDA #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 86:     r[14] = objs[i].pos.px              ; 66
-	STA __TMP3
 	ASL A
 	ASL A
 	ASL A
-	ADC __TMP3
+	ADC #$01
 	TAY
 	LDA _OBJS+1,Y
 	STA _R+14

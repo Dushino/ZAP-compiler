@@ -136,11 +136,11 @@ _MAIN$W                 = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 28:     r[0] = x + y + 3 + x                        ; 14h
 	LDA #$05
 	CLC
-	ADC _MAIN$Y
+	ADC #$07
 	CLC
 	ADC #$03
 	CLC
-	ADC _MAIN$X
+	ADC #$05
 	STA _R
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 29:     r[1] = low(gw) + high(gw) + low(gl)         ; 34+12+44 = 8A
 	LDA _GW
@@ -164,12 +164,12 @@ _MAIN$W                 = __LVSLOT_6
 	STA __TMP1
 	LDA #$07
 	EOR #$FF
-	ORA __TMP1
+	ORA #$04
 	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 32:     r[4] = f3() + x                             ; 08 (swap: x is a local, f3 has no effect on it)
 	JSR _F3
 	CLC
-	ADC _MAIN$X
+	ADC #$05
 	STA _R+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 33:     r[5] = g + bumpg()                          ; 10 + 100 = 6Eh (g read BEFORE the call)
 	LDA _G
@@ -201,7 +201,7 @@ _MAIN$W                 = __LVSLOT_6
 	JSR _F3
 	EOR #$FF
 	SEC
-	ADC _MAIN$X
+	ADC #$05
 	STA _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 38:     r[10] = (bp + 1)^ + 1                       ; a1[1]+1 = 03
 	LDY #$01
@@ -253,16 +253,16 @@ __ZAP_NO_CARRY_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 46:     r[16] = x - y                               ; FE
 	LDA #$05
 	SEC
-	SBC _MAIN$Y
+	SBC #$07
 	STA _R+16
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 47:     r[17] = (x + y) - (y - x)                   ; 12 - 2 = 0A
 	LDA #$05
 	CLC
-	ADC _MAIN$Y
+	ADC #$07
 	STA __TMP1
 	LDA #$07
 	SEC
-	SBC _MAIN$X
+	SBC #$05
 	EOR #$FF
 	SEC
 	ADC __TMP1
@@ -270,7 +270,7 @@ __ZAP_NO_CARRY_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 48:     r[18] = 3 - x                               ; FE
 	LDA #$03
 	SEC
-	SBC _MAIN$X
+	SBC #$05
 	STA _R+18
 	RTS
 

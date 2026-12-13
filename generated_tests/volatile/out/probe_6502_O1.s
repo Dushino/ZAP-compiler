@@ -74,7 +74,7 @@ _MAIN$B                 = __LVSLOT_2
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe.zap 20:     r[1] = a + b
 	CLC
-	ADC _MAIN$B
+	ADC #$02
 	STA _R+1
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe.zap 21:     vi = 3
 	LDA #$03

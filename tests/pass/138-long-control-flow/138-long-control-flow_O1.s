@@ -86,35 +86,27 @@ __ZAP_for_body_7:
 	INC _MAIN$MY_LONG+3
 __ZAP_SKIP_INC32_12:
 	LDA _MAIN$MY_LONG+3
-	CMP _MAIN$END_VAL+3
+	CMP #$00
 	BNE __ZAP_CMP32_DECIDE_13
 	LDA _MAIN$MY_LONG+2
-	CMP _MAIN$END_VAL+2
+	CMP #$01
 	BNE __ZAP_CMP32_DECIDE_13
-	CPY _MAIN$END_VAL+1
+	CPY #$00
 	BNE __ZAP_CMP32_DECIDE_13
-	CPX _MAIN$END_VAL
+	CPX #$04
 __ZAP_CMP32_DECIDE_13:
 	BCC __ZAP_for_body_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 27:     if for_count == 4
 	TXA
 	CMP #$04
-	BNE __ZAP_switch_next_21
+	BNE __ZAP_else_14
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 28:         result = result + 1
 	INC _RESULT
-__ZAP_switch_next_21:
-	LDA #$02
-	CMP #$02
-	BNE __ZAP_case_20
+__ZAP_else_14:
+; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 32:     switch switch_val
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 37:             result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 38:             break
-	JMP __ZAP_endswitch_17
-__ZAP_case_20:
-; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 40:             result = 255
-	LDA #$FF
-	STA _RESULT
-__ZAP_endswitch_17:
 	RTS
 
 

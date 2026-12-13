@@ -41,11 +41,9 @@ _MAIN$ENDV              = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 6:     word endv = 280
 	LDA #$18
 	STA _MAIN$ENDV
-	LDA #$01
-	STA _MAIN$ENDV+1
+	LDX #$01
+	STX _MAIN$ENDV+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 9:     for i = 0 to endv
-	TAX
-	LDA #$18
 	INX
 	STA _MAIN$I
 	STX _MAIN$I+1
@@ -88,10 +86,10 @@ __ZAP_INC_WORD_14:
 	LDX _MAIN$I+1
 	BEQ __ZAP_endwhile_11
 __ZAP_else_15:
-	CPX _MAIN$ENDV+1
+	CPX #$01
 	BCC __ZAP_while_body_12
 	BNE __ZAP_endwhile_11
-	CPY _MAIN$ENDV
+	CPY #$18
 	BEQ __ZAP_while_body_12
 	BCC __ZAP_while_body_12
 __ZAP_endwhile_11:

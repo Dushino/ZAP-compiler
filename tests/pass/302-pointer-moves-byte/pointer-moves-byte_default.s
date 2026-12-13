@@ -819,17 +819,13 @@ __ZAP_cond_true_55:
 	JMP __ZAP_cond_true_51
 __ZAP_cond_next_56:
 	LDA _QA
-	LDX _QA+1
-	STX __TMP0
-	ORA __TMP0
+	ORA _QA+1
 	BEQ __ZAP_cond_next_54
 __ZAP_cond_true_53:
 	JMP __ZAP_cond_true_49
 __ZAP_cond_next_54:
 	LDA _QA+4
-	LDX _QA+5
-	STX __TMP0
-	ORA __TMP0
+	ORA _QA+5
 	BEQ __ZAP_cond_next_52
 __ZAP_cond_true_51:
 	JMP __ZAP_cond_true_47

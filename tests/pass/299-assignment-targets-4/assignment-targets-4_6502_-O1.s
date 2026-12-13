@@ -988,7 +988,7 @@ __ZAP_else_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 189:         ok[3] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+3
 __ZAP_endif_29:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 191:     st.fw = ivw
@@ -1050,7 +1050,7 @@ __ZAP_else_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 201:         ok[4] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+4
 __ZAP_endif_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 203:     st.fl = ivl
@@ -1105,7 +1105,7 @@ __ZAP_else_42:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 213:         ok[5] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+5
 __ZAP_endif_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 215:     st.fb = ivb
@@ -1146,10 +1146,10 @@ _T6:
 	ORA __MATH1+1
 	STA __MATH0+1
 	LDA __MATH0+2
-	ORA __MATH1+2
+	ORA #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	ORA __MATH1+3
+	ORA #$00
 	STA __MATH0+3
 	LDA __MATH0
 	LDY #$05
@@ -1201,7 +1201,7 @@ __ZAP_else_49:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 225:         ok[6] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+6
 __ZAP_endif_50:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 227:     st.fl = ivl
@@ -1260,7 +1260,7 @@ __ZAP_else_56:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 237:         ok[7] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+7
 __ZAP_endif_57:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 239:     st.fb = ivb
@@ -1316,7 +1316,7 @@ __ZAP_else_63:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 249:         ok[8] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+8
 __ZAP_endif_64:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 251:     st.fw = ivw
@@ -1366,7 +1366,7 @@ __ZAP_else_70:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 261:         ok[9] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+9
 __ZAP_endif_71:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 263:     ss[1].fb = ivb
@@ -1423,7 +1423,7 @@ __ZAP_else_78:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 273:         ok[10] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+10
 __ZAP_endif_79:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 275:     ss[1].fw = ivw
@@ -1503,7 +1503,7 @@ __ZAP_else_85:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 285:         ok[11] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+11
 __ZAP_endif_86:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 287:     ss[1].fl = ivl
@@ -1576,7 +1576,7 @@ __ZAP_else_92:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 297:         ok[12] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+12
 __ZAP_endif_93:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 299:     ss[1].fw = ivw
@@ -1647,7 +1647,7 @@ __ZAP_else_99:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 309:         ok[13] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+13
 __ZAP_endif_100:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 311:     ss[1].fl = ivl
@@ -1709,7 +1709,7 @@ __ZAP_else_106:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 321:         ok[14] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+14
 __ZAP_endif_107:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 323:     ss[1].fb = ivb
@@ -2069,7 +2069,7 @@ __ZAP_else_134:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 369:         ok[18] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+18
 __ZAP_endif_135:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 371:     bs[1].fb = ivb
@@ -2144,7 +2144,7 @@ __ZAP_else_141:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 381:         ok[19] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+19
 __ZAP_endif_142:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 383:     bs[1].fw = ivw
@@ -2267,7 +2267,7 @@ __ZAP_else_148:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 393:         ok[20] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+20
 __ZAP_endif_149:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 395:     bs[1].fl = ivl
@@ -2329,7 +2329,7 @@ _T21:
 	SBC __TMP0
 	TAY
 	TXA
-	SBC __TMP0+1
+	SBC #$00
 	TAX
 	TYA
 	PHA
@@ -2461,10 +2461,10 @@ _T22:
 	ORA __MATH1+1
 	STA __MATH0+1
 	LDA __MATH0+2
-	ORA __MATH1+2
+	ORA #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	ORA __MATH1+3
+	ORA #$00
 	STA __MATH0+3
 	LDA __MATH0
 	PHA

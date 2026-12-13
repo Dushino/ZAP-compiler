@@ -122,25 +122,11 @@ _MAIN$P                 = __LVSLOT_10
 _MAIN$Q                 = __LVSLOT_11
 _MAIN$R                 = __LVSLOT_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 32:     byte a = 100
-	LDA #$64
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 33:     byte b = 200
-	LDA #$C8
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 34:     byte c = 50
-	LDA #$32
-	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 35:     word w1 = $0010
-	LDX #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 36:     word w2 = $0020
-	LDA #$20
-	STA _MAIN$W2
-	STX _MAIN$W2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 37:     word w = 1000
-	LDA #$E8
-	STA _MAIN$W
-	LDA #$03
-	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 38:     long l = 100000
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 39:     word^ p = @wv
 	LDA #<_WV
@@ -156,7 +142,7 @@ _MAIN$R                 = __LVSLOT_12
 	LDA #$C8
 	LDX #$00
 	CLC
-	ADC _MAIN$A
+	ADC #$64
 	BCC __ZAP_NO_CARRY_3
 	INX
 __ZAP_NO_CARRY_3:
@@ -166,7 +152,7 @@ __ZAP_NO_CARRY_3:
 	LDA #$64
 	LDX #$00
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_4
 	DEX
 __ZAP_NO_CARRY_4:
@@ -176,12 +162,12 @@ __ZAP_NO_CARRY_4:
 	LDA #$64
 	LDX #$00
 	CLC
-	ADC _MAIN$C
+	ADC #$32
 	BCC __ZAP_NO_CARRY_5
 	INX
 __ZAP_NO_CARRY_5:
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_6
 	DEX
 __ZAP_NO_CARRY_6:
@@ -191,13 +177,13 @@ __ZAP_NO_CARRY_6:
 	LDA #$C8
 	LDX #$00
 	CLC
-	ADC _MAIN$C
+	ADC #$32
 	BCC __ZAP_NO_CARRY_7
 	INX
 __ZAP_NO_CARRY_7:
 	EOR #$FF
 	SEC
-	ADC _MAIN$A
+	ADC #$64
 	TAY
 	TXA
 	EOR #$FF
@@ -210,12 +196,12 @@ __ZAP_NO_CARRY_7:
 	LDA #$64
 	LDX #$00
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_8
 	DEX
 __ZAP_NO_CARRY_8:
 	CLC
-	ADC _MAIN$C
+	ADC #$32
 	BCC __ZAP_NO_CARRY_9
 	INX
 __ZAP_NO_CARRY_9:
@@ -225,7 +211,7 @@ __ZAP_NO_CARRY_9:
 	LDA #$64
 	LDX #$00
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_10
 	DEX
 __ZAP_NO_CARRY_10:
@@ -238,7 +224,7 @@ __ZAP_NO_CARRY_10:
 	LDA #$64
 	LDX #$00
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_11
 	DEX
 __ZAP_NO_CARRY_11:
@@ -257,7 +243,7 @@ __ZAP_NO_CARRY_11:
 	LDA #$64
 	LDX #$00
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_12
 	DEX
 __ZAP_NO_CARRY_12:
@@ -270,10 +256,10 @@ __ZAP_NO_CARRY_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 54:     rw[9] = w1 - w2         ; FFF0
 	LDA #$10
 	SEC
-	SBC _MAIN$W2
+	SBC #$20
 	TAY
 	LDA #$00
-	SBC _MAIN$W2+1
+	SBC #$00
 	TAX
 	TYA
 	STA _RW+18
@@ -287,7 +273,7 @@ __ZAP_NO_CARRY_12:
 	DEX
 __ZAP_NO_CARRY_13:
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_14
 	DEX
 __ZAP_NO_CARRY_14:
@@ -406,7 +392,7 @@ __ZAP_NO_CARRY_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 65:     rb[0] = big[b + a]              ; index 300 -> 77
 	LDA #$C8
 	CLC
-	ADC _MAIN$A
+	ADC #$64
 	BCC __ZAP_NO_CARRY_15
 	INX
 __ZAP_NO_CARRY_15:
@@ -423,7 +409,7 @@ __ZAP_NO_CARRY_15:
 	LDA #$C8
 	LDX #$00
 	SEC
-	SBC _MAIN$A
+	SBC #$64
 	BCS __ZAP_NO_CARRY_16
 	DEX
 __ZAP_NO_CARRY_16:
@@ -453,26 +439,26 @@ __ZAP_NO_CARRY_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 67:     rb[2] = b - a           ; 64 (BYTE target wraps)
 	LDA #$C8
 	SEC
-	SBC _MAIN$A
+	SBC #$64
 	STA _RB+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 68:     rb[3] = a - b           ; 9C (BYTE target wraps)
 	LDA #$64
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	STA _RB+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 70:     mw[0] = (a - b) + w     ; 0384 (1000 - 100)
 	LDA #$64
 	LDX #$00
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_17
 	DEX
 __ZAP_NO_CARRY_17:
 	CLC
-	ADC _MAIN$W
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$W+1
+	ADC #$03
 	TAX
 	TYA
 	STA _MW
@@ -481,15 +467,15 @@ __ZAP_NO_CARRY_17:
 	LDA #$64
 	LDX #$00
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_18
 	DEX
 __ZAP_NO_CARRY_18:
 	CLC
-	ADC _MAIN$W
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$W+1
+	ADC #$03
 	TAX
 	TYA
 	STA _MW+2
@@ -520,7 +506,7 @@ __ZAP_NO_CARRY_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 73:     q = p + (b - a)         ; +100 elements
 	LDA #$C8
 	SEC
-	SBC _MAIN$A
+	SBC #$64
 	BCS __ZAP_NO_CARRY_19
 	DEX
 __ZAP_NO_CARRY_19:
@@ -553,7 +539,7 @@ __ZAP_NO_CARRY_19:
 	LDA #$64
 	LDX #$00
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_20
 	DEX
 __ZAP_NO_CARRY_20:
@@ -584,15 +570,15 @@ __ZAP_NO_CARRY_20:
 	LDA #$64
 	LDX #$00
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_24
 	DEX
 __ZAP_NO_CARRY_24:
 	CLC
-	ADC _MAIN$W
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$W+1
+	ADC #$03
 	TAX
 	TYA
 	CMP #$84
@@ -607,7 +593,7 @@ __ZAP_else_21:
 	LDA #$C8
 	LDX #$00
 	CLC
-	ADC _MAIN$A
+	ADC #$64
 	BCC __ZAP_NO_CARRY_26
 	INX
 __ZAP_NO_CARRY_26:
@@ -645,7 +631,7 @@ __ZAP_NO_CARRY_27:
 	LDA #$64
 	LDX #$00
 	SEC
-	SBC _MAIN$B
+	SBC #$C8
 	BCS __ZAP_NO_CARRY_28
 	DEX
 __ZAP_NO_CARRY_28:
@@ -676,7 +662,7 @@ __ZAP_NO_CARRY_28:
 	LDA #$C8
 	LDX #$00
 	SEC
-	SBC _MAIN$A
+	SBC #$64
 	BCS __ZAP_NO_CARRY_29
 	DEX
 __ZAP_NO_CARRY_29:

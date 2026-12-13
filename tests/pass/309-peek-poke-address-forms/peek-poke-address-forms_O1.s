@@ -124,10 +124,10 @@ _MAIN$V                 = __LVSLOT_5
 	STA __TMP2
 	LDA _GI
 	CLC
-	ADC _MAIN$SCR
+	ADC #$00
 	STA __TMP0
 	LDA _GI+1
-	ADC _MAIN$SCR+1
+	ADC #$50
 	STA __TMP0+1
 	LDA __TMP2
 	STA (__TMP0)	; volatile access
@@ -140,7 +140,7 @@ _MAIN$V                 = __LVSLOT_5
 	LDA _MAIN$P
 	LDX _MAIN$P+1
 	CLC
-	ADC _MAIN$J
+	ADC #$02
 	BCC __ZAP_NO_CARRY_1
 	INX
 __ZAP_NO_CARRY_1:
@@ -160,10 +160,10 @@ __ZAP_NO_CARRY_2:
 	LDA #$06
 	JSR _F
 	CLC
-	ADC _MAIN$SCR
+	ADC #$00
 	STA __TMP0
 	LDA #$00
-	ADC _MAIN$SCR+1
+	ADC #$50
 	STA __TMP0+1
 	PLA
 	STA (__TMP0)	; volatile access
@@ -178,10 +178,10 @@ __ZAP_NO_CARRY_2:
 	ASL A
 	ROL __TMP4
 	CLC
-	ADC _BASE
+	ADC #$00
 	TAY
 	LDA __TMP4
-	ADC _BASE+1
+	ADC #$50
 	TAX
 	TYA
 	SEC
@@ -289,7 +289,7 @@ __ZAP_NO_CARRY_3:
 	ADC __TMP1
 	TAY
 	TXA
-	ADC __TMP1+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+18

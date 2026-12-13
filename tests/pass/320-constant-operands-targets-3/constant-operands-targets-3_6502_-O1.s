@@ -315,16 +315,16 @@ _F55:
 	LDA #$00
 	STA __MATH1+3
 	LDA __MATH0
-	EOR __MATH1
+	EOR #$A0
 	STA __MATH0
 	LDA __MATH0+1
-	EOR __MATH1+1
+	EOR #$86
 	STA __MATH0+1
 	LDA __MATH0+2
-	EOR __MATH1+2
+	EOR #$01
 	STA __MATH0+2
 	LDA __MATH0+3
-	EOR __MATH1+3
+	EOR #$00
 	STA __MATH0+3
 	LDA __MATH0
 	LDX __MATH0+1
@@ -740,13 +740,13 @@ _F72:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	LDX __MATH0+1
@@ -827,13 +827,13 @@ _F75:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	LDX __MATH0+1
@@ -1066,16 +1066,16 @@ _F86:
 	STA __MATH1+2
 	STA __MATH1+3
 	LDA __MATH0
-	AND __MATH1
+	AND #$D4
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$FE
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$FF
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$FF
 	STA __MATH0+3
 	LDA __MATH0
 	LDX __MATH0+1
@@ -1173,11 +1173,11 @@ _MAIN:
 	STA __MATH0+3
 	LDA #$2C
 	STA __MATH1
-	LDX #$01
-	STX __MATH1+1
-	LDY #$00
-	STY __MATH1+2
-	STY __MATH1+3
+	LDA #$01
+	STA __MATH1+1
+	LDX #$00
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA _PL$X
@@ -1200,9 +1200,9 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/320-constant-operands-targets-3/constant-operands-targets-3.zap 193:     pL(305419896 & c_w2)
 	LDA #$28
 	STA _PL$X
-	STY _PL$X+1
-	STY _PL$X+2
-	STY _PL$X+3
+	STX _PL$X+1
+	STX _PL$X+2
+	STX _PL$X+3
 	JSR _PL
 ; /home/dusan/src/ZAP-compiler/tests/pass/320-constant-operands-targets-3/constant-operands-targets-3.zap 194:     res[1] = gl
 	LDA _GL
@@ -1241,22 +1241,17 @@ _MAIN:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
-	LDA #$A0
-	STA __MATH1
-	LDA #$86
-	STA __MATH1+1
-	STX __MATH1+2
 	LDA __MATH0
-	EOR __MATH1
+	EOR #$A0
 	STA __MATH0
 	LDA __MATH0+1
-	EOR __MATH1+1
+	EOR #$86
 	STA __MATH0+1
 	LDA __MATH0+2
-	EOR __MATH1+2
+	EOR #$01
 	STA __MATH0+2
 	LDA __MATH0+3
-	EOR __MATH1+3
+	EOR #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _PL$X
@@ -1281,8 +1276,8 @@ _MAIN:
 	STA _PL$X
 	LDA #$75
 	STA _PL$X+1
-	STY _PL$X+2
-	STY _PL$X+3
+	STX _PL$X+2
+	STX _PL$X+3
 	JSR _PL
 ; /home/dusan/src/ZAP-compiler/tests/pass/320-constant-operands-targets-3/constant-operands-targets-3.zap 200:     res[4] = gl
 	LDA _GL
@@ -1315,13 +1310,12 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/320-constant-operands-targets-3/constant-operands-targets-3.zap 203:     pL((b1 - c_b2) * b2)
 	LDA _B1
 	STA __MATH0
-	STY __MATH0+1
-	STY __MATH0+2
-	STY __MATH0+3
-	LDA #$64
-	STA __MATH1
-	STY __MATH1+1
-	STY __MATH1+2
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
+	LDY #$64
+	STY __MATH1
+	STX __MATH1+1
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
@@ -1347,14 +1341,14 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/320-constant-operands-targets-3/constant-operands-targets-3.zap 205:     pL((b1 - c_b2) & b2)
 	LDA _B1
 	STA __MATH0
-	STY __MATH0+1
-	STY __MATH0+2
-	STY __MATH0+3
-	LDX #$64
-	STX __MATH1
-	STY __MATH1+1
-	STY __MATH1+2
-	STY __MATH1+3
+	LDA #$00
+	STA __MATH0+1
+	STA __MATH0+2
+	STA __MATH0+3
+	STY __MATH1
+	STA __MATH1+1
+	STA __MATH1+2
+	STA __MATH1+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
@@ -1362,13 +1356,13 @@ _MAIN:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _PL$X
@@ -1389,10 +1383,11 @@ _MAIN:
 	LDA _GL+3
 	STA _RES+31
 ; /home/dusan/src/ZAP-compiler/tests/pass/320-constant-operands-targets-3/constant-operands-targets-3.zap 207:     pL((c_b1 - c_b2) + w2)
-	STX __MATH0
-	STY __MATH0+1
-	STY __MATH0+2
-	STY __MATH0+3
+	STY __MATH0
+	LDA #$00
+	STA __MATH0+1
+	STA __MATH0+2
+	STA __MATH0+3
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
@@ -1419,11 +1414,12 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/320-constant-operands-targets-3/constant-operands-targets-3.zap 209:     pL((b1 - c_b2) % w2)
 	LDA _B1
 	STA __MATH0
-	STY __MATH0+1
-	STY __MATH0+2
-	STY __MATH0+3
-	STX __MATH1
-	STY __MATH1+1
+	LDA #$00
+	STA __MATH0+1
+	STA __MATH0+2
+	STA __MATH0+3
+	STY __MATH1
+	STA __MATH1+1
 	JSR SUB32
 	LDA _W2
 	STA __MATH1
@@ -1929,13 +1925,13 @@ _MAIN:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _PL$X
@@ -2031,13 +2027,13 @@ _MAIN:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _PL$X
@@ -2391,23 +2387,19 @@ _MAIN:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
-	LDA #$D4
-	STA __MATH1
-	LDY #$FE
-	STY __MATH1+1
 	STX __MATH1+2
 	STX __MATH1+3
 	LDA __MATH0
-	AND __MATH1
+	AND #$D4
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$FE
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$FF
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$FF
 	STA __MATH0+3
 	LDA __MATH0
 	STA _PL$X
@@ -2446,13 +2438,10 @@ _MAIN:
 	STA _RES+159
 ; /home/dusan/src/ZAP-compiler/tests/pass/320-constant-operands-targets-3/constant-operands-targets-3.zap 271:     pL(b1 ^ ~300)
 	LDA _B1
-	STA __MATH0
-	LDA #$D3
-	STA __MATH1
-	LDA __MATH0
-	EOR __MATH1
+	EOR #$D3
 	STA _PL$X
-	STY _PL$X+1
+	LDA #$FE
+	STA _PL$X+1
 	JSR _PL
 ; /home/dusan/src/ZAP-compiler/tests/pass/320-constant-operands-targets-3/constant-operands-targets-3.zap 272:     res[40] = gl
 	LDA _GL
@@ -3263,9 +3252,9 @@ MOD16_8_LOOP:
 	ROL __MATH0+1
 	ROL
 	BCS MOD16_8_SUB9
-	CMP __MATH1
+	CMP #$64
 	BCC MOD16_8_SKIP
-	SBC __MATH1
+	SBC #$64
 MOD16_8_SKIP:
 	DEX
 	BNE MOD16_8_LOOP
@@ -3277,7 +3266,7 @@ MOD16_8_SKIP:
 	LDA __MATH0
 	RTS
 MOD16_8_SUB9:
-	SBC __MATH1
+	SBC #$64
 	SEC
 	JMP MOD16_8_SKIP
 __MOD16_AX:

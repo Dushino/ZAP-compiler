@@ -154,8 +154,6 @@ _MAIN$RES               = __LVSLOT_5
 	STA _MAIN$P
 	STX _MAIN$P+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 33:     byte^ np = 0
-	STZ _MAIN$NP
-	STZ _MAIN$NP+1
 ; [dead store eliminated: W overwritten by next statement]
 ; [dead store eliminated: L overwritten by next statement]
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 39:     p1.x = 1
@@ -227,35 +225,19 @@ __ZAP_else_22:
 	STA _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 61:     if !b
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 62:         r[6] = 1                    ; 01
-	LDX #$01
-	STX _R+6
+	LDA #$01
+	STA _R+6
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 64:     if !(a > 4)
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 67:         r[7] = 2                    ; 02
 	LDA #$02
 	STA _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 69:     if !(a == 5 && b == 0)
-	LDA #$05
-	CMP #$05
-	BEQ __ZAP_else_36
-; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 70:         r[8] = 1
-	STX _R+8
-	JMP __ZAP_then_43
-__ZAP_else_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 72:         r[8] = 2                    ; 02
-	LDA #$02
 	STA _R+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 74:     if !(a == 4 || b == 1)
-	LDA #$05
-	CMP #$04
-	BEQ __ZAP_else_41
-	LDA #$00
-	CMP #$01
-	BEQ __ZAP_else_41
-__ZAP_then_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 75:         r[9] = 3                    ; 03
 	LDA #$03
 	STA _R+9
-__ZAP_else_41:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 77:     if !!a
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 78:         r[10] = 4                   ; 04
 	LDA #$04
@@ -279,16 +261,15 @@ __ZAP_else_41:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 94:     if !t(0)
 	LDA #$00
 	JSR _T
-	BNE __ZAP_cond_next_68
+	BNE __ZAP_else_61
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 95:         r[15] = 9                   ; 09
 	LDA #$09
 	STA _R+15
-__ZAP_cond_next_68:
+__ZAP_else_61:
+; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 98:     if w > $1000 && l != 0 && p != np && p^ == 5
 	LDX _MAIN$P+1
-	CPX _MAIN$NP+1
 	BNE __ZAP_cond_next_67
 	LDA _MAIN$P
-	CMP _MAIN$NP
 	BEQ __ZAP_else_71
 __ZAP_cond_next_67:
 	LDA (_MAIN$P)
@@ -342,6 +323,9 @@ __ZAP_else_79:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 111:         r[20] = $14                 ; 14
 	LDA #$14
 	STA _R+20
+; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 113:     if 0 || b
+; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 117:     k = 17
+; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 118:     if k == 1 || k == 2 || k == 3 || k == 4 || k == 5 || k == 6 || k == 7 || k == 8 || k == 9 || k == 10 || k == 11 || k == 12 || k == 13 || k == 14 || k == 15 || k == 16 || k == 17
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 119:         r[22] = $16                 ; 16
 	LDA #$16
 	STA _R+22
@@ -402,36 +386,17 @@ __ZAP_while_body_167:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 142:     r[26] = i                       ; 06
 	STA _R+26
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 144:     k = a == 5 && b == 0
-	LDA #$05
-	CMP #$05
-	BNE __ZAP_bool_false_169
 	LDA #$01
-	JMP __ZAP_bool_end_170
-__ZAP_bool_false_169:
-	LDA #$00
-__ZAP_bool_end_170:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 145:     r[27] = k                       ; 01
 	STA _R+27
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 146:     k = a == 5 && b == 1
-	LDA #$05
-	CMP #$05
-	BNE __ZAP_bool_false_173
-	LDA #$00
-	CMP #$01
-	BNE __ZAP_bool_false_173
-	LDA #$01
-	JMP __ZAP_bool_end_174
-__ZAP_bool_false_173:
-	LDA #$00
-__ZAP_bool_end_174:
+	LDY #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 147:     r[28] = k                       ; 00
-	STA _R+28
+	STY _R+28
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 148:     k = !a
-	LDA #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 149:     r[29] = k                       ; 00
-	STA _R+29
+	STY _R+29
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 150:     res = a > 3 || b > 3
-	LDA #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 151:     r[30] = low(res)                ; 01
 	STA _R+30
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 152:     r[31] = high(res)               ; 00
@@ -443,18 +408,10 @@ __ZAP_bool_end_174:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 156:     r[33] = high(w)                 ; 00
 	STX _R+33
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 157:     k = (a < 9) + (b < 9) + (a == 5 && b == 0)
-	STA __TMP1
 	CLC
-	ADC __TMP1
+	ADC #$01
 	STA __TMP1
-	LDA #$05
-	CMP #$05
-	BNE __ZAP_bool_false_194
 	LDA #$01
-	JMP __ZAP_bool_end_195
-__ZAP_bool_false_194:
-	LDA #$00
-__ZAP_bool_end_195:
 	CLC
 	ADC __TMP1
 	STA _MAIN$K
@@ -490,37 +447,19 @@ __ZAP_bool_end_195:
 	JSR _T
 	STA _R+40
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 168:     l = a == 5 || b == 2
-	LDA #$05
-	CMP #$05
-	BEQ __ZAP_bool_true_201
-	LDA #$00
-	CMP #$02
-	BNE __ZAP_bool_false_202
-__ZAP_bool_true_201:
 	LDA #$01
-__ZAP_bool_false_202:
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	STA _MAIN$L
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 169:     r[41] = low(loww(l))            ; 01
 	STA _R+41
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 170:     r[42] = high(highw(l))          ; 00
-	LDX #$00
-	TXA
-	STA _R+42
+	STY _R+42
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 171:     r[43] = !lz                     ; 01
-	LDA #$01
 	STA _R+43
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 172:     r[44] = w > 0 && l > 0          ; 01
-	LDA _MAIN$L
-	BEQ __ZAP_bool_false_210
-	LDA #$01
-	JMP __ZAP_bool_end_211
-__ZAP_bool_false_210:
-	TXA
-__ZAP_bool_end_211:
+	ORA #$00
 	STA _R+44
 	RTS
 

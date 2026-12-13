@@ -236,15 +236,12 @@ __ZAP_ARR_COPY_1:
 	LDA _MAIN$I
 	ASL A
 	TAY
-	LDA _MAIN$I
-	ASL A
-	TAX
 	CLC
 	LDA _GW,Y
-	ADC _GW,X
+	ADC _GW,Y
 	STA _MAIN$W
 	LDA _GW+1,Y
-	ADC _GW+1,X
+	ADC _GW+1,Y
 	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 58:     r[18] = low(w)          ; 04
 	LDA _MAIN$W

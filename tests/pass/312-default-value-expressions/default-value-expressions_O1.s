@@ -370,15 +370,8 @@ _MAIN$ARR               = __LVSLOT_5
 _MAIN$CB                = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 55:     byte g = 1
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 56:     word gb = 55
-	LDA #$37
-	STA _MAIN$GB
-	STZ _MAIN$GB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 57:     byte arr = 77
-	LDA #$4D
-	STA _MAIN$ARR
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 58:     byte CB = 99
-	LDA #$63
-	STA _MAIN$CB
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 59:     a1(0)
 	LDA #$07
 	STA _A1$X
@@ -493,19 +486,19 @@ __ZAP_NO_CARRY_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 71:     r[13] = g + gb + arr + CB
 	LDA #$01
 	CLC
-	ADC _MAIN$GB
+	ADC #$37
 	TAY
 	TXA
-	ADC _MAIN$GB+1
+	ADC #$00
 	TAX
 	TYA
 	CLC
-	ADC _MAIN$ARR
+	ADC #$4D
 	BCC __ZAP_NO_CARRY_8
 	INX
 __ZAP_NO_CARRY_8:
 	CLC
-	ADC _MAIN$CB
+	ADC #$63
 	BCC __ZAP_NO_CARRY_9
 	INX
 __ZAP_NO_CARRY_9:

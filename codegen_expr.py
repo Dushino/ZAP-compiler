@@ -69,7 +69,8 @@ class CodeGen:
         self.contexts: InterruptContexts = InterruptContexts(self.writes, set())
         self._context: int = 0              # the one whose code is being generated
         self._context_state: dict[int, tuple] = {}      # used temporaries and runtime routines of the others
-        self._context_temps: dict[int, set[str]] = {}   # temporaries of handlers for assign_zeropage()
+        self._context_temps: dict[int, set[str]] = {}   # measured temporaries, see place_in_zeropage()
+        self._on_trial: bool = False
         self.touches_memory: set[str] = set()           # routines that write their locals or temporaries
         # True while the lines of a user ASM block are emitted (no rewriting of operands)
         self._in_asm_block: bool = False
@@ -149,9 +150,6 @@ class CodeGen:
         self._internal_name_map: dict[str, str] = self._build_internal_name_map()
         self._internal_name_re = self._build_internal_name_regex(self._internal_name_map)
         
-        # ZP Prioritization: Track load/store frequency for each local scalar
-        # Format: {"ROUTINE::LOCAL_NAME": frequency_count, ...}
-        self.local_access_frequency: dict[str, int] = {}
 
     def tc_check(self, expr, read_check_enabled: bool = False) -> ExprType:
         """Type-check an expression with codegen context.
@@ -2507,25 +2505,47 @@ class CodeGen:
                     self._context_state[source] = ({"MATH0"}, set(), False, False, False)
         return result
 
-    # Generate the routines of interrupt handlers on trial to find out which temporaries they need.
-    def measure_contexts(self, routines: list) -> None:
-        """assign_zeropage() keeps room for them."""
-        if not self.contexts.handlers:
-            return
+    # Place the variables in zero page.
+    def place_in_zeropage(self, procs: list, funcs: list) -> None:
+        """Room for all temporaries of the main program is kept unless something does not fit; then,
+        and always for interrupt handlers, the code is generated on trial to find out which ones
+        are needed.  Repeated until the placement does not need others."""
+        contexts: set[int] = set(self.contexts.numbers())
+        while True:
+            if not self.assign_zeropage(procs, funcs):
+                contexts.add(0)
+            if not contexts:
+                return
+            found: dict[int, set[str]] = self._measure_temporaries([*procs, *funcs], contexts)
+            if all(names <= self._context_temps.get(n, set()) for n, names in found.items()):
+                return
+            for n, names in found.items():
+                self._context_temps[n] = self._context_temps.get(n, set()) | names
+
+    # Temporaries needed by the code of some contexts: context → names.
+    def _measure_temporaries(self, routines: list, contexts: set[int]) -> dict[int, set[str]]:
+        """The state of the generator is the same afterwards."""
         mark: int = len(self.code)
         label_id: int = self.label_id
+        main: tuple = (set(self.used_temps), set(self.math_routines_needed), self.copy_bytes_needed,
+                       self.copy_bytes16_needed, self.memcmp_needed)
+        self._on_trial = True
         for routine in routines:
-            if self.contexts.number(routine.ast.name):
+            if self.contexts.number(routine.ast.name) in contexts:
                 self.gen_routine(routine)
-        for n in self.contexts.numbers():
+        self._on_trial = False
+        found: dict[int, set[str]] = {}
+        for n in contexts:
             previous = self.use_context(n)
-            self._context_temps[n] = self._detect_temp_usage(self.code[mark:])
+            found[n] = self._detect_temp_usage()
             self.use_context(previous)
         del self.code[mark:]
         self.label_id = label_id
+        self.used_temps, self.math_routines_needed, self.copy_bytes_needed, self.copy_bytes16_needed, self.memcmp_needed = main
         self._context_state.clear()
         self.touches_memory.clear()
         self._forget_cached_positions(0)
+        return found
 
     def _detect_temp_usage(self, code: list[str] | None = None) -> set[str]:
         """Scan generated code for temp usage and combine with flagged temps.  Names of the
@@ -2568,8 +2588,9 @@ class CodeGen:
         """temp: without the underscores."""
         return context_name(self._context, f"__{temp}")
 
-    def assign_zeropage(self, procs=None, funcs=None) -> None:
-        """Assign variables to the Zero Page segment before code generation starts."""
+    def assign_zeropage(self, procs=None, funcs=None) -> bool:
+        """Assign variables to the Zero Page segment before code generation starts.  False when
+        something had to stay outside."""
         
         # Collect all variables (globals + locals from procs and funcs)
         all_vars: list[Symbol] = list(self.global_symtab)
@@ -2606,18 +2627,19 @@ class CodeGen:
             if sym.shared_slot not in other_slots:
                 optional_slots.setdefault(sym.shared_slot or sym.asm_name(), []).append(sym)
         all_vars = [s for s in all_vars if not s.is_loop_pointer or s.shared_slot in other_slots]
+        measured: set[str] | None = self._context_temps.get(0)      # None: any of them may be needed
         for temp_name, slot_label in self.system_temp_slots.items():
-            temp_sizes_map = {"MATH_STACK": 32, "MATH0": 4, "MATH1": 4,
-                              "TMP0": 2, "TMP1": 2, "TMP2": 2, "TMP3": 2, "TMP4": 2, "TMP5": 2}
-            ts = temp_sizes_map.get(temp_name, 2)
+            if measured is not None and f"__{temp_name}" not in measured:
+                continue
+            ts = self._temp_size(temp_name)
             if slot_label in shared_zp_sizes:
                 shared_zp_sizes[slot_label] = max(shared_zp_sizes[slot_label], ts)
             else:
                 shared_zp_sizes[slot_label] = ts
         for sym in all_vars:
             sl = getattr(sym, 'shared_slot', None)
-            if sl and not sym.is_array and not sym.type.is_struct:
-                sz = 2 if (sym.type.is_pointer or sym.type.base == "WORD") else (4 if sym.type.is_long else 1)
+            if sl and not sym.is_array and not sym.type.is_struct and not sym.type.is_pointer:
+                sz = 4 if sym.type.is_long else sym.type.width      # (pointers are placed below)
                 if sl in shared_zp_sizes:
                     shared_zp_sizes[sl] = max(shared_zp_sizes[sl], sz)
                 else:
@@ -2626,12 +2648,12 @@ class CodeGen:
         # System temps without a shared slot get dedicated ZP bytes (TMP1 never shares a
         # slot); which ones are used is known only after codegen, so reserve them here —
         # the final ZP check in gen_vars_block counts them as well.
-        for temp_name, ts in (("MATH_STACK", 32), ("MATH0", 4), ("MATH1", 4), ("TMP0", 2),
-                              ("TMP1", 2), ("TMP2", 2), ("TMP3", 2), ("TMP4", 2)):
-            if temp_name not in self.system_temp_slots:
-                zp_offset += ts
-        # ... and those of the interrupt handlers (measure_contexts)
-        zp_offset += sum(self._temp_size(name) for names in self._context_temps.values() for name in names)
+        for temp_name in TEMPS:
+            if (temp_name not in self.system_temp_slots
+                    and (temp_name != "TMP5" if measured is None else f"__{temp_name}" in measured)):
+                zp_offset += self._temp_size(temp_name)
+        # ... and those of the interrupt handlers
+        zp_offset += sum(self._temp_size(name) for n, names in self._context_temps.items() if n for name in names)
 
         def _forced_sym_size(sym: Symbol) -> int:
             """Return allocation size of a variable for ZP budget purposes."""
@@ -2689,6 +2711,7 @@ class CodeGen:
                 pointer_scalar_slot_order.append(slot_label)
             pointer_scalar_slots[slot_label].append(sym)
 
+        pointer_scalar_slot_order.sort(key=lambda slot: -sum(s.zp_priority for s in pointer_scalar_slots[slot]))
         for slot_label in pointer_scalar_slot_order:
             if zp_offset + 2 <= ZEROPAGE_SIZE:
                 zp_offset += 2
@@ -2725,72 +2748,30 @@ class CodeGen:
                     and not sym.is_const and sym.address is None and not sym.force_zp and not sym.force_bss):
                 sym.in_zeropage = True
 
-        # Step 2: Try to put BYTE variables in zero page (skip #ZP/#BSS — already decided)
-        byte_vars: list[Symbol] = [s for s in all_vars
-                    if not s.is_const and s.address is None
-                    and not s.type.is_pointer and not s.is_array
-                    and s.type.base == "BYTE"
-                    and not s.in_zeropage
-                    and not getattr(s, 'force_zp', False) and not getattr(s, 'force_bss', False)]
-
-        zp_priority_bytes = sorted([s for s in byte_vars if s.zp_priority > 0], key=lambda s: -s.zp_priority)
-        regular_bytes = [s for s in byte_vars if s.zp_priority <= 0]
-
-        for sym in zp_priority_bytes:
-            if zp_offset + 1 <= ZEROPAGE_SIZE:
+        # Step 2: the other scalars without a shared slot, the most used ones first (prioritize_for_zeropage);
+        # every byte of them is accessed equally often, so the size does not matter
+        scalars: list[Symbol] = [s for s in all_vars
+                                 if not s.is_const and s.address is None and not s.type.is_pointer and not s.is_array
+                                 and not s.type.is_struct and not s.in_zeropage and not s.force_zp and not s.force_bss]
+        for sym in sorted(scalars, key=lambda s: -s.zp_priority):
+            size = 4 if sym.type.is_long else sym.type.width
+            if zp_offset + size <= ZEROPAGE_SIZE:
                 sym.in_zeropage = True
-                zp_offset += 1
-        for sym in regular_bytes:
-            if zp_offset + 1 <= ZEROPAGE_SIZE:
-                sym.in_zeropage = True
-                zp_offset += 1
+                zp_offset += size
 
-        # Step 3: Try to put WORD variables in zero page (skip #ZP/#BSS — already decided)
-        word_vars: list[Symbol] = [s for s in all_vars
-                    if not s.is_const and s.address is None
-                    and not s.type.is_pointer and not s.is_array
-                    and s.type.base == "WORD"
-                    and not s.in_zeropage
-                    and not getattr(s, 'force_zp', False) and not getattr(s, 'force_bss', False)]
-
-        zp_priority_words = sorted([s for s in word_vars if s.zp_priority > 0], key=lambda s: -s.zp_priority)
-        regular_words = [s for s in word_vars if s.zp_priority <= 0]
-
-        for sym in zp_priority_words:
-            if zp_offset + 2 <= ZEROPAGE_SIZE:
-                sym.in_zeropage = True
-                zp_offset += 2
-        for sym in regular_words:
-            if zp_offset + 2 <= ZEROPAGE_SIZE:
-                sym.in_zeropage = True
-                zp_offset += 2
-
-        # Step 4: Try to put LONG variables in zero page (skip #ZP/#BSS — already decided)
-        long_vars: list[Symbol] = [s for s in all_vars
-                    if not s.is_const and s.address is None
-                    and not s.type.is_pointer and not s.is_array
-                    and s.type.is_long
-                    and not s.in_zeropage
-                    and not getattr(s, 'force_zp', False) and not getattr(s, 'force_bss', False)]
-
-        zp_priority_longs = sorted([s for s in long_vars if s.zp_priority > 0], key=lambda s: -s.zp_priority)
-        regular_longs = [s for s in long_vars if s.zp_priority <= 0]
-
-        for sym in zp_priority_longs:
-            if zp_offset + 4 <= ZEROPAGE_SIZE:
-                sym.in_zeropage = True
-                zp_offset += 4
-        for sym in regular_longs:
-            if zp_offset + 4 <= ZEROPAGE_SIZE:
-                sym.in_zeropage = True
-                zp_offset += 4
-
-        # Step 5: hidden pointers of loops
+        # Step 3: hidden pointers of loops
         for group in optional_slots.values():
             if zp_offset + 2 <= ZEROPAGE_SIZE:
                 zp_offset += 2
                 for sym in group:
                     sym.in_zeropage = True
+        return all(s.in_zeropage for s in [*pointer_scalars, *pointer_arrays, *scalars, *loop_pointers])
+
+    # True for a hidden pointer of a loop that got no place in zero page.
+    @staticmethod
+    def _is_unplaced_pointer(sym: Symbol) -> bool:
+        """It is not used (codegen_loops.py), so it needs no memory at all."""
+        return sym.is_loop_pointer and not sym.in_zeropage
 
     def gen_vars_block(self, procs=None, funcs=None, code: list[str] | None = None) -> list[str]:
         """Generate vars.
@@ -2888,7 +2869,7 @@ class CodeGen:
         uniq: dict[str, Symbol] = {}
         for s in all_vars:
             uniq[s.asm_name()] = s
-        all_vars: list[Symbol] = list(uniq.values())
+        all_vars: list[Symbol] = [s for s in uniq.values() if not self._is_unplaced_pointer(s)]
 
         fixed: list[Symbol] = [s for s in all_vars if getattr(s, "address", None) is not None]
         if fixed:
@@ -3540,52 +3521,6 @@ class CodeGen:
         if self._volatile_access and self._INDIRECT_RE.match(line):
             line = f"{line}\t{VOLATILE_MARK}"
         self.code.append(line)
-        # Track frequency for ZP prioritization
-        self._track_local_access_frequency(line)
-
-    def _track_local_access_frequency(self, line: str) -> None:
-        """Track load/store frequency for ZP prioritization.
-        Only tracks scalar locals (not arrays, fixed-address, or pointers)."""
-        # Detect LDA/STA/LDX/STX/LDY/STY operations on local variable references
-        # Pattern: instruction _PROCNAME_LOCALNAME[+offset] or instruction (_PROCNAME_LOCALNAME[,Y])
-        import re
-        
-        # Match main instruction operand patterns
-        # Format: STA _PROCNAME_LOCALNAME or STA _PROCNAME_LOCALNAME+1 or LDA (_ptr),Y
-        pattern = r'\s+(LDA|STA|LDX|STX|LDY|STY)\s+([_A-Z0-9]+)'
-        match = re.search(pattern, line)
-        if not match:
-            return
-        
-        operand = match.group(2)
-        # Skip system temps and registers
-        sys_names = ("MATH_STACK", "MATH0", "MATH1", "TMP0", "TMP1", "TMP2", "TMP3", "TMP4", "TMP5")
-        sys_prefixed = {self._internal_name_map.get(name, name) for name in sys_names}
-        if operand in (sys_prefixed | {"A", "X", "Y"}):
-            return
-        
-        # Extract _PROCNAME_LOCALNAME from operand (strip +1, etc.)
-        base_operand = operand.split('+')[0].split(',')[0]
-        if not base_operand.startswith('_') or base_operand.count('_') < 2:
-            return
-        
-        # Parse _PROCNAME_LOCALNAME or __PROCNAME_LOCALNAME → (PROCNAME, LOCALNAME)
-        trimmed = base_operand.lstrip('_')
-        parts = trimmed.split('_', 1)
-        if len(parts) < 2:
-            return
-        
-        proc_name, local_name = parts[0], parts[1]
-        local_id = f"{proc_name}::{local_name}"
-        
-        # Verify this is a real local scalar (not array, not port, not fixed-address)
-        try:
-            sym = self.current_symtab.lookup(local_name)
-            if sym and not sym.is_array and not sym.is_port and sym.address is None and sym.proc_name:
-                # Track this access (combined load/store frequency)
-                self.local_access_frequency[local_id] = self.local_access_frequency.get(local_id, 0) + 1
-        except:
-            pass  # Symbol not found or lookup failed
 
     def emit_src_comment_for_stmt(self, stmt) -> None:
         """Emit src comment for stmt.
@@ -4526,7 +4461,7 @@ class CodeGen:
 
     # Load the index registers of several operands; returns their final texts (low byte first).
     def _place_operands(self, operands: list[tuple[list[str], tuple[Expr, int] | None]]) -> tuple[list[list[str]], bool] | None:
-        """The second result: INY is needed between the bytes, see _next_byte().  Then Y is the
+        """The second result: Y has to be moved between the bytes, see _walk().  Then Y is the
         offset of the loop elements and one other index can be in X.  None: not possible."""
         walker = next((index for ops, index in operands if index is not None and ops[0].startswith("(")), None)
         if walker is None:
@@ -4536,10 +4471,12 @@ class CodeGen:
             return [[o.replace("{R}", reg) for o in ops] for (ops, _), reg in zip(operands, regs)], False
         others: list[tuple[Expr, int]] = []
         for ops, index in operands:
-            if index is not None and index[0] is not walker[0] and not any(index[0] is o[0] and index[1] == o[1] for o in others):
+            if index is None or index[0] is walker[0]:
+                continue
+            if ops[0].startswith("("):
+                return None                 # elements of another size, both need Y
+            if not any(index[0] is o[0] and index[1] == o[1] for o in others):
                 others.append(index)
-                if ops[0].startswith("("):
-                    return None             # elements of another size
         if len(others) > 1 or others and self._expr_has_calls(others[0][0]):
             return None
         if others:
@@ -4556,11 +4493,14 @@ class CodeGen:
                 texts.append([o if o.startswith("#") else first for o in ops])
         return texts, True
 
-    # Move Y to byte k when an operand of _place_operands() needs it.
-    def _next_byte(self, walking: bool, k: int, *operands: str) -> None:
-        """Called for k = 0, 1, 2 … in this order; the carry is not changed."""
-        if walking and k and any(o.endswith(",Y") for o in operands):
-            self.emit("\tINY")
+    # Move Y to byte k when an operand of _place_operands() needs it; returns the new position.
+    def _walk(self, walking: bool, at: int, k: int, *operands: str) -> int:
+        """at: the byte that Y points to (0 at the beginning).  The carry is not changed."""
+        if not walking or not any(o.endswith(",Y") for o in operands):
+            return at
+        for _ in range(abs(k - at)):
+            self.emit("\tINY" if k > at else "\tDEY")
+        return k
 
     # True when evaluating a BYTE index changes only A, X, TMP3 and TMP4 (not Y, MATH0, TMP0-2).
     def _is_plain_index_expr(self, index: Expr) -> bool:
@@ -4579,9 +4519,14 @@ class CodeGen:
     def _setup_wide_indices(self, specs: list[tuple[Expr, int] | None]) -> list[str] | None:
         """Returns the register name per spec ('' when not indexed) or None if > 2 distinct
         indices are needed or the second one would destroy the first.  Y is computed first."""
+        def same(a: tuple[Expr, int], b: tuple[Expr, int]) -> bool:
+            """The same expression, or the same ordinary variable."""
+            key = self._index_cache_key(*a)
+            return a[0] is b[0] and a[1] == b[1] or key is not None and key == self._index_cache_key(*b)
+
         distinct: list[tuple[Expr, int]] = []
         for sp in specs:
-            if sp is not None and not any(sp[0] is d[0] and sp[1] == d[1] for d in distinct):
+            if sp is not None and not any(same(sp, d) for d in distinct):
                 distinct.append(sp)
             elif sp is not None and self._expr_has_calls(sp[0]):
                 return None     # a[f()] op= e is a[f()] = a[f()] op e: two calls
@@ -4599,7 +4544,7 @@ class CodeGen:
             if sp is None:
                 out.append("")
             else:
-                match = next(d for d in distinct if sp[0] is d[0] and sp[1] == d[1])
+                match = next(d for d in distinct if same(sp, d))
                 out.append(regs[id(match)])
         return out
 
@@ -4654,17 +4599,16 @@ class CodeGen:
         src = self._wide_operand_bytes(src_expr, width, allow_volatile=True, walking=True)
         if src is None:
             return False
-        if src[1] is not None and dst[1] is not None and not (src[1][0] is dst[1][0] and src[1][1] == dst[1][1]):
-            pass  # two different index registers: elements are aligned, no partial overlap
-        elif self._wide_overlap_conflict(dst[0], [src[0]]):
+        if self._wide_overlap_conflict(dst[0], [src[0]]):
             return False
         placed = self._place_operands([src, dst])
         if placed is None:
             return False
         (s_ops, d_ops), walking = placed
         last: str | None = None
+        at: int = 0
         for k in range(width):
-            self._next_byte(walking, k, s_ops[k], d_ops[k])
+            at = self._walk(walking, at, k, s_ops[k], d_ops[k])
             if (s_ops[k] == "#$00" and self.is_65c02
                     and not d_ops[k].endswith(",Y")):
                 self.emit(f"\tSTZ {d_ops[k]}")
@@ -4697,8 +4641,9 @@ class CodeGen:
         carry_op, alu = self._WIDE_ALU[rhs.op]
         if carry_op:
             self.emit(f"\t{carry_op}")
+        at: int = 0
         for k in range(width):
-            self._next_byte(walking, k, a_ops[k], b_ops[k], d_ops[k])
+            at = self._walk(walking, at, k, a_ops[k], b_ops[k], d_ops[k])
             self.emit(f"\tLDA {a_ops[k]}")
             self.emit(f"\t{alu} {b_ops[k]}")
             self.emit(f"\tSTA {d_ops[k]}")
@@ -4713,39 +4658,44 @@ class CodeGen:
             return False
         (o,), walking = placed
         self.emit(f"\tLDA {o[0]}")
+        at: int = 0
         for k in range(1, width):
-            self._next_byte(walking, k, o[k])
+            at = self._walk(walking, at, k, o[k])
             self.emit(f"\tORA {o[k]}")
         return True
 
     # Wide (WORD/LONG) relational branch with addressable operands, compared byte by byte.
-    def _emit_wide_relational_branch(self, cond: BinaryExpr, width: int, *, lbl_true: str, lbl_false: str) -> bool:
-        """EQ/NE: byte compares (high → low).  <, >=, >, <=: compare from the most
+    def _emit_wide_relational_branch(self, cond: BinaryExpr, width: int, *, lbl_true: str, lbl_false: str,
+                                     indexed: bool = False) -> bool:
+        """indexed: only when an operand needs an index; otherwise registers are better.  EQ/NE: byte compares (high → low).  <, >=, >, <=: compare from the most
         significant byte, decide on the first difference (CMP sets C/Z)."""
-        left = self._wide_operand_bytes(cond.left, width)
-        right = self._wide_operand_bytes(cond.right, width)
-        if left is None or right is None:
+        left = self._wide_operand_bytes(cond.left, width, walking=True)
+        right = self._wide_operand_bytes(cond.right, width, walking=True)
+        if left is None or right is None or indexed and left[1] is None and right[1] is None:
             return False
         if left[0][0].startswith("#") and right[0][0].startswith("#"):
             return False  # both constant: let constant folding / generic code handle it
-        regs = self._setup_wide_indices([left[1], right[1]])
-        if regs is None:
+        placed = self._place_operands([left, right])
+        if placed is None:
             return False
-        l_ops = [o.replace("{R}", regs[0]) for o in left[0]]
-        r_ops = [o.replace("{R}", regs[1]) for o in right[0]]
-        self._emit_wide_compare_ops(cond.op, l_ops, r_ops, lbl_true=lbl_true, lbl_false=lbl_false)
+        (l_ops, r_ops), walking = placed
+        self._emit_wide_compare_ops(cond.op, l_ops, r_ops, lbl_true=lbl_true, lbl_false=lbl_false, walking=walking)
         return True
 
     # Compare two multi-byte values given as byte operands (low → high) and branch.
     def _emit_wide_compare_ops(self, op: BinOp, l_ops: list[str], r_ops: list[str], *,
-                               lbl_true: str, lbl_false: str) -> None:
-        """EQ/NE: byte compares (high → low).  <, >=, >, <=: compare from the most
-        significant byte, decide on the first difference (CMP sets C/Z).  Unsigned."""
+                               lbl_true: str, lbl_false: str, walking: bool = False) -> None:
+        """EQ/NE: all bytes in any order.  <, >=, >, <=: compare from the most significant byte,
+        decide on the first difference (CMP sets C/Z).  Unsigned.  walking: see _walk()."""
+        if op in (BinOp.GT, BinOp.LE) and not r_ops[0].startswith("#"):
+            op, l_ops, r_ops = self._REL_SWAPPED[op], r_ops, l_ops      # a > b ⇔ b < a: the carry alone decides
         width: int = len(l_ops)
         order = list(range(width - 1, -1, -1))
+        at: int = 0
         if op in (BinOp.EQ, BinOp.NE):
             lbl_ne: str = lbl_true if op == BinOp.NE else self.new_label("REL_ELSE_TMP")
-            for k in order:
+            for k in reversed(order) if walking else order:
+                at = self._walk(walking, at, k, l_ops[k], r_ops[k])
                 self.emit(f"\tLDA {l_ops[k]}")
                 self.emit(f"\tCMP {r_ops[k]}")
                 self.emit(f"\tBNE {lbl_ne}")
@@ -4758,28 +4708,27 @@ class CodeGen:
             return
         lbl_decide: str = self.new_label("CMP32_DECIDE")
         for k in order[:-1]:
+            at = self._walk(walking, at, k, l_ops[k], r_ops[k])
             self.emit(f"\tLDA {l_ops[k]}")
             self.emit(f"\tCMP {r_ops[k]}")
             self.emit(f"\tBNE {lbl_decide}")
+        self._walk(walking, at, 0, l_ops[0], r_ops[0])
         self.emit(f"\tLDA {l_ops[0]}")
         self.emit(f"\tCMP {r_ops[0]}")
         self.emit(f"{lbl_decide}:")
         if op == BinOp.LT:
             self.emit(f"\tBCC {lbl_true}")
-            self.emit(f"\tJMP {lbl_false}")
         elif op == BinOp.GE:
             self.emit(f"\tBCS {lbl_true}")
-            self.emit(f"\tJMP {lbl_false}")
         elif op == BinOp.GT:
             lbl_le: str = self.new_label("REL_ELSE_TMP")
             self.emit(f"\tBEQ {lbl_le}")
             self.emit(f"\tBCS {lbl_true}")
             self.emit(f"{lbl_le}:")
-            self.emit(f"\tJMP {lbl_false}")
-        else:  # LE
+        else:       # LE
             self.emit(f"\tBCC {lbl_true}")
             self.emit(f"\tBEQ {lbl_true}")
-            self.emit(f"\tJMP {lbl_false}")
+        self.emit(f"\tJMP {lbl_false}")
 
     # Load byte k of a small-array element into A (used by low()/high()).
     def _emit_small_array_byte(self, acc: tuple[str, int, int, Expr | None, int, Symbol], k: int) -> None:
@@ -5067,8 +5016,9 @@ class CodeGen:
         return found if found is not None else self._gen_location_at(where, width)
 
     # The same for an address that is already taken apart.
-    def _gen_location_at(self, where: Location, width: int) -> tuple[str, str, int]:
-        """Pointers that are not zero-page variables are copied to TMP0."""
+    def _gen_location_at(self, where: Location, width: int, whole: bool = False) -> tuple[str, str, int]:
+        """Pointers that are not zero-page variables are copied to TMP0.  whole: a computed
+        address includes the constant offset."""
         label, pointer, off, terms = where
         if isinstance(pointer, CallExpr) and not terms and pointer.name in self.func_return_buffers:
             specs = self.func_param_specs.get(pointer.name)
@@ -5078,7 +5028,7 @@ class CodeGen:
             return "abs", self.func_return_buffers[pointer.name][0], off
         if label is not None and not terms:
             return "abs", label, off
-        y_off: int = off if 0 <= off <= 256 - width else 0      # part of the offset left to Y
+        y_off: int = off if 0 <= off <= 256 - width and not whole else 0      # part of the offset left to Y
         zp: str | None = self._zp_pointer(pointer)
         if zp is not None and not terms and y_off == off:
             return "ptr", zp, off
@@ -7309,7 +7259,7 @@ class CodeGen:
         This allows inline assembly blocks to reference locals by name even when
         they are assigned to shared slots. Only emits for locals with actual shared slots."""
         # Only emit for locals that have shared slots assigned (different from their normal name)
-        if sym.proc_name and sym.name not in (param_names or set()) and sym.shared_slot:
+        if sym.proc_name and sym.name not in (param_names or set()) and sym.shared_slot and not self._is_unplaced_pointer(sym):
             local_label = sym.asm_name()
             self.emit_equate(local_label, sym.shared_slot)
 
@@ -7744,6 +7694,8 @@ class CodeGen:
         if isinstance(stmt, ErrorDirective):
             # Raise an error at the statement location
             self._raise_error(stmt.message)
+        if isinstance(stmt, (WarningDirective, InfoDirective)) and self._on_trial:
+            return
         if isinstance(stmt, WarningDirective):
             from errors import print_error
             if self.current_stmt_info:
@@ -8368,7 +8320,7 @@ class CodeGen:
                     _zb_asm: str = _zb_sym.asm_name()
                     self.emit(f"\tLDA {_zb_asm}")
                     self.emit(f"\tORA {_zb_asm}+1")
-                else:
+                elif not self._emit_wide_or_test(_zb_word_expr, 2):
                     self.gen_expr(_zb_word_expr)
                     self.emit("\tSTX TMP0")
                     self.emit("\tORA TMP0")
@@ -8376,6 +8328,11 @@ class CodeGen:
                 self.emit(f"\t{'BNE' if cond.op == BinOp.NE else 'BEQ'} {lbl_true}")
                 self.emit(f"\tJMP {lbl_false}")
                 return
+
+        # WORD elements with an index: byte by byte, no registers or TMP0
+        if (is_16bit and not is_32bit and any(isinstance(e, (SubscriptExpr, FieldAccess, DerefExpr)) for e in (cond.left, cond.right))
+                and self._emit_wide_relational_branch(cond, 2, lbl_true=lbl_true, lbl_false=lbl_false, indexed=True)):
+            return
 
         if is_32bit:
             # --- Fast path: compare addressable operands byte by byte (no MATH0/MATH1) ---

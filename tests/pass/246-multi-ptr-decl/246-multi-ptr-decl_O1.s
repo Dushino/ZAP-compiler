@@ -174,14 +174,7 @@ __ZAP_bool_false_20:
 __ZAP_bool_end_21:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 43:     check(plain == 99)    ; 6
-	LDA #$63
-	CMP #$63
-	BNE __ZAP_bool_false_23
 	TYA
-	JMP __ZAP_bool_end_24
-__ZAP_bool_false_23:
-	LDA #$00
-__ZAP_bool_end_24:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 46:     pa = @bval1
 	LDA #<_BVAL1

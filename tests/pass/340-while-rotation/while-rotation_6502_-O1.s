@@ -94,11 +94,9 @@ _NONE$K                 = __LVSLOT_4
 	STA _NONE$I
 	STA _NONE$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 15:   byte k = 200
-	LDA #$C8
-	STA _NONE$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 16:   while i < from            ; not executed (0), the first test is not known
-	LDX #$00
-	LDY #$00
+	TAX
+	TAY
 	JMP __ZAP_while_6
 __ZAP_while_body_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 17:     i += 1
@@ -126,7 +124,6 @@ __ZAP_while_6:
 __ZAP_while_body_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 21:     k += 1
 	INX
-	STX _NONE$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 22:     g += 1000
 	LDA _G
 	CLC
@@ -148,7 +145,7 @@ __ZAP_endwhile_13:
 	TAX
 	TYA
 	CLC
-	ADC _NONE$K
+	ADC #$C8
 	BCC __ZAP_NO_CARRY_15
 	INX
 __ZAP_NO_CARRY_15:
@@ -162,11 +159,10 @@ __ZAP_NO_CARRY_15:
 _EVALUATIONS:
 _EVALUATIONS$I          = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 31:   word i = 0
-	LDA #$00
-	STA _EVALUATIONS$I
-	STA _EVALUATIONS$I+1
+	LDX #$00
+	STX _EVALUATIONS$I
+	STX _EVALUATIONS$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 32:   while less(i, 5)
-	TAX
 	LDY #$05
 	JMP __ZAP_while_16
 __ZAP_while_body_18:
@@ -251,8 +247,6 @@ __ZAP_endwhile_21:
 	STX _CALLS
 	STX _CALLS+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 43:   i = 10
-	LDA #$0A
-	STA _EVALUATIONS$I
 	STX _EVALUATIONS$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 44:   while i < 10 && less(i, 4)
 	JMP __ZAP_endwhile_29
@@ -283,20 +277,19 @@ __ZAP_endwhile_29:
 	LDA #$64
 	JSR __MUL16_8_A
 	CLC
-	ADC _EVALUATIONS$I
+	ADC #$0A
 	TAY
 	TXA
-	ADC _EVALUATIONS$I+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+6
 	STX _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 48:   calls = 0
-	LDA #$00
+	LDY #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 49:   i = 0
-	STA _EVALUATIONS$I
+	STY _EVALUATIONS$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 50:   while i == 2 || less(i, 6)
-	TAY
 	JMP __ZAP_while_36
 __ZAP_while_body_38:
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 51:     i += 1
@@ -346,12 +339,11 @@ _JUMPS$I                = __LVSLOT_4
 _JUMPS$J                = __LVSLOT_5
 _JUMPS$S                = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 57:   byte i = 0
-	LDA #$00
+	LDY #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 59:   word s = 0
-	STA _JUMPS$S
-	STA _JUMPS$S+1
+	STY _JUMPS$S
+	STY _JUMPS$S+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 60:   while i < 10
-	TAY
 __ZAP_while_body_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 61:     i += 1
 	INY

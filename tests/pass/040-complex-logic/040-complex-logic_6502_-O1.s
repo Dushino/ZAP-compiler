@@ -43,13 +43,9 @@ _MAIN$B                 = __LVSLOT_2
 	LDA #$00
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/040-complex-logic/040-complex-logic.zap 7:     while a == 1
-__ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/040-complex-logic/040-complex-logic.zap 8:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/040-complex-logic/040-complex-logic.zap 9:         a = b
-	STA _MAIN$A
-	CMP #$01
-	BEQ __ZAP_while_body_3
 	RTS
 
 

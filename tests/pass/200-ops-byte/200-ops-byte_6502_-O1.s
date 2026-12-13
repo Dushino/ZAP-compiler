@@ -46,13 +46,12 @@ _C:	.res 1
 GLOBAL_START:
 ; Globals initialization
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 5: byte b @40000 = 0
-	LDA #$00
-	STA _B
+	LDX #$00
+	STX _B
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 6: byte c = 0 
-	STA _C
+	STX _C
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 7: byte d[4] @40000 = {$01, $02, $03, $04}
 	; Copy array [1, 2, 3, 4] (4 elements)
-	TAX
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X
 	STA _D,X

@@ -58,92 +58,56 @@ _MAIN$Z                 = __LVSLOT_1
 	STA _MAIN$Y+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 32:     z = x & y          ; $02040608
 	LDA #$78
-	AND _MAIN$Y
+	AND #$0F
 	STA _MAIN$Z
 	LDA #$56
-	AND _MAIN$Y+1
+	AND #$0F
 	STA _MAIN$Z+1
 	LDA #$34
-	AND _MAIN$Y+2
+	AND #$0F
 	STA _MAIN$Z+2
 	LDA #$12
-	AND _MAIN$Y+3
+	AND #$0F
 	STA _MAIN$Z+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 33:     if z == $02040608
-	CMP #$02
-	BNE __ZAP_else_1
-	LDA #$04
-	CMP #$04
-	BNE __ZAP_else_1
-	LDA #$06
-	CMP #$06
-	BNE __ZAP_else_1
-	LDA #$08
-	CMP #$08
-	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 34:         result = result + 1
 	INC _RESULT
-__ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 38:     x = $12345678
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 39:     y = $0F0F0F0F
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 40:     z = x | y          ; $1F3F5F7F
 	LDA #$78
-	ORA _MAIN$Y
+	ORA #$0F
 	STA _MAIN$Z
 	LDA #$56
-	ORA _MAIN$Y+1
+	ORA #$0F
 	STA _MAIN$Z+1
 	LDA #$34
-	ORA _MAIN$Y+2
+	ORA #$0F
 	STA _MAIN$Z+2
 	LDA #$12
-	ORA _MAIN$Y+3
+	ORA #$0F
 	STA _MAIN$Z+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 41:     if z == $1F3F5F7F
-	CMP #$1F
-	BNE __ZAP_else_5
-	LDA #$3F
-	CMP #$3F
-	BNE __ZAP_else_5
-	LDA #$5F
-	CMP #$5F
-	BNE __ZAP_else_5
-	LDA #$7F
-	CMP #$7F
-	BNE __ZAP_else_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 42:         result = result + 1
 	INC _RESULT
-__ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 46:     x = $12345678
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 47:     y = $0F0F0F0F
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 48:     z = x ^ y          ; $1D3B5977
 	LDA #$78
-	EOR _MAIN$Y
+	EOR #$0F
 	STA _MAIN$Z
 	LDA #$56
-	EOR _MAIN$Y+1
+	EOR #$0F
 	STA _MAIN$Z+1
 	LDA #$34
-	EOR _MAIN$Y+2
+	EOR #$0F
 	STA _MAIN$Z+2
 	LDA #$12
-	EOR _MAIN$Y+3
+	EOR #$0F
 	STA _MAIN$Z+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 49:     if z == $1D3B5977
-	CMP #$1D
-	BNE __ZAP_else_9
-	LDA #$3B
-	CMP #$3B
-	BNE __ZAP_else_9
-	LDA #$59
-	CMP #$59
-	BNE __ZAP_else_9
-	LDA #$77
-	CMP #$77
-	BNE __ZAP_else_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 50:         result = result + 1
 	INC _RESULT
-__ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 54:     x = $12345678
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 55:     z = ~x             ; $EDCBA987
 	LDA #$78
@@ -167,20 +131,8 @@ __ZAP_else_9:
 	LDA #$ED
 	STA _MAIN$Z+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 56:     if z == $EDCBA987
-	CMP #$ED
-	BNE __ZAP_else_13
-	LDA #$CB
-	CMP #$CB
-	BNE __ZAP_else_13
-	LDA #$A9
-	CMP #$A9
-	BNE __ZAP_else_13
-	LDA #$87
-	CMP #$87
-	BNE __ZAP_else_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 57:         result = result + 1
 	INC _RESULT
-__ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 61:     x = 100000
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 62:     y = 30000
 	LDX #$30
@@ -234,104 +186,37 @@ __ZAP_else_17:
 	STZ _MAIN$Y+1
 	STA _MAIN$Y+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 71:     if x == y
-	LDA #$00
-	CMP _MAIN$Y+3
-	BNE __ZAP_else_21
-	LDA #$01
-	CMP _MAIN$Y+2
-	BNE __ZAP_else_21
-	LDA #$00
-	CMP _MAIN$Y+1
-	BNE __ZAP_else_21
-	CMP _MAIN$Y
-	BNE __ZAP_else_21
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 72:         result = result + 1
 	INC _RESULT
-__ZAP_else_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 76:     x = 65536
-	LDA #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 77:     y = 65537
 	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 78:     if x != y
-	LDA #$00
-	CMP _MAIN$Y+3
-	BNE __ZAP_then_27
-	LDA #$01
-	CMP _MAIN$Y+2
-	BNE __ZAP_then_27
-	LDA #$00
-	CMP _MAIN$Y+1
-	BNE __ZAP_then_27
-	CMP _MAIN$Y
-	BEQ __ZAP_then_30
-__ZAP_then_27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 79:         result = result + 1
 	INC _RESULT
-__ZAP_then_30:
+; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 83:     x = 65536
+; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 84:     y = 65537
+; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 85:     if x < y
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 86:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 90:     x = 65536
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 91:     y = 65536
 	STZ _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 92:     if x <= y
-	LDA #$00
-	CMP _MAIN$Y+3
-	BNE __ZAP_CMP32_DECIDE_35
-	LDA #$01
-	CMP _MAIN$Y+2
-	BNE __ZAP_CMP32_DECIDE_35
-	LDA #$00
-	CMP _MAIN$Y+1
-	BNE __ZAP_CMP32_DECIDE_35
-	CMP _MAIN$Y
-__ZAP_CMP32_DECIDE_35:
-	BCC __ZAP_then_34
-	BNE __ZAP_else_32
-__ZAP_then_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 93:         result = result + 1
 	INC _RESULT
-__ZAP_else_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 97:     x = 65537
-	LDA #$01
 	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 98:     y = 65536
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 99:     if x > y
-	LDA #$00
-	CMP _MAIN$Y+3
-	BNE __ZAP_CMP32_DECIDE_39
-	LDA #$01
-	CMP _MAIN$Y+2
-	BNE __ZAP_CMP32_DECIDE_39
-	LDA #$00
-	CMP _MAIN$Y+1
-	BNE __ZAP_CMP32_DECIDE_39
-	LDA #$01
-	CMP _MAIN$Y
-__ZAP_CMP32_DECIDE_39:
-	BEQ __ZAP_else_36
-	BCC __ZAP_else_36
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 100:         result = result + 1
 	INC _RESULT
-__ZAP_else_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 104:     x = 65536
 	STZ _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 105:     y = 65536
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 106:     if x >= y
-	LDA #$00
-	CMP _MAIN$Y+3
-	BNE __ZAP_CMP32_DECIDE_44
-	LDA #$01
-	CMP _MAIN$Y+2
-	BNE __ZAP_CMP32_DECIDE_44
-	LDA #$00
-	CMP _MAIN$Y+1
-	BNE __ZAP_CMP32_DECIDE_44
-	CMP _MAIN$Y
-__ZAP_CMP32_DECIDE_44:
-	BCC __ZAP_else_41
 ; /home/dusan/src/ZAP-compiler/tests/pass/161-long-bitwise-cmp/161-long-bitwise-cmp.zap 107:         result = result + 1
 	INC _RESULT
-__ZAP_else_41:
 	RTS
 
 

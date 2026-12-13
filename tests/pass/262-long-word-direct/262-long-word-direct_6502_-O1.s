@@ -250,22 +250,18 @@ _MAIN$WP                = __LVSLOT_7
 	LDA #$03
 	ASL A
 	ASL A
-	LDA #$03
-	ASL A
-	ASL A
-	TAX
 	LDA _LA,Y
 	ADC #$E8
-	STA _LA,X
+	STA _LA,Y
 	LDA _LA+1,Y
 	ADC #$03
-	STA _LA+1,X
+	STA _LA+1,Y
 	LDA _LA+2,Y
 	ADC #$00
-	STA _LA+2,X
+	STA _LA+2,Y
 	LDA _LA+3,Y
 	ADC #$00
-	STA _LA+3,X
+	STA _LA+3,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 43:     r[6] = la[i]
 	LDA _LA,Y
 	STA __MATH0
@@ -288,7 +284,7 @@ _MAIN$WP                = __LVSLOT_7
 	LDA #$0D
 	SBC #$01
 	STA _S+1
-	TXA
+	TYA
 	SBC #$00
 	STA _S+2
 	LDA #$0B
@@ -306,21 +302,17 @@ _MAIN$WP                = __LVSLOT_7
 	STA __MATH0+2
 	LDA _S+4
 	STA __MATH0+3
-	LDA #$10
-	STA __MATH1
-	LDY #$00
-	STY __MATH1+1
 	LDA __MATH0
-	ORA __MATH1
+	ORA #$10
 	STA __MATH0
 	LDA __MATH0+1
-	ORA __MATH1+1
+	ORA #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	ORA __MATH1+2
+	ORA #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	ORA __MATH1+3
+	ORA #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _R+28
@@ -343,8 +335,9 @@ _MAIN$WP                = __LVSLOT_7
 	LDX #$AA
 	STA __MATH0
 	STX __MATH0+1
-	STY __MATH0+2
-	STY __MATH0+3
+	LDA #$00
+	STA __MATH0+2
+	STA __MATH0+3
 	LDA #$DD
 	STA __MATH1
 	LDA #$CC
@@ -395,6 +388,7 @@ __ZAP_CARRY_ADD_PTR_1:
 	LDX __TMP3+1
 	STA __MATH0
 	STX __MATH0+1
+	LDY #$00
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _R+40
@@ -417,18 +411,6 @@ __ZAP_CARRY_ADD_PTR_1:
 	STA _KEEP$Y+1
 	JSR _KEEP
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 53:     if a == $11223344 && s.v != 0
-	LDA #$11
-	CMP #$11
-	BNE __ZAP_else_2
-	LDA #$22
-	CMP #$22
-	BNE __ZAP_else_2
-	LDA #$33
-	CMP #$33
-	BNE __ZAP_else_2
-	LDA #$44
-	CMP #$44
-	BNE __ZAP_else_2
 	LDA _S+4
 	BNE __ZAP_then_4
 	LDA _S+3
@@ -448,20 +430,19 @@ __ZAP_else_2:
 	ASL A
 	ASL A
 	TAY
-	LDA _LA+3,Y
-	CMP _MAIN$A+3
+	LDA #$11
+	CMP _LA+3,Y
 	BNE __ZAP_CMP32_DECIDE_10
-	LDA _LA+2,Y
-	CMP _MAIN$A+2
+	LDA #$22
+	CMP _LA+2,Y
 	BNE __ZAP_CMP32_DECIDE_10
-	LDA _LA+1,Y
-	CMP _MAIN$A+1
+	LDA #$33
+	CMP _LA+1,Y
 	BNE __ZAP_CMP32_DECIDE_10
-	LDA _LA,Y
-	CMP _MAIN$A
+	LDA #$44
+	CMP _LA,Y
 __ZAP_CMP32_DECIDE_10:
-	BEQ __ZAP_else_7
-	BCC __ZAP_else_7
+	BCS __ZAP_else_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 57:         k = k | 2
 	LDA _MAIN$K
 	ORA #$02
@@ -470,22 +451,22 @@ __ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 59:     if s.v < la[3]
 	LDA _S+4
 	CMP _LA+15
-	BNE __ZAP_CMP32_DECIDE_15
+	BNE __ZAP_CMP32_DECIDE_14
 	LDA _S+3
 	CMP _LA+14
-	BNE __ZAP_CMP32_DECIDE_15
+	BNE __ZAP_CMP32_DECIDE_14
 	LDA _S+2
 	CMP _LA+13
-	BNE __ZAP_CMP32_DECIDE_15
+	BNE __ZAP_CMP32_DECIDE_14
 	LDA _S+1
 	CMP _LA+12
-__ZAP_CMP32_DECIDE_15:
-	BCS __ZAP_else_12
+__ZAP_CMP32_DECIDE_14:
+	BCS __ZAP_else_11
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 60:         k = k | 4
 	LDA _MAIN$K
 	ORA #$04
 	STA _MAIN$K
-__ZAP_else_12:
+__ZAP_else_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 62:     if la[i]
 	LDA #$03
 	ASL A
@@ -495,17 +476,13 @@ __ZAP_else_12:
 	ORA _LA+1,Y
 	ORA _LA+2,Y
 	ORA _LA+3,Y
-	BEQ __ZAP_else_16
+	BEQ __ZAP_else_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 63:         k = k | 8
 	LDA _MAIN$K
 	ORA #$08
 	STA _MAIN$K
-__ZAP_else_16:
+__ZAP_else_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 65:     if !(wa[2] >= $8000)
-	LDX #$80
-	CPX #$80
-	BEQ __ZAP_else_19
-__ZAP_else_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 68:     if lt == $01020304
 	LDA _LT
 	STA __MATH0
@@ -516,21 +493,21 @@ __ZAP_else_19:
 	LDA _LT+3
 	STA __MATH0+3
 	CMP #$01
-	BNE __ZAP_else_23
+	BNE __ZAP_else_22
 	LDA __MATH0+2
 	CMP #$02
-	BNE __ZAP_else_23
+	BNE __ZAP_else_22
 	LDA __MATH0+1
 	CMP #$03
-	BNE __ZAP_else_23
+	BNE __ZAP_else_22
 	LDA __MATH0
 	CMP #$04
-	BNE __ZAP_else_23
+	BNE __ZAP_else_22
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 69:         k = k | $10                 ; volatile operand (generic path)
 	LDA _MAIN$K
 	ORA #$10
 	STA _MAIN$K
-__ZAP_else_23:
+__ZAP_else_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 71:     if r[8] == -2
 	LDA _R+32
 	STA __MATH0
@@ -541,37 +518,37 @@ __ZAP_else_23:
 	LDA _R+35
 	STA __MATH0+3
 	CMP #$FF
-	BNE __ZAP_else_27
+	BNE __ZAP_else_26
 	LDA __MATH0+2
 	CMP #$FF
-	BNE __ZAP_else_27
+	BNE __ZAP_else_26
 	LDA __MATH0+1
 	CMP #$FF
-	BNE __ZAP_else_27
+	BNE __ZAP_else_26
 	LDA __MATH0
 	CMP #$FE
-	BNE __ZAP_else_27
+	BNE __ZAP_else_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 72:         k = k | $20
 	LDA _MAIN$K
 	ORA #$20
 	STA _MAIN$K
-__ZAP_else_27:
+__ZAP_else_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 74:     rb[0] = k                       ; 3D (la[i] > a is false)
 	LDA _MAIN$K
 	STA _RB
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 75:     rb[1] = high(wa[2] + w)         ; 7F (16-bit wrap)
 	LDA #$00
 	CLC
-	ADC _MAIN$W
+	ADC #$FF
 	LDA #$80
-	ADC _MAIN$W+1
+	ADC #$FF
 	STA _RB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 76:     w = wa[2] + wa[2]               ; 0000 (16-bit wrap)
 	CLC
 	LDA #$00
-	ADC _WA+4
+	ADC #$00
 	LDA #$80
-	ADC _WA+5
+	ADC #$80
 ; /home/dusan/src/ZAP-compiler/tests/pass/262-long-word-direct/262-long-word-direct.zap 77:     rb[2] = high(w)                 ; 00
 	STA _RB+2
 	RTS

@@ -180,35 +180,26 @@ __ZAP_else_9:
 	INC _RESULT
 __ZAP_else_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 49:     tw = LOWW(ls.val)
-	LDA #$11
-	STA __MATH0
+	LDX #$11
+	STX __MATH0
 	STZ __MATH0+1
 	LDA #$BB
 	STA __MATH0+2
 	LDA #$AA
 	STA __MATH0+3
-	LDA #$11
-	STA _MAIN$TW
+	STX _MAIN$TW
 	STZ _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 50:     if tw == $0011
-	CMP #$11
-	BNE __ZAP_else_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 51:         result = result + 1
 	INC _RESULT
-__ZAP_else_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 55:     tw = HIGHW(ls.val)
 	LDA #$BB
 	LDX #$AA
 	STA _MAIN$TW
 	STX _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 56:     if tw == $AABB
-	CMP #$BB
-	BNE __ZAP_else_19
-	CPX #$AA
-	BNE __ZAP_else_19
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 57:         result = result + 1
 	INC _RESULT
-__ZAP_else_19:
 	RTS
 
 

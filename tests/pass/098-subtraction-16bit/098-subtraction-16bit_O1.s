@@ -40,17 +40,13 @@ _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/098-subtraction-16bit/098-subtraction-16bit.zap 4:     word x = 1000
 ; /home/dusan/src/ZAP-compiler/tests/pass/098-subtraction-16bit/098-subtraction-16bit.zap 5:     word y = 300
-	LDA #$2C
-	STA _MAIN$Y
-	LDA #$01
-	STA _MAIN$Y+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/098-subtraction-16bit/098-subtraction-16bit.zap 7:     result = x - y ; 700 (0x02BC)
 	LDA #$E8
 	SEC
-	SBC _MAIN$Y
+	SBC #$2C
 	TAY
 	LDA #$03
-	SBC _MAIN$Y+1
+	SBC #$01
 	TAX
 	TYA
 	STA _RESULT

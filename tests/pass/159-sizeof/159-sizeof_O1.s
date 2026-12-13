@@ -40,25 +40,20 @@ GLOBAL_START:
 ; -- Procedure MAIN --
 _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 37:     if SIZEOF(Small) == 2
-	LDA #$02
-	CMP #$02
-	BNE __ZAP_then_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 38:         result = result + 1
 	INC _RESULT
-__ZAP_then_7:
+; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 42:     if SIZEOF(Large) == 5
 ; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 43:         result = result + 1
 	INC _RESULT
+; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 47:     if SIZEOF(sv) == 2
 ; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 48:         result = result + 1
 	INC _RESULT
+; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 52:     if SIZEOF(lptr) == 5
 ; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 53:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 57:     if SIZEOF(WithLong) == 6
-	LDA #$06
-	CMP #$06
-	BNE __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 58:         result = result + 1
 	INC _RESULT
-__ZAP_else_17:
 	RTS
 
 

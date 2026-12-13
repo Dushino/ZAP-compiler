@@ -203,9 +203,8 @@ __ZAP_else_1:
 __ZAP_then_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 33:         g = g * 3 + 0
 	TXA
-	STZ __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 34:         g = g * 3 + 1
 	STA __TMP3
 	ASL A
@@ -331,9 +330,8 @@ __ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 52:         g = 9
 	LDA #$09
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 53:         g = g * 3 + 0
-	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$09
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 54:         g = g * 3 + 1
 	STA __TMP3
 	ASL A
@@ -478,9 +476,8 @@ __ZAP_REL_ELSE_TMP_10:
 __ZAP_then_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 78:         g = g * 3 + 0
 	LDA #$00
-	STZ __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 79:         g = g * 3 + 1
 	STA __TMP3
 	ASL A
@@ -622,9 +619,8 @@ __ZAP_REL_ELSE_TMP_14:
 __ZAP_then_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 100:         g = g * 3 + 0
 	LDA #$01
-	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 101:         g = g * 3 + 1
 	STA __TMP3
 	ASL A

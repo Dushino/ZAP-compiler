@@ -54,10 +54,6 @@ _MAIN$A                 = __LVSLOT_1
 _MAIN$B                 = __LVSLOT_2
 _MAIN$C                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/096-arithmetic-16bit/096-arithmetic-16bit.zap 4:     word a = 1000
-	LDA #$E8
-	STA _MAIN$A
-	LDA #$03
-	STA _MAIN$A+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/096-arithmetic-16bit/096-arithmetic-16bit.zap 5:     word b = 200
 ; /home/dusan/src/ZAP-compiler/tests/pass/096-arithmetic-16bit/096-arithmetic-16bit.zap 6:     word c = 50
 	LDA #$32
@@ -74,10 +70,10 @@ __ZAP_NO_CARRY_1:
 	LDX #$00
 	JSR __MUL16_AX
 	CLC
-	ADC _MAIN$A
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$A+1
+	ADC #$03
 	TAX
 	TYA
 	SEC

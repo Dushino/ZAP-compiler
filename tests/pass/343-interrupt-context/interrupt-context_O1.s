@@ -482,7 +482,7 @@ __ZAP_for_body_12:
 	AND #$03
 	LDX #$00
 	STZ __TMP0
-	ORA __TMP0
+	ORA #$00
 	BNE __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/343-interrupt-context/interrupt-context.zap 134:       interrupt2()
 	JSR _INTERRUPT2

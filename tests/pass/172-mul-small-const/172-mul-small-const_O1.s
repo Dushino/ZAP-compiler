@@ -69,45 +69,40 @@ _MAIN$B                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 17:     a = 7
 	LDA #$07
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 18:     b = a * 3      ; 7 * 3  = 21 = $15
-	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$07
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 19:     out0 = b
 	STA _OUT0
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 21:     a = 5
 	LDA #$05
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 22:     b = a * 5      ; 5 * 5  = 25 = $19
-	STA __TMP3
 	ASL A
 	ASL A
-	ADC __TMP3
+	ADC #$05
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 23:     out1 = b
 	STA _OUT1
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 25:     a = 4
 	LDA #$04
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 26:     b = a * 6      ; 4 * 6  = 24 = $18
-	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$04
 	ASL A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 27:     out2 = b
 	STA _OUT2
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 29:     a = 3
 	LDA #$03
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 30:     b = a * 10     ; 3 * 10 = 30 = $1E
-	STA __TMP3
 	ASL A
 	ASL A
-	ADC __TMP3
+	ADC #$03
 	ASL A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 31:     out3 = b
 	STA _OUT3
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 33:     a = 2
 	LDA #$02
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 34:     b = a * 12     ; 2 * 12 = 24 = $18
-	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$02
 	ASL A
 	ASL A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 35:     out4 = b

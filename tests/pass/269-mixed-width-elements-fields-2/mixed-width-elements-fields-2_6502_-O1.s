@@ -1946,13 +1946,13 @@ __ZAP_NO_CARRY_22:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/269-mixed-width-elements-fields-2/mixed-width-elements-fields-2.zap 245:     res[99] = st.fl
 	LDA __MATH0
@@ -2213,18 +2213,17 @@ __ZAP_NO_CARRY_22:
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
-	STX __MATH1+1
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/269-mixed-width-elements-fields-2/mixed-width-elements-fields-2.zap 265:     res[109] = st.fl
 	LDA __MATH0
@@ -2243,8 +2242,6 @@ __ZAP_NO_CARRY_22:
 	STX __MATH0+3
 	LDA _W2
 	STA __MATH1
-	LDA _W2+1
-	STA __MATH1+1
 	JSR SUB32
 	LDA #$01
 	STA __MATH1
@@ -2423,13 +2420,13 @@ __ZAP_NO_CARRY_22:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/269-mixed-width-elements-fields-2/mixed-width-elements-fields-2.zap 281:     res[117] = st.fl
 	LDA __MATH0

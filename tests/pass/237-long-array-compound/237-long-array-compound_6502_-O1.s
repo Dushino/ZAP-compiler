@@ -154,16 +154,16 @@ __ZAP_else_5:
 	STA __MATH1+2
 	STA __MATH1+3
 	LDA __MATH0
-	ORA __MATH1
+	ORA #$0F
 	STA __MATH0
 	LDA __MATH0+1
-	ORA __MATH1+1
+	ORA #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	ORA __MATH1+2
+	ORA #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	ORA __MATH1+3
+	ORA #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _LARR+8
@@ -189,8 +189,8 @@ __ZAP_else_5:
 	INC _RESULT
 __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 37:     i = 0
-; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 38:     while i < 3
 	LDX #$00
+; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 38:     while i < 3
 __ZAP_while_body_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 39:         larr[0] += 1
 	LDA _LARR

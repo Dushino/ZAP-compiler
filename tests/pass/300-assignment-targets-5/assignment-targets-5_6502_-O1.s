@@ -739,7 +739,7 @@ __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 153:         ok[0] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK
 __ZAP_endif_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 155:     ss[1].fl = ivl
@@ -796,7 +796,7 @@ __ZAP_else_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 165:         ok[1] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+1
 __ZAP_endif_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 167:     ss[1].fb = ivb
@@ -860,7 +860,7 @@ __ZAP_else_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 177:         ok[2] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+2
 __ZAP_endif_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 179:     ss[1].fw = ivw
@@ -1198,7 +1198,7 @@ __ZAP_else_52:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 225:         ok[6] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+6
 __ZAP_endif_53:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 227:     st.aw[1] = ivw
@@ -1280,7 +1280,7 @@ __ZAP_else_59:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 237:         ok[7] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+7
 __ZAP_endif_60:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 239:     st.al[1] = ivl
@@ -1335,7 +1335,7 @@ __ZAP_else_66:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 249:         ok[8] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+8
 __ZAP_endif_67:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 251:     st.ab[1] = ivb
@@ -1438,7 +1438,7 @@ __ZAP_else_71:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 261:         ok[9] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+9
 __ZAP_endif_72:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 263:     st.al[1] = ivl
@@ -1489,7 +1489,7 @@ __ZAP_else_78:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 273:         ok[10] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+10
 __ZAP_endif_79:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 275:     st.ab[1] = ivb
@@ -1557,7 +1557,7 @@ __ZAP_else_84:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 285:         ok[11] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+11
 __ZAP_endif_85:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 287:     st.aw[1] = ivw
@@ -1677,7 +1677,7 @@ __ZAP_NO_CARRY_96:
 	SBC __TMP0
 	TAY
 	TXA
-	SBC __TMP0+1
+	SBC #$00
 	TAX
 	TYA
 	PHA
@@ -1796,10 +1796,10 @@ _T14:
 	ORA __MATH1+1
 	STA __MATH0+1
 	LDA __MATH0+2
-	ORA __MATH1+2
+	ORA #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	ORA __MATH1+3
+	ORA #$00
 	STA __MATH0+3
 	LDA __MATH0
 	PHA
@@ -1970,7 +1970,7 @@ __ZAP_else_113:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 333:         ok[15] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+15
 __ZAP_endif_114:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 335:     st.aw[1] = ivw
@@ -2071,7 +2071,7 @@ __ZAP_else_120:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 345:         ok[16] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+16
 __ZAP_endif_121:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 347:     st.al[1] = ivl
@@ -2138,7 +2138,7 @@ __ZAP_else_127:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 357:         ok[17] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+17
 __ZAP_endif_128:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 359:     st.ab[1] = ivb
@@ -2528,7 +2528,7 @@ __ZAP_else_152:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 405:         ok[21] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+21
 __ZAP_endif_153:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 407:     ss[1].ab[1] = ivb
@@ -2665,7 +2665,7 @@ __ZAP_else_159:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 417:         ok[22] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+22
 __ZAP_endif_160:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 419:     ss[1].aw[1] = ivw
@@ -2844,7 +2844,7 @@ __ZAP_else_166:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 429:         ok[23] = 2 + calls
 	LDA #$02
 	CLC
-	ADC _CALLS
+	ADC #$00
 	STA _OK+23
 __ZAP_endif_167:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 431:     ss[1].al[1] = ivl

@@ -395,7 +395,7 @@ def stmts_may_write(name: str, stmts: list, pointers: bool, calls: Callable[[str
             _on_call(st)
         # expressions of this statement (calls, @name); nested statements recursively
         if isinstance(st, (IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt)):
-            for e in _stmt_exprs(st):
+            for e in stmt_exprs(st):
                 walk_expr(e, on_call_expr=_on_call, on_unary_expr=_on_unary)
             for body in stmt_bodies(st):
                 for s in body:
@@ -411,7 +411,7 @@ def stmts_may_write(name: str, stmts: list, pointers: bool, calls: Callable[[str
 
 
 # Expressions owned directly by a compound statement (not those of nested statements).
-def _stmt_exprs(st) -> list:
+def stmt_exprs(st) -> list:
     """Condition / selector / bounds of IF, WHILE, REPEAT, FOR and SWITCH."""
     from ast_nodes import IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt
     if isinstance(st, (IfStmt, WhileStmt, RepeatUntilStmt)):

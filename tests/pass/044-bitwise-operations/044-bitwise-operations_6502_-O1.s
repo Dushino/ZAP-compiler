@@ -39,12 +39,10 @@ _MAIN$Y                 = __LVSLOT_2
 _MAIN$Z                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/044-bitwise-operations/044-bitwise-operations.zap 4:     byte x = 255
 ; /home/dusan/src/ZAP-compiler/tests/pass/044-bitwise-operations/044-bitwise-operations.zap 5:     byte y = 127
-	LDA #$7F
-	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/044-bitwise-operations/044-bitwise-operations.zap 6:     byte z = x - y
 	LDA #$FF
 	SEC
-	SBC _MAIN$Y
+	SBC #$7F
 ; /home/dusan/src/ZAP-compiler/tests/pass/044-bitwise-operations/044-bitwise-operations.zap 7:     result = z
 	STA _RESULT
 	RTS

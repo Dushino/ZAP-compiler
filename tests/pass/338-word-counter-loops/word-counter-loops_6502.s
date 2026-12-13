@@ -1502,14 +1502,10 @@ __ZAP_NO_CARRY_175:
 	LDX __TMP4
 	CLC
 	ADC #<_M
-	STA __TMP0
+	STA _ELEMENTS$FOR_PTR_26
 	TXA
 	ADC #>_M
-	STA __TMP0+1
-	LDA __TMP0
-	LDX __TMP0+1
-	STA _ELEMENTS$FOR_PTR_26
-	STX _ELEMENTS$FOR_PTR_26+1
+	STA _ELEMENTS$FOR_PTR_26+1
 __ZAP_for_body_176:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 179:     m[k][i] = 1
 	LDY _ELEMENTS$I

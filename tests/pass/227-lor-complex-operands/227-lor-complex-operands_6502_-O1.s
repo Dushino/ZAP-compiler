@@ -29,11 +29,10 @@ _WARR:	.res 4
 GLOBAL_START:
 ; Globals initialization
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 14: byte result @$0200 = 0
-	LDA #$00
-	STA _RESULT
+	LDX #$00
+	STX _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 16: byte arr[3] = {0, 5, 0}
 	; Copy array [0, 5, 0] (3 elements)
-	TAX
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X
 	STA _ARR,X

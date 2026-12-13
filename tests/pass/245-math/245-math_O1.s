@@ -127,19 +127,17 @@ _MAIN$W2                = __LVSLOT_8
 _MAIN$L1                = __LVSLOT_11
 _MAIN$L2                = __LVSLOT_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 35:     b1 = 0
-	STZ _MAIN$B1
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 36:     b2 = 0
-	STZ _MAIN$B2
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 37:     checkb(b1+b1, 0)    ; 1
 	LDA #$00
 	CLC
-	ADC _MAIN$B1
+	ADC #$00
 	LDX #$00
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 38:     checkw(b1+b2, 0)    ; 2
 	TXA
 	CLC
-	ADC _MAIN$B2
+	ADC #$00
 	BCC __ZAP_NO_CARRY_15
 	INX
 __ZAP_NO_CARRY_15:
@@ -178,14 +176,14 @@ __ZAP_NO_CARRY_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 42:     b2 = 0
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 43:     checkb(b1+b2, 1)    ; 4
 	CLC
-	ADC _MAIN$B2
+	ADC #$00
 	LDX #$01
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 44:     checkw(b1+b2, 1)    ; 5
 	TXA
 	LDX #$00
 	CLC
-	ADC _MAIN$B2
+	ADC #$00
 	BCC __ZAP_NO_CARRY_16
 	INX
 __ZAP_NO_CARRY_16:
@@ -218,19 +216,17 @@ __ZAP_NO_CARRY_16:
 	JSR _CHECKL
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 47:     b1 = 128
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 48:     b2 = 127
-	LDA #$7F
-	STA _MAIN$B2
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 49:     checkb(b1+b2,255)   ; 7
 	LDA #$80
 	CLC
-	ADC _MAIN$B2
+	ADC #$7F
 	LDX #$FF
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 50:     checkw(b1+b2,255)   ; 8
 	LDA #$80
 	LDX #$00
 	CLC
-	ADC _MAIN$B2
+	ADC #$7F
 	BCC __ZAP_NO_CARRY_17
 	INX
 __ZAP_NO_CARRY_17:
@@ -267,16 +263,15 @@ __ZAP_NO_CARRY_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 53:     b1 = 128
 	LDA #$80
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 54:     b2 = 128    
-	STA _MAIN$B2
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 55:     checkb(b1+b2,0)     ; 10  (BYTE param: 8-bit wrap)
 	CLC
-	ADC _MAIN$B2
+	ADC #$80
 	LDX #$00
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 56:     checkw(b1+b2,$100)  ; 11  (WORD param: promoted, carry kept)
 	LDA #$80
 	CLC
-	ADC _MAIN$B2
+	ADC #$80
 	BCC __ZAP_NO_CARRY_18
 	INX
 __ZAP_NO_CARRY_18:
@@ -311,19 +306,17 @@ __ZAP_NO_CARRY_18:
 	JSR _CHECKL
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 59:     w1 = 0
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 60:     b1 = 255
-	LDA #$FF
-	STA _MAIN$B1
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 61:     checkb(low(w1)+b1, 255)  ; 13
 	LDA #$00
 	CLC
-	ADC _MAIN$B1
+	ADC #$FF
 	LDX #$FF
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 62:     checkw(low(w1)+b1, 255)  ; 14
 	LDA #$00
 	TAX
 	CLC
-	ADC _MAIN$B1
+	ADC #$FF
 	BCC __ZAP_NO_CARRY_19
 	INX
 __ZAP_NO_CARRY_19:
@@ -360,14 +353,14 @@ __ZAP_NO_CARRY_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 66:     b1 = 255
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 67:     checkb(low(w1)+b1,  $FE)    ; $10
 	CLC
-	ADC _MAIN$B1
+	ADC #$FF
 	LDX #$FE
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 68:     checkw(low(w1)+b1, $1FE)    ; $11
 	TYA
 	LDX #$00
 	CLC
-	ADC _MAIN$B1
+	ADC #$FF
 	BCC __ZAP_NO_CARRY_20
 	INX
 __ZAP_NO_CARRY_20:
@@ -384,7 +377,7 @@ __ZAP_NO_CARRY_20:
 	LDA #$FF
 	LDX #$00
 	CLC
-	ADC _MAIN$B1
+	ADC #$FF
 	BCC __ZAP_NO_CARRY_21
 	INX
 __ZAP_NO_CARRY_21:
@@ -423,14 +416,14 @@ __ZAP_NO_CARRY_21:
 	LDA #$FF
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 74:     checkb(low(w1)+b1,  $FE)    ; $14
 	CLC
-	ADC _MAIN$B1
+	ADC #$FF
 	LDX #$FE
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 75:     checkw(low(w1)+b1, $1FE)    ; $15
 	LDA #$FF
 	LDX #$00
 	CLC
-	ADC _MAIN$B1
+	ADC #$FF
 	BCC __ZAP_NO_CARRY_22
 	INX
 __ZAP_NO_CARRY_22:
@@ -447,7 +440,7 @@ __ZAP_NO_CARRY_22:
 	LDA #$FF
 	LDX #$01
 	CLC
-	ADC _MAIN$B1
+	ADC #$FF
 	BCC __ZAP_NO_CARRY_23
 	INX
 __ZAP_NO_CARRY_23:
@@ -486,14 +479,14 @@ __ZAP_NO_CARRY_23:
 	LDA #$FF
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 81:     checkb(low(w1)+b1,  $FE)    ; $18
 	CLC
-	ADC _MAIN$B1
+	ADC #$FF
 	LDX #$FE
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 82:     checkw(low(w1)+b1, $1FE)    ; $19
 	LDA #$FF
 	LDX #$00
 	CLC
-	ADC _MAIN$B1
+	ADC #$FF
 	BCC __ZAP_NO_CARRY_24
 	INX
 __ZAP_NO_CARRY_24:
@@ -510,7 +503,7 @@ __ZAP_NO_CARRY_24:
 	LDA #$FF
 	LDX #$0F
 	CLC
-	ADC _MAIN$B1
+	ADC #$FF
 	BCC __ZAP_NO_CARRY_25
 	INX
 __ZAP_NO_CARRY_25:
@@ -546,27 +539,21 @@ __ZAP_NO_CARRY_25:
 	JSR _CHECKL
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 86:     w1 = $10f
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 87:     w2 = $ff1
-	LDA #$F1
-	STA _MAIN$W2
-	TXA
-	STA _MAIN$W2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 88:     b1 = $ff
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 89:     b2 = $81
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 90:     checkb(low(w1)+low(w2),   $00)      ; $1c
+	TXA
 	CLC
-	ADC _MAIN$W2
+	ADC #$F1
 	LDX #$00
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 91:     checkw(low(w1)+low(w2),  $100)      ; $1d
-	LDA #$0F
-	STA __TMP1
-	STZ __TMP1+1
 	LDA #$F1
 	CLC
-	ADC __TMP1
+	ADC #$0F
 	TAY
 	TXA
-	ADC __TMP1+1
+	ADC #$00
 	TAX
 	TYA
 	PHA
@@ -580,10 +567,10 @@ __ZAP_NO_CARRY_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 92:     checkw(w1+w2,           $1100)      ; $1e
 	LDA #$0F
 	CLC
-	ADC _MAIN$W2
+	ADC #$F1
 	TAY
 	LDA #$01
-	ADC _MAIN$W2+1
+	ADC #$0F
 	TAX
 	TYA
 	PHA
@@ -704,20 +691,18 @@ __ZAP_NO_CARRY_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 99:     l1 = $1fef5a1f
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 100:     l2 = $8122FBF2
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 101:     checkb(low(loww(l1)) + high(loww(l1)), $79) ; $24
-	LDA #$1F
-	STA __TMP1
 	LDA #$5A
 	CLC
-	ADC __TMP1
+	ADC #$1F
 	LDX #$79
 	JSR _CHECKB
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 102:     checkw(low(loww(l1)) + high(loww(l1)), $79) ; $25
 	LDA #$5A
 	CLC
-	ADC __TMP1
+	ADC #$1F
 	TAY
 	LDA #$00
-	ADC __TMP1+1
+	ADC #$00
 	TAX
 	TYA
 	PHA
@@ -751,14 +736,12 @@ __ZAP_NO_CARRY_25:
 	STZ _CHECKL$B2+1
 	JSR _CHECKL
 ; /home/dusan/src/ZAP-compiler/tests/pass/245-math/245-math.zap 105:     checkw(loww(l1) + highw(l1), $7a0e)           ; $27
-	LDX #$5A
-	STX __TMP1+1
 	LDA #$EF
 	CLC
-	ADC __TMP1
+	ADC #$1F
 	TAY
 	LDA #$1F
-	ADC __TMP1+1
+	ADC #$5A
 	TAX
 	TYA
 	PHA

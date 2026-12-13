@@ -326,6 +326,10 @@ end
 - An array index or loop variable that is `volatile` is reloaded for every access, and a
   `volatile` `for` bound is read once into a hidden temporary (like an expression).
 
+**What it does not guarantee:** values longer than one byte (`word`, `long`, pointers, structs) are read and
+written byte by byte, and an interrupt can come between the bytes. See
+[Values Longer Than One Byte](ADVANCED_TOPICS.md#values-longer-than-one-byte).
+
 **Rules:**
 
 - `volatile` is a prefix modifier like `const` and `static`: `volatile byte x`,

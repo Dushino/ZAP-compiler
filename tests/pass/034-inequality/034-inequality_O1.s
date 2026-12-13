@@ -52,13 +52,9 @@ _MAIN$X1                = __LVSLOT_3
 	LDA #$10
 	STA _MAIN$X1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/034-inequality/034-inequality.zap 8:     if x != y 
-	LDA #$1E
-	CMP _MAIN$Y
-	BEQ __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/034-inequality/034-inequality.zap 9:         result = 1
 	LDA #$01
 	STA _RESULT
-__ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/034-inequality/034-inequality.zap 12:     if x1 != x 
 ; /home/dusan/src/ZAP-compiler/tests/pass/034-inequality/034-inequality.zap 13:         result = result + $10
 	LDA _RESULT

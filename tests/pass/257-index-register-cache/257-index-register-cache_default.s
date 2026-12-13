@@ -14,7 +14,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP1:	.res 2
 ; Fixed-address variables
 _R                      = $9C40
 ; Shared slots (for aliased locals)
@@ -25,7 +24,7 @@ __LVSLOT_3:	.res 2
 ; Byte variables
 _G:	.res 1
 _MAIN$I:	.res 1
-; ZP usage: 8 of 256 bytes ($00-$07), 248 free
+; ZP usage: 6 of 256 bytes ($00-$05), 250 free
 ; ---------------------------------------------------------------------------
 
 
@@ -219,30 +218,14 @@ __ZAP_endswitch_13:
 	LDA _WA+1,Y
 	STA _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 67:     wa[i] = wa[i] + b[i]        ; 1234 + 42 = 1276
-	LDA _WA,Y
-	LDX _WA+1,Y
-	STA __TMP1
-	STX __TMP1+1
-	LDY _MAIN$I
-	LDA _B,Y
-	LDX #$00
+	LDX _MAIN$I
 	CLC
-	ADC __TMP1
-	TAY
-	TXA
-	ADC __TMP1+1
-	TAX
-	TYA
-	PHA
-	TXA
-	PHA
-	LDA _MAIN$I
-	ASL A
-	TAY
-	PLA
-	STA _WA+1,Y
-	PLA
+	LDA _WA,Y
+	ADC _B,X
 	STA _WA,Y
+	LDA _WA+1,Y
+	ADC #$00
+	STA _WA+1,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 68:     r[14] = low(wa[i])          ; 76
 	LDA _WA,Y
 	STA _R+14

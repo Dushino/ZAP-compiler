@@ -163,8 +163,6 @@ __ZAP_else_13:
 	ORA #$01
 	STA _MAIN$L+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/232-long-compound-full/232-long-compound-full.zap 45:     if l == $1C8
-	CMP #$01
-	BNE __ZAP_else_17
 	LDA _MAIN$L
 	CMP #$C8
 	BNE __ZAP_else_17
@@ -172,7 +170,6 @@ __ZAP_else_13:
 	INC _RESULT
 __ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/232-long-compound-full/232-long-compound-full.zap 50:     l ^= $FF
-	LDA _MAIN$L
 	EOR #$FF
 	STA _MAIN$L
 ; /home/dusan/src/ZAP-compiler/tests/pass/232-long-compound-full/232-long-compound-full.zap 51:     if l == $137

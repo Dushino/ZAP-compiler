@@ -53,27 +53,19 @@ __ZAP_ARR_COPY_1:
 	BNE __ZAP_ARR_COPY_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 6:     arr[0] = 10
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 7:     arr[1] = 20
-	LDA #$14
-	STA _MAIN$ARR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 8:     arr[2] = 30
-	LDA #$1E
-	STA _MAIN$ARR+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 9:     arr[3] = 40
-	LDA #$28
-	STA _MAIN$ARR+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 10:     arr[4] = 50
-	LDA #$32
-	STA _MAIN$ARR+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 11:     sum = arr[0] + arr[1] + arr[2] + arr[3] + arr[4]
 	LDA #$0A
 	CLC
-	ADC _MAIN$ARR+1
+	ADC #$14
 	CLC
-	ADC _MAIN$ARR+2
+	ADC #$1E
 	CLC
-	ADC _MAIN$ARR+3
+	ADC #$28
 	CLC
-	ADC _MAIN$ARR+4
+	ADC #$32
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 12:     result = sum
 	STA _RESULT
 	RTS

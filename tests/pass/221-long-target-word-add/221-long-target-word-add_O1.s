@@ -63,10 +63,10 @@ _MAIN$LL                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/221-long-target-word-add/221-long-target-word-add.zap 17:     ll = wa + wb
 	CLC
 	LDA #$00
-	ADC _MAIN$WB
+	ADC #$00
 	STA _MAIN$LL
 	LDA #$80
-	ADC _MAIN$WB+1
+	ADC #$80
 	STA _MAIN$LL+1
 	LDA #$00
 	ADC #$00
@@ -95,10 +95,10 @@ __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/221-long-target-word-add/221-long-target-word-add.zap 25:     ll = wa - wb
 	SEC
 	LDA #$00
-	SBC _MAIN$WB
+	SBC #$00
 	STA _MAIN$LL
 	LDA #$C0
-	SBC _MAIN$WB+1
+	SBC #$40
 	STA _MAIN$LL+1
 	LDA #$00
 	SBC #$00

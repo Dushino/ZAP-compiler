@@ -216,9 +216,7 @@ __ZAP_INC_WORD_5:
 	LDA #$00
 	PHA
 	LDA _I
-	LDX #$00
 	STA __TMP1
-	STX __TMP1+1
 	LDY #$02
 	LDA (_HP),Y
 	TAX
@@ -228,20 +226,18 @@ __ZAP_INC_WORD_5:
 	ADC __TMP1
 	STA __TMP0
 	TXA
-	ADC __TMP1+1
+	ADC #$00
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
 	PLA
 	PLA
 	CLC
 	ADC __TMP0
 	TAY
-	TXA
-	ADC __TMP0+1
+	LDA #$00
+	ADC #$00
 	TAX
 	TYA
 	STA _R
@@ -269,7 +265,7 @@ __ZAP_INC_WORD_5:
 	ADC __TMP1
 	STA __TMP1
 	TYA
-	ADC __TMP1+1
+	ADC #$00
 	STA __TMP1+1
 	LDY #$02
 	LDA (_HP),Y
@@ -490,9 +486,7 @@ __ZAP_NO_CARRY_10:
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
-	LDX #$00
 	STA __TMP1
-	STX __TMP1+1
 	LDA _I
 	ASL A
 	TAY
@@ -506,7 +500,7 @@ __ZAP_NO_CARRY_10:
 	ADC __TMP1
 	TAY
 	LDA #$00
-	ADC __TMP1+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+10
@@ -521,7 +515,7 @@ __ZAP_NO_CARRY_10:
 	ADC __TMP1
 	STA __TMP0
 	LDA _PTAB+1,Y
-	ADC __TMP1+1
+	ADC #$00
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
@@ -538,7 +532,7 @@ __ZAP_NO_CARRY_10:
 	ADC __TMP1
 	TAY
 	LDA #$00
-	ADC __TMP1+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+12
@@ -584,15 +578,13 @@ __ZAP_NO_CARRY_11:
 	STX _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 51:     r[8] = h.two[1][i] + hp^.two[0][1]
 	LDA _I
-	LDX #$00
 	STA __TMP1
-	STX __TMP1+1
 	LDA _H+11
 	CLC
 	ADC __TMP1
 	STA __TMP0
 	LDA _H+12
-	ADC __TMP1+1
+	ADC #$00
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
@@ -610,7 +602,7 @@ __ZAP_NO_CARRY_11:
 	ADC __TMP1
 	TAY
 	LDA #$00
-	ADC __TMP1+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+16
@@ -659,13 +651,12 @@ __ZAP_NO_CARRY_12:
 	LDA _BA+7
 	LDX #$00
 	STA __TMP1
-	STX __TMP1+1
 	LDA _BA+8
 	CLC
 	ADC __TMP1
 	STA __TMP1
 	TXA
-	ADC __TMP1+1
+	ADC #$00
 	STA __TMP1+1
 	LDA _BA+9
 	CLC
@@ -838,13 +829,12 @@ __ZAP_NO_CARRY_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 66:     r[14] = ba[12] + ba[0] * 256
 	LDA _BA+12
 	STA __TMP1
-	STX __TMP1+1
 	TYA
 	CLC
 	ADC __TMP1
 	TAY
 	LDA _BA
-	ADC __TMP1+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+28

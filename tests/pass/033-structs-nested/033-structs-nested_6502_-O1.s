@@ -40,12 +40,10 @@ _MAIN:
 _MAIN$O                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/033-structs-nested/033-structs-nested.zap 14:     o.inner.v = 9
 ; /home/dusan/src/ZAP-compiler/tests/pass/033-structs-nested/033-structs-nested.zap 15:     o.extra = 2
-	LDA #$02
-	STA _MAIN$O+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/033-structs-nested/033-structs-nested.zap 16:     result = o.inner.v + o.extra
 	LDA #$09
 	CLC
-	ADC _MAIN$O+1
+	ADC #$02
 	STA _RESULT
 	RTS
 

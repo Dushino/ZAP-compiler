@@ -349,13 +349,13 @@ _MAIN$TL                = __LVSLOT_1
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _MAIN$TL
@@ -830,13 +830,13 @@ _MAIN$TL                = __LVSLOT_1
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _MAIN$TL
@@ -926,13 +926,13 @@ _MAIN$TL                = __LVSLOT_1
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _MAIN$TL
@@ -1980,7 +1980,7 @@ __ZAP_NO_CARRY_7:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/319-constant-operands-targets-2/constant-operands-targets-2.zap 228:     res[87] = st.fw
@@ -2043,7 +2043,7 @@ __ZAP_NO_CARRY_7:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/319-constant-operands-targets-2/constant-operands-targets-2.zap 234:     res[90] = st.fw
@@ -2394,7 +2394,7 @@ __ZAP_NO_CARRY_11:
 	LDA _B1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	ORA __MATH1
+	ORA #$64
 	STA _PL$X
 	STZ _PL$X+1
 	STZ _PL$X+2
@@ -2437,14 +2437,10 @@ __ZAP_NO_CARRY_11:
 	STA _RES+443
 ; /home/dusan/src/ZAP-compiler/tests/pass/319-constant-operands-targets-2/constant-operands-targets-2.zap 275:     pL(b1 ^ 300)
 	LDA _B1
-	STA __MATH0
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA #$2C
-	STA __MATH1
 	STZ __MATH1+3
-	LDA __MATH0
-	EOR __MATH1
+	EOR #$2C
 	STA _PL$X
 	LDX #$01
 	STX _PL$X+1
@@ -2461,6 +2457,8 @@ __ZAP_NO_CARRY_11:
 	LDA _GL+3
 	STA _RES+447
 ; /home/dusan/src/ZAP-compiler/tests/pass/319-constant-operands-targets-2/constant-operands-targets-2.zap 277:     pL(b1 / 100000)
+	LDA _B1
+	STA __MATH0
 	STZ __MATH0+1
 	LDA #$A0
 	STA __MATH1
@@ -2551,18 +2549,12 @@ __ZAP_NO_CARRY_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/319-constant-operands-targets-2/constant-operands-targets-2.zap 285:     pL(w1 | 300)
 	LDA _W1
 	LDX _W1+1
-	STA __MATH0
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA #$2C
-	STA __MATH1
-	LDY #$01
-	STY __MATH1+1
-	LDA __MATH0
-	ORA __MATH1
+	ORA #$2C
 	STA __MATH0
 	TXA
-	ORA __MATH1+1
+	ORA #$01
 	STA __MATH0+1
 	LDA __MATH0
 	STA _PL$X
@@ -2586,6 +2578,7 @@ __ZAP_NO_CARRY_11:
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
+	LDY #$01
 	STY __MATH1+2
 	JSR MUL32
 	LDA __MATH0

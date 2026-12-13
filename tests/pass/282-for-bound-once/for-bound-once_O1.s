@@ -74,12 +74,11 @@ _MAIN$FOR_STEP_4        = __LVSLOT_8
 _MAIN$FOR_END_5         = __LVSLOT_9
 _MAIN$FOR_END_6         = __LVSLOT_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 18:     n = 4
-	LDA #$04
+	LDX #$04
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 19:     cnt = 0
 	STZ _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 20:     for i = 0 to n
-	STA _MAIN$FOR_END_1
-	TAX
+	STX _MAIN$FOR_END_1
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 21:         n = 10
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 22:         cnt += 1
@@ -90,12 +89,11 @@ __ZAP_for_body_1:
 	LDA _MAIN$CNT
 	STA _RB
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 26:     g = 4
-	LDA #$04
+	LDX #$04
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 27:     cnt = 0
 	STZ _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 28:     for i = 0 to g
-	STA _MAIN$FOR_END_2
-	TAX
+	STX _MAIN$FOR_END_2
 __ZAP_for_body_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 29:         set_g()
 	JSR _SET_G
@@ -107,12 +105,11 @@ __ZAP_for_body_7:
 	LDA _MAIN$CNT
 	STA _RB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 34:     g = 4
-	LDA #$04
-	STA _G
+	LDX #$04
+	STX _G
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 35:     cnt = 0
 	STZ _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 36:     for i = 0 to g
-	TAX
 __ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/282-for-bound-once/for-bound-once.zap 37:         cnt += 1
 	INC _MAIN$CNT
@@ -176,7 +173,7 @@ __ZAP_for_body_31:
 	INC _MAIN$CNT
 	LDA _MAIN$I
 	CLC
-	ADC _MAIN$FOR_STEP_4
+	ADC #$02
 	STA _MAIN$I
 	CMP #$06
 	BCC __ZAP_for_body_31
@@ -214,7 +211,7 @@ __ZAP_for_body_40:
 	STZ _MAIN$I
 	STA _MAIN$FOR_END_6
 	LDA #$00
-	CMP _MAIN$FOR_END_6
+	CMP #$03
 __ZAP_for_body_45:
 ; ASM_BLOCK_BEGIN
 	lda #20

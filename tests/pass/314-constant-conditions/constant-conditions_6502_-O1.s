@@ -90,9 +90,8 @@ __ZAP_NO_CARRY_8:
 	STA _R+8
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 29:     for i = 0 to 5
-	LDA #$05
-	STA _MAIN$I
-	TAY
+	LDY #$05
+	STY _MAIN$I
 __ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 30:         repeat
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 31:             r[4] = r[4] + 1

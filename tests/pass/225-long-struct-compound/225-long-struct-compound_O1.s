@@ -92,16 +92,16 @@ __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 43:     total = r1.val + r2.val
 	CLC
 	LDA _R1
-	ADC _R2
+	ADC #$60
 	STA _MAIN$TOTAL
 	LDA _R1+1
-	ADC _R2+1
+	ADC #$EA
 	STA _MAIN$TOTAL+1
 	LDA _R1+2
-	ADC _R2+2
+	ADC #$00
 	STA _MAIN$TOTAL+2
 	LDA _R1+3
-	ADC _R2+3
+	ADC #$00
 	STA _MAIN$TOTAL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 44:     if total == 61500
 	BNE __ZAP_else_5
@@ -132,32 +132,20 @@ __ZAP_else_5:
 	STZ _R2+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 51:     combined = r1.extra | r2.extra
 	LDA #$00
-	ORA _R2+5
+	ORA #$BE
 	STA _MAIN$COMBINED
 	LDA #$00
-	ORA _R2+6
+	ORA #$BA
 	STA _MAIN$COMBINED+1
 	LDA #$FE
-	ORA _R2+7
+	ORA #$00
 	STA _MAIN$COMBINED+2
 	LDA #$CA
-	ORA _R2+8
+	ORA #$00
 	STA _MAIN$COMBINED+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 52:     if combined == $CAFEBABE
-	CMP #$CA
-	BNE __ZAP_else_9
-	LDA #$FE
-	CMP #$FE
-	BNE __ZAP_else_9
-	LDA #$BA
-	CMP #$BA
-	BNE __ZAP_else_9
-	LDA #$BE
-	CMP #$BE
-	BNE __ZAP_else_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 53:         result = result + 1
 	INC _RESULT
-__ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/225-long-struct-compound/225-long-struct-compound.zap 57:     rarr[0].val = 10
 	LDA #$0A
 	STA _RARR
@@ -178,7 +166,7 @@ __ZAP_else_9:
 	ASL A
 	ASL A
 	ASL A
-	ADC __TMP3
+	ADC #$01
 	TAY
 	CLC
 	LDA _RARR,Y
@@ -220,7 +208,7 @@ __ZAP_else_13:
 	ASL A
 	ASL A
 	ASL A
-	ADC __TMP3
+	ADC #$00
 	TAY
 	LDA _RARR+5,Y
 	STA __MATH0

@@ -104,26 +104,14 @@ __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 41:     y = ~x
 	LDA #$34
 	EOR #$FF
-	TAY
+	STA _MAIN$Y
 	LDA #$12
 	EOR #$FF
-	TAX
-	TYA
-	STA _MAIN$Y
-	STX _MAIN$Y+1
+	STA _MAIN$Y+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 42:     if y == $EDCB
-	CMP #$CB
-	BNE __ZAP_else_12
-	CPX #$ED
-	BNE __ZAP_else_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 43:         result = result + 1
 	INC _RESULT
-__ZAP_else_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 47:     x = $ABCD
-	LDA #$CD
-	STA _MAIN$X
-	LDA #$AB
-	STA _MAIN$X+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/231-word-unary/231-word-unary.zap 48:     y = x + (-x)
 	LDA #$CD
 	EOR #$FF
@@ -136,10 +124,10 @@ __ZAP_else_12:
 	TAX
 	TYA
 	CLC
-	ADC _MAIN$X
+	ADC #$CD
 	TAY
 	TXA
-	ADC _MAIN$X+1
+	ADC #$AB
 	TAX
 	TYA
 	STA _MAIN$Y

@@ -326,9 +326,8 @@ _INIT$FOR_PTR_2         = __LVSLOT_3
 _INIT$FOR_PTR_3         = __LVSLOT_4
 _INIT$FOR_PTR_4         = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/302-pointer-moves-byte/pointer-moves-byte.zap 88:     for j = 0 to 12
-	LDA #$00
-	STA _INIT$J
-	TAY
+	LDY #$00
+	STY _INIT$J
 __ZAP_for_body_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/302-pointer-moves-byte/pointer-moves-byte.zap 89:         a[j] = 100 + j
 	LDA #$64
@@ -747,7 +746,7 @@ __ZAP_INC_WORD_42:
 ; /home/dusan/src/ZAP-compiler/tests/pass/302-pointer-moves-byte/pointer-moves-byte.zap 146:     if mm.n1 != $77 || mm.n2 != $88 || gq1 != $5AA5 || qa[0] != 0 || qa[2] != 0 || bigqa[2] != 0 || bigqa[0] != 0 || pa[1] != gp
 	LDA _MM
 	CMP #$77
-	BNE __ZAP_cond_true_47
+	BNE __ZAP_then_46
 	LDA _MM+18
 	CMP #$88
 	BNE __ZAP_then_46
@@ -758,14 +757,10 @@ __ZAP_INC_WORD_42:
 	CPX #$5A
 	BNE __ZAP_then_46
 	LDA _QA
-	LDX _QA+1
-	STX __TMP0
-	ORA __TMP0
+	ORA _QA+1
 	BNE __ZAP_then_46
 	LDA _QA+4
-	LDX _QA+5
-	STX __TMP0
-	ORA __TMP0
+	ORA _QA+5
 	BNE __ZAP_then_46
 	LDA _BIGQA+4
 	LDX _BIGQA+5
@@ -777,10 +772,6 @@ __ZAP_INC_WORD_42:
 	STX __TMP0
 	ORA __TMP0
 	BNE __ZAP_then_46
-	JMP __ZAP_cond_next_48
-__ZAP_cond_true_47:
-	JMP __ZAP_then_46
-__ZAP_cond_next_48:
 	LDA _PA+2
 	LDX _PA+3
 	CPX _GP+1
@@ -935,7 +926,7 @@ _T3$TB                  = __LVSLOT_11
 ; [dead store eliminated: QW overwritten by next statement]
 ; /home/dusan/src/ZAP-compiler/tests/pass/302-pointer-moves-byte/pointer-moves-byte.zap 205:     qw = lp + i
 	CLC
-	ADC _T3$I
+	ADC #$03
 	BCC __ZAP_NO_CARRY_61
 	INX
 __ZAP_NO_CARRY_61:
@@ -984,7 +975,7 @@ _T4$TL                  = __LVSLOT_9
 	LDA _GP
 	LDX _GP+1
 	CLC
-	ADC _T4$I
+	ADC #$03
 	BCC __ZAP_NO_CARRY_62
 	INX
 __ZAP_NO_CARRY_62:
@@ -1016,18 +1007,6 @@ __ZAP_NO_CARRY_63:
 	TXA
 	STA _T4$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/302-pointer-moves-byte/pointer-moves-byte.zap 223:     if tl >= $10000
-	TYA
-	CMP #$01
-	BNE __ZAP_CMP32_DECIDE_67
-	TXA
-	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_67
-__ZAP_CMP32_DECIDE_67:
-	BCC __ZAP_else_64
-; /home/dusan/src/ZAP-compiler/tests/pass/302-pointer-moves-byte/pointer-moves-byte.zap 224:         gok[4] = 7
-	LDA #$07
-	STA _GOK+4
-__ZAP_else_64:
 ; /home/dusan/src/ZAP-compiler/tests/pass/302-pointer-moves-byte/pointer-moves-byte.zap 226:     tb = @a
 	LDA #<_A
 	LDX #>_A
@@ -1120,13 +1099,13 @@ _T6$TB                  = __LVSLOT_11
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_71
 	INC __TMP4
 __ZAP_NO_CARRY_71:
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_72
 	INC __TMP4
 __ZAP_NO_CARRY_72:
@@ -1202,7 +1181,7 @@ _T7$TB                  = __LVSLOT_11
 	ASL A
 	ASL A
 	ASL A
-	ADC __TMP3
+	ADC #$03
 	TAY
 	LDA #$00
 	STA _KS+1,Y
@@ -1447,7 +1426,6 @@ _T11$TB                 = __LVSLOT_11
 	PHA
 	JSR _ONE
 	STA __TMP0
-	STX __TMP0+1
 	PLA
 	TAX
 	PLA
@@ -1455,7 +1433,7 @@ _T11$TB                 = __LVSLOT_11
 	ADC __TMP0
 	STA __TMP2
 	TXA
-	ADC __TMP0+1
+	ADC #$00
 	STA __TMP2+1
 	LDA #$03
 	LDX #$00
@@ -1680,10 +1658,10 @@ _T14$TB                 = __LVSLOT_11
 	ASL A
 	ASL A
 	ASL A
-	ADC __TMP3
+	ADC #$03
 	ASL A
 	CLC
-	ADC __TMP3
+	ADC #$03
 	TAY
 	LDA #$00
 	STA _MS+2,Y
@@ -1742,7 +1720,6 @@ _T15$TB                 = __LVSLOT_11
 	LDA #$03
 	STA _T15$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/302-pointer-moves-byte/pointer-moves-byte.zap 418:     ms[i].inn.fa[i] = 0
-	STA __TMP3
 	LDX #$00
 	STX __TMP4
 	ASL A
@@ -1751,13 +1728,13 @@ _T15$TB                 = __LVSLOT_11
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_107
 	INC __TMP4
 __ZAP_NO_CARRY_107:
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_108
 	INC __TMP4
 __ZAP_NO_CARRY_108:
@@ -1799,7 +1776,6 @@ __ZAP_NO_CARRY_108:
 	STA __TMP2
 	STX __TMP2+1
 	LDA #$03
-	STA __TMP3
 	LDX #$00
 	STX __TMP4
 	ASL A
@@ -1808,13 +1784,13 @@ __ZAP_NO_CARRY_108:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_111
 	INC __TMP4
 __ZAP_NO_CARRY_111:
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_112
 	INC __TMP4
 __ZAP_NO_CARRY_112:
@@ -1852,13 +1828,13 @@ __ZAP_NO_CARRY_112:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_114
 	INC __TMP4
 __ZAP_NO_CARRY_114:
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_115
 	INC __TMP4
 __ZAP_NO_CARRY_115:
@@ -1981,7 +1957,7 @@ _T17$TB                 = __LVSLOT_11
 	INX
 __ZAP_NO_CARRY_120:
 	CLC
-	ADC _T17$I
+	ADC #$03
 	BCC __ZAP_NO_CARRY_121
 	INX
 __ZAP_NO_CARRY_121:
@@ -2108,13 +2084,13 @@ _T19$TB                 = __LVSLOT_11
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_127
 	INC __TMP4
 __ZAP_NO_CARRY_127:
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_128
 	INC __TMP4
 __ZAP_NO_CARRY_128:
@@ -2374,7 +2350,7 @@ _T22$TB                 = __LVSLOT_11
 	LDA _GP
 	LDX _GP+1
 	CLC
-	ADC _T22$I
+	ADC #$03
 	BCC __ZAP_NO_CARRY_145
 	INX
 __ZAP_NO_CARRY_145:
@@ -2442,7 +2418,6 @@ _T23$TB                 = __LVSLOT_11
 	LDA #$03
 	STA _T23$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/302-pointer-moves-byte/pointer-moves-byte.zap 553:     bigks[i].f = 0
-	STA __TMP3
 	LDX #$00
 	STX __TMP4
 	ASL A
@@ -2453,7 +2428,7 @@ _T23$TB                 = __LVSLOT_11
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_148
 	INC __TMP4
 __ZAP_NO_CARRY_148:
@@ -2484,7 +2459,6 @@ __ZAP_NO_CARRY_148:
 	STA __TMP2
 	STX __TMP2+1
 	LDA #$03
-	STA __TMP3
 	LDX #$00
 	STX __TMP4
 	ASL A
@@ -2495,7 +2469,7 @@ __ZAP_NO_CARRY_148:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_150
 	INC __TMP4
 __ZAP_NO_CARRY_150:
@@ -2523,7 +2497,7 @@ __ZAP_NO_CARRY_150:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$03
 	BCC __ZAP_NO_CARRY_151
 	INC __TMP4
 __ZAP_NO_CARRY_151:
@@ -2601,11 +2575,11 @@ _T24$TB                 = __LVSLOT_11
 	ADC __TMP0
 	TAY
 	TXA
-	ADC __TMP0+1
+	ADC #$00
 	TAX
 	TYA
 	CLC
-	ADC _T24$I
+	ADC #$03
 	BCC __ZAP_NO_CARRY_155
 	INX
 __ZAP_NO_CARRY_155:
@@ -2770,12 +2744,11 @@ _R27:
 _R27$I                  = __LVSLOT_6
 	LDA #$03
 ; /home/dusan/src/ZAP-compiler/tests/pass/302-pointer-moves-byte/pointer-moves-byte.zap 611:     return hs[i].f
-	STA __TMP3
 	ASL A
 	ASL A
 	ASL A
 	ASL A
-	ADC __TMP3
+	ADC #$03
 	TAY
 	LDA _HS+1,Y
 	LDX _HS+2,Y
@@ -2928,7 +2901,7 @@ _T30$TB                 = __LVSLOT_11
 	LDA _GP
 	LDX _GP+1
 	SEC
-	SBC _T30$I
+	SBC #$03
 	BCS __ZAP_NO_CARRY_158
 	DEX
 __ZAP_NO_CARRY_158:
@@ -2986,7 +2959,7 @@ _T31$TB                 = __LVSLOT_11
 	LDA #<_A
 	LDX #>_A
 	CLC
-	ADC _T31$I
+	ADC #$03
 	BCC __ZAP_NO_CARRY_163
 	INX
 __ZAP_NO_CARRY_163:

@@ -62,10 +62,9 @@ _COUNT_BYTES$PTR        = __LVSLOT_10
 	STA _COUNT_BYTES$PTR
 	STX _COUNT_BYTES$PTR+1
 _COUNT_BYTES$COUNT      = __LVSLOT_5
-	LDA #$00
-	STA _COUNT_BYTES$COUNT
+	LDY #$00
+	STY _COUNT_BYTES$COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 14:     while ptr^ != 0
-	TAY
 	JMP __ZAP_while_1
 __ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 15:         count += 1

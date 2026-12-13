@@ -160,16 +160,16 @@ __ZAP_endif_2:
 	STA __MATH1+1
 	STX __MATH1+2
 	LDA __MATH0
-	EOR __MATH1
+	EOR #$A0
 	STA __MATH0
 	LDA __MATH0+1
-	EOR __MATH1+1
+	EOR #$86
 	STA __MATH0+1
 	LDA __MATH0+2
-	EOR __MATH1+2
+	EOR #$01
 	STA __MATH0+2
 	LDA __MATH0+3
-	EOR __MATH1+3
+	EOR #$00
 	STA __MATH0+3
 	LDA __MATH0
 	ORA __MATH0+1
@@ -818,19 +818,17 @@ __ZAP_endif_57:
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	ORA __MATH0+1
@@ -849,7 +847,7 @@ __ZAP_else_59:
 ; /home/dusan/src/ZAP-compiler/tests/pass/323-constant-operands-compare-3/constant-operands-compare-3.zap 176:         res[24] = 2
 	LDA #$02
 	STA _RES+96
-	LDA #$00
+	TXA
 	STA _RES+97
 	STA _RES+98
 	STA _RES+99
@@ -865,6 +863,8 @@ __ZAP_endif_60:
 	STA __MATH0+3
 	LDA _B2
 	STA __MATH1
+	STX __MATH1+1
+	STX __MATH1+2
 	JSR ADD32
 	LDA __MATH0
 	ORA __MATH0+1
@@ -874,10 +874,9 @@ __ZAP_endif_60:
 ; /home/dusan/src/ZAP-compiler/tests/pass/323-constant-operands-compare-3/constant-operands-compare-3.zap 179:         res[25] = 1
 	LDA #$01
 	STA _RES+100
-	LDA #$00
-	STA _RES+101
-	STA _RES+102
-	STA _RES+103
+	STX _RES+101
+	STX _RES+102
+	STX _RES+103
 	JMP __ZAP_endif_63
 __ZAP_else_62:
 ; /home/dusan/src/ZAP-compiler/tests/pass/323-constant-operands-compare-3/constant-operands-compare-3.zap 181:         res[25] = 2
@@ -945,13 +944,13 @@ __ZAP_endif_66:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	ORA __MATH0+1
@@ -1344,16 +1343,16 @@ __ZAP_endif_103:
 	STA __MATH1+2
 	STA __MATH1+3
 	LDA __MATH0
-	AND __MATH1
+	AND #$D4
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$FE
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$FF
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$FF
 	STA __MATH0+3
 	LDA __MATH0
 	ORA __MATH0+1
@@ -1909,16 +1908,16 @@ __ZAP_endif_151:
 	LDY #$01
 	STY __MATH1+2
 	LDA __MATH0
-	EOR __MATH1
+	EOR #$A0
 	STA __MATH0
 	LDA __MATH0+1
-	EOR __MATH1+1
+	EOR #$86
 	STA __MATH0+1
 	LDA __MATH0+2
-	EOR __MATH1+2
+	EOR #$01
 	STA __MATH0+2
 	LDA __MATH0+3
-	EOR __MATH1+3
+	EOR #$00
 	STA __MATH0+3
 	LDA __MATH0
 	ORA __MATH0+1
@@ -2570,19 +2569,17 @@ __ZAP_endif_206:
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	ORA __MATH0+1
@@ -2601,7 +2598,7 @@ __ZAP_else_208:
 ; /home/dusan/src/ZAP-compiler/tests/pass/323-constant-operands-compare-3/constant-operands-compare-3.zap 461:         res[81] = 2
 	LDA #$02
 	STA _RES+324
-	LDA #$00
+	TXA
 	STA _RES+325
 	STA _RES+326
 	STA _RES+327
@@ -2617,6 +2614,8 @@ __ZAP_endif_209:
 	STA __MATH0+3
 	LDA _B2
 	STA __MATH1
+	STX __MATH1+1
+	STX __MATH1+2
 	JSR ADD32
 	LDA __MATH0
 	ORA __MATH0+1
@@ -2626,10 +2625,9 @@ __ZAP_endif_209:
 ; /home/dusan/src/ZAP-compiler/tests/pass/323-constant-operands-compare-3/constant-operands-compare-3.zap 464:         res[82] = 1
 	LDA #$01
 	STA _RES+328
-	LDA #$00
-	STA _RES+329
-	STA _RES+330
-	STA _RES+331
+	STX _RES+329
+	STX _RES+330
+	STX _RES+331
 	JMP __ZAP_endif_212
 __ZAP_else_211:
 ; /home/dusan/src/ZAP-compiler/tests/pass/323-constant-operands-compare-3/constant-operands-compare-3.zap 466:         res[82] = 2
@@ -2697,13 +2695,13 @@ __ZAP_endif_215:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	ORA __MATH0+1
@@ -3096,16 +3094,16 @@ __ZAP_endif_252:
 	STA __MATH1+2
 	STA __MATH1+3
 	LDA __MATH0
-	AND __MATH1
+	AND #$D4
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$FE
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$FF
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$FF
 	STA __MATH0+3
 	LDA __MATH0
 	ORA __MATH0+1

@@ -87,14 +87,7 @@ _MAIN$G                 = __LVSLOT_1
 _MAIN$I                 = __LVSLOT_2
 _MAIN$P                 = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/285-addsub-chain-calls/addsub-chain-calls.zap 8:     word g = 1000
-	LDA #$E8
-	STA _MAIN$G
-	LDA #$03
-	STA _MAIN$G+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/285-addsub-chain-calls/addsub-chain-calls.zap 9:     word i = 3
-	STA _MAIN$I
-	LDA #$00
-	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/285-addsub-chain-calls/addsub-chain-calls.zap 10:     word ^p = @a
 	LDA #<_A
 	LDX #>_A
@@ -105,10 +98,10 @@ _MAIN$P                 = __LVSLOT_4
 	LDX #$00
 	JSR _MUL
 	CLC
-	ADC _MAIN$G
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$G+1
+	ADC #$03
 	TAX
 	TYA
 	CLC
@@ -124,18 +117,18 @@ __ZAP_NO_CARRY_1:
 	JSR _MUL
 	EOR #$FF
 	SEC
-	ADC _MAIN$G
+	ADC #$E8
 	TAY
 	TXA
 	EOR #$FF
-	ADC _MAIN$G+1
+	ADC #$03
 	TAX
 	TYA
 	CLC
-	ADC _MAIN$I
+	ADC #$03
 	TAY
 	TXA
-	ADC _MAIN$I+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+2
@@ -160,10 +153,10 @@ __ZAP_NO_CARRY_1:
 	DEY
 	LDA (__TMP0),Y
 	CLC
-	ADC _MAIN$G
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$G+1
+	ADC #$03
 	TAX
 	TYA
 	CLC
@@ -193,10 +186,10 @@ __ZAP_NO_CARRY_2:
 	DEY
 	LDA (__TMP0),Y
 	CLC
-	ADC _MAIN$G
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$G+1
+	ADC #$03
 	TAX
 	TYA
 	CLC
@@ -363,9 +356,9 @@ DIV16_8_LOOP:
 	ROL __MATH0+1
 	ROL
 	BCS DIV16_8_SUB9
-	CMP __MATH1
+	CMP #$96
 	BCC DIV16_8_SKIP
-	SBC __MATH1
+	SBC #$96
 DIV16_8_SKIP:
 	DEX
 	BNE DIV16_8_LOOP
@@ -378,7 +371,7 @@ DIV16_8_SKIP:
 	LDX __MATH0+1
 	RTS
 DIV16_8_SUB9:
-	SBC __MATH1
+	SBC #$96
 	SEC
 	JMP DIV16_8_SKIP
 __ARRAY_DATA_1:

@@ -54,9 +54,8 @@ __ZAP_for_body_1:
 	CMP #$05
 	BCC __ZAP_for_body_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 11:     for i = 0 to 5 STEP 2
-	LDA #$00
-	STA _MAIN$I
-	TAY
+	LDY #$00
+	STY _MAIN$I
 __ZAP_for_body_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 12:         arr[i] = arr[i] + 1
 	LDA _MAIN$ARR,Y

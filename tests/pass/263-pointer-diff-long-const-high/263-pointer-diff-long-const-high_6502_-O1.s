@@ -197,9 +197,9 @@ __ZAP_else_3:
 	STX _WA+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 35:     hb = high(wa[2] + w)    ; 7F
 	CLC
-	ADC _MAIN$W
+	ADC #$FF
 	TXA
-	ADC _MAIN$W+1
+	ADC #$FF
 	STA _HB
 	RTS
 

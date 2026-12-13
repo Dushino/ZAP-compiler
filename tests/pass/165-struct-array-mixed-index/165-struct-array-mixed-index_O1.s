@@ -77,7 +77,7 @@ _MAIN$I                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 64:     out0 = arr3[i].a    ; expect $20
 	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$01
 	TAY
 	LDA _ARR3,Y
 	STA _OUT0
@@ -87,7 +87,7 @@ _MAIN$I                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 66:     out1 = arr3[i].a    ; expect $50
 	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$04
 	TAY
 	LDA _ARR3,Y
 	STA _OUT1
@@ -110,7 +110,7 @@ _MAIN$I                 = __LVSLOT_1
 	STA __TMP3
 	ASL A
 	ASL A
-	ADC __TMP3
+	ADC #$02
 	TAY
 	LDA _ARR5,Y
 	STA _OUT2
@@ -132,7 +132,7 @@ _MAIN$I                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 82:     out3 = arr6[i].a    ; expect $DD
 	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$03
 	ASL A
 	TAY
 	LDA _ARR6,Y
@@ -152,7 +152,7 @@ _MAIN$I                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 89:     out4 = arr12[i].f0  ; expect $02
 	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$01
 	ASL A
 	ASL A
 	TAY
@@ -164,7 +164,7 @@ _MAIN$I                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-struct-array-mixed-index/165-struct-array-mixed-index.zap 91:     out5 = arr12[i].f0  ; expect $03
 	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$02
 	ASL A
 	ASL A
 	TAY

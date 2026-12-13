@@ -40,17 +40,13 @@ _MAIN$Y                 = __LVSLOT_2
 _MAIN$Z                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/003-word-type/003-word-type.zap 4:     word x = 1000
 ; /home/dusan/src/ZAP-compiler/tests/pass/003-word-type/003-word-type.zap 5:     word y = 1995
-	LDA #$CB
-	STA _MAIN$Y
-	LDA #$07
-	STA _MAIN$Y+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/003-word-type/003-word-type.zap 6:     word z = x + y + 5    ; z = 3000
 	LDA #$E8
 	CLC
-	ADC _MAIN$Y
+	ADC #$CB
 	TAY
 	LDA #$03
-	ADC _MAIN$Y+1
+	ADC #$07
 	TAX
 	TYA
 	CLC

@@ -928,14 +928,13 @@ _T2:
 	LDA #$01
 	JSR _FI
 	STA __TMP0
-	STZ __TMP0+1
 	PLX
 	PLA
 	CLC
 	ADC __TMP0
 	TAY
 	TXA
-	ADC __TMP0+1
+	ADC #$00
 	TAX
 	TYA
 	CLC

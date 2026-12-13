@@ -298,16 +298,16 @@ _MAIN$TL                = __LVSLOT_3
 	STA __MATH1+1
 	STX __MATH1+2
 	LDA __MATH0
-	EOR __MATH1
+	EOR #$A0
 	STA __MATH0
 	LDA __MATH0+1
-	EOR __MATH1+1
+	EOR #$86
 	STA __MATH0+1
 	LDA __MATH0+2
-	EOR __MATH1+2
+	EOR #$01
 	STA __MATH0+2
 	LDA __MATH0+3
-	EOR __MATH1+3
+	EOR #$00
 	STA __MATH0+3
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 84:     res[15] = tb
@@ -676,10 +676,10 @@ __ZAP_NO_CARRY_3:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 132:     res[39] = tb
@@ -887,13 +887,13 @@ __ZAP_NO_CARRY_6:
 	STX __MATH1+2
 	STX __MATH1+3
 	LDA __MATH0
-	AND __MATH1
+	AND #$D4
 	STA __MATH0
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$FF
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$FF
 	STA __MATH0+3
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 154:     res[50] = tb
@@ -1539,7 +1539,7 @@ __ZAP_NO_CARRY_13:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 240:     res[93] = tw
@@ -1601,13 +1601,13 @@ __ZAP_NO_CARRY_13:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 246:     res[96] = tw
@@ -1937,7 +1937,7 @@ __ZAP_NO_CARRY_17:
 	LDA _B1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	ORA __MATH1
+	ORA #$64
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 284:     res[115] = tl
 	STA _RES+460
 	LDY #$00

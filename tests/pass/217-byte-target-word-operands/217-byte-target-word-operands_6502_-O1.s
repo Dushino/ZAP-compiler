@@ -39,10 +39,9 @@ _MAIN$B                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/217-byte-target-word-operands/217-byte-target-word-operands.zap 11:     w1 = $0180
 ; /home/dusan/src/ZAP-compiler/tests/pass/217-byte-target-word-operands/217-byte-target-word-operands.zap 12:     w2 = $0180
 	LDA #$80
-	STA _MAIN$W2
 ; /home/dusan/src/ZAP-compiler/tests/pass/217-byte-target-word-operands/217-byte-target-word-operands.zap 13:     b = w1 + w2     ; BYTE target -> low byte of $0300 = $00
 	CLC
-	ADC _MAIN$W2
+	ADC #$80
 ; /home/dusan/src/ZAP-compiler/tests/pass/217-byte-target-word-operands/217-byte-target-word-operands.zap 14:     result = b
 	STA _RESULT
 	RTS

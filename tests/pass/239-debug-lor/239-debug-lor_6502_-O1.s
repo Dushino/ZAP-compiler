@@ -33,19 +33,18 @@ _WARR:	.res 4
 GLOBAL_START:
 ; Globals initialization
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 3: byte r1 @$0200 = 0  ; check 1 result
-	LDA #$00
-	STA _R1
+	LDX #$00
+	STX _R1
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 4: byte r2 @$0201 = 0  ; check 2 result  
-	STA _R2
+	STX _R2
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 5: byte r3 @$0202 = 0  ; check 3 result
-	STA _R3
+	STX _R3
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 6: byte r4 @$0203 = 0  ; check 4 result
-	STA _R4
+	STX _R4
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 7: byte r5 @$0204 = 0  ; check 5 result
-	STA _R5
+	STX _R5
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 9: byte arr[3] = {0, 5, 0}
 	; Copy array [0, 5, 0] (3 elements)
-	TAX
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X
 	STA _ARR,X

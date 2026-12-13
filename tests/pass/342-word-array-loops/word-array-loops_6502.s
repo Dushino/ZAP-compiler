@@ -1775,14 +1775,12 @@ __ZAP_for_body_214:
 __ZAP_for_body_220:
 ; /home/dusan/src/ZAP-compiler/tests/pass/342-word-array-loops/word-array-loops.zap 198:     if wa[i] == 2
 	LDY _OTHERS$FOR_OFS_40
-	INY
-	LDA (_OTHERS$FOR_PTR_39),Y
-	TAX
-	DEY
 	LDA (_OTHERS$FOR_PTR_39),Y
 	CMP #$02
 	BNE __ZAP_REL_ELSE_TMP_227
-	CPX #$00
+	INY
+	LDA (_OTHERS$FOR_PTR_39),Y
+	CMP #$00
 	BEQ __ZAP_then_226
 __ZAP_REL_ELSE_TMP_227:
 	JMP __ZAP_else_224

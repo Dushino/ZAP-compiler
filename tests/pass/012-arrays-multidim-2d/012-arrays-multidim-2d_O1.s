@@ -50,22 +50,18 @@ _MAIN$SUM               = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 11:     matrix[0][3] = 4
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 13:     matrix[1][0] = 5
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 14:     matrix[1][1] = 6
-	LDA #$06
-	STA _MAIN$MATRIX+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 15:     matrix[1][2] = 7
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 16:     matrix[1][3] = 8
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 18:     matrix[2][0] = 9
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 19:     matrix[2][1] = 10
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 20:     matrix[2][2] = 11
-	LDA #$0B
-	STA _MAIN$MATRIX+10
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 21:     matrix[2][3] = 12
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 24:     sum = matrix[0][0] + matrix[1][1] + matrix[2][2]  ; 1 + 6 + 11 = 18 (0x12)
 	LDA #$01
 	CLC
-	ADC _MAIN$MATRIX+5
+	ADC #$06
 	CLC
-	ADC _MAIN$MATRIX+10
+	ADC #$0B
 ; /home/dusan/src/ZAP-compiler/tests/pass/012-arrays-multidim-2d/012-arrays-multidim-2d.zap 25:     result = sum
 	STA _RESULT
 	STZ _RESULT+1

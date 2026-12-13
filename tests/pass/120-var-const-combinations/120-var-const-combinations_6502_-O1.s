@@ -60,12 +60,10 @@ _MAIN$ARR               = __LVSLOT_3
 	STA _RES_MIXED
 ; /home/dusan/src/ZAP-compiler/tests/pass/120-var-const-combinations/120-var-const-combinations.zap 16:     arr[0] = 1
 ; /home/dusan/src/ZAP-compiler/tests/pass/120-var-const-combinations/120-var-const-combinations.zap 17:     arr[4] = 2
-	LDA #$02
-	STA _MAIN$ARR+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/120-var-const-combinations/120-var-const-combinations.zap 18:     res_array = arr[0] + arr[4]
 	LDA #$01
 	CLC
-	ADC _MAIN$ARR+4
+	ADC #$02
 	STA _RES_ARRAY
 ; /home/dusan/src/ZAP-compiler/tests/pass/120-var-const-combinations/120-var-const-combinations.zap 21:     res_func = add_const(K, 2)
 	LDA #$0A

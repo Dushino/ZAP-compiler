@@ -45,17 +45,16 @@ _MAIN$A                 = __LVSLOT_1
 _MAIN$B                 = __LVSLOT_2
 _MAIN$C                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/087-expressions/087-expressions.zap 4:     byte a = 2
-	LDA #$02
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/087-expressions/087-expressions.zap 5:     byte b = 3
 ; /home/dusan/src/ZAP-compiler/tests/pass/087-expressions/087-expressions.zap 6:     byte c = a + b * (a + 1) - 1 ; 2 + 3 * 3 - 1 = 10
+	LDA #$02
 	CLC
 	ADC #$01
 	STA __MATH0
 	LDA #$03
 	JSR __MUL8_A
 	CLC
-	ADC _MAIN$A
+	ADC #$02
 	SEC
 	SBC #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/087-expressions/087-expressions.zap 7:     result = c

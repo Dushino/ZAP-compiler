@@ -68,9 +68,9 @@ __ZAP_endrepeat_3:
 	INC _RESULT
 __ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 24:     j = 0
+	LDX #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 25:     cnt = 0
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 26:     repeat
-	LDX #$00
 __ZAP_repeat_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 27:         j = j + 1
 	INX
@@ -98,12 +98,11 @@ __ZAP_else_16:
 	INC _RESULT
 __ZAP_else_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 42:     i = 0
-	LDA #$00
-	STA _MAIN$I
+	LDX #$00
+	STX _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 43:     j = 0
-	STA _MAIN$J
+	STX _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 44:     repeat
-	TAX
 __ZAP_repeat_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 45:         i = i + 1
 	INC _MAIN$I

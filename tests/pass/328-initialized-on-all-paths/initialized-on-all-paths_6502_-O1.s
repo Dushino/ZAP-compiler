@@ -93,16 +93,14 @@ _MAIN$LAST              = __LVSLOT_1
 	PHA
 	LDA #$01
 	JSR _BY_SWITCH
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
 	PLA
 	PLA
 	CLC
 	ADC __TMP0
 	TAY
-	TXA
-	ADC __TMP0+1
+	LDA #$00
+	ADC #$00
 	TAX
 	TYA
 	STA _R
@@ -133,14 +131,14 @@ _MAIN$LAST              = __LVSLOT_1
 	ADC __TMP0
 	TAY
 	LDA #$00
-	ADC __TMP0+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+6
 	STX _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 36:     i = 0
-; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 37:     repeat
 	LDX #$00
+; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 37:     repeat
 __ZAP_repeat_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 38:         i = i + 1
 	INX

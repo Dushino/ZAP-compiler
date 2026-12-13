@@ -71,11 +71,7 @@ _MAIN$I                 = __LVSLOT_4
 _MAIN$ARR               = __LVSLOT_6
 _MAIN$TMP_VAL           = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 8:     byte a = 2
-	LDA #$02
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 9:     byte b = 3
-	LDA #$03
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 10:     byte c = 4
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 11:     byte i = 0
 	STZ _MAIN$I
@@ -83,7 +79,7 @@ _MAIN$TMP_VAL           = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 19:     tmp_val = (a + b) * 2
 	LDA #$02
 	CLC
-	ADC _MAIN$B
+	ADC #$03
 	ASL A
 	STA _MAIN$TMP_VAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 20:     if tmp_val > c + 5
@@ -155,7 +151,7 @@ __ZAP_endswitch_8:
 	LDA #$04
 	JSR __MUL8_A
 	CLC
-	ADC _MAIN$A
+	ADC #$02
 	CMP #$0E
 	BNE __ZAP_else_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 48:          res_precedence = 1

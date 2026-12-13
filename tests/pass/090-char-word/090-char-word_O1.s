@@ -47,13 +47,10 @@ _MAIN$HIGH              = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/090-char-word/090-char-word.zap 9:     word w = $6261                  ; equivalent of what 'a''b' used to produce
 ; /home/dusan/src/ZAP-compiler/tests/pass/090-char-word/090-char-word.zap 10:     byte low = w & $FF              ; $61
 ; /home/dusan/src/ZAP-compiler/tests/pass/090-char-word/090-char-word.zap 11:     byte high = (w >> 8) & $FF      ; $62
-	LDA #$62
-	AND #$FF
-	STA _MAIN$HIGH
 ; /home/dusan/src/ZAP-compiler/tests/pass/090-char-word/090-char-word.zap 12:     result = low + high             ; 0x61 + 0x62 = 97 + 98 = 195 = $C3
 	LDA #$61
 	CLC
-	ADC _MAIN$HIGH
+	ADC #$62
 	STA _RESULT
 	RTS
 

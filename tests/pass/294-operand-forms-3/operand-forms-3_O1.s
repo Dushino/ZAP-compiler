@@ -768,7 +768,6 @@ _MAIN$TL                = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 149:     tw = (sp^.b1f - sp^.w2f) + sp^.b2f
 	LDA (_SP)
 	STA __TMP1
-	STZ __TMP1+1
 	LDY #$05
 	LDA (_SP),Y
 	TAX
@@ -780,7 +779,7 @@ _MAIN$TL                = __LVSLOT_1
 	STA __TMP1
 	TXA
 	EOR #$FF
-	ADC __TMP1+1
+	ADC #$00
 	STA __TMP1+1
 	LDY #$01
 	LDA (_SP),Y
@@ -877,7 +876,7 @@ _MAIN$TL                = __LVSLOT_1
 	LDA __MATH_STACK+0
 	CMP __TMP0
 	BNE __ZAP_else_8
-	CPX __TMP0+1
+	CPX #$00
 	BNE __ZAP_else_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 154:         res[3] = 1
 	LDA #$01
@@ -964,13 +963,13 @@ __ZAP_endif_13:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	CMP _KL+3
 	BNE __ZAP_else_16
@@ -1269,7 +1268,7 @@ __ZAP_NO_CARRY_24:
 	ADC __TMP0
 	TAY
 	TXA
-	ADC __TMP0+1
+	ADC #$00
 	TAX
 	TYA
 	STX __TMP0
@@ -1410,7 +1409,7 @@ __ZAP_NO_CARRY_24:
 	LDA __MATH_STACK+0
 	CMP __TMP0
 	BNE __ZAP_else_25
-	CPX __TMP0+1
+	CPX #$00
 	BNE __ZAP_else_25
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 184:         res[13] = 1
 	LDA #$01
@@ -2143,13 +2142,13 @@ __ZAP_NO_CARRY_53:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	CMP _KL+11
 	BNE __ZAP_else_50
@@ -2346,11 +2345,10 @@ __ZAP_endif_51:
 	STA _RES+116
 	TXA
 	STA _RES+117
-	LDA #$00
-	STA _RES+118
-	STA _RES+119
+	LDY #$00
+	STY _RES+118
+	STY _RES+119
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 237:     tb = ((plx + 0)^ + (pbx + 1)^) >> 1
-	TAY
 	LDA (_PLX)
 	STA __MATH0
 	INY
@@ -2471,13 +2469,13 @@ __ZAP_endif_51:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _MAIN$TL
@@ -2584,14 +2582,13 @@ __ZAP_endif_58:
 	LDA _B2
 	JSR _FBX
 	STA __TMP0
-	STZ __TMP0+1
 	PLX
 	PLA
 	CLC
 	ADC __TMP0
 	STA __TMP0
 	TXA
-	ADC __TMP0+1
+	ADC #$00
 	STA __TMP0+1
 	LDA _KW+6
 	LDX _KW+7
@@ -2826,13 +2823,13 @@ __ZAP_NO_CARRY_69:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _PL$X

@@ -74,20 +74,19 @@ _MAIN$I                 = __LVSLOT_1
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 32:     r[5] = LOWW(ca[i].z)        ; 14464
 	TYA
-	STA __TMP3
 	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$01
 	BCC __ZAP_NO_CARRY_1
 	INC __TMP4
 __ZAP_NO_CARRY_1:
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$01
 	BCC __ZAP_NO_CARRY_2
 	INC __TMP4
 __ZAP_NO_CARRY_2:
@@ -156,9 +155,8 @@ __ZAP_NO_CARRY_2:
 	STX _R+25
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 40:     r[13] = m[i][i + 1]         ; 0
 	LDA #$01
-	STA __TMP3
 	ASL A
-	ADC __TMP3
+	ADC #$01
 	ASL A
 	STA __TMP1
 	LDA #$01

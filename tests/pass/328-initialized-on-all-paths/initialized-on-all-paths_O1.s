@@ -96,14 +96,13 @@ _MAIN$LAST              = __LVSLOT_1
 	LDA #$01
 	JSR _BY_SWITCH
 	STA __TMP0
-	STZ __TMP0+1
 	PLX
 	PLA
 	CLC
 	ADC __TMP0
 	TAY
 	TXA
-	ADC __TMP0+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R
@@ -134,7 +133,7 @@ _MAIN$LAST              = __LVSLOT_1
 	ADC __TMP0
 	TAY
 	TXA
-	ADC __TMP0+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+6

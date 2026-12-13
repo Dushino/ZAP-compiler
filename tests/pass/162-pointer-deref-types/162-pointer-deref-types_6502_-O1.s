@@ -34,16 +34,15 @@ _WARR:	.res 6
 GLOBAL_START:
 ; Globals initialization
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 21: byte result @40000 = 0
-	LDA #$00
-	STA _RESULT
+	LDX #$00
+	STX _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 23: byte  bval = 0
-	STA _BVAL
+	STX _BVAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 24: word  wval = 0
-	STA _WVAL
-	STA _WVAL+1
+	STX _WVAL
+	STX _WVAL+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 26: byte  barr[3] = {$AA, $BB, $CC}
 	; Copy array [170, 187, 204] (3 elements)
-	TAX
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X
 	STA _BARR,X

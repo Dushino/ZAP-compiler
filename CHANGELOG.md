@@ -55,6 +55,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Values of registers and variables are followed across branches and labels. A variable
   whose address is never used (`@x`, `asm`) cannot change through a pointer or `POKE`.
 - A constant stored repeatedly waits in a free `X` or `Y`.
+- A value that goes to `X` or `Y` is loaded there at once (`LDY #$0C` instead of `LDA #$0C … TAY`), a
+  variable with a known value is used as a constant in every instruction, and a comparison of
+  two known values is decided by the compiler.
+- **Zero page** (also without `-O1`): only the temporaries that the program really uses are reserved
+  (it was always 50 bytes), pointers sharing a slot are counted once. When zero page is too
+  small, the most used variables get it, counted by the depth of loops.
+- **Comparisons of `word` and `long` array elements** go byte by byte without temporaries (also
+  without `-O1`); an index used by both sides is loaded once.
 - The test programs are 5.8 % (65C02) and 7.0 % (6502) shorter, array loops up to 28 % faster.
 - **An interrupt handler must save every register it changes**, `X` and `Y` included: the
   program now keeps values in them during whole loops.
@@ -98,6 +106,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function did not have to set.
 - Names used only in `asm` blocks nested in `if` / loops, or only in struct literals, were
   removed as unused.
+- **A variable named like a type** (`word t` with `struct T`) could not be assigned in the first
+  statement of a procedure.
+- The warning about a **recursive call that overwrites a variable** did not appear when the call
+  was in the condition of an `if` or a loop.
 - Warnings showed a wrong line number in files with `.include` or `.ifdef` lines.
 - `lib/atari/PIA.zap` contained a misspelled directive.
 

@@ -350,13 +350,13 @@ _MAIN$TL                = __LVSLOT_1
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _MAIN$TL
@@ -837,13 +837,13 @@ _MAIN$TL                = __LVSLOT_1
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _MAIN$TL
@@ -934,13 +934,13 @@ _MAIN$TL                = __LVSLOT_1
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _MAIN$TL
@@ -2001,7 +2001,7 @@ __ZAP_NO_CARRY_7:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/319-constant-operands-targets-2/constant-operands-targets-2.zap 228:     res[87] = st.fw
 	LDA __MATH0
@@ -2064,7 +2064,7 @@ __ZAP_NO_CARRY_7:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/319-constant-operands-targets-2/constant-operands-targets-2.zap 234:     res[90] = st.fw
 	LDA __MATH0
@@ -2414,7 +2414,7 @@ __ZAP_NO_CARRY_11:
 	LDA _B1
 	STX __MATH0+2
 	STX __MATH0+3
-	ORA __MATH1
+	ORA #$64
 	STA _PL$X
 	STX _PL$X+1
 	STX _PL$X+2
@@ -2461,11 +2461,8 @@ __ZAP_NO_CARRY_11:
 	LDX #$00
 	STX __MATH0+2
 	STX __MATH0+3
-	LDA #$2C
-	STA __MATH1
 	STX __MATH1+3
-	LDA __MATH0
-	EOR __MATH1
+	EOR #$2C
 	STA _PL$X
 	LDY #$01
 	STY _PL$X+1
@@ -2573,19 +2570,13 @@ __ZAP_NO_CARRY_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/319-constant-operands-targets-2/constant-operands-targets-2.zap 285:     pL(w1 | 300)
 	LDA _W1
 	LDX _W1+1
-	STA __MATH0
 	LDY #$00
 	STY __MATH0+2
 	STY __MATH0+3
-	LDA #$2C
-	STA __MATH1
-	LDA #$01
-	STA __MATH1+1
-	LDA __MATH0
-	ORA __MATH1
+	ORA #$2C
 	STA __MATH0
 	TXA
-	ORA __MATH1+1
+	ORA #$01
 	STA __MATH0+1
 	LDA __MATH0
 	STA _PL$X

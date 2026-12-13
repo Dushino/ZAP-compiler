@@ -14,16 +14,13 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP0                  = __LVSLOT_5
 ; Fixed-address variables
 _RESULT                 = $9C40
-; Shared slots (for aliased locals)
-__LVSLOT_5:	.res 2
 ; Byte variables
 _G_BYTE:	.res 1
 ; Word variables
 _G_WORD:	.res 2
-; ZP usage: 5 of 256 bytes ($00-$04), 251 free
+; ZP usage: 3 of 256 bytes ($00-$02), 253 free
 ; ---------------------------------------------------------------------------
 
 
@@ -122,9 +119,7 @@ __ZAP_else_22:
 __ZAP_endif_23:
 ; /home/dusan/src/ZAP-compiler/tests/pass/149-uninit-vars/149-uninit-vars.zap 80:     if l_warr[0] == 0
 	LDA _MAIN$L_WARR
-	LDX _MAIN$L_WARR+1
-	STX __TMP0
-	ORA __TMP0
+	ORA _MAIN$L_WARR+1
 	BNE __ZAP_else_25
 ; /home/dusan/src/ZAP-compiler/tests/pass/149-uninit-vars/149-uninit-vars.zap 81:         result = result + 1     ; 9
 	INC _RESULT
@@ -133,9 +128,7 @@ __ZAP_else_25:
 __ZAP_endif_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/149-uninit-vars/149-uninit-vars.zap 83:     if l_warr[1] == 0
 	LDA _MAIN$L_WARR+2
-	LDX _MAIN$L_WARR+3
-	STX __TMP0
-	ORA __TMP0
+	ORA _MAIN$L_WARR+3
 	BNE __ZAP_else_28
 ; /home/dusan/src/ZAP-compiler/tests/pass/149-uninit-vars/149-uninit-vars.zap 84:         result = result + 1     ; 10
 	INC _RESULT

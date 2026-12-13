@@ -74,19 +74,15 @@ _MAIN$SUM               = __LVSLOT_5
 	LDA #$2C
 	STA _MAIN$S+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 47:     if s.data[0] == 11
-	LDA #$0B
-	CMP #$0B
-	BNE __ZAP_then_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 48:         result = result + 1     ; 1
 	INC _RESULT
-__ZAP_then_6:
+; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 50:     if s.data[3] == 44
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 51:         result = result + 1     ; 2
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 55:     i = 2
-	LDA #$02
-	STA _MAIN$I
+	LDY #$02
+	STY _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 56:     s.data[i] = 33
-	TAY
 	LDA #$21
 	STA _MAIN$S,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 57:     if s.data[2] == 33
@@ -99,19 +95,20 @@ __ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 60:     if s.data[i] == 33
 	LDA _MAIN$S,Y
 	CMP #$21
-	BNE __ZAP_then_15
+	BNE __ZAP_else_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 61:         result = result + 1     ; 4
 	INC _RESULT
-__ZAP_then_15:
+__ZAP_else_10:
+; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 65:     if p.data[0] == 1
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 66:         result = result + 1     ; 5
 	INC _RESULT
+; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 68:     if p.data[3] == 4
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 69:         result = result + 1     ; 6
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 73:     sum = 0
-	LDA #$00
-	STA _MAIN$SUM
+	LDY #$00
+	STY _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 74:     for j = 0 to 4
-	TAY
 __ZAP_for_body_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 75:         sum = sum + p.data[j]
 	LDA _MAIN$P,Y
@@ -159,15 +156,8 @@ __ZAP_else_29:
 	LDA #$03
 	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 92:     if w.vals[0] == 1000
-	LDA #$E8
-	LDX #$03
-	CMP #$E8
-	BNE __ZAP_else_32
-	CPX #$03
-	BNE __ZAP_else_32
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 93:         result = result + 1     ; 10
 	INC _RESULT
-__ZAP_else_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 95:     k = 1
 	LDA #$01
 	STA _MAIN$K

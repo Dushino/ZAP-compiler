@@ -113,13 +113,10 @@ _IN_LOOPS$L             = __LVSLOT_6
 	STX _IN_LOOPS$L+2
 	STX _IN_LOOPS$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 28:   w = 7
-; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 29:   while i < 3               ; w is 7 in every pass
 	LDY #$07
+; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 29:   while i < 3               ; w is 7 in every pass
 __ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 30:     w = 7
-	STY _IN_LOOPS$W
-	LDA #$00
-	STA _IN_LOOPS$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 31:     l += 1
 	INC _IN_LOOPS$L
 	BNE __ZAP_SKIP_INC32_4
@@ -132,10 +129,10 @@ __ZAP_SKIP_INC32_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 32:     g += w
 	CLC
 	LDA _G
-	ADC _IN_LOOPS$W
+	ADC #$07
 	STA _G
 	LDA _G+1
-	ADC _IN_LOOPS$W+1
+	ADC #$00
 	STA _G+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 33:     i += 1
 	INX
@@ -152,14 +149,11 @@ __ZAP_SKIP_INC32_4:
 	STA _R+14
 	STX _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 37:   i = 0
-; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 38:   while i <= 9              ; i < 10
 	LDX #$00
-	LDY #$00
+; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 38:   while i <= 9              ; i < 10
 __ZAP_while_body_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 39:     w = 7
-	LDA #$07
-	STA _IN_LOOPS$W
-	STY _IN_LOOPS$W+1
+	STY _IN_LOOPS$W
 ; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 40:     if i > 4                ; i >= 5
 	CPX #$05
 	BCC __ZAP_else_8
@@ -173,7 +167,7 @@ __ZAP_else_8:
 	ADC _IN_LOOPS$W
 	STA _G
 	LDA _G+1
-	ADC _IN_LOOPS$W+1
+	ADC #$00
 	STA _G+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/341-superfluous-stores/superfluous-stores.zap 44:     i += 1
 	INX

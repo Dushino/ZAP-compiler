@@ -744,7 +744,7 @@ _MAIN$TL                = __LVSLOT_1
 	TAY
 	TXA
 	EOR #$FF
-	ADC __TMP1+1
+	ADC #$00
 	TAX
 	TYA
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 150:     res[1] = tw
@@ -826,7 +826,7 @@ __ZAP_endif_10:
 	LDX _KW+1
 	CMP __TMP0
 	BNE __ZAP_else_12
-	CPX __TMP0+1
+	CPX #$00
 	BNE __ZAP_else_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 159:         res[4] = 1
 	TYA
@@ -861,9 +861,9 @@ __ZAP_endif_13:
 	EOR __MATH1
 	STA __MATH0
 	TYA
-	EOR __MATH1+1
-	EOR __MATH1+2
-	EOR __MATH1+3
+	EOR #$00
+	EOR #$00
+	EOR #$00
 	CMP _KL+3
 	BNE __ZAP_else_16
 	CMP _KL+2
@@ -1024,11 +1024,10 @@ __ZAP_NO_CARRY_20:
 	STA _RES+36
 	TXA
 	STA _RES+37
-	LDA #$00
-	STA _RES+38
-	STA _RES+39
+	LDY #$00
+	STY _RES+38
+	STY _RES+39
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 177:     tb = pb0^ | w2
-	TAY
 	LDA (_PB0),Y
 	ORA _W2
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 178:     res[10] = tb
@@ -1525,7 +1524,7 @@ __ZAP_NO_CARRY_37:
 	ORA __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	ORA __MATH1+1
+	ORA #$00
 	STA __MATH0+1
 	LDA __MATH0
 	STA _MAIN$TL
@@ -1555,7 +1554,7 @@ __ZAP_NO_CARRY_37:
 	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_40
-	CPX __TMP0+1
+	CPX #$00
 	BNE __ZAP_else_40
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 214:         res[23] = 1
 	LDA #$01

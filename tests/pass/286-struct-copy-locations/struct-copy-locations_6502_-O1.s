@@ -234,18 +234,17 @@ _MAIN$L3                = __LVSLOT_5
 	STX _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/286-struct-copy-locations/struct-copy-locations.zap 46:     arr[i] = l1
 	LDA #$02
-	STA __TMP3
 	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$02
 	BCC __ZAP_NO_CARRY_1
 	INC __TMP4
 __ZAP_NO_CARRY_1:
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$02
 	BCC __ZAP_NO_CARRY_2
 	INC __TMP4
 __ZAP_NO_CARRY_2:
@@ -444,13 +443,13 @@ __ZAP_NO_CARRY_3:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$02
 	BCC __ZAP_NO_CARRY_4
 	INC __TMP4
 __ZAP_NO_CARRY_4:
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$02
 	BCC __ZAP_NO_CARRY_5
 	INC __TMP4
 __ZAP_NO_CARRY_5:
@@ -690,13 +689,13 @@ __ZAP_NO_CARRY_17:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$02
 	BCC __ZAP_NO_CARRY_18
 	INC __TMP4
 __ZAP_NO_CARRY_18:
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$02
 	BCC __ZAP_NO_CARRY_19
 	INC __TMP4
 __ZAP_NO_CARRY_19:
@@ -876,13 +875,13 @@ __ZAP_NO_CARRY_27:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$02
 	BCC __ZAP_NO_CARRY_28
 	INC __TMP4
 __ZAP_NO_CARRY_28:
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$02
 	BCC __ZAP_NO_CARRY_29
 	INC __TMP4
 __ZAP_NO_CARRY_29:
@@ -953,18 +952,17 @@ __ZAP_NO_CARRY_37:
 	JMP __ZAP_else_30
 __ZAP_cond_next_35:
 	LDA #$02
-	STA __TMP3
 	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$02
 	BCC __ZAP_NO_CARRY_38
 	INC __TMP4
 __ZAP_NO_CARRY_38:
 	ASL A
 	ROL __TMP4
-	ADC __TMP3
+	ADC #$02
 	BCC __ZAP_NO_CARRY_39
 	INC __TMP4
 __ZAP_NO_CARRY_39:

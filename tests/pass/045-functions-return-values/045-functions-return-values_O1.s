@@ -59,13 +59,11 @@ _MAIN$W1                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/045-functions-return-values/045-functions-return-values.zap 12:     byte r1 = lo($12ab)       ; low byte expected $ab
 	JSR _LO
 ; /home/dusan/src/ZAP-compiler/tests/pass/045-functions-return-values/045-functions-return-values.zap 13:     word w1 = widen(1)
-	LDA #$01
 	JSR _WIDEN
-	STA _MAIN$W1
 ; /home/dusan/src/ZAP-compiler/tests/pass/045-functions-return-values/045-functions-return-values.zap 14:     result = r1 + w1          ; $ab + 1 -> $ac
 	LDA #$AB
 	CLC
-	ADC _MAIN$W1
+	ADC #$01
 	STA _RESULT
 	RTS
 

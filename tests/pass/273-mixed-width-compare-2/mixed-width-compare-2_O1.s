@@ -245,13 +245,13 @@ __ZAP_endif_11:
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
-	TXA
+	LDA #$00
 	EOR __MATH1+1
 	STA __MATH0+1
-	TXA
+	LDA #$00
 	EOR __MATH1+2
 	STA __MATH0+2
-	TXA
+	LDA #$00
 	EOR __MATH1+3
 	BNE __ZAP_else_14
 	LDA __MATH0+2
@@ -283,8 +283,6 @@ __ZAP_endif_15:
 	STZ __TMP0+1
 	LDA _KB+5
 	CMP __TMP0
-	BNE __ZAP_else_18
-	CPX __TMP0+1
 	BNE __ZAP_else_18
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 75:         res[5] = 1
 	LDA #$01
@@ -483,9 +481,7 @@ __ZAP_else_38:
 	STZ _RES+43
 __ZAP_endif_39:
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 104:     if kb[11] == (b1 << 8)
-	STZ __TMP0
 	LDA _KB+11
-	CMP __TMP0
 	BNE __ZAP_else_41
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 105:         res[11] = 1
 	LDA #$01
@@ -1061,13 +1057,9 @@ __ZAP_endif_106:
 	SEC
 	SBC _W2
 	AND _B2
-	LDX #$00
 	STA __TMP0
-	STZ __TMP0+1
 	LDA _KB+29
 	CMP __TMP0
-	BNE __ZAP_else_108
-	CPX __TMP0+1
 	BNE __ZAP_else_108
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 195:         res[29] = 1
 	LDA #$01
@@ -1367,11 +1359,8 @@ __ZAP_endif_138:
 __ZAP_NO_CARRY_145:
 	AND _B2
 	STA __TMP0
-	STZ __TMP0+1
 	LDA _KB+37
 	CMP __TMP0
-	BNE __ZAP_else_142
-	CPX __TMP0+1
 	BNE __ZAP_else_142
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 235:         res[37] = 1
 	LDA #$01
@@ -1642,7 +1631,7 @@ __ZAP_endif_175:
 	LDX _KW+11
 	CMP __TMP0
 	BNE __ZAP_else_178
-	CPX __TMP0+1
+	CPX #$00
 	BNE __ZAP_else_178
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 275:         res[45] = 1
 	LDA #$01
@@ -1853,11 +1842,10 @@ __ZAP_else_198:
 __ZAP_endif_199:
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 304:     if kw[11] == (b1 << 8)
 	LDX _B1
-	STZ __TMP0
 	STX __TMP0+1
 	LDA _KW+22
 	LDX _KW+23
-	CMP __TMP0
+	CMP #$00
 	BNE __ZAP_else_202
 	CPX __TMP0+1
 	BNE __ZAP_else_202
@@ -1917,12 +1905,11 @@ __ZAP_endif_207:
 	LDA _B1
 	LSR
 	STA __TMP0
-	STZ __TMP0+1
 	LDA _KW+26
 	LDX _KW+27
 	CMP __TMP0
 	BNE __ZAP_else_212
-	CPX __TMP0+1
+	CPX #$00
 	BNE __ZAP_else_212
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 315:         res[53] = 1
 	LDA #$01
@@ -1974,14 +1961,11 @@ __ZAP_endif_217:
 	LDA _B2
 	EOR #$FF
 	STA __TMP0
-	LDA #$00
-	EOR #$FF
-	STA __TMP0+1
 	LDA _KW+30
 	LDX _KW+31
 	CMP __TMP0
 	BNE __ZAP_else_220
-	CPX __TMP0+1
+	CPX #$FF
 	BNE __ZAP_else_220
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 325:         res[55] = 1
 	LDA #$01
@@ -2105,12 +2089,11 @@ __ZAP_endif_235:
 __ZAP_NO_CARRY_241:
 	AND _B2
 	STA __TMP0
-	STZ __TMP0+1
 	LDA _KW+38
 	LDX _KW+39
 	CMP __TMP0
 	BNE __ZAP_else_238
-	CPX __TMP0+1
+	CPX #$00
 	BNE __ZAP_else_238
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 345:         res[59] = 1
 	LDA #$01
@@ -2504,12 +2487,11 @@ __ZAP_endif_278:
 	SBC _W2
 	AND _B2
 	STA __TMP0
-	STZ __TMP0+1
 	LDA _KW+58
 	LDX _KW+59
 	CMP __TMP0
 	BNE __ZAP_else_282
-	CPX __TMP0+1
+	CPX #$00
 	BNE __ZAP_else_282
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 395:         res[69] = 1
 	LDA #$01
@@ -2813,12 +2795,11 @@ __ZAP_endif_312:
 __ZAP_NO_CARRY_319:
 	AND _B2
 	STA __TMP0
-	STZ __TMP0+1
 	LDA _KW+74
 	LDX _KW+75
 	CMP __TMP0
 	BNE __ZAP_else_316
-	CPX __TMP0+1
+	CPX #$00
 	BNE __ZAP_else_316
 ; /home/dusan/src/ZAP-compiler/tests/pass/273-mixed-width-compare-2/mixed-width-compare-2.zap 435:         res[77] = 1
 	LDA #$01
@@ -3041,8 +3022,8 @@ __ZAP_endif_339:
 	EOR __MATH1+1
 	STA __MATH0+1
 	LDA #$00
-	EOR __MATH1+2
-	EOR __MATH1+3
+	EOR #$00
+	EOR #$00
 	CMP _KL+15
 	BNE __ZAP_else_342
 	CMP _KL+14
@@ -3121,18 +3102,15 @@ __ZAP_endif_347:
 	STA __MATH0
 	LDA _B2
 	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
 	LDA _W1+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA #$00
-	AND __MATH1+2
-	AND __MATH1+3
+	AND #$00
+	AND #$00
 	CMP _KL+23
 	BNE __ZAP_else_350
 	CMP _KL+22
@@ -3654,13 +3632,13 @@ __ZAP_endif_403:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	CMP _KL+79
 	BNE __ZAP_else_406
 	LDA __MATH0+2
@@ -4097,18 +4075,17 @@ __ZAP_endif_443:
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
-	STZ __MATH1+1
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	CMP _KL+119
 	BNE __ZAP_else_446
 	LDA __MATH0+2
@@ -4449,13 +4426,13 @@ __ZAP_endif_475:
 	AND __MATH1
 	STA __MATH0
 	LDA __MATH0+1
-	AND __MATH1+1
+	AND #$00
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	CMP _KL+151
 	BNE __ZAP_else_478
 	LDA __MATH0+2

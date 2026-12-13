@@ -52,10 +52,10 @@ _MAIN$W                 = __LVSLOT_1
 	ASL A
 	ROL __TMP4
 	CLC
-	ADC __TMP3
+	ADC #$64
 	TAX
 	LDA __TMP4
-	ADC __TMP3+1
+	ADC #$00
 	STA __TMP4
 	TXA
 	LDX __TMP4

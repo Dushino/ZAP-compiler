@@ -605,7 +605,7 @@ __ZAP_NO_CARRY_2:
 	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_3
-	CPX __TMP0+1
+	CPX #$00
 	BNE __ZAP_else_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 142:         res[3] = 1
 	LDA #$01

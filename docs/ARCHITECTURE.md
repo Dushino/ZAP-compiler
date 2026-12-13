@@ -442,8 +442,8 @@ everything that it calls. Handlers are separated from each other as well, becaus
 - `CodeGen.gen_routine()` generates a routine with the usual names (`__TMP0`, `JSR ADD32`) while
   `use_context(n)` collects the temporaries and runtime routines of the context, and then renames them
   (`rename()`; ASM blocks are left alone). The footer emits the runtime routines once per context.
-- `measure_contexts()` generates the routines of the handlers on trial before the final
-  `assign_zeropage()`, which then keeps room for their temporaries.
+- `place_in_zeropage()` generates the routines of the handlers on trial to find out which temporaries they
+  need; `assign_zeropage()` keeps room for them.
 - A LONG result is in `__MATH0` of the context of the *function*; `_long_results()` copies it behind the
   `JSR` when the caller belongs to another context.
 - A routine called from two contexts belongs to the handler; `_warn_shared_with_interrupt()` reports it.
@@ -477,7 +477,8 @@ needed (`LoopPointer.page`): `label + k,Y`.
 
 `CodeGen._location_byte()` gives the operand for byte k of any location and moves Y. Copies, `+ - & | ^`
 and tests for zero work byte by byte: `_wide_operand_bytes(walking=True)` returns `(p)@place` for an
-element that a pointer follows, `_place_operands()` loads the registers and `_next_byte()` emits the `INY`.
+element that a pointer follows, `_place_operands()` loads the registers and `_walk()` emits the `INY` or
+`DEY`. Comparisons of such elements work the same way (`_emit_wide_relational_branch()`).
 
 In the code, `_gen_location()` asks `LoopCodegen.location()` first, so loads, stores, compound
 assignments, fields and addresses all use the pointers; `PEEK` and `POKE` use `raw_location()`.
@@ -508,7 +509,7 @@ with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_locatio
 
 ## Zero Page Allocation
 
-After semantic analysis, the compiler computes a priority score for each local variable based on loop-nesting depth and access frequency (`zp_priority`). The highest-priority variables are placed in zero page (faster 2-byte addressing) up to the available ZP budget. All other locals use absolute 3-byte addressing.
+`prioritize_for_zeropage()` counts the uses of every scalar variable, weighted by the loops around them (`zp_priority`). `assign_zeropage()` gives zero page first to what must be there (`#ZP`, shared slots of local scalars, temporaries), then to pointers and finally to global and static scalars, the most used ones first. The rest uses absolute 3-byte addressing.
 
 The ZP budget is determined by the first usable ZP address:
 - **`-cfg <path>`** (recommended): reads the ld65 linker config and automatically extracts the ZP start address from the `MEMORY`/`SEGMENTS` blocks. This keeps the compiler and linker in sync.

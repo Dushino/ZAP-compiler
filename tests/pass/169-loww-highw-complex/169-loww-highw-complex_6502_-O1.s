@@ -193,24 +193,16 @@ __ZAP_else_12:
 	STA _MAIN$TW
 	STX _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 50:     if tw == $0011
-	CMP #$11
-	BNE __ZAP_else_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 51:         result = result + 1
 	INC _RESULT
-__ZAP_else_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 55:     tw = HIGHW(ls.val)
 	LDA #$BB
 	LDX #$AA
 	STA _MAIN$TW
 	STX _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 56:     if tw == $AABB
-	CMP #$BB
-	BNE __ZAP_else_19
-	CPX #$AA
-	BNE __ZAP_else_19
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 57:         result = result + 1
 	INC _RESULT
-__ZAP_else_19:
 	RTS
 
 

@@ -1,5 +1,46 @@
 # Progress Tracker
 
+## Small items found during the work on loops and interrupts (2026-12-13)
+
+- **`regopt.py`**: `_load_where_needed()`: `LDA m / … / TAY` → `LDY m`, also with `STA v` in between
+  (proposal of the user); `CMP m`, `ADC m`, `AND m` … with a known value of m → immediate operand;
+  a comparison of two known values sets N, Z and C.
+- **`compiler_pipeline`**: regopt and the control-flow passes alternate until nothing changes. They used to
+  stop after 6 rounds, and a chain of known conditions kept the rest of the program unoptimised
+  (test 258 needs 17 rounds; 10 of 620 compilations needed more than 6).
+- **Zero page**: `prioritize_for_zeropage()` replaces `prioritize_locals_to_zp()`, which never counted
+  anything; `place_in_zeropage()` measures the temporaries on trial instead of reserving 50 bytes;
+  pointers with a shared slot are counted once; hidden loop pointers without a place take no memory;
+  pointers used as `(_NAME),y` in ASM blocks come first. With `-ZPSTART 225` a program with 31 bytes of
+  zero page used 8 of them, now 29.
+- **`codegen_expr.py`**: elements of 2 and 4 bytes are compared byte by byte (`_walk()` moves Y up and down);
+  `ws[b] = wt[b]` loads the index once; `gen_vars()` (a second, unused copy, 422 lines) removed.
+- **`codegen_loops.py`**: a computed base address goes directly into the hidden pointer.
+- **Invalid assembly in loops over WORD arrays** (an error of the previous steps, found by `loopfuzz.py` in 2 of
+  1 500 programs): in `wb[c + d] = ta[c].x | wa[c]` two elements need `(pointer),Y` with different
+  offsets; `_place_operands()` did not notice it when another element had the offset of the second
+  one in X, and the internal operand `(p)@(…)` got into the code. Test 345.
+- **`generated_tests/flow/loopmix.py`** (new): every combination of 12 kinds of elements in four statements
+  with BYTE and WORD counters. The first version found nothing in the previous compiler, because
+  all its arrays stayed in one page; now 34 of the first 450 programs fail there.
+- **`parser.py`**: one `_is_declaration_start()`: a variable named like a type can be assigned in the first
+  statement.
+- **`dce.py`** keeps source positions and looks into FOR bodies; the warning about a recursive call works
+  also in conditions.
+- **Documentation**: values longer than one byte shared with an interrupt handler, order of zero page.
+
+All tests against the state before: size −1.39 % (65C02) / −1.42 % (6502) with -O1 and −0.04 % without it, cycles −0.34 % / −0.38 % and −0.07 %;
+no test is larger or slower.
+
+Verification, 0 differences at the end:
+- `make tests` 311 pass + 178 fail (new: 344, 345); `asmfuzz.py` 120 000 + 30 000, `fuzz.py` 1 500, `irqfuzz.py` 80
+  programs with 136 471 interrupts, `loopfuzz.py` 1 500 (2 wrong, see above) and 1 200 after the correction,
+  `loopmix.py` 936 programs, `smallzp.py` 3 090 runs, `far.py` 4 105
+- combo 23 484, leaves 5 × 29 880, const 19 064, truth 7 380, storecombo 38 376, ptrcombo 28 256, argcombo
+  179 136, cmpcombo 12 960 × 4; examples 132 builds; the BIOS has the same size as before
+- repeated after the correction of the loops: `irqfuzz.py` 60, `smallzp.py` 3 100 runs, `fuzz.py` 500, `cmpcombo.py`
+  completely; not run: `--const` in all contexts, `mathcheck.py`
+
 ## Code that runs in interrupts has its own memory (2026-12-13)
 
 A ZAP procedure called from an interrupt handler shared slots of local variables, `__TMP0` … `__MATH1`

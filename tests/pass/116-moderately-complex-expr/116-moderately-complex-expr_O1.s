@@ -54,31 +54,25 @@ _MAIN$E                 = __LVSLOT_5
 _MAIN$F                 = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 6:     byte a = 1
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 7:     byte b = 2
-	LDA #$02
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 8:     byte c = 3
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 9:     byte d = 4
-	LDA #$04
-	STA _MAIN$D
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 10:     byte e = 5
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 11:     byte f = 6
-	LDA #$06
-	STA _MAIN$F
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 14:     result = ((a + b) * (c + d)) + ((e + f) * 2)
 	LDA #$01
 	CLC
-	ADC _MAIN$B
+	ADC #$02
 	STA __TMP1
 	LDA #$03
 	CLC
-	ADC _MAIN$D
+	ADC #$04
 	STA __MATH0
 	LDA __TMP1
 	JSR __MUL8_A
 	STA __TMP1
 	LDA #$05
 	CLC
-	ADC _MAIN$F
+	ADC #$06
 	ASL A
 	CLC
 	ADC __TMP1

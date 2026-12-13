@@ -45,29 +45,21 @@ _MAIN$ARR               = __LVSLOT_1
 _MAIN$SUM               = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/009-arrays-1d-word/009-arrays-1d-word.zap 6:     arr[0] = 1000
 ; /home/dusan/src/ZAP-compiler/tests/pass/009-arrays-1d-word/009-arrays-1d-word.zap 7:     arr[1] = 2000
-	LDA #$D0
-	LDX #$07
-	STA _MAIN$ARR+2
-	STX _MAIN$ARR+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/009-arrays-1d-word/009-arrays-1d-word.zap 8:     arr[2] = 3000
-	LDA #$B8
-	LDX #$0B
-	STA _MAIN$ARR+4
-	STX _MAIN$ARR+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/009-arrays-1d-word/009-arrays-1d-word.zap 9:     sum = arr[0] + arr[1] + arr[2]
 	LDA #$E8
 	CLC
-	ADC _MAIN$ARR+2
+	ADC #$D0
 	TAY
 	LDA #$03
-	ADC _MAIN$ARR+3
+	ADC #$07
 	TAX
 	TYA
 	CLC
-	ADC _MAIN$ARR+4
+	ADC #$B8
 	TAY
 	TXA
-	ADC _MAIN$ARR+5
+	ADC #$0B
 	TAX
 	TYA
 ; /home/dusan/src/ZAP-compiler/tests/pass/009-arrays-1d-word/009-arrays-1d-word.zap 10:     result = sum

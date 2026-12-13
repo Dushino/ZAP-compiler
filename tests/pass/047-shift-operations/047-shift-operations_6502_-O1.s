@@ -36,10 +36,9 @@ _MAIN:
 _MAIN$SHIFT             = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/047-shift-operations/047-shift-operations.zap 4:     byte shift = 5
 	LDA #$05
-	STA _MAIN$SHIFT
 ; /home/dusan/src/ZAP-compiler/tests/pass/047-shift-operations/047-shift-operations.zap 5:     result = shift + shift
 	CLC
-	ADC _MAIN$SHIFT
+	ADC #$05
 	STA _RESULT
 	RTS
 

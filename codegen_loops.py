@@ -660,8 +660,7 @@ class LoopCodegen:
         position = None if value is None else value * offset.scale & 0xFFFF
         for lp in pages:
             label, pointer, off, terms = lp.base
-            mode, place, rest = cg._gen_location_at((label, pointer, off + ((position or 0) & 0xFF00), terms), 2)
-            self._store_address(self._symbol(lp).asm_name(), mode, place, rest)
+            self._store_address(self._symbol(lp).asm_name(), (label, pointer, off + ((position or 0) & 0xFF00), terms))
         if position is not None:
             cg.emit(f"\tLDA #${position & 0xFF:02X}")
             cg.emit(f"\tSTA {name}")
@@ -675,9 +674,18 @@ class LoopCodegen:
             cg.emit(f"\tSTA {self._symbol(lp).asm_name()}+1")
 
     # Address of a location → pointer.
-    def _store_address(self, name: str, mode: str, place: str, off: int) -> None:
-        """The location comes from CodeGen._gen_location_at."""
+    def _store_address(self, name: str, where: Location) -> None:
+        """A computed address goes directly to the pointer instead of TMP0."""
         cg = self.cg
+        start: int = len(cg.code)
+        mode, place, off = cg._gen_location_at(where, 2, whole=True)
+        tmp0: str = cg._rewrite_internal_names("TMP0")
+        ends = [k for k in range(start, len(cg.code)) if re.match(rf"\tST[AX] {tmp0}(?:\+1)?$", cg.code[k])][-2:]
+        if place == "TMP0" and not off and len(ends) == 2 and ends[1] == len(cg.code) - 1:
+            for k in ends:
+                cg.code[k] = cg.code[k].replace(tmp0, name)
+            cg._idx_reg_cache.pop("TMP0", None)
+            return
         if mode == "abs":
             address = cg._label_plus(place, off)
             for part, byte in (("<", name), (">", f"{name}+1")):
@@ -705,10 +713,10 @@ class LoopCodegen:
                 off += value & 0xFF00
             else:
                 add_high = True
-        mode, place, rest = cg._gen_location_at((label, pointer, off, terms), 2)
         if not add_high:
-            self._store_address(name, mode, place, rest)
+            self._store_address(name, (label, pointer, off, terms))
             return
+        mode, place, rest = cg._gen_location_at((label, pointer, off, terms), 2)
         high = "X"
         if mode == "abs":
             address = cg._label_plus(place, rest)

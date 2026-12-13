@@ -61,18 +61,15 @@ _MAIN$LL                = __LVSLOT_3
 	STZ __MATH1+2
 	STZ __MATH1+3
 	LDA #$FF
-	AND __MATH1
+	AND #$AA
 	STA __MATH0
 	STA _MAIN$LL
 	STZ _MAIN$LL+1
 	STZ _MAIN$LL+2
 	STZ _MAIN$LL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 17:     if ll == $AA
-	CMP #$AA
-	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 18:         result = result + 1
 	INC _RESULT
-__ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 20:     if HIGHW(ll) == 0
 	STZ __TMP0
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 21:         result = result + 1
@@ -82,21 +79,16 @@ __ZAP_else_1:
 	STA _MAIN$AA
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 26:     bb = $AA
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 27:     ll = aa | bb
-	ORA __MATH1
+	ORA #$AA
 	STA __MATH0
 	STA _MAIN$LL
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 28:     if ll == $FF
-	CMP #$FF
-	BNE __ZAP_else_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 29:         result = result + 1
 	INC _RESULT
-__ZAP_else_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 31:     if HIGHW(ll) == 0
-	STZ __TMP0
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 32:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 36:     aa = $FF
-	LDA #$FF
 	STA _MAIN$AA
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 37:     bb = $55
 	LDA #$55
@@ -104,17 +96,13 @@ __ZAP_else_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 38:     ll = aa ^ bb
 	STA __MATH1
 	LDA #$FF
-	EOR __MATH1
+	EOR #$55
 	STA __MATH0
 	STA _MAIN$LL
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 39:     if ll == $AA
-	CMP #$AA
-	BNE __ZAP_else_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 40:         result = result + 1
 	INC _RESULT
-__ZAP_else_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 42:     if HIGHW(ll) == 0
-	STZ __TMP0
 ; /home/dusan/src/ZAP-compiler/tests/pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise.zap 43:         result = result + 1
 	INC _RESULT
 	RTS

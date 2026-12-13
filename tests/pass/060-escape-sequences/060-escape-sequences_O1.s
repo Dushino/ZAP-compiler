@@ -57,8 +57,6 @@ _MAIN$NEWLINE           = __LVSLOT_2
 _MAIN$STR               = __BSSSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/060-escape-sequences/060-escape-sequences.zap 6:     byte tab = '\t'
 ; /home/dusan/src/ZAP-compiler/tests/pass/060-escape-sequences/060-escape-sequences.zap 7:     byte newline = '\n'
-	LDA #$0A
-	STA _MAIN$NEWLINE
 ; /home/dusan/src/ZAP-compiler/tests/pass/060-escape-sequences/060-escape-sequences.zap 9:     byte str[4] = "\n\t\\"
 	LDA #<__STR_DATA_1
 	LDX #>__STR_DATA_1
@@ -73,7 +71,7 @@ _MAIN$STR               = __BSSSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/060-escape-sequences/060-escape-sequences.zap 12:     result1 = tab + newline
 	LDA #$09
 	CLC
-	ADC _MAIN$NEWLINE
+	ADC #$0A
 	STA _RESULT1
 ; /home/dusan/src/ZAP-compiler/tests/pass/060-escape-sequences/060-escape-sequences.zap 15:     result2 = str[2] ; Expect backslash
 	LDA _MAIN$STR+2

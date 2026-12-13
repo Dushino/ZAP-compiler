@@ -307,6 +307,12 @@
 - Changing temporaries or slots: compare the code of all tests with the previous compiler (it must be identical for programs without handlers) and run `irqfuzz.py`
 - Scripts with a process pool: Python 3.14 starts the workers fresh and re-imports the script, so `sys.argv` must not be changed at import; otherwise the workers test another compiler than intended. A new test must first FAIL on the old compiler
 
+## Zero page and rounds of -O1 (2026-12-13)
+- `place_in_zeropage()` generates all routines on trial to measure their temporaries; only what is used gets room. Output of `#warning` / `#info` is suppressed during the trial (`_on_trial`)
+- A pointer used as `(_NAME),y` in an ASM block works only in zero page, so it is placed before every other pointer; nothing reports it when it does not fit (ca65 does)
+- Never limit the rounds of regopt and the control-flow passes by a number: the code is correct, only worse, and no test says so. Compare the size per test (`bench.py`), a sum that gets better hid a test that became 40 % longer
+- `dataclasses.replace()` keeps the source position of an AST node, a constructor call loses it (warnings stay silent)
+
 ## Known fixed bugs
 - `codegen_expr.py` (was ~5168): `val & 0xFFFF` mask before LONG init was removed — it truncated bytes 2-3 for values > 65535
 - `compiler_pipeline.py:_predeclare_for_loop_temps`: `declare_temp` now takes `type_base: str` (was `is_word: bool`); end/step temps declared as LONG when loop var or bound is LONG; `RepeatUntilStmt` added to `scan_stmts` recursion

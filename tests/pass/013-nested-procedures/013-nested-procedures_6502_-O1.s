@@ -38,10 +38,9 @@ _INCREMENT_ALL$COUNT    = __LVSLOT_1
 	STA _INCREMENT_ALL$COUNT
 _INCREMENT_ALL$I        = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/013-nested-procedures/013-nested-procedures.zap 5:     i = 0
-	LDA #$00
-	STA _INCREMENT_ALL$I
+	LDX #$00
+	STX _INCREMENT_ALL$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/013-nested-procedures/013-nested-procedures.zap 6:     while i < count
-	TAX
 	JMP __ZAP_while_1
 __ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/013-nested-procedures/013-nested-procedures.zap 7:         result = result + 1

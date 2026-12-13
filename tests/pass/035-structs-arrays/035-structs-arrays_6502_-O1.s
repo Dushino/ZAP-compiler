@@ -43,11 +43,9 @@ _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 10:     r.values[1] = $14
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 11:     r.values[2] = $06
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 12:     result = r.values[0] + r.values[1] + r.values[2] ; $1C
-	LDA #$02
-	STA __TMP1
 	LDA #$14
 	CLC
-	ADC __TMP1
+	ADC #$02
 	STA __TMP1
 	LDA #$06
 	CLC

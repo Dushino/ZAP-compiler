@@ -189,13 +189,12 @@ __ZAP_INC_WORD_14:
 	LDA _B
 	LDX #$00
 	STA __TMP1
-	STZ __TMP1+1
 	LDA _B+255
 	CLC
 	ADC __TMP1
 	STA __TMP1
 	TXA
-	ADC __TMP1+1
+	ADC #$00
 	STA __TMP1+1
 	LDA _B+256
 	CLC
@@ -537,21 +536,18 @@ _WORDS$T                = __LVSLOT_4
 	STZ _WORDS$T+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 176:     for i = 0 to 9
 	LDY #$00
-	LDX #$01
 __ZAP_for_body_70:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 177:         w = 256
-	STZ _W
-	STX _W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 178:         if i == 4
 	CPY #$04
 	BEQ __ZAP_for_cont_71
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 182:         t += w
 	CLC
 	LDA _WORDS$T
-	ADC _W
+	ADC #$00
 	STA _WORDS$T
 	LDA _WORDS$T+1
-	ADC _W+1
+	ADC #$01
 	STA _WORDS$T+1
 __ZAP_for_cont_71:
 	INY

@@ -95,8 +95,6 @@ _NONE$K                 = __LVSLOT_4
 	STZ _NONE$I
 	STZ _NONE$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 15:   byte k = 200
-	LDA #$C8
-	STA _NONE$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 16:   while i < from            ; not executed (0), the first test is not known
 	LDX #$00
 	LDY #$00
@@ -127,7 +125,6 @@ __ZAP_while_6:
 __ZAP_while_body_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 21:     k += 1
 	INX
-	STX _NONE$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 22:     g += 1000
 	LDA _G
 	CLC
@@ -149,7 +146,7 @@ __ZAP_endwhile_13:
 	TAX
 	TYA
 	CLC
-	ADC _NONE$K
+	ADC #$C8
 	BCC __ZAP_NO_CARRY_15
 	INX
 __ZAP_NO_CARRY_15:
@@ -247,8 +244,6 @@ __ZAP_endwhile_21:
 	STZ _CALLS
 	STZ _CALLS+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 43:   i = 10
-	LDA #$0A
-	STA _EVALUATIONS$I
 	STZ _EVALUATIONS$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/340-while-rotation/while-rotation.zap 44:   while i < 10 && less(i, 4)
 	JMP __ZAP_endwhile_29
@@ -278,10 +273,10 @@ __ZAP_endwhile_29:
 	LDA #$64
 	JSR __MUL16_8_A
 	CLC
-	ADC _EVALUATIONS$I
+	ADC #$0A
 	TAY
 	TXA
-	ADC _EVALUATIONS$I+1
+	ADC #$00
 	TAX
 	TYA
 	STA _R+6

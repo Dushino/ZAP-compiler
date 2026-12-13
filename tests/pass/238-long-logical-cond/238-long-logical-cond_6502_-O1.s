@@ -121,18 +121,17 @@ __ZAP_endwhile_2:
 	INC _RESULT
 __ZAP_else_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 35:     a = 0
-	TXA
-	STX _MAIN$A
-	STX _MAIN$A+1
-	STX _MAIN$A+2
-	STX _MAIN$A+3
+	LDY #$00
+	STY _MAIN$A
+	STY _MAIN$A+1
+	STY _MAIN$A+2
+	STY _MAIN$A+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 36:     b = 0
-	STX _MAIN$B+1
-	STX _MAIN$B+2
-	STX _MAIN$B+3
+	STY _MAIN$B+1
+	STY _MAIN$B+2
+	STY _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 37:     count = 0
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 38:     repeat
-	TAY
 __ZAP_repeat_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 39:         count = count + 1
 	INY

@@ -11,7 +11,8 @@ dead-code elimination, local-variable liveness sharing, code generation,
 and post-processing (peephole, jump threading, label cleanup).
 """
 
-from ast_nodes import Program, ProcDecl, FuncDecl, IncbinDirective, StructDef, EnumDecl, AsmBlock, Declaration, ExprInit
+from ast_nodes import (Program, ProcDecl, FuncDecl, IncbinDirective, StructDef, EnumDecl, AsmBlock, Declaration, ExprInit,
+                       ForStmt, Identifier, RepeatUntilStmt, WhileStmt)
 from constsubst import subst_const
 from symbols import GLOBAL_SCOPE, SymbolTable, ProcTable, FuncTable, StructRegistry, Symbol, SemType, StructInfo
 from sema import DeclarationAnalyzer, StructAnalyzer, UnionAnalyzer, EnumAnalyzer
@@ -23,12 +24,12 @@ from codegen_loops import LoopPointer
 from dce import dce_block
 from asm_blocks import hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError, warn_once
-from ast_walker import walk_expr, walk_stmt, walk_initializer, address_taken_names, map_identifiers
+from ast_walker import (walk_expr, walk_stmt, walk_initializer, address_taken_names, asm_names, map_identifiers,
+                        stmt_bodies, stmt_exprs)
 from interrupts import InterruptContexts
 from write_analysis import WriteAnalysis
 from collections import deque
 from dataclasses import fields, is_dataclass, replace
-from types import SimpleNamespace
 from typing import Any, Callable, cast
 
 # Pseudo-function names handled in codegen that are excluded from call-graph
@@ -386,8 +387,7 @@ def _sym_size(sym: 'Symbol') -> int:
     """Return the storage size in bytes for a symbol.
 
     Covers arrays (total size), structs (struct_info.size), pointers (width),
-    and plain scalars (width).  Used by share_locals_liveness and
-    prioritize_locals_to_zp for slot-size calculations.
+    and plain scalars (width).  Used by share_locals_liveness.
     """
     if sym.is_array:
         return sym.get_total_array_size()
@@ -961,9 +961,8 @@ def _warn_recursion(calls: _CallLiveness, transitive_calls: dict[str, set[str]],
 
 
 # A routine called by an interrupt handler and by other code exists only once.
-def _warn_shared_with_interrupt(contexts: InterruptContexts, touched: set[str], routines: list, sources: dict) -> None:
-    """touched: routines that write their own variables or temporaries; the others do no harm.
-    sources: routine → (file, line, …) of its declaration."""
+def _warn_shared_with_interrupt(contexts: InterruptContexts, touched: set[str], routines: list) -> None:
+    """touched: routines that write their own variables or temporaries; the others do no harm."""
     for r in routines:
         name: str = r.ast.name.upper()
         other: int | None = contexts.shared.get(name)
@@ -971,8 +970,7 @@ def _warn_shared_with_interrupt(contexts: InterruptContexts, touched: set[str], 
             continue
         handler: str = contexts.handlers[contexts.number(name) - 1]
         caller: str = f"by '{contexts.handlers[other - 1]}'" if other else "by the main program"
-        place = sources.get(r.ast.name, ("", 1))
-        warn_once(SimpleNamespace(filename=place[0], line=place[1], col=1), f"'{name}' is called by the interrupt handler '{handler}' and {caller}: an interrupt during "
+        warn_once(r.ast, f"'{name}' is called by the interrupt handler '{handler}' and {caller}: an interrupt during "
                          "the call overwrites its variables (use a copy of the routine, or SEI / CLI around the call)")
 
 
@@ -1383,13 +1381,13 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
     
     for local_id, sym in local_info.items():
         if sym and sym.shared_slot:
-            # Decide if this variable goes to BSS or ZP (same logic as in gen_vars)
+            # Decide if this variable goes to BSS or ZP (same logic as in gen_vars_block)
             # System temps always go to ZP
             # IMPORTANT: pointer check must precede struct check: struct-pointer has both flags set.
             use_bss = False
             if "__SYSTEM__" not in local_id:  # Regular locals, not system temps
                 if sym.type.is_pointer:
-                    pass  # pointers stay in ZP (use_bss stays False here; gen_vars respects in_zeropage)
+                    pass  # pointers stay in ZP (use_bss stays False here; gen_vars_block respects in_zeropage)
                 elif sym.is_array:
                     use_bss = True
                 elif sym.type.is_struct:
@@ -1540,163 +1538,44 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
     return for_temp_map
 
 
-def prioritize_locals_to_zp(analyzed_procs, analyzed_funcs) -> None:
-    """Analyze load/store frequency for scalar locals and prioritize to ZP.
-    
-    Allocation priority:
-    1. All pointers/pointer-arrays → ZP (mandatory for fast dereferencing)
-    2. High-frequency scalar locals → ZP (space permitting)
-    3. Arrays, fixed-address, static → always BSS
-    
-    Frequency scoring accounts for:
-    - Loop nesting depth (inner loops heavily weighted)
-    - Combined load/store operations
-    """
-    from symbols import Symbol
-    from ast_nodes import Identifier, WhileStmt, RepeatUntilStmt, ForStmt
-    
-    def count_local_accesses(node, symtab: SymbolTable, proc_name: str) -> dict[str, int]:
-        """Count loop-weighted frequency for each local scalar.
-        
-        Variables in loops get exponentially higher weights:
-        - Base (outside loops): weight = 1
-        - Loop depth 1: weight = 10x
-        - Loop depth 2: weight = 100x
-        - Loop depth 3+: weight = 1000x+
-        """
-        freq = {}
-        
-        def visit(n, loop_depth=0):
-            """Walk the AST and accumulate loop-weighted access counts."""
-            nonlocal freq
-            if n is None:
-                return
-            
-            if hasattr(n, '__class__'):
-                name = n.__class__.__name__
-                
-                # Calculate weight factor based on loop depth
-                # Exponential growth model: weight = 10^loop_depth
-                weight_factor = 10 ** max(0, loop_depth)
-                
-                # Count identifier references (loads)
-                if name == 'Identifier':
-                    try:
-                        sym = symtab.lookup(n.name)
-                        if sym and sym.proc_name and not sym.is_array and not sym.is_port and sym.address is None:
-                            local_id = f"{proc_name}::{sym.name}"
-                            freq[local_id] = freq.get(local_id, 0) + weight_factor
-                    except:
-                        pass
-                
-                # Detect loop constructs and increase depth for their bodies
-                if name in ('WhileStmt', 'RepeatUntilStmt', 'ForStmt'):
-                    # Visit condition/init at current depth
-                    if name in ('WhileStmt', 'RepeatUntilStmt'):
-                        condition = getattr(n, 'cond', None)
-                        if condition:
-                            visit(condition, loop_depth)
-                        # Visit body with increased depth
-                        body = getattr(n, 'body', None)
-                        if body:
-                            if isinstance(body, list):
-                                for stmt in body:
-                                    visit(stmt, loop_depth + 1)
-                            else:
-                                visit(body, loop_depth + 1)
-                    elif name == 'ForStmt':
-                        # Visit init, condition, step at current depth
-                        for attr in ['init', 'condition', 'step']:
-                            child = getattr(n, attr, None)
-                            if child:
-                                visit(child, loop_depth)
-                        # Visit body with increased depth
-                        body = getattr(n, 'body', None)
-                        if body:
-                            if isinstance(body, list):
-                                for stmt in body:
-                                    visit(stmt, loop_depth + 1)
-                            else:
-                                visit(body, loop_depth + 1)
-                    return  # Don't double-process children below
-                
-                # Recursively visit other children at same depth
-                for attr in ['left', 'right', 'operand', 'condition', 'then_stmt', 'else_stmt', 
-                             'init', 'body', 'expr', 'base', 'index', 'object', 'args', 'value']:
-                    child = getattr(n, attr, None)
-                    if child is not None:
-                        if isinstance(child, list):
-                            for item in child:
-                                visit(item, loop_depth)
-                        else:
-                            visit(child, loop_depth)
-        
-        visit(node)
-        return freq
-    
-    # Collect frequency for all locals
-    total_freq = {}
-    
-    for proc in analyzed_procs:
-        freq = count_local_accesses(proc.ast.body, proc.symtab, proc.ast.name)
-        total_freq.update(freq)
-    
-    for func in analyzed_funcs:
-        freq = count_local_accesses(func.ast.body, func.symtab, func.ast.name)
-        total_freq.update(freq)
-    
-    # Allocate high-frequency locals to ZP
-    # Priority order:
-    # 1. All pointers (mandatory for fast dereferencing) → ZP
-    # 2. High-frequency scalars (by frequency score) → ZP
-    # 3. Arrays, fixed-address, static → always BSS
-    
-    # Collect candidates for ZP allocation
-    zp_candidates = []  # List of (proc_name, sym) tuples
-    
-    for proc in analyzed_procs:
-        for sym in proc.locals:
-            # Skip ineligible symbols
-            if sym.is_const or sym.is_array or sym.address is not None or sym.is_port or sym.is_static:
-                continue
-            
-            # Pointers get priority (always allocate to ZP)
-            is_pointer = sym.type.is_pointer
-            local_id = f"{proc.ast.name}::{sym.name}"
-            freq = total_freq.get(local_id, 0)
-            
-            zp_candidates.append((sym, proc.ast.name, is_pointer, freq, _sym_size(sym)))
-    
-    for func in analyzed_funcs:
-        for sym in func.locals:
-            # Skip ineligible symbols
-            if sym.is_const or sym.is_array or sym.address is not None or sym.is_port or sym.is_static:
-                continue
-            
-            is_pointer = sym.type.is_pointer
-            local_id = f"{func.ast.name}::{sym.name}"
-            freq = total_freq.get(local_id, 0)
-            
-            zp_candidates.append((sym, func.ast.name, is_pointer, freq, _sym_size(sym)))
-    
-    # Sort candidates: pointers first (by frequency), then non-pointers by frequency
-    # Key: (not is_pointer, -freq, -size) puts pointers first, then sorts by desc frequency
-    zp_candidates.sort(key=lambda x: (not x[2], -x[3], -x[4]))
-    
-    # Estimate available ZP space (256 bytes total minus system vars)
-    # System: MATH_STACK(8), MATH0(4), MATH1(2), TMP0-4(10) = 24 bytes
-    # Fixed vars: typically ~0-50 bytes depending on config
-    # Conservative estimate: 150 bytes available for local allocation
-    zp_available = 150  # bytes
-    zp_used = 0
-    
-    # Mark symbols that fit in ZP
-    for sym, proc_name, is_pointer, freq, size in zp_candidates:
-        if zp_used + size <= zp_available:
-            sym.zp_priority = freq  # Mark with frequency score as priority
-            zp_used += size
-        else:
-            sym.zp_priority = -1  # Mark as "not allocated to ZP"
+# Estimate how often every scalar variable is used; zero page is given out in this order.
+def prioritize_for_zeropage(routines: list) -> None:
+    """Every use counts 1, ten times more for every loop around it (at most three).  It decides only
+    when zero page is too small: between pointers, and between the other variables that have no
+    shared slot (global and static ones)."""
+    def count(expr: Any, depth: int, symtab: SymbolTable) -> None:
+        """Variables in an expression."""
+        def on_identifier(node) -> None:
+            try:
+                symtab.lookup(node.name).zp_priority += 10 ** (depth if depth == 7 else min(depth, 3))
+            except (KeyError, SemanticError):
+                pass            # a routine or a type
+        walk_expr(expr, on_identifier=on_identifier)
+
+    def visit(stmts: list, depth: int, symtab: SymbolTable) -> None:
+        """Conditions of loops are evaluated in every pass, start and step of FOR only once."""
+        for st in stmts:
+            bodies = stmt_bodies(st)
+            loop: bool = isinstance(st, (WhileStmt, RepeatUntilStmt, ForStmt))
+            if isinstance(st, ForStmt):
+                for expr in (st.var, st.var, st.end):
+                    count(expr, depth + 1, symtab)
+                count(st.start, depth, symtab)
+            elif isinstance(st, AsmBlock):
+                # (_PROC$P),Y in assembler is possible only with a zero-page pointer: first of all
+                indirect = {name for part in _re.findall(r"\((\w[\w$]*)", st.text) for name in asm_names(part)}
+                for name in asm_names(st.text):
+                    count(Identifier(name.split("$")[-1]), 7 if name in indirect else depth, symtab)
+            elif bodies:
+                for expr in stmt_exprs(st):
+                    count(expr, depth + loop, symtab)
+            else:
+                walk_stmt(st, on_identifier=lambda node: count(node, depth, symtab))
+            for body in bodies:
+                visit(body, depth + loop, symtab)
+
+    for r in routines:
+        visit(_routine_stmts(r.ast), 0, r.symtab)
 
 
 # #NOEXPORT variables, constants and functions of .module files → hidden in other files.
@@ -2065,32 +1944,11 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         if isinstance(p, ProcDecl):
             ap = next((ap for ap in analyzed_procs if ap.ast.name == p.name), None)
             if ap:
-                ap.ast = ProcDecl(
-                    name=ap.ast.name,
-                    params=ap.ast.params,
-                    locals=ap.ast.locals,
-                    body=dce_block(ap.ast.body, _dce_stmt_src),
-                    keep=getattr(ap.ast, 'keep', False),
-                    noexport=getattr(ap.ast, 'noexport', False),
-                    export=getattr(ap.ast, 'export', False),
-                    pure_asm=getattr(ap.ast, 'pure_asm', False),
-                    asm_body=getattr(ap.ast, 'asm_body', ''),
-                )
+                ap.ast = replace(ap.ast, body=dce_block(ap.ast.body, _dce_stmt_src))
         elif isinstance(p, FuncDecl):
             af = next((af for af in analyzed_funcs if af.ast.name == p.name), None)
             if af:
-                af.ast = FuncDecl(
-                    name=af.ast.name,
-                    ret_type=af.ast.ret_type,
-                    params=af.ast.params,
-                    locals=af.ast.locals,
-                    body=dce_block(af.ast.body, _dce_stmt_src),
-                    keep=getattr(af.ast, 'keep', False),
-                    noexport=getattr(af.ast, 'noexport', False),
-                    export=getattr(af.ast, 'export', False),
-                    pure_asm=getattr(af.ast, 'pure_asm', False),
-                    asm_body=getattr(af.ast, 'asm_body', ''),
-                )
+                af.ast = replace(af.ast, body=dce_block(af.ast.body, _dce_stmt_src))
 
     # Predeclare for-loop temps so liveness can track them safely
     cg.writes = WriteAnalysis(list(analyzed_procs) + list(analyzed_funcs), list(global_symtab))
@@ -2110,14 +1968,11 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     # Update CodeGen with system temp slot assignments
     cg.system_temp_slots = system_temp_slots
     
-    # ZP prioritization (analyze frequency for optimal ZP allocation)
-    prioritize_locals_to_zp(analyzed_procs, analyzed_funcs)
+    # Who gets zero page when there is not enough of it
+    prioritize_for_zeropage(list(analyzed_procs) + list(analyzed_funcs))
     
     # Assign zero-page variables before code emission so optimizations can rely on sym.in_zeropage
-    cg.assign_zeropage(analyzed_procs, analyzed_funcs)
-    if cg.contexts.handlers:
-        cg.measure_contexts(list(analyzed_procs) + list(analyzed_funcs))
-        cg.assign_zeropage(analyzed_procs, analyzed_funcs)
+    cg.place_in_zeropage(list(analyzed_procs), list(analyzed_funcs))
     
     # Now generate code with updated stmt_src
     for p in program.procs:
@@ -2133,7 +1988,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
             af = next((af for af in analyzed_funcs if af.ast.name == p.name), None)
             if af:
                 cg.gen_routine(af)
-    _warn_shared_with_interrupt(cg.contexts, cg.touches_memory, list(analyzed_procs) + list(analyzed_funcs), cg.proc_src)
+    _warn_shared_with_interrupt(cg.contexts, cg.touches_memory, list(analyzed_procs) + list(analyzed_funcs))
 
     # Keep code legal
     cg.legalize_illegal_ops()
@@ -2155,19 +2010,19 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     # Apply peephole optimizations only when explicitly enabled
     if enable_peephole:
         # regopt.py (values and liveness of registers, flags, memory) and the control-flow
-        # passes open opportunities for each other: alternate until nothing changes.
+        # passes open opportunities for each other: alternate until nothing changes (a chain of
+        # known conditions needs a round for each of them) or a code comes back a second time.
         from regopt import optimize_registers
         volatile_labels = cg.volatile_labels | cg.port_labels | cg.fixed_address_labels
         procedures = {cg.asm_symbol_name(ap.ast.name) for ap in analyzed_procs}
-        for _ in range(6):
-            before = cg.code
+        seen: set[tuple[str, ...]] = set()
+        while (state := tuple(ln.strip() for ln in cg.code)) not in seen:
+            seen.add(state)
             cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02, volatile_labels=volatile_labels,
                                          procedures=procedures)
             cg.code, asm_blocks = hide_asm_blocks(cg.code, cg._instr_byte_size)
             cg.peephole_optimize()
             cg.code = restore_asm_blocks(cg.code, asm_blocks)
-            if [ln.strip() for ln in cg.code] == [ln.strip() for ln in before]:
-                break
     # Branch inversion: Bxx skip; JMP target; skip: → B~xx target (always safe,
     # runs unconditionally — saves 3 bytes per inverted branch).
     cg.code, asm_blocks = hide_asm_blocks(cg.code, cg._instr_byte_size)

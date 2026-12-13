@@ -38,12 +38,11 @@ _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/026-operator-precedence/026-operator-precedence.zap 4:     byte x = 15
 	LDA #$0F
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/026-operator-precedence/026-operator-precedence.zap 5:     byte y = x + x + x
 	CLC
-	ADC _MAIN$X
+	ADC #$0F
 	CLC
-	ADC _MAIN$X
+	ADC #$0F
 ; /home/dusan/src/ZAP-compiler/tests/pass/026-operator-precedence/026-operator-precedence.zap 6:     result = y
 	STA _RESULT
 	RTS

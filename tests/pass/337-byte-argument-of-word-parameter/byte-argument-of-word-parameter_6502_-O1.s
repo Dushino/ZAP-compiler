@@ -206,9 +206,8 @@ _MAIN$W                 = __LVSLOT_3
 	STA _HIGH_THIRD$Q+1
 	LDA _G
 	STA _HIGH_THIRD$S
-	LDA #$00
-	STA _HIGH_THIRD$S+1
-	TAX
+	LDX #$00
+	STX _HIGH_THIRD$S+1
 	JSR _HIGH_THIRD
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/337-byte-argument-of-word-parameter/byte-argument-of-word-parameter.zap 47:     r[2] = b

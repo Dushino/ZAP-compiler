@@ -50,18 +50,13 @@ _MAIN$D                 = __LVSLOT_4
 _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 4:     byte a = $3C
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 5:     byte b = $0F
-	LDA #$0F
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 6:     byte c = 2
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 7:     byte d = 1
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 9:     byte r = (a & b) + (a ^ b) + (a << c) + (b >> d) + (a | b)
 	LDA #$3C
-	AND _MAIN$B
-	STA __TMP1
-	LDA #$3C
-	EOR _MAIN$B
+	EOR #$0F
 	CLC
-	ADC __TMP1
+	ADC #$0C
 	PHA
 	LDA #$3C
 	STA __TMP0
@@ -86,7 +81,7 @@ __ZAP_RSHIFT8_LOOP_3:
 	ADC __TMP0
 	STA __TMP1
 	LDA #$3C
-	ORA _MAIN$B
+	ORA #$0F
 	CLC
 	ADC __TMP1
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 10:     result = r

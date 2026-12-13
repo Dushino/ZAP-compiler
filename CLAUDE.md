@@ -99,9 +99,12 @@ Run after changing `regopt.py`, `asm_flow.py` or `asm_model.py` (in `generated_t
 `--reduce SEED` shows the shortest failing program), `fuzz.py [seed] [count]` (random ZAP programs,
 4 variants, ~5/s), `check_loops.py` (which loads stay inside a loop).
 Run after changing `codegen_loops.py` or `write_analysis.py`: `loopfuzz.py [seed] [count]` (random
-loops over arrays against a model in Python, ~3/s) and `check_loops.py`.
+loops over arrays against a model in Python, ~3/s), `loopmix.py` (every combination of three
+elements in one statement, ~8 min) and `check_loops.py`.
 Run after changing temporaries, slots, runtime routines or `interrupts.py`: `irqfuzz.py [seed] [count]`
 (programs interrupted at random instructions, ~1/s).
+Run after changing what is placed in zero page: `smallzp.py` (all pass tests with zero pages of
+different sizes, ~5 min).
 
 ### Rules for new tests
 - New regression tests go in `tests/pass/` or `tests/fail/` in their own numbered subdirectory.

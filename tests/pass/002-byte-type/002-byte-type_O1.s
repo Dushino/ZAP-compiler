@@ -40,12 +40,10 @@ _MAIN$Y                 = __LVSLOT_2
 _MAIN$Z                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/002-byte-type/002-byte-type.zap 9:     byte x = 42
 ; /home/dusan/src/ZAP-compiler/tests/pass/002-byte-type/002-byte-type.zap 10:     byte y = 100
-	LDA #$64
-	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/002-byte-type/002-byte-type.zap 11:     byte z = x + y     ; 42 + 100 = 142, wraps to 142 % 256 = 142
 	LDA #$2A
 	CLC
-	ADC _MAIN$Y
+	ADC #$64
 ; /home/dusan/src/ZAP-compiler/tests/pass/002-byte-type/002-byte-type.zap 13:     result = z
 	STA _RESULT
 	RTS

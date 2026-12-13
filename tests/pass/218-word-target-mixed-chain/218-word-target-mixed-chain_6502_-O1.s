@@ -54,8 +54,6 @@ _MAIN$Y                 = __LVSLOT_2
 _MAIN$A                 = __LVSLOT_1
 _MAIN$W                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 26:     x = 3
-	LDA #$03
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 27:     y = 7
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 28:     w = 40*y + x
 	LDA #$28
@@ -63,7 +61,7 @@ _MAIN$W                 = __LVSLOT_3
 	LDA #$07
 	JSR __MUL8_A
 	CLC
-	ADC _MAIN$X
+	ADC #$03
 	BCC __ZAP_NO_CARRY_1
 	INX
 __ZAP_NO_CARRY_1:

@@ -49,78 +49,47 @@ _MAIN$C                 = __LVSLOT_3
 	LDA #$0F
 	STA _MAIN$B+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 21:     c = a & b
-	AND _MAIN$B
+	AND #$F0
 	STA _MAIN$C
 	LDA #$FF
-	AND _MAIN$B+1
+	AND #$0F
 	STA _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 22:     if c == $0F00
-	TAX
-	CPX #$0F
-	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 23:         result = result + 1
 	INC _RESULT
-__ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 27:     c = a | b
-	LDA #$0F
-	ORA _MAIN$B
+	ORA #$F0
 	STA _MAIN$C
-	ORA _MAIN$B+1
+	ORA #$0F
 	STA _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 28:     if c == $FFFF
-	CMP #$FF
-	BNE __ZAP_else_5
-	TAX
-	CPX #$FF
-	BNE __ZAP_else_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 29:         result = result + 1
 	INC _RESULT
-__ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 33:     c = a ^ b
 	LDA #$0F
-	EOR _MAIN$B
-	STA _MAIN$C
-	EOR _MAIN$B+1
+	EOR #$F0
+	EOR #$0F
 	STA _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 34:     if c == $F0FF
-	LDA #$FF
-	CMP #$FF
-	BNE __ZAP_else_9
-	LDX #$F0
-	CPX #$F0
-	BNE __ZAP_else_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 35:         result = result + 1
 	INC _RESULT
-__ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 39:     c = ~a
 	LDA #$0F
 	EOR #$FF
-	TAY
+	STA _MAIN$C
 	LDA #$FF
 	EOR #$FF
-	TAX
-	TYA
-	STA _MAIN$C
-	STX _MAIN$C+1
+	STA _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 40:     if c == $00F0
-	CMP #$F0
-	BNE __ZAP_else_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 41:         result = result + 1
 	INC _RESULT
-__ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 45:     c = ~0
-	LDA #$FF
-	STA _MAIN$C
-	STA _MAIN$C+1
+	LDX #$FF
+	STX _MAIN$C
+	STX _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 46:     if c == $FFFF
-	CMP #$FF
-	BNE __ZAP_else_17
-	TAX
-	CPX #$FF
-	BNE __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/230-word-bitwise/230-word-bitwise.zap 47:         result = result + 1
 	INC _RESULT
-__ZAP_else_17:
 	RTS
 
 

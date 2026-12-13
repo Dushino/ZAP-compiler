@@ -386,23 +386,19 @@ __ZAP_endif_26:
 	JSR SUB32
 	LDA __MATH0
 	LDX __MATH0+1
-	LDA __MATH0+3
-	CMP _MAIN$LN+3
+	LDA _MAIN$LN+3
+	CMP __MATH0+3
 	BNE __ZAP_CMP32_DECIDE_32
-	LDA __MATH0+2
-	CMP _MAIN$LN+2
+	LDA _MAIN$LN+2
+	CMP __MATH0+2
 	BNE __ZAP_CMP32_DECIDE_32
-	LDA __MATH0+1
-	CMP _MAIN$LN+1
+	LDA _MAIN$LN+1
+	CMP __MATH0+1
 	BNE __ZAP_CMP32_DECIDE_32
-	LDA __MATH0
-	CMP _MAIN$LN
+	LDA _MAIN$LN
+	CMP __MATH0
 __ZAP_CMP32_DECIDE_32:
-	BEQ __ZAP_REL_ELSE_TMP_33
-	BCS __ZAP_then_31
-__ZAP_REL_ELSE_TMP_33:
-	JMP __ZAP_else_29
-__ZAP_then_31:
+	BCS __ZAP_else_29
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 47:         rb[6] = 2
 	LDA #$02
 	STA _RB+6
@@ -418,22 +414,22 @@ __ZAP_endif_30:
 	LDX #$00
 	CLC
 	ADC _ARR
-	BCC __ZAP_NO_CARRY_37
+	BCC __ZAP_NO_CARRY_36
 	INX
-__ZAP_NO_CARRY_37:
+__ZAP_NO_CARRY_36:
 	CPX _MAIN$W300+1
-	BNE __ZAP_REL_ELSE_TMP_38
+	BNE __ZAP_REL_ELSE_TMP_37
 	CMP _MAIN$W300
-	BEQ __ZAP_then_36
-__ZAP_REL_ELSE_TMP_38:
-	JMP __ZAP_else_34
-__ZAP_then_36:
+	BEQ __ZAP_then_35
+__ZAP_REL_ELSE_TMP_37:
+	JMP __ZAP_else_33
+__ZAP_then_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 52:         rb[7] = 1
 	LDA #$01
 	STA _RB+7
-	JMP __ZAP_endif_35
-__ZAP_else_34:
-__ZAP_endif_35:
+	JMP __ZAP_endif_34
+__ZAP_else_33:
+__ZAP_endif_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 54:     if arr[0] - arr[i] == wn         ; 8
 	LDA _ARR,Y
 	LDX #$00
@@ -447,18 +443,18 @@ __ZAP_endif_35:
 	TAX
 	TYA
 	CPX _MAIN$WN+1
-	BNE __ZAP_REL_ELSE_TMP_42
+	BNE __ZAP_REL_ELSE_TMP_41
 	CMP _MAIN$WN
-	BEQ __ZAP_then_41
-__ZAP_REL_ELSE_TMP_42:
-	JMP __ZAP_else_39
-__ZAP_then_41:
+	BEQ __ZAP_then_40
+__ZAP_REL_ELSE_TMP_41:
+	JMP __ZAP_else_38
+__ZAP_then_40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 55:         rb[8] = 1
 	LDA #$01
 	STA _RB+8
-	JMP __ZAP_endif_40
-__ZAP_else_39:
-__ZAP_endif_40:
+	JMP __ZAP_endif_39
+__ZAP_else_38:
+__ZAP_endif_39:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 57:     if -a == wn                      ; 9: unary minus
 	LDA _MAIN$A
 	LDX #$00
@@ -472,38 +468,38 @@ __ZAP_endif_40:
 	TAX
 	TYA
 	CPX _MAIN$WN+1
-	BNE __ZAP_REL_ELSE_TMP_46
+	BNE __ZAP_REL_ELSE_TMP_45
 	CMP _MAIN$WN
-	BEQ __ZAP_then_45
-__ZAP_REL_ELSE_TMP_46:
-	JMP __ZAP_else_43
-__ZAP_then_45:
+	BEQ __ZAP_then_44
+__ZAP_REL_ELSE_TMP_45:
+	JMP __ZAP_else_42
+__ZAP_then_44:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 58:         rb[9] = 1
 	LDA #$01
 	STA _RB+9
-	JMP __ZAP_endif_44
-__ZAP_else_43:
-__ZAP_endif_44:
+	JMP __ZAP_endif_43
+__ZAP_else_42:
+__ZAP_endif_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 60:     x = a + b == w300                ; 10: 0/1 value
 	LDA _MAIN$A
 	LDX #$00
 	CLC
 	ADC _MAIN$B
-	BCC __ZAP_NO_CARRY_50
+	BCC __ZAP_NO_CARRY_49
 	INX
-__ZAP_NO_CARRY_50:
+__ZAP_NO_CARRY_49:
 	CPX _MAIN$W300+1
-	BNE __ZAP_REL_ELSE_TMP_51
+	BNE __ZAP_REL_ELSE_TMP_50
 	CMP _MAIN$W300
-	BEQ __ZAP_bool_true_47
-__ZAP_REL_ELSE_TMP_51:
-	JMP __ZAP_bool_false_48
-__ZAP_bool_true_47:
+	BEQ __ZAP_bool_true_46
+__ZAP_REL_ELSE_TMP_50:
+	JMP __ZAP_bool_false_47
+__ZAP_bool_true_46:
 	LDA #$01
-	JMP __ZAP_bool_end_49
-__ZAP_bool_false_48:
+	JMP __ZAP_bool_end_48
+__ZAP_bool_false_47:
 	LDA #$00
-__ZAP_bool_end_49:
+__ZAP_bool_end_48:
 	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 61:     rb[10] = x
 	LDA _MAIN$X
@@ -513,72 +509,72 @@ __ZAP_bool_end_49:
 	LDX #$00
 	CLC
 	ADC _MAIN$B
-	BCC __ZAP_NO_CARRY_56
+	BCC __ZAP_NO_CARRY_55
 	INX
-__ZAP_NO_CARRY_56:
+__ZAP_NO_CARRY_55:
 	CPX _MAIN$W300+1
-	BNE __ZAP_REL_ELSE_TMP_57
+	BNE __ZAP_REL_ELSE_TMP_56
 	CMP _MAIN$W300
-	BEQ __ZAP_cond_next_55
-__ZAP_REL_ELSE_TMP_57:
-	JMP __ZAP_else_52
-__ZAP_cond_next_55:
+	BEQ __ZAP_cond_next_54
+__ZAP_REL_ELSE_TMP_56:
+	JMP __ZAP_else_51
+__ZAP_cond_next_54:
 	LDA _MAIN$A
 	LDX #$00
 	SEC
 	SBC _MAIN$B
-	BCS __ZAP_NO_CARRY_58
+	BCS __ZAP_NO_CARRY_57
 	DEX
-__ZAP_NO_CARRY_58:
+__ZAP_NO_CARRY_57:
 	CPX _MAIN$WN+1
-	BNE __ZAP_REL_ELSE_TMP_59
+	BNE __ZAP_REL_ELSE_TMP_58
 	CMP _MAIN$WN
-	BEQ __ZAP_then_54
-__ZAP_REL_ELSE_TMP_59:
-	JMP __ZAP_else_52
-__ZAP_then_54:
+	BEQ __ZAP_then_53
+__ZAP_REL_ELSE_TMP_58:
+	JMP __ZAP_else_51
+__ZAP_then_53:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 63:         rb[11] = 1
 	LDA #$01
 	STA _RB+11
-	JMP __ZAP_endif_53
-__ZAP_else_52:
-__ZAP_endif_53:
+	JMP __ZAP_endif_52
+__ZAP_else_51:
+__ZAP_endif_52:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 65:     if a + b != w300 || a - b != wn  ; 12
 	LDA _MAIN$A
 	LDX #$00
 	CLC
 	ADC _MAIN$B
-	BCC __ZAP_NO_CARRY_65
+	BCC __ZAP_NO_CARRY_64
 	INX
-__ZAP_NO_CARRY_65:
+__ZAP_NO_CARRY_64:
 	CPX _MAIN$W300+1
-	BNE __ZAP_cond_true_63
+	BNE __ZAP_cond_true_62
 	CMP _MAIN$W300
-	BEQ __ZAP_cond_next_64
-__ZAP_cond_true_63:
-	JMP __ZAP_then_62
-__ZAP_cond_next_64:
+	BEQ __ZAP_cond_next_63
+__ZAP_cond_true_62:
+	JMP __ZAP_then_61
+__ZAP_cond_next_63:
 	LDA _MAIN$A
 	LDX #$00
 	SEC
 	SBC _MAIN$B
-	BCS __ZAP_NO_CARRY_66
+	BCS __ZAP_NO_CARRY_65
 	DEX
-__ZAP_NO_CARRY_66:
+__ZAP_NO_CARRY_65:
 	CPX _MAIN$WN+1
-	BNE __ZAP_then_62
+	BNE __ZAP_then_61
 	CMP _MAIN$WN
-	BEQ __ZAP_else_60
-__ZAP_then_62:
+	BEQ __ZAP_else_59
+__ZAP_then_61:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 66:         rb[12] = 2
 	LDA #$02
 	STA _RB+12
-	JMP __ZAP_endif_61
-__ZAP_else_60:
+	JMP __ZAP_endif_60
+__ZAP_else_59:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 68:         rb[12] = 1
 	LDA #$01
 	STA _RB+12
-__ZAP_endif_61:
+__ZAP_endif_60:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 70:     if w1 + w2 == l10000             ; 13: WORD + WORD vs LONG: carry into bit 16
 	LDA _MAIN$W1
 	LDX _MAIN$W1+1
@@ -601,149 +597,149 @@ __ZAP_endif_61:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP _MAIN$L10000+3
-	BNE __ZAP_REL_ELSE_TMP_70
+	BNE __ZAP_REL_ELSE_TMP_69
 	LDA __MATH0+2
 	CMP _MAIN$L10000+2
-	BNE __ZAP_REL_ELSE_TMP_70
+	BNE __ZAP_REL_ELSE_TMP_69
 	LDA __MATH0+1
 	CMP _MAIN$L10000+1
-	BNE __ZAP_REL_ELSE_TMP_70
+	BNE __ZAP_REL_ELSE_TMP_69
 	LDA __MATH0
 	CMP _MAIN$L10000
-	BEQ __ZAP_then_69
-__ZAP_REL_ELSE_TMP_70:
-	JMP __ZAP_else_67
-__ZAP_then_69:
+	BEQ __ZAP_then_68
+__ZAP_REL_ELSE_TMP_69:
+	JMP __ZAP_else_66
+__ZAP_then_68:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 71:         rb[13] = 1
 	LDA #$01
 	STA _RB+13
-	JMP __ZAP_endif_68
-__ZAP_else_67:
-__ZAP_endif_68:
+	JMP __ZAP_endif_67
+__ZAP_else_66:
+__ZAP_endif_67:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 73:     if a + b == 300                  ; 14: WORD constant
 	LDA _MAIN$A
 	LDX #$00
 	CLC
 	ADC _MAIN$B
-	BCC __ZAP_NO_CARRY_74
+	BCC __ZAP_NO_CARRY_73
 	INX
-__ZAP_NO_CARRY_74:
+__ZAP_NO_CARRY_73:
 	CMP #$2C
-	BNE __ZAP_REL_ELSE_TMP_75
+	BNE __ZAP_REL_ELSE_TMP_74
 	CPX #$01
-	BEQ __ZAP_then_73
-__ZAP_REL_ELSE_TMP_75:
-	JMP __ZAP_else_71
-__ZAP_then_73:
+	BEQ __ZAP_then_72
+__ZAP_REL_ELSE_TMP_74:
+	JMP __ZAP_else_70
+__ZAP_then_72:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 74:         rb[14] = 1
 	LDA #$01
 	STA _RB+14
-	JMP __ZAP_endif_72
-__ZAP_else_71:
-__ZAP_endif_72:
+	JMP __ZAP_endif_71
+__ZAP_else_70:
+__ZAP_endif_71:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 76:     if 300 == b + a                  ; 15
 	LDA _MAIN$B
 	LDX #$00
 	CLC
 	ADC _MAIN$A
-	BCC __ZAP_NO_CARRY_79
+	BCC __ZAP_NO_CARRY_78
 	INX
-__ZAP_NO_CARRY_79:
+__ZAP_NO_CARRY_78:
 	CMP #$2C
-	BNE __ZAP_REL_ELSE_TMP_80
+	BNE __ZAP_REL_ELSE_TMP_79
 	CPX #$01
-	BEQ __ZAP_then_78
-__ZAP_REL_ELSE_TMP_80:
-	JMP __ZAP_else_76
-__ZAP_then_78:
+	BEQ __ZAP_then_77
+__ZAP_REL_ELSE_TMP_79:
+	JMP __ZAP_else_75
+__ZAP_then_77:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 77:         rb[15] = 1
 	LDA #$01
 	STA _RB+15
-	JMP __ZAP_endif_77
-__ZAP_else_76:
-__ZAP_endif_77:
+	JMP __ZAP_endif_76
+__ZAP_else_75:
+__ZAP_endif_76:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 79:     if a + b > 255                   ; 16: BYTE vs BYTE constant: 8-bit (44 > 255 false)
 	LDA _MAIN$A
 	CLC
 	ADC _MAIN$B
 	CMP #$FF
-	BEQ __ZAP_REL_ELSE_TMP_84
-	BCS __ZAP_then_83
-__ZAP_REL_ELSE_TMP_84:
-	JMP __ZAP_else_81
-__ZAP_then_83:
+	BEQ __ZAP_REL_ELSE_TMP_83
+	BCS __ZAP_then_82
+__ZAP_REL_ELSE_TMP_83:
+	JMP __ZAP_else_80
+__ZAP_then_82:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 80:         rb[16] = 2
 	LDA #$02
 	STA _RB+16
-	JMP __ZAP_endif_82
-__ZAP_else_81:
+	JMP __ZAP_endif_81
+__ZAP_else_80:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 82:         rb[16] = 1
 	LDA #$01
 	STA _RB+16
-__ZAP_endif_82:
+__ZAP_endif_81:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 84:     if a + b > w300 - 1              ; 17: both sides computed
 	LDA _MAIN$A
 	LDX #$00
 	CLC
 	ADC _MAIN$B
-	BCC __ZAP_NO_CARRY_88
+	BCC __ZAP_NO_CARRY_87
 	INX
-__ZAP_NO_CARRY_88:
+__ZAP_NO_CARRY_87:
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
 	LDA _MAIN$W300
 	LDX _MAIN$W300+1
 	SEC
 	SBC #$01
-	BCS __ZAP_NO_CARRY_89
+	BCS __ZAP_NO_CARRY_88
 	DEX
-__ZAP_NO_CARRY_89:
+__ZAP_NO_CARRY_88:
 	STA __TMP0
 	STX __TMP0+1
 	LDA __MATH_STACK+0
 	LDX __MATH_STACK+1
 	CPX __TMP0+1
-	BCC __ZAP_REL_ELSE_TMP_90
-	BNE __ZAP_then_87
+	BCC __ZAP_REL_ELSE_TMP_89
+	BNE __ZAP_then_86
 	CMP __TMP0
-	BEQ __ZAP_REL_ELSE_TMP_90
-	BCS __ZAP_then_87
-__ZAP_REL_ELSE_TMP_90:
-	JMP __ZAP_else_85
-__ZAP_then_87:
+	BEQ __ZAP_REL_ELSE_TMP_89
+	BCS __ZAP_then_86
+__ZAP_REL_ELSE_TMP_89:
+	JMP __ZAP_else_84
+__ZAP_then_86:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 85:         rb[17] = 1
 	LDA #$01
 	STA _RB+17
-	JMP __ZAP_endif_86
-__ZAP_else_85:
-__ZAP_endif_86:
+	JMP __ZAP_endif_85
+__ZAP_else_84:
+__ZAP_endif_85:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 87:     x = 0
 	LDA #$00
 	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 88:     while a + x < w300               ; 18: loop condition, x = 0, 50, ..., 200
-	JMP __ZAP_while_91
-__ZAP_while_body_93:
+	JMP __ZAP_while_90
+__ZAP_while_body_92:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 89:         x += 50
 	LDA _MAIN$X
 	CLC
 	ADC #$32
 	STA _MAIN$X
-__ZAP_while_91:
+__ZAP_while_90:
 	LDA _MAIN$A
 	LDX #$00
 	CLC
 	ADC _MAIN$X
-	BCC __ZAP_NO_CARRY_94
+	BCC __ZAP_NO_CARRY_93
 	INX
-__ZAP_NO_CARRY_94:
+__ZAP_NO_CARRY_93:
 	CPX _MAIN$W300+1
-	BCC __ZAP_REL_ELSE_TMP_95
-	BNE __ZAP_endwhile_92
+	BCC __ZAP_REL_ELSE_TMP_94
+	BNE __ZAP_endwhile_91
 	CMP _MAIN$W300
-	BCS __ZAP_endwhile_92
-__ZAP_REL_ELSE_TMP_95:
-	JMP __ZAP_while_body_93
-__ZAP_endwhile_92:
+	BCS __ZAP_endwhile_91
+__ZAP_REL_ELSE_TMP_94:
+	JMP __ZAP_while_body_92
+__ZAP_endwhile_91:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 91:     rb[18] = x                       ; C8
 	LDA _MAIN$X
 	STA _RB+18
@@ -753,42 +749,42 @@ __ZAP_endwhile_92:
 	LDX #$00
 	CLC
 	ADC _MAIN$B
-	BCC __ZAP_NO_CARRY_100
+	BCC __ZAP_NO_CARRY_99
 	INX
-__ZAP_NO_CARRY_100:
+__ZAP_NO_CARRY_99:
 	CPX _MAIN$W300+1
-	BNE __ZAP_REL_ELSE_TMP_101
+	BNE __ZAP_REL_ELSE_TMP_100
 	CMP _MAIN$W300
-	BEQ __ZAP_then_99
-__ZAP_REL_ELSE_TMP_101:
-	JMP __ZAP_else_97
-__ZAP_then_99:
+	BEQ __ZAP_then_98
+__ZAP_REL_ELSE_TMP_100:
+	JMP __ZAP_else_96
+__ZAP_then_98:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 93:         rb[19] = 1
 	LDA #$01
 	STA _RB+19
-	JMP __ZAP_endif_98
-__ZAP_else_97:
-__ZAP_endif_98:
+	JMP __ZAP_endif_97
+__ZAP_else_96:
+__ZAP_endif_97:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 95:     lv = (a + b == w300)             ; 20: LONG context
 	LDA _MAIN$A
 	LDX #$00
 	CLC
 	ADC _MAIN$B
-	BCC __ZAP_NO_CARRY_105
+	BCC __ZAP_NO_CARRY_104
 	INX
-__ZAP_NO_CARRY_105:
+__ZAP_NO_CARRY_104:
 	CPX _MAIN$W300+1
-	BNE __ZAP_REL_ELSE_TMP_106
+	BNE __ZAP_REL_ELSE_TMP_105
 	CMP _MAIN$W300
-	BEQ __ZAP_bool_true_102
-__ZAP_REL_ELSE_TMP_106:
-	JMP __ZAP_bool_false_103
-__ZAP_bool_true_102:
+	BEQ __ZAP_bool_true_101
+__ZAP_REL_ELSE_TMP_105:
+	JMP __ZAP_bool_false_102
+__ZAP_bool_true_101:
 	LDA #$01
-	JMP __ZAP_bool_end_104
-__ZAP_bool_false_103:
+	JMP __ZAP_bool_end_103
+__ZAP_bool_false_102:
 	LDA #$00
-__ZAP_bool_end_104:
+__ZAP_bool_end_103:
 	STA __MATH0
 	LDA #$00
 	STA __MATH0+1
@@ -820,88 +816,88 @@ __ZAP_bool_end_104:
 	STA __TMP0
 	LDA __MATH_STACK+0
 	CMP __TMP0
-	BNE __ZAP_else_107
+	BNE __ZAP_else_106
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 98:         rb[21] = 1
 	LDA #$01
 	STA _RB+21
-	JMP __ZAP_endif_108
-__ZAP_else_107:
-__ZAP_endif_108:
+	JMP __ZAP_endif_107
+__ZAP_else_106:
+__ZAP_endif_107:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 100:     if (a + b) * 2 == 600            ; 22: MUL of a promoted ADD
 	LDA _MAIN$A
 	LDX #$00
 	CLC
 	ADC _MAIN$B
-	BCC __ZAP_NO_CARRY_113
+	BCC __ZAP_NO_CARRY_112
 	INX
-__ZAP_NO_CARRY_113:
+__ZAP_NO_CARRY_112:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
 	LDX __TMP4
 	CMP #$58
-	BNE __ZAP_REL_ELSE_TMP_114
+	BNE __ZAP_REL_ELSE_TMP_113
 	CPX #$02
-	BEQ __ZAP_then_112
-__ZAP_REL_ELSE_TMP_114:
-	JMP __ZAP_else_110
-__ZAP_then_112:
+	BEQ __ZAP_then_111
+__ZAP_REL_ELSE_TMP_113:
+	JMP __ZAP_else_109
+__ZAP_then_111:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 101:         rb[22] = 1
 	LDA #$01
 	STA _RB+22
-	JMP __ZAP_endif_111
-__ZAP_else_110:
-__ZAP_endif_111:
+	JMP __ZAP_endif_110
+__ZAP_else_109:
+__ZAP_endif_110:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 103:     if a + b < 256                   ; 23: 300 < 256 false
 	LDA _MAIN$A
 	LDX #$00
 	CLC
 	ADC _MAIN$B
-	BCC __ZAP_NO_CARRY_118
+	BCC __ZAP_NO_CARRY_117
 	INX
-__ZAP_NO_CARRY_118:
+__ZAP_NO_CARRY_117:
 	CPX #$01
-	BCC __ZAP_then_117
-	BNE __ZAP_REL_ELSE_TMP_119
+	BCC __ZAP_then_116
+	BNE __ZAP_REL_ELSE_TMP_118
 	CMP #$00
-	BCC __ZAP_then_117
-__ZAP_REL_ELSE_TMP_119:
-	JMP __ZAP_else_115
-__ZAP_then_117:
+	BCC __ZAP_then_116
+__ZAP_REL_ELSE_TMP_118:
+	JMP __ZAP_else_114
+__ZAP_then_116:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 104:         rb[23] = 2
 	LDA #$02
 	STA _RB+23
-	JMP __ZAP_endif_116
-__ZAP_else_115:
+	JMP __ZAP_endif_115
+__ZAP_else_114:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 106:         rb[23] = 1
 	LDA #$01
 	STA _RB+23
-__ZAP_endif_116:
+__ZAP_endif_115:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 108:     if a - b < w300                  ; 24: unsigned: $FF9C < 300 false
 	LDA _MAIN$A
 	LDX #$00
 	SEC
 	SBC _MAIN$B
-	BCS __ZAP_NO_CARRY_123
+	BCS __ZAP_NO_CARRY_122
 	DEX
-__ZAP_NO_CARRY_123:
+__ZAP_NO_CARRY_122:
 	CPX _MAIN$W300+1
-	BCC __ZAP_then_122
-	BNE __ZAP_REL_ELSE_TMP_124
+	BCC __ZAP_then_121
+	BNE __ZAP_REL_ELSE_TMP_123
 	CMP _MAIN$W300
-	BCC __ZAP_then_122
-__ZAP_REL_ELSE_TMP_124:
-	JMP __ZAP_else_120
-__ZAP_then_122:
+	BCC __ZAP_then_121
+__ZAP_REL_ELSE_TMP_123:
+	JMP __ZAP_else_119
+__ZAP_then_121:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 109:         rb[24] = 2
 	LDA #$02
 	STA _RB+24
-	JMP __ZAP_endif_121
-__ZAP_else_120:
+	JMP __ZAP_endif_120
+__ZAP_else_119:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 111:         rb[24] = 1
 	LDA #$01
 	STA _RB+24
-__ZAP_endif_121:
+__ZAP_endif_120:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 113:     if l2 * l3 == l6                 ; 25: computed LONG left operand (__MATH1 preserved)
 	LDA _MAIN$L2
 	STA __MATH0
@@ -924,25 +920,25 @@ __ZAP_endif_121:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP _MAIN$L6+3
-	BNE __ZAP_REL_ELSE_TMP_128
+	BNE __ZAP_REL_ELSE_TMP_127
 	LDA __MATH0+2
 	CMP _MAIN$L6+2
-	BNE __ZAP_REL_ELSE_TMP_128
+	BNE __ZAP_REL_ELSE_TMP_127
 	LDA __MATH0+1
 	CMP _MAIN$L6+1
-	BNE __ZAP_REL_ELSE_TMP_128
+	BNE __ZAP_REL_ELSE_TMP_127
 	LDA __MATH0
 	CMP _MAIN$L6
-	BEQ __ZAP_then_127
-__ZAP_REL_ELSE_TMP_128:
-	JMP __ZAP_else_125
-__ZAP_then_127:
+	BEQ __ZAP_then_126
+__ZAP_REL_ELSE_TMP_127:
+	JMP __ZAP_else_124
+__ZAP_then_126:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 114:         rb[25] = 1
 	LDA #$01
 	STA _RB+25
-	JMP __ZAP_endif_126
-__ZAP_else_125:
-__ZAP_endif_126:
+	JMP __ZAP_endif_125
+__ZAP_else_124:
+__ZAP_endif_125:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 116:     if l2 * l3 < l2 * l6             ; 26: both computed
 	LDA _MAIN$L2
 	STA __MATH0
@@ -1008,23 +1004,23 @@ __ZAP_endif_126:
 	STA __MATH0+3
 	LDA __MATH0+3
 	CMP __MATH1+3
-	BNE __ZAP_CMP32_DECIDE_132
+	BNE __ZAP_CMP32_DECIDE_131
 	LDA __MATH0+2
 	CMP __MATH1+2
-	BNE __ZAP_CMP32_DECIDE_132
+	BNE __ZAP_CMP32_DECIDE_131
 	LDA __MATH0+1
 	CMP __MATH1+1
-	BNE __ZAP_CMP32_DECIDE_132
+	BNE __ZAP_CMP32_DECIDE_131
 	LDA __MATH0
 	CMP __MATH1
-__ZAP_CMP32_DECIDE_132:
-	BCS __ZAP_else_129
+__ZAP_CMP32_DECIDE_131:
+	BCS __ZAP_else_128
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 117:         rb[26] = 1
 	LDA #$01
 	STA _RB+26
-	JMP __ZAP_endif_130
-__ZAP_else_129:
-__ZAP_endif_130:
+	JMP __ZAP_endif_129
+__ZAP_else_128:
+__ZAP_endif_129:
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 119:     if l6 > l2 * l2                  ; 27: addressable left, computed right (swapped)
 	LDA _MAIN$L2
 	STA __MATH0
@@ -1047,23 +1043,23 @@ __ZAP_endif_130:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP _MAIN$L6+3
-	BNE __ZAP_CMP32_DECIDE_136
+	BNE __ZAP_CMP32_DECIDE_135
 	LDA __MATH0+2
 	CMP _MAIN$L6+2
-	BNE __ZAP_CMP32_DECIDE_136
+	BNE __ZAP_CMP32_DECIDE_135
 	LDA __MATH0+1
 	CMP _MAIN$L6+1
-	BNE __ZAP_CMP32_DECIDE_136
+	BNE __ZAP_CMP32_DECIDE_135
 	LDA __MATH0
 	CMP _MAIN$L6
-__ZAP_CMP32_DECIDE_136:
-	BCS __ZAP_else_133
+__ZAP_CMP32_DECIDE_135:
+	BCS __ZAP_else_132
 ; /home/dusan/src/ZAP-compiler/tests/pass/266-compare-promotion/compare-promotion.zap 120:         rb[27] = 1
 	LDA #$01
 	STA _RB+27
-	JMP __ZAP_endif_134
-__ZAP_else_133:
-__ZAP_endif_134:
+	JMP __ZAP_endif_133
+__ZAP_else_132:
+__ZAP_endif_133:
 	RTS
 ; ---------------------------------------------------------------------------
 

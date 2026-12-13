@@ -67,15 +67,10 @@ _MAIN$N                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 12:   word w = 300
 	LDA #$2C
 	STA _MAIN$W
-	LDA #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 13:   word n = 0
 	STZ _MAIN$N
 	STZ _MAIN$N+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 14:   if w <= 256               ; false
-	TAX
-	CPX #$01
-	BEQ __ZAP_else_5
-__ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 17:   r[0] = n                  ; 0
 	LDA #$00
 	TAX
@@ -294,15 +289,12 @@ __ZAP_endrepeat_20:
 	STA _R+10
 	STX _R+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 34:   g = $80FF
-	LDA #$80
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 35:   n = 0
 	STZ _MAIN$N
 	STZ _MAIN$N+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 36:   if g <= $8000
-	TAX
-	CPX #$80
-	BEQ __ZAP_endif_37
-__ZAP_endif_37:
+; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 39:   if !(g > $8000)
+; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 42:   if $8000 >= g
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 45:   r[6] = n                  ; 0
 	LDA #$00
 	TAX

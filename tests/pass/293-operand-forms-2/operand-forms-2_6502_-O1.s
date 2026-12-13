@@ -765,11 +765,10 @@ _MAIN$TL                = __LVSLOT_1
 	STA _RES+4
 	LDA __MATH0+1
 	STA _RES+5
-	TXA
-	STA _RES+6
-	STA _RES+7
+	LDY #$00
+	STY _RES+6
+	STY _RES+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/293-operand-forms-2/operand-forms-2.zap 151:     tl = (plx + 0)^ + w2
-	TAY
 	LDA (_PLX),Y
 	STA __MATH0
 	INY
@@ -1210,11 +1209,10 @@ __ZAP_NO_CARRY_23:
 	STA _RES+36
 	TXA
 	STA _RES+37
-	LDA #$00
-	STA _RES+38
-	STA _RES+39
+	LDY #$00
+	STY _RES+38
+	STY _RES+39
 ; /home/dusan/src/ZAP-compiler/tests/pass/293-operand-forms-2/operand-forms-2.zap 177:     tb = (plx + 0)^ / (plx + 1)^
-	TAY
 	LDA (_PLX),Y
 	STA __MATH0
 	INY
@@ -1293,11 +1291,10 @@ __ZAP_NO_CARRY_23:
 	STA _RES+44
 	LDA __MATH0+1
 	STA _RES+45
-	TXA
-	STA _RES+46
-	STA _RES+47
+	LDY #$00
+	STY _RES+46
+	STY _RES+47
 ; /home/dusan/src/ZAP-compiler/tests/pass/293-operand-forms-2/operand-forms-2.zap 181:     tl = (plx + 0)^ | l2
-	TAY
 	LDA (_PLX),Y
 	STA __MATH0
 	INY
@@ -1643,11 +1640,10 @@ __ZAP_NO_CARRY_41:
 	STA _RES+76
 	TXA
 	STA _RES+77
-	LDA #$00
-	STA _RES+78
-	STA _RES+79
+	LDY #$00
+	STY _RES+78
+	STY _RES+79
 ; /home/dusan/src/ZAP-compiler/tests/pass/293-operand-forms-2/operand-forms-2.zap 207:     tb = (plx + 0)^ >> sp^.sf
-	TAY
 	LDA (_PLX),Y
 	STA __MATH0
 	INY
@@ -1672,12 +1668,11 @@ __ZAP_NO_CARRY_41:
 	STA _MAIN$TB
 ; /home/dusan/src/ZAP-compiler/tests/pass/293-operand-forms-2/operand-forms-2.zap 208:     res[20] = tb
 	STA _RES+80
-	LDA #$00
-	STA _RES+81
-	STA _RES+82
-	STA _RES+83
+	LDY #$00
+	STY _RES+81
+	STY _RES+82
+	STY _RES+83
 ; /home/dusan/src/ZAP-compiler/tests/pass/293-operand-forms-2/operand-forms-2.zap 209:     tw = ((pbx + 0)^ - pbx[fbx(1)]) + (pbx + 1)^
-	TAY
 	LDA (_PBX),Y
 	PHA
 	TYA
@@ -1701,7 +1696,7 @@ __ZAP_NO_CARRY_41:
 	SBC __TMP0
 	STA __TMP1
 	TXA
-	SBC __TMP0+1
+	SBC #$00
 	STA __TMP1+1
 	LDY #$01
 	LDA (_PBX),Y
@@ -1902,7 +1897,7 @@ __ZAP_else_50:
 ; /home/dusan/src/ZAP-compiler/tests/pass/293-operand-forms-2/operand-forms-2.zap 226:         res[25] = 2
 	LDA #$02
 	STA _RES+100
-	TXA
+	LDA #$00
 	STA _RES+101
 	STA _RES+102
 	STA _RES+103
@@ -1912,13 +1907,12 @@ __ZAP_endif_51:
 	LDY _I9
 	LDA _GBA,Y
 	STA __TMP1
-	STX __TMP1+1
 	LDA _GBA-1,Y
 	CLC
 	ADC __TMP1
 	STA __TMP1
-	TXA
-	ADC __TMP1+1
+	LDA #$00
+	ADC #$00
 	STA __TMP1+1
 	LDA _GBA-1,Y
 	LDX __TMP1
@@ -2039,11 +2033,10 @@ __ZAP_endif_51:
 	STA _RES+116
 	TXA
 	STA _RES+117
-	LDA #$00
-	STA _RES+118
-	STA _RES+119
+	LDY #$00
+	STY _RES+118
+	STY _RES+119
 ; /home/dusan/src/ZAP-compiler/tests/pass/293-operand-forms-2/operand-forms-2.zap 237:     tb = (pb0^ + b2) >> 1
-	TAY
 	LDA (_PB0),Y
 	CLC
 	ADC _B2
@@ -2057,18 +2050,16 @@ __ZAP_endif_51:
 	STA _RES+123
 ; /home/dusan/src/ZAP-compiler/tests/pass/293-operand-forms-2/operand-forms-2.zap 239:     tw = (sp^.b1f - sp^.b2f) % sp^.w2f
 	LDA (_SP),Y
-	LDX #$00
 	STA __TMP1
-	STX __TMP1+1
 	LDY #$01
 	LDA (_SP),Y
 	EOR #$FF
 	SEC
 	ADC __TMP1
 	STA __TMP1
-	TXA
+	LDA #$00
 	EOR #$FF
-	ADC __TMP1+1
+	ADC #$00
 	STA __TMP1+1
 	LDY #$05
 	LDA (_SP),Y
@@ -2149,10 +2140,10 @@ __ZAP_endif_51:
 	AND __MATH1+1
 	STA __MATH0+1
 	LDA __MATH0+2
-	AND __MATH1+2
+	AND #$00
 	STA __MATH0+2
 	LDA __MATH0+3
-	AND __MATH1+3
+	AND #$00
 	STA __MATH0+3
 	LDA __MATH0
 	STA _MAIN$TL
@@ -2195,7 +2186,7 @@ __ZAP_NO_CARRY_59:
 	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_56
-	CPX __TMP0+1
+	CPX #$00
 	BNE __ZAP_else_56
 ; /home/dusan/src/ZAP-compiler/tests/pass/293-operand-forms-2/operand-forms-2.zap 244:         res[33] = 1
 	LDA #$01

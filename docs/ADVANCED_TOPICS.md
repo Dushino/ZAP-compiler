@@ -1066,6 +1066,47 @@ end
 Fixed-address variables (`byte TIMER @20`) and `port` variables are volatile
 automatically.
 
+#### Values Longer Than One Byte
+
+The 6502 reads and writes one byte at a time, and an interrupt can come between two bytes.
+`volatile` does **not** prevent it. Everything longer than a byte is affected: `word`, `long`,
+pointers, structs, arrays, and also several variables that belong together. When the handler
+changes `seconds` from `$00FF` to `$0100`, the program can read `$0000` or `$01FF`. A value written by the
+program can be seen by the handler half finished in the same way.
+
+```zap
+volatile word seconds               ; counted by an interrupt handler
+
+; read again until no interrupt has come in between; works with every kind of interrupt
+func word get_seconds()
+    word first, second
+    repeat
+        first = seconds
+        second = seconds
+    until first == second
+    return second
+end
+
+; interrupts are disabled for a moment; necessary for writing
+proc set_seconds(word value)
+    asm
+        sei
+    end
+    seconds = value
+    asm
+        cli
+    end
+end
+```
+
+- `SEI` stops only maskable interrupts (IRQ). An NMI must be disabled in the hardware that
+  generates it; on the Atari the vertical blank and the display list interrupt are NMIs, controlled
+  by `NMIEN` (`$D40E`).
+- Reading twice works when the handler changes the value less often than the program reads it.
+- A single byte is read and written at once, but a change of it is not: in `x = x * 2` or `x = x + y` the
+  interrupt can come between the reading and the writing, and the change made by the handler
+  is lost. Let only one side change a variable, or disable the interrupts around the change.
+
 The handler must save every register it changes (`A`, `X` and `Y`), including those changed by
 the procedures it calls. With `-O1` the program keeps values in registers during whole loops,
 so a register changed by a handler destroys a counter or a constant that is needed much later:
@@ -2131,12 +2172,12 @@ _DRAW$COLOR             = __LVSLOT_2
 
 ### Zero Page Prioritization
 
-Scalars are sorted by a **frequency score**, the sum of their accesses weighted by the depth of the loops around them:
+When zero page is too small, variables are chosen by a **frequency score**, the sum of their uses weighted by the depth of the loops around them:
 
 - **Outside loops**: weight = 1
 - **Loop depth 1**: weight = 10
 - **Loop depth 2**: weight = 100
-- and so on
+- **Deeper**: weight = 1000
 
 ```zap
 proc loop_demo()
@@ -2154,8 +2195,11 @@ end
 
 1. **System variables**
 2. **Variables marked `#ZP`** (an error is reported if they don't fit)
-3. **All pointers** (an error is reported if they don't fit)
-4. **Other scalars** by their score; those that don't fit go to BSS
+3. **Local scalars** (their shared slots, see below; an error is reported if they don't fit)
+4. **Pointers** by their score; one that doesn't fit goes to BSS and is copied to `__TMP0` for every access.
+   Pointers used as `(_NAME),y` in an `asm` block come first, because that works only in zero page
+5. **Global and static scalars** by their score; those that don't fit go to BSS
+6. **Hidden pointers of loops** (see [Arrays in Loops](#arrays-in-loops)); without a place they are not used
 
 ### Allocation Algorithm
 

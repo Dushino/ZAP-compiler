@@ -122,14 +122,8 @@ _MAIN$K                 = __LVSLOT_4
 _MAIN$P                 = __LVSLOT_5
 _MAIN$Q                 = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 14:     word g = 1000
-	LDA #$E8
-	STA _MAIN$G
-	LDA #$03
-	STA _MAIN$G+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 15:     word i = 3
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 16:     byte k = 5
-	LDA #$05
-	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 17:     word ^p = @a
 	LDA #<_A
 	LDX #>_A
@@ -139,10 +133,10 @@ _MAIN$Q                 = __LVSLOT_6
 	LDA #$03
 	LDX #$00
 	JSR _MUL
-	AND _MAIN$G
+	AND #$E8
 	TAY
 	TXA
-	AND _MAIN$G+1
+	AND #$03
 	TAX
 	TYA
 	STA _R
@@ -151,10 +145,10 @@ _MAIN$Q                 = __LVSLOT_6
 	LDA #$03
 	LDX #$00
 	JSR _MUL
-	ORA _MAIN$G
+	ORA #$E8
 	TAY
 	TXA
-	ORA _MAIN$G+1
+	ORA #$03
 	TAX
 	TYA
 	STA _R+2
@@ -163,10 +157,10 @@ _MAIN$Q                 = __LVSLOT_6
 	LDA #$03
 	LDX #$00
 	JSR _MUL
-	EOR _MAIN$G
+	EOR #$E8
 	TAY
 	TXA
-	EOR _MAIN$G+1
+	EOR #$03
 	TAX
 	TYA
 	STA _R+4
@@ -225,11 +219,11 @@ __ZAP_LSHIFT_END_3:
 	ROL __TMP4
 	EOR #$FF
 	SEC
-	ADC _MAIN$G
+	ADC #$E8
 	TAY
 	LDA __TMP4
 	EOR #$FF
-	ADC _MAIN$G+1
+	ADC #$03
 	TAX
 	TYA
 	STA _R+8
@@ -243,11 +237,11 @@ __ZAP_LSHIFT_END_3:
 	ROL __TMP4
 	EOR #$FF
 	SEC
-	ADC _MAIN$G
+	ADC #$E8
 	TAY
 	LDA __TMP4
 	EOR #$FF
-	ADC _MAIN$G+1
+	ADC #$03
 	TAX
 	TYA
 	STA _R+10
@@ -262,10 +256,10 @@ __ZAP_LSHIFT_END_3:
 	LDX #$00
 	JSR _RDGT
 	CLC
-	ADC _MAIN$G
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$G+1
+	ADC #$03
 	TAX
 	TYA
 	STA _GT
@@ -290,10 +284,10 @@ __ZAP_LSHIFT_END_3:
 	DEY
 	LDA (_MAIN$Q),Y
 	CLC
-	ADC _MAIN$G
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$G+1
+	ADC #$03
 	TAX
 	TYA
 	STA _MAIN$T
@@ -324,10 +318,10 @@ __ZAP_LSHIFT_END_3:
 	TAX
 	TYA
 	CLC
-	ADC _MAIN$G
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$G+1
+	ADC #$03
 	TAX
 	TYA
 	STA _R+16
@@ -338,7 +332,7 @@ __ZAP_LSHIFT_END_3:
 	ADC #$01
 	TAY
 	LDA _B,Y
-	AND _MAIN$K
+	AND #$05
 	LDX #$00
 	STA _R+18
 	STX _R+19
@@ -391,10 +385,10 @@ __ZAP_NO_CARRY_4:
 	TAX
 	TYA
 	CLC
-	ADC _MAIN$G
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$G+1
+	ADC #$03
 	TAX
 	TYA
 	STA _R+20
@@ -417,10 +411,10 @@ __ZAP_NO_CARRY_4:
 	DEY
 	LDA (__TMP0),Y
 	CLC
-	ADC _MAIN$G
+	ADC #$E8
 	TAY
 	TXA
-	ADC _MAIN$G+1
+	ADC #$03
 	TAX
 	TYA
 	PHA
@@ -723,9 +717,9 @@ DIV16_8_LOOP:
 	ROL __MATH0+1
 	ROL
 	BCS DIV16_8_SUB9
-	CMP __MATH1
+	CMP #$96
 	BCC DIV16_8_SKIP
-	SBC __MATH1
+	SBC #$96
 DIV16_8_SKIP:
 	DEX
 	BNE DIV16_8_LOOP
@@ -738,7 +732,7 @@ DIV16_8_SKIP:
 	LDX __MATH0+1
 	RTS
 DIV16_8_SUB9:
-	SBC __MATH1
+	SBC #$96
 	SEC
 	JMP DIV16_8_SKIP
 __DIV16_AX:
