@@ -548,6 +548,9 @@ class Gen:
     # An element at counter + distance: (ZAP, Python, width).
     def element(self, x, far):
         name = self.pick('wa', 'wa', 'wb', 'wb', 'la', 'ta', 'ta', 'ba', 'pw', 'sa')
+        small = [n for n, count in (('bs', 200), ('ws', 100), ('ws', 100), ('ts', 30), ('ss', 20)) if self.reach + 10 < count]
+        if small and self.chance(0.25 if x in self.words or x == 'gi' else 0.75):
+            name = self.pick(*small)
         c = self.pick(*far)
         z, p = self.var(x)
         if c == 'd':
@@ -555,8 +558,8 @@ class Gen:
         elif c:
             z, p = f'{z} {"+" if c > 0 else "-"} {abs(c)}', f'({p} + {c})'
         p = f'({p} & 65535)'
-        if name in ('ta', 'sa'):
-            size = 4 if name == 'ta' else 10
+        if name in ('ta', 'sa', 'ts', 'ss'):
+            size = 4 if name[0] == 't' else 10
             f = self.pick('x', 'y', 'y')
             off, w = QFIELDS[f]
             return f'{name}[{z}].{f}', f"'{name}', {p} * {size} + {off}, {w}", w
@@ -594,8 +597,8 @@ class Gen:
             self.depth -= 1
             self.out('end')
         elif k == 11:
-            self.assign('s', f's + high({z2})' if 'x' not in z2 and not z2.startswith('ba') else f's + {z2}',
-                        f"v['s'] + (ld({p2}) >> 8 & 255)" if 'x' not in z2 and not z2.startswith('ba') else f"v['s'] + ld({p2})")
+            self.assign('s', f's + high({z2})' if '.x' not in z2 and '.z' not in z2 and z2[0] != 'b' else f's + {z2}',
+                        f"v['s'] + (ld({p2}) >> 8 & 255)" if '.x' not in z2 and '.z' not in z2 and z2[0] != 'b' else f"v['s'] + ld({p2})")
         elif k == 12:
             self.assign('s', f's + ({z2})', f"v['s'] + ld({p2})")
         else:
@@ -609,7 +612,7 @@ class Gen:
         top = 380 if wide else 250
         for _ in range(200):
             first = self.pick(0, 0, 0, 0, 1, 5, 30, 62, 63, 64, 65, 126, 127, 128, 129, 250, 255, 256)
-            count = self.pick(1, 2, 3, 40, 63, 64, 65, 100, 127, 128, 129, 130, 200, 250, 255, 256, 257, 300)
+            count = self.pick(1, 2, 3, 8, 15, 40, 63, 64, 65, 100, 127, 128, 129, 130, 200, 250, 255, 256, 257, 300)
             last = first + (count - 1) * step
             if step < 0:
                 first, last = first - (count - 1) * step, first
@@ -617,7 +620,7 @@ class Gen:
                 break
         else:
             first, last, count, step = 0, 9, 10, 1
-        reach = max(first, last)
+        reach = self.reach = max(first, last)
         records = reach < 85                # sa has only 90 elements
         far = [0, 0, 0, 0, 1, 2, 'd'] + [-1] * (min(first, last) > 0)
         mask = self.mask(x)

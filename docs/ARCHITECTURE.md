@@ -248,7 +248,8 @@ the code emitted since then that it is unchanged.
 | Pattern | Output |
 |---|---|
 | `byte_var = byte_var + imm` | `INC`/`DEC` or `LDA; ADC #imm; STA` (3 instr) |
-| `word_var = word_var + imm` | `LDA; CLC; ADC #lo; STA; LDA; ADC #hi; STA` |
+| `word_var`, `long_var` + or - one byte (constant or variable) | `INC; BNE; INC …` or `LDA; CLC; ADC b; STA; BCC; INC …` (`_emit_step`) |
+| `pointer + imm` | the same, or both bytes when the distance is longer than 255 (`_emit_add_const`) |
 | `var = var << N` (byte, N=1) | `ASL addr` (1 instr) |
 | `var = var << N` (word) | N × `ASL addr; ROL addr+1` |
 | `var = var & imm` | `LDA; AND #imm; STA` per byte |
@@ -419,7 +420,8 @@ finds something, and the analysis starts again:
    loop (`LDA i / CMP #n` → `LDY i / CPY #n`, `INC i` → `INY / STY i`); the load then remains
    only in front of the loop. If nothing reads `i`, the `STY` is removed as a dead store.
    `LDA o / CLC / ADC #2 / STA o` → `INY / STY o` when Y = o + 1 (`Facts` know the relation
-   "register = variable + n" as `('off', key, n)`), and the same for a step down.
+   "register = variable + n" as `('off', key, n)`), and the same for a step down. It can begin with
+   `TYA` when Y = o. A longer step becomes `… / ADC #8 / TAY / STY o` when `o` is loaded into Y again;
    `INC i` is also done in the register when `i` is loaded into it again behind it (the carry of
    a WORD variable is between them), and a variable that the loop only counts and compares is
    kept in a register that the loop does not use. The last one may take a register that the
@@ -429,7 +431,7 @@ finds something, and the analysis starts again:
    `LDY i` → `INY` when Y = i − 1;
 6. `JMP test`, where `test` consists of loads, compares and branches whose result follows from the
    known values of variables and registers, goes directly where the test goes (the entry of a
-   WHILE loop). It is the last step: the others need the test behind the entry of the loop.
+   WHILE loop). A register that the test loads and that is needed there is loaded in front of the jump. It is the last step: the others need the test behind the entry of the loop.
 
 Conditions: the register and N/Z are dead where the new load is inserted; the number of inserted
 loads is not higher than the number of removed ones; volatile variables and variables written
@@ -496,6 +498,12 @@ needed (`LoopPointer.page`): `label + k,Y`.
 and tests for zero work byte by byte: `_wide_operand_bytes(walking=True)` returns `(p)@place` for an
 element that a pointer follows, `_place_operands()` loads the registers and `_walk()` emits the `INY` or
 `DEY`. Comparisons of such elements work the same way (`_emit_wide_relational_branch()`).
+
+Small arrays with a BYTE index have only a `LoopOffset` (a `LoopPointer` with `page` 0 and no address):
+`_plan_small()` decides by the estimated cycles, with -O1 under the assumption that the offset stays in Y.
+`_emit_index_to_reg()` asks `offset_of()` before it computes a product. `split_index()` moves a constant from the
+index to the address when the limits of the variable (`ForRange.low`, `top`) exclude a carry. Offsets and
+pointers without a place in zero page are not used.
 
 In the code, `_gen_location()` asks `LoopCodegen.location()` first, so loads, stores, compound
 assignments, fields and addresses all use the pointers; `PEEK` and `POKE` use `raw_location()`.

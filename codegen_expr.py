@@ -96,6 +96,7 @@ class CodeGen:
         self.seg_bss: str = seg_bss
         self.seg_code: str = seg_code
         self.zp_start: int = zp_start  # first usable ZP address (0 = use heuristic)
+        self.optimize: bool = False     # -O1: variables can stay in registers; set by the pipeline
         # Bytes of MATH_STACK in use
         self._ms_top: int = 0
         self.system_temp_slots: dict[str, str] = system_temp_slots or {}  # Maps temp name to shared slot
@@ -2719,8 +2720,8 @@ class CodeGen:
 
         # Account for shared ZP slots (system temps + local slots that go to ZP)
         shared_zp_sizes: dict[str, int] = {}
-        # Hidden pointers of loops only speed the code up: they get what is left at the end,
-        # except when they share a slot with another variable
+        # Hidden pointers and offsets of loops only speed the code up: they get what is left at the
+        # end, except when they share a slot with another variable
         loop_pointers: list[Symbol] = [s for s in all_vars if s.is_loop_pointer]
         other_slots: set[str] = {s.shared_slot for s in all_vars if s.shared_slot and not s.is_loop_pointer}
         optional_slots: dict[str, list[Symbol]] = {}
@@ -2856,10 +2857,11 @@ class CodeGen:
                 sym.in_zeropage = True
                 zp_offset += size
 
-        # Step 3: hidden pointers of loops
+        # Step 3: hidden pointers and offsets of loops
         for group in optional_slots.values():
-            if zp_offset + 2 <= ZEROPAGE_SIZE:
-                zp_offset += 2
+            size = 2 if group[0].type.is_pointer else 1
+            if zp_offset + size <= ZEROPAGE_SIZE:
+                zp_offset += size
                 for sym in group:
                     sym.in_zeropage = True
         return zp_offset <= ZEROPAGE_SIZE and all(
@@ -4169,6 +4171,8 @@ class CodeGen:
             if c is not None:
                 const_off += c * st
             elif self._is_byte_index(idx):
+                idx, c = self.loops.split_index(idx, st, sym)
+                const_off += c * st
                 var_terms.append((idx, st))
             else:
                 return None
@@ -4225,7 +4229,8 @@ class CodeGen:
             return sym.asm_name(), width, c * size + field_off, None, 1, sym
         if not self._is_byte_index(base.index):
             return None
-        return sym.asm_name(), width, field_off, base.index, size, sym
+        index, c = self.loops.split_index(base.index, size, sym)
+        return sym.asm_name(), width, field_off + c * size, index, size, sym
 
     # Element access descriptor for arr[...] or arr[i].field of a small static array, or None.
     def _small_element_access(self, expr: Expr) -> tuple[str, int, int, Expr | None, int, Symbol] | None:
@@ -4270,7 +4275,10 @@ class CodeGen:
 
     # Emit the index computation (no cache lookup).
     def _emit_index_to_reg_uncached(self, index: Expr, scale: int, reg: str) -> None:
-        """See _emit_index_to_reg."""
+        """See _emit_index_to_reg.  In a loop the product can wait in a hidden variable."""
+        offset: Expr | None = self.loops.offset_of(index, scale)
+        if offset is not None:
+            index, scale = offset, 1
         if self._index_is_plain_ldy(index, scale):
             isym: Symbol = self.current_symtab.lookup(cast(Identifier, index).name)
             self.emit(f"\tLD{reg} {self._sym_operand(isym, low_byte=True)}")
@@ -4415,8 +4423,9 @@ class CodeGen:
         label, width, off, var, scale, _sym = acc
         suffix: str = ""
         if var is not None:
-            self._emit_index_to_reg(var, scale, "Y")
-            suffix = ",Y"
+            reg: str = "X" if width == 1 and self.loops.use_x(var, scale) else "Y"
+            self._emit_index_to_reg(var, scale, reg)
+            suffix = f",{reg}"
 
         def addr(k: int) -> str:
             return self._label_plus(label, off + k) + suffix
@@ -4570,7 +4579,8 @@ class CodeGen:
                 distinct.append(sp)
             elif sp is not None and self._expr_has_calls(sp[0]):
                 return None     # a[f()] op= e is a[f()] = a[f()] op e: two calls
-        if len(distinct) == 2 and not self._is_plain_index_expr(distinct[1][0]):
+        if len(distinct) == 2 and (not self._is_plain_index_expr(distinct[1][0])
+                                   or self.loops.use_x(*distinct[0]) and self.loops.offset_of(*distinct[1]) is not None):
             distinct.reverse()
         if len(distinct) > 2 or len(distinct) == 2 and not self._is_plain_index_expr(distinct[1][0]):
             return None
@@ -4853,7 +4863,7 @@ class CodeGen:
         rhs_t: ExprType = self.tc_check(rhs)
         if rhs_t.sem_type.is_struct and not rhs_t.sem_type.is_pointer:
             return False
-        zp_reg: str = "X" if sym.in_zeropage else "Y"
+        zp_reg: str = "X" if sym.in_zeropage or width == 1 and self.loops.use_x(var, scale) else "Y"
 
         def addr_for(reg: str | None) -> Callable[[int], str]:
             sfx: str = f",{reg}" if reg else ""
@@ -4903,7 +4913,7 @@ class CodeGen:
         # --- literal / plain variable value: index first, then copy byte by byte via A ---
         if src is not None and not self._expr_has_calls(var):
             self._emit_index_to_reg(var, scale, zp_reg)
-            emit_byte_copy(src, addr_for(zp_reg), allow_stz=(zp_reg == "X"))
+            emit_byte_copy(src, addr_for(zp_reg), allow_stz=(zp_reg == "X"))      # (STZ abs,X exists)
             return True
 
         # --- computed value ---

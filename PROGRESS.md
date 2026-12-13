@@ -1,5 +1,28 @@
 # Progress Tracker
 
+## Small arrays with a BYTE index in loops (2026-12-13)
+
+- **`codegen_loops.py`**: `_plan_small()` gives arrays up to 256 bytes a hidden offset `i * size` (a `LoopOffset` without a
+  pointer), when the estimate in `_gain_of_offset()` is positive. Without `-O1` this holds only for sizes that are not a power
+  of two or for several products per pass; with `-O1` the offset stays in Y when at most one more index is used. That one
+  gets X (`use_x()`). `split_index()`: `arr[i + 1]` → `arr+1,Y` when the limits of the FOR variable exclude a carry.
+- Hidden offsets are optional now like the hidden pointers: without a place in zero page they are not used.
+- **`asm_flow.py`**: `_add_in_register()` accepts `TYA / CLC / ADC #n / STA o` and steps longer than 4 (`TAY / STY o`);
+  `_decided()` takes a known test away also when the body needs the register that the test loads.
+  WORD loops gain as well: `for i = 0 to 100 / wa[i] = 0` with `word i` 27 → 19 cycles per pass.
+- **How it was decided**: 28 statements, alone and in pairs, in five kinds of loops (2 170 loops with `-O1`), old against new
+  version, memory compared. The first version was slower in 12 of 140 loops; the rules above come from these cases.
+  Now: single statements 11.7 % fewer cycles and none slower, pairs 8.1 %, 10 of 2 030 slower (at most 4 cycles per pass).
+  Without `-O1` 4.0 to 4.4 % fewer, none slower. The size stays the same (-2.6 and +0.7 bytes per program).
+- **Tests**: 353; `asmfuzz.py` makes loops with an offset of their own and tests that change the loaded value,
+  `loopfuzz.py` uses small arrays in the directed loops. Deliberate errors in the new rules are found.
+- **Simulator** (own repository): the tables of instructions and cycles are built once, not for every instruction:
+  31 times faster, the output of 1 272 programs is the same.
+
+Verification, 0 differences at the end: `make tests` 319 pass + 190 fail, `asmfuzz.py` 180 000 programs, `loopfuzz.py` 2 800, `loopmix.py` 936,
+`storecombo.py` 38 376 results, `indexcombo.py` 89 424, `combo.py` 23 484 + 298 800 (`--leaves`) + 7 380, `cmpcombo.py` 12 960, `argcombo.py`
+18 288 calls, `ptrcombo.py` 27 520, `smallzp.py` 3 180 runs, `irqfuzz.py` 300 programs with 490 998 interrupts, `fuzz.py` 500.
+
 ## Loops with LONG counters; LONG as an index (2026-12-13)
 
 - **Found first: a LONG index gave a wrong address** (`arr[l]`, `p[l]`, `(p + l)^`, `@arr[l]`, fields, dimensions), in all

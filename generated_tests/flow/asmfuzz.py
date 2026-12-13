@@ -175,12 +175,25 @@ class Gen:
         start = r.choice([0, 0, 1])
         self.op(f'LDA #${n if kind == 3 else start:02X}', f'STA {c}')
         first = r.choice(['', '', f'LDY {c}', f'LDX {c}', f'LDA {c}', 'TAY', 'LDY #$00', 'LDA #$01', f'LDA {r.choice(BYTES)}'])
+        # an offset that is loaded at the beginning of the loop and moved at its end
+        walker = self.free.pop() if self.free and r.random() < 0.35 else None
+        if walker:
+            self.op(f'LDA #${r.choice([0, 0, 2, 16]):02X}', f'STA {walker}')
+            if r.random() < 0.5:
+                self.op(f'LDA #${n if kind == 3 else start:02X}')
 
         def body():
             self.active.append(c)
             if first:
                 self.op(first)
-            self.block(depth, (cond, end))
+            if walker:
+                x = r.choice('YYX')
+                self.op(f'LD{x} {walker}', *r.choice([[], ['LDA #$00']]), r.choice([f'STA _ARR,{x}', f'LDA _ARR,{x}', f'ADC _ARR,{x}']),
+                        *r.choice([[], [f'STA _ARR+1,{x}']]))
+            self.block(depth if not walker or r.random() < 0.4 else 0, (cond, end))
+            if walker:
+                up = r.random() < 0.7
+                self.op(f'LDA {walker}', 'CLC' if up else 'SEC', f'{"ADC" if up else "SBC"} #${r.choice([1, 2, 2, 4, 5, 8, 12]):02X}', f'STA {walker}')
             self.active.pop()
         if kind == 2:                       # the condition at the beginning
             self.code.append(cond + ':')
@@ -204,7 +217,10 @@ class Gen:
                 self.op(f'INC {c}')
                 if kind == 1:
                     self.code.append(cond + ':')
-                self.op(f'LD{reg} {c}', f'{cp} #${n:02X}', f'BCC {head}')
+                if reg == 'A' and r.random() < 0.3:         # the test changes what it has loaded
+                    self.op(f'LDA {c}', 'ORA #$40', f'CMP #${n + 0x40:02X}', f'BCC {head}')
+                else:
+                    self.op(f'LD{reg} {c}', f'{cp} #${n:02X}', f'BCC {head}')
         self.code.append(end + ':')
 
     # A counter of two bytes that passes the end of a page: $FE, $FF, $100, $101.

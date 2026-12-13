@@ -665,6 +665,30 @@ end                         ;       INC i+1 / INC _CLEAR_FLAGS$FOR_PTR_1+1
 A `word` or `long` variable whose high bytes cannot change, for example `for i = 0 to 200`, is used like a
 `byte` index: `STA arr,Y`. The same holds for `i * size` when all used elements are in one page.
 
+##### Small Arrays in Loops
+
+For an array with at most 256 bytes and a `byte` index the offset `i * size` waits in a hidden byte
+`_PROC$FOR_OFS_N`, to which the step of `i` is added. With `-O1` it stays in `Y` when at most one other
+index is used in the loop, which then gets `X`:
+
+```zap
+word values[100]
+byte low_bytes[100]
+
+proc split_values()
+    byte i
+    for i = 0 to 100
+        low_bytes[i] = values[i]    ; loop: LDA _VALUES,Y / STA _LOW_BYTES,X
+    end                             ;       INY / INY / INX / CPX #$64 / BCC loop
+end
+```
+
+Without `-O1` a step in memory costs 10 cycles, so the hidden byte is used only for element sizes
+that are not a power of two, or when the product would be computed several times in one pass.
+
+In a `for` loop that does not change `i` and whose bounds are known well enough, a constant in the index is
+added to the address: `arr[i + 1]` is `LDY i / LDA arr+1,Y`.
+
 ##### Loops That Only Count
 
 When the code of the body does not need the loop variable (it is unused, or only an index that a
@@ -1887,9 +1911,13 @@ holds the same `index * element size` (no label merge, call, write to the index 
 or to the register in between), it is not recomputed — e.g. all field accesses of
 `sprites[i]` inside one loop body share a single `TAY`.
 
-Because the offset is computed in 8 bits, an **out-of-bounds index** wraps within the
+Because the offset is computed in 8 bits, an **out-of-bounds index** mostly wraps within the
 first 256 bytes of the array instead of reaching memory behind it (out-of-bounds access is
-undefined behaviour either way).
+undefined behaviour either way). A constant part of the index can be added to the address, so
+`arr[i + 2]` can also reach a few bytes behind.
+
+In loops the product `i * element size` is not computed in every pass, see
+[Small Arrays in Loops](#small-arrays-in-loops).
 
 **Other accesses** — arrays larger than 256 bytes, `word` indices, subscripts of pointer
 variables (`p[i]`) and `PORT` arrays — compute the element address into `TMP0` and use

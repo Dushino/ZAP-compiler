@@ -798,7 +798,8 @@ class LoopPass:
       4. a variable loaded at the beginning of a loop stays in the register until the next pass,
          and INC i is done in the register when i is needed in it again; a counter that is
          only compared is kept in a register that the loop does not use;
-         LDA i / CLC / ADC #n / STA i → INY … / STY i when Y = i + a little;
+         LDA i / CLC / ADC #n / STA i → INY … / STY i when Y = i + a little, or … / TAY / STY i when i is
+         needed in Y again;
       5. a constant stored in the loop waits in X or Y when the loop does not use it; LDY i →
          INY when Y = i - 1;
       6. a jump to a test whose result is known (the entry of a loop) goes where the test goes."""
@@ -860,24 +861,30 @@ class LoopPass:
                 continue
             state = self.facts.after[i]
             loop = self.innermost.get(target)
-            for goal in self._decided(target, state):
+            for goal, loads in self._decided(target, state):
                 if not (all(self.nodes[k][0] == 'label' for k in range(i + 1, goal + 1)) and goal > i
                         or loop is None or goal not in loop.nodes):
                     continue        # another way into the middle of the loop would do harm
                 self.replace[val.idx] = f'JMP {self.code.spelling[str(self.nodes[goal][1])]}'
+                if loads:
+                    self.insert.setdefault(val.idx, []).extend(loads)
+                    return
                 if any(not facts <= now for facts, now in zip(self.facts.before[goal], state)):
                     return          # the new way to the label changes the facts
                 break
 
     # Labels that control certainly reaches from node j by loads, compares and branches.
-    def _decided(self, j: int, state: KnownFacts) -> list[int]:
-        """The farthest one first; only those behind a decided branch where the result of the
-        loads and compares is not needed."""
+    def _decided(self, j: int, state: KnownFacts) -> list[tuple[int, list[str]]]:
+        """(label, loads): the farthest one first; only those behind a decided branch where the flags of
+        the loads and compares are not needed.  A register that is needed there must have its value
+        already, or is loaded in front of the jump."""
         regs = {r: Facts._number(state[k]) for r, k in _REG_INDEX.items()}
+        before = dict(regs)
+        source: dict[str, str] = {}         # register → the instruction that loaded it
         known = dict(state[3])
         flags: dict[str, bool] = {}
         changed: set[str] = set()
-        labels: list[int] = []
+        labels: list[tuple[int, list[str]]] = []
         decided = False
 
         def value_of(ins: Ins) -> int | None:
@@ -890,8 +897,9 @@ class LoopPass:
         for _ in range(40):
             kind, val = self.nodes[j]
             if kind == 'label':
-                if decided and not changed & self.live_in[j] and '@' not in val and val not in self.flow.twice:
-                    labels.insert(0, j)
+                needed = {r for r in changed & self.live_in[j] if regs.get(r) is None or regs[r] != before[r]}
+                if decided and needed <= source.keys() and '@' not in val and val not in self.flow.twice:
+                    labels.insert(0, (j, [source[r] for r in sorted(needed)]))
             elif kind != 'ins':
                 break
             elif val.op in BRANCH_FLAG or val.op in _JUMPS:
@@ -924,6 +932,9 @@ class LoopPass:
                              'EOR': cast(int, a) ^ cast(int, n)}[val.op] if both else None
                     regs[r] = n
                     changed.add(r)
+                    source.pop(r, None)
+                    if val.op[0] == 'L':
+                        source[r] = f'{val.op} {val.operand}'
                     if n is not None:
                         flags |= {'Z': n == 0, 'N': n >= 0x80}
             if not self.flow.falls[j]:
@@ -1332,40 +1343,57 @@ class LoopPass:
 
     # LDA i / CLC / ADC #n / STA i → INY … / STY i when Y = i + d with d near n (SEC / SBC: DEY).
     def _add_in_register(self) -> None:
-        """When the carry is needed, CPY #(256 - n) sets it first (Y = i only)."""
+        """When the carry is needed, CPY #(256 - n) sets it first (Y = i only).  Instead of LDA i it
+        can be TYA with Y = i.  A longer step stays in A and goes to Y when i is loaded there again."""
         for k in range(len(self.nodes) - 3):
-            if not _is_op(self.nodes[k], 'LDA') or any(self.nodes[k + j][0] != 'ins' for j in (1, 2, 3)):
+            if any(self.nodes[k + j][0] != 'ins' for j in range(4)) or self.nodes[k][1].op not in ('LDA', 'TXA', 'TYA'):
                 continue
             load, flag, add, store = (cast(Ins, self.nodes[k + j][1]) for j in range(4))
             if ((flag.op, add.op) not in (('CLC', 'ADC'), ('SEC', 'SBC')) or store.op != 'STA' or add.mode != 'imm'
-                    or load.mode != 'abs' or load.key is None or store.mode != 'abs' or store.key != load.key
-                    or load.volatile or store.volatile or load.base in self.facts.hidden):
+                    or store.mode != 'abs' or store.key is None or store.volatile or store.base in self.facts.hidden):
+                continue
+            if load.op == 'LDA':
+                if load.mode != 'abs' or load.key != store.key or load.volatile:
+                    continue
+            elif ('cell', store.key) not in self.facts.before[k][_REG_INDEX[load.op[1]]]:
                 continue
             value = imm_value(add.operand or '')
-            if value[0] != 'imm' or {'A', 'V'} & store.live_out:
+            if value[0] != 'imm':
                 continue
             up = add.op == 'ADC'
-            for r in 'YX':
-                if r in store.live_out or not self._unused(k, r, 'A'):
-                    continue
-                facts = self.facts.before[k][_REG_INDEX[r]]
-                d = next((f[2] if f[0] == 'off' else 0 for f in facts if f[0] in ('cell', 'off') and f[1] == load.key), None)
-                if d is None:
-                    continue
-                d = d - 256 if d > 128 else d
-                count = value[1] - d if up else value[1] + d
-                carry = 'C' in store.live_out
-                limit = value[1] if not up else 256 - value[1]      # the carry is (i >= limit)
-                if (count < (1 if NZ & store.live_out else 0) or count > (2 if carry else 3)
-                        or carry and (d or limit > 255)):
-                    continue
-                self._used |= {(self._parts[k], r), (self._parts[k], 'A')}
-                code = [f'CP{r} #${limit:02X}'] if carry else []
-                code += [f'{"IN" if up else "DE"}{r}'] * count
-                self.insert.setdefault(load.idx, []).extend(code)
-                self.replace[load.idx] = f'ST{r} {store.operand}'
-                self.delete |= {flag.idx, add.idx, store.idx}
-                break
+            again = next((r for r in 'YX' if self._unused(k, r, 'A') and r not in store.live_out
+                          and self._loaded_again(k + 3, r, ('cell', store.key))), None)
+            if {'A', 'V'} & store.live_out or not any(
+                    self._step_by_one(k, r, value[1], up, again == r) for r in 'YX'):
+                if again:
+                    self._used |= {(self._parts[k], again), (self._parts[k], 'A')}
+                    self.insert.setdefault(store.idx, []).append(f'TA{again}')
+                    self.replace[store.idx] = f'ST{again} {store.operand}'
+
+    # One step of _add_in_register() with INX, INY, DEX or DEY; False when it is not possible.
+    def _step_by_one(self, k: int, r: str, n: int, up: bool, again: bool) -> bool:
+        """k: the first of the four instructions; again: the variable is loaded into r again."""
+        load, flag, add, store = (cast(Ins, self.nodes[k + j][1]) for j in range(4))
+        if r in store.live_out or not self._unused(k, r, 'A'):
+            return False
+        facts = self.facts.before[k][_REG_INDEX[r]]
+        d = next((f[2] if f[0] == 'off' else 0 for f in facts if f[0] in ('cell', 'off') and f[1] == store.key), None)
+        if d is None:
+            return False
+        d = d - 256 if d > 128 else d
+        count = n - d if up else n + d
+        carry = 'C' in store.live_out
+        limit = n if not up else 256 - n            # the carry is (i >= limit)
+        if (count < (1 if NZ & store.live_out else 0) or count > (2 if carry else 4 if again else 3)
+                or carry and (d or limit > 255)):
+            return False
+        self._used |= {(self._parts[k], r), (self._parts[k], 'A')}
+        code = [f'CP{r} #${limit:02X}'] if carry else []
+        code += [f'{"IN" if up else "DE"}{r}'] * count
+        self.insert.setdefault(load.idx, []).extend(code)
+        self.replace[load.idx] = f'ST{r} {store.operand}'
+        self.delete |= {flag.idx, add.idx, store.idx}
+        return True
 
     # LDA i / BNE n / DEC p / n: SEC / SBC #k / STA i → DEY / BNE n / DEC p / n: DEY … / STY i when
     # Y = i + 1: a step down that takes the borrow from the old value.

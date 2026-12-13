@@ -50,6 +50,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arrays of `word`, `long` and small structs in loops** (also without `-O1`): a common offset in
   `Y` instead of a pointer addition for every array, arithmetic byte by byte. `wa[i] = 0` takes 22
   cycles per pass instead of 38, `wa[i] = wb[i] + wc[i]` 44 instead of 120.
+- **Small arrays (up to 256 bytes) of `word`, `long` and structs with a `byte` index in loops**: `i * size` is not
+  computed in every pass; with `-O1` both `i` and the offset mostly stay in registers (`bs[i] = ws[i]`: 20 cycles
+  per pass instead of 29). `arr[i + 1]` in a `for` loop is `arr+1,Y` (both also without `-O1`).
+- **`word` loops over elements that stay in one page** (`for i = 0 to 100 / wa[i] = 0`) take 19 cycles per pass instead of 27.
 - **Loops with a `long` counter, start or end** are as fast as with `word` (also without `-O1`): only the bytes
   that can change are counted and compared, and arrays use the same hidden pointers.
   `for i = 0 to 1000 / big[i] = 7` with `long i` takes 14 cycles per pass instead of 69.

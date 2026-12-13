@@ -1439,8 +1439,9 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
         for_id += 1
         return f"FOR_{base}_{for_id}"
 
-    def declare_temp(local_tbl: SymbolTable, proc_name: str, name: str, type_base: str, is_pointer: bool = False) -> None:
-        """Declare a temp symbol in the local table if absent."""
+    def declare_temp(local_tbl: SymbolTable, proc_name: str, name: str, type_base: str, is_pointer: bool = False,
+                     optional: bool = False) -> None:
+        """Declare a temp symbol in the local table if absent.  optional: see Symbol.is_loop_pointer."""
         key = local_tbl._key(name)
         if key in local_tbl._symbols:
             return
@@ -1456,7 +1457,7 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
             is_volatile=False,
             proc_name=proc_name,
             array_dims=None,
-            is_loop_pointer=is_pointer,
+            is_loop_pointer=optional,
         )
         local_tbl.define(sym)
 
@@ -1532,7 +1533,7 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
         for st, hidden in cg.loops.plan(routine):
             is_pointer: bool = isinstance(hidden, LoopPointer)
             hidden.name = next_for_name("PTR" if is_pointer else "OFS")
-            declare_temp(local_tbl, name, hidden.name, "BYTE", is_pointer=is_pointer)
+            declare_temp(local_tbl, name, hidden.name, "BYTE", is_pointer=is_pointer, optional=True)
             for_temp_map.setdefault(id(st), set()).add(hidden.name)
 
     return for_temp_map
@@ -1958,6 +1959,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         roots |= {name.upper() for name in _init_call_names(sym.init)}
     _check_no_handler_called(cg.writes, list(analyzed_procs) + list(analyzed_funcs))
     cg.contexts = InterruptContexts(cg.writes, roots)
+    cg.optimize = enable_peephole
     cg.long_functions = {cg.asm_symbol_name(af.ast.name).upper(): af.ast.name for af in analyzed_funcs
                          if af.ret_type.is_long}
     for_temp_map = _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struct_registry, cg)
