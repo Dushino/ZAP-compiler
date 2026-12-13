@@ -350,8 +350,9 @@ __ZAP_endif_59:
 	STA _MAIN$COUNT
 	STA _MAIN$COUNT+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 116:     for i = 0 to 300
-	LDA #$00
+	LDA #$2C
 	STA _MAIN$I
+	LDA #$02
 	STA _MAIN$I+1
 __ZAP_for_body_61:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 117:         count += 1
@@ -359,31 +360,29 @@ __ZAP_for_body_61:
 	BNE __ZAP_INC_WORD_65
 	INC _MAIN$COUNT+1
 __ZAP_INC_WORD_65:
-	INC _MAIN$I
-	BNE __ZAP_INC_WORD_66
-	INC _MAIN$I+1
-__ZAP_INC_WORD_66:
-	LDA _MAIN$I
-	CMP #$2C
+	DEC _MAIN$I
 	BNE __ZAP_for_body_61
-	LDX _MAIN$I+1
-	CPX #$01
+	DEC _MAIN$I+1
 	BNE __ZAP_for_body_61
+	LDA #$2C
+	STA _MAIN$I
+	LDA #$01
+	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 119:     if count == 300
 	LDA _MAIN$COUNT
 	CMP #$2C
-	BNE __ZAP_REL_ELSE_TMP_72
+	BNE __ZAP_REL_ELSE_TMP_71
 	LDX _MAIN$COUNT+1
 	CPX #$01
-	BEQ __ZAP_then_71
-__ZAP_REL_ELSE_TMP_72:
-	JMP __ZAP_else_69
-__ZAP_then_71:
+	BEQ __ZAP_then_70
+__ZAP_REL_ELSE_TMP_71:
+	JMP __ZAP_else_68
+__ZAP_then_70:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 120:         result += 1     ; +11
 	INC _RESULT
-	JMP __ZAP_endif_70
-__ZAP_else_69:
-__ZAP_endif_70:
+	JMP __ZAP_endif_69
+__ZAP_else_68:
+__ZAP_endif_69:
 	RTS
 ; ---------------------------------------------------------------------------
 

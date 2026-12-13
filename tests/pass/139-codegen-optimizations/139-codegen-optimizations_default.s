@@ -504,56 +504,56 @@ __ZAP_endif_73:
 __ZAP_for_body_76:
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 128:         cnt = cnt + 1
 	INC _MAIN$CNT
-	BNE __ZAP_SKIP_INC32_80
+	BNE __ZAP_SKIP_INC32_81
 	INC _MAIN$CNT+1
-	BNE __ZAP_SKIP_INC32_80
+	BNE __ZAP_SKIP_INC32_81
 	INC _MAIN$CNT+2
-	BNE __ZAP_SKIP_INC32_80
+	BNE __ZAP_SKIP_INC32_81
 	INC _MAIN$CNT+3
-__ZAP_SKIP_INC32_80:
-	INC _MAIN$S
-	BNE __ZAP_SKIP_INC32_81
-	INC _MAIN$S+1
-	BNE __ZAP_SKIP_INC32_81
-	INC _MAIN$S+2
-	BNE __ZAP_SKIP_INC32_81
-	INC _MAIN$S+3
 __ZAP_SKIP_INC32_81:
+	INC _MAIN$S
+	BNE __ZAP_SKIP_INC32_82
+	INC _MAIN$S+1
+	BNE __ZAP_SKIP_INC32_82
+	INC _MAIN$S+2
+	BNE __ZAP_SKIP_INC32_82
+	INC _MAIN$S+3
+__ZAP_SKIP_INC32_82:
 __ZAP_for_next_78:
 	LDA _MAIN$S+3
 	CMP _MAIN$E+3
-	BNE __ZAP_CMP32_DECIDE_82
+	BNE __ZAP_CMP32_DECIDE_83
 	LDA _MAIN$S+2
 	CMP _MAIN$E+2
-	BNE __ZAP_CMP32_DECIDE_82
+	BNE __ZAP_CMP32_DECIDE_83
 	LDA _MAIN$S+1
 	CMP _MAIN$E+1
-	BNE __ZAP_CMP32_DECIDE_82
+	BNE __ZAP_CMP32_DECIDE_83
 	LDA _MAIN$S
 	CMP _MAIN$E
-__ZAP_CMP32_DECIDE_82:
+__ZAP_CMP32_DECIDE_83:
 	BCC __ZAP_for_body_76
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 130:     if cnt == 4
 	LDA _MAIN$CNT+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_86
+	BNE __ZAP_REL_ELSE_TMP_87
 	LDA _MAIN$CNT+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_86
+	BNE __ZAP_REL_ELSE_TMP_87
 	LDA _MAIN$CNT+1
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_86
+	BNE __ZAP_REL_ELSE_TMP_87
 	LDA _MAIN$CNT
 	CMP #$04
-	BEQ __ZAP_then_85
-__ZAP_REL_ELSE_TMP_86:
-	JMP __ZAP_else_83
-__ZAP_then_85:
+	BEQ __ZAP_then_86
+__ZAP_REL_ELSE_TMP_87:
+	JMP __ZAP_else_84
+__ZAP_then_86:
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 131:         result = result + 1 ; 18
 	INC _RESULT
-	JMP __ZAP_endif_84
-__ZAP_else_83:
-__ZAP_endif_84:
+	JMP __ZAP_endif_85
+__ZAP_else_84:
+__ZAP_endif_85:
 	RTS
 ; ---------------------------------------------------------------------------
 

@@ -717,8 +717,6 @@ _GUARDS$FOR_PTR_7       = __LVSLOT_4
 	ADC __TMP0
 	STA _GUARDS$BAD
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 143:     for j = 0 to 4
-	LDA #$00
-	STA _GUARDS$J
 	LDA #<_KS
 	STA _GUARDS$FOR_PTR_5
 	LDA #>_KS
@@ -731,6 +729,8 @@ _GUARDS$FOR_PTR_7       = __LVSLOT_4
 	STA _GUARDS$FOR_PTR_7
 	LDA #>_MS
 	STA _GUARDS$FOR_PTR_7+1
+	LDA #$04
+	STA _GUARDS$J
 __ZAP_for_body_37:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 144:         bad += gbad(@ks[j]) + gbad(@bigks[j]) + gbad(inner(@ms[j]))
 	LDA _GUARDS$FOR_PTR_5
@@ -777,57 +777,55 @@ __ZAP_INC_WORD_42:
 	BCC __ZAP_INC_WORD_43
 	INC _GUARDS$FOR_PTR_7+1
 __ZAP_INC_WORD_43:
-	INC _GUARDS$J
-	LDA _GUARDS$J
-	CMP #$04
-	BCC __ZAP_for_body_37
+	DEC _GUARDS$J
+	BNE __ZAP_for_body_37
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 146:     if mm.n1 != $77 || mm.n2 != $88 || gq1 != $5AA5 || qa[0] != 0 || qa[2] != 0 || bigqa[2] != 0 || bigqa[0] != 0 || pa[1] != gp
 	LDA _MM
 	CMP #$77
-	BNE __ZAP_cond_true_47
+	BNE __ZAP_cond_true_48
 	LDA _MM+18
 	CMP #$88
-	BNE __ZAP_then_46
+	BNE __ZAP_then_47
 	LDA _GQ1
 	CMP #$A5
-	BNE __ZAP_then_46
+	BNE __ZAP_then_47
 	LDX _GQ1+1
 	CPX #$5A
-	BNE __ZAP_then_46
+	BNE __ZAP_then_47
 	LDA _QA
 	LDX _QA+1
 	STX __TMP0
 	ORA __TMP0
-	BNE __ZAP_then_46
+	BNE __ZAP_then_47
 	LDA _QA+4
 	LDX _QA+5
 	STX __TMP0
 	ORA __TMP0
-	BNE __ZAP_then_46
+	BNE __ZAP_then_47
 	LDA _BIGQA+4
 	LDX _BIGQA+5
 	STX __TMP0
 	ORA __TMP0
-	BNE __ZAP_then_46
+	BNE __ZAP_then_47
 	LDA _BIGQA
 	LDX _BIGQA+1
 	STX __TMP0
 	ORA __TMP0
-	BNE __ZAP_then_46
-	JMP __ZAP_cond_next_48
-__ZAP_cond_true_47:
-	JMP __ZAP_then_46
-__ZAP_cond_next_48:
+	BNE __ZAP_then_47
+	JMP __ZAP_cond_next_49
+__ZAP_cond_true_48:
+	JMP __ZAP_then_47
+__ZAP_cond_next_49:
 	LDA _PA+2
 	LDX _PA+3
 	CPX _GP+1
-	BNE __ZAP_then_46
+	BNE __ZAP_then_47
 	CMP _GP
-	BEQ __ZAP_else_44
-__ZAP_then_46:
+	BEQ __ZAP_else_45
+__ZAP_then_47:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 147:         bad += 1
 	INC _GUARDS$BAD
-__ZAP_else_44:
+__ZAP_else_45:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 149:     return bad
 	LDA _GUARDS$BAD
 	RTS
@@ -885,9 +883,9 @@ _T1$TB                  = __LVSLOT_11
 	LDX _GP+1
 	CLC
 	ADC #$02
-	BCC __ZAP_NO_CARRY_61
+	BCC __ZAP_NO_CARRY_62
 	INX
-__ZAP_NO_CARRY_61:
+__ZAP_NO_CARRY_62:
 	STA _T1$LQ
 	STX _T1$LQ+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 176:     tw = lq
@@ -975,9 +973,9 @@ _T3$TB                  = __LVSLOT_11
 	JSR _ONE
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_62
+	BCC __ZAP_NO_CARRY_63
 	INX
-__ZAP_NO_CARRY_62:
+__ZAP_NO_CARRY_63:
 	STA __TMP0
 	STX __TMP0+1
 	PLA
@@ -1058,16 +1056,16 @@ _T4$TL                  = __LVSLOT_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 223:     if tl >= $10000
 	TYA
 	CMP #$01
-	BNE __ZAP_CMP32_DECIDE_66
+	BNE __ZAP_CMP32_DECIDE_67
 	TXA
 	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_66
-__ZAP_CMP32_DECIDE_66:
-	BCC __ZAP_else_63
+	BNE __ZAP_CMP32_DECIDE_67
+__ZAP_CMP32_DECIDE_67:
+	BCC __ZAP_else_64
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 224:         gok[4] = 7
 	LDA #$07
 	STA _GOK+4
-__ZAP_else_63:
+__ZAP_else_64:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 226:     tb = @a
 	LDA #<_A
 	LDX #>_A
@@ -1132,11 +1130,11 @@ _T5$TB                  = __LVSLOT_11
 	LDA #<_K
 	LDX #>_K
 	JSR _GBAD
-	BEQ __ZAP_else_67
+	BEQ __ZAP_else_68
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 245:         gok[5] = 9
 	LDA #$09
 	STA _GOK+5
-__ZAP_else_67:
+__ZAP_else_68:
 	RTS
 
 
@@ -1180,11 +1178,11 @@ _T6$TB                  = __LVSLOT_11
 	LDA #<(_KS+17)
 	LDX #>(_KS+17)
 	JSR _GBAD
-	BEQ __ZAP_else_70
+	BEQ __ZAP_else_71
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 263:         gok[6] = 9
 	LDA #$09
 	STA _GOK+6
-__ZAP_else_70:
+__ZAP_else_71:
 	RTS
 
 
@@ -1265,11 +1263,11 @@ _T7$TB                  = __LVSLOT_11
 	LDA #<(_KS+51)
 	LDX #>(_KS+51)
 	JSR _GBAD
-	BEQ __ZAP_else_74
+	BEQ __ZAP_else_75
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 281:         gok[7] = 9
 	LDA #$09
 	STA _GOK+7
-__ZAP_else_74:
+__ZAP_else_75:
 	RTS
 
 
@@ -1321,11 +1319,11 @@ _T8$TB                  = __LVSLOT_11
 	LDA #<_K
 	LDX #>_K
 	JSR _GBAD
-	BEQ __ZAP_else_77
+	BEQ __ZAP_else_78
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 299:         gok[8] = 9
 	LDA #$09
 	STA _GOK+8
-__ZAP_else_77:
+__ZAP_else_78:
 	RTS
 
 
@@ -1349,9 +1347,9 @@ _T9$TB                  = __LVSLOT_11
 	LDX _GP+1
 	CLC
 	ADC #$02
-	BCC __ZAP_NO_CARRY_80
+	BCC __ZAP_NO_CARRY_81
 	INX
-__ZAP_NO_CARRY_80:
+__ZAP_NO_CARRY_81:
 	STA __TMP1
 	STX __TMP1+1
 	LDA #$03
@@ -1397,11 +1395,11 @@ __ZAP_NO_CARRY_80:
 	LDA #<(_KS+34)
 	LDX #>(_KS+34)
 	JSR _GBAD
-	BEQ __ZAP_else_82
+	BEQ __ZAP_else_83
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 317:         gok[9] = 9
 	LDA #$09
 	STA _GOK+9
-__ZAP_else_82:
+__ZAP_else_83:
 	RTS
 
 
@@ -1416,9 +1414,9 @@ _T10$TB                 = __LVSLOT_11
 	LDX #>_A
 	CLC
 	ADC #$04
-	BCC __ZAP_NO_CARRY_85
+	BCC __ZAP_NO_CARRY_86
 	INX
-__ZAP_NO_CARRY_85:
+__ZAP_NO_CARRY_86:
 	STA _MM+2
 	STX _MM+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 330:     tw = mm.inn.f
@@ -1450,11 +1448,11 @@ __ZAP_NO_CARRY_85:
 	LDA #<(_MM+1)
 	LDX #>(_MM+1)
 	JSR _GBAD
-	BEQ __ZAP_else_86
+	BEQ __ZAP_else_87
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 335:         gok[10] = 9
 	LDA #$09
 	STA _GOK+10
-__ZAP_else_86:
+__ZAP_else_87:
 	RTS
 
 
@@ -1491,15 +1489,15 @@ _T11$TB                 = __LVSLOT_11
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_90
-	INC __TMP4
-__ZAP_NO_CARRY_90:
-	ASL A
-	ROL __TMP4
-	ADC __TMP3
 	BCC __ZAP_NO_CARRY_91
 	INC __TMP4
 __ZAP_NO_CARRY_91:
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_92
+	INC __TMP4
+__ZAP_NO_CARRY_92:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
@@ -1576,11 +1574,11 @@ __ZAP_NO_CARRY_91:
 	LDA #<(_MM+1)
 	LDX #>(_MM+1)
 	JSR _GBAD
-	BEQ __ZAP_else_95
+	BEQ __ZAP_else_96
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 353:         gok[11] = 9
 	LDA #$09
 	STA _GOK+11
-__ZAP_else_95:
+__ZAP_else_96:
 	RTS
 
 
@@ -1634,11 +1632,11 @@ _T12$TB                 = __LVSLOT_11
 	LDX #>(_MS+19)
 	JSR _INNER
 	JSR _GBAD
-	BEQ __ZAP_else_98
+	BEQ __ZAP_else_99
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 371:         gok[12] = 9
 	LDA #$09
 	STA _GOK+12
-__ZAP_else_98:
+__ZAP_else_99:
 	RTS
 
 
@@ -1723,11 +1721,11 @@ _T13$TB                 = __LVSLOT_11
 	LDX #>(_MS+19)
 	JSR _INNER
 	JSR _GBAD
-	BEQ __ZAP_else_104
+	BEQ __ZAP_else_105
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 389:         gok[13] = 9
 	LDA #$09
 	STA _GOK+13
-__ZAP_else_104:
+__ZAP_else_105:
 	RTS
 
 
@@ -1809,11 +1807,11 @@ _T14$TB                 = __LVSLOT_11
 	LDX #>(_MS+57)
 	JSR _INNER
 	JSR _GBAD
-	BEQ __ZAP_else_108
+	BEQ __ZAP_else_109
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 407:         gok[14] = 9
 	LDA #$09
 	STA _GOK+14
-__ZAP_else_108:
+__ZAP_else_109:
 	RTS
 
 
@@ -1837,15 +1835,15 @@ _T15$TB                 = __LVSLOT_11
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_111
-	INC __TMP4
-__ZAP_NO_CARRY_111:
-	ASL A
-	ROL __TMP4
-	ADC __TMP3
 	BCC __ZAP_NO_CARRY_112
 	INC __TMP4
 __ZAP_NO_CARRY_112:
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_113
+	INC __TMP4
+__ZAP_NO_CARRY_113:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
@@ -1894,15 +1892,15 @@ __ZAP_NO_CARRY_112:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_115
-	INC __TMP4
-__ZAP_NO_CARRY_115:
-	ASL A
-	ROL __TMP4
-	ADC __TMP3
 	BCC __ZAP_NO_CARRY_116
 	INC __TMP4
 __ZAP_NO_CARRY_116:
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_117
+	INC __TMP4
+__ZAP_NO_CARRY_117:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
@@ -1938,15 +1936,15 @@ __ZAP_NO_CARRY_116:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_118
-	INC __TMP4
-__ZAP_NO_CARRY_118:
-	ASL A
-	ROL __TMP4
-	ADC __TMP3
 	BCC __ZAP_NO_CARRY_119
 	INC __TMP4
 __ZAP_NO_CARRY_119:
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_120
+	INC __TMP4
+__ZAP_NO_CARRY_120:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
@@ -1997,11 +1995,11 @@ __ZAP_NO_CARRY_119:
 	LDX #>(_MS+57)
 	JSR _INNER
 	JSR _GBAD
-	BEQ __ZAP_else_121
+	BEQ __ZAP_else_122
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 425:         gok[15] = 9
 	LDA #$09
 	STA _GOK+15
-__ZAP_else_121:
+__ZAP_else_122:
 	RTS
 
 
@@ -2023,9 +2021,9 @@ _T16$TB                 = __LVSLOT_11
 	PHA
 	JSR _ONE
 	ASL A
-	BCC __ZAP_NO_CARRY_124
+	BCC __ZAP_NO_CARRY_125
 	INX
-__ZAP_NO_CARRY_124:
+__ZAP_NO_CARRY_125:
 	STA __TMP0
 	STX __TMP0+1
 	PLA
@@ -2191,11 +2189,11 @@ _T18$TB                 = __LVSLOT_11
 	LDA #<_K
 	LDX #>_K
 	JSR _GBAD
-	BEQ __ZAP_else_128
+	BEQ __ZAP_else_129
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 473:         gok[18] = 9
 	LDA #$09
 	STA _GOK+18
-__ZAP_else_128:
+__ZAP_else_129:
 	RTS
 
 
@@ -2287,11 +2285,11 @@ _T19$TB                 = __LVSLOT_11
 	LDA #<_K
 	LDX #>_K
 	JSR _GBAD
-	BEQ __ZAP_else_134
+	BEQ __ZAP_else_135
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 491:         gok[19] = 9
 	LDA #$09
 	STA _GOK+19
-__ZAP_else_134:
+__ZAP_else_135:
 	RTS
 
 
@@ -2345,11 +2343,11 @@ _T20$TB                 = __LVSLOT_11
 	LDA #<_K
 	LDX #>_K
 	JSR _GBAD
-	BEQ __ZAP_else_137
+	BEQ __ZAP_else_138
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 509:         gok[20] = 9
 	LDA #$09
 	STA _GOK+20
-__ZAP_else_137:
+__ZAP_else_138:
 	RTS
 
 
@@ -2380,9 +2378,9 @@ _T21$TB                 = __LVSLOT_11
 	LDX _H+2
 	CLC
 	ADC #$02
-	BCC __ZAP_NO_CARRY_141
+	BCC __ZAP_NO_CARRY_142
 	INX
-__ZAP_NO_CARRY_141:
+__ZAP_NO_CARRY_142:
 	STA __TMP2
 	STX __TMP2+1
 	LDA #$03
@@ -2438,11 +2436,11 @@ __ZAP_NO_CARRY_141:
 	LDA #<_K
 	LDX #>_K
 	JSR _GBAD
-	BEQ __ZAP_else_144
+	BEQ __ZAP_else_145
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 527:         gok[21] = 9
 	LDA #$09
 	STA _GOK+21
-__ZAP_else_144:
+__ZAP_else_145:
 	RTS
 
 
@@ -2482,9 +2480,9 @@ _T22$TB                 = __LVSLOT_11
 	TYA
 	CLC
 	ADC #$04
-	BCC __ZAP_NO_CARRY_149
+	BCC __ZAP_NO_CARRY_150
 	INX
-__ZAP_NO_CARRY_149:
+__ZAP_NO_CARRY_150:
 	STA __TMP2
 	STX __TMP2+1
 	LDA #$03
@@ -2561,9 +2559,9 @@ _T23$TB                 = __LVSLOT_11
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_152
+	BCC __ZAP_NO_CARRY_153
 	INC __TMP4
-__ZAP_NO_CARRY_152:
+__ZAP_NO_CARRY_153:
 	CLC
 	ADC #<_BIGKS
 	STA __TMP0
@@ -2600,9 +2598,9 @@ __ZAP_NO_CARRY_152:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_154
+	BCC __ZAP_NO_CARRY_155
 	INC __TMP4
-__ZAP_NO_CARRY_154:
+__ZAP_NO_CARRY_155:
 	CLC
 	ADC #<_BIGKS
 	STA __TMP0
@@ -2628,9 +2626,9 @@ __ZAP_NO_CARRY_154:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_155
+	BCC __ZAP_NO_CARRY_156
 	INC __TMP4
-__ZAP_NO_CARRY_155:
+__ZAP_NO_CARRY_156:
 	CLC
 	ADC #<_BIGKS
 	STA __TMP0
@@ -2668,11 +2666,11 @@ __ZAP_NO_CARRY_155:
 	LDA #<(_BIGKS+51)
 	LDX #>(_BIGKS+51)
 	JSR _GBAD
-	BEQ __ZAP_else_156
+	BEQ __ZAP_else_157
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 560:         gok[23] = 9
 	LDA #$09
 	STA _GOK+23
-__ZAP_else_156:
+__ZAP_else_157:
 	RTS
 
 
@@ -2851,9 +2849,9 @@ _R27:
 	LDX _GP+1
 	SEC
 	SBC #$02
-	BCS __ZAP_NO_CARRY_160
+	BCS __ZAP_NO_CARRY_161
 	DEX
-__ZAP_NO_CARRY_160:
+__ZAP_NO_CARRY_161:
 	RTS
 
 
@@ -2913,9 +2911,9 @@ _R28$I                  = __LVSLOT_6
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_161
+	BCC __ZAP_NO_CARRY_162
 	INC __TMP4
-__ZAP_NO_CARRY_161:
+__ZAP_NO_CARRY_162:
 	CLC
 	ADC #<_BIGHS
 	STA __TMP0
@@ -2987,9 +2985,9 @@ _T29$TB                 = __LVSLOT_11
 	JSR _MUL
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_162
+	BCC __ZAP_NO_CARRY_163
 	INX
-__ZAP_NO_CARRY_162:
+__ZAP_NO_CARRY_163:
 	STA __TMP0
 	STX __TMP0+1
 	PLA
@@ -3004,9 +3002,9 @@ __ZAP_NO_CARRY_162:
 	TYA
 	CLC
 	ADC #$02
-	BCC __ZAP_NO_CARRY_163
+	BCC __ZAP_NO_CARRY_164
 	INX
-__ZAP_NO_CARRY_163:
+__ZAP_NO_CARRY_164:
 	STA _T29$LI
 	STX _T29$LI+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 657:     tw = li
@@ -3090,16 +3088,16 @@ _T31$TB                 = __LVSLOT_11
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 686:     if gp == gq
 	LDX _GP+1
 	CPX _GQ+1
-	BNE __ZAP_else_164
+	BNE __ZAP_else_165
 	LDA _GP
 	CMP _GQ
-	BNE __ZAP_else_164
+	BNE __ZAP_else_165
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 687:     qw = @a[2]
 	LDA #<(_A+4)
 	LDX #>(_A+4)
 	STA _QW
 	STX _QW+1
-__ZAP_else_164:
+__ZAP_else_165:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 689:     tw = qw
 	LDA _QW
 	STA _T31$TW
@@ -3154,13 +3152,13 @@ _T32$TB                 = __LVSLOT_11
 	LDA _GQ
 	LDX _GQ+1
 	CMP __TMP0
-	BNE __ZAP_else_168
+	BNE __ZAP_else_169
 	CPX __TMP0+1
-	BNE __ZAP_else_168
+	BNE __ZAP_else_169
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 705:     qw = @a[2]
 	STA _QW
 	STX _QW+1
-__ZAP_else_168:
+__ZAP_else_169:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 707:     tw = qw
 	LDA _QW
 	STA _T32$TW
@@ -3219,23 +3217,23 @@ _T33$TB                 = __LVSLOT_11
 	DEY
 	LDA (__TMP0),Y
 	CPX _GQ+1
-	BNE __ZAP_then_174
+	BNE __ZAP_then_175
 	CMP _GQ
-	BEQ __ZAP_else_172
-__ZAP_then_174:
+	BEQ __ZAP_else_173
+__ZAP_then_175:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 723:     qw = 1
 	LDA #$01
 	STA _QW
 	LDA #$00
 	STA _QW+1
-	JMP __ZAP_endif_173
-__ZAP_else_172:
+	JMP __ZAP_endif_174
+__ZAP_else_173:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 725:     qw = @a[3]
 	LDA #<(_A+6)
 	LDX #>(_A+6)
 	STA _QW
 	STX _QW+1
-__ZAP_endif_173:
+__ZAP_endif_174:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 727:     tw = qw
 	LDA _QW
 	STA _T33$TW
@@ -3283,15 +3281,15 @@ _T34$TV                 = __LVSLOT_10
 	LDA (_GP),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 742:     if tv == 102
 	CMP #$66
-	BNE __ZAP_else_176
+	BNE __ZAP_else_177
 	CPX #$00
-	BNE __ZAP_else_176
+	BNE __ZAP_else_177
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 743:     qw = @a[2]
 	LDA #<(_A+4)
 	LDX #>(_A+4)
 	STA _QW
 	STX _QW+1
-__ZAP_else_176:
+__ZAP_else_177:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 745:     tw = qw
 	LDA _QW
 	STA _T34$TW
@@ -3352,21 +3350,21 @@ _T35$TB                 = __LVSLOT_11
 	LDA _A+10
 	LDX _A+11
 	CMP #$37
-	BNE __ZAP_else_180
+	BNE __ZAP_else_181
 	CPX #$00
-	BNE __ZAP_else_180
+	BNE __ZAP_else_181
 	LDA _A+12
 	LDX _A+13
 	CMP #$6A
-	BNE __ZAP_else_180
+	BNE __ZAP_else_181
 	CPX #$00
-	BNE __ZAP_else_180
+	BNE __ZAP_else_181
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 761:     qw = @a[5]
 	LDA #<(_A+10)
 	LDX #>(_A+10)
 	STA _QW
 	STX _QW+1
-__ZAP_else_180:
+__ZAP_else_181:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 763:     tw = qw
 	LDA _QW
 	STA _T35$TW
@@ -3417,15 +3415,15 @@ _T36$TB                 = __LVSLOT_11
 	DEY
 	LDA (_GP),Y
 	CMP #$67
-	BNE __ZAP_else_186
+	BNE __ZAP_else_187
 	CPX #$00
-	BNE __ZAP_else_186
+	BNE __ZAP_else_187
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 779:     qw = @a[2]
 	LDA #<(_A+4)
 	LDX #>(_A+4)
 	STA _QW
 	STX _QW+1
-__ZAP_else_186:
+__ZAP_else_187:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 781:     tw = qw
 	LDA _QW
 	STA _T36$TW
@@ -3469,12 +3467,12 @@ _T37$TB                 = __LVSLOT_11
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 796:     tw = gq
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 797:     switch pw
 	LDA _PW+1
-	BNE __ZAP_switch_next_193
+	BNE __ZAP_switch_next_194
 	LDA _PW
 	CMP #$01
-	BEQ __ZAP_case_191
-__ZAP_switch_next_193:
-__ZAP_case_191:
+	BEQ __ZAP_case_192
+__ZAP_switch_next_194:
+__ZAP_case_192:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 799:     qw = 1
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 801:     qw = @a[2]
 	LDA #<(_A+4)
@@ -3525,12 +3523,12 @@ _T38$TB                 = __LVSLOT_11
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 818:     if h.f
 	LDA _H+1
 	ORA _H+2
-	BEQ __ZAP_else_195
+	BEQ __ZAP_else_196
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 819:     qw = @a[2]
 	LDA #<(_A+4)
 	STA _QW
 	STX _QW+1
-__ZAP_else_195:
+__ZAP_else_196:
 ; /home/dusan/src/ZAP-compiler/tests/pass/303-pointer-moves-word/pointer-moves-word.zap 821:     tw = qw
 	LDA _QW
 	STA _T38$TW

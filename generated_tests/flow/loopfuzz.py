@@ -3,7 +3,8 @@
 Python at the same time.  Covers FOR / WHILE / REPEAT, BYTE and WORD counters, steps, elements of
 1, 2, 4 bytes and structs, offsets in the index, pointers, PEEK / POKE, counters changed in the
 body, in called routines and through pointers, break, continue and nested loops
-(codegen_loops.py, write_analysis.py).
+(codegen_loops.py, write_analysis.py).  Every second program consists of directed loops: walks
+through arrays whose beginning, length and step are chosen around the ends of pages.
 
 usage: loopfuzz.py [first-seed] [count] [compiler-dir]     a failing program stays in out/
 """
@@ -17,8 +18,10 @@ VARIANTS = ['', '-6502', '-O1', '-6502 -O1']
 LIMIT = 4000            # statements executed by the model
 
 # name: (element bytes, number of elements)
-ARRAYS = {'ba': (1, 700), 'bb': (1, 300), 'bs': (1, 200), 'wa': (2, 400), 'ws': (2, 100), 'la': (4, 150)}
+ARRAYS = {'ba': (1, 700), 'bb': (1, 300), 'bs': (1, 200), 'wa': (2, 700), 'wb': (2, 700), 'ws': (2, 100), 'la': (4, 400)}
 STRUCTS = {'sa': 90, 'ss': 20}          # struct S { byte x  word y  byte z[3]  long l }: 10 bytes
+QUADS = {'ta': 400, 'ts': 30}            # struct T { byte x  word y  byte z }: 4 bytes
+QFIELDS = {'x': (0, 1), 'y': (1, 2), 'z': (3, 1)}
 FIELDS = {'x': (0, 1), 'y': (1, 2), 'l': (6, 4)}
 HEAD = '''struct S
     byte x
@@ -26,12 +29,20 @@ HEAD = '''struct S
     byte z[3]
     long l
 end
+struct T
+    byte x
+    word y
+    byte z
+end
+T ta[400]
+T ts[30]
 byte ba[700]
 byte bb[300]
 byte bs[200]
-word wa[400]
+word wa[700]
+word wb[700]
 word ws[100]
-long la[150]
+long la[400]
 S sa[90]
 S ss[20]
 byte m[5][130]
@@ -88,6 +99,7 @@ class Model:
     def __init__(self):
         self.mem = {n: bytearray(w * c) for n, (w, c) in ARRAYS.items()}
         self.mem |= {n: bytearray(10 * c) for n, c in STRUCTS.items()}
+        self.mem |= {n: bytearray(4 * c) for n, c in QUADS.items()}
         self.mem['m'] = bytearray(5 * 130)
         self.v = dict(gi=0, gj=0, gs=0, gb=0, gk=0, pg=0)
         self.steps = 0
@@ -135,6 +147,7 @@ class Gen:
 
     def __init__(self, seed):
         self.r = random.Random(seed)
+        self.is_directed = seed // 100 % 2 == 1
         self.z, self.p = [], []
         self.words = ['i', 'j', 'k', 'n', 's']
         self.bytes = ['b', 'c', 'd']
@@ -193,7 +206,13 @@ class Gen:
 
     # (ZAP, Python location arguments) of an element.
     def place(self):
-        k = self.r.randrange(18)
+        k = self.r.randrange(21)
+        if k >= 18:
+            name = self.pick('ta', 'ta', 'ts')
+            f = self.pick('x', 'y', 'z')
+            off, w = QFIELDS[f]
+            z, p = self.index(QUADS[name])
+            return f'{name}[{z}].{f}', f"'{name}', {p} * 4 + {off}, {w}"
         if k < 9:
             name = self.pick('ba', 'ba', 'ba', 'bb', 'bs', 'wa', 'wa', 'ws', 'la')
             w, count = ARRAYS[name]
@@ -350,7 +369,7 @@ class Gen:
     def loop(self):
         self.nest += 1
         free = [x for x in ('i', 'i', 'j', 'k', 'gi', 'gj', 'b', 'c', 'gk') if x not in self.loops]
-        x = self.pick(*free) if not self.loops or self.chance(0.95) else self.loops[-1]
+        x = self.pick(*free) if not self.loops or self.chance(0.95) else self.loops[-1] or 'k'
         wide = x not in ('b', 'c', 'gk')
         z, p = self.var(x)
         kind = self.pick('for', 'for', 'for', 'while', 'while', 'repeat')
@@ -359,10 +378,13 @@ class Gen:
         start = self.pick(0, 0, 0, 1, 5, 250, 256, 200)
         if not wide:
             start, size = start % 200, min(size, 50)
-        step = self.pick(1, 1, 1, 1, 2, 3, 7, 40) if kind != 'for' or self.chance(0.4) else 1
+        step = self.pick(1, 1, 1, 1, 2, 3, 7, 40, 64, 130) if kind != 'for' or self.chance(0.4) else 1
+        idle = self.chance(0.3)                 # the body does not use the counter
+        if idle and self.nest == 1 and wide and self.chance(0.7):
+            size, step, kind = self.pick(255, 256, 257, 300, 511, 512, 513, 600), self.pick(1, 1, 1, 2), 'for'
         size = size * min(step, 3)
         mask = limit - 1
-        body = self.r.randrange(1, 4)
+        body = self.r.randrange(1, 4) if not idle else 1
         if kind == 'for':
             down = self.chance(0.25)
             a, e = (start + size, start) if down else (start, start + size)
@@ -410,7 +432,7 @@ class Gen:
                 self.out(f'while {z} < {ez}', f'while {p} < {ep}:')
             else:
                 self.out('repeat', 'while True:')
-        self.loops.append(x)
+        self.loops.append(None if idle else x)
         if kind == 'repeat':
             self.at_continue = self.at_continue + [f'if {p} >= {ep}: break']
         else:
@@ -480,6 +502,139 @@ class Gen:
         z, p = self.var(x)
         self.assign(x, f'{z} + {step}', f'{p} + {step}')
 
+    # ---- Directed loops -------------------------------------------------------------------
+
+    # An element at counter + distance: (ZAP, Python, width).
+    def element(self, x, far):
+        name = self.pick('wa', 'wa', 'wb', 'wb', 'la', 'ta', 'ta', 'ba', 'pw', 'sa')
+        c = self.pick(*far)
+        z, p = self.var(x)
+        if c == 'd':
+            z, p = f'{z} + d', f"({p} + v['d'])"
+        elif c:
+            z, p = f'{z} {"+" if c > 0 else "-"} {abs(c)}', f'({p} + {c})'
+        if name in ('ta', 'sa'):
+            size = 4 if name == 'ta' else 10
+            f = self.pick('x', 'y', 'y')
+            off, w = QFIELDS[f]
+            return f'{name}[{z}].{f}', f"'{name}', {p} * {size} + {off}, {w}", w
+        if name == 'pw':
+            return self.pick(f'pw[{z}]', f'(pw + ({z}))^'), f"'wa', {p} * 2, 2", 2
+        w = ARRAYS[name][0]
+        return f'{name}[{z}]', f"'{name}', {p} * {w}, {w}", w
+
+    # One statement of a directed loop.
+    def walk(self, x, far, uses):
+        (z, p, w), (z2, p2, _), (z3, p3, _) = (self.element(x, far) for _ in range(3))
+        c = self.pick(0, 1, 5, 255, 256, 0x1234)
+        op = self.pick('+', '+', '-', '^', '&', '|')
+        k = self.r.randrange(14) if uses else 13
+        if k < 2:
+            self.out(f'{z} = {c}', f'st({p}, {c})')
+        elif k < 4:
+            self.out(f'{z} = {z2}', f'st({p}, ld({p2}))')
+        elif k < 6:
+            self.out(f'{z} = {z2} {op} {z3}', f'st({p}, ld({p2}) {op} ld({p3}))')
+        elif k < 8:
+            self.out(f'{z} {op}= {c or 7}', f'st({p}, ld({p}) {op} {c or 7})')
+        elif k == 8:
+            self.out(f'{z} = {x}', f"st({p}, v['{x}'])")
+        elif k == 9:
+            self.out(f'if {z2}', f'if ld({p2}) != 0:')
+            self.depth += 1
+            self.out(f'{z} = {z2} {op} s', f"st({p}, ld({p2}) {op} v['s'])")
+            self.depth -= 1
+            self.out('end')
+        elif k == 10:
+            self.out(f'if {z2} >= {z3}', f'if ld({p2}) >= ld({p3}):')
+            self.depth += 1
+            self.out(f'{z} ^= {c}', f'st({p}, ld({p}) ^ {c})')
+            self.depth -= 1
+            self.out('end')
+        elif k == 11:
+            self.assign('s', f's + high({z2})' if 'x' not in z2 and not z2.startswith('ba') else f's + {z2}',
+                        f"v['s'] + (ld({p2}) >> 8 & 255)" if 'x' not in z2 and not z2.startswith('ba') else f"v['s'] + ld({p2})")
+        elif k == 12:
+            self.assign('s', f's + ({z2})', f"v['s'] + ld({p2})")
+        else:
+            self.assign('s', f's + {c or 3}', f"v['s'] + {c or 3}")
+
+    def directed(self):
+        wide = self.chance(0.75)
+        x = self.pick('i', 'i', 'j', 'gi') if wide else self.pick('b', 'c')
+        z, p = self.var(x)
+        step = self.pick(1, 1, 1, 1, 1, 1, 2, 3, -1, -1, -1, -2, 64, 100)
+        top = 380 if wide else 250
+        for _ in range(200):
+            first = self.pick(0, 0, 0, 0, 1, 5, 30, 62, 63, 64, 65, 126, 127, 128, 129, 250, 255, 256)
+            count = self.pick(1, 2, 3, 40, 63, 64, 65, 100, 127, 128, 129, 130, 200, 250, 255, 256, 257, 300)
+            last = first + (count - 1) * step
+            if step < 0:
+                first, last = first - (count - 1) * step, first
+            if max(first, last) <= top and min(first, last) >= 2 * (step < 0) and last + step >= 0:
+                break
+        else:
+            first, last, count, step = 0, 9, 10, 1
+        reach = max(first, last)
+        records = reach < 85                # sa has only 90 elements
+        far = [0, 0, 0, 0, 1, 2, 'd'] + [-1] * (min(first, last) > 0)
+        mask = 0xFFFF if wide else 0xFF
+        end = last + (1 if step > 0 else -1) * self.r.randrange(1, abs(step) + 1)
+        if end < 0:
+            end = last + step
+        ez, ep = str(end), str(end)
+        if self.chance(0.35):
+            name = self.pick('n', 'gs', 'k') if wide else 'gk'
+            if wide and end < 256 and self.chance(0.4):
+                name = 'gk'
+            self.assign(name, ez, ep)
+            ez, ep = self.var(name)
+        az, ap = str(first), str(first)
+        if self.chance(0.2):
+            name = 'gj' if wide else 'gb'
+            self.assign(name, az, ap)
+            az, ap = self.var(name)
+        kind = self.pick('for', 'for', 'for', 'while', 'repeat')
+        up = step > 0
+        move = f'{p} = {p} + {step} & {mask}'
+        if kind == 'for':
+            self.out(f'for {z} = {az} to {ez}' + (f' step {step}' if step != 1 else ''))
+            t = f't{len(self.p)}'
+            self.out(None, f'{p} = {ap}; {t} = {ep}')
+            self.out(None, f'while {p} {"<" if up else ">"} {t}:')
+        else:
+            self.assign(x, az, ap)
+            self.out(f'while {z} {"<" if up else ">"} {ez}' if kind == 'while' else 'repeat',
+                     f'while {p} {"<" if up else ">"} {ep}:' if kind == 'while' else 'while True:')
+        self.depth += 1
+        self.out(None, 'tick()')
+        uses = self.chance(0.75)
+        for _ in range(self.pick(1, 1, 2, 3)):
+            keep = self.pick
+            if not records:
+                self.pick = lambda *a: keep(*[y for y in a if y != 'sa'])
+            self.walk(x, far, uses)
+            self.pick = keep
+        if self.chance(0.1):
+            word = self.pick('break', 'continue') if kind == 'for' else 'break'
+            self.out(f'if s > {self.pick(1000, 30000)}', f"if v['s'] > {self.z and 0 or 0}:")
+            self.p.pop()
+            limit = self.z[-1].split('>')[1].strip()
+            self.p.append('    ' * self.depth + f"if v['s'] > {limit}:")
+            self.depth += 1
+            self.out(word, f'{move}; continue' if word == 'continue' else 'break')
+            self.depth -= 1
+            self.out('end')
+        if kind == 'for':
+            self.out(None, move)
+        else:
+            self.assign(x, f'{z} {"+" if up else "-"} {abs(step)}', f'{p} + {step}')
+        if kind == 'repeat':
+            self.out(None, f'if {p} {">=" if up else "<="} {ep}: break')
+        self.depth -= 1
+        self.out('end' if kind != 'repeat' else f'until {z} {">=" if up else "<="} {ez}')
+        self.assign('s', f's ^ {z}', f"v['s'] ^ {p}")
+
     def program(self):
         for name in self.words:
             self.assign(name, *(2 * [str(self.pick(0, 1, 4, 9))]))
@@ -491,8 +646,17 @@ class Gen:
             w, count = ARRAYS[name]
             at, c = self.r.randrange(min(count, 50)), self.r.randrange(1, 256)
             self.out(f'{name}[{at}] = {c}', f"st('{name}', {at * w}, {w}, {c})")
-        for _ in range(self.r.randrange(2, 4)):
-            self.loop() if self.chance(0.8) else self.statement()
+        if self.is_directed:
+            for name in ('wa', 'wb', 'la'):     # something to calculate with
+                w, count = ARRAYS[name]
+                for at in self.r.sample(range(390), 12):
+                    c = self.r.randrange(1, 60000)
+                    self.out(f'{name}[{at}] = {c}', f"st('{name}', {at * w}, {w}, {c})")
+            for _ in range(8):
+                self.directed()
+        else:
+            for _ in range(self.r.randrange(2, 4)):
+                self.loop() if self.chance(0.8) else self.statement()
         body = ['    ' + x for x in self.z]
         zap = HEAD + 'proc main()\n    word i, j, k, n, s\n    byte b, c, d\n    base = @ba\n    pi = @' + ('i' if self.taken else 'gj') + '\n' + '\n'.join(body) + '\n    gs ^= s\nend\n'
         return zap, '\n'.join(self.p)

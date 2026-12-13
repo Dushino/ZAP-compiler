@@ -583,7 +583,9 @@ def stores_only(code: list[Ins | None]) -> int:
 
 
 class Facts:
-    """Forward analysis: values that A, X and Y hold before every node, on all paths."""
+    """Forward analysis: values that A, X and Y hold before every node, on all paths:
+    ('imm', number), ('sym', text), ('cell', key) = the variable, ('off', key, n) = the
+    variable + n (1 … 255, modulo 256)."""
 
     def __init__(self, flow: Flow, hidden: frozenset[str], taken: frozenset[str]) -> None:
         self.flow = flow
@@ -647,6 +649,22 @@ class Facts:
             return key[0] in self.taken
         return ins.key == key if ins.mode == 'abs' else ins.base == key[0]
 
+    # Facts about a register that changed by n, or after its variable `key` changed by -n.
+    @staticmethod
+    def _moved(facts: frozenset, key: tuple | None, n: int) -> frozenset:
+        """key None: the register itself was changed, so its constants are no longer valid."""
+        result = []
+        for f in facts:
+            if f[0] not in ('cell', 'off'):
+                if key is not None:
+                    result.append(f)
+            elif key is not None and f[1] != key:
+                result.append(f)
+            else:
+                d = (f[2] if f[0] == 'off' else 0) + n & 0xFF
+                result.append(('off', f[1], d) if d else ('cell', f[1]))
+        return frozenset(result)
+
     # Facts about a register with a constant.
     @staticmethod
     def _constant(n: int, known: frozenset) -> frozenset:
@@ -681,14 +699,22 @@ class Facts:
             if op in ('INX', 'DEX', 'INY', 'DEY'):
                 r = _REG_INDEX[op[2]]
                 n = self._number(regs[r])
-                regs[r] = NONE if n is None else self._constant(n + (1 if op[0] == 'I' else -1) & 0xFF, known)
+                by = 1 if op[0] == 'I' else -1
+                moved = self._moved(regs[r], None, by)
+                regs[r] = moved if n is None else moved | self._constant(n + by & 0xFF, known)
+                return (regs[0], regs[1], regs[2], known)
+            if (op in ('INC', 'DEC') and ins.mode == 'abs' and ins.key is not None and not ins.volatile
+                    and ins.base not in self.hidden):
+                by = 1 if op == 'INC' else -1
+                regs = [self._moved(facts, ins.key, -by) for facts in regs]
+                known = frozenset((key, value + by & 0xFF if key == ins.key else value) for key, value in known)
                 return (regs[0], regs[1], regs[2], known)
         for r in written_registers(node):
             regs[_REG_INDEX[r]] = NONE
-        changed = {f[1] for facts in regs for f in facts if f[0] == 'cell'} | {key for key, _ in known}
+        changed = {f[1] for facts in regs for f in facts if f[0] in ('cell', 'off')} | {key for key, _ in known}
         changed = {key for key in changed if self.writes_cell(node, key)}
         if changed:
-            regs = [frozenset(f for f in facts if f[0] != 'cell' or f[1] not in changed) for facts in regs]
+            regs = [frozenset(f for f in facts if f[0] not in ('cell', 'off') or f[1] not in changed) for facts in regs]
             known = frozenset(c for c in known if c[0] not in changed)
         if kind == 'ins':
             ins = val
@@ -770,7 +796,9 @@ class LoopPass:
       4. a variable loaded at the beginning of a loop stays in the register until the next pass,
          and INC i is done in the register when i is needed in it again; a counter that is
          only compared is kept in a register that the loop does not use;
-      5. a constant stored in the loop waits in X or Y when the loop does not use it;
+         LDA i / CLC / ADC #n / STA i → INY … / STY i when Y = i + a little;
+      5. a constant stored in the loop waits in X or Y when the loop does not use it; LDY i →
+         INY when Y = i - 1;
       6. a jump to a test whose result is known (the entry of a loop) goes where the test goes."""
 
     def __init__(self, code: Code, flow: Flow, facts: Facts, live_in: list[frozenset[str]],
@@ -803,10 +831,14 @@ class LoopPass:
                 self._compare_in_index()
                 self._keep_in_register(loops)
                 self._step_in_register()
+                self._add_in_register()
+                self._borrow_in_register()
                 if not self._changed():
                     self._counter_in_free_register(loops)
                 if not self._changed():
                     self._constant_in_free_register(loops)
+                if not self._changed():
+                    self._load_by_step()
                 if not self._changed():
                     self._known_tests()
         return self._changed()
@@ -1296,6 +1328,88 @@ class LoopPass:
                     self.replace[val.idx] = f'ST{r} {val.operand}'
                     break
 
+    # LDA i / CLC / ADC #n / STA i → INY … / STY i when Y = i + d with d near n (SEC / SBC: DEY).
+    def _add_in_register(self) -> None:
+        """When the carry is needed, CPY #(256 - n) sets it first (Y = i only)."""
+        for k in range(len(self.nodes) - 3):
+            if not _is_op(self.nodes[k], 'LDA') or any(self.nodes[k + j][0] != 'ins' for j in (1, 2, 3)):
+                continue
+            load, flag, add, store = (cast(Ins, self.nodes[k + j][1]) for j in range(4))
+            if ((flag.op, add.op) not in (('CLC', 'ADC'), ('SEC', 'SBC')) or store.op != 'STA' or add.mode != 'imm'
+                    or load.mode != 'abs' or load.key is None or store.mode != 'abs' or store.key != load.key
+                    or load.volatile or store.volatile or load.base in self.facts.hidden):
+                continue
+            value = imm_value(add.operand or '')
+            if value[0] != 'imm' or {'A', 'V'} & store.live_out:
+                continue
+            up = add.op == 'ADC'
+            for r in 'YX':
+                if r in store.live_out or not self._unused(k, r, 'A'):
+                    continue
+                facts = self.facts.before[k][_REG_INDEX[r]]
+                d = next((f[2] if f[0] == 'off' else 0 for f in facts if f[0] in ('cell', 'off') and f[1] == load.key), None)
+                if d is None:
+                    continue
+                d = d - 256 if d > 128 else d
+                count = value[1] - d if up else value[1] + d
+                carry = 'C' in store.live_out
+                limit = value[1] if not up else 256 - value[1]      # the carry is (i >= limit)
+                if (count < (1 if NZ & store.live_out else 0) or count > (2 if carry else 3)
+                        or carry and (d or limit > 255)):
+                    continue
+                self._used |= {(self._parts[k], r), (self._parts[k], 'A')}
+                code = [f'CP{r} #${limit:02X}'] if carry else []
+                code += [f'{"IN" if up else "DE"}{r}'] * count
+                self.insert.setdefault(load.idx, []).extend(code)
+                self.replace[load.idx] = f'ST{r} {store.operand}'
+                self.delete |= {flag.idx, add.idx, store.idx}
+                break
+
+    # LDA i / BNE n / DEC p / n: SEC / SBC #k / STA i → DEY / BNE n / DEC p / n: DEY … / STY i when
+    # Y = i + 1: a step down that takes the borrow from the old value.
+    def _borrow_in_register(self) -> None:
+        """Between the branch and its label only INC and DEC."""
+        for i in range(len(self.nodes) - 6):
+            load = self.nodes[i][1]
+            label = self.flow.target[i + 1]
+            if not _is_op(self.nodes[i], 'LDA') or not _is_op(self.nodes[i + 1], 'BNE') or label is None or not i + 2 < label < i + 8:
+                continue
+            value = self.facts.loaded_value(load)
+            rest = self.nodes[label + 1:label + 4]
+            if (value is None or value[0] != 'cell' or sorted(self.flow.preds[label]) != [i + 1, label - 1]
+                    or self.flow.entered_from_outside(label)
+                    or not all(_is_op(n, 'DEC') or _is_op(n, 'INC') for n in self.nodes[i + 2:label])
+                    or any(self.facts.writes_cell(n, value[1]) for n in self.nodes[i + 2:label])
+                    or [n[1].op if n[0] == 'ins' else '' for n in rest] != ['SEC', 'SBC', 'STA']):
+                continue
+            sub, store = cast(Ins, rest[1][1]), cast(Ins, rest[2][1])
+            number = imm_value(sub.operand or '') if sub.mode == 'imm' else ('', 0)
+            if (number[0] != 'imm' or not 1 <= number[1] <= 4 or store.mode != 'abs' or store.key != value[1] or store.volatile
+                    or {'A', 'V', 'C'} & store.live_out):
+                continue
+            for r in 'YX':
+                if (r not in store.live_out and self._unused(i, r, 'A')
+                        and ('off', value[1], 1) in self.facts.before[i][_REG_INDEX[r]]):
+                    self._used |= {(self._parts[i], r), (self._parts[i], 'A')}
+                    self.replace[load.idx] = f'DE{r}'
+                    self.delete |= {cast(Ins, rest[0][1]).idx, sub.idx}
+                    self.insert.setdefault(store.idx, []).extend([f'DE{r}'] * number[1])
+                    self.replace[store.idx] = f'ST{r} {store.operand}'
+                    break
+
+    # LDY i → INY or DEY when Y = i - 1 or i + 1.
+    def _load_by_step(self) -> None:
+        """One byte and one cycle less.  The values do not change, so all can go at once."""
+        for i, (kind, val) in enumerate(self.nodes):
+            if kind != 'ins' or val.op not in ('LDX', 'LDY'):
+                continue
+            value = self.facts.loaded_value(val)
+            if value is None or value[0] != 'cell':
+                continue
+            facts = self.facts.before[i][_REG_INDEX[val.op[2]]]
+            if ('off', value[1], 255) in facts or ('off', value[1], 1) in facts:
+                self.replace[val.idx] = ('IN' if ('off', value[1], 255) in facts else 'DE') + val.op[2]
+
     # True when a variable is loaded into a register behind node k before either of them changes.
     def _loaded_again(self, k: int, r: str, value: tuple) -> bool:
         """Only a short way is searched."""
@@ -1374,11 +1488,16 @@ class LoopPass:
                 continue
             if val.op in ('INC', 'DEC'):
                 steps.setdefault(val.key, []).append(i)
+                if val.op == 'DEC' and NZ & val.live_out:
+                    tests.setdefault(val.key, [])       # DEC i / BNE: the step is the test
             test = self._test(i)
             if test is not None and 'A' not in self.nodes[test][1].live_out:
                 tests.setdefault(val.key, []).append(i)
-        for key, at in steps.items():
-            if key in tests and not any(self.facts.writes_cell(self.nodes[i], key) for i in loop.nodes if i not in at):
+        for key, at in sorted(steps.items(), key=lambda step: not tests.get(step[0])):
+            if key not in tests or any(self.facts.writes_cell(self.nodes[i], key) for i in loop.nodes if i not in at):
+                continue
+            if tests[key] or not any(self.nodes[i][0] == 'ins' and self.nodes[i][1].key == key
+                                     for i in loop.nodes if i not in at):
                 return key, at, tests[key]
         return None
 

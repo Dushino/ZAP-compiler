@@ -432,24 +432,24 @@ __ZAP_endif_37:
 __ZAP_for_body_40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 48:     n += 1
 	INC _MAIN$N
-	BNE __ZAP_INC_WORD_44
+	BNE __ZAP_INC_WORD_45
 	INC _MAIN$N+1
-__ZAP_INC_WORD_44:
+__ZAP_INC_WORD_45:
 	LDA _MAIN$W
 	SEC
 	SBC #$03
 	STA _MAIN$W
-	BCS __ZAP_INC_WORD_45
+	BCS __ZAP_INC_WORD_46
 	DEC _MAIN$W+1
-__ZAP_INC_WORD_45:
+__ZAP_INC_WORD_46:
 __ZAP_for_next_42:
 	LDX _MAIN$W+1
 	CPX #$01
 	BCC __ZAP_endfor_43
-	BNE __ZAP_REL_ELSE_TMP_46
+	BNE __ZAP_REL_ELSE_TMP_47
 	LDA _MAIN$W
 	BEQ __ZAP_endfor_43
-__ZAP_REL_ELSE_TMP_46:
+__ZAP_REL_ELSE_TMP_47:
 	JMP __ZAP_for_body_40
 __ZAP_endfor_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 50:   r[7] = w                  ; 256

@@ -50,7 +50,7 @@ __ZAP_while_body_3:
 	CPX #$0A
 	BCC __ZAP_while_body_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/010-while-loop/010-while-loop.zap 12:     result = sum    ; result = 10
-	LDA _MAIN$SUM
+	TXA
 	STA _RESULT
 	RTS
 

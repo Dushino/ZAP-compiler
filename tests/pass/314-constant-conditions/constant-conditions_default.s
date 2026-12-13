@@ -112,7 +112,8 @@ __ZAP_endwhile_6:
 	STA _R+8
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 29:     for i = 0 to 5
-	STZ _MAIN$I
+	LDA #$05
+	STA _MAIN$I
 __ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 30:         repeat
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 31:             r[4] = r[4] + 1
@@ -128,10 +129,10 @@ __ZAP_NO_CARRY_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 32:             break
 	JMP __ZAP_endrepeat_19
 __ZAP_endrepeat_19:
-	INC _MAIN$I
-	LDA _MAIN$I
-	CMP #$05
-	BCC __ZAP_for_body_13
+	DEC _MAIN$I
+	BNE __ZAP_for_body_13
+	LDA #$05
+	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 35:     r[5] = 9
 	LDA #$09
 	LDX #$00

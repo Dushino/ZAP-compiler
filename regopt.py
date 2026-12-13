@@ -791,6 +791,7 @@ class _Optimizer:
             if _mem_live(mem, key):
                 st.mem[key] = ('imm', n)
         for r, known in zip('AXY', facts.before[seg.first]):
+            known = [f for f in known if f[0] != 'off']
             if r in live and known:
                 value = min(known, key=lambda f: (f[0] == 'cell', f))
                 st.reg[r] = value

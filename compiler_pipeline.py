@@ -19,6 +19,7 @@ from sema_expr import ExprTypeChecker
 from sema_proc import ProcAnalyzer
 from sema_func import FuncAnalyzer
 from codegen_expr import CodeGen
+from codegen_loops import LoopPointer
 from dce import dce_block
 from asm_blocks import hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError, warn_once
@@ -625,9 +626,9 @@ def _liveness_block(
     live: set[str] = set(live_out)
 
     def loop_pointers(st) -> set[str]:
-        """Hidden pointers of a loop: set in front of it, needed until its end."""
+        """Hidden pointers and offsets of a loop: set in front of it, needed until its end."""
         names = (for_temp_map or {}).get(id(st), set())
-        return {name_to_id[n.upper()] for n in names if n.startswith("FOR_PTR_") and n.upper() in name_to_id}
+        return {name_to_id[n.upper()] for n in names if n.startswith(("FOR_PTR_", "FOR_OFS_")) and n.upper() in name_to_id}
 
     for st in reversed(statements):
         if isinstance(st, AsmBlock):
@@ -1499,10 +1500,11 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
         tc = ExprTypeChecker(routine.symtab, func_table, struct_registry)
         cg.writes.enter(routine)
         scan_stmts(routine.ast.body, tc, local_tbl, name, cg.writes)
-        for st, pointer in cg.loops.plan(routine):
-            pointer.name = next_for_name("PTR")
-            declare_temp(local_tbl, name, pointer.name, "BYTE", is_pointer=True)
-            for_temp_map.setdefault(id(st), set()).add(pointer.name)
+        for st, hidden in cg.loops.plan(routine):
+            is_pointer: bool = isinstance(hidden, LoopPointer)
+            hidden.name = next_for_name("PTR" if is_pointer else "OFS")
+            declare_temp(local_tbl, name, hidden.name, "BYTE", is_pointer=is_pointer)
+            for_temp_map.setdefault(id(st), set()).add(hidden.name)
 
     return for_temp_map
 

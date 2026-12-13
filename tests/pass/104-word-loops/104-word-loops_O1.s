@@ -44,25 +44,24 @@ _MAIN$ENDV              = __LVSLOT_2
 	LDA #$01
 	STA _MAIN$ENDV+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 9:     for i = 0 to endv
-	STZ _MAIN$I
-	STZ _MAIN$I+1
-	LDX #$00
-	LDY #$00
+	TAX
+	LDA #$18
+	INX
+	STA _MAIN$I
+	STX _MAIN$I+1
+	TAX
+	LDY #$02
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 10:         result = result + 1
 	INC _MAIN$RESULT
-	BNE __ZAP_INC_WORD_5
-	INC _MAIN$RESULT+1
-__ZAP_INC_WORD_5:
-	INX
-	STX _MAIN$I
 	BNE __ZAP_INC_WORD_6
-	INY
-	STY _MAIN$I+1
+	INC _MAIN$RESULT+1
 __ZAP_INC_WORD_6:
-	CPX _MAIN$ENDV
+	DEX
+	STX _MAIN$I
 	BNE __ZAP_for_body_1
-	CPY _MAIN$ENDV+1
+	DEY
+	STY _MAIN$I+1
 	BNE __ZAP_for_body_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 16:     i = 0
 	STZ _MAIN$I
@@ -70,32 +69,32 @@ __ZAP_INC_WORD_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 17:     while i <= endv
 	LDY #$00
 	LDX #$00
-__ZAP_while_body_11:
+__ZAP_while_body_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 18:         result = result + 1
 	INC _MAIN$RESULT
-	BNE __ZAP_INC_WORD_12
+	BNE __ZAP_INC_WORD_13
 	INC _MAIN$RESULT+1
-__ZAP_INC_WORD_12:
+__ZAP_INC_WORD_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 19:         i = i + 1
 	INY
 	STY _MAIN$I
-	BNE __ZAP_INC_WORD_13
+	BNE __ZAP_INC_WORD_14
 	INX
 	STX _MAIN$I+1
-__ZAP_INC_WORD_13:
+__ZAP_INC_WORD_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 20:         if i == 100
 	CPY #$64
-	BNE __ZAP_else_14
+	BNE __ZAP_else_15
 	LDX _MAIN$I+1
-	BEQ __ZAP_endwhile_10
-__ZAP_else_14:
+	BEQ __ZAP_endwhile_11
+__ZAP_else_15:
 	CPX _MAIN$ENDV+1
-	BCC __ZAP_while_body_11
-	BNE __ZAP_endwhile_10
+	BCC __ZAP_while_body_12
+	BNE __ZAP_endwhile_11
 	CPY _MAIN$ENDV
-	BEQ __ZAP_while_body_11
-	BCC __ZAP_while_body_11
-__ZAP_endwhile_10:
+	BEQ __ZAP_while_body_12
+	BCC __ZAP_while_body_12
+__ZAP_endwhile_11:
 	RTS
 
 

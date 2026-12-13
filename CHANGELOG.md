@@ -41,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   loop is tested with one compare in most passes. The low byte of the counter, or the whole
   counter, stays in `X` / `Y`. `for i = 0 to 2000 / flags[i] = 1` takes 16 cycles per pass
   instead of 31.
+- **Arrays of `word`, `long` and small structs in loops** (also without `-O1`): a common offset in
+  `Y` instead of a pointer addition for every array, arithmetic byte by byte. `wa[i] = 0` takes 22
+  cycles per pass instead of 38, `wa[i] = wb[i] + wc[i]` 44 instead of 120.
+- **`for` loops whose body does not need the variable** count down (`DEX / BNE`).
 - **`while` loops** test the condition at the end (also without `-O1`): one branch per pass instead
   of a branch and a `JMP`. With `-O1` the first test is omitted when its result is known.
 - **Comparisons with constants**: `x <= 5` is tested as `x < 6` and `w > 255` as `w >= 256`, which

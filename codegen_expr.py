@@ -4774,12 +4774,14 @@ class CodeGen:
                 self.emit(f"\tSTA MATH0{'' if k == 0 else f'+{k}'}")
 
     # Byte operands (low → high) of an addressable value, zero-extended / truncated to `width`.
-    def _wide_operand_bytes(self, expr: Expr, width: int,
-                            allow_volatile: bool = False) -> tuple[list[str], tuple[Expr, int] | None] | None:
+    def _wide_operand_bytes(self, expr: Expr, width: int, allow_volatile: bool = False,
+                            walking: bool = False) -> tuple[list[str], tuple[Expr, int] | None] | None:
         """Returns (operands, index): operands are '#$xx' or 'label+k' strings; when index
         (var, scale) is not None they contain '{R}' to be replaced by the index register.
-        Handles constants, scalar variables, fields of struct variables and elements /
-        fields of small arrays.  None when the value needs evaluation."""
+        Handles constants, scalar variables, fields of struct variables, elements / fields of
+        small arrays and elements that a loop pointer follows.  None when the value needs
+        evaluation.  walking: the caller uses _place_operands(), so '(pointer)@place' is
+        possible, too: byte k at (pointer),Y with Y = index + k."""
         c: int | None = self._try_eval_const(expr)
         if c is not None:
             return [f"#${(c >> (8 * k)) & 0xFF:02X}" for k in range(width)], None
@@ -4815,14 +4817,65 @@ class CodeGen:
         if isinstance(expr, (SubscriptExpr, FieldAccess)):
             acc = self._small_element_access(expr)
             if acc is None:
-                return None
+                return self._loop_element_bytes(expr, width, walking)
             label, ew, eoff, var, scale, asym = acc
             if not allow_volatile and (asym.is_volatile or asym.address is not None):
                 return None
             sfx: str = "" if var is None else ",{R}"
             ops = [self._label_plus(label, eoff + k) + sfx if k < ew else "#$00" for k in range(width)]
             return ops, (None if var is None else (var, scale))
+        if isinstance(expr, DerefExpr):
+            return self._loop_element_bytes(expr, width, walking)
         return None
+
+    # The same for an element followed by a loop pointer with an offset (codegen_loops.py).
+    def _loop_element_bytes(self, expr: Expr, width: int, walking: bool) -> tuple[list[str], tuple[Expr, int] | None] | None:
+        """None for everything else."""
+        if not self.loops.has_offsets() or self._is_volatile_data_access(expr):
+            return None
+        t: ExprType = self.tc_check(expr, read_check_enabled=False)
+        if t.kind == ExprKind.ADDR or t.sem_type.is_struct and not t.sem_type.is_pointer:
+            return None
+        size: int = 2 if t.sem_type.is_pointer else t.sem_type.width
+        return self.loops.byte_operands(self._analyse_location(expr), size, width, walking)
+
+    # Load the index registers of several operands; returns their final texts (low byte first).
+    def _place_operands(self, operands: list[tuple[list[str], tuple[Expr, int] | None]]) -> tuple[list[list[str]], bool] | None:
+        """The second result: INY is needed between the bytes, see _next_byte().  Then Y is the
+        offset of the loop elements and one other index can be in X.  None: not possible."""
+        walker = next((index for ops, index in operands if index is not None and ops[0].startswith("(")), None)
+        if walker is None:
+            regs = self._setup_wide_indices([index for _, index in operands])
+            if regs is None:
+                return None
+            return [[o.replace("{R}", reg) for o in ops] for (ops, _), reg in zip(operands, regs)], False
+        others: list[tuple[Expr, int]] = []
+        for ops, index in operands:
+            if index is not None and index[0] is not walker[0] and not any(index[0] is o[0] and index[1] == o[1] for o in others):
+                others.append(index)
+                if ops[0].startswith("("):
+                    return None             # elements of another size
+        if len(others) > 1 or others and self._expr_has_calls(others[0][0]):
+            return None
+        if others:
+            self._emit_index_to_reg(others[0][0], others[0][1], "X")
+        self._emit_index_to_reg(walker[0], 1, "Y")
+        texts: list[list[str]] = []
+        for ops, index in operands:
+            if index is None or index[0] is not walker[0]:
+                texts.append([o.replace("{R}", "X") for o in ops])
+            else:                           # Y moves, so every byte has the operand of the first one
+                first: str = ops[0].replace("{R}", "Y").split("@")[0]
+                if first.startswith("("):
+                    first += ",Y"
+                texts.append([o if o.startswith("#") else first for o in ops])
+        return texts, True
+
+    # Move Y to byte k when an operand of _place_operands() needs it.
+    def _next_byte(self, walking: bool, k: int, *operands: str) -> None:
+        """Called for k = 0, 1, 2 … in this order; the carry is not changed."""
+        if walking and k and any(o.endswith(",Y") for o in operands):
+            self.emit("\tINY")
 
     # True when evaluating a BYTE index changes only A, X, TMP3 and TMP4 (not Y, MATH0, TMP0-2).
     def _is_plain_index_expr(self, index: Expr) -> bool:
@@ -4894,10 +4947,10 @@ class CodeGen:
     @staticmethod
     def _wide_overlap_conflict(d_ops: list[str], srcs: list[list[str]]) -> bool:
         """Exact-operand check; indexed operands with different registers never overlap
-        partially (array elements are aligned)."""
+        partially (array elements are aligned).  '(pointer)@place': the places are compared."""
         for src in srcs:
             for k, o in enumerate(src):
-                if not o.startswith("#") and o in d_ops[:k]:
+                if not o.startswith("#") and o.split("@")[-1] in [d.split("@")[-1] for d in d_ops[:k]]:
                     return True
         return False
 
@@ -4905,7 +4958,7 @@ class CodeGen:
     def _emit_wide_copy(self, dst_expr: Expr, src_expr: Expr, width: int) -> bool:
         """dst = src for width 2 or 4 (zero-extension of narrower sources).  False when
         one side is not addressable."""
-        dst = self._wide_operand_bytes(dst_expr, width, allow_volatile=True)
+        dst = self._wide_operand_bytes(dst_expr, width, allow_volatile=True, walking=True)
         if dst is None or dst[0][0].startswith("#"):
             return False
         return self._emit_wide_store(dst, src_expr, width)
@@ -4913,20 +4966,20 @@ class CodeGen:
     # Store an addressable source into destination operands (see _wide_operand_bytes).
     def _emit_wide_store(self, dst: tuple[list[str], tuple[Expr, int] | None], src_expr: Expr, width: int) -> bool:
         """Shared by assignments and memory parameters of calls."""
-        src = self._wide_operand_bytes(src_expr, width, allow_volatile=True)
+        src = self._wide_operand_bytes(src_expr, width, allow_volatile=True, walking=True)
         if src is None:
             return False
         if src[1] is not None and dst[1] is not None and not (src[1][0] is dst[1][0] and src[1][1] == dst[1][1]):
             pass  # two different index registers: elements are aligned, no partial overlap
         elif self._wide_overlap_conflict(dst[0], [src[0]]):
             return False
-        regs = self._setup_wide_indices([src[1], dst[1]])
-        if regs is None:
+        placed = self._place_operands([src, dst])
+        if placed is None:
             return False
-        s_ops = [o.replace("{R}", regs[0]) for o in src[0]]
-        d_ops = [o.replace("{R}", regs[1]) for o in dst[0]]
+        (s_ops, d_ops), walking = placed
         last: str | None = None
         for k in range(width):
+            self._next_byte(walking, k, s_ops[k], d_ops[k])
             if (s_ops[k] == "#$00" and self.is_65c02
                     and not d_ops[k].endswith(",Y")):
                 self.emit(f"\tSTZ {d_ops[k]}")
@@ -4945,23 +4998,22 @@ class CodeGen:
         """CLC / LDA a+k / ADC b+k / STA d+k for k = 0..width-1 (carry chains through)."""
         if rhs.op not in self._WIDE_ALU:
             return False
-        dst = self._wide_operand_bytes(dst_expr, width, allow_volatile=False)
-        a = self._wide_operand_bytes(rhs.left, width)
-        b = self._wide_operand_bytes(rhs.right, width)
+        dst = self._wide_operand_bytes(dst_expr, width, walking=True)
+        a = self._wide_operand_bytes(rhs.left, width, walking=True)
+        b = self._wide_operand_bytes(rhs.right, width, walking=True)
         if dst is None or a is None or b is None or dst[0][0].startswith("#"):
             return False
         if self._wide_overlap_conflict(dst[0], [a[0], b[0]]):
             return False
-        regs = self._setup_wide_indices([a[1], b[1], dst[1]])
-        if regs is None:
+        placed = self._place_operands([a, b, dst])
+        if placed is None:
             return False
-        a_ops = [o.replace("{R}", regs[0]) for o in a[0]]
-        b_ops = [o.replace("{R}", regs[1]) for o in b[0]]
-        d_ops = [o.replace("{R}", regs[2]) for o in dst[0]]
+        (a_ops, b_ops, d_ops), walking = placed
         carry_op, alu = self._WIDE_ALU[rhs.op]
         if carry_op:
             self.emit(f"\t{carry_op}")
         for k in range(width):
+            self._next_byte(walking, k, a_ops[k], b_ops[k], d_ops[k])
             self.emit(f"\tLDA {a_ops[k]}")
             self.emit(f"\t{alu} {b_ops[k]}")
             self.emit(f"\tSTA {d_ops[k]}")
@@ -4970,15 +5022,14 @@ class CodeGen:
     # Truth test of an addressable WORD/LONG value: LDA b0 / ORA b1 ... (Z set when zero).
     def _emit_wide_or_test(self, expr: Expr, width: int) -> bool:
         """False when the value is not addressable."""
-        ops = self._wide_operand_bytes(expr, width)
-        if ops is None:
+        ops = self._wide_operand_bytes(expr, width, walking=True)
+        placed = self._place_operands([ops]) if ops is not None else None
+        if placed is None:
             return False
-        regs = self._setup_wide_indices([ops[1]])
-        if regs is None:
-            return False
-        o = [x.replace("{R}", regs[0]) for x in ops[0]]
+        (o,), walking = placed
         self.emit(f"\tLDA {o[0]}")
         for k in range(1, width):
+            self._next_byte(walking, k, o[k])
             self.emit(f"\tORA {o[k]}")
         return True
 
@@ -5321,12 +5372,13 @@ class CodeGen:
             self._emit_alu_ax(BinOp.ADD, [tmp, f"{tmp}+1"], True)
 
     # Emit the address computation; returns (mode, name, offset).
-    def _gen_location(self, expr: Expr, width: int) -> tuple[str, str, int]:
+    def _gen_location(self, expr: Expr, width: int, address: bool = False) -> tuple[str, str, int]:
         """'abs': label name + offset; 'ptr': (name),Y with Y = offset .. offset + width - 1;
-        'absy': label name + offset,Y and 'yind': (name),Y, Y is loaded; 'xind': (name,X), X is
-        loaded.  The last three only for single bytes."""
+        'absy': label name + offset + k,Y and 'yind': (name),Y + k for byte k, Y is loaded;
+        'xind': (name,X) for a single byte, X is loaded.  See _location_byte().
+        address: only 'abs' and 'ptr' are wanted."""
         where: Location = self._analyse_location(expr)
-        found = None if self._volatile_access else self.loops.location(where, width)
+        found = None if self._volatile_access else self.loops.location(where, width, address)
         return found if found is not None else self._gen_location_at(where, width)
 
     # The same for an address that is already taken apart.
@@ -5394,50 +5446,52 @@ class CodeGen:
             self._idx_reg_cache["TMP0"] = (cache_key, len(self.code), self.code[-1])     # type: ignore[assignment]
         return "ptr", "TMP0", y_off
 
+    # Operand of byte k of a location; Y is set or moved when the access needs it.
+    def _location_byte(self, loc: tuple[str, str, int], k: int, at: int | None = None) -> tuple[str, int | None]:
+        """at: the byte that Y points to now, None at the beginning; the new one is returned.
+        A, X and the carry are not changed."""
+        mode, name, off = loc
+        if mode == "abs":
+            return self._label_plus(name, off + k), None
+        if mode == "absy":
+            return f"{self._label_plus(name, off + k)},Y", None
+        if mode == "xind":
+            return f"({name},X)", None
+        if at is None and mode == "ptr":
+            self.emit(f"\tLDY #${off + k:02X}")
+        else:
+            at = at or 0                        # 'yind': Y holds the position of byte 0
+            for _ in range(abs(k - at)):
+                self.emit("\tINY" if k > at else "\tDEY")
+        return f"({name}),Y", k
+
     # Load a value: BYTE → A, WORD / pointer → A/X, LONG → MATH0.
     def _emit_location_load(self, loc: tuple[str, str, int], width: int) -> None:
         """`loc` comes from _gen_location."""
         mode, name, off = loc
+        at: int | None = None
         if width == 4:
-            if mode == "ptr":
-                self.emit(f"\tLDY #${off:02X}")
             for k in range(4):
-                if mode == "ptr" and k:
-                    self.emit("\tINY")
-                self.emit(f"\tLDA ({name}),Y" if mode == "ptr" else f"\tLDA {self._label_plus(name, off + k)}")
+                operand, at = self._location_byte(loc, k, at)
+                self.emit(f"\tLDA {operand}")
                 self.emit(f"\tSTA {self._label_plus('MATH0', k)}")
             return
         if width == 2:
-            if mode == "abs":
-                self.emit(f"\tLDA {self._label_plus(name, off)}")
-                self.emit(f"\tLDX {self._label_plus(name, off + 1)}")
-            else:
-                self.emit(f"\tLDY #${off + 1:02X}")
-                self.emit(f"\tLDA ({name}),Y")
-                self.emit("\tTAX")
-                self.emit("\tDEY")
-                self.emit(f"\tLDA ({name}),Y")
+            if mode in ("abs", "absy"):
+                self.emit(f"\tLDA {self._location_byte(loc, 0)[0]}")
+                self.emit(f"\tLDX {self._location_byte(loc, 1)[0]}")
+                return
+            operand, at = self._location_byte(loc, 1)
+            self.emit(f"\tLDA {operand}")
+            self.emit("\tTAX")
+            self.emit(f"\tLDA {self._location_byte(loc, 0, at)[0]}")
             return
         if mode == "ptr" and off == 0:
             self._emit_indirect_load_zero(name)
         else:
-            self.emit(f"\t{self._byte_access('LDA', loc)}")
+            self.emit(f"\tLDA {self._location_byte(loc, 0)[0]}")
         if self._byte_load_needs_x() or self.force_word_result and not self.suppress_byte_return_x:
             self.emit("\tLDX #$00")
-
-    # LDA / STA instruction for a single byte at a location (LDY #offset is emitted for 'ptr').
-    def _byte_access(self, op: str, loc: tuple[str, str, int]) -> str:
-        """A is not changed by the emitted LDY."""
-        mode, name, off = loc
-        if mode == "abs":
-            return f"{op} {self._label_plus(name, off)}"
-        if mode == "absy":
-            return f"{op} {self._label_plus(name, off)},Y"
-        if mode == "xind":
-            return f"{op} ({name},X)"
-        if mode == "ptr":
-            self.emit(f"\tLDY #${off:02X}")
-        return f"{op} ({name}),Y"
 
     # Store a value into a location.
     def _emit_location_store(self, loc: tuple[str, str, int], width: int, src: list[str] | None) -> None:
@@ -5445,19 +5499,23 @@ class CodeGen:
         mode, name, off = loc
         if src is None and width == 4:
             src = [self._label_plus("MATH0", k) for k in range(4)]
+        if width == 1 and mode == "ptr" and off == 0:
+            if src is not None:
+                self.emit(f"\tLDA {src[0]}")
+            self._emit_indirect_store_zero(name)
+            return
         if src is None:
-            if mode == "ptr" and off == 0 and width == 1:
-                self._emit_indirect_store_zero(name)
-                return
-            self.emit(f"\t{self._byte_access('STA', loc)}")
+            operand, at = self._location_byte(loc, 0)
+            self.emit(f"\tSTA {operand}")
             if width == 2 and mode == "abs":
-                self.emit(f"\tSTX {self._label_plus(name, off + 1)}")
+                self.emit(f"\tSTX {self._location_byte(loc, 1)[0]}")
             elif width == 2:
-                self.emit("\tINY")
+                operand, _ = self._location_byte(loc, 1, at)
                 self.emit("\tTXA")
-                self.emit(f"\tSTA ({name}),Y")
+                self.emit(f"\tSTA {operand}")
             return
         last: str | None = None
+        at = None
         for k, op in enumerate(src):
             if op == "#$00" and mode == "abs" and self.is_65c02:
                 self.emit(f"\tSTZ {self._label_plus(name, off + k)}")
@@ -5465,20 +5523,13 @@ class CodeGen:
             if op != last or not op.startswith("#"):
                 self.emit(f"\tLDA {op}")
                 last = op
-            if mode == "abs":
-                self.emit(f"\tSTA {self._label_plus(name, off + k)}")
-            elif mode == "ptr" and off == 0 and width == 1:
-                self._emit_indirect_store_zero(name)
-            elif mode == "ptr":
-                self.emit("\tINY" if k else f"\tLDY #${off:02X}")
-                self.emit(f"\tSTA ({name}),Y")
-            else:
-                self.emit(f"\t{self._byte_access('STA', loc)}")
+            operand, at = self._location_byte(loc, k, at)
+            self.emit(f"\tSTA {operand}")
 
     # Address of an object → A/X.
     def _gen_address_value(self, expr: Expr) -> None:
         """Value of an array field, a row of a multi-dimensional array or a struct."""
-        self._emit_address_ax(*self._gen_location(expr, 2))     # (the one-byte modes have no address)
+        self._emit_address_ax(*self._gen_location(expr, 2, address=True))
 
     # Address of a location ('abs' or 'ptr') → A/X.
     def _emit_address_ax(self, mode: str, name: str, off: int) -> None:
@@ -5532,7 +5583,7 @@ class CodeGen:
         address_code: list[str] = self.code[start:]
         instructions: list[str] = [ln.split(";", 1)[0].strip() for ln in address_code]
         instructions = [ln for ln in instructions if ln]
-        if not instructions or width == 1 and all(ln.startswith("LDY ") for ln in instructions):
+        if all(ln.startswith("LDY ") for ln in instructions):
             self._emit_location_store(loc, width, None)
             return
         place: str = self._rewrite_internal_names("TMP2" if width <= 2 else "MATH0")
@@ -5553,13 +5604,11 @@ class CodeGen:
         if not on_stack:
             self._emit_location_store(loc, width, ["TMP2", "TMP2+1"][:width] if width <= 2 else None)
             return
-        mode, name, off = loc
+        at: int | None = None
         for k in reversed(range(width)):        # the highest byte is on top of the stack
-            if mode == "ptr":
-                self.emit("\tDEY" if k < width - 1 else f"\tLDY #${off + k:02X}")
+            operand, at = self._location_byte(loc, k, at)
             self.emit("\tPLA")
-            self.emit(f"\tSTA {self._label_plus(name, off + k)}" if mode == "abs" else
-                      f"\tSTA ({name},X)" if mode == "xind" else f"\tSTA ({name}),Y")
+            self.emit(f"\tSTA {operand}")
 
     # Append code that was generated before the instructions now in front of it.
     def _insert_code(self, generated_at: int, lines: list[str]) -> None:
@@ -6431,7 +6480,7 @@ class CodeGen:
         if loc[0] == "ptr" and loc[2] == 0:
             self._emit_indirect_load_zero(loc[1])
         else:
-            self.emit(f"\t{self._byte_access('LDA', loc)}")
+            self.emit(f"\tLDA {self._location_byte(loc, 0)[0]}")
         self._volatile_access = prev
 
     # POKE(addr, value) with a computed address.
@@ -6522,8 +6571,7 @@ class CodeGen:
                     # Element of a small array: load just byte 1 (LDA arr+off+1,Y)
                     self._emit_small_array_byte(cast(tuple, self._small_array_access(arg)), 1)
                 elif isinstance(arg, (SubscriptExpr, FieldAccess, DerefExpr)):
-                    mode, name, off = self._gen_location(arg, 2)
-                    self.emit(f"\t{self._byte_access('LDA', (mode, name, off + 1))}")
+                    self.emit(f"\tLDA {self._location_byte(self._gen_location(arg, 2), 1)[0]}")
                 else:
                     # For other expressions, evaluate and use high byte.  The argument is
                     # computed in its own width (a BYTE assignment target must not narrow
@@ -7339,7 +7387,7 @@ class CodeGen:
                         return
 
         # WORD/LONG copies and + - & | ^ of addressable operands: byte-wise, no MATH0 / ADD32
-        if isinstance(lhs, (Identifier, FieldAccess, SubscriptExpr)) and self._try_wide_assign(lhs, lhs_t, rhs):
+        if self._try_wide_assign(lhs, lhs_t, rhs):
             return
 
         if not isinstance(lhs, Identifier):

@@ -177,13 +177,14 @@ __ZAP_for_body_2:
 	TXA
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endfor_9
+	LDA _MAIN$FOR_END_1
+	TAX
 __ZAP_for_body_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 55:         n += 1
 	INC _MAIN$N
-	INX
-	STX _MAIN$I
-	CPX _MAIN$FOR_END_1
-	BCC __ZAP_for_body_6
+	DEX
+	BNE __ZAP_for_body_6
+	STA _MAIN$I
 __ZAP_endfor_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 57:     rb[5] = n                   ; 03
 	LDA _MAIN$N
@@ -191,24 +192,24 @@ __ZAP_endfor_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 58:     switch flag
 	LDA _FLAG
 	CMP #$03
-	BNE __ZAP_endswitch_10
+	BNE __ZAP_endswitch_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 60:             rb[6] = $33
 	LDA #$33
 	STA _RB+6
-__ZAP_endswitch_10:
+__ZAP_endswitch_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 62:     vi = 0
 	LDA #$00
 	STA _VI
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 63:     while vi < 5
-	JMP __ZAP_while_13
-__ZAP_while_body_15:
+	JMP __ZAP_while_15
+__ZAP_while_body_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 64:         vi += 2
 	INC _VI
 	INC _VI
-__ZAP_while_13:
+__ZAP_while_15:
 	LDA _VI
 	CMP #$05
-	BCC __ZAP_while_body_15
+	BCC __ZAP_while_body_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 66:     rb[7] = vi                  ; 06
 	LDA _VI
 	STA _RB+7
@@ -224,9 +225,9 @@ __ZAP_while_13:
 	LDX _CNT+1
 	SEC
 	SBC #$01
-	BCS __ZAP_NO_CARRY_16
+	BCS __ZAP_NO_CARRY_18
 	DEX
-__ZAP_NO_CARRY_16:
+__ZAP_NO_CARRY_18:
 	STA _RW+2
 	STX _RW+3
 	RTS

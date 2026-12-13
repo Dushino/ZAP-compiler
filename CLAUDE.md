@@ -11,6 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - NEVER modify remote tracking branches
 - Local commits are allowed
 - Always ask for explicit user approval before any git operation
+- The user makes the commits. After every finished step propose a commit message in the report: only keywords that say what was solved, in English like the existing history, no prose
 
 When you see `git push` in the user's prompt, STOP and ask for clarification. Do NOT interpret "push" as a command to push code. Treat "push" as a keyword that requires explicit confirmation. If you are unsure about any git operation, refuse to perform it.
 
@@ -175,6 +176,15 @@ This is the largest and most complex file. Key concepts:
 
 - **Prefer generic, unified code paths.** If logic already exists (e.g. TMP-variable allocation, MATH_STACK push/pop), reuse it rather than duplicating it. Duplicate code paths mean bugs get fixed in one place but not another.
 - **Consolidate duplicates.** When you find two copies of equivalent logic, unify them.
+
+---
+
+## Findings — write them down first
+
+When you find a bug, a gap in the tests, or anything that is missing while you work on something
+else: **first write it into `ToDo.md`, then solve the items one by one.** This also holds for things
+that you want to fix right away, and for suspicions that still have to be checked. Tick an item off
+(`[x]` … DONE date) only when it is solved and tested. The aim is that nothing that was found once is forgotten.
 
 ---
 

@@ -5,8 +5,23 @@
 ## Loops: next steps, in this order (user, 2026-12-13)
 
 [x] 1. WHILE loops test at the beginning and return by JMP (3 cycles per pass); the test belongs to the bottom like in FOR loops (`JMP test / body: … / test: … / Bcc body`) — DONE 2026-12-13, with -O1 also without the JMP when the result of the first test is known (`LoopPass._known_tests`)
-[ ] 2. **Faster loops over WORD arrays** (estimate: 41 → 29 cycles per pass for `wa[i] = 0`) — to be done BEFORE the optimisations for LONG: today `p += 2` costs 13 cycles per pass; with the byte offset 2 * i in Y (`STA (p),Y / INY / STA (p),Y / INY / BNE`) it would be 2 to 5. Needs a counter of bytes instead of elements; the same for arrays of LONG (4 * i)
-[ ] 3. The optimisations of the WORD loops for LONG: counters, ends and indices of type LONG, arrays of LONG
+[x] 2. **Faster loops over WORD arrays** (estimate: 41 → 29 cycles per pass for `wa[i] = 0`) — DONE 2026-12-13: 22 cycles; offsets for elements of 2, 4, 8 … bytes, byte-wise arithmetic, loops that count down. Before: `p += 2` costs 13 cycles per pass; with the byte offset 2 * i in Y (`STA (p),Y / INY / STA (p),Y / INY / BNE`) it would be 2 to 5. Needs a counter of bytes instead of elements; the same for arrays of LONG (4 * i)
+[ ] 3. The optimisations of the WORD loops for LONG: counters, ends and indices of type LONG (arrays of LONG are done with step 2)
+[ ] Small arrays (<= 256 bytes) of WORD / LONG with a BYTE index compute `i * 2` in every pass (`LDA i / ASL A / TAY`, 7 cycles); an offset in Y would be 4, but only with -O1 (without it the step in memory costs 10)
+[ ] A WORD counter whose high byte is compared in X cannot use X for the low byte when A holds a constant during the loop (`for i = 0 to 300 / wa[i] = i`: INC i in memory)
+
+## Found during the work, to be solved one by one (rule of the user, 2026-12-13: write it down first)
+
+[ ] **Wrong code with interrupts: a ZAP procedure called from an interrupt handler shares memory with the main program.** `handler() #asm … jsr _TICK … rti`: `_TICK$I` and `_MAIN$K` are both `__LVSLOT_1`, so the interrupt destroys a local of the main program. The liveness analysis sees no call of the handler. Locals of everything that a handler can call must not share slots with the rest of the program (`write_analysis.is_handler` already recognises handlers). `__TMP0` … and `__MATH0` … are shared as well: decide whether the handler has to save them, the compiler gives the routines their own set, or it is an error / a documented limitation
+[ ] Find out whether this can be optimised (user, 2026-12-13; benchmarks.s, `test_b()`: `FOR I=1 TO 3001 / X=45`): a constant goes to Y through A although A is not needed behind it
+    `LDA #$0C / LDX #$B8 / TAY / L: LDA #$2D …` → `LDX #$B8 / LDY #$0C / L: LDA #$2D …` (one byte and 2 cycles less).
+    regopt knows `LDA m / TAY` → `LDY m` only when the two instructions are neighbours; here `LDX` is between them
+[ ] `prioritize_locals_to_zp` never counts anything: it is called with the statement list and looks for attributes that the AST does not have (`condition`, `then_stmt`, `init`; `lhs`, `rhs`, `then_body`, `else_body`, `cases` are missing), so `zp_priority` is always 0 and the order of declaration decides who gets zero page
+[ ] `CodeGen.gen_vars` is a second, unused copy of `gen_vars_block` (about 350 lines): remove it
+[ ] A hidden loop pointer that gets no place in zero page still takes 2 bytes in BSS
+[ ] Base of a hidden pointer that needs a multiplication (`row[k][i]`) is computed in TMP0 and then copied: `STA __TMP0 / … / LDA __TMP0 / STA p`
+[ ] `if wa[i] >= wb[i]` and other comparisons of elements that a loop pointer follows load both values into registers and TMP; they could be compared byte by byte like copies and `+ -`
+[x] `loopfuzz.py`: errors put into the new code on purpose must be found. The first version of the test missed 8 of 12 — DONE 2026-12-13: directed loops; all that make the code wrong are found (one of them by test 342)
 
 ## Follow-ups of optimisation C1 — indexed addressing of small arrays (2026-12-10)
 
@@ -166,7 +181,7 @@ Intended differences (documented, no change): LONG passed to a WORD parameter, W
 
 [x] `continue` in a `for` performs the step, then the test (C-like) — user decision 2026-12-11, implemented (`for_cont` label)
 [x] Variable step uses the same rotated loop (`_gen_for`; `_gen_for_general` removed); a variable step is treated as positive (documented)
-[ ] BYTE loops counting up to a constant could count a hidden register (`LDX #n / … / DEX / BNE`) when the variable is not used after the loop; this needs liveness of the loop variable
+[x] BYTE loops counting up to a constant could count a hidden register (`LDX #n / … / DEX / BNE`) when the variable is not used after the loop; this needs liveness of the loop variable — DONE 2026-12-13 (`_gen_countdown`): BYTE and WORD, when the body does not use the variable
 [ ] (`LDA i` → `LDA #0` after `STZ i`: DONE 2026-12-12); `0 < n` could be `LDA n / BEQ`
 [x] `high(big[299])` with a constant index into a large array builds the pointer at run time (`LDA #$56 / LDX #$02 / ADC #<_BIG …`); a constant index should give `LDA _BIG+599` — DONE 2026-12-12
 

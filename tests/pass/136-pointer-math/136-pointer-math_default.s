@@ -269,22 +269,22 @@ __ZAP_NO_CARRY_26:
 __ZAP_for_body_27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 61:         result_word = result_word + 1
 	INC _MAIN$RESULT_WORD
-	BNE __ZAP_INC_WORD_31
-	INC _MAIN$RESULT_WORD+1
-__ZAP_INC_WORD_31:
-	INC _MAIN$PTR_VAR
 	BNE __ZAP_INC_WORD_32
-	INC _MAIN$PTR_VAR+1
+	INC _MAIN$RESULT_WORD+1
 __ZAP_INC_WORD_32:
+	INC _MAIN$PTR_VAR
+	BNE __ZAP_INC_WORD_33
+	INC _MAIN$PTR_VAR+1
+__ZAP_INC_WORD_33:
 __ZAP_for_next_29:
 	LDA _MAIN$PTR_VAR
 	LDX _MAIN$PTR_VAR+1
 	CPX _MAIN$FOR_END_1+1
-	BCC __ZAP_REL_ELSE_TMP_33
+	BCC __ZAP_REL_ELSE_TMP_34
 	BNE __ZAP_endfor_30
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endfor_30
-__ZAP_REL_ELSE_TMP_33:
+__ZAP_REL_ELSE_TMP_34:
 	JMP __ZAP_for_body_27
 __ZAP_endfor_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 65:     result = 1

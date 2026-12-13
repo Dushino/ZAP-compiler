@@ -294,6 +294,9 @@
 - The old "loop strength reduction" looked for statement shapes and forgot cases (index changed in the body, TMP0 / TMP2 used by another expression or routine, nested loops): four kinds of wrong code for a year. A new optimisation needs a question that is answered for ANY statement (`WriteAnalysis.may_write`), not a list of allowed shapes
 - Both variants with and without -O1 use the pointers, so comparing the variants proves nothing: `loopfuzz.py` generates the same program in ZAP and in Python
 - A register that a routine "keeps" is a contract for the whole run of regopt (`Routines` is computed once). Taking such a register (`LoopPass._counter_in_free_register`) needs `register_liveness()`, must not be combined with another change that relies on it, and the summaries must be computed again (`breaks_contract`); asmfuzz found 4 wrong programs in 100 000 without that, the test suite none
+- "N random programs without a difference" proves nothing until errors put into the code on purpose are found (mutations): the first 2 500 loopfuzz programs missed 8 of 12. Random programs rarely reach page ends, long idle loops or big steps; generate them directly
+- Elements of 2, 4, 8 … bytes: one offset for all arrays (`LoopOffset`) + pointers to pages; `_location_byte()` is the only place that moves Y between the bytes of a value
+- A FOR variable may count down although the source counts up (`_gen_countdown`): decided from the generated code of the body, not from the AST
 - Order of the steps in `LoopPass`: a step that changes where a loop is entered (`_known_tests`) must be the last one, the others look for the test behind the entry label
 - "Dead at RTS" (locals, parameters, TMP) is an assumption, not a computed fact: nothing may rely on such a value surviving a call (`LoopPass.lost`)
 - Measure every optimisation per test, not only the sum: the first version of the WHILE rotation made the sum smaller and single loops slower

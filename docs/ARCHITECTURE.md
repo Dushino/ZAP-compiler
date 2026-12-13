@@ -410,12 +410,15 @@ finds something, and the analysis starts again:
 4. a variable loaded at the beginning of a loop is kept in the register by the end of the
    loop (`LDA i / CMP #n` → `LDY i / CPY #n`, `INC i` → `INY / STY i`); the load then remains
    only in front of the loop. If nothing reads `i`, the `STY` is removed as a dead store.
+   `LDA o / CLC / ADC #2 / STA o` → `INY / STY o` when Y = o + 1 (`Facts` know the relation
+   "register = variable + n" as `('off', key, n)`), and the same for a step down.
    `INC i` is also done in the register when `i` is loaded into it again behind it (the carry of
    a WORD variable is between them), and a variable that the loop only counts and compares is
    kept in a register that the loop does not use. The last one may take a register that the
    routine has kept so far (`register_liveness()` finds out whether a caller needs it); the
    summaries of the routines are then computed again;
 5. `LDA #n / STA v` in a loop that does not use X or Y → `LDY #n` in front of it, `STY v`;
+   `LDY i` → `INY` when Y = i − 1;
 6. `JMP test`, where `test` consists of loads, compares and branches whose result follows from the
    known values of variables and registers, goes directly where the test goes (the entry of a
    WHILE loop). It is the last step: the others need the test behind the entry of the loop.
@@ -444,7 +447,18 @@ scale), takes the index variable out of them (`_without_index`) and groups them 
 | Element size | Value of the pointer | Access | When the index changes |
 |---|---|---|---|
 | 1 byte | base + high byte of the index × 256 | `LDY i / LDA (p),Y` | only together with `i+1`: `INC i / BNE / INC i+1 / INC p+1` |
-| more | base + index × size | `LDY #offset / LDA (p),Y` | `p += step × size` |
+| 2, 4, 8 … 128 | base + high byte of (index × size) × 256 | `LDY o / LDA (p),Y / INY …` | `o += step × size`, with the carry `INC p+1` |
+| other | base + index × size | `LDY #offset / LDA (p),Y` | `p += step × size` |
+
+`o` is a `LoopOffset`: the hidden BYTE variable `FOR_OFS_n`, common to all pointers with the same
+index variable and size. `_use_offsets()` converts the groups that `_plan_loop()` found; every
+distance from the beginning of the element (a field, `arr[i + 1]`) needs a pointer of its own, so
+groups with many distances keep the third form. When `index × size` stays in one page, no pointer is
+needed (`LoopPointer.page`): `label + k,Y`.
+
+`CodeGen._location_byte()` gives the operand for byte k of any location and moves Y. Copies, `+ - & | ^`
+and tests for zero work byte by byte: `_wide_operand_bytes(walking=True)` returns `(p)@place` for an
+element that a pointer follows, `_place_operands()` loads the registers and `_next_byte()` emits the `INY`.
 
 In the code, `_gen_location()` asks `LoopCodegen.location()` first, so loads, stores, compound
 assignments, fields and addresses all use the pointers; `PEEK` and `POKE` use `raw_location()`.
@@ -452,6 +466,10 @@ assignments, fields and addresses all use the pointers; `PEEK` and `POKE` use `r
 follow it. The pointers are ordinary locals for the liveness analysis (set in front of the loop,
 needed until its end); `assign_zeropage()` places them last, and a pointer without a place in zero
 page is not used.
+
+`_gen_countdown()`: when the code of the body (after it has been generated) does not mention the
+variable of a FOR loop, the variable counts the remaining passes. `_is_free()` checks that nobody
+can read it: local, not static, its address not used, no jump to the end of the loop.
 
 A byte whose index has a constant high byte (a BYTE variable, or a WORD variable of a FOR loop
 with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_location`).

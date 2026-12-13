@@ -1,6 +1,9 @@
 #!/bin/bash
 rm -f *.s
 rm -f *.o
+rm -f *.atr
+rm -f *.d65
+rm -f *.map
 rm -f *.xex
 
 chmod a+rwx dir2atr

@@ -234,7 +234,7 @@ __ZAP_endif_10:
 	STA _MAIN$LPTR
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 54:     for j = 0 to 4
-	LDA #$00
+	LDA #$04
 	STA _MAIN$J
 __ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 55:         sum = sum + lptr^
@@ -277,31 +277,31 @@ __ZAP_for_body_13:
 	BCC __ZAP_CARRY_ADD_PTR_17
 	INC _MAIN$LPTR+1
 __ZAP_CARRY_ADD_PTR_17:
-	INC _MAIN$J
-	LDA _MAIN$J
-	CMP #$04
-	BCC __ZAP_for_body_13
+	DEC _MAIN$J
+	BNE __ZAP_for_body_13
+	LDA #$04
+	STA _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 59:     if sum == $AAAAAAAA
 	LDA _MAIN$SUM+3
 	CMP #$AA
-	BNE __ZAP_REL_ELSE_TMP_21
+	BNE __ZAP_REL_ELSE_TMP_22
 	LDA _MAIN$SUM+2
 	CMP #$AA
-	BNE __ZAP_REL_ELSE_TMP_21
+	BNE __ZAP_REL_ELSE_TMP_22
 	LDA _MAIN$SUM+1
 	CMP #$AA
-	BNE __ZAP_REL_ELSE_TMP_21
+	BNE __ZAP_REL_ELSE_TMP_22
 	LDA _MAIN$SUM
 	CMP #$AA
-	BEQ __ZAP_then_20
-__ZAP_REL_ELSE_TMP_21:
-	JMP __ZAP_else_18
-__ZAP_then_20:
+	BEQ __ZAP_then_21
+__ZAP_REL_ELSE_TMP_22:
+	JMP __ZAP_else_19
+__ZAP_then_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 60:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_19
-__ZAP_else_18:
-__ZAP_endif_19:
+	JMP __ZAP_endif_20
+__ZAP_else_19:
+__ZAP_endif_20:
 	RTS
 ; ---------------------------------------------------------------------------
 

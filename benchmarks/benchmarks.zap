@@ -75,7 +75,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/b.act
 ; Action!: 5 = 0.1s
-; Zap! $0002 = 2 / 50 = 0.04s
+; Zap! $0001 = 1 / 50 = 0.02s
 proc test_b()
     word I,X
 
@@ -90,7 +90,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/c.act
 ; Action!: 5 = 0.1s
-; Zap! $0002 = 2 / 50 = 0.04s
+; Zap! $0001 = 1 / 50 = 0.02s
 proc test_c()
     word I,X = 0
 

@@ -1,5 +1,44 @@
 # Progress Tracker
 
+## Loops over arrays of WORD, LONG and small structs (2026-12-13)
+
+- **`LoopOffset`** (`codegen_loops.py`): for elements of 2, 4, 8 … 128 bytes the low byte of `i * size` is kept
+  in a hidden BYTE variable (`FOR_OFS_n`) and is the index in Y; the pointers hold pages. One step per
+  pass serves all arrays with the same element size (`_use_offsets`, `_init_offset`, `_add_to_offset`).
+  No pointer at all when the used part of the array is in one page: `label,Y`.
+- **`codegen_expr.py`**: `_location_byte()` is the only place that moves Y between the bytes of a value;
+  copies, `+ - & | ^` and tests for zero of such elements work byte by byte (`_place_operands`,
+  `_next_byte`), also `(p + i)^`.
+- **`_gen_countdown`**: a FOR loop whose generated body does not mention the variable counts the
+  remaining passes (`DEC i / BNE`), BYTE and WORD, also with the end in a variable.
+- **`asm_flow.py`**: facts "register = variable + n"; `LDA o / CLC / ADC #2 / STA o` → `INY / STY o`
+  (`_add_in_register`), a step down with a borrow (`_borrow_in_register`), `LDY i` → `INY` (`_load_by_step`);
+  `INC` / `DEC` no longer forget a known constant; `DEC i / BNE` as a counter in a free register.
+
+| 300 passes (6502, -O1) | Before | Now |
+|---|---|---|
+| `wa[i] = 0` | 11 477 | 6 676 (−42 %) |
+| `wa[i] = wb[i]` | 20 505 | 9 694 (−53 %) |
+| `s += wa[i]` | 17 482 | 10 280 (−41 %) |
+| `wa[i] = wb[i] + wc[i]` | 36 125 | 13 314 (−63 %) |
+| `wa[i] = i` | 13 580 | 10 582 (−22 %) |
+| `la[i] = 0` (LONG) | 16 318 | 11 512 (−29 %) |
+| `for i = 299 to 0 step -1 / wa[i] = 1` | 13 232 | 9 044 (−32 %) |
+| `for i = 0 to 1000 / n += 3` | 23 059 | 19 055 (−17 %) |
+
+All tests: cycles −5.6 % (65C02) / −6.1 % (6502) with -O1, −4.6 % without it; size −0.2 % / ±0.
+
+Verification on the final version, 0 differences:
+- `make tests` 308 pass + 178 fail (new: 342); asmfuzz 200 000 (a new generator for the steps of an
+  offset), fuzz 1 483 programs; combo 23 484, leaves 5 × 29 880, storecombo 38 376, ptrcombo 28 256,
+  const 19 064, truth 7 380, argcombo 179 136, cmpcombo 12 960 × 4; `far.py` 4 105; examples 132 builds.
+  Not repeated: `--const` in all contexts, `mathcheck.py`.
+- `loopfuzz.py`: 2 500 + 2 500 programs. The first 2 500 said little: of 12 errors put into the new code on
+  purpose the test missed 8. Now every second program consists of directed loops (beginning, length
+  and step around the ends of pages, all element sizes, ends in variables). 9 of the 12 are found;
+  two only make the code slower (not wrong), the last one (partly overlapping fields of a union) is
+  covered by test 342.
+
 ## WHILE loops tested at the end (2026-12-13)
 
 - **`LoopCodegen.gen_while`**: `JMP test / body / test: negated condition → end, else → body`, the

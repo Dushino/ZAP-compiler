@@ -54,9 +54,11 @@ class Gen:
 
     def straight(self):
         r = self.r
-        k = r.randrange(24)
+        k = r.randrange(26)
         x = r.choice('AXY')
-        if k < 4:
+        if k >= 24:
+            self.offset()
+        elif k < 4:
             self.op(f'LD{x} {self.imm()}')
         elif k < 8:
             self.op(f'LD{x} {self.src()}')
@@ -102,6 +104,27 @@ class Gen:
             self.op(f'JSR {r.choice(self.routines)}')
         elif r.random() < 0.5:
             self.code += ['; ASM_BLOCK_BEGIN', *r.choice(BLOCKS), '; ASM_BLOCK_END']
+
+    # An offset that walks through an element in a register and then moves in memory.
+    def offset(self):
+        r = self.r
+        v, w, x = r.choice(BYTES[:6]), r.choice(BYTES), r.choice('YYX')
+        skip = self.new('INC_WORD')
+        self.op(f'LD{x} {v}')
+        for _ in range(r.randrange(4)):
+            self.op(*r.choice([[], [f'LDA _ARR,{x}'], [f'STA _ARR,{x}'], [f'ST{x} {w}']]), r.choice([f'IN{x}', f'IN{x}', f'DE{x}']))
+        n, up = r.choice([1, 2, 2, 4, 4, 5]), r.random() < 0.6
+        if not up and r.random() < 0.5:
+            self.op(f'LDA {v}', f'BNE {skip}', *r.sample(['DEC ' + w, 'DEC _V3', 'INC _V1'], r.randrange(1, 3)))
+            self.code.append(skip + ':')
+            self.op('SEC', f'SBC #${n:02X}', f'STA {v}')
+        else:
+            self.op(f'LDA {v}', 'CLC' if up else 'SEC', f'{"ADC" if up else "SBC"} #${n:02X}', f'STA {v}')
+            if r.random() < 0.7:
+                self.op(f'{r.choice(["BNE", "BCC" if up else "BCS"])} {skip}', f'{"INC" if up else "DEC"} {w}')
+                self.code.append(skip + ':')
+        if r.random() < 0.8:
+            self.op(r.choice([f'LD{x} {v}', f'LD{x} {v}', f'LD{x} {self.imm()}', 'LDA #$00']))
 
     def test(self):
         """Sets the flags (sometimes it does not)."""

@@ -646,8 +646,12 @@ end                         ;       INC i+1 / INC _CLEAR_FLAGS$FOR_PTR_1+1
 - Elements of 1 byte: the pointer holds the address for the high byte of `i`, the low byte is
   in `Y`. Every array has its own pointer, but only once per 256 passes something has to be
   added to it.
-- Wider elements and arrays of structs: the pointer holds the address of `arr[i]` and the size
-  of an element is added in every pass. All fields of `arr[i]` share one pointer.
+- Elements of 2, 4, 8 … bytes (`word`, `long`, small structs): a hidden byte `FOR_OFS_N` holds the
+  low byte of `i * size` and is the index in `Y`, the pointer holds the rest. All arrays with the
+  same element size share the byte, so only one addition per pass is needed for all of them.
+  Values are copied and added byte by byte: `wa[i] = wb[i] + wc[i]` needs no temporary.
+- Other sizes: the pointer holds the address of `arr[i]` and the size of an element is added in
+  every pass. All fields of `arr[i]` share one pointer.
 - It works for `arr[i]`, `arr[i + 3]`, `arr[i + x]`, `p[i]`, `(p + i)^`, `row[k][i]`,
   `PEEK(adr + i)` and `POKE(adr + i, v)`, when the loop does not change `x`, `p`, `k` and `adr`.
 - The body may change the index: after `i += n` with a constant or a `byte` variable `n` the
@@ -657,7 +661,27 @@ end                         ;       INC i+1 / INC _CLEAR_FLAGS$FOR_PTR_1+1
   room in zero page (2 bytes each, shared by loops that do not run at the same time).
 
 A `word` variable whose high byte cannot change, for example `for i = 0 to 200`, is used like a
-`byte` index: `STA arr,Y`.
+`byte` index: `STA arr,Y`. The same holds for `i * size` when all used elements are in one page.
+
+##### Loops That Only Count
+
+When the code of the body does not need the loop variable (it is unused, or only an index that a
+hidden pointer follows) and there is no `break`, the variable holds the number of the remaining
+passes and counts down. Behind the loop it gets the value that it would have:
+
+```zap
+word wa[300]
+
+proc clear_words()
+    word i
+    for i = 0 to 300        ;       pointer, offset and number of passes
+        wa[i] = 0           ; loop: STA (p),Y / INY / STA (p),Y / INY
+    end                     ;       BNE same_page / INC p+1
+end                         ; same_page: DEX / BNE loop / DEC i+1 / BNE loop
+```
+
+This applies to local variables whose address is not used. Do not read such a variable from
+outside of the program (a debugger, an interrupt handler) while the loop runs.
 
 ##### SWITCH Code Shape
 
@@ -1069,7 +1093,8 @@ In loops the optimizer
   stored in every pass, `LDY #$00` for a pointer, a variable that the loop does not write);
 - keeps the loop variable (the low byte of a `word` one) in `X` or `Y` when it is used as an
   index, or when the loop only counts and does not need the register for anything else;
-- uses hidden pointers for arrays, see [Arrays in Loops](#arrays-in-loops) (also without `-O1`).
+- uses hidden pointers for arrays, see [Arrays in Loops](#arrays-in-loops), and counts down when
+  the body does not need the variable (both also without `-O1`).
 
 ```zap
 byte a[40]

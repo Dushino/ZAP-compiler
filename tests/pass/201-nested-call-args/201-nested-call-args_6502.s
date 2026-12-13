@@ -62,16 +62,18 @@ _WALK_PTR$I             = __LVSLOT_4
 	LDA _WALK_PTR$I
 	CMP _WALK_PTR$N
 	BCS __ZAP_endfor_4
+	LDA _WALK_PTR$N
+	STA _WALK_PTR$I
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 16:         ptr += 1       ; this MODIFIES the local param 'ptr' (and its __LVSLOT)
 	INC _WALK_PTR$PTR
-	BNE __ZAP_INC_WORD_5
+	BNE __ZAP_INC_WORD_6
 	INC _WALK_PTR$PTR+1
-__ZAP_INC_WORD_5:
-	INC _WALK_PTR$I
-	LDA _WALK_PTR$I
-	CMP _WALK_PTR$N
-	BCC __ZAP_for_body_1
+__ZAP_INC_WORD_6:
+	DEC _WALK_PTR$I
+	BNE __ZAP_for_body_1
+	LDA _WALK_PTR$N
+	STA _WALK_PTR$I
 __ZAP_endfor_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 18:     return ptr^
 	LDY #$00
@@ -126,9 +128,9 @@ _GET_VAL$X              = __LVSLOT_7
 	LDX _GET_VAL$X+1
 	CLC
 	ADC #$64
-	BCC __ZAP_NO_CARRY_6
+	BCC __ZAP_NO_CARRY_8
 	INX
-__ZAP_NO_CARRY_6:
+__ZAP_NO_CARRY_8:
 	RTS
 
 
@@ -142,12 +144,12 @@ _MAIN$W                 = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 41:     byte buf[] = {10, 20, 30, 40, 50}
 	; Copy array [10, 20, 30, 40, 50] (5 elements)
 	LDX #$00
-__ZAP_ARR_COPY_7:
+__ZAP_ARR_COPY_9:
 	LDA __ARRAY_DATA_1,X
 	STA _MAIN$BUF,X
 	INX
 	CPX #5
-	BNE __ZAP_ARR_COPY_7
+	BNE __ZAP_ARR_COPY_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 48:     r = combine(buf, walk_ptr(buf, 3))
 	LDA #<_MAIN$BUF
 	LDX #>_MAIN$BUF
@@ -167,12 +169,12 @@ __ZAP_ARR_COPY_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 49:     if r == 50
 	LDA _MAIN$R
 	CMP #$32
-	BNE __ZAP_else_8
+	BNE __ZAP_else_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 50:         result += 1     ; +1
 	INC _RESULT
-	JMP __ZAP_endif_9
-__ZAP_else_8:
-__ZAP_endif_9:
+	JMP __ZAP_endif_11
+__ZAP_else_10:
+__ZAP_endif_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 55:     w = add_w(500, get_val(200))
 	LDA #$C8
 	LDX #$00
@@ -187,18 +189,18 @@ __ZAP_endif_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 56:     if w == 800
 	LDA _MAIN$W
 	CMP #$20
-	BNE __ZAP_REL_ELSE_TMP_14
+	BNE __ZAP_REL_ELSE_TMP_16
 	LDX _MAIN$W+1
 	CPX #$03
-	BEQ __ZAP_then_13
-__ZAP_REL_ELSE_TMP_14:
-	JMP __ZAP_else_11
-__ZAP_then_13:
+	BEQ __ZAP_then_15
+__ZAP_REL_ELSE_TMP_16:
+	JMP __ZAP_else_13
+__ZAP_then_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 57:         result += 1     ; +2
 	INC _RESULT
-	JMP __ZAP_endif_12
-__ZAP_else_11:
-__ZAP_endif_12:
+	JMP __ZAP_endif_14
+__ZAP_else_13:
+__ZAP_endif_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 63:     r = combine(buf, walk_ptr(buf, 1))
 	LDA #<_MAIN$BUF
 	LDX #>_MAIN$BUF
@@ -218,12 +220,12 @@ __ZAP_endif_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 64:     if r == 30
 	LDA _MAIN$R
 	CMP #$1E
-	BNE __ZAP_else_15
+	BNE __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 65:         result += 1     ; +3
 	INC _RESULT
-	JMP __ZAP_endif_16
-__ZAP_else_15:
-__ZAP_endif_16:
+	JMP __ZAP_endif_18
+__ZAP_else_17:
+__ZAP_endif_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 71:     w = add_w(get_val(10), get_val(20))
 	LDA #$0A
 	LDX #$00
@@ -245,18 +247,18 @@ __ZAP_endif_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 72:     if w == 230
 	LDA _MAIN$W
 	CMP #$E6
-	BNE __ZAP_REL_ELSE_TMP_21
+	BNE __ZAP_REL_ELSE_TMP_23
 	LDX _MAIN$W+1
 	CPX #$00
-	BEQ __ZAP_then_20
-__ZAP_REL_ELSE_TMP_21:
-	JMP __ZAP_else_18
-__ZAP_then_20:
+	BEQ __ZAP_then_22
+__ZAP_REL_ELSE_TMP_23:
+	JMP __ZAP_else_20
+__ZAP_then_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 73:         result += 1     ; +4
 	INC _RESULT
-	JMP __ZAP_endif_19
-__ZAP_else_18:
-__ZAP_endif_19:
+	JMP __ZAP_endif_21
+__ZAP_else_20:
+__ZAP_endif_21:
 	RTS
 ; ---------------------------------------------------------------------------
 

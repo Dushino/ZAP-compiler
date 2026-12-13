@@ -51,66 +51,71 @@ _MAIN$ENDV              = __LVSLOT_2
 	LDA _MAIN$ENDV
 	ORA _MAIN$ENDV+1
 	BEQ __ZAP_endfor_4
+	LDX _MAIN$ENDV+1
+	LDA _MAIN$ENDV
+	BEQ __ZAP_for_even_7
+	INX
+__ZAP_for_even_7:
+	STA _MAIN$I
+	STX _MAIN$I+1
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 10:         result = result + 1
 	INC _MAIN$RESULT
-	BNE __ZAP_INC_WORD_5
-	INC _MAIN$RESULT+1
-__ZAP_INC_WORD_5:
-	INC _MAIN$I
 	BNE __ZAP_INC_WORD_6
-	INC _MAIN$I+1
+	INC _MAIN$RESULT+1
 __ZAP_INC_WORD_6:
-	LDA _MAIN$I
-	CMP _MAIN$ENDV
+	DEC _MAIN$I
 	BNE __ZAP_for_body_1
-	LDX _MAIN$I+1
-	CPX _MAIN$ENDV+1
+	DEC _MAIN$I+1
 	BNE __ZAP_for_body_1
+	LDA _MAIN$ENDV
+	STA _MAIN$I
+	LDA _MAIN$ENDV+1
+	STA _MAIN$I+1
 __ZAP_endfor_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 16:     i = 0
 	STZ _MAIN$I
 	STZ _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 17:     while i <= endv
-	JMP __ZAP_while_9
-__ZAP_while_body_11:
+	JMP __ZAP_while_10
+__ZAP_while_body_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 18:         result = result + 1
 	INC _MAIN$RESULT
-	BNE __ZAP_INC_WORD_12
+	BNE __ZAP_INC_WORD_13
 	INC _MAIN$RESULT+1
-__ZAP_INC_WORD_12:
+__ZAP_INC_WORD_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 19:         i = i + 1
 	INC _MAIN$I
-	BNE __ZAP_INC_WORD_13
+	BNE __ZAP_INC_WORD_14
 	INC _MAIN$I+1
-__ZAP_INC_WORD_13:
+__ZAP_INC_WORD_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 20:         if i == 100
 	LDA _MAIN$I
 	CMP #$64
-	BNE __ZAP_REL_ELSE_TMP_17
+	BNE __ZAP_REL_ELSE_TMP_18
 	LDX _MAIN$I+1
 	CPX #$00
-	BEQ __ZAP_then_16
-__ZAP_REL_ELSE_TMP_17:
-	JMP __ZAP_else_14
-__ZAP_then_16:
+	BEQ __ZAP_then_17
+__ZAP_REL_ELSE_TMP_18:
+	JMP __ZAP_else_15
+__ZAP_then_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 21:             break
-	JMP __ZAP_endwhile_10
-	JMP __ZAP_endif_15
-__ZAP_else_14:
-__ZAP_endif_15:
-__ZAP_while_9:
+	JMP __ZAP_endwhile_11
+	JMP __ZAP_endif_16
+__ZAP_else_15:
+__ZAP_endif_16:
+__ZAP_while_10:
 	LDX _MAIN$I+1
 	CPX _MAIN$ENDV+1
-	BCC __ZAP_REL_ELSE_TMP_18
-	BNE __ZAP_endwhile_10
+	BCC __ZAP_REL_ELSE_TMP_19
+	BNE __ZAP_endwhile_11
 	LDA _MAIN$I
 	CMP _MAIN$ENDV
-	BEQ __ZAP_REL_ELSE_TMP_18
-	BCS __ZAP_endwhile_10
-__ZAP_REL_ELSE_TMP_18:
-	JMP __ZAP_while_body_11
-__ZAP_endwhile_10:
+	BEQ __ZAP_REL_ELSE_TMP_19
+	BCS __ZAP_endwhile_11
+__ZAP_REL_ELSE_TMP_19:
+	JMP __ZAP_while_body_12
+__ZAP_endwhile_11:
 	RTS
 ; ---------------------------------------------------------------------------
 

@@ -202,7 +202,7 @@ __ZAP_CMP32_DECIDE_35:
 	BNE __ZAP_else_36
 	LDA _MAIN$C+1
 	BNE __ZAP_else_36
-	LDA _MAIN$C
+	TXA
 	CMP #$03
 	BNE __ZAP_else_36
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 59:         result = result + 1
