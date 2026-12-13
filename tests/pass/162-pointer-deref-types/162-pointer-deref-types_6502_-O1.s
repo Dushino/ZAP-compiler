@@ -95,7 +95,6 @@ __ZAP_else_3:
 	STX _MAIN$WPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 42:     wptr^ = $1234
 	LDA #$34
-	LDY #$00
 	STA (_MAIN$WPTR),Y
 	LDA #$12
 	INY
@@ -188,7 +187,6 @@ __ZAP_else_20:
 	INC _MAIN$BPTR+1
 __ZAP_CARRY_ADD_PTR_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 71:     if bptr^ == $CC
-	LDY #$00
 	LDA (_MAIN$BPTR),Y
 	CMP #$CC
 	BNE __ZAP_else_25
@@ -202,7 +200,6 @@ __ZAP_else_25:
 	STX _MAIN$WPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 77:     wptr^ = $AABB
 	LDA #$BB
-	LDY #$00
 	STA (_MAIN$WPTR),Y
 	LDA #$AA
 	INY

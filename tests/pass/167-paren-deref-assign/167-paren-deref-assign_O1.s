@@ -140,7 +140,6 @@ _MAIN$SPTR              = __LVSLOT_4
 __ZAP_else_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/167-paren-deref-assign/167-paren-deref-assign.zap 49:     (wptr + 1)^ = $ABCD
 	LDA #$CD
-	LDY #$02
 	STA (_MAIN$WPTR),Y
 	LDA #$AB
 	INY

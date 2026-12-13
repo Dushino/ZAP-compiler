@@ -50,7 +50,6 @@ __ZAP_while_1:
 	JMP __ZAP_while_1
 __ZAP_endwhile_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/053-control-flow-break/053-control-flow-break.zap 13:     result = i
-	LDA _MAIN$I
 	STA _RESULT
 	RTS
 

@@ -182,10 +182,9 @@ error: Undefined function 'CALCULATE'
 
 ### Name is not exported
 ```
-error: 'RESET_TIMER' is not exported by timer.zap (#NOEXPORT)
-warning: 'COUNTER' is not exported by timer.zap (#NOEXPORT)
+error: 'COUNTER' is not exported by timer.zap (#NOEXPORT)
 ```
-**Cause**: The name is marked `#NOEXPORT` in a module, so only that module should use it. For a procedure it is an error, for variables, constants and functions a warning.
+**Cause**: The name is marked `#NOEXPORT` in a module, so only that module can use it. A hidden type is reported as unknown.
 **Fix**: Use a procedure or function of the module, or remove `#NOEXPORT`.
 
 ### Use of uninitialized variable

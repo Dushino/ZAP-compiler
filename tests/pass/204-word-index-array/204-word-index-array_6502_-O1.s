@@ -57,9 +57,9 @@ _MAIN$PRIME             = __LVSLOT_2
 	STA __TMP0
 	LDA #>_MAIN$FLAGS
 	STA __TMP0+1
+	LDA #$00
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 17:         flags[i] = 0
-	LDA #$00
 	TAY
 	STA (__TMP0),Y
 	INC __TMP0
@@ -79,27 +79,22 @@ __ZAP_INC_WORD_6:
 	LDA #$01
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 20:     flags[i] = 42
-	LDA _MAIN$I
+	LDA #$04
 	CLC
 	ADC #<_MAIN$FLAGS
 	STA __TMP0
-	LDA _MAIN$I+1
+	LDA #$01
 	ADC #>_MAIN$FLAGS
 	STA __TMP0+1
 	LDA #$2A
-	LDY #$00
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 23:     i = 260
-	LDA #$04
-	STA _MAIN$I
-	LDA #$01
-	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 24:     if flags[i] == 42
-	LDA _MAIN$I
+	LDA #$04
 	CLC
 	ADC #<_MAIN$FLAGS
 	STA __TMP0
-	LDA _MAIN$I+1
+	LDA #$01
 	ADC #>_MAIN$FLAGS
 	STA __TMP0+1
 	LDA (__TMP0),Y
@@ -109,17 +104,16 @@ __ZAP_INC_WORD_6:
 	INC _RESULT
 __ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 29:     i = 0
-	LDA #$00
-	STA _MAIN$I
-	STA _MAIN$I+1
+	TYA
+	STY _MAIN$I
+	STY _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 30:     if flags[i] == 0
 	CLC
 	ADC #<_MAIN$FLAGS
 	STA __TMP0
-	LDA _MAIN$I+1
+	TYA
 	ADC #>_MAIN$FLAGS
 	STA __TMP0+1
-	LDY #$00
 	LDA (__TMP0),Y
 	BNE __ZAP_else_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 31:         result += 1     ; +2
@@ -131,15 +125,14 @@ __ZAP_else_10:
 	LDA #$01
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 37:     flags[i] = 99
-	LDA _MAIN$I
+	LDA #$2C
 	CLC
 	ADC #<_MAIN$FLAGS
 	STA __TMP0
-	LDA _MAIN$I+1
+	LDA #$01
 	ADC #>_MAIN$FLAGS
 	STA __TMP0+1
 	LDA #$63
-	LDY #$00
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 39:     if flags[300] == 99
 	LDA _MAIN$FLAGS+300
@@ -151,11 +144,9 @@ __ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 44:     i = 150
 	LDA #$96
 	STA _MAIN$I
-	LDA #$00
-	STA _MAIN$I+1
+	STY _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 45:     arr[i] = 1234
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -166,7 +157,6 @@ __ZAP_else_13:
 	ADC #>_MAIN$ARR
 	STA __TMP0+1
 	LDA #$D2
-	LDY #$00
 	STA (__TMP0),Y
 	LDA #$04
 	INY
@@ -187,8 +177,8 @@ __ZAP_else_16:
 	LDA #$00
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 55:     arr[i] = 5678
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$C8
+	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -215,13 +205,9 @@ __ZAP_else_16:
 	INC _RESULT
 __ZAP_else_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 61:     i = 300
-	LDA #$2C
-	STA _MAIN$I
-	LDA #$01
-	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 62:     prime = i * 2 + 3
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$2C
+	LDX #$01
 	STX __TMP4
 	ASL A
 	ROL __TMP4

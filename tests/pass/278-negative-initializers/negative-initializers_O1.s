@@ -71,17 +71,15 @@ GLOBAL_START:
 	LDX #12
 	JSR __COPY_BYTES
 ; /home/dusan/src/ZAP-compiler/tests/pass/278-negative-initializers/negative-initializers.zap 6: word wa[2] = {-1, -300}
-	LDA #$FF
-	STA _WA
-	STA _WA+1
+	LDX #$FF
+	STX _WA
+	STX _WA+1
 	LDA #$D4
 	STA _WA+2
 	LDA #$FE
 	STA _WA+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/278-negative-initializers/negative-initializers.zap 7: byte ba[2] = {-1, -2}
-	LDA #$FF
-	STA _BA
-	LDA #$FE
+	STX _BA
 	STA _BA+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/278-negative-initializers/negative-initializers.zap 8: long lb[4] = {-1, -2, K * 2, -K}
 	; Copy array [-1, -2, 6, -3] (4 elements, 16 bytes)
@@ -117,16 +115,15 @@ __ZAP_ARR_COPY_2:
 	CPX #4
 	BNE __ZAP_ARR_COPY_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/278-negative-initializers/negative-initializers.zap 14: long lv = -1
-	LDA #$FF
-	STA _LV
-	STA _LV+1
-	STA _LV+2
-	STA _LV+3
+	LDX #$FF
+	STX _LV
+	STX _LV+1
+	STX _LV+2
+	STX _LV+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/278-negative-initializers/negative-initializers.zap 15: word wv = -K
 	LDA #$FD
 	STA _WV
-	LDA #$FF
-	STA _WV+1
+	STX _WV+1
 ; Call MAIN
 	JSR _MAIN
 	JMP *
@@ -139,7 +136,6 @@ _MAIN$I                 = __LVSLOT_1
 _MAIN$LX                = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/278-negative-initializers/negative-initializers.zap 17:     byte i = 2
 	LDA #$02
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/278-negative-initializers/negative-initializers.zap 18:     long lx[3] = {i, -i, i * 300}
 	STA __MATH0
 	STZ __MATH0+1
@@ -154,7 +150,7 @@ _MAIN$LX                = __LVSLOT_2
 	STA _MAIN$LX+6
 	LDA __MATH0+3
 	STA _MAIN$LX+7
-	LDA _MAIN$I
+	LDA #$02
 	LDX #$2C
 	STX __MATH0
 	LDX #$01
@@ -341,7 +337,7 @@ __MUL16:
 	STZ __TMP3
 	LDA __MATH1
 	STA __TMP4
-	LDA __MATH1+1
+	TXA
 	STA __TMP4+1
 	STZ __MATH0
 	STZ __MATH0+1
@@ -372,8 +368,6 @@ MUL16_SKIP:
 	ROL __TMP3
 	DEX
 	BNE MUL16_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 NEG32:
 	SEC

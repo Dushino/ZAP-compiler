@@ -84,12 +84,18 @@ Run the matching one after changing code generation (all 4 variants, results com
 | `combo.py --const [context]` | the same expressions with numbers, named constants, `-k` and `~k` as operands (all contexts: ~20 min) |
 | `mathcheck.py [BWL_div]` | every operator × operand widths × target with limit values |
 | `storecombo.py [filter]` | every kind of assignment target × operator, neighbours unchanged |
+| `argcombo.py [filter]` | every argument in every kind of call, with garbage in X and Y (~4 min) |
 | `ptrcombo.py [filter]` | every pointer source × sink for byte^ / word^ / long^ / struct^ |
 
 `generated_tests/exprpos/exprpos.py` compiles 43 expression shapes in every place where the grammar allows an expression and lists what is rejected or has a different value there.
 `combo.py --suite` regenerates tests/pass/267–276, `combo.py --suite --const` 318–323, `suite2.py` 292–307.
 `generated_tests/docs/check_docs.py [file.md]` compiles every ```` ```zap ```` block of the documentation and checks command lines; `check_messages.py` compares docs/ERROR_MESSAGES.md with the sources. Run both after changing the language or the documentation.
 `generated_tests/volatile/check_volatile.py` checks that volatile accesses stay in the code.
+
+Run after changing `regopt.py`, `asm_flow.py` or `asm_model.py` (in `generated_tests/flow/`):
+`asmfuzz.py [seed] [count]` (random assembly before and after, run in an emulator; ~400 programs/s,
+`--reduce SEED` shows the shortest failing program), `fuzz.py [seed] [count]` (random ZAP programs,
+4 variants, ~5/s), `check_loops.py` (which loads stay inside a loop).
 
 ### Rules for new tests
 - New regression tests go in `tests/pass/` or `tests/fail/` in their own numbered subdirectory.
@@ -125,6 +131,8 @@ Source text
   │
   ├─ regopt.py          -O1 only: value tracking and liveness of registers, flags and memory;
   │                     alternates with CodeGen.peephole_optimize (control flow only)
+  ├─ asm_flow.py        used by regopt: control flow graph, what routines do (call tree),
+  │                     values across labels, loops; asm_model.py: one instruction
   ├─ asm_blocks.py      hides user ASM blocks from the text passes
   ├─ jump_threading.py  } post-process generated assembly
   └─ label_cleanup.py   }
@@ -181,7 +189,8 @@ This is the largest and most complex file. Key concepts:
 ## Code Generation Rules
 
 - `ASM…END` blocks must **never** be optimised by peephole passes. Labels, instructions, and directives inside ASM blocks are user-controlled and must be emitted verbatim. New text passes run between `hide_asm_blocks()` and `restore_asm_blocks()`.
-- Rules that depend on register/flag/memory values or liveness belong to `regopt.py`, not to text patterns in `peephole_optimize`.
+- Rules that depend on register/flag/memory values or liveness belong to `regopt.py`, not to text patterns in `peephole_optimize`; rules that look across labels, calls or loops belong to `asm_flow.LoopPass`.
+- A conditional branch reaches only 127 bytes: branch to a nearby label and `JMP` to labels whose distance is not known (`lbl_false`, end of a body).
 - Only `__ZAP_*`-prefixed labels are compiler-generated internal labels. All other labels must be preserved by optimisation passes.
 
 ## Compact mode

@@ -54,7 +54,6 @@ _MAIN$X1                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/038-greater-equal/038-greater-equal.zap 9:         result = 1
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/038-greater-equal/038-greater-equal.zap 12:     if x1 >= x
-	TAX
 ; /home/dusan/src/ZAP-compiler/tests/pass/038-greater-equal/038-greater-equal.zap 13:         result = result + $10    
 	LDA _RESULT
 	CLC

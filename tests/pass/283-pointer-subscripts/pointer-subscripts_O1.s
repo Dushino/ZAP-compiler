@@ -113,7 +113,6 @@ _PAR$I                  = __LVSLOT_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 24:     rl[0] = p[i] + 1            ; 15
 	LDY _PAR$I
 	LDA (_PAR$P),Y
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -133,7 +132,7 @@ _PAR$I                  = __LVSLOT_9
 	LDA __MATH0+3
 	STA _RL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 25:     rl[1] = w[i] + 1            ; 07D1
-	LDA _PAR$I
+	TYA
 	LDX #$00
 	ASL A
 	BCC __ZAP_NO_CARRY_3
@@ -175,14 +174,12 @@ __ZAP_NO_CARRY_3:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC _PAR$L
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC _PAR$L+1
 	STA __TMP0+1
-	LDY #$00
 	LDA (__TMP0)
 	STA __MATH0
 	INY
@@ -194,16 +191,10 @@ __ZAP_NO_CARRY_3:
 	INY
 	LDA (__TMP0),Y
 	STA __MATH0+3
-	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _RL+8
-	TXA
+	LDA __MATH0+1
 	STA _RL+9
 	LDA __MATH0+2
 	STA _RL+10
@@ -216,7 +207,7 @@ __ZAP_NO_CARRY_3:
 	BEQ __ZAP_cond_next_8
 	JMP __ZAP_else_4
 __ZAP_cond_next_8:
-	LDA _PAR$I
+	TYA
 	LDX #$00
 	ASL A
 	BCC __ZAP_NO_CARRY_9
@@ -231,7 +222,6 @@ __ZAP_NO_CARRY_9:
 	LDY #$01
 	LDA (__TMP0),Y
 	TAX
-	DEY
 	LDA (__TMP0)
 	CMP #$D0
 	BNE __ZAP_else_4
@@ -243,13 +233,13 @@ __ZAP_NO_CARRY_9:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC _PAR$L
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC _PAR$L+1
 	STA __TMP0+1
+	LDY #$00
 	LDA (__TMP0)
 	STA __MATH0
 	INY
@@ -294,8 +284,8 @@ _MAIN$FB                = __LVSLOT_6
 _MAIN$FW                = __LVSLOT_7
 _MAIN$FL                = __LVSLOT_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 33:     byte i = 1
-	LDA #$01
-	STA _MAIN$I
+	LDY #$01
+	STY _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 34:     byte ^p = @ba
 	LDA #<_BA
 	LDX #>_BA
@@ -330,8 +320,7 @@ _MAIN$FL                = __LVSLOT_8
 	LDX #>_LA
 	STA _PAR$L
 	STX _PAR$L+1
-	LDA #$01
-	STA _PAR$I
+	STY _PAR$I
 	LDA #<_BA
 	LDX #>_BA
 	JSR _PAR
@@ -356,24 +345,15 @@ _MAIN$FL                = __LVSLOT_8
 	LDA _HH+1
 	STA _MAIN$FB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 47:     fw = hh.wp
-	LDA _HH+2
-	STA _MAIN$FW
-	LDA _HH+3
-	STA _MAIN$FW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 48:     fl = hh.lp
-	LDA _HH+4
-	STA _MAIN$FL
-	TXA
-	STA _MAIN$FL+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 49:     rl[4] = fb[i] + 1        ; 15
-	LDY _MAIN$I
+	LDY #$01
 	LDA (_MAIN$FB),Y
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA #$01
+	TYA
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
@@ -388,19 +368,13 @@ _MAIN$FL                = __LVSLOT_8
 	LDA __MATH0+3
 	STA _RL+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 50:     rl[5] = fw[i] + 1        ; 07D1
-	LDA _MAIN$I
-	LDX #$00
+	TYA
 	ASL A
-	BCC __ZAP_NO_CARRY_12
-	INX
-__ZAP_NO_CARRY_12:
-	CLC
 	ADC _MAIN$FW
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC _MAIN$FW+1
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
@@ -409,11 +383,6 @@ __ZAP_NO_CARRY_12:
 	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA _RL+20
@@ -424,20 +393,18 @@ __ZAP_NO_CARRY_12:
 	LDA __MATH0+3
 	STA _RL+23
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 51:     rl[6] = fl[i] + 1        ; 00030D41
-	LDA _MAIN$I
+	LDA #$01
 	STZ __TMP4
 	ASL A
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC _MAIN$FL
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC _MAIN$FL+1
 	STA __TMP0+1
-	LDY #$00
 	LDA (__TMP0)
 	STA __MATH0
 	INY
@@ -449,11 +416,6 @@ __ZAP_NO_CARRY_12:
 	INY
 	LDA (__TMP0),Y
 	STA __MATH0+3
-	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA _RL+24
@@ -464,7 +426,6 @@ __ZAP_NO_CARRY_12:
 	LDA __MATH0+3
 	STA _RL+27
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 52:     rl[7] = h^.wp^ + 1          ; 03E9
-	LDY #$03
 	LDA (_MAIN$H),Y
 	TAX
 	DEY
@@ -474,17 +435,11 @@ __ZAP_NO_CARRY_12:
 	LDY #$01
 	LDA (__TMP0),Y
 	TAX
-	DEY
 	LDA (__TMP0)
 	STA __MATH0
 	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA _RL+28
@@ -495,17 +450,12 @@ __ZAP_NO_CARRY_12:
 	LDA __MATH0+3
 	STA _RL+31
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 53:     p[i] = 77
-	LDY _MAIN$I
 	LDA #$4D
 	STA (_MAIN$P),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 54:     w[i] = 4000
-	LDA _MAIN$I
+	TYA
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_13
-	INX
-__ZAP_NO_CARRY_13:
-	CLC
 	ADC _MAIN$W
 	STA __TMP0
 	TXA
@@ -518,7 +468,7 @@ __ZAP_NO_CARRY_13:
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 55:     l[i] = 400000
-	LDA _MAIN$I
+	TYA
 	STZ __TMP4
 	ASL A
 	ROL __TMP4
@@ -539,26 +489,22 @@ __ZAP_NO_CARRY_13:
 	LDA #$06
 	INY
 	STA (__TMP0),Y
-	LDA #$00
+	TXA
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 56:     rl[8] = ba[1]               ; 4D
 	LDA _BA+1
-	STZ __MATH0+1
-	STZ __MATH0+2
 	STA _RL+32
-	LDA __MATH0+1
-	STA _RL+33
-	STA _RL+34
-	STA _RL+35
+	STX _RL+33
+	STX _RL+34
+	STX _RL+35
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 57:     rl[9] = wa[1]               ; 0FA0
 	LDA _WA+2
 	STA _RL+36
 	LDA _WA+3
 	STA _RL+37
-	LDA __MATH0+2
-	STA _RL+38
-	STA _RL+39
+	STX _RL+38
+	STX _RL+39
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 58:     rl[10] = la[1]              ; 00061A80
 	LDA _LA+4
 	STA __MATH0
@@ -577,25 +523,19 @@ __ZAP_NO_CARRY_13:
 	LDA __MATH0+3
 	STA _RL+43
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 59:     p[i] += 1
-	LDY _MAIN$I
+	LDY #$01
 	LDA (_MAIN$P),Y
 	CLC
 	ADC #$01
 	STA (_MAIN$P),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 60:     w[i] += 1
-	LDA _MAIN$I
-	LDX #$00
+	TYA
 	ASL A
-	BCC __ZAP_NO_CARRY_14
-	INX
-__ZAP_NO_CARRY_14:
-	CLC
 	ADC _MAIN$W
 	STA __TMP0
 	TXA
 	ADC _MAIN$W+1
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	LDA (__TMP0)
@@ -606,13 +546,9 @@ __ZAP_NO_CARRY_14:
 __ZAP_NO_CARRY_15:
 	STA __TMP2
 	STX __TMP2+1
-	LDA _MAIN$I
+	LDA #$01
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_16
-	INX
-__ZAP_NO_CARRY_16:
-	CLC
 	ADC _MAIN$W
 	STA __TMP0
 	TXA
@@ -625,17 +561,16 @@ __ZAP_NO_CARRY_16:
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 61:     l[i] += 1
-	LDA _MAIN$I
+	TYA
 	STZ __TMP4
 	ASL A
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC _MAIN$L
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC _MAIN$L+1
 	STA __TMP0+1
 	LDY #$00
@@ -656,7 +591,7 @@ __ZAP_NO_CARRY_16:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDA _MAIN$I
+	LDA #$01
 	STZ __TMP4
 	ASL A
 	ROL __TMP4
@@ -681,39 +616,25 @@ __ZAP_NO_CARRY_16:
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 62:     rl[11] = p[i]               ; 4E
-	LDY _MAIN$I
+	LDY #$01
 	LDA (_MAIN$P),Y
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RL+44
-	LDA __MATH0+1
+	TXA
 	STA _RL+45
 	STA _RL+46
 	STA _RL+47
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 63:     rl[12] = w[i]               ; 0FA1
 	TYA
-	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_17
-	INX
-__ZAP_NO_CARRY_17:
-	CLC
 	ADC _MAIN$W
 	STA __TMP0
 	TXA
 	ADC _MAIN$W+1
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
 	LDA (__TMP0)
-	STA __MATH0
-	STX __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RL+48
 	TXA
 	STA _RL+49
@@ -721,7 +642,7 @@ __ZAP_NO_CARRY_17:
 	STA _RL+50
 	STA _RL+51
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 64:     rl[13] = l[i]               ; 00061A81
-	LDA _MAIN$I
+	LDA #$01
 	STZ __TMP4
 	ASL A
 	ROL __TMP4
@@ -758,7 +679,7 @@ __ZAP_NO_CARRY_17:
 	STA _PTS+4
 	STX _PTS+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 66:     rl[14] = ps[i].y + 1        ; 1389
-	LDA _MAIN$I
+	LDA #$01
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -807,20 +728,14 @@ __ZAP_NO_CARRY_18:
 	STA _PL+2
 	STX _PL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 69:     rl[15] = pb[i]^ + 1         ; 0B
-	LDA _MAIN$I
+	TYA
 	ASL A
 	TAX
 	LDA (_PB,X)
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA _RL+60
@@ -831,7 +746,7 @@ __ZAP_NO_CARRY_18:
 	LDA __MATH0+3
 	STA _RL+63
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 70:     rl[16] = pl[i]^ + 1         ; 000186A1
-	LDA _MAIN$I
+	TYA
 	ASL A
 	TAY
 	LDA _PL,Y
@@ -850,11 +765,6 @@ __ZAP_NO_CARRY_18:
 	INY
 	LDA (__TMP0),Y
 	STA __MATH0+3
-	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA _RL+64
@@ -869,7 +779,7 @@ __ZAP_NO_CARRY_18:
 	LDX #>_BA
 	STA __TMP0
 	STX __TMP0+1
-	LDA _MAIN$I
+	LDA #$01
 	ASL A
 	TAY
 	LDA _PB,Y
@@ -886,21 +796,15 @@ __ZAP_NO_CARRY_18:
 	STZ _RL+71
 __ZAP_else_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 74:     rl[18] = pb[i]^ + p[i]       ; 4E
-	LDA _MAIN$I
+	LDA #$01
 	ASL A
 	TAX
 	LDA (_PB,X)
 	STA __MATH_STACK+0
 	LDX #$00
-	STZ __MATH_STACK+1
-	STZ __MATH_STACK+2
-	STZ __MATH_STACK+3
-	LDY _MAIN$I
+	LDY #$01
 	LDA (_MAIN$P),Y
 	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
 	STZ __MATH0+1
@@ -916,34 +820,23 @@ __ZAP_else_19:
 	LDA __MATH0+3
 	STA _RL+75
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 75:     rl[19] = w[i] - w[0]        ; 4001 - 1000 = 3001 = 0BB9
-	LDA _MAIN$I
-	LDX #$00
+	TYA
 	ASL A
-	BCC __ZAP_NO_CARRY_23
-	INX
-__ZAP_NO_CARRY_23:
-	CLC
 	ADC _MAIN$W
 	STA __TMP0
 	TXA
 	ADC _MAIN$W+1
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	LDA (__TMP0)
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
-	STZ __MATH_STACK+2
-	STZ __MATH_STACK+3
 	LDA (_MAIN$W),Y
 	TAX
-	DEY
 	LDA (_MAIN$W)
 	STA __MATH1
 	STX __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
 	LDA __MATH_STACK+1
@@ -964,7 +857,7 @@ __ZAP_NO_CARRY_23:
 	STA _HH+10
 	STZ _HH+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 77:     rl[20] = hh.wf[i + 1] + 1   ; 8
-	LDA _MAIN$I
+	TYA
 	LDX #$00
 	CLC
 	ADC #$01
@@ -1004,41 +897,27 @@ __ZAP_NO_CARRY_24:
 	LDA __MATH0+3
 	STA _RL+83
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 78:     rl[21] = p[i] + w[i]        ; 78 + 4001 = 4079 = 0FEF
-	LDY _MAIN$I
+	LDY #$01
 	LDA (_MAIN$P),Y
 	STA __MATH_STACK+0
-	LDX #$00
-	STZ __MATH_STACK+1
-	STZ __MATH_STACK+2
-	STZ __MATH_STACK+3
 	TYA
 	ASL A
-	BCC __ZAP_NO_CARRY_25
-	INX
-__ZAP_NO_CARRY_25:
-	CLC
 	ADC _MAIN$W
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC _MAIN$W+1
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
 	LDA (__TMP0)
 	STA __MATH1
 	STX __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
-	LDA __MATH_STACK+1
-	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	LDA __MATH_STACK+3
-	STA __MATH0+3
+	STZ __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	JSR ADD32
 	LDA __MATH0
 	STA _RL+84
@@ -1049,7 +928,7 @@ __ZAP_NO_CARRY_25:
 	LDA __MATH0+3
 	STA _RL+87
 ; /home/dusan/src/ZAP-compiler/tests/pass/283-pointer-subscripts/pointer-subscripts.zap 79:     rl[22] = l[i] + p[i]        ; 400079 = 00061ACF
-	LDA _MAIN$I
+	LDA #$01
 	STZ __TMP4
 	ASL A
 	ROL __TMP4
@@ -1061,7 +940,6 @@ __ZAP_NO_CARRY_25:
 	LDA __TMP4
 	ADC _MAIN$L+1
 	STA __TMP0+1
-	LDY #$00
 	LDA (__TMP0)
 	STA __MATH0
 	INY
@@ -1081,18 +959,14 @@ __ZAP_NO_CARRY_25:
 	STA __MATH_STACK+2
 	LDA __MATH0+3
 	STA __MATH_STACK+3
-	LDY _MAIN$I
+	LDY #$01
 	LDA (_MAIN$P),Y
-	LDX #$00
 	STA __MATH1
 	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _RL+88
-	TXA
+	LDA __MATH0+1
 	STA _RL+89
 	LDA __MATH0+2
 	STA _RL+90

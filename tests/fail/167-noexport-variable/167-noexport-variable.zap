@@ -1,7 +1,6 @@
-; Use of a hidden variable: a warning (printed before the error)
+; A variable marked #NOEXPORT is visible only in its module
 .include "hidden.zaplib"
 proc main()
     open()
     counter = 1
-    x = 1
 end

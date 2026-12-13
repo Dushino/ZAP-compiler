@@ -78,7 +78,6 @@ __ZAP_NO_CARRY_2:
 	STA _MAIN$I
 __ZAP_for_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 17:         vlstart[i] = data
-	LDA _MAIN$I
 	ASL A
 	TAX
 	LDA _MAIN$DATA
@@ -108,18 +107,16 @@ __ZAP_NO_CARRY_7:
 	STA _MAIN$VRAM
 	STX _MAIN$VRAM+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 22:     data = vram^
-	LDY #$01
 	LDA (_MAIN$VRAM),Y
 	TAX
-	DEY
 	LDA (_MAIN$VRAM)
 	STA _MAIN$DATA
 	STX _MAIN$DATA+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 24:     for i = 0 to 23
 	STZ _MAIN$I
+	LDA #$00
 __ZAP_for_body_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/103-array_of_pointers/103-array_of_pointers.zap 25:         vlstart[i] = data
-	LDA _MAIN$I
 	ASL A
 	TAX
 	LDA _MAIN$DATA

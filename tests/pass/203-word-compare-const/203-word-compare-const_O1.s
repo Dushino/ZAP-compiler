@@ -83,10 +83,8 @@ __ZAP_else_5:
 __ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 45:     i = 512
 	STZ _MAIN$I
-	LDA #$02
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 46:     if i <= 511
-	TAX
 	CPX #$01
 	BNE __ZAP_else_20
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 47:         result += 100
@@ -133,10 +131,9 @@ __ZAP_else_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 76:     i = 513
 	LDA #$01
 	STA _MAIN$I
-	LDA #$02
+	TXA
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 77:     if i > 512
-	TAX
 	CPX #$02
 	BEQ __ZAP_then_41
 __ZAP_then_41:
@@ -144,8 +141,6 @@ __ZAP_then_41:
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 83:     i = 512
 	STZ _MAIN$I
-	LDA #$02
-	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 84:     if i >= 512
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 85:         result += 1     ; +7
 	INC _RESULT
@@ -154,21 +149,18 @@ __ZAP_then_41:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 95:     i = 513
 	LDA #$01
 	STA _MAIN$I
-	LDA #$02
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 96:     if i >= 512
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 97:         result += 1     ; +8
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 102:     i = 512
 	STZ _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 103:     if i == 512
-	TAX
 	CPX #$02
 	BNE __ZAP_else_52
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 104:         result += 1     ; +9
 	INC _RESULT
 __ZAP_else_52:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 108:     i = 513
-	LDA #$01
 	STA _MAIN$I
 	LDA #$02
 	STA _MAIN$I+1
@@ -176,8 +168,6 @@ __ZAP_else_52:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 110:         result += 1     ; +10
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 115:     count = 0
-	STZ _MAIN$COUNT
-	STZ _MAIN$COUNT+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 116:     for i = 0 to 300
 	STZ _MAIN$I
 	STZ _MAIN$I+1

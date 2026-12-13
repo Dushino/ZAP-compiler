@@ -104,7 +104,6 @@ _MAIN:
 _MAIN$BA                = __LVSLOT_1
 _MAIN$WA                = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/157-struct-literal-arg/157-struct-literal-arg.zap 44:     byte ba = 0
-	STZ _MAIN$BA
 ; /home/dusan/src/ZAP-compiler/tests/pass/157-struct-literal-arg/157-struct-literal-arg.zap 45:     word wa = 0
 	STZ _MAIN$WA
 	STZ _MAIN$WA+1
@@ -137,12 +136,11 @@ __ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/157-struct-literal-arg/157-struct-literal-arg.zap 60:     wa = add_wpair({300, 400})
 	LDA #$2C
 	STA _ADD_WPAIR$P
-	LDA #$01
-	STA _ADD_WPAIR$P+1
+	LDX #$01
+	STX _ADD_WPAIR$P+1
 	LDA #$90
 	STA _ADD_WPAIR$P+2
-	LDA #$01
-	STA _ADD_WPAIR$P+3
+	STX _ADD_WPAIR$P+3
 	JSR _ADD_WPAIR
 	STA _MAIN$WA
 	STX _MAIN$WA+1

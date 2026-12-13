@@ -76,14 +76,14 @@ _MAIN$SUM               = __LVSLOT_5
 	LDA #$16
 	STA _MAIN$PTS+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 47:     if pts[0].x == 11
-	LDA _MAIN$PTS
+	LDA #$0B
 	CMP #$0B
 	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 48:         result = result + 1     ; 1
 	INC _RESULT
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 50:     if pts[0].y == 22
-	LDA _MAIN$PTS+1
+	LDA #$16
 	CMP #$16
 	BNE __ZAP_else_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 51:         result = result + 1     ; 2
@@ -96,14 +96,14 @@ __ZAP_else_4:
 	LDA #$2C
 	STA _MAIN$PTS+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 57:     if pts[2].x == 33
-	LDA _MAIN$PTS+4
+	LDA #$21
 	CMP #$21
 	BNE __ZAP_else_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 58:         result = result + 1     ; 3
 	INC _RESULT
 __ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 60:     if pts[2].y == 44
-	LDA _MAIN$PTS+5
+	LDA #$2C
 	CMP #$2C
 	BNE __ZAP_else_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 61:         result = result + 1     ; 4
@@ -135,21 +135,21 @@ __ZAP_else_13:
 	INC _RESULT
 __ZAP_else_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 76:     if src[0].x == 1
-	LDA _MAIN$SRC
+	LDA #$01
 	CMP #$01
 	BNE __ZAP_else_19
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 77:         result = result + 1     ; 7
 	INC _RESULT
 __ZAP_else_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 79:     if src[0].y == 2
-	LDA _MAIN$SRC+1
+	LDA #$02
 	CMP #$02
 	BNE __ZAP_else_22
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 80:         result = result + 1     ; 8
 	INC _RESULT
 __ZAP_else_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 82:     if src[2].x == 5
-	LDA _MAIN$SRC+4
+	LDA #$05
 	CMP #$05
 	BNE __ZAP_else_25
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 83:         result = result + 1     ; 9
@@ -159,9 +159,9 @@ __ZAP_else_25:
 	STZ _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 88:     for j = 0 to 3
 	STZ _MAIN$J
+	LDA #$00
 __ZAP_for_body_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 89:         sum = sum + src[j].x
-	LDA _MAIN$J
 	ASL A
 	TAY
 	LDA _MAIN$SRC,Y
@@ -191,7 +191,7 @@ __ZAP_else_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 100:     j = 0
 	STZ _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 101:     grid[j].col[1] = 88
-	LDA _MAIN$J
+	LDA #$00
 	STZ __TMP3
 	STZ __TMP4
 	ASL A
@@ -210,8 +210,8 @@ __ZAP_NO_CARRY_38:
 	LDY #$01
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/146-struct-array/146-struct-array.zap 102:     if grid[j].col[1] == 88
-	LDA _MAIN$J
-	STA __TMP3
+	LDA #$00
+	STZ __TMP3
 	STZ __TMP4
 	ASL A
 	ROL __TMP4
@@ -219,14 +219,12 @@ __ZAP_NO_CARRY_38:
 	BCC __ZAP_NO_CARRY_42
 	INC __TMP4
 __ZAP_NO_CARRY_42:
-	LDX __TMP4
 	CLC
 	ADC #<_MAIN$GRID
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_MAIN$GRID
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	CMP #$58
 	BNE __ZAP_else_39

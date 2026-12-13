@@ -99,9 +99,9 @@ _MAIN$W                 = __LVSLOT_5
 	STZ _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/317-division-limits/division-limits.zap 19:     for i = 0 to 5
 	STZ _MAIN$I
+	LDA #$00
 __ZAP_for_body_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/317-division-limits/division-limits.zap 20:         w = wv[i]
-	LDA _MAIN$I
 	ASL A
 	TAY
 	LDA _WV,Y
@@ -110,9 +110,9 @@ __ZAP_for_body_2:
 	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/317-division-limits/division-limits.zap 21:         for j = 0 to 4
 	STZ _MAIN$J
+	LDY #$00
 __ZAP_for_body_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/317-division-limits/division-limits.zap 22:             d = bv[j]
-	LDY _MAIN$J
 	LDA _BV,Y
 	STA _MAIN$D
 ; /home/dusan/src/ZAP-compiler/tests/pass/317-division-limits/division-limits.zap 23:             r[k] = w / d
@@ -163,8 +163,8 @@ __ZAP_for_body_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/317-division-limits/division-limits.zap 26:             k = k + 1
 	INC _MAIN$K
 	INC _MAIN$J
-	LDA _MAIN$J
-	CMP #$04
+	LDY _MAIN$J
+	CPY #$04
 	BCC __ZAP_for_body_6
 	INC _MAIN$I
 	LDA _MAIN$I
@@ -176,67 +176,54 @@ __ZAP_endfor_5:
 	LDA _Q
 	SEC
 	SBC _P
-	TAY
+	STA __MATH0
 	LDA _Q+1
 	SBC _P+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	STA __MATH0+1
 	LDA #$C8
 	STA __MATH1
 	JSR __DIV16_8
 	STA _R+80
 	STX _R+81
 ; /home/dusan/src/ZAP-compiler/tests/pass/317-division-limits/division-limits.zap 30:     l = $FEDCBA98
-	LDA #$98
-	STA _L
-	LDA #$BA
-	STA _L+1
+	LDX #$98
+	STX _L
+	LDY #$BA
+	STY _L+1
 	LDA #$DC
 	STA _L+2
 	LDA #$FE
 	STA _L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/317-division-limits/division-limits.zap 31:     r[41] = l / $FE000001
-	LDA _L
-	STA __MATH0
-	LDA _L+1
-	STA __MATH0+1
-	LDA _L+2
+	STX __MATH0
+	STY __MATH0+1
+	LDA #$DC
 	STA __MATH0+2
-	LDA _L+3
-	STA __MATH0+3
+	LDX #$FE
+	STX __MATH0+3
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
-	LDA #$FE
-	STA __MATH1+3
+	STX __MATH1+3
 	JSR DIV32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA _R+82
 	STX _R+83
 ; /home/dusan/src/ZAP-compiler/tests/pass/317-division-limits/division-limits.zap 32:     r[42] = l % $FE000001 / $400
-	LDA _L
+	LDA #$98
 	STA __MATH0
-	LDA _L+1
+	LDA #$BA
 	STA __MATH0+1
-	LDA _L+2
+	LDA #$DC
 	STA __MATH0+2
-	LDA _L+3
-	STA __MATH0+3
-	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
 	LDA #$FE
-	STA __MATH1+3
+	STA __MATH0+3
 	JSR MOD32
 	STZ __MATH1
 	LDA #$04
 	STA __MATH1+1
-	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR DIV32
 	LDA __MATH0

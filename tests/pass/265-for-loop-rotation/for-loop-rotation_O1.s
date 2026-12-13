@@ -83,7 +83,7 @@ _COUNT_TO$C             = __LVSLOT_5
 	STZ _COUNT_TO$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 16:     for i = 0 to n
 	STZ _COUNT_TO$I
-	LDA _COUNT_TO$I
+	LDA #$00
 	CMP _COUNT_TO$N
 	BCS __ZAP_endfor_5
 __ZAP_for_body_2:
@@ -146,7 +146,6 @@ _MAIN$L                 = __LVSLOT_9
 _MAIN$P                 = __LVSLOT_10
 _MAIN$FOR_END_1         = __LVSLOT_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 37:     z = 0
-	STZ _MAIN$Z
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 39:     n = 0
 	STZ _MAIN$N
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 40:     for i = 0 to 10
@@ -178,10 +177,7 @@ __ZAP_for_body_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 48:     n = 0
 	STZ _MAIN$N
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 49:     for i = 5 to z                  ; start >= end: zero trips
-	LDA #$05
-	STA _MAIN$I
-	CMP _MAIN$Z
-	BCS __ZAP_endfor_21
+	JMP __ZAP_endfor_21
 __ZAP_for_body_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 50:         n += 1
 	INC _MAIN$N
@@ -191,10 +187,9 @@ __ZAP_for_body_18:
 	BCC __ZAP_for_body_18
 __ZAP_endfor_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 52:     rb[4] = n                       ; 00
-	LDA _MAIN$N
+	LDA #$00
 	STA _RB+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 54:     n = 0
-	STZ _MAIN$N
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 55:     for i = 1 to LIMIT step 2          ; 1, 3, 5
 	LDA #$01
 	STA _MAIN$I
@@ -213,16 +208,14 @@ __ZAP_for_body_22:
 	LDA _MAIN$N
 	STA _RB+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 60:     n = 0
-	STZ _MAIN$N
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 61:     for i = 5 to 0 step -1          ; 5, 4, 3, 2, 1
 	LDA #$05
 	STA _MAIN$I
+	LDA #$00
 __ZAP_for_body_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 62:         n += i
-	LDA _MAIN$N
 	CLC
 	ADC _MAIN$I
-	STA _MAIN$N
 	DEC _MAIN$I
 	BNE __ZAP_for_body_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 64:     rb[6] = n                       ; 0F
@@ -231,19 +224,18 @@ __ZAP_for_body_26:
 	STZ _MAIN$N
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 67:     for i = 0 to 10
 	STZ _MAIN$I
+	LDA #$00
+	LDY #$05
 __ZAP_for_body_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 68:         if i == 3
-	LDA _MAIN$I
 	CMP #$03
 	BNE __ZAP_else_34
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 69:             i = 5
-	LDA #$05
-	STA _MAIN$I
+	STY _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 70:             continue                ; → i = 6
 	JMP __ZAP_for_cont_31
 __ZAP_else_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 72:         if i == 8
-	LDA _MAIN$I
 	CMP #$08
 	BEQ __ZAP_endfor_33
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 75:         n += 1
@@ -267,9 +259,9 @@ __ZAP_endfor_33:
 	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 81:     for i = 0 to 9 step k           ; variable step: 0, 2, 4, 6, 8
 	STZ _MAIN$I
+	LDA #$00
 __ZAP_for_body_40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 82:         if i == 4
-	LDA _MAIN$I
 	CMP #$04
 	BEQ __ZAP_for_cont_41
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 85:         n += i
@@ -294,9 +286,9 @@ __ZAP_for_cont_41:
 	STZ _MAIN$N
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 91:     for i = 0 to 4
 	STZ _MAIN$I
+	LDA #$00
 __ZAP_for_body_47:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 92:         for k = i to 4
-	LDA _MAIN$I
 	STA _MAIN$K
 	CMP #$04
 	BCS __ZAP_endfor_54
@@ -454,22 +446,19 @@ __ZAP_endfor_77:
 __ZAP_NO_CARRY_82:
 	STA _MAIN$FOR_END_1
 	STX _MAIN$FOR_END_1+1
+	LDY #$01
 	JMP __ZAP_for_next_85
 __ZAP_for_body_83:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 121:         ws += p^
-	LDY #$01
 	LDA (_MAIN$P),Y
 	TAX
 	LDA (_MAIN$P)
 	CLC
 	ADC _MAIN$WS
-	TAY
+	STA _MAIN$WS
 	TXA
 	ADC _MAIN$WS+1
-	TAX
-	TYA
-	STA _MAIN$WS
-	STX _MAIN$WS+1
+	STA _MAIN$WS+1
 	LDA _MAIN$P
 	CLC
 	ADC #$02

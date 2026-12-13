@@ -36,7 +36,6 @@ GLOBAL_START:
 ; -- Procedure HELPER2 --
 _HELPER2:
 _HELPER2$A              = __LVSLOT_1
-	STA _HELPER2$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 7:     if a > 10
 	CMP #$0A
 	BEQ __ZAP_else_1
@@ -45,7 +44,6 @@ _HELPER2$A              = __LVSLOT_1
 	RTS
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 11:     if a > 5
-	LDA _HELPER2$A
 	CMP #$05
 	BEQ __ZAP_else_5
 	BCC __ZAP_else_5
@@ -58,7 +56,6 @@ __ZAP_else_5:
 ; -- Function HELPER1 --
 _HELPER1:
 _HELPER1$PAR1           = __LVSLOT_1
-	STA _HELPER1$PAR1
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 17:     if par1 > 10
 	CMP #$0A
 	BEQ __ZAP_else_9
@@ -68,7 +65,6 @@ _HELPER1$PAR1           = __LVSLOT_1
 	RTS
 __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 21:     if par1 > 5
-	LDA _HELPER1$PAR1
 	CMP #$05
 	BEQ __ZAP_else_13
 	BCC __ZAP_else_13

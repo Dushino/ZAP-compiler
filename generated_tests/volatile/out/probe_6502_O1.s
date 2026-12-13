@@ -45,18 +45,16 @@ _MAIN$A                 = __LVSLOT_1
 _MAIN$B                 = __LVSLOT_2
 ; [dead store eliminated: G overwritten by next statement]
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe.zap 9:     flag = 1
-	LDA #$01
-	STA _FLAG
+	LDY #$01
+	STY _FLAG
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe.zap 10:     flag = 2
 	LDA #$02
 	STA _FLAG
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe.zap 12:     g = 2
 	STA _G
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe.zap 13:     fixed = 1
-	LDA #$01
-	STA _FIXED
+	STY _FIXED
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe.zap 14:     fixed = 2
-	LDA #$02
 	STA _FIXED
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe.zap 15:     a = flag
 	LDA _FLAG
@@ -70,7 +68,7 @@ _MAIN$B                 = __LVSLOT_2
 	ADC _MAIN$B
 	STA _R
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe.zap 18:     a = g
-	LDA _G
+	LDA #$02
 	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe.zap 19:     b = g
 	STA _MAIN$B

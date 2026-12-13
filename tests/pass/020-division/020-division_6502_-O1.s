@@ -42,15 +42,11 @@ _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_2
 _MAIN$Z                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/020-division/020-division.zap 4:     byte x = 12
-	LDA #$0C
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/020-division/020-division.zap 5:     byte y = 4
-	LDA #$04
-	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/020-division/020-division.zap 6:     byte z = x / y
-	LDA _MAIN$X
+	LDA #$0C
 	STA __MATH0
-	LDA _MAIN$Y
+	LDA #$04
 	JSR __DIV8_A
 ; /home/dusan/src/ZAP-compiler/tests/pass/020-division/020-division.zap 7:     result = z
 	STA _RESULT

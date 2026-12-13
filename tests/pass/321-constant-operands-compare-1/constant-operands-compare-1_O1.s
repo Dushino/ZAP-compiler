@@ -77,8 +77,8 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 9: word w2 = 300
 	LDA #$2C
 	STA _W2
-	LDA #$01
-	STA _W2+1
+	LDX #$01
+	STX _W2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 10: long l1 = 305419896
 	LDA #$78
 	STA _L1
@@ -93,8 +93,7 @@ GLOBAL_START:
 	STA _L2
 	LDA #$86
 	STA _L2+1
-	LDA #$01
-	STA _L2+2
+	STX _L2+2
 	STZ _L2+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 12: byte s = 3
 	LDA #$03
@@ -226,17 +225,12 @@ __ZAP_endif_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 71:     if (b1 ^ 300) == kb[3]
 	LDA _B1
 	EOR #$2C
-	TAY
-	LDA #$00
-	EOR #$01
-	TAX
-	TYA
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+3
 	STA __TMP0
 	STZ __TMP0+1
-	TYA
+	LDA __MATH_STACK+0
+	LDX #$01
 	CMP __TMP0
 	BNE __ZAP_else_11
 	CPX __TMP0+1
@@ -270,12 +264,11 @@ __ZAP_endif_12:
 	STA __MATH1+2
 	STZ __MATH1+3
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_else_15
 	LDA __MATH0+2
 	BNE __ZAP_else_15
-	TXA
+	LDA __MATH0+1
 	BNE __ZAP_else_15
 	LDA __MATH0
 	CMP _KB+4
@@ -377,17 +370,15 @@ __ZAP_endif_27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 96:     if (w1 | 300) == kb[8]
 	LDA _W1
 	ORA #$2C
-	TAY
+	STA __MATH_STACK+0
 	LDA _W1+1
 	ORA #$01
-	TAX
-	TYA
-	STA __MATH_STACK+0
-	STX __MATH_STACK+1
+	STA __MATH_STACK+1
 	LDA _KB+8
 	STA __TMP0
 	STZ __TMP0+1
-	TYA
+	LDA __MATH_STACK+0
+	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_30
 	CPX __TMP0+1
@@ -418,8 +409,8 @@ __ZAP_endif_31:
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
+	LDY #$01
+	STY __MATH1+2
 	STZ __MATH1+3
 	JSR MUL32
 	LDA __MATH0+3
@@ -432,8 +423,7 @@ __ZAP_endif_31:
 	CMP _KB+9
 	BNE __ZAP_else_34
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 102:         res[9] = 1
-	LDA #$01
-	STA _RES+36
+	STY _RES+36
 	STZ _RES+37
 	STZ _RES+38
 	STZ _RES+39
@@ -485,12 +475,11 @@ __ZAP_endif_39:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_else_42
 	LDA __MATH0+2
 	BNE __ZAP_else_42
-	TXA
+	LDA __MATH0+1
 	BNE __ZAP_else_42
 	LDA __MATH0
 	CMP _KB+11
@@ -521,8 +510,8 @@ __ZAP_endif_43:
 	STA __MATH0+3
 	LDA #$2C
 	STA __MATH1
-	LDA #$01
-	STA __MATH1+1
+	LDX #$01
+	STX __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
@@ -536,8 +525,7 @@ __ZAP_endif_43:
 	CMP _KB+12
 	BNE __ZAP_else_46
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 117:         res[12] = 1
-	LDA #$01
-	STA _RES+48
+	STX _RES+48
 	STZ _RES+49
 	STZ _RES+50
 	STZ _RES+51
@@ -555,7 +543,7 @@ __ZAP_endif_47:
 	CMP #$28
 	BNE __ZAP_else_50
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 122:         res[13] = 1
-	LDA #$01
+	TXA
 	STA _RES+52
 	STZ _RES+53
 	STZ _RES+54
@@ -581,7 +569,7 @@ __ZAP_endif_51:
 	CMP #$D8
 	BNE __ZAP_else_53
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 127:         res[14] = 1
-	LDA #$01
+	TXA
 	STA _RES+56
 	STZ _RES+57
 	STZ _RES+58
@@ -608,8 +596,7 @@ __ZAP_endif_54:
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
+	STX __MATH1+2
 	STZ __MATH1+3
 	LDA __MATH0
 	EOR __MATH1
@@ -632,8 +619,7 @@ __ZAP_endif_54:
 	CMP _KB+15
 	BNE __ZAP_else_57
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 132:         res[15] = 1
-	LDA #$01
-	STA _RES+60
+	STX _RES+60
 	STZ _RES+61
 	STZ _RES+62
 	STZ _RES+63
@@ -752,17 +738,15 @@ __ZAP_endif_73:
 	LDA #$64
 	CLC
 	ADC _W2
-	TAY
+	STA __MATH_STACK+0
 	LDA #$00
 	ADC _W2+1
-	TAX
-	TYA
-	STA __MATH_STACK+0
-	STX __MATH_STACK+1
+	STA __MATH_STACK+1
 	LDA _KB+20
 	STA __TMP0
 	STZ __TMP0+1
-	TYA
+	LDA __MATH_STACK+0
+	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_75
 	CPX __TMP0+1
@@ -796,7 +780,6 @@ __ZAP_NO_CARRY_82:
 	LDX _W2+1
 	JSR __MOD16_AX
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+21
 	STA __TMP0
 	STZ __TMP0+1
@@ -834,7 +817,6 @@ __ZAP_NO_CARRY_87:
 	LDX _W2+1
 	JSR __DIV16_AX
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+22
 	STA __TMP0
 	STZ __TMP0+1
@@ -860,7 +842,6 @@ __ZAP_else_84:
 __ZAP_endif_85:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 171:     if ((b1 - 100) * l2) == kb[23]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -906,7 +887,6 @@ __ZAP_else_89:
 __ZAP_endif_90:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 176:     if ((b1 - c_b2) & l2) == kb[24]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1021,7 +1001,6 @@ __ZAP_endif_103:
 	AND _B2
 	LDX #$00
 	STA __MATH_STACK+0
-	STZ __MATH_STACK+1
 	LDA _KB+27
 	STA __TMP0
 	STZ __TMP0+1
@@ -1098,7 +1077,6 @@ __ZAP_NO_CARRY_116:
 	ROR A
 	LDX __TMP0
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+29
 	STA __TMP0
 	STZ __TMP0+1
@@ -1191,14 +1169,12 @@ __ZAP_endif_119:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA #$A0
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
-	STZ __MATH1+3
+	LDX #$01
+	STX __MATH1+2
 	JSR SUB32
 	LDA __MATH0+3
 	BNE __ZAP_else_122
@@ -1210,8 +1186,7 @@ __ZAP_endif_119:
 	CMP _KB+31
 	BNE __ZAP_else_122
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 212:         res[31] = 1
-	LDA #$01
-	STA _RES+124
+	STX _RES+124
 	STZ _RES+125
 	STZ _RES+126
 	STZ _RES+127
@@ -1247,10 +1222,6 @@ __ZAP_else_126:
 	STZ _RES+131
 __ZAP_endif_127:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 221:     if ((c_w1 - c_w2) & l2) == kb[33]
-	LDA #$34
-	STA __MATH0
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1259,16 +1230,16 @@ __ZAP_endif_127:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA __MATH0
+	LDA #$34
 	AND __MATH1
 	STA __MATH0
 	LDA #$E9
 	AND __MATH1+1
 	STA __MATH0+1
-	LDA __MATH0+2
+	LDA #$00
 	AND __MATH1+2
 	STA __MATH0+2
-	LDA __MATH0+3
+	LDA #$00
 	AND __MATH1+3
 	BNE __ZAP_else_130
 	LDA __MATH0+2
@@ -1295,7 +1266,6 @@ __ZAP_else_130:
 __ZAP_endif_131:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 226:     if ((b1 + 100000) - b2) == kb[34]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1304,16 +1274,14 @@ __ZAP_endif_131:
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
+	LDX #$01
+	STX __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA __MATH0+3
 	BNE __ZAP_else_134
@@ -1325,8 +1293,7 @@ __ZAP_endif_131:
 	CMP _KB+34
 	BNE __ZAP_else_134
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 227:         res[34] = 1
-	LDA #$01
-	STA _RES+136
+	STX _RES+136
 	STZ _RES+137
 	STZ _RES+138
 	STZ _RES+139
@@ -1341,7 +1308,6 @@ __ZAP_else_134:
 __ZAP_endif_135:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 231:     if ((b1 + 100000) >> 1) == kb[35]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1350,16 +1316,10 @@ __ZAP_endif_135:
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
+	STX __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
-	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
+	TXA
 	JSR RSHIFT32
 	LDA __MATH0+3
 	BNE __ZAP_else_138
@@ -1371,8 +1331,7 @@ __ZAP_endif_135:
 	CMP _KB+35
 	BNE __ZAP_else_138
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 232:         res[35] = 1
-	LDA #$01
-	STA _RES+140
+	STX _RES+140
 	STZ _RES+141
 	STZ _RES+142
 	STZ _RES+143
@@ -1387,7 +1346,6 @@ __ZAP_else_138:
 __ZAP_endif_139:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 236:     if ((b1 - c_l2) & b2) == kb[36]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1396,15 +1354,13 @@ __ZAP_endif_139:
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
+	STX __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -1416,19 +1372,16 @@ __ZAP_endif_139:
 	STA __MATH0+2
 	LDA __MATH0+3
 	AND __MATH1+3
-	LDX __MATH0+1
-	CMP #$00
 	BNE __ZAP_else_142
 	LDA __MATH0+2
 	BNE __ZAP_else_142
-	TXA
+	LDA __MATH0+1
 	BNE __ZAP_else_142
 	LDA __MATH0
 	CMP _KB+36
 	BNE __ZAP_else_142
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 237:         res[36] = 1
-	LDA #$01
-	STA _RES+144
+	STX _RES+144
 	STZ _RES+145
 	STZ _RES+146
 	STZ _RES+147
@@ -1456,12 +1409,11 @@ __ZAP_endif_143:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_else_146
 	LDA __MATH0+2
 	BNE __ZAP_else_146
-	TXA
+	LDA __MATH0+1
 	BNE __ZAP_else_146
 	LDA __MATH0
 	CMP _KB+37
@@ -1498,16 +1450,12 @@ __ZAP_endif_147:
 	JSR SUB32
 	LDA #$64
 	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR MUL32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_else_150
 	LDA __MATH0+2
 	BNE __ZAP_else_150
-	TXA
+	LDA __MATH0+1
 	BNE __ZAP_else_150
 	LDA __MATH0
 	CMP _KB+38
@@ -1542,11 +1490,6 @@ __ZAP_endif_151:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -1596,7 +1539,6 @@ __ZAP_NO_CARRY_161:
 	INX
 __ZAP_NO_CARRY_162:
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+40
 	STA __TMP0
 	STZ __TMP0+1
@@ -1633,7 +1575,6 @@ __ZAP_NO_CARRY_167:
 	LDA #$64
 	JSR __MOD16_8_A
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+41
 	STA __TMP0
 	STZ __TMP0+1
@@ -1670,7 +1611,6 @@ __ZAP_NO_CARRY_172:
 	LDA _B2
 	JSR __DIV16_8_A
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+42
 	STA __TMP0
 	STZ __TMP0+1
@@ -1776,7 +1716,6 @@ __ZAP_else_178:
 __ZAP_endif_179:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 281:     if ((c_b1 + w2) / l2) == kb[45]
 	LDA #$C8
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1828,7 +1767,6 @@ __ZAP_endif_183:
 	LDX #$FE
 	JSR __DIV8_16_AX
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+46
 	STA __TMP0
 	STZ __TMP0+1
@@ -1900,7 +1838,6 @@ __ZAP_endif_191:
 	LDX _W1+1
 	JSR __MOD16_AX
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+48
 	STA __TMP0
 	STZ __TMP0+1
@@ -2037,17 +1974,12 @@ __ZAP_endif_207:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 316:     if (b1 ^ ~300) == kb[52]
 	LDA _B1
 	EOR #$D3
-	TAY
-	LDA #$00
-	EOR #$FE
-	TAX
-	TYA
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+52
 	STA __TMP0
 	STZ __TMP0+1
-	TYA
+	LDA __MATH_STACK+0
+	LDX #$FE
 	CMP __TMP0
 	BNE __ZAP_else_209
 	CPX __TMP0+1
@@ -2107,7 +2039,6 @@ __ZAP_endif_214:
 	ROR A
 	LDX __TMP0
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB+54
 	STA __TMP0
 	STZ __TMP0+1
@@ -2147,12 +2078,11 @@ __ZAP_endif_218:
 	LDA _L1+3
 	STA __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_else_221
 	LDA __MATH0+2
 	BNE __ZAP_else_221
-	TXA
+	LDA __MATH0+1
 	BNE __ZAP_else_221
 	LDA __MATH0
 	CMP _KB+55
@@ -2253,13 +2183,12 @@ __ZAP_endif_230:
 	LDA _B1
 	ORA #$64
 	STA __MATH_STACK+0
-	STZ __MATH_STACK+1
 	LDA _KW+2
 	LDX _KW+3
 	STA __TMP0
 	STX __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
+	LDX #$00
 	CMP __TMP0
 	BNE __ZAP_else_234
 	CPX __TMP0+1
@@ -2316,19 +2245,13 @@ __ZAP_endif_239:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 356:     if (b1 ^ 300) == kw[3]
 	LDA _B1
 	EOR #$2C
-	TAY
-	LDA #$00
-	EOR #$01
-	TAX
-	TYA
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KW+6
 	LDX _KW+7
 	STA __TMP0
 	STX __TMP0+1
-	TYA
-	LDX __MATH_STACK+1
+	LDA __MATH_STACK+0
+	LDX #$01
 	CMP __TMP0
 	BNE __ZAP_else_242
 	CPX __TMP0+1
@@ -2362,12 +2285,11 @@ __ZAP_endif_243:
 	STA __MATH1+2
 	STZ __MATH1+3
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_else_246
 	LDA __MATH0+2
 	BNE __ZAP_else_246
-	TXA
+	LDA __MATH0+1
 	CMP _KW+9
 	BNE __ZAP_else_246
 	LDA __MATH0
@@ -2474,18 +2396,15 @@ __ZAP_endif_258:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 381:     if (w1 | 300) == kw[8]
 	LDA _W1
 	ORA #$2C
-	TAY
+	STA __MATH_STACK+0
 	LDA _W1+1
 	ORA #$01
-	TAX
-	TYA
-	STA __MATH_STACK+0
-	STX __MATH_STACK+1
+	STA __MATH_STACK+1
 	LDA _KW+16
 	LDX _KW+17
 	STA __TMP0
 	STX __TMP0+1
-	TYA
+	LDA __MATH_STACK+0
 	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_261
@@ -2517,8 +2436,8 @@ __ZAP_endif_262:
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
+	LDY #$01
+	STY __MATH1+2
 	STZ __MATH1+3
 	JSR MUL32
 	LDA __MATH0+3
@@ -2532,8 +2451,7 @@ __ZAP_endif_262:
 	CMP _KW+18
 	BNE __ZAP_else_265
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 387:         res[66] = 1
-	LDA #$01
-	STA _RES+264
+	STY _RES+264
 	STZ _RES+265
 	STZ _RES+266
 	STZ _RES+267
@@ -2586,12 +2504,11 @@ __ZAP_endif_270:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_else_273
 	LDA __MATH0+2
 	BNE __ZAP_else_273
-	TXA
+	LDA __MATH0+1
 	CMP _KW+23
 	BNE __ZAP_else_273
 	LDA __MATH0
@@ -2623,8 +2540,8 @@ __ZAP_endif_274:
 	STA __MATH0+3
 	LDA #$2C
 	STA __MATH1
-	LDA #$01
-	STA __MATH1+1
+	LDX #$01
+	STX __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
@@ -2639,8 +2556,7 @@ __ZAP_endif_274:
 	CMP _KW+24
 	BNE __ZAP_else_277
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 402:         res[69] = 1
-	LDA #$01
-	STA _RES+276
+	STX _RES+276
 	STZ _RES+277
 	STZ _RES+278
 	STZ _RES+279
@@ -2715,8 +2631,8 @@ __ZAP_endif_286:
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
+	LDX #$01
+	STX __MATH1+2
 	STZ __MATH1+3
 	LDA __MATH0
 	EOR __MATH1
@@ -2740,8 +2656,7 @@ __ZAP_endif_286:
 	CMP _KW+30
 	BNE __ZAP_else_289
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 417:         res[72] = 1
-	LDA #$01
-	STA _RES+288
+	STX _RES+288
 	STZ _RES+289
 	STZ _RES+290
 	STZ _RES+291
@@ -2850,13 +2765,12 @@ __ZAP_endif_302:
 __ZAP_NO_CARRY_309:
 	AND _B2
 	STA __MATH_STACK+0
-	STZ __MATH_STACK+1
 	LDA _KW+38
 	LDX _KW+39
 	STA __TMP0
 	STX __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
+	LDX #$00
 	CMP __TMP0
 	BNE __ZAP_else_306
 	CPX __TMP0+1
@@ -2880,18 +2794,15 @@ __ZAP_endif_307:
 	LDA #$64
 	CLC
 	ADC _W2
-	TAY
+	STA __MATH_STACK+0
 	LDA #$00
 	ADC _W2+1
-	TAX
-	TYA
-	STA __MATH_STACK+0
-	STX __MATH_STACK+1
+	STA __MATH_STACK+1
 	LDA _KW+40
 	LDX _KW+41
 	STA __TMP0
 	STX __TMP0+1
-	TYA
+	LDA __MATH_STACK+0
 	LDX __MATH_STACK+1
 	CMP __TMP0
 	BNE __ZAP_else_311
@@ -2994,7 +2905,6 @@ __ZAP_else_320:
 __ZAP_endif_321:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 456:     if ((b1 - 100) * l2) == kw[23]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -3041,7 +2951,6 @@ __ZAP_else_325:
 __ZAP_endif_326:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 461:     if ((b1 - c_b2) & l2) == kw[24]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -3162,13 +3071,12 @@ __ZAP_endif_339:
 	LDA #$9C
 	AND _B2
 	STA __MATH_STACK+0
-	STZ __MATH_STACK+1
 	LDA _KW+54
 	LDX _KW+55
 	STA __TMP0
 	STX __TMP0+1
 	LDA __MATH_STACK+0
-	LDX __MATH_STACK+1
+	LDX #$00
 	CMP __TMP0
 	BNE __ZAP_else_342
 	CPX __TMP0+1
@@ -3338,14 +3246,12 @@ __ZAP_endif_356:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA #$A0
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
-	STZ __MATH1+3
+	LDX #$01
+	STX __MATH1+2
 	JSR SUB32
 	LDA __MATH0+3
 	BNE __ZAP_else_359
@@ -3358,8 +3264,7 @@ __ZAP_endif_356:
 	CMP _KW+62
 	BNE __ZAP_else_359
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 497:         res[88] = 1
-	LDA #$01
-	STA _RES+352
+	STX _RES+352
 	STZ _RES+353
 	STZ _RES+354
 	STZ _RES+355
@@ -3395,10 +3300,6 @@ __ZAP_else_363:
 	STZ _RES+359
 __ZAP_endif_364:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 506:     if ((c_w1 - c_w2) & l2) == kw[33]
-	LDA #$34
-	STA __MATH0
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -3407,16 +3308,16 @@ __ZAP_endif_364:
 	STA __MATH1+2
 	LDA _L2+3
 	STA __MATH1+3
-	LDA __MATH0
+	LDA #$34
 	AND __MATH1
 	STA __MATH0
 	LDA #$E9
 	AND __MATH1+1
 	STA __MATH0+1
-	LDA __MATH0+2
+	LDA #$00
 	AND __MATH1+2
 	STA __MATH0+2
-	LDA __MATH0+3
+	LDA #$00
 	AND __MATH1+3
 	BNE __ZAP_else_367
 	LDA __MATH0+2
@@ -3444,7 +3345,6 @@ __ZAP_else_367:
 __ZAP_endif_368:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 511:     if ((b1 + 100000) - b2) == kw[34]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -3453,16 +3353,14 @@ __ZAP_endif_368:
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
+	LDX #$01
+	STX __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA __MATH0+3
 	BNE __ZAP_else_371
@@ -3475,8 +3373,7 @@ __ZAP_endif_368:
 	CMP _KW+68
 	BNE __ZAP_else_371
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 512:         res[91] = 1
-	LDA #$01
-	STA _RES+364
+	STX _RES+364
 	STZ _RES+365
 	STZ _RES+366
 	STZ _RES+367
@@ -3491,7 +3388,6 @@ __ZAP_else_371:
 __ZAP_endif_372:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 516:     if ((b1 + 100000) >> 1) == kw[35]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -3500,16 +3396,10 @@ __ZAP_endif_372:
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
+	STX __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
-	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
+	TXA
 	JSR RSHIFT32
 	LDA __MATH0+3
 	BNE __ZAP_else_375
@@ -3522,8 +3412,7 @@ __ZAP_endif_372:
 	CMP _KW+70
 	BNE __ZAP_else_375
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 517:         res[92] = 1
-	LDA #$01
-	STA _RES+368
+	STX _RES+368
 	STZ _RES+369
 	STZ _RES+370
 	STZ _RES+371
@@ -3538,7 +3427,6 @@ __ZAP_else_375:
 __ZAP_endif_376:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 521:     if ((b1 - c_l2) & b2) == kw[36]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -3547,15 +3435,13 @@ __ZAP_endif_376:
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
+	STX __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -3567,20 +3453,17 @@ __ZAP_endif_376:
 	STA __MATH0+2
 	LDA __MATH0+3
 	AND __MATH1+3
-	LDX __MATH0+1
-	CMP #$00
 	BNE __ZAP_else_379
 	LDA __MATH0+2
 	BNE __ZAP_else_379
-	TXA
+	LDA __MATH0+1
 	CMP _KW+73
 	BNE __ZAP_else_379
 	LDA __MATH0
 	CMP _KW+72
 	BNE __ZAP_else_379
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 522:         res[93] = 1
-	LDA #$01
-	STA _RES+372
+	STX _RES+372
 	STZ _RES+373
 	STZ _RES+374
 	STZ _RES+375
@@ -3608,12 +3491,11 @@ __ZAP_endif_380:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_else_383
 	LDA __MATH0+2
 	BNE __ZAP_else_383
-	TXA
+	LDA __MATH0+1
 	CMP _KW+75
 	BNE __ZAP_else_383
 	LDA __MATH0
@@ -3651,16 +3533,12 @@ __ZAP_endif_384:
 	JSR SUB32
 	LDA #$64
 	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR MUL32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_else_387
 	LDA __MATH0+2
 	BNE __ZAP_else_387
-	TXA
+	LDA __MATH0+1
 	CMP _KW+77
 	BNE __ZAP_else_387
 	LDA __MATH0
@@ -3696,11 +3574,6 @@ __ZAP_endif_388:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -3939,7 +3812,6 @@ __ZAP_else_415:
 __ZAP_endif_416:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 566:     if ((c_b1 + w2) / l2) == kw[45]
 	LDA #$C8
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -4211,19 +4083,13 @@ __ZAP_endif_444:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 601:     if (b1 ^ ~300) == kw[52]
 	LDA _B1
 	EOR #$D3
-	TAY
-	LDA #$00
-	EOR #$FE
-	TAX
-	TYA
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KW+104
 	LDX _KW+105
 	STA __TMP0
 	STX __TMP0+1
-	TYA
-	LDX __MATH_STACK+1
+	LDA __MATH_STACK+0
+	LDX #$FE
 	CMP __TMP0
 	BNE __ZAP_else_447
 	CPX __TMP0+1
@@ -4328,12 +4194,11 @@ __ZAP_endif_456:
 	LDA _L1+3
 	STA __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_else_459
 	LDA __MATH0+2
 	BNE __ZAP_else_459
-	TXA
+	LDA __MATH0+1
 	CMP _KW+111
 	BNE __ZAP_else_459
 	LDA __MATH0
@@ -4399,7 +4264,6 @@ __ZAP_else_463:
 __ZAP_endif_464:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 626:     if (b1 + 100) == kl[0]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -4440,7 +4304,6 @@ __ZAP_endif_468:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 631:     if (b1 | 100) == kl[1]
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA #$64
@@ -4451,7 +4314,7 @@ __ZAP_endif_468:
 	LDA __MATH0
 	ORA __MATH1
 	STA __MATH0
-	LDA __MATH0+1
+	LDA #$00
 	ORA __MATH1+1
 	ORA __MATH1+2
 	ORA __MATH1+3
@@ -4517,28 +4380,21 @@ __ZAP_endif_476:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 641:     if (b1 ^ 300) == kl[3]
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
 	LDA #$2C
 	STA __MATH1
-	LDA #$01
-	STA __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
-	LDA __MATH0+1
-	EOR __MATH1+1
-	STA __MATH0+1
-	LDA __MATH0+2
+	LDA #$00
 	EOR __MATH1+2
 	EOR __MATH1+3
 	CMP _KL+15
 	BNE __ZAP_else_479
 	CMP _KL+14
 	BNE __ZAP_else_479
-	LDA __MATH0+1
+	LDA #$01
 	CMP _KL+13
 	BNE __ZAP_else_479
 	LDA __MATH0
@@ -4573,14 +4429,13 @@ __ZAP_endif_480:
 	STA __MATH1+2
 	STZ __MATH1+3
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP _KL+19
 	BNE __ZAP_else_483
 	LDA __MATH0+2
 	CMP _KL+18
 	BNE __ZAP_else_483
-	TXA
+	LDA __MATH0+1
 	CMP _KL+17
 	BNE __ZAP_else_483
 	LDA __MATH0
@@ -4616,14 +4471,13 @@ __ZAP_endif_484:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP _KL+23
 	BNE __ZAP_else_487
 	LDA __MATH0+2
 	CMP _KL+22
 	BNE __ZAP_else_487
-	TXA
+	LDA __MATH0+1
 	CMP _KL+21
 	BNE __ZAP_else_487
 	LDA __MATH0
@@ -4699,7 +4553,6 @@ MUL8_SKIP:
 	DEX
 	BNE MUL8_LOOP
 	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __MUL16_8_A:
 	STA __MATH1
@@ -4757,7 +4610,7 @@ __MUL16:
 	STZ __TMP3
 	LDA __MATH1
 	STA __TMP4
-	LDA __MATH1+1
+	TXA
 	STA __TMP4+1
 	STZ __MATH0
 	STZ __MATH0+1
@@ -4788,8 +4641,6 @@ MUL16_SKIP:
 	ROL __TMP3
 	DEX
 	BNE MUL16_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __DIV16_8_A:
 	STA __MATH1

@@ -53,8 +53,6 @@ __ZAP_ARR_COPY_1:
 	CPX #5
 	BNE __ZAP_ARR_COPY_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 6:     arr[0] = 10
-	LDA #$0A
-	STA _MAIN$ARR
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 7:     arr[1] = 20
 	LDA #$14
 	STA _MAIN$ARR+1
@@ -68,7 +66,7 @@ __ZAP_ARR_COPY_1:
 	LDA #$32
 	STA _MAIN$ARR+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/007-arrays-1d-byte/007-arrays-1d-byte.zap 11:     sum = arr[0] + arr[1] + arr[2] + arr[3] + arr[4]
-	LDA _MAIN$ARR
+	LDA #$0A
 	CLC
 	ADC _MAIN$ARR+1
 	CLC

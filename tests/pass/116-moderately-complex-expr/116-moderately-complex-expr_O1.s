@@ -53,40 +53,33 @@ _MAIN$D                 = __LVSLOT_4
 _MAIN$E                 = __LVSLOT_5
 _MAIN$F                 = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 6:     byte a = 1
-	LDA #$01
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 7:     byte b = 2
 	LDA #$02
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 8:     byte c = 3
-	LDA #$03
-	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 9:     byte d = 4
 	LDA #$04
 	STA _MAIN$D
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 10:     byte e = 5
-	LDA #$05
-	STA _MAIN$E
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 11:     byte f = 6
 	LDA #$06
 	STA _MAIN$F
 ; /home/dusan/src/ZAP-compiler/tests/pass/116-moderately-complex-expr/116-moderately-complex-expr.zap 14:     result = ((a + b) * (c + d)) + ((e + f) * 2)
-	LDA _MAIN$A
+	LDA #$01
 	CLC
 	ADC _MAIN$B
 	STA __TMP1
-	LDA _MAIN$C
+	LDA #$03
 	CLC
 	ADC _MAIN$D
 	STA __MATH0
 	LDA __TMP1
 	JSR __MUL8_A
 	STA __TMP1
-	LDA _MAIN$E
+	LDA #$05
 	CLC
 	ADC _MAIN$F
 	ASL A
-	LDX #$00
 	CLC
 	ADC __TMP1
 	STA _RESULT
@@ -129,5 +122,4 @@ MUL8_SKIP:
 	DEX
 	BNE MUL8_LOOP
 	LDA __MATH0
-	LDX __MATH0+1
 	RTS

@@ -58,7 +58,7 @@ _WALK_PTR$N             = __LVSLOT_3
 _WALK_PTR$I             = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 15:     for i = 0 to n
 	STZ _WALK_PTR$I
-	LDA _WALK_PTR$I
+	LDA #$00
 	CMP _WALK_PTR$N
 	BCS __ZAP_endfor_4
 __ZAP_for_body_1:

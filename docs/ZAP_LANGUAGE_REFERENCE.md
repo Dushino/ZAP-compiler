@@ -554,7 +554,7 @@ port byte DATA_PORT @$D201 #WR
 
 Modifiers:
 - `#KEEP` — Prevents the symbol (procedure, function, global variable, or const) from being removed by dead-code elimination even if it is not referenced elsewhere.
-- `#NOEXPORT` — In a `.module` file: the name belongs to the module. Files that include it cannot use the procedure, struct, union or enum; the use of a variable, constant or function is reported by a warning.
+- `#NOEXPORT` — In a `.module` file: the name belongs to the module. Using it in another file is an error.
 - `#EXPORT` — Accepted for compatibility; everything without `#NOEXPORT` is visible.
 - `#RD` / `#WR` — Read/write qualifiers used together with the `port` prefix to indicate whether the port is readable and/or writable. If neither `#RD` nor `#WR` is specified, both are allowed by default. See the "Port Variables" section.
 - `#PORT` — Deprecated suffix form of the `port` prefix (accepted with a warning).
@@ -577,11 +577,16 @@ end
 
 proc IRQ_HANDLER() #keep #asm
     ; Acknowledge interrupt, then return
+    pha         ; save every register the handler changes
     lda #$FF
     sta $D200   ; clear IRQ source
+    pla
     rti
 end
 ```
+
+The interrupted program can have a value in any register at any time, so a handler must
+restore `A`, `X` and `Y` if it, or a procedure it calls, changes them.
 
 **Parameterized proc — write a byte to an address:**
 ```zap
@@ -612,7 +617,7 @@ Rules and notes for `#asm` procedures and functions:
 - No local variable declarations or ZAP statements are allowed in the body.
 - `#asm` may be combined with `#keep`, `#noexport`, and `#export`.
 - The body is emitted verbatim into the output assembly surrounded by `; ASM_BLOCK_BEGIN` / `; ASM_BLOCK_END` markers.
-- Optimization passes skip the body entirely.
+- Optimization passes never change the body. They read it to find out which registers and variables the routine uses and changes; code they do not know (macros, data) counts as "changes everything".
 
 Rules and notes (general modifiers):
 - What an including file sees:

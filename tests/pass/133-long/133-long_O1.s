@@ -68,8 +68,8 @@ _MAIN:
 	STA _A+2
 	STZ _A+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/133-long/133-long.zap 9:   b = 100
-	LDA #$64
-	STA _B
+	LDX #$64
+	STX _B
 	STZ _B+1
 	STZ _B+2
 	STZ _B+3
@@ -82,16 +82,14 @@ _MAIN:
 	STA __MATH0+2
 	LDA _A+3
 	STA __MATH0+3
-	LDA _B
-	STA __MATH1
+	STX __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _C
-	TXA
+	LDA __MATH0+1
 	STA _C+1
 	LDA __MATH0+2
 	STA _C+2
@@ -108,14 +106,10 @@ _MAIN:
 	STA __MATH0+3
 	LDA #$38
 	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _C
-	TXA
+	LDA __MATH0+1
 	STA _C+1
 	LDA __MATH0+2
 	STA _C+2
@@ -151,14 +145,10 @@ _MAIN:
 	STA __MATH0+3
 	LDA #$0A
 	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _C
-	TXA
+	LDA __MATH0+1
 	STA _C+1
 	LDA __MATH0+2
 	STA _C+2

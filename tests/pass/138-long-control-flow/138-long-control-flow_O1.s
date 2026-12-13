@@ -68,7 +68,7 @@ _MAIN$SWITCH_VAL        = __LVSLOT_3
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 17:     while my_long
 __ZAP_while_4:
-	LDA _MAIN$MY_LONG
+	LDA #$00
 	ORA _MAIN$MY_LONG+1
 	ORA _MAIN$MY_LONG+2
 	ORA _MAIN$MY_LONG+3
@@ -76,10 +76,7 @@ __ZAP_while_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 18:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 19:         my_long = 0
-	STZ _MAIN$MY_LONG
-	STZ _MAIN$MY_LONG+1
 	STZ _MAIN$MY_LONG+2
-	STZ _MAIN$MY_LONG+3
 	JMP __ZAP_while_4
 __ZAP_endwhile_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 23:     my_long = 65536
@@ -123,26 +120,12 @@ __ZAP_CMP32_DECIDE_12:
 	INC _RESULT
 __ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 32:     switch switch_val
-	LDA _MAIN$SWITCH_VAL+3
-	BNE __ZAP_switch_next_20
-	LDA _MAIN$SWITCH_VAL+2
+	LDA #$02
 	CMP #$01
-	BNE __ZAP_switch_next_20
-	LDA _MAIN$SWITCH_VAL+1
-	BNE __ZAP_switch_next_20
-	LDA _MAIN$SWITCH_VAL
 	BEQ __ZAP_case_17
-__ZAP_switch_next_20:
-	LDA _MAIN$SWITCH_VAL+3
-	BNE __ZAP_case_19
-	LDA _MAIN$SWITCH_VAL+2
 	CMP #$02
 	BNE __ZAP_case_19
-	LDA _MAIN$SWITCH_VAL+1
-	BNE __ZAP_case_19
-	LDA _MAIN$SWITCH_VAL
-	BEQ __ZAP_case_18
-	JMP __ZAP_case_19
+	JMP __ZAP_case_18
 __ZAP_case_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 34:             result = 255
 	LDA #$FF

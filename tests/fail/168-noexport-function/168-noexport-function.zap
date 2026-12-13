@@ -1,7 +1,6 @@
-; Use of a hidden function: a warning (printed before the error)
+; A function marked #NOEXPORT is visible only in its module
 .include "hidden.zaplib"
 proc main()
     byte x = twice(3)
     open()
-    y = 1
 end

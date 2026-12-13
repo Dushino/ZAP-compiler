@@ -41,18 +41,14 @@ _MAIN$B                 = __LVSLOT_2
 _MAIN$C                 = __LVSLOT_3
 _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/109-comparison-rpn/109-comparison-rpn.zap 4:     byte a = 10
-	LDA #$0A
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/109-comparison-rpn/109-comparison-rpn.zap 5:     byte b = 20
-	LDA #$14
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/109-comparison-rpn/109-comparison-rpn.zap 6:     byte c = 10
 	LDA #$0A
 	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/109-comparison-rpn/109-comparison-rpn.zap 8:     byte r = (a < b) + (a == c) + (b > c) + (a >= c)
 	LDA #$01
 	STA __TMP1
-	LDA _MAIN$A
+	LDA #$0A
 	CMP _MAIN$C
 	BNE __ZAP_bool_false_5
 	LDA #$01
@@ -63,10 +59,9 @@ __ZAP_bool_end_6:
 	CLC
 	ADC __TMP1
 	STA __TMP1
-	LDA _MAIN$B
+	LDA #$14
 	CMP _MAIN$C
 	BEQ __ZAP_bool_false_8
-	BCC __ZAP_bool_false_8
 	LDA #$01
 	JMP __ZAP_bool_end_9
 __ZAP_bool_false_8:
@@ -75,14 +70,7 @@ __ZAP_bool_end_9:
 	CLC
 	ADC __TMP1
 	STA __TMP1
-	LDA _MAIN$A
-	CMP _MAIN$C
-	BCC __ZAP_bool_false_12
 	LDA #$01
-	JMP __ZAP_bool_end_13
-__ZAP_bool_false_12:
-	LDA #$00
-__ZAP_bool_end_13:
 	CLC
 	ADC __TMP1
 ; /home/dusan/src/ZAP-compiler/tests/pass/109-comparison-rpn/109-comparison-rpn.zap 9:     result = r

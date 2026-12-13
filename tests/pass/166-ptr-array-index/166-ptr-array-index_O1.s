@@ -187,7 +187,6 @@ __ZAP_CARRY_ADD_PTR_9:
 __ZAP_else_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 54:     sptr = @sarr
 	LDA #<_SARR
-	LDX #>_SARR
 	STX _MAIN$SPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 55:     sptr += 2
 	CLC
@@ -217,7 +216,6 @@ __ZAP_else_14:
 	INC _MAIN$WPTR+1
 __ZAP_CARRY_ADD_PTR_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 63:     if wptr^ == 200
-	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
 	LDA (_MAIN$WPTR)
@@ -250,7 +248,6 @@ __ZAP_else_22:
 	STA _MAIN$WPTR
 	STX _MAIN$WPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/166-ptr-array-index/166-ptr-array-index.zap 75:     if wptr^ == $3333
-	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
 	LDA (_MAIN$WPTR)

@@ -68,7 +68,7 @@ _MAIN$I                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-array-pow2-index/164-struct-array-pow2-index.zap 60:     i = 0
 	STZ _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-array-pow2-index/164-struct-array-pow2-index.zap 61:     out0 = arr4[i].a    ; expect $10
-	LDA _MAIN$I
+	LDA #$00
 	ASL A
 	ASL A
 	TAY
@@ -120,7 +120,7 @@ _MAIN$I                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-array-pow2-index/164-struct-array-pow2-index.zap 77:     i = 0
 	STZ _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-array-pow2-index/164-struct-array-pow2-index.zap 78:     out4 = arr16[i].f0  ; expect $11
-	LDA _MAIN$I
+	LDA #$00
 	ASL A
 	ASL A
 	ASL A

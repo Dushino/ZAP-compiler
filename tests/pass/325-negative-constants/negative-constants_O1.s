@@ -51,15 +51,14 @@ GLOBAL_START:
 	STA _BV
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 15: word wv = -2
 	STA _WV
-	LDA #$FF
-	STA _WV+1
+	LDX #$FF
+	STX _WV+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 16: word wa[2] = {-1, -200}
-	STA _WA
-	STA _WA+1
+	STX _WA
+	STX _WA+1
 	LDA #$38
 	STA _WA+2
-	LDA #$FF
-	STA _WA+3
+	STX _WA+3
 ; Call MAIN
 	JSR _MAIN
 	JMP *
@@ -197,8 +196,8 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 54:     r[1] = CW
 	LDA #$D4
 	STA _R+4
-	LDA #$FE
-	STA _R+5
+	LDX #$FE
+	STX _R+5
 	STZ _R+6
 	STZ _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 55:     r[2] = CL
@@ -206,23 +205,20 @@ _MAIN:
 	STA _R+8
 	LDA #$EE
 	STA _R+9
-	LDA #$FE
-	STA _R+10
-	LDA #$FF
-	STA _R+11
+	STX _R+10
+	LDX #$FF
+	STX _R+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 56:     r[3] = CA[1]
 	LDA __ARRAY_DATA_1+1
-	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _R+12
-	LDA __MATH0+1
-	STA _R+13
-	STA _R+14
-	STA _R+15
+	LDY #$00
+	STY _R+13
+	STY _R+14
+	STY _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 57:     r[4] = EB.MINUS
-	LDA #$FF
-	STA _R+16
+	STX _R+16
 	STZ _R+17
 	STZ _R+18
 	STZ _R+19
@@ -248,38 +244,26 @@ _MAIN:
 	STZ _R+31
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 61:     r[8] = wa[1]
 	LDA _WA+2
-	LDX _WA+3
-	STA __MATH0
-	STX __MATH0+1
 	STA _R+32
-	TXA
+	LDA _WA+3
 	STA _R+33
-	LDA __MATH0+2
-	STA _R+34
-	STA _R+35
+	STY _R+34
+	STY _R+35
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 62:     r[9] = fb()
 	JSR _FB
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _R+36
-	LDA __MATH0+1
-	STA _R+37
-	STA _R+38
-	STA _R+39
+	STY _R+37
+	STY _R+38
+	STY _R+39
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 63:     r[10] = fw()
 	JSR _FW
 	STA __MATH0
 	STX __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _R+40
 	TXA
 	STA _R+41
-	LDA __MATH0+2
-	STA _R+42
-	STA _R+43
+	STY _R+42
+	STY _R+43
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 64:     r[11] = fl()
 	JSR _FL
 	LDA __MATH0
@@ -295,7 +279,7 @@ _MAIN:
 	LDX #$FD
 	JSR _PB
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 66:     pw(13)
-	LDA #$FD
+	TXA
 	STA _PW$X
 	LDA #$FF
 	STA _PW$X+1
@@ -306,10 +290,8 @@ _MAIN:
 	LDX #$80
 	JSR _PB
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 68:     pw(15, -128)
-	LDA #$80
+	TXA
 	STA _PW$X
-	LDA #$FF
-	STA _PW$X+1
 	LDA #$0F
 	JSR _PW
 ; /home/dusan/src/ZAP-compiler/tests/pass/325-negative-constants/negative-constants.zap 69:     r[16] = sb(251) + sb(255) * 10 + sb(5) * 100
@@ -335,10 +317,9 @@ _MAIN:
 	PLA
 	STA __MATH0
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	PHA
-	TXA
+	LDA __MATH0+1
 	PHA
 	LDA __MATH0+2
 	PHA
@@ -430,10 +411,9 @@ _MAIN:
 	PLA
 	STA __MATH0
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _R+68
-	TXA
+	LDA __MATH0+1
 	STA _R+69
 	LDA __MATH0+2
 	STA _R+70
@@ -477,8 +457,6 @@ MUL8_SKIP:
 	ROL __TMP0+1
 	DEX
 	BNE MUL8_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 ADD32:
 	LDA __MATH0

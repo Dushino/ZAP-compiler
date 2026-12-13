@@ -134,7 +134,7 @@ __ZAP_CARRY_ADD_PTR_1:
 	STA _D2
 	LDA __TMP3+1
 	STA _D2+1
-	LDA __MATH0+2
+	LDA #$00
 	STA _D2+2
 	STA _D2+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 28:     pp = pp + 2
@@ -150,14 +150,11 @@ __ZAP_CARRY_ADD_PTR_2:
 	EOR #$FF
 	SEC
 	ADC _MAIN$PP
-	TAY
+	STA __MATH0
 	LDA #>_PA
 	EOR #$FF
 	ADC _MAIN$PP+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	STA __MATH0+1
 	LDA #$03
 	STA __MATH1
 	JSR __DIV16_8
@@ -202,10 +199,8 @@ __ZAP_else_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high.zap 35:     hb = high(wa[2] + w)    ; 7F
 	CLC
 	ADC _MAIN$W
-	TAY
 	TXA
 	ADC _MAIN$W+1
-	TAX
 	STA _HB
 	RTS
 

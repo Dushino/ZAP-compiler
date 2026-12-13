@@ -11,3 +11,6 @@ These messages was captured during Claude sessions. Shows complexity of the lang
 
 - 7:03 PM Pokračuj po obnovení limitu
 - 7:10 You've hit your 5-hour limit · resets 9:10pm
+
+- Staré chyby, které jsem cestou opravil
+

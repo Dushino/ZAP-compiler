@@ -102,8 +102,8 @@ _MAIN$P                 = __LVSLOT_4
 	STA _MAIN$P
 	STX _MAIN$P+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/285-addsub-chain-calls/addsub-chain-calls.zap 11:     r[0] = g + mul(i) + 1       ; 1007
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	JSR _MUL
 	CLC
 	ADC _MAIN$G
@@ -120,8 +120,8 @@ __ZAP_NO_CARRY_1:
 	STA _R
 	STX _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/285-addsub-chain-calls/addsub-chain-calls.zap 12:     r[1] = g - mul(i) + i       ; 997
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	JSR _MUL
 	EOR #$FF
 	SEC
@@ -142,9 +142,8 @@ __ZAP_NO_CARRY_1:
 	STA _R+2
 	STX _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/285-addsub-chain-calls/addsub-chain-calls.zap 13:     r[2] = g + a[i * 2] + 1     ; 1107
-	LDA _MAIN$I
-	LDX _MAIN$I+1
-	STX __TMP4
+	LDA #$03
+	STZ __TMP4
 	ASL A
 	ROL __TMP4
 	ASL A
@@ -174,9 +173,8 @@ __ZAP_NO_CARRY_2:
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/285-addsub-chain-calls/addsub-chain-calls.zap 14:     r[3] = g + (p + i * 2)^ + 1 ; 1107
-	LDA _MAIN$I
-	LDX _MAIN$I+1
-	STX __TMP4
+	LDA #$03
+	STZ __TMP4
 	ASL A
 	ROL __TMP4
 	ASL A
@@ -206,8 +204,8 @@ __ZAP_NO_CARRY_3:
 	STA _R+6
 	STX _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/285-addsub-chain-calls/addsub-chain-calls.zap 15:     r[4] = g + 1 + mul(i)       ; 1007
-	LDA _MAIN$G
-	LDX _MAIN$G+1
+	LDA #$E8
+	LDX #$03
 	CLC
 	ADC #$01
 	BCC __ZAP_NO_CARRY_4
@@ -215,8 +213,8 @@ __ZAP_NO_CARRY_3:
 __ZAP_NO_CARRY_4:
 	PHA
 	PHX
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	JSR _MUL
 	STA __TMP0
 	STX __TMP0+1
@@ -310,7 +308,7 @@ __MUL16:
 	STZ __TMP3
 	LDA __MATH1
 	STA __TMP4
-	LDA __MATH1+1
+	TXA
 	STA __TMP4+1
 	STZ __MATH0
 	STZ __MATH0+1

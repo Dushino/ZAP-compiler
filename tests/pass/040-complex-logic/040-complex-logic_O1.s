@@ -50,8 +50,7 @@ __ZAP_while_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/040-complex-logic/040-complex-logic.zap 8:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/040-complex-logic/040-complex-logic.zap 9:         a = b
-	LDA _MAIN$B
-	STA _MAIN$A
+	STZ _MAIN$A
 	JMP __ZAP_while_1
 __ZAP_endwhile_2:
 	RTS

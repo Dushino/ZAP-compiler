@@ -127,9 +127,6 @@ _MAIN$Q                 = __LVSLOT_6
 	LDA #$03
 	STA _MAIN$G+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 15:     word i = 3
-	STA _MAIN$I
-	LDA #$00
-	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 16:     byte k = 5
 	LDA #$05
 	STA _MAIN$K
@@ -139,8 +136,8 @@ _MAIN$Q                 = __LVSLOT_6
 	STA _MAIN$P
 	STX _MAIN$P+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 20:     r[0] = g & mul(i)           ; 1000 & 6 = 0
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	JSR _MUL
 	AND _MAIN$G
 	TAY
@@ -151,8 +148,8 @@ _MAIN$Q                 = __LVSLOT_6
 	STA _R
 	STX _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 21:     r[1] = g | mul(i)           ; 1006
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	JSR _MUL
 	ORA _MAIN$G
 	TAY
@@ -163,8 +160,8 @@ _MAIN$Q                 = __LVSLOT_6
 	STA _R+2
 	STX _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 22:     r[2] = g ^ mul(i)           ; 1006
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	JSR _MUL
 	EOR _MAIN$G
 	TAY
@@ -175,9 +172,9 @@ _MAIN$Q                 = __LVSLOT_6
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 23:     r[3] = g << mul(2)          ; 1000 << 2 = 4000
-	LDA _MAIN$G
+	LDA #$E8
 	PHA
-	LDA _MAIN$G+1
+	LDA #$03
 	PHA
 	LDA #$02
 	LDX #$00
@@ -190,7 +187,7 @@ _MAIN$Q                 = __LVSLOT_6
 	STX __TMP1+1
 	LDA __TMP0
 	STA __TMP2
-	LDA __TMP1
+	LDA #$E8
 	STA __TMP0
 	STX __TMP0+1
 	LDA __TMP2
@@ -206,8 +203,8 @@ __ZAP_LSHIFT_END_3:
 	STA _R+6
 	STX _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 24:     r[4] = g - a[i] * 2         ; 1000 - 206 = 794
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -237,8 +234,8 @@ __ZAP_LSHIFT_END_3:
 	STA _R+8
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 25:     r[5] = g - mul(i) * 2       ; 988
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	JSR _MUL
 	STX __TMP4
 	ASL A
@@ -265,13 +262,14 @@ __ZAP_LSHIFT_END_3:
 	JSR _RDGT
 	CLC
 	ADC _MAIN$G
-	STA _GT
+	TAY
 	TXA
 	ADC _MAIN$G+1
-	STA _GT+1
+	TAX
+	TYA
+	STA _GT
+	STX _GT+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 28:     r[6] = gt
-	LDA _GT
-	LDX _GT+1
 	STA _R+12
 	STX _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 29:     t = 7
@@ -292,21 +290,22 @@ __ZAP_LSHIFT_END_3:
 	LDA (_MAIN$Q),Y
 	CLC
 	ADC _MAIN$G
-	STA _MAIN$T
+	TAY
 	TXA
 	ADC _MAIN$G+1
-	STA _MAIN$T+1
+	TAX
+	TYA
+	STA _MAIN$T
+	STX _MAIN$T+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 32:     r[7] = t
-	LDA _MAIN$T
-	LDX _MAIN$T+1
 	STA _R+14
 	STX _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 33:     r[8] = g + (@b[k] - @b[0])  ; 1005
-	LDA _MAIN$K
+	LDA #$05
 	CLC
 	ADC #<_B
 	STA __TMP0
-	TYA
+	LDA #$00
 	ADC #>_B
 	STA __TMP0+1
 	LDA __TMP0
@@ -333,7 +332,7 @@ __ZAP_LSHIFT_END_3:
 	STA _R+16
 	STX _R+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 34:     r[9] = k & b[k + 1]         ; 5 & 7 = 5
-	LDA _MAIN$K
+	LDA #$05
 	CLC
 	ADC #$01
 	TAY
@@ -343,8 +342,7 @@ __ZAP_LSHIFT_END_3:
 	STA _R+18
 	STX _R+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 35:     r[10] = g + (a[i] - a[i - 1]) ; 1001
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -361,8 +359,8 @@ __ZAP_LSHIFT_END_3:
 	LDA (__TMP0),Y
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	SEC
 	SBC #$01
 	BCS __ZAP_NO_CARRY_4
@@ -401,8 +399,8 @@ __ZAP_NO_CARRY_4:
 	STA _R+20
 	STX _R+21
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 36:     r[11] = (g + a[i]) - (a[i + 1] + a[i + 2]) ; 1103 - 209 = 894
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -427,8 +425,8 @@ __ZAP_NO_CARRY_4:
 	PHA
 	TXA
 	PHA
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	CLC
 	ADC #$01
 	BCC __ZAP_NO_CARRY_5
@@ -450,8 +448,8 @@ __ZAP_NO_CARRY_5:
 	LDA (__TMP0),Y
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	CLC
 	ADC #$02
 	BCC __ZAP_NO_CARRY_6
@@ -490,8 +488,8 @@ __ZAP_NO_CARRY_6:
 	STA _R+22
 	STX _R+23
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 37:     r[12] = mul(i) - mul(2)     ; 6 - 2 = 4
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	JSR _MUL
 	PHA
 	TXA
@@ -514,24 +512,24 @@ __ZAP_NO_CARRY_6:
 	STA _R+24
 	STX _R+25
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 38:     r[13] = g % mul(i)          ; 4
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	JSR _MUL
 	TAY
-	LDA _MAIN$G
+	LDA #$E8
 	STA __MATH0
-	LDA _MAIN$G+1
+	LDA #$03
 	STA __MATH0+1
 	TYA
 	JSR __MOD16_AX
 	STA _R+26
 	STX _R+27
 ; /home/dusan/src/ZAP-compiler/tests/pass/284-operands-calls-elements/operands-calls-elements.zap 39:     r[14] = mul(g - 990) / mul(i) ; 66/6 = 11
-	LDA _MAIN$G
+	LDA #$E8
 	SEC
 	SBC #$DE
 	TAY
-	LDA _MAIN$G+1
+	LDA #$03
 	SBC #$03
 	TAX
 	TYA
@@ -539,8 +537,8 @@ __ZAP_NO_CARRY_6:
 	PHA
 	TXA
 	PHA
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$03
+	LDX #$00
 	JSR _MUL
 	STA __TMP0
 	STX __TMP0+1
@@ -574,16 +572,11 @@ __ZAP_NO_CARRY_6:
 	LDA (__TMP0),Y
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$K
-	LDX #$00
+	LDA #$05
 	ASL A
-	BCC __ZAP_NO_CARRY_7
-	INX
-__ZAP_NO_CARRY_7:
-	CLC
 	ADC _MAIN$P
 	STA __TMP0
-	TXA
+	TYA
 	ADC _MAIN$P+1
 	STA __TMP0+1
 	LDY #$01
@@ -676,18 +669,17 @@ __MUL16:
 	STA __TMP0
 	LDA __MATH0+1
 	STA __TMP1
-	LDA #$00
-	STA __TMP2
-	STA __TMP3
+	LDX #$00
+	STX __TMP2
+	STX __TMP3
 	LDA __MATH1
 	STA __TMP4
 	LDA __MATH1+1
 	STA __TMP4+1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$10
 MUL16_LOOP:
 	LSR __TMP4+1

@@ -338,10 +338,8 @@ __ZAP_else_39:
 	TAX
 	JSR _FUNC1
 ; /home/dusan/src/ZAP-compiler/tests/pass/144-array-copy/144-array-copy.zap 114:     Proc1(0, 0)     ; Call to ensure Proc1 is included in
-	LDA #$00
-	STA _PROC1$Y
-	STA _PROC1$Y+1
-	TAX
+	STX _PROC1$Y
+	STX _PROC1$Y+1
 	JMP _PROC1
 
 

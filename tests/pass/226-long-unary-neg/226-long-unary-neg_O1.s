@@ -126,37 +126,27 @@ __ZAP_else_5:
 	INC _RESULT
 __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 40:     x = $12345678
-	LDA #$78
-	STA _MAIN$X
-	LDA #$56
-	STA _MAIN$X+1
-	LDA #$34
-	STA _MAIN$X+2
-	LDA #$12
-	STA _MAIN$X+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/226-long-unary-neg/226-long-unary-neg.zap 41:     y = x + (-x)
-	LDA _MAIN$X
-	STA __MATH0
-	LDA _MAIN$X+1
+	LDX #$78
+	STX __MATH0
+	LDA #$56
 	STA __MATH0+1
-	LDA _MAIN$X+2
+	LDA #$34
 	STA __MATH0+2
-	LDA _MAIN$X+3
+	LDA #$12
 	STA __MATH0+3
 	JSR NEG32
-	LDA _MAIN$X
-	STA __MATH1
-	LDA _MAIN$X+1
+	STX __MATH1
+	LDA #$56
 	STA __MATH1+1
-	LDA _MAIN$X+2
+	LDA #$34
 	STA __MATH1+2
-	LDA _MAIN$X+3
+	LDA #$12
 	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$Y
-	TXA
+	LDA __MATH0+1
 	STA _MAIN$Y+1
 	LDA __MATH0+2
 	STA _MAIN$Y+2
@@ -166,7 +156,7 @@ __ZAP_else_9:
 	BNE __ZAP_else_13
 	LDA _MAIN$Y+2
 	BNE __ZAP_else_13
-	TXA
+	LDA _MAIN$Y+1
 	BNE __ZAP_else_13
 	LDA _MAIN$Y
 	BNE __ZAP_else_13

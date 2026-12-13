@@ -42,15 +42,11 @@ _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_2
 _MAIN$Z                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/023-modulo/023-modulo.zap 4:     byte x = 7
-	LDA #$07
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/023-modulo/023-modulo.zap 5:     byte y = 3
-	LDA #$03
-	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/023-modulo/023-modulo.zap 6:     byte z = x % y
-	LDA _MAIN$X
+	LDA #$07
 	STA __MATH0
-	LDA _MAIN$Y
+	LDA #$03
 	JSR __MOD8_A
 ; /home/dusan/src/ZAP-compiler/tests/pass/023-modulo/023-modulo.zap 7:     result = z
 	STA _RESULT

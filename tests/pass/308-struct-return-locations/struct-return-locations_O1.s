@@ -65,7 +65,6 @@ GLOBAL_START:
 ; -- Function PICK --
 _PICK:
 _PICK$I                 = __LVSLOT_2
-	STA _PICK$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/308-struct-return-locations/struct-return-locations.zap 10:     return arr[i]
 	STA __TMP3
 	STZ __TMP4
@@ -96,8 +95,6 @@ __ZAP_NO_CARRY_1:
 ; -- Function THROUGH --
 _THROUGH:
 _THROUGH$P              = __LVSLOT_4
-	STA _THROUGH$P
-	STX _THROUGH$P+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/308-struct-return-locations/struct-return-locations.zap 13:     return p^
 	STA __TMP0
 	STX __TMP0+1
@@ -116,7 +113,6 @@ _THROUGH$P              = __LVSLOT_4
 ; -- Function AGAIN --
 _AGAIN:
 _AGAIN$I                = __LVSLOT_3
-	STA _AGAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/308-struct-return-locations/struct-return-locations.zap 16:     return pick(i)
 	JSR _PICK
 	LDA #<__RETBUF_PICK

@@ -25,10 +25,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`arr[i] = 1`, `p^ = 1`) and after a `break` out of a `repeat` loop. On the other hand
   a variable that is assigned in all branches of a `switch` with `default`, or in an `if`
   whose other branch returns, is accepted.
+- **`#NOEXPORT` variables, constants and functions** of a module cannot be used in other files
+  (as procedures and types already could not).
 - A default parameter value that is wider than the parameter, and an omitted argument
   without a default value.
 
+### Improved optimizer (`-O1`)
+
+- **Loops**: a register that has the same value in every pass is loaded in front of the loop,
+  and a `byte` loop variable used as an index stays in `X` or `Y`. `for i = 0 to 40 / a[i] = 7`
+  takes 4 instructions per pass instead of 7.
+- **Calls**: the compiler knows which registers and variables every routine changes (also
+  `#asm` routines that save and restore registers), so values survive a call.
+- Values of registers and variables are followed across branches and labels. A variable
+  whose address is never used (`@x`, `asm`) cannot change through a pointer or `POKE`.
+- A constant stored repeatedly waits in a free `X` or `Y`.
+- The test programs are 5.8 % (65C02) and 7.0 % (6502) shorter, array loops up to 28 % faster.
+- **An interrupt handler must save every register it changes**, `X` and `Y` included: the
+  program now keeps values in them during whole loops.
+
 ### Fixed — wrong code in all versions so far
+
+- **Local variables sharing memory**: a variable needed after a `switch` without a matching
+  branch, in the next branch (fall-through), or after a loop that was not executed could be
+  overwritten by another local or by a called procedure.
+- **A `byte` argument of a `word` parameter** could get a random high byte when the result of
+  the call was stored into a `byte` or compared: `b = f(x + y)` with `byte x, y` and
+  `f(word p)`.
+- **`arr[i]` or `p[i]` after an `if`** whose body used the same index: when the body was
+  skipped, the element was read or written with a wrong index.
+- **`if w == 0` and `if w > b`** (a `word` compared with zero or a `byte`) with a body longer
+  than 127 bytes could not be assembled (`Range error`).
 
 - **`word / byte` and `word % byte`** gave a wrong result for divisors above 128
   (`60001 / 251` was 0). Also used for the distance of pointers to large structs.
@@ -101,8 +128,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `h.ptr[i]`, `table[k][i]` and `(h.ptr + i)^`: pointers stored in struct fields and arrays
   can be indexed and used in pointer arithmetic directly.
 - **Warnings**: a FOR loop whose constant bounds can never be reached (`for i = 0 to 256` with
-  a `byte`), a recursive call that overwrites a local variable still needed after it, and the
-  use of a `#NOEXPORT` variable, constant or function in another file.
+  a `byte`) and a recursive call that overwrites a local variable still needed after it.
 - Conditional directives of ca65 (`.if` ... `.endif`) can be used in `asm` blocks.
 - A `volatile` pointer also protects the data behind it; `PEEK` and `POKE` are always
   performed.

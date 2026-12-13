@@ -7,7 +7,7 @@
 import os
 from dataclasses import dataclass, field
 from typing import Iterator, Protocol
-from errors import SemanticError, warn_once
+from errors import SemanticError
 
 
 @dataclass(frozen=True)
@@ -219,12 +219,11 @@ class Symbol:
 
 # Variables, constants and functions marked #NOEXPORT in a .module file belong to that file.
 def check_exported(private: dict[str, str], name: str, node) -> None:
-    """private: name → file that owns it.  Nodes made by the compiler have no file name.
-    Only a warning: until 0.9.6 such a use was accepted silently."""
+    """private: name → file that owns it.  Nodes made by the compiler have no file name."""
     owner: str | None = private.get(name.upper())
     used_in: str = getattr(node, "filename", "") or ""
     if owner and used_in and used_in != owner:
-        warn_once(node, f"'{name}' is not exported by {os.path.basename(owner)} (#NOEXPORT)")
+        raise SemanticError(f"'{name}' is not exported by {os.path.basename(owner)} (#NOEXPORT)", node=node)
 
 
 class SymbolTable:

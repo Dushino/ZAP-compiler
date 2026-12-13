@@ -39,9 +39,9 @@ _MAIN:
 _MAIN$I                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 6:     for i = 0 to 10
 	STZ _MAIN$I
+	LDA #$00
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 7:         switch i
-	LDA _MAIN$I
 	CMP #$01
 	BEQ __ZAP_case_6
 	CMP #$05

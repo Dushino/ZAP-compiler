@@ -520,10 +520,13 @@ __ZAP_NO_CARRY_11:
 	LDA _PTAB+2
 	CLC
 	ADC #$FF
-	STA __TMP0
+	TAY
 	LDA _PTAB+3
 	ADC #$FF
-	STA __TMP0+1
+	TAX
+	TYA
+	STA __TMP0
+	STX __TMP0+1
 	LDA (__TMP0)
 	CLC
 	ADC __TMP1
@@ -704,7 +707,6 @@ __ZAP_NO_CARRY_15:
 	STA __TMP0
 	STX __TMP0+1
 	LDA __TMP2
-	LDY #$02
 	STA (__TMP0),Y
 	LDA __TMP2+1
 	INY
@@ -969,29 +971,23 @@ __ZAP_bool_end_26:
 	LDA _H+1
 	CLC
 	ADC #$2B
-	TAY
+	STA __TMP0
 	LDA _H+2
 	ADC #$01
-	TAX
-	TYA
-	STA __TMP0
-	STX __TMP0+1
+	STA __TMP0+1
 	LDA #$0B
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 75:     r[21] = ba[299]
 	LDA _BA+299
-	LDX #$00
 	STA _R+42
 	STX _R+43
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 76:     r[22] = h.two[idx(1)][idx(3)]
 	LDA #$03
 	JSR _IDX
-	LDX #$00
 	PHA
 	PHX
 	LDA #$01
 	JSR _IDX
-	LDX #$00
 	ASL A
 	BCC __ZAP_NO_CARRY_29
 	INX
@@ -1025,13 +1021,10 @@ __ZAP_NO_CARRY_29:
 	LDA _STAB+2
 	SEC
 	SBC _STAB
-	TAY
+	STA __MATH0
 	LDA _STAB+3
 	SBC _STAB+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	STA __MATH0+1
 	LDA #$03
 	STA __MATH1
 	JSR __DIV16_8

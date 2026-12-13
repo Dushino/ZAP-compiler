@@ -132,29 +132,26 @@ __ZAP_bool_end_10:
 	LDY #$01
 	LDA (_MAIN$WP1),Y
 	TAX
-	DEY
 	LDA (_MAIN$WP1)
 	CMP #$34
 	BNE __ZAP_bool_false_12
 	CPX #$12
 	BNE __ZAP_bool_false_12
-	LDA #$01
+	TYA
 	JMP __ZAP_bool_end_13
 __ZAP_bool_false_12:
 	LDA #$00
 __ZAP_bool_end_13:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 37:     check(wp2^ == $5678)  ; 4
-	LDY #$01
 	LDA (_MAIN$WP2),Y
 	TAX
-	DEY
 	LDA (_MAIN$WP2)
 	CMP #$78
 	BNE __ZAP_bool_false_16
 	CPX #$56
 	BNE __ZAP_bool_false_16
-	LDA #$01
+	TYA
 	JMP __ZAP_bool_end_17
 __ZAP_bool_false_16:
 	LDA #$00
@@ -166,23 +163,21 @@ __ZAP_bool_end_17:
 	STA _MAIN$PTR3
 	STX _MAIN$PTR3+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 41:     plain = 99
-	LDA #$63
-	STA _MAIN$PLAIN
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 42:     check(ptr3^ == 11)    ; 5
 	LDA (_MAIN$PTR3)
 	CMP #$0B
 	BNE __ZAP_bool_false_20
-	LDA #$01
+	TYA
 	JMP __ZAP_bool_end_21
 __ZAP_bool_false_20:
 	LDA #$00
 __ZAP_bool_end_21:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 43:     check(plain == 99)    ; 6
-	LDA _MAIN$PLAIN
+	LDA #$63
 	CMP #$63
 	BNE __ZAP_bool_false_23
-	LDA #$01
+	TYA
 	JMP __ZAP_bool_end_24
 __ZAP_bool_false_23:
 	LDA #$00
@@ -190,7 +185,6 @@ __ZAP_bool_end_24:
 	JSR _CHECK
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 46:     pa = @bval1
 	LDA #<_BVAL1
-	LDX #>_BVAL1
 	STA _MAIN$PA
 	STX _MAIN$PA+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 47:     pb = @bval2
@@ -207,7 +201,7 @@ __ZAP_bool_end_24:
 	LDA (_MAIN$PA)
 	CMP #$0B
 	BNE __ZAP_bool_false_26
-	LDA #$01
+	TYA
 	JMP __ZAP_bool_end_27
 __ZAP_bool_false_26:
 	LDA #$00
@@ -217,7 +211,7 @@ __ZAP_bool_end_27:
 	LDA (_MAIN$PB)
 	CMP #$16
 	BNE __ZAP_bool_false_29
-	LDA #$01
+	TYA
 	JMP __ZAP_bool_end_30
 __ZAP_bool_false_29:
 	LDA #$00
@@ -227,7 +221,7 @@ __ZAP_bool_end_30:
 	LDA (_MAIN$PC)
 	CMP #$0B
 	BNE __ZAP_bool_false_32
-	LDA #$01
+	TYA
 	JMP __ZAP_bool_end_33
 __ZAP_bool_false_32:
 	LDA #$00
@@ -242,7 +236,7 @@ __ZAP_bool_end_33:
 	LDA (_MAIN$LEGACY)
 	CMP #$16
 	BNE __ZAP_bool_false_35
-	LDA #$01
+	TYA
 	JMP _CHECK
 __ZAP_bool_false_35:
 	LDA #$00

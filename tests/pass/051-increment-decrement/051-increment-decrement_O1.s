@@ -41,7 +41,7 @@ _MAIN$X                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/051-increment-decrement/051-increment-decrement.zap 5:     x = x + 1
 	INC _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/051-increment-decrement/051-increment-decrement.zap 6:     result = x
-	LDA _MAIN$X
+	LDA #$0B
 	STA _RESULT
 	RTS
 

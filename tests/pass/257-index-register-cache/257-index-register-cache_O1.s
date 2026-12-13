@@ -66,56 +66,47 @@ _MAIN$J                 = __LVSLOT_1
 _MAIN$K                 = __LVSLOT_2
 _MAIN$P                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 23:     for i = 0 to 16
-	STZ _MAIN$I
+	LDY #$00
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 24:         a[i] = i
-	LDY _MAIN$I
 	TYA
 	STA _A,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 25:         b[i] = i + $40
 	CLC
 	ADC #$40
 	STA _B,Y
-	INC _MAIN$I
-	LDA _MAIN$I
-	CMP #$10
+	INY
+	CPY #$10
 	BCC __ZAP_for_body_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 27:     i = 3
-	LDA #$03
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 28:     r[0] = a[i]             ; 03
-	TAY
+	LDY #$03
 	LDA _A,Y
 	STA _R
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 29:     i = i + 1
-	INC _MAIN$I
+	INY
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 30:     r[1] = a[i]             ; 04  (index changed by assignment)
-	LDY _MAIN$I
 	LDA _A,Y
 	STA _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 31:     i += 1
-	INC _MAIN$I
+	INY
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 32:     r[2] = a[i]             ; 05  (INC)
-	LDY _MAIN$I
 	LDA _A,Y
 	STA _R+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 33:     j = 9
-	LDA #$09
-	STA _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 34:     r[3] = a[i] + b[j]      ; 05+49 = 4E  (other index in between)
 	LDA _A,Y
-	LDY _MAIN$J
+	LDY #$09
 	CLC
 	ADC _B,Y
 	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 35:     r[4] = a[i]             ; 05  (Y reloaded after b[j])
-	LDY _MAIN$I
+	LDY #$05
 	LDA _A,Y
 	STA _R+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 36:     bump()
 	JSR _BUMP
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 37:     r[5] = a[i]             ; 05  (after JSR)
-	LDY _MAIN$I
 	LDA _A,Y
 	STA _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 38:     if a[i] == 5
@@ -124,15 +115,13 @@ __ZAP_for_body_1:
 	BNE __ZAP_else_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 39:         i = 7
 	LDA #$07
-	STA _MAIN$I
 	JMP __ZAP_endif_6
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 41:         i = 8
 	LDA #$08
-	STA _MAIN$I
 __ZAP_endif_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 43:     r[6] = a[i]             ; 07  (merge after if/else changing i)
-	LDY _MAIN$I
+	TAY
 	LDA _A,Y
 	STA _R+6
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 44:     k = 0
@@ -142,12 +131,12 @@ __ZAP_endif_6:
 __ZAP_for_body_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 46:         k = k + a[i]        ; i constant inside loop, Y re-used? must still be right
 	LDA _MAIN$K
-	LDY _MAIN$I
 	CLC
 	ADC _A,Y
 	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 47:         i = i + 1
-	INC _MAIN$I
+	INY
+	STY _MAIN$I
 	INC _MAIN$J
 	LDA _MAIN$J
 	CMP #$04
@@ -156,7 +145,6 @@ __ZAP_for_body_8:
 	LDA _MAIN$K
 	STA _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 50:     r[8] = a[i]             ; 0B
-	LDY _MAIN$I
 	LDA _A,Y
 	STA _R+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 51:     p = @i
@@ -173,7 +161,6 @@ __ZAP_for_body_8:
 	STA _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 54:     k = a[i]
 	LDA _A,Y
-	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 55:     switch k
 	CMP #$01
 	BEQ __ZAP_case_13
@@ -182,7 +169,6 @@ __ZAP_for_body_8:
 	JMP __ZAP_case_14
 __ZAP_case_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 57:             r[10] = a[i] + 1    ; 02
-	LDY _MAIN$I
 	LDA _A,Y
 	CLC
 	ADC #$01
@@ -200,7 +186,6 @@ __ZAP_case_15:
 __ZAP_endswitch_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 64:     i = 2
 	LDA #$02
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 65:     wa[i] = $1234
 	ASL A
 	TAY
@@ -216,7 +201,7 @@ __ZAP_endswitch_12:
 	LDX _WA+1,Y
 	STA __TMP1
 	STX __TMP1+1
-	LDY _MAIN$I
+	LDY #$02
 	LDA _B,Y
 	ADC __TMP1
 	TAY
@@ -227,7 +212,7 @@ __ZAP_endswitch_12:
 	PHA
 	TXA
 	PHA
-	LDA _MAIN$I
+	LDA #$02
 	ASL A
 	TAY
 	PLA
@@ -243,27 +228,24 @@ __ZAP_endswitch_12:
 	ADC #$01
 	TAY
 	LDA _B,Y
-	LDY _MAIN$I
+	LDY #$02
 	STA _A,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 70:     r[15] = a[i]                ; 43
 	LDA _A,Y
 	STA _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 71:     i = 5
-	LDA #$05
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 72:     while i < 8
+	LDY #$05
 __ZAP_while_18:
-	LDA _MAIN$I
-	CMP #$08
+	CPY #$08
 	BCS __ZAP_endwhile_19
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 73:         a[i] = a[i] + $10
-	TAY
 	LDA _A,Y
 	CLC
 	ADC #$10
 	STA _A,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 74:         i += 1
-	INC _MAIN$I
+	INY
 	JMP __ZAP_while_18
 __ZAP_endwhile_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 76:     r[16] = a[5]                ; 15
@@ -279,16 +261,16 @@ __ZAP_endwhile_19:
 	LDA #$01
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 80:     repeat
+	TAY
+	LDA #$00
 __ZAP_repeat_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 81:         b[i] = 0
-	LDY _MAIN$I
-	LDA #$00
 	STA _B,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 82:         i = i + 2
 	INC _MAIN$I
 	INC _MAIN$I
-	LDA _MAIN$I
-	CMP #$05
+	LDY _MAIN$I
+	CPY #$05
 	BEQ __ZAP_repeat_21
 	BCC __ZAP_repeat_21
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 84:     r[19] = b[3]                ; 00

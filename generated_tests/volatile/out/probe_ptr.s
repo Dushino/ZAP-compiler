@@ -175,7 +175,6 @@ _WRD$I                  = __LVSLOT_1
 	STA __TMP1
 	LDY #$01
 	LDA (_WP),Y	; volatile access
-	TAX
 	DEY
 	LDA (_WP),Y	; volatile access
 	CLC
@@ -225,7 +224,6 @@ _STS$I                  = __LVSLOT_1
 	LDA #$01
 	STA (_VP),Y	; volatile access
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe_ptr.zap 54:     vp[i] = 1
-	LDY _STS$I
 	STA (_VP),Y	; volatile access
 	RTS
 
@@ -259,7 +257,6 @@ _RMW$I                  = __LVSLOT_1
 ; -- Procedure PK --
 _PK:
 _PK$I                   = __LVSLOT_1
-	STA _PK$I
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe_ptr.zap 63:     if PEEK(addr) == 1 || PEEK(addr) == 2
 	LDY #$00
 	LDA (_ADDR),Y	; volatile access
@@ -280,7 +277,6 @@ __ZAP_else_26:
 ; -- Procedure PKO --
 _PKO:
 _PKO$I                  = __LVSLOT_1
-	STA _PKO$I
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe_ptr.zap 68:     POKE(addr, 1)
 	LDA #$01
 	LDY #$00
@@ -294,7 +290,6 @@ _PKO$I                  = __LVSLOT_1
 ; -- Procedure PKX --
 _PKX:
 _PKX$I                  = __LVSLOT_1
-	STA _PKX$I
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe_ptr.zap 72:     r = PEEK(addr + i) + PEEK(addr + i)
 	TAY
 	LDA (_ADDR),Y	; volatile access
@@ -346,10 +341,8 @@ _MAIN:
 	LDA #$01
 	JSR _RMW
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe_ptr.zap 87:     pk(1)
-	LDA #$01
 	JSR _PK
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe_ptr.zap 88:     pko(1)
-	LDA #$01
 	JSR _PKO
 ; /home/dusan/src/ZAP-compiler/generated_tests/volatile/out/probe_ptr.zap 89:     pkx(1)
 	LDA #$01

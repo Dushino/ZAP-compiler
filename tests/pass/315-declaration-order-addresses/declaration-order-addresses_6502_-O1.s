@@ -277,9 +277,8 @@ __ZAP_bool_end_23:
 	LDA #$01
 	JMP __ZAP_bool_end_27
 __ZAP_bool_false_26:
-	LDA #$00
+	TXA
 __ZAP_bool_end_27:
-	LDX #$00
 	STA _R+20
 	STX _R+21
 ; /home/dusan/src/ZAP-compiler/tests/pass/315-declaration-order-addresses/declaration-order-addresses.zap 61:     l = p
@@ -308,7 +307,7 @@ __ZAP_bool_end_30:
 	TXA
 	JSR _KIND
 	PHA
-	LDA #$00
+	TXA
 	PHA
 	LDA #$54
 	LDX #$9C

@@ -97,13 +97,12 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 3: word n1 = 111
 	LDA #$6F
 	STA _N1
-	LDA #$00
-	STA _N1+1
+	LDX #$00
+	STX _N1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 4: word n2 = 222
 	LDA #$DE
 	STA _N2
-	LDA #$00
-	STA _N2+1
+	STX _N2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 6: byte b = 200
 	LDA #$C8
 	STA _B
@@ -125,19 +124,16 @@ GLOBAL_START:
 	LDA #$02
 	STA _SH
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 10: word wi = 3
-	LDA #$03
-	STA _WI
-	LDA #$00
-	STA _WI+1
+	LDY #$03
+	STY _WI
+	STX _WI+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 11: byte i = 1
 	LDA #$01
 	STA _I
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 12: byte i3 = 3
-	LDA #$03
-	STA _I3
+	STY _I3
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 13: byte ix[3] = {9, 3, 9}
 	; Copy array [9, 3, 9] (3 elements)
-	LDX #$00
 __ZAP_ARR_COPY_1:
 	LDA __ARRAY_DATA_1,X
 	STA _IX,X
@@ -172,8 +168,6 @@ _FB:
 _FB$X                   = __LVSLOT_1
 	STA _FB$X
 _FB$K                   = __LVSLOT_2
-	LDA #$02
-	STA _FB$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 34:     junk = (junk / 5) * (gb[k + 1] % 7) + (junk << k)
 	LDA _JUNK
 	LDX _JUNK+1
@@ -184,7 +178,7 @@ _FB$K                   = __LVSLOT_2
 	PHA
 	TXA
 	PHA
-	LDA _FB$K
+	LDA #$02
 	LDX #$00
 	CLC
 	ADC #$01
@@ -216,19 +210,16 @@ __ZAP_NO_CARRY_2:
 	LDA _JUNK
 	LDX _JUNK+1
 	STA __TMP1
-	LDA _FB$K
+	LDA #$02
 	STA __TMP2
 	LDA __TMP1
 	STA __TMP0
 	STX __TMP0+1
-	LDA __TMP2
-	BEQ __ZAP_LSHIFT_END_4
 __ZAP_LSHIFT_LOOP_3:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
 	BNE __ZAP_LSHIFT_LOOP_3
-__ZAP_LSHIFT_END_4:
 	PLA
 	TAX
 	PLA
@@ -253,8 +244,6 @@ _FW$X                   = __LVSLOT_3
 	STA _FW$X
 	STX _FW$X+1
 _FW$K                   = __LVSLOT_1
-	LDA #$02
-	STA _FW$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 46:     junk = (junk / 5) * (gb[k + 1] % 7) + (junk << k)
 	LDA _JUNK
 	LDX _JUNK+1
@@ -265,7 +254,7 @@ _FW$K                   = __LVSLOT_1
 	PHA
 	TXA
 	PHA
-	LDA _FW$K
+	LDA #$02
 	LDX #$00
 	CLC
 	ADC #$01
@@ -297,19 +286,16 @@ __ZAP_NO_CARRY_5:
 	LDA _JUNK
 	LDX _JUNK+1
 	STA __TMP1
-	LDA _FW$K
+	LDA #$02
 	STA __TMP2
 	LDA __TMP1
 	STA __TMP0
 	STX __TMP0+1
-	LDA __TMP2
-	BEQ __ZAP_LSHIFT_END_7
 __ZAP_LSHIFT_LOOP_6:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
 	BNE __ZAP_LSHIFT_LOOP_6
-__ZAP_LSHIFT_END_7:
 	PLA
 	TAX
 	PLA
@@ -334,8 +320,6 @@ _FI:
 _FI$X                   = __LVSLOT_1
 	STA _FI$X
 _FI$K                   = __LVSLOT_2
-	LDA #$02
-	STA _FI$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 69:     calls += 1
 	INC _CALLS
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 70:     junk = (junk / 3) * (gb[k] + 1) + (junk << k)
@@ -347,7 +331,7 @@ _FI$K                   = __LVSLOT_2
 	JSR __DIV16_8_A
 	STA __TMP1
 	STX __TMP1+1
-	LDA _FI$K
+	LDA #$02
 	CLC
 	ADC #<_GB
 	STA __TMP0
@@ -373,19 +357,16 @@ __ZAP_NO_CARRY_8:
 	LDA _JUNK
 	LDX _JUNK+1
 	STA __TMP1
-	LDA _FI$K
+	LDA #$02
 	STA __TMP2
 	LDA __TMP1
 	STA __TMP0
 	STX __TMP0+1
-	LDA __TMP2
-	BEQ __ZAP_LSHIFT_END_10
 __ZAP_LSHIFT_LOOP_9:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
 	BNE __ZAP_LSHIFT_LOOP_9
-__ZAP_LSHIFT_END_10:
 	PLA
 	TAX
 	PLA
@@ -425,28 +406,23 @@ _INIT:
 	LDA _IVB
 	STA _VB
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 78:     sb[2] = 22
-	LDA #$16
-	STA _SB+2
+	LDX #$16
+	STX _SB+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 79:     sb[4] = 44
 	LDA #$2C
 	STA _SB+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 80:     gb[2] = 22
-	LDA #$16
-	STA _GB+2
+	STX _GB+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 81:     gb[4] = 44
-	LDA #$2C
 	STA _GB+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 82:     st.ab[0] = 33
-	LDA #$21
-	STA _ST+11
+	LDX #$21
+	STX _ST+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 83:     st.ab[2] = 44
-	LDA #$2C
 	STA _ST+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 84:     ss[1].ab[0] = 33
-	LDA #$21
-	STA _SS+43
+	STX _SS+43
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 85:     ss[1].ab[2] = 44
-	LDA #$2C
 	STA _SS+45
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 86:     sb[3] = ivb
 	LDA _IVB
@@ -573,8 +549,8 @@ _INIT:
 	LDA _IVL+3
 	STA _VL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 116:     sl[2] = 22
-	LDA #$16
-	STA _SL+8
+	LDX #$16
+	STX _SL+8
 	LDA #$00
 	STA _SL+9
 	STA _SL+10
@@ -587,16 +563,13 @@ _INIT:
 	STA _SL+18
 	STA _SL+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 118:     gl[2] = 22
-	LDA #$16
-	STA _GL+8
-	LDA #$00
+	STX _GL+8
 	STA _GL+9
 	STA _GL+10
 	STA _GL+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 119:     gl[4] = 44
-	LDA #$2C
-	STA _GL+16
-	LDA #$00
+	LDX #$2C
+	STX _GL+16
 	STA _GL+17
 	STA _GL+18
 	STA _GL+19
@@ -608,9 +581,7 @@ _INIT:
 	STA _ST+22
 	STA _ST+23
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 121:     st.al[2] = 44
-	LDA #$2C
-	STA _ST+28
-	LDA #$00
+	STX _ST+28
 	STA _ST+29
 	STA _ST+30
 	STA _ST+31
@@ -622,9 +593,7 @@ _INIT:
 	STA _SS+54
 	STA _SS+55
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 123:     ss[1].al[2] = 44
-	LDA #$2C
-	STA _SS+60
-	LDA #$00
+	STX _SS+60
 	STA _SS+61
 	STA _SS+62
 	STA _SS+63
@@ -730,16 +699,14 @@ _INIT:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 138:     st.x1 = 111
 	LDA #$6F
 	STA _ST
-	LDA #$00
-	STA _ST+1
+	LDX #$00
+	STX _ST+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 139:     st.x2 = 222
 	LDA #$DE
 	STA _ST+9
-	LDA #$00
-	STA _ST+10
+	STX _ST+10
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 140:     ss[1].x1 = 111
 	LDA #$6F
-	LDX #$00
 	STA _SS+32
 	STX _SS+33
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 141:     ss[1].x2 = 222
@@ -753,7 +720,6 @@ _INIT:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 143:     bs[1].x2 = 222
 	LDA #$DE
 	STA _BS+41
-	TXA
 	STX _BS+42
 	RTS
 
@@ -807,8 +773,6 @@ _T0:
 	BNE __ZAP_else_11
 	CPX #$00
 	BNE __ZAP_else_11
-	LDA _CALLS
-	BNE __ZAP_else_11
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 151:         ok[0] = 1
 	LDA #$01
 	STA _OK
@@ -836,8 +800,8 @@ __ZAP_endif_12:
 ; -- Procedure T1 --
 _T1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 159:     calls = 0
-	LDA #$00
-	STA _CALLS
+	LDX #$00
+	STX _CALLS
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 160:     (sq + 1)^.fb <<= 1
 	LDY #$22
 	LDA (_SQ),Y
@@ -846,16 +810,13 @@ _T1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 161:     res[1] = ss[1].fb
 	LDA _SS+34
 	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	STA _RES+4
-	LDA __MATH0+1
-	STA _RES+5
-	STA _RES+6
-	STA _RES+7
+	STX _RES+5
+	STX _RES+6
+	STX _RES+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 162:     if ss[1].x1 == 111 && ss[1].x2 == 222 && calls == 0
 	LDA _SS+32
 	LDX _SS+33
@@ -868,8 +829,6 @@ _T1:
 	CMP #$DE
 	BNE __ZAP_else_18
 	CPX #$00
-	BNE __ZAP_else_18
-	LDA _CALLS
 	BNE __ZAP_else_18
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 163:         ok[1] = 1
 	LDA #$01
@@ -905,7 +864,6 @@ _T2:
 	BCC __ZAP_NO_CARRY_25
 	INX
 __ZAP_NO_CARRY_25:
-	LDY #$23
 	STA (_SQ),Y
 	INY
 	TXA
@@ -915,16 +873,14 @@ __ZAP_NO_CARRY_25:
 	LDX _SS+36
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDY #$00
+	STY __MATH0+2
+	STY __MATH0+3
 	STA _RES+8
 	TXA
 	STA _RES+9
-	LDA __MATH0+2
-	STA _RES+10
-	STA _RES+11
+	STY _RES+10
+	STY _RES+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 174:     if ss[1].x1 == 111 && ss[1].x2 == 222 && calls == 0
 	LDA _SS+32
 	LDX _SS+33
@@ -937,8 +893,6 @@ __ZAP_NO_CARRY_25:
 	CMP #$DE
 	BNE __ZAP_else_26
 	CPX #$00
-	BNE __ZAP_else_26
-	LDA _CALLS
 	BNE __ZAP_else_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 175:         ok[2] = 1
 	LDA #$01
@@ -1101,16 +1055,14 @@ _T4:
 	LDX _SS+36
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDY #$00
+	STY __MATH0+2
+	STY __MATH0+3
 	STA _RES+16
 	TXA
 	STA _RES+17
-	LDA __MATH0+2
-	STA _RES+18
-	STA _RES+19
+	STY _RES+18
+	STY _RES+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 198:     if ss[1].x1 == 111 && ss[1].x2 == 222 && calls == 1
 	LDA _SS+32
 	LDX _SS+33
@@ -1264,7 +1216,7 @@ _T6:
 	STA _RES+24
 	TXA
 	STA _RES+25
-	LDA __MATH0+2
+	LDA #$00
 	STA _RES+26
 	STA _RES+27
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 222:     if st.aw[0] == 33 && st.aw[2] == 44 && calls == 0
@@ -1303,8 +1255,8 @@ __ZAP_endif_55:
 ; -- Procedure T7 --
 _T7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 231:     calls = 0
-	LDA #$00
-	STA _CALLS
+	LDX #$00
+	STX _CALLS
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 232:     st.al[1] += b
 	LDA _ST+24
 	STA __MATH0
@@ -1316,16 +1268,14 @@ _T7:
 	STA __MATH0+3
 	LDA _B
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 233:     res[7] = st.al[1]
 	LDA __MATH0
 	STA _RES+28
-	TXA
+	LDA __MATH0+1
 	STA _RES+29
 	LDA __MATH0+2
 	STA _RES+30
@@ -1363,8 +1313,6 @@ _T7:
 	BNE __ZAP_else_61
 	LDA __MATH0
 	CMP #$2C
-	BNE __ZAP_else_61
-	LDA _CALLS
 	BNE __ZAP_else_61
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 235:         ok[7] = 1
 	LDA #$01
@@ -1406,24 +1354,20 @@ _T8:
 	SBC __TMP0
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 245:     res[8] = st.ab[1]
 	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDX #$00
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	STA _RES+32
-	LDA __MATH0+1
-	STA _RES+33
-	STA _RES+34
-	STA _RES+35
+	STX _RES+33
+	STX _RES+34
+	STX _RES+35
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 246:     if st.ab[0] == 33 && st.ab[2] == 44 && calls == 0
 	LDA _ST+11
 	CMP #$21
 	BNE __ZAP_else_68
 	LDA _ST+13
 	CMP #$2C
-	BNE __ZAP_else_68
-	LDA _CALLS
 	BNE __ZAP_else_68
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 247:         ok[8] = 1
 	LDA #$01
@@ -1454,9 +1398,6 @@ _T9:
 	JSR _FW
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
 	LDA _I
 	LDX #$00
 	STX __TMP4
@@ -1464,11 +1405,10 @@ _T9:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_ST
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_ST
 	STA __TMP0+1
 	LDA __MATH0
@@ -1477,10 +1417,9 @@ _T9:
 	LDA __MATH0+1
 	INY
 	STA (__TMP0),Y
-	LDA __MATH0+2
+	TXA
 	INY
 	STA (__TMP0),Y
-	LDA __MATH0+3
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 257:     res[9] = st.al[1]
@@ -1533,8 +1472,6 @@ _T9:
 	LDA __MATH0
 	CMP #$2C
 	BNE __ZAP_else_73
-	LDA _CALLS
-	BNE __ZAP_else_73
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 259:         ok[9] = 1
 	LDA #$01
 	STA _OK+9
@@ -1562,11 +1499,10 @@ __ZAP_endif_74:
 ; -- Procedure T10 --
 _T10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 267:     calls = 0
-	LDA #$00
-	STA _CALLS
+	LDX #$00
+	STX _CALLS
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 268:     st.ab[i] = 300000
 	LDA _I
-	LDX #$00
 	CLC
 	ADC #<_ST
 	STA __TMP0
@@ -1583,18 +1519,15 @@ _T10:
 	STX __MATH0+2
 	STX __MATH0+3
 	STA _RES+40
-	TXA
-	STA _RES+41
-	STA _RES+42
-	STA _RES+43
+	STX _RES+41
+	STX _RES+42
+	STX _RES+43
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 270:     if st.ab[0] == 33 && st.ab[2] == 44 && calls == 0
 	LDA _ST+11
 	CMP #$21
 	BNE __ZAP_else_80
 	LDA _ST+13
 	CMP #$2C
-	BNE __ZAP_else_80
-	LDA _CALLS
 	BNE __ZAP_else_80
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 271:         ok[10] = 1
 	LDA #$01
@@ -1643,16 +1576,14 @@ __ZAP_NO_CARRY_85:
 	LDX _ST+17
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDY #$00
+	STY __MATH0+2
+	STY __MATH0+3
 	STA _RES+44
 	TXA
 	STA _RES+45
-	LDA __MATH0+2
-	STA _RES+46
-	STA _RES+47
+	STY _RES+46
+	STY _RES+47
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 282:     if st.aw[0] == 33 && st.aw[2] == 44 && calls == 0
 	LDA _ST+14
 	LDX _ST+15
@@ -1665,8 +1596,6 @@ __ZAP_NO_CARRY_85:
 	CMP #$2C
 	BNE __ZAP_else_86
 	CPX #$00
-	BNE __ZAP_else_86
-	LDA _CALLS
 	BNE __ZAP_else_86
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 283:         ok[11] = 1
 	LDA #$01
@@ -1709,11 +1638,10 @@ _T12:
 	PHA
 	LDA #$01
 	JSR _FI
-	LDX #$00
 	CLC
 	ADC #<_ST
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC #>_ST
 	STA __TMP0+1
 	LDY #$0B
@@ -1722,14 +1650,14 @@ _T12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 293:     res[12] = st.ab[1]
 	LDA _ST+12
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
 	STA _RES+48
-	TXA
-	STA _RES+49
-	STA _RES+50
-	STA _RES+51
+	STX _RES+49
+	STX _RES+50
+	STX _RES+51
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 294:     if st.ab[0] == 33 && st.ab[2] == 44 && calls == 2
 	LDA _ST+11
 	CMP #$21
@@ -1827,16 +1755,14 @@ __ZAP_NO_CARRY_99:
 	LDX _ST+17
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDY #$00
+	STY __MATH0+2
+	STY __MATH0+3
 	STA _RES+52
 	TXA
 	STA _RES+53
-	LDA __MATH0+2
-	STA _RES+54
-	STA _RES+55
+	STY _RES+54
+	STY _RES+55
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 306:     if st.aw[0] == 33 && st.aw[2] == 44 && calls == 2
 	LDA _ST+14
 	LDX _ST+15
@@ -1939,11 +1865,10 @@ _T14:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_ST
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_ST
 	STA __TMP0+1
 	LDY #$17
@@ -2064,16 +1989,14 @@ __ZAP_NO_CARRY_114:
 	LDX _ST+17
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDY #$00
+	STY __MATH0+2
+	STY __MATH0+3
 	STA _RES+60
 	TXA
 	STA _RES+61
-	LDA __MATH0+2
-	STA _RES+62
-	STA _RES+63
+	STY _RES+62
+	STY _RES+63
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 330:     if st.aw[0] == 33 && st.aw[2] == 44 && calls == 0
 	LDA _ST+14
 	LDX _ST+15
@@ -2086,8 +2009,6 @@ __ZAP_NO_CARRY_114:
 	CMP #$2C
 	BNE __ZAP_else_115
 	CPX #$00
-	BNE __ZAP_else_115
-	LDA _CALLS
 	BNE __ZAP_else_115
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 331:         ok[15] = 1
 	LDA #$01
@@ -2122,11 +2043,10 @@ _T16:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC _SP
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC _SP+1
 	STA __TMP0+1
 	LDA _L
@@ -2191,8 +2111,6 @@ _T16:
 	LDA __MATH0
 	CMP #$2C
 	BNE __ZAP_else_122
-	LDA _CALLS
-	BNE __ZAP_else_122
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 343:         ok[16] = 1
 	LDA #$01
 	STA _OK+16
@@ -2220,14 +2138,14 @@ __ZAP_endif_123:
 ; -- Procedure T17 --
 _T17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 351:     calls = 0
-	LDA #$00
-	STA _CALLS
+	LDX #$00
+	STX _CALLS
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 352:     sp^.ab[i] <<= 1
 	LDA _I
 	CLC
 	ADC _SP
 	STA __TMP0
-	LDA #$00
+	TXA
 	ADC _SP+1
 	STA __TMP0+1
 	LDY #$0B
@@ -2235,7 +2153,6 @@ _T17:
 	ASL
 	STA __TMP2
 	LDA _I
-	LDX #$00
 	CLC
 	ADC _SP
 	STA __TMP0
@@ -2251,18 +2168,15 @@ _T17:
 	STX __MATH0+2
 	STX __MATH0+3
 	STA _RES+68
-	TXA
-	STA _RES+69
-	STA _RES+70
-	STA _RES+71
+	STX _RES+69
+	STX _RES+70
+	STX _RES+71
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 354:     if st.ab[0] == 33 && st.ab[2] == 44 && calls == 0
 	LDA _ST+11
 	CMP #$21
 	BNE __ZAP_else_129
 	LDA _ST+13
 	CMP #$2C
-	BNE __ZAP_else_129
-	LDA _CALLS
 	BNE __ZAP_else_129
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 355:         ok[17] = 1
 	LDA #$01
@@ -2296,11 +2210,10 @@ _T18:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC _SP
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC _SP+1
 	STA __TMP0+1
 	LDY #$14
@@ -2355,11 +2268,10 @@ _T18:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC _SP
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC _SP+1
 	STA __TMP0+1
 	LDY #$17
@@ -2471,11 +2383,10 @@ _T19:
 	PHA
 	LDA #$01
 	JSR _FI
-	LDX #$00
 	CLC
 	ADC _SP
 	STA __TMP0
-	TXA
+	LDA #$00
 	ADC _SP+1
 	STA __TMP0+1
 	LDY #$0B
@@ -2484,14 +2395,14 @@ _T19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 377:     res[19] = st.ab[1]
 	LDA _ST+12
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
 	STA _RES+76
-	TXA
-	STA _RES+77
-	STA _RES+78
-	STA _RES+79
+	STX _RES+77
+	STX _RES+78
+	STX _RES+79
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 378:     if st.ab[0] == 33 && st.ab[2] == 44 && calls == 2
 	LDA _ST+11
 	CMP #$21
@@ -2556,16 +2467,14 @@ __ZAP_NO_CARRY_146:
 	LDX _ST+17
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDY #$00
+	STY __MATH0+2
+	STY __MATH0+3
 	STA _RES+80
 	TXA
 	STA _RES+81
-	LDA __MATH0+2
-	STA _RES+82
-	STA _RES+83
+	STY _RES+82
+	STY _RES+83
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 390:     if st.aw[0] == 33 && st.aw[2] == 44 && calls == 1
 	LDA _ST+14
 	LDX _ST+15
@@ -2644,24 +2553,20 @@ _T21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 401:     res[21] = ss[1].ab[1]
 	LDA _SS+44
 	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDX #$00
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	STA _RES+84
-	LDA __MATH0+1
-	STA _RES+85
-	STA _RES+86
-	STA _RES+87
+	STX _RES+85
+	STX _RES+86
+	STX _RES+87
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 402:     if ss[1].ab[0] == 33 && ss[1].ab[2] == 44 && calls == 0
 	LDA _SS+43
 	CMP #$21
 	BNE __ZAP_else_154
 	LDA _SS+45
 	CMP #$2C
-	BNE __ZAP_else_154
-	LDA _CALLS
 	BNE __ZAP_else_154
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 403:         ok[21] = 1
 	LDA #$01
@@ -2779,16 +2684,14 @@ __ZAP_NO_CARRY_160:
 	LDX _SS+49
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDY #$00
+	STY __MATH0+2
+	STY __MATH0+3
 	STA _RES+88
 	TXA
 	STA _RES+89
-	LDA __MATH0+2
-	STA _RES+90
-	STA _RES+91
+	STY _RES+90
+	STY _RES+91
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 414:     if ss[1].aw[0] == 33 && ss[1].aw[2] == 44 && calls == 0
 	LDA _SS+46
 	LDX _SS+47
@@ -2801,8 +2704,6 @@ __ZAP_NO_CARRY_160:
 	CMP #$2C
 	BNE __ZAP_else_161
 	CPX #$00
-	BNE __ZAP_else_161
-	LDA _CALLS
 	BNE __ZAP_else_161
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 415:         ok[22] = 1
 	LDA #$01
@@ -2983,8 +2884,6 @@ _T23:
 	LDA __MATH0
 	CMP #$2C
 	BNE __ZAP_else_168
-	LDA _CALLS
-	BNE __ZAP_else_168
 ; /home/dusan/src/ZAP-compiler/tests/pass/300-assignment-targets-5/assignment-targets-5.zap 427:         ok[23] = 1
 	LDA #$01
 	STA _OK+23
@@ -3120,18 +3019,17 @@ __MUL16:
 	STA __TMP0
 	LDA __MATH0+1
 	STA __TMP1
-	LDA #$00
-	STA __TMP2
-	STA __TMP3
+	LDX #$00
+	STX __TMP2
+	STX __TMP3
 	LDA __MATH1
 	STA __TMP4
 	LDA __MATH1+1
 	STA __TMP4+1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$10
 MUL16_LOOP:
 	LSR __TMP4+1

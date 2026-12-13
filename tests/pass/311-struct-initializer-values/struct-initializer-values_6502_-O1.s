@@ -73,10 +73,10 @@ GLOBAL_START:
 	LDA #$05
 	STA _N
 ; /home/dusan/src/ZAP-compiler/tests/pass/311-struct-initializer-values/struct-initializer-values.zap 22: long l1 = 70000
-	LDA #$70
-	STA _L1
-	LDA #$11
-	STA _L1+1
+	LDX #$70
+	STX _L1
+	LDY #$11
+	STY _L1+1
 	LDA #$01
 	STA _L1+2
 	LDA #$00
@@ -95,13 +95,10 @@ GLOBAL_START:
 	STA _G+1
 	LDA #$00
 	STA _G+2
-	LDA #$70
-	STA _G+3
-	LDA #$11
-	STA _G+4
-	LDA #$01
-	STA _G+5
-	LDA #$00
+	STX _G+3
+	STY _G+4
+	LDY #$01
+	STY _G+5
 	STA _G+6
 	LDA #<_N
 	LDX #>_N
@@ -117,33 +114,28 @@ GLOBAL_START:
 	STA _G+12
 	LDA #$0B
 	STA _G+13
-	LDA #$00
-	STA _G+14
+	LDX #$00
+	STX _G+14
 	LDA #$0C
 	STA _G+15
 	LDA #$0D
 	STA _G+16
-	LDA #$00
-	STA _G+17
+	STX _G+17
 	LDA #$0E
 	STA _G+18
 	LDA #$0F
 	STA _G+19
-	LDA #$00
-	STA _G+20
+	STX _G+20
 ; /home/dusan/src/ZAP-compiler/tests/pass/311-struct-initializer-values/struct-initializer-values.zap 25: P ga[2] = {{1, 300}, {2, 500}}
-	LDA #$01
-	STA _GA
+	STY _GA
 	LDA #$2C
 	STA _GA+1
-	LDA #$01
-	STA _GA+2
+	STY _GA+2
 	LDA #$02
 	STA _GA+3
 	LDA #$F4
 	STA _GA+4
-	LDA #$01
-	STA _GA+5
+	STY _GA+5
 ; Call MAIN
 	JSR _MAIN
 	JMP *
@@ -169,11 +161,8 @@ _SHOW$S                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/311-struct-initializer-values/struct-initializer-values.zap 32:     r[i] = s^.b
 	LDY #$00
 	LDA (_SHOW$S),Y
-	LDX #$00
 	STA __TMP2
-	STX __TMP2+1
 	LDA _SHOW$I
-	LDX _SHOW$I+1
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -185,7 +174,7 @@ _SHOW$S                 = __LVSLOT_2
 	STA __TMP0+1
 	LDA __TMP2
 	STA (__TMP0),Y
-	LDA __TMP2+1
+	TYA
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/311-struct-initializer-values/struct-initializer-values.zap 33:     r[i + 1] = s^.w
@@ -225,12 +214,6 @@ __ZAP_NO_CARRY_1:
 	INY
 	LDA (_SHOW$S),Y
 	STA __MATH0+1
-	INY
-	LDA (_SHOW$S),Y
-	STA __MATH0+2
-	INY
-	LDA (_SHOW$S),Y
-	STA __MATH0+3
 	LDA __MATH0
 	LDX __MATH0+1
 	STA __TMP2
@@ -306,9 +289,7 @@ __ZAP_NO_CARRY_3:
 	STX __TMP0+1
 	LDY #$00
 	LDA (__TMP0),Y
-	LDX #$00
 	STA __TMP2
-	STX __TMP2+1
 	LDA _SHOW$I
 	LDX _SHOW$I+1
 	CLC
@@ -326,9 +307,8 @@ __ZAP_NO_CARRY_4:
 	ADC #>_R
 	STA __TMP0+1
 	LDA __TMP2
-	LDY #$00
 	STA (__TMP0),Y
-	LDA __TMP2+1
+	TYA
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/311-struct-initializer-values/struct-initializer-values.zap 37:     r[i + 5] = s^.q[0] + s^.q[1] + s^.q[2]
@@ -431,11 +411,10 @@ __ZAP_NO_CARRY_7:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_R
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_R
 	STA __TMP0+1
 	LDA __TMP2
@@ -467,8 +446,8 @@ __ZAP_NO_CARRY_8:
 	STA _MAIN$S+1
 	STX _MAIN$S+2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
@@ -511,22 +490,19 @@ __ZAP_NO_CARRY_8:
 	STA _MAIN$S+15
 	LDA #$02
 	STA _MAIN$S+16
-	LDA #$00
-	STA _MAIN$S+17
-	LDA #$03
-	STA _MAIN$S+18
+	LDX #$00
+	STX _MAIN$S+17
+	LDY #$03
+	STY _MAIN$S+18
 	LDA _B1
 	EOR #$FF
 	SEC
 	ADC #$00
-	TAY
-	LDA #$00
+	STA _MAIN$S+19
+	TXA
 	EOR #$FF
 	ADC #$00
-	TAX
-	TYA
-	STA _MAIN$S+19
-	STX _MAIN$S+20
+	STA _MAIN$S+20
 ; /home/dusan/src/ZAP-compiler/tests/pass/311-struct-initializer-values/struct-initializer-values.zap 44:     P t = {f(b1), l1 / 3}
 	LDA _B1
 	JSR _F
@@ -539,12 +515,10 @@ __ZAP_NO_CARRY_8:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
-	LDA #$03
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STY __MATH1
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR DIV32
 	LDA __MATH0
 	LDX __MATH0+1
@@ -556,9 +530,7 @@ __ZAP_NO_CARRY_8:
 	STA _MAIN$LA
 	LDA #$04
 	JSR _F
-	LDX #$00
 	STA _MAIN$LA+1
-	STX _MAIN$LA+2
 	LDA _B1
 	CLC
 	ADC _B2
@@ -566,13 +538,10 @@ __ZAP_NO_CARRY_8:
 	LDA _B1
 	SEC
 	SBC _W1
-	TAY
-	TXA
-	SBC _W1+1
-	TAX
-	TYA
 	STA _MAIN$LA+4
-	STX _MAIN$LA+5
+	LDA #$00
+	SBC _W1+1
+	STA _MAIN$LA+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/311-struct-initializer-values/struct-initializer-values.zap 46:     show(0, @s)
 	LDA #<_MAIN$S
 	LDX #>_MAIN$S
@@ -604,8 +573,8 @@ __ZAP_NO_CARRY_9:
 	STA _MAIN$S+1
 	STX _MAIN$S+2
 	LDA _B2
-	LDX #$00
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
@@ -632,8 +601,8 @@ __ZAP_NO_CARRY_9:
 	LDA #$02
 	JSR _F
 	STA _MAIN$S+10
-	LDA #$03
-	STA _MAIN$S+11
+	LDY #$03
+	STY _MAIN$S+11
 	LDA #$01
 	JSR _F
 	STA _MAIN$S+12
@@ -649,8 +618,7 @@ __ZAP_NO_CARRY_9:
 	LDA #$02
 	STA _MAIN$S+16
 	STX _MAIN$S+17
-	LDA #$03
-	STA _MAIN$S+18
+	STY _MAIN$S+18
 	LDA _B1
 	STX __TMP4
 	ASL A
@@ -680,7 +648,7 @@ __ZAP_NO_CARRY_9:
 	STX _R+51
 ; /home/dusan/src/ZAP-compiler/tests/pass/311-struct-initializer-values/struct-initializer-values.zap 52:     r[26] = la[0].y + la[0].x
 	LDA _MAIN$LA+1
-	LDX _MAIN$LA+2
+	LDX #$00
 	CLC
 	ADC _MAIN$LA
 	BCC __ZAP_NO_CARRY_10
@@ -734,15 +702,14 @@ __MUL8_A:
 __MUL8:
 	LDA __MATH0
 	STA __TMP0
-	LDA #$00
-	STA __TMP0+1
+	LDX #$00
+	STX __TMP0+1
 	LDA __MATH1
 	STA __TMP1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$08
 MUL8_LOOP:
 	LSR __TMP1

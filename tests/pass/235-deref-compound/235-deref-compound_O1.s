@@ -100,7 +100,6 @@ __ZAP_NO_CARRY_1:
 	INC _RESULT
 __ZAP_else_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 27:     wptr^ *= 2
-	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
 	DEY
@@ -108,10 +107,9 @@ __ZAP_else_2:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	STA (_MAIN$WPTR)
 	INY
-	TXA
+	LDA __TMP4
 	STA (_MAIN$WPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 28:     if wval == 300
 	LDA _WVAL
@@ -188,7 +186,6 @@ __ZAP_else_10:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR MUL32
-	LDX __MATH0+1
 	LDA __MATH0
 	LDY #$00
 	STA (_MAIN$LPTR)

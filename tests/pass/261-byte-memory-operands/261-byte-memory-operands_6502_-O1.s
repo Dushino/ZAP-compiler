@@ -132,7 +132,7 @@ _MAIN$W                 = __LVSLOT_6
 	STA _MAIN$BP
 	STX _MAIN$BP+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 28:     r[0] = x + y + 3 + x                        ; 14h
-	LDA _MAIN$X
+	LDA #$05
 	CLC
 	ADC _MAIN$Y
 	CLC
@@ -148,19 +148,19 @@ _MAIN$W                 = __LVSLOT_6
 	ADC _GL
 	STA _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 30:     r[2] = a1[i] + a2[j] + a1[3]                ; 2+30+4 = 24h
-	LDY _MAIN$I
+	LDY #$01
 	LDA _A1,Y
-	LDY _MAIN$J
+	LDY #$02
 	CLC
 	ADC _A2,Y
 	CLC
 	ADC _A1+3
 	STA _R+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 31:     r[3] = (x & $0E) | (y ^ $FF)                ; 04 | F8 = FC
-	LDA _MAIN$X
+	LDA #$05
 	AND #$0E
 	STA __TMP1
-	LDA _MAIN$Y
+	LDA #$07
 	EOR #$FF
 	ORA __TMP1
 	STA _R+3
@@ -208,7 +208,6 @@ _MAIN$W                 = __LVSLOT_6
 	ADC #$01
 	STA _R+10
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 39:     r[11] = (bp + i)^ + a2[i]                   ; 2 + 20 = 16h
-	LDY _MAIN$I
 	LDA (_MAIN$BP),Y
 	CLC
 	ADC _A2,Y
@@ -219,14 +218,14 @@ _MAIN$W                 = __LVSLOT_6
 	ADC #$01
 	TAY
 	LDA _A1,Y
-	LDY _MAIN$I
+	LDY #$01
 	CLC
 	ADC _A1,Y
 	CLC
 	ADC _A2,Y
 	STA _R+12
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 41:     w = x + 250                                 ; WORD target: 255 → no wrap = 00FF
-	LDA _MAIN$X
+	LDA #$05
 	CLC
 	ADC #$FA
 	BCC __ZAP_NO_CARRY_3
@@ -234,7 +233,7 @@ __ZAP_NO_CARRY_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 42:     r[13] = low(w)                              ; FF
 	STA _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 43:     w = y + 250                                 ; 257 → 0101 (16-bit, no 8-bit wrap)
-	LDA _MAIN$Y
+	LDA #$07
 	LDX #$00
 	CLC
 	ADC #$FA
@@ -245,21 +244,21 @@ __ZAP_NO_CARRY_4:
 	TXA
 	STA _R+14
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 45:     r[15] = y + 250                             ; 8-bit wrap: 01
-	LDA _MAIN$Y
+	LDA #$07
 	CLC
 	ADC #$FA
 	STA _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 46:     r[16] = x - y                               ; FE
-	LDA _MAIN$X
+	LDA #$05
 	SEC
 	SBC _MAIN$Y
 	STA _R+16
 ; /home/dusan/src/ZAP-compiler/tests/pass/261-byte-memory-operands/261-byte-memory-operands.zap 47:     r[17] = (x + y) - (y - x)                   ; 12 - 2 = 0A
-	LDA _MAIN$X
+	LDA #$05
 	CLC
 	ADC _MAIN$Y
 	STA __TMP1
-	LDA _MAIN$Y
+	LDA #$07
 	SEC
 	SBC _MAIN$X
 	EOR #$FF

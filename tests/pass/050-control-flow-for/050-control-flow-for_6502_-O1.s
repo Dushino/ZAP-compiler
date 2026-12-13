@@ -44,31 +44,29 @@ _MAIN$ARR               = __LVSLOT_1
 _MAIN$I                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 7:     for i = 0 to 5
 	LDA #$00
-	STA _MAIN$I
+	TAY
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 8:         arr[i] = i * 2
-	LDA _MAIN$I
 	ASL A
-	LDX #$00
-	LDY _MAIN$I
 	STA _MAIN$ARR,Y
-	INC _MAIN$I
-	LDA _MAIN$I
+	INY
+	TYA
 	CMP #$05
 	BCC __ZAP_for_body_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 11:     for i = 0 to 5 STEP 2
-	STX _MAIN$I
+	LDA #$00
+	STA _MAIN$I
+	TAY
 __ZAP_for_body_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 12:         arr[i] = arr[i] + 1
-	LDY _MAIN$I
 	LDA _MAIN$ARR,Y
 	CLC
 	ADC #$01
 	STA _MAIN$ARR,Y
 	INC _MAIN$I
 	INC _MAIN$I
-	LDA _MAIN$I
-	CMP #$05
+	LDY _MAIN$I
+	CPY #$05
 	BCC __ZAP_for_body_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/050-control-flow-for/050-control-flow-for.zap 15:     result = arr[4]
 	LDA _MAIN$ARR+4

@@ -65,8 +65,8 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 9: word w2 = 300
 	LDA #$2C
 	STA _W2
-	LDA #$01
-	STA _W2+1
+	LDX #$01
+	STX _W2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 10: long l1 = 305419896
 	LDA #$78
 	STA _L1
@@ -81,8 +81,7 @@ GLOBAL_START:
 	STA _L2
 	LDA #$86
 	STA _L2+1
-	LDA #$01
-	STA _L2+2
+	STX _L2+2
 	STZ _L2+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 12: byte s = 3
 	LDA #$03
@@ -173,9 +172,6 @@ _F82:
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 55:     return b1 ^ l2
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -187,13 +183,13 @@ _F82:
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
-	LDA __MATH0+1
+	LDA #$00
 	EOR __MATH1+1
 	STA __MATH0+1
-	LDA __MATH0+2
+	LDA #$00
 	EOR __MATH1+2
 	STA __MATH0+2
-	LDA __MATH0+3
+	LDA #$00
 	EOR __MATH1+3
 	STA __MATH0+3
 	LDX __MATH0+1
@@ -475,7 +471,6 @@ _F100:
 _F101:
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 112:     return (b1 - b2) + l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -486,7 +481,6 @@ _F101:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -506,7 +500,6 @@ _F101:
 _F102:
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 115:     return (b1 - b2) * l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -536,7 +529,6 @@ _F102:
 _F103:
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 118:     return (b1 - b2) % l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -588,7 +580,6 @@ _F104:
 _F105:
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 124:     return (b1 - b2) & l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -787,12 +778,6 @@ _F113:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDX __MATH0+1
 	LDA __MATH0
@@ -854,7 +839,6 @@ __ZAP_NO_CARRY_8:
 _F117:
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 160:     return (b1 - w2) % l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1161,12 +1145,9 @@ __ZAP_NO_CARRY_13:
 	STZ _RES+78
 	STZ _RES+79
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 212:     pW(b1 << s)
-	LDA _B1
-	STA __TMP1
-	STZ __TMP1+1
 	LDA _S
 	STA __TMP2
-	LDA __TMP1
+	TXA
 	STA __TMP0
 	STZ __TMP0+1
 	LDA __TMP2
@@ -1189,10 +1170,10 @@ __ZAP_LSHIFT_END_15:
 	STZ _RES+83
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 214:     pW(b1 >> 1)
 	LDA _B1
+	LDX #$00
 	STZ __TMP0
 	LSR __TMP0
 	ROR A
-	LDX __TMP0
 	JSR _PW
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 215:     res[21] = gw
 	LDA _GW
@@ -1207,7 +1188,7 @@ __ZAP_LSHIFT_END_15:
 	SEC
 	ADC #$00
 	TAY
-	LDA #$00
+	TXA
 	EOR #$FF
 	ADC #$00
 	TAX
@@ -1317,7 +1298,6 @@ __ZAP_NO_CARRY_18:
 	STZ _RES+111
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 228:     pW((b1 - b2) >> 1)
 	LDA _B1
-	LDX #$00
 	SEC
 	SBC _B2
 	BCS __ZAP_NO_CARRY_19
@@ -1397,7 +1377,6 @@ __ZAP_NO_CARRY_21:
 	LDA _B1
 	SEC
 	SBC _W2
-	TAY
 	AND _B2
 	LDX #$00
 	JSR _PW
@@ -1413,7 +1392,7 @@ __ZAP_NO_CARRY_21:
 	SEC
 	SBC _W2
 	TAY
-	LDA #$00
+	TXA
 	SBC _W2+1
 	TAX
 	TYA
@@ -1507,7 +1486,6 @@ __ZAP_NO_CARRY_25:
 	STZ _RES+151
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 248:     pL(b1 + b2)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1518,10 +1496,9 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -1562,7 +1539,6 @@ __ZAP_NO_CARRY_25:
 	STA _RES+159
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 252:     pL(b2 - b1)
 	LDA _B2
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1573,10 +1549,9 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -1595,25 +1570,19 @@ __ZAP_NO_CARRY_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 254:     pL(b1 ^ w2)
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
-	LDA __MATH0+1
+	LDA #$00
 	EOR __MATH1+1
 	STA __MATH0+1
-	TAX
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	STZ _PL$X+2
 	STZ _PL$X+3
@@ -1630,9 +1599,6 @@ __ZAP_NO_CARRY_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 256:     pL(b1 ^ l2)
 	LDA _B1
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1644,19 +1610,18 @@ __ZAP_NO_CARRY_25:
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
-	LDA __MATH0+1
+	LDA #$00
 	EOR __MATH1+1
 	STA __MATH0+1
-	LDA __MATH0+2
+	LDA #$00
 	EOR __MATH1+2
 	STA __MATH0+2
-	LDA __MATH0+3
+	LDA #$00
 	EOR __MATH1+3
 	STA __MATH0+3
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -1674,24 +1639,22 @@ __ZAP_NO_CARRY_25:
 	STA _RES+171
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 258:     pL(w1 & b2)
 	LDA _W1
+	LDX _W1+1
 	STA __MATH0
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
-	LDA _W1+1
+	TXA
 	AND __MATH1+1
 	STA __MATH0+1
-	TAX
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	STZ _PL$X+2
 	STZ _PL$X+3
@@ -1707,24 +1670,16 @@ __ZAP_NO_CARRY_25:
 	STA _RES+175
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 260:     pL(w1 / l2)
 	LDA _W1
-	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
 	STA __MATH1+1
-	LDA _L2+2
-	STA __MATH1+2
-	LDA _L2+3
-	STA __MATH1+3
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -1755,10 +1710,9 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -1787,13 +1741,10 @@ __ZAP_NO_CARRY_25:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -1827,10 +1778,9 @@ __ZAP_NO_CARRY_25:
 	LDA _L1+3
 	STA __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -1848,21 +1798,15 @@ __ZAP_NO_CARRY_25:
 	STA _RES+191
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 268:     pL(b1 << 1)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR LSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -1880,21 +1824,15 @@ __ZAP_NO_CARRY_25:
 	STA _RES+195
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 270:     pL(b1 << 8)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA #$08
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR LSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -1912,21 +1850,15 @@ __ZAP_NO_CARRY_25:
 	STA _RES+199
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 272:     pL(b1 << s)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA _S
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR LSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -1944,21 +1876,15 @@ __ZAP_NO_CARRY_25:
 	STA _RES+203
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 274:     pL(b1 >> 1)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2001,23 +1927,9 @@ __ZAP_NO_CARRY_25:
 	STA _RES+211
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 278:     pL(~b2)
 	LDA _B2
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	EOR #$FF
-	STA __MATH0
-	LDA __MATH0+1
-	EOR #$FF
-	STA __MATH0+1
-	LDA __MATH0+2
-	EOR #$FF
-	STA __MATH0+2
-	LDA __MATH0+3
-	EOR #$FF
-	STA __MATH0+3
-	LDA __MATH0
 	STA _PL$X
-	LDA __MATH0+1
+	LDA #$FF
 	STA _PL$X+1
 	STA _PL$X+2
 	STA _PL$X+3
@@ -2039,15 +1951,10 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA _S
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR LSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2091,25 +1998,16 @@ __ZAP_NO_CARRY_25:
 	STA _RES+223
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 284:     pL(~w2)
 	LDA _W2
-	LDX _W2+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	EOR #$FF
 	STA __MATH0
 	TXA
 	EOR #$FF
 	STA __MATH0+1
-	LDA __MATH0+2
-	EOR #$FF
-	STA __MATH0+2
-	LDA __MATH0+3
-	EOR #$FF
-	STA __MATH0+3
 	LDA __MATH0
 	STA _PL$X
 	LDA __MATH0+1
 	STA _PL$X+1
-	LDA __MATH0+2
+	LDA #$FF
 	STA _PL$X+2
 	STA _PL$X+3
 	JSR _PL
@@ -2124,7 +2022,6 @@ __ZAP_NO_CARRY_25:
 	STA _RES+227
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 286:     pL((b1 - b2) & b2)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2135,11 +2032,6 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -2152,10 +2044,9 @@ __ZAP_NO_CARRY_25:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2173,28 +2064,17 @@ __ZAP_NO_CARRY_25:
 	STA _RES+231
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 288:     pL((b1 - b2) >> 1)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2222,10 +2102,9 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2243,7 +2122,6 @@ __ZAP_NO_CARRY_25:
 	STA _RES+239
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 292:     pL((b1 - b2) >> 1)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2251,20 +2129,12 @@ __ZAP_NO_CARRY_25:
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2282,18 +2152,11 @@ __ZAP_NO_CARRY_25:
 	STA _RES+243
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 294:     pL((b1 - b2) + l2)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -2303,10 +2166,9 @@ __ZAP_NO_CARRY_25:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2324,7 +2186,6 @@ __ZAP_NO_CARRY_25:
 	STA _RES+247
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 296:     pL((b1 - b2) * l2)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2344,10 +2205,9 @@ __ZAP_NO_CARRY_25:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR MUL32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2365,7 +2225,6 @@ __ZAP_NO_CARRY_25:
 	STA _RES+251
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 298:     pL((b1 - b2) % l2)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2385,10 +2244,9 @@ __ZAP_NO_CARRY_25:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2418,10 +2276,9 @@ __ZAP_NO_CARRY_25:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2439,7 +2296,6 @@ __ZAP_NO_CARRY_25:
 	STA _RES+259
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 302:     pL((b1 - b2) & l2)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2470,10 +2326,9 @@ __ZAP_NO_CARRY_25:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2491,7 +2346,6 @@ __ZAP_NO_CARRY_25:
 	STA _RES+263
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 304:     pL((b1 - b2) >> 1)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2502,17 +2356,11 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2530,7 +2378,6 @@ __ZAP_NO_CARRY_25:
 	STA _RES+267
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 306:     pL((b1 - w2) & b2)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2539,14 +2386,10 @@ __ZAP_NO_CARRY_25:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -2559,10 +2402,9 @@ __ZAP_NO_CARRY_25:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2580,7 +2422,6 @@ __ZAP_NO_CARRY_25:
 	STA _RES+271
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 308:     pL((b1 - w2) >> 1)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2589,20 +2430,14 @@ __ZAP_NO_CARRY_25:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2635,10 +2470,9 @@ __ZAP_NO_CARRY_25:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2667,17 +2501,11 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2695,7 +2523,6 @@ __ZAP_NO_CARRY_25:
 	STA _RES+283
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 314:     pL((w1 - w2) % l2)
 	LDA _W1
-	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
 	STZ __MATH0+2
@@ -2704,8 +2531,6 @@ __ZAP_NO_CARRY_25:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -2716,10 +2541,9 @@ __ZAP_NO_CARRY_25:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2752,10 +2576,9 @@ __ZAP_NO_CARRY_25:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2786,17 +2609,10 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2819,23 +2635,12 @@ __ZAP_NO_CARRY_25:
 	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2853,22 +2658,11 @@ __ZAP_NO_CARRY_25:
 	STA _RES+299
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 322:     pL((w1 - b2) & b2)
 	LDA _W1
-	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -2881,10 +2675,9 @@ __ZAP_NO_CARRY_25:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2902,27 +2695,15 @@ __ZAP_NO_CARRY_25:
 	STA _RES+303
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 324:     pL((w1 + b2) / b2)
 	LDA _W1
-	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR ADD32
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2940,7 +2721,6 @@ __ZAP_NO_CARRY_25:
 	STA _RES+307
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 326:     pL((b1 - w2) % l2)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2949,8 +2729,6 @@ __ZAP_NO_CARRY_25:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -2961,10 +2739,9 @@ __ZAP_NO_CARRY_25:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2987,65 +2764,48 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+312
-	LDA __MATH0+1
-	STA _RES+313
-	STA _RES+314
-	STA _RES+315
+	LDY #$00
+	STY _RES+313
+	STY _RES+314
+	STY _RES+315
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 329:     res[79] = f79()
 	JSR _F79
-	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+316
-	LDA __MATH0+1
-	STA _RES+317
-	STA _RES+318
-	STA _RES+319
+	STY _RES+317
+	STY _RES+318
+	STY _RES+319
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 330:     res[80] = f80()
 	JSR _F80
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+320
-	LDA __MATH0+1
-	STA _RES+321
-	STA _RES+322
-	STA _RES+323
+	STY _RES+321
+	STY _RES+322
+	STY _RES+323
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 331:     res[81] = f81()
 	JSR _F81
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+324
-	LDA __MATH0+1
-	STA _RES+325
-	STA _RES+326
-	STA _RES+327
+	STY _RES+325
+	STY _RES+326
+	STY _RES+327
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 332:     res[82] = f82()
 	JSR _F82
-	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+328
-	LDA __MATH0+1
-	STA _RES+329
-	STA _RES+330
-	STA _RES+331
+	STY _RES+329
+	STY _RES+330
+	STY _RES+331
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 333:     res[83] = f83()
 	JSR _F83
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+332
-	LDA __MATH0+1
-	STA _RES+333
-	STA _RES+334
-	STA _RES+335
+	STY _RES+333
+	STY _RES+334
+	STY _RES+335
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 334:     res[84] = f84()
 	JSR _F84
 	STA __MATH0
@@ -3053,10 +2813,10 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+336
-	LDA __MATH0+1
-	STA _RES+337
-	STA _RES+338
-	STA _RES+339
+	LDY #$00
+	STY _RES+337
+	STY _RES+338
+	STY _RES+339
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 335:     res[85] = f85()
 	JSR _F85
 	STA __MATH0
@@ -3064,10 +2824,9 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+340
-	LDA __MATH0+1
-	STA _RES+341
-	STA _RES+342
-	STA _RES+343
+	STY _RES+341
+	STY _RES+342
+	STY _RES+343
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 336:     res[86] = f86()
 	JSR _F86
 	STA __MATH0
@@ -3075,164 +2834,101 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+344
-	LDA __MATH0+1
-	STA _RES+345
-	STA _RES+346
-	STA _RES+347
+	STY _RES+345
+	STY _RES+346
+	STY _RES+347
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 337:     res[87] = f87()
 	JSR _F87
-	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+348
-	LDA __MATH0+1
-	STA _RES+349
-	STA _RES+350
-	STA _RES+351
+	STY _RES+349
+	STY _RES+350
+	STY _RES+351
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 338:     res[88] = f88()
 	JSR _F88
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+352
-	LDA __MATH0+1
-	STA _RES+353
-	STA _RES+354
-	STA _RES+355
+	STY _RES+353
+	STY _RES+354
+	STY _RES+355
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 339:     res[89] = f89()
 	JSR _F89
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+356
-	LDA __MATH0+1
-	STA _RES+357
-	STA _RES+358
-	STA _RES+359
+	STY _RES+357
+	STY _RES+358
+	STY _RES+359
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 340:     res[90] = f90()
 	JSR _F90
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+360
-	LDA __MATH0+1
-	STA _RES+361
-	STA _RES+362
-	STA _RES+363
+	STY _RES+361
+	STY _RES+362
+	STY _RES+363
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 341:     res[91] = f91()
 	JSR _F91
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+364
-	LDA __MATH0+1
-	STA _RES+365
-	STA _RES+366
-	STA _RES+367
+	STY _RES+365
+	STY _RES+366
+	STY _RES+367
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 342:     res[92] = f92()
 	JSR _F92
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+368
-	LDA __MATH0+1
-	STA _RES+369
-	STA _RES+370
-	STA _RES+371
+	STY _RES+369
+	STY _RES+370
+	STY _RES+371
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 343:     res[93] = f93()
 	JSR _F93
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+372
-	LDA __MATH0+1
-	STA _RES+373
-	STA _RES+374
-	STA _RES+375
+	STY _RES+373
+	STY _RES+374
+	STY _RES+375
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 344:     res[94] = f94()
 	JSR _F94
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+376
-	LDA __MATH0+1
-	STA _RES+377
-	STA _RES+378
-	STA _RES+379
+	STY _RES+377
+	STY _RES+378
+	STY _RES+379
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 345:     res[95] = f95()
 	JSR _F95
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+380
-	LDA __MATH0+1
-	STA _RES+381
-	STA _RES+382
-	STA _RES+383
+	STY _RES+381
+	STY _RES+382
+	STY _RES+383
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 346:     res[96] = f96()
 	JSR _F96
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+384
-	LDA __MATH0+1
-	STA _RES+385
-	STA _RES+386
-	STA _RES+387
+	STY _RES+385
+	STY _RES+386
+	STY _RES+387
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 347:     res[97] = f97()
 	JSR _F97
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+388
-	LDA __MATH0+1
-	STA _RES+389
-	STA _RES+390
-	STA _RES+391
+	STY _RES+389
+	STY _RES+390
+	STY _RES+391
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 348:     res[98] = f98()
 	JSR _F98
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+392
-	LDA __MATH0+1
-	STA _RES+393
-	STA _RES+394
-	STA _RES+395
+	STY _RES+393
+	STY _RES+394
+	STY _RES+395
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 349:     res[99] = f99()
 	JSR _F99
-	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+396
-	LDA __MATH0+1
-	STA _RES+397
-	STA _RES+398
-	STA _RES+399
+	STY _RES+397
+	STY _RES+398
+	STY _RES+399
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 350:     res[100] = f100()
 	JSR _F100
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+400
-	LDA __MATH0+1
-	STA _RES+401
-	STA _RES+402
-	STA _RES+403
+	STY _RES+401
+	STY _RES+402
+	STY _RES+403
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 351:     res[101] = f101()
 	JSR _F101
 	STA __MATH0
@@ -3240,10 +2936,9 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+404
-	LDA __MATH0+1
-	STA _RES+405
-	STA _RES+406
-	STA _RES+407
+	STY _RES+405
+	STY _RES+406
+	STY _RES+407
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 352:     res[102] = f102()
 	JSR _F102
 	STA __MATH0
@@ -3251,10 +2946,9 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+408
-	LDA __MATH0+1
-	STA _RES+409
-	STA _RES+410
-	STA _RES+411
+	STY _RES+409
+	STY _RES+410
+	STY _RES+411
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 353:     res[103] = f103()
 	JSR _F103
 	STA __MATH0
@@ -3262,10 +2956,10 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+412
-	LDA __MATH0+1
-	STA _RES+413
-	STA _RES+414
-	STA _RES+415
+	LDY #$00
+	STY _RES+413
+	STY _RES+414
+	STY _RES+415
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 354:     res[104] = f104()
 	JSR _F104
 	STA __MATH0
@@ -3273,76 +2967,56 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+416
-	LDA __MATH0+1
-	STA _RES+417
-	STA _RES+418
-	STA _RES+419
+	STY _RES+417
+	STY _RES+418
+	STY _RES+419
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 355:     res[105] = f105()
 	JSR _F105
-	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+420
-	LDA __MATH0+1
-	STA _RES+421
-	STA _RES+422
-	STA _RES+423
+	STY _RES+421
+	STY _RES+422
+	STY _RES+423
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 356:     res[106] = f106()
 	JSR _F106
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+424
-	LDA __MATH0+1
-	STA _RES+425
-	STA _RES+426
-	STA _RES+427
+	STY _RES+425
+	STY _RES+426
+	STY _RES+427
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 357:     res[107] = f107()
 	JSR _F107
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+428
-	LDA __MATH0+1
+	LDA #$00
 	STA _RES+429
 	STA _RES+430
 	STA _RES+431
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 358:     res[108] = f108()
 	JSR _F108
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+432
-	LDA __MATH0+1
+	LDA #$00
 	STA _RES+433
 	STA _RES+434
 	STA _RES+435
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 359:     res[109] = f109()
 	JSR _F109
-	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+436
-	LDA __MATH0+1
-	STA _RES+437
-	STA _RES+438
-	STA _RES+439
+	LDY #$00
+	STY _RES+437
+	STY _RES+438
+	STY _RES+439
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 360:     res[110] = f110()
 	JSR _F110
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+440
-	LDA __MATH0+1
-	STA _RES+441
-	STA _RES+442
-	STA _RES+443
+	STY _RES+441
+	STY _RES+442
+	STY _RES+443
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 361:     res[111] = f111()
 	JSR _F111
 	STA __MATH0
@@ -3350,10 +3024,10 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+444
-	LDA __MATH0+1
-	STA _RES+445
-	STA _RES+446
-	STA _RES+447
+	LDY #$00
+	STY _RES+445
+	STY _RES+446
+	STY _RES+447
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 362:     res[112] = f112()
 	JSR _F112
 	STA __MATH0
@@ -3361,43 +3035,31 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+448
-	LDA __MATH0+1
-	STA _RES+449
-	STA _RES+450
-	STA _RES+451
+	STY _RES+449
+	STY _RES+450
+	STY _RES+451
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 363:     res[113] = f113()
 	JSR _F113
-	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+452
-	LDA __MATH0+1
-	STA _RES+453
-	STA _RES+454
-	STA _RES+455
+	STY _RES+453
+	STY _RES+454
+	STY _RES+455
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 364:     res[114] = f114()
 	JSR _F114
-	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+456
-	LDA __MATH0+1
-	STA _RES+457
-	STA _RES+458
-	STA _RES+459
+	STY _RES+457
+	STY _RES+458
+	STY _RES+459
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 365:     res[115] = f115()
 	JSR _F115
 	STA __MATH0
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+460
-	LDA __MATH0+1
-	STA _RES+461
-	STA _RES+462
-	STA _RES+463
+	STY _RES+461
+	STY _RES+462
+	STY _RES+463
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 366:     res[116] = f116()
 	JSR _F116
 	STA __MATH0
@@ -3405,33 +3067,27 @@ __ZAP_NO_CARRY_25:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+464
-	LDA __MATH0+1
-	STA _RES+465
-	STA _RES+466
-	STA _RES+467
+	STY _RES+465
+	STY _RES+466
+	STY _RES+467
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 367:     res[117] = f117()
 	JSR _F117
-	STA __MATH0
-	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+468
-	LDA __MATH0+1
-	STA _RES+469
-	STA _RES+470
-	STA _RES+471
+	LDY #$00
+	STY _RES+469
+	STY _RES+470
+	STY _RES+471
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 368:     res[118] = f118()
 	JSR _F118
 	STA __MATH0
 	STX __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	STA _RES+472
 	TXA
 	STA _RES+473
-	LDA __MATH0+2
-	STA _RES+474
-	STA _RES+475
+	STY _RES+474
+	STY _RES+475
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 369:     res[119] = f119()
 	JSR _F119
 	STA __MATH0
@@ -3441,9 +3097,8 @@ __ZAP_NO_CARRY_25:
 	STA _RES+476
 	TXA
 	STA _RES+477
-	LDA __MATH0+2
-	STA _RES+478
-	STA _RES+479
+	STY _RES+478
+	STY _RES+479
 	RTS
 
 
@@ -3500,7 +3155,7 @@ __MUL16:
 	STZ __TMP3
 	LDA __MATH1
 	STA __TMP4
-	LDA __MATH1+1
+	TXA
 	STA __TMP4+1
 	STZ __MATH0
 	STZ __MATH0+1
@@ -3531,8 +3186,6 @@ MUL16_SKIP:
 	ROL __TMP3
 	DEX
 	BNE MUL16_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __DIV16_8_A:
 	STA __MATH1

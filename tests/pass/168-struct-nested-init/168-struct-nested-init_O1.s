@@ -60,41 +60,27 @@ _MAIN:
 _MAIN$O                 = __LVSLOT_1
 _MAIN$D                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/168-struct-nested-init/168-struct-nested-init.zap 30:     Outer o = {10, {20, 30}}
-	LDA #$0A
-	STA _MAIN$O
-	LDA #$14
-	STA _MAIN$O+1
-	LDA #$1E
-	STA _MAIN$O+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/168-struct-nested-init/168-struct-nested-init.zap 31:     Deep d = {1, {2, {3, 4}}}
-	LDA #$01
-	STA _MAIN$D
-	LDA #$02
-	STA _MAIN$D+1
-	LDA #$03
-	STA _MAIN$D+2
-	LDA #$04
-	STA _MAIN$D+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/168-struct-nested-init/168-struct-nested-init.zap 34:     r1 = o.x            ; expect 10 = 0x0A
-	LDA _MAIN$O
+	LDA #$0A
 	STA _R1
 ; /home/dusan/src/ZAP-compiler/tests/pass/168-struct-nested-init/168-struct-nested-init.zap 35:     r2 = o.inner.a      ; expect 20 = 0x14
-	LDA _MAIN$O+1
+	LDA #$14
 	STA _R2
 ; /home/dusan/src/ZAP-compiler/tests/pass/168-struct-nested-init/168-struct-nested-init.zap 36:     r3 = o.inner.b      ; expect 30 = 0x1E
-	LDA _MAIN$O+2
+	LDA #$1E
 	STA _R3
 ; /home/dusan/src/ZAP-compiler/tests/pass/168-struct-nested-init/168-struct-nested-init.zap 39:     r4 = d.tag           ; expect 1  = 0x01
-	LDA _MAIN$D
+	LDA #$01
 	STA _R4
 ; /home/dusan/src/ZAP-compiler/tests/pass/168-struct-nested-init/168-struct-nested-init.zap 40:     r5 = d.outer.x       ; expect 2  = 0x02
-	LDA _MAIN$D+1
+	LDA #$02
 	STA _R5
 ; /home/dusan/src/ZAP-compiler/tests/pass/168-struct-nested-init/168-struct-nested-init.zap 41:     r6 = d.outer.inner.a ; expect 3  = 0x03
-	LDA _MAIN$D+2
+	LDA #$03
 	STA _R6
 ; /home/dusan/src/ZAP-compiler/tests/pass/168-struct-nested-init/168-struct-nested-init.zap 42:     r7 = d.outer.inner.b ; expect 4  = 0x04
-	LDA _MAIN$D+3
+	LDA #$04
 	STA _R7
 	RTS
 

@@ -51,7 +51,7 @@ _MAIN$X1                = __LVSLOT_3
 	LDA #$10
 	STA _MAIN$X1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/034-inequality/034-inequality.zap 8:     if x != y 
-	LDA _MAIN$X
+	LDA #$1E
 	CMP _MAIN$Y
 	BEQ __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/034-inequality/034-inequality.zap 9:         result = 1
@@ -59,18 +59,11 @@ _MAIN$X1                = __LVSLOT_3
 	STA _RESULT
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/034-inequality/034-inequality.zap 12:     if x1 != x 
-	LDX _MAIN$X1+1
-	BNE __ZAP_then_6
-	LDA _MAIN$X1
-	CMP _MAIN$X
-	BEQ __ZAP_else_4
-__ZAP_then_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/034-inequality/034-inequality.zap 13:         result = result + $10
 	LDA _RESULT
 	CLC
 	ADC #$10
 	STA _RESULT
-__ZAP_else_4:
 	RTS
 
 

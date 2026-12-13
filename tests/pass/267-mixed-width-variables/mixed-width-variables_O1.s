@@ -63,8 +63,8 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 9: word w2 = 300
 	LDA #$2C
 	STA _W2
-	LDA #$01
-	STA _W2+1
+	LDX #$01
+	STX _W2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 10: long l1 = 305419896
 	LDA #$78
 	STA _L1
@@ -79,8 +79,7 @@ GLOBAL_START:
 	STA _L2
 	LDA #$86
 	STA _L2+1
-	LDA #$01
-	STA _L2+2
+	STX _L2+2
 	STZ _L2+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 12: byte s = 3
 	LDA #$03
@@ -166,7 +165,6 @@ _MAIN$TL                = __LVSLOT_3
 	STA __MATH0
 	STX __MATH0+1
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 59:     res[6] = tb
 	STA _RES+24
@@ -188,7 +186,6 @@ _MAIN$TL                = __LVSLOT_3
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 61:     res[7] = tb
 	STA _RES+28
@@ -208,10 +205,7 @@ _MAIN$TL                = __LVSLOT_3
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 63:     res[8] = tb
 	STA _RES+32
@@ -392,7 +386,6 @@ __ZAP_LSHIFT_END_4:
 	STZ _RES+91
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 92:     tb = (b1 - b2) + l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -403,7 +396,6 @@ __ZAP_LSHIFT_END_4:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -421,7 +413,6 @@ __ZAP_LSHIFT_END_4:
 	STZ _RES+95
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 94:     tb = (b1 - b2) * l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -449,7 +440,6 @@ __ZAP_LSHIFT_END_4:
 	STZ _RES+99
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 96:     tb = (b1 - b2) % l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -497,7 +487,6 @@ __ZAP_LSHIFT_END_4:
 	STZ _RES+107
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 100:     tb = (b1 - b2) & l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -653,7 +642,6 @@ __ZAP_NO_CARRY_5:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 115:     res[34] = tb
 	STA _RES+136
@@ -675,12 +663,6 @@ __ZAP_NO_CARRY_5:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 117:     res[35] = tb
@@ -735,7 +717,6 @@ __ZAP_NO_CARRY_8:
 	STZ _RES+155
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 124:     tb = (b1 - w2) % l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -953,7 +934,7 @@ __ZAP_LSHIFT_END_12:
 	STZ _RES+210
 	STZ _RES+211
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 152:     tw = b1 >> 1
-	LDA _B1
+	TXA
 	LDX #$00
 	STZ __TMP0
 	LSR __TMP0
@@ -969,29 +950,29 @@ __ZAP_LSHIFT_END_12:
 	EOR #$FF
 	SEC
 	ADC #$00
-	STA _MAIN$TW
+	TAY
 	TXA
 	EOR #$FF
 	ADC #$00
-	STA _MAIN$TW+1
+	TAX
+	TYA
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 155:     res[54] = tw
-	LDA _MAIN$TW
 	STA _RES+216
-	LDA _MAIN$TW+1
+	TXA
 	STA _RES+217
 	STZ _RES+218
 	STZ _RES+219
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 156:     tw = ~b2
 	LDA _B2
 	EOR #$FF
-	STA _MAIN$TW
-	TXA
+	TAY
+	LDA #$00
 	EOR #$FF
-	STA _MAIN$TW+1
+	TAX
+	TYA
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 157:     res[55] = tw
-	LDA _MAIN$TW
 	STA _RES+220
-	LDA _MAIN$TW+1
+	TXA
 	STA _RES+221
 	STZ _RES+222
 	STZ _RES+223
@@ -1025,15 +1006,15 @@ __ZAP_LSHIFT_END_14:
 	EOR #$FF
 	SEC
 	ADC #$00
-	STA _MAIN$TW
+	TAY
 	LDA _W2+1
 	EOR #$FF
 	ADC #$00
-	STA _MAIN$TW+1
+	TAX
+	TYA
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 161:     res[57] = tw
-	LDA _MAIN$TW
 	STA _RES+228
-	LDA _MAIN$TW+1
+	TXA
 	STA _RES+229
 	STZ _RES+230
 	STZ _RES+231
@@ -1116,7 +1097,6 @@ __ZAP_NO_CARRY_17:
 	STZ _RES+251
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 172:     tw = (b1 - b2) + l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1127,7 +1107,6 @@ __ZAP_NO_CARRY_17:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1146,7 +1125,6 @@ __ZAP_NO_CARRY_17:
 	STZ _RES+255
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 174:     tw = (b1 - b2) * l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1175,7 +1153,6 @@ __ZAP_NO_CARRY_17:
 	STZ _RES+259
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 176:     tw = (b1 - b2) % l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1225,7 +1202,6 @@ __ZAP_NO_CARRY_17:
 	STZ _RES+267
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 180:     tw = (b1 - b2) & l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1399,10 +1375,9 @@ __ZAP_NO_CARRY_19:
 	STA __MATH1+3
 	JSR ADD32
 	LDA __MATH0
-	LDX __MATH0+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 195:     res[74] = tw
 	STA _RES+296
-	TXA
+	LDA __MATH0+1
 	STA _RES+297
 	STZ _RES+298
 	STZ _RES+299
@@ -1421,12 +1396,6 @@ __ZAP_NO_CARRY_19:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 197:     res[75] = tw
@@ -1485,7 +1454,6 @@ __ZAP_NO_CARRY_22:
 	STZ _RES+315
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 204:     tw = (b1 - w2) % l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1515,7 +1483,6 @@ __ZAP_NO_CARRY_22:
 	STZ _RES+319
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 206:     tl = b1 + b2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1567,7 +1534,6 @@ __ZAP_NO_CARRY_22:
 	STA _RES+327
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 210:     tl = b2 - b1
 	LDA _B2
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -1602,26 +1568,25 @@ __ZAP_NO_CARRY_22:
 	LDA #$00
 	EOR _W2+1
 	STA _MAIN$TL+1
-	STZ _MAIN$TL+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 213:     res[83] = tl
 	LDA _MAIN$TL
 	STA _RES+332
 	LDA _MAIN$TL+1
 	STA _RES+333
-	LDA _MAIN$TL+2
-	STA _RES+334
-	STA _RES+335
+	LDX #$00
+	STX _RES+334
+	STX _RES+335
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 214:     tl = b1 ^ l2
 	LDA _B1
 	EOR _L2
 	STA _MAIN$TL
-	LDA #$00
+	TXA
 	EOR _L2+1
 	STA _MAIN$TL+1
-	LDA #$00
+	TXA
 	EOR _L2+2
 	STA _MAIN$TL+2
-	LDA #$00
+	TXA
 	EOR _L2+3
 	STA _MAIN$TL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 215:     res[84] = tl
@@ -1640,15 +1605,13 @@ __ZAP_NO_CARRY_22:
 	LDA _W1+1
 	AND #$00
 	STA _MAIN$TL+1
-	STZ _MAIN$TL+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 217:     res[85] = tl
 	LDA _MAIN$TL
 	STA _RES+340
 	LDA _MAIN$TL+1
 	STA _RES+341
-	LDA _MAIN$TL+2
-	STA _RES+342
-	STA _RES+343
+	STX _RES+342
+	STX _RES+343
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 218:     tl = w1 / l2
 	LDA _W1
 	LDX _W1+1
@@ -1753,16 +1716,11 @@ __ZAP_NO_CARRY_22:
 	STA _RES+359
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 226:     tl = b1 << 1
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR LSHIFT32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -1783,16 +1741,11 @@ __ZAP_NO_CARRY_22:
 	STA _RES+363
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 228:     tl = b1 << 8
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA #$08
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR LSHIFT32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -1813,16 +1766,11 @@ __ZAP_NO_CARRY_22:
 	STA _RES+367
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 230:     tl = b1 << s
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA _S
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR LSHIFT32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -1843,20 +1791,16 @@ __ZAP_NO_CARRY_22:
 	STA _RES+371
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 232:     tl = b1 >> 1
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$TL
+	LDA __MATH0+1
+	STA _MAIN$TL+1
 	LDA __MATH0+2
 	STA _MAIN$TL+2
 	LDA __MATH0+3
@@ -1864,7 +1808,7 @@ __ZAP_NO_CARRY_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 233:     res[93] = tl
 	LDA _MAIN$TL
 	STA _RES+372
-	TXA
+	LDA _MAIN$TL+1
 	STA _RES+373
 	LDA _MAIN$TL+2
 	STA _RES+374
@@ -1896,22 +1840,10 @@ __ZAP_NO_CARRY_22:
 	STA _RES+379
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 236:     tl = ~b2
 	LDA _B2
-	STZ __MATH0+1
-	STZ __MATH0+2
-	STZ __MATH0+3
 	EOR #$FF
-	STA __MATH0
-	LDA __MATH0+1
-	EOR #$FF
-	STA __MATH0+1
-	LDA __MATH0
-	STA _MAIN$TL
-	LDA __MATH0+1
-	STA _MAIN$TL+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 237:     res[95] = tl
-	LDA _MAIN$TL
 	STA _RES+380
-	LDA _MAIN$TL+1
+	LDA #$FF
 	STA _RES+381
 	STA _RES+382
 	STA _RES+383
@@ -1920,11 +1852,9 @@ __ZAP_NO_CARRY_22:
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
+	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _S
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR LSHIFT32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -1970,47 +1900,35 @@ __ZAP_NO_CARRY_22:
 	STA _RES+391
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 242:     tl = ~w2
 	LDA _W2
-	STZ __MATH0+2
-	STZ __MATH0+3
 	EOR #$FF
 	STA __MATH0
-	LDA _W2+1
+	TXA
 	EOR #$FF
 	STA __MATH0+1
-	LDA __MATH0+2
-	EOR #$FF
-	STA __MATH0+2
 	LDA __MATH0
 	STA _MAIN$TL
 	LDA __MATH0+1
 	STA _MAIN$TL+1
-	LDA __MATH0+2
-	STA _MAIN$TL+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 243:     res[98] = tl
 	LDA _MAIN$TL
 	STA _RES+392
 	LDA _MAIN$TL+1
 	STA _RES+393
-	LDA _MAIN$TL+2
+	LDA #$FF
 	STA _RES+394
 	STA _RES+395
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 244:     tl = (b1 - b2) & b2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
+	STZ __MATH0+3
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -2042,18 +1960,13 @@ __ZAP_NO_CARRY_22:
 	STA _RES+399
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 246:     tl = (b1 - b2) >> 1
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -2103,7 +2016,6 @@ __ZAP_NO_CARRY_22:
 	STA _RES+407
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 250:     tl = (b1 - b2) >> 1
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2111,15 +2023,8 @@ __ZAP_NO_CARRY_22:
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -2140,18 +2045,11 @@ __ZAP_NO_CARRY_22:
 	STA _RES+411
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 252:     tl = (b1 - b2) + l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -2180,7 +2078,6 @@ __ZAP_NO_CARRY_22:
 	STA _RES+415
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 254:     tl = (b1 - b2) * l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2219,7 +2116,6 @@ __ZAP_NO_CARRY_22:
 	STA _RES+419
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 256:     tl = (b1 - b2) % l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2289,7 +2185,6 @@ __ZAP_NO_CARRY_22:
 	STA _RES+427
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 260:     tl = (b1 - b2) & l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2339,7 +2234,6 @@ __ZAP_NO_CARRY_22:
 	STA _RES+431
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 262:     tl = (b1 - b2) >> 1
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2350,12 +2244,7 @@ __ZAP_NO_CARRY_22:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -2376,7 +2265,6 @@ __ZAP_NO_CARRY_22:
 	STA _RES+435
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 264:     tl = (b1 - w2) & b2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2385,14 +2273,10 @@ __ZAP_NO_CARRY_22:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
 	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -2424,7 +2308,6 @@ __ZAP_NO_CARRY_22:
 	STA _RES+439
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 266:     tl = (b1 - w2) >> 1
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2434,12 +2317,9 @@ __ZAP_NO_CARRY_22:
 	LDA _W2+1
 	STA __MATH1+1
 	JSR SUB32
-	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
 	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -2505,12 +2385,7 @@ __ZAP_NO_CARRY_22:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -2531,7 +2406,6 @@ __ZAP_NO_CARRY_22:
 	STA _RES+451
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 272:     tl = (w1 - w2) % l2
 	LDA _W1
-	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
 	STZ __MATH0+2
@@ -2540,8 +2414,6 @@ __ZAP_NO_CARRY_22:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -2586,9 +2458,10 @@ __ZAP_NO_CARRY_22:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$TL
+	LDA __MATH0+1
+	STA _MAIN$TL+1
 	LDA __MATH0+2
 	STA _MAIN$TL+2
 	LDA __MATH0+3
@@ -2596,7 +2469,7 @@ __ZAP_NO_CARRY_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 275:     res[114] = tl
 	LDA _MAIN$TL
 	STA _RES+456
-	TXA
+	LDA _MAIN$TL+1
 	STA _RES+457
 	LDA _MAIN$TL+2
 	STA _RES+458
@@ -2617,12 +2490,6 @@ __ZAP_NO_CARRY_22:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -2648,18 +2515,8 @@ __ZAP_NO_CARRY_22:
 	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA #$01
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR RSHIFT32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -2680,22 +2537,11 @@ __ZAP_NO_CARRY_22:
 	STA _RES+467
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 280:     tl = (w1 - b2) & b2
 	LDA _W1
-	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -2727,17 +2573,11 @@ __ZAP_NO_CARRY_22:
 	STA _RES+471
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 282:     tl = (w1 + b2) / b2
 	LDA _W1
-	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
 	JSR ADD32
-	LDA _B2
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR DIV32
 	LDA __MATH0
 	STA _MAIN$TL
@@ -2758,7 +2598,6 @@ __ZAP_NO_CARRY_22:
 	STA _RES+475
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 284:     tl = (b1 - w2) % l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -2767,8 +2606,6 @@ __ZAP_NO_CARRY_22:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -2779,9 +2616,10 @@ __ZAP_NO_CARRY_22:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$TL
+	LDA __MATH0+1
+	STA _MAIN$TL+1
 	LDA __MATH0+2
 	STA _MAIN$TL+2
 	LDA __MATH0+3
@@ -2789,7 +2627,7 @@ __ZAP_NO_CARRY_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/267-mixed-width-variables/mixed-width-variables.zap 285:     res[119] = tl
 	LDA _MAIN$TL
 	STA _RES+476
-	TXA
+	LDA _MAIN$TL+1
 	STA _RES+477
 	LDA _MAIN$TL+2
 	STA _RES+478
@@ -2851,7 +2689,7 @@ __MUL16:
 	STZ __TMP3
 	LDA __MATH1
 	STA __TMP4
-	LDA __MATH1+1
+	TXA
 	STA __TMP4+1
 	STZ __MATH0
 	STZ __MATH0+1
@@ -2882,8 +2720,6 @@ MUL16_SKIP:
 	ROL __TMP3
 	DEX
 	BNE MUL16_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __DIV16_8_A:
 	STA __MATH1

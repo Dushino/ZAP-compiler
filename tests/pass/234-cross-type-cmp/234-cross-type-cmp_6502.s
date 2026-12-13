@@ -134,8 +134,10 @@ __ZAP_endif_11:
 	BNE __ZAP_then_15
 	LDA _MAIN$WV
 	CMP _MAIN$BV
-	BEQ __ZAP_else_13
-	BCC __ZAP_else_13
+	BEQ __ZAP_REL_ELSE_TMP_16
+	BCS __ZAP_then_15
+__ZAP_REL_ELSE_TMP_16:
+	JMP __ZAP_else_13
 __ZAP_then_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 41:         result = result + 1
 	INC _RESULT
@@ -145,19 +147,19 @@ __ZAP_endif_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 45:     if bv < wv
 	LDX #$00
 	CPX _MAIN$WV+1
-	BCC __ZAP_then_18
-	BNE __ZAP_REL_ELSE_TMP_19
+	BCC __ZAP_then_19
+	BNE __ZAP_REL_ELSE_TMP_20
 	LDA _MAIN$BV
 	CMP _MAIN$WV
-	BCC __ZAP_then_18
-__ZAP_REL_ELSE_TMP_19:
-	JMP __ZAP_else_16
-__ZAP_then_18:
+	BCC __ZAP_then_19
+__ZAP_REL_ELSE_TMP_20:
+	JMP __ZAP_else_17
+__ZAP_then_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 46:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_17
-__ZAP_else_16:
-__ZAP_endif_17:
+	JMP __ZAP_endif_18
+__ZAP_else_17:
+__ZAP_endif_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 50:     lv = $10000
 	LDA #$00
 	STA _MAIN$LV
@@ -172,26 +174,26 @@ __ZAP_endif_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 52:     if lv > wv
 	LDA _MAIN$LV+3
 	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_23
+	BNE __ZAP_CMP32_DECIDE_24
 	LDA _MAIN$LV+2
 	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_23
+	BNE __ZAP_CMP32_DECIDE_24
 	LDA _MAIN$LV+1
 	CMP _MAIN$WV+1
-	BNE __ZAP_CMP32_DECIDE_23
+	BNE __ZAP_CMP32_DECIDE_24
 	LDA _MAIN$LV
 	CMP _MAIN$WV
-__ZAP_CMP32_DECIDE_23:
-	BEQ __ZAP_REL_ELSE_TMP_24
-	BCS __ZAP_then_22
-__ZAP_REL_ELSE_TMP_24:
-	JMP __ZAP_else_20
-__ZAP_then_22:
+__ZAP_CMP32_DECIDE_24:
+	BEQ __ZAP_REL_ELSE_TMP_25
+	BCS __ZAP_then_23
+__ZAP_REL_ELSE_TMP_25:
+	JMP __ZAP_else_21
+__ZAP_then_23:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 53:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_21
-__ZAP_else_20:
-__ZAP_endif_21:
+	JMP __ZAP_endif_22
+__ZAP_else_21:
+__ZAP_endif_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 57:     lv = 0
 	LDA #$00
 	STA _MAIN$LV
@@ -204,24 +206,24 @@ __ZAP_endif_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 59:     if lv == bv
 	LDA _MAIN$LV+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_28
+	BNE __ZAP_REL_ELSE_TMP_29
 	LDA _MAIN$LV+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_28
+	BNE __ZAP_REL_ELSE_TMP_29
 	LDA _MAIN$LV+1
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_28
+	BNE __ZAP_REL_ELSE_TMP_29
 	LDA _MAIN$LV
 	CMP _MAIN$BV
-	BEQ __ZAP_then_27
-__ZAP_REL_ELSE_TMP_28:
-	JMP __ZAP_else_25
-__ZAP_then_27:
+	BEQ __ZAP_then_28
+__ZAP_REL_ELSE_TMP_29:
+	JMP __ZAP_else_26
+__ZAP_then_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 60:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_26
-__ZAP_else_25:
-__ZAP_endif_26:
+	JMP __ZAP_endif_27
+__ZAP_else_26:
+__ZAP_endif_27:
 	RTS
 ; ---------------------------------------------------------------------------
 

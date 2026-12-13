@@ -133,9 +133,6 @@ _MAIN$R                 = __LVSLOT_12
 	LDA #$32
 	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 35:     word w1 = $0010
-	LDA #$10
-	STA _MAIN$W1
-	STZ _MAIN$W1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 36:     word w2 = $0020
 	LDA #$20
 	STA _MAIN$W2
@@ -146,13 +143,6 @@ _MAIN$R                 = __LVSLOT_12
 	LDA #$03
 	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 38:     long l = 100000
-	LDA #$A0
-	STA _MAIN$L
-	LDA #$86
-	STA _MAIN$L+1
-	LDA #$01
-	STA _MAIN$L+2
-	STZ _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 39:     word^ p = @wv
 	LDA #<_WV
 	LDX #>_WV
@@ -164,7 +154,7 @@ _MAIN$R                 = __LVSLOT_12
 	STA _MAIN$R
 	STX _MAIN$R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 42:     rw[0] = b + a           ; 012C
-	LDA _MAIN$B
+	LDA #$C8
 	LDX #$00
 	CLC
 	ADC _MAIN$A
@@ -174,7 +164,7 @@ __ZAP_NO_CARRY_3:
 	STA _RW
 	STX _RW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 43:     rw[1] = a - b           ; FF9C
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	SEC
 	SBC _MAIN$B
@@ -184,7 +174,7 @@ __ZAP_NO_CARRY_4:
 	STA _RW+2
 	STX _RW+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 44:     rw[2] = (a + c) - b     ; FFCE (150-200)
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	CLC
 	ADC _MAIN$C
@@ -199,7 +189,7 @@ __ZAP_NO_CARRY_6:
 	STA _RW+4
 	STX _RW+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 45:     rw[3] = a - (b + c)     ; FF6A (100-250)
-	LDA _MAIN$B
+	LDA #$C8
 	LDX #$00
 	CLC
 	ADC _MAIN$C
@@ -218,7 +208,7 @@ __ZAP_NO_CARRY_7:
 	STA _RW+6
 	STX _RW+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 46:     rw[4] = a - b + c       ; FFCE
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	SEC
 	SBC _MAIN$B
@@ -233,7 +223,7 @@ __ZAP_NO_CARRY_9:
 	STA _RW+8
 	STX _RW+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 47:     wa[1] = a - b           ; FF9C (array element)
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	SEC
 	SBC _MAIN$B
@@ -246,7 +236,7 @@ __ZAP_NO_CARRY_10:
 	STA _RW+10
 	STX _RW+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 49:     s.w = a - b             ; FF9C (struct field)
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	SEC
 	SBC _MAIN$B
@@ -259,13 +249,13 @@ __ZAP_NO_CARRY_11:
 	STA _RW+12
 	STX _RW+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 51:     rw[7] = fw(a, b)        ; FF9C (return value)
-	LDA _MAIN$A
-	LDX _MAIN$B
+	LDA #$64
+	LDX #$C8
 	JSR _FW
 	STA _RW+14
 	STX _RW+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 52:     pw(a - b)               ; FF9C (argument)
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	SEC
 	SBC _MAIN$B
@@ -279,18 +269,18 @@ __ZAP_NO_CARRY_12:
 	STA _RW+16
 	STX _RW+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 54:     rw[9] = w1 - w2         ; FFF0
-	LDA _MAIN$W1
+	LDA #$10
 	SEC
 	SBC _MAIN$W2
 	TAY
-	LDA _MAIN$W1+1
+	LDA #$00
 	SBC _MAIN$W2+1
 	TAX
 	TYA
 	STA _RW+18
 	STX _RW+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 55:     rw[10] = a - 1 - b      ; FF9B (99-200)
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	SEC
 	SBC #$01
@@ -305,14 +295,13 @@ __ZAP_NO_CARRY_14:
 	STA _RW+20
 	STX _RW+21
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 56:     rl[0] = b + a           ; 0000012C
-	LDA _MAIN$B
-	LDX #$00
-	STA __MATH0
+	LDX #$C8
+	STX __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _MAIN$A
-	STA __MATH1
+	LDY #$64
+	STY __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
@@ -326,17 +315,11 @@ __ZAP_NO_CARRY_14:
 	LDA __MATH0+3
 	STA _RL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 57:     rl[1] = a - b           ; FFFFFF9C
-	LDA _MAIN$A
-	LDX #$00
-	STA __MATH0
+	STY __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _MAIN$B
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
+	STX __MATH1
 	JSR SUB32
 	LDA __MATH0
 	STA _RL+4
@@ -347,18 +330,14 @@ __ZAP_NO_CARRY_14:
 	LDA __MATH0+3
 	STA _RL+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 58:     rl[2] = w1 - w2         ; FFFFFFF0
-	LDA _MAIN$W1
-	LDX _MAIN$W1+1
+	LDA #$10
+	LDX #$00
 	STA __MATH0
-	STX __MATH0+1
+	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _MAIN$W2
+	LDA #$20
 	STA __MATH1
-	LDA _MAIN$W2+1
-	STA __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	STA _RL+8
@@ -369,17 +348,12 @@ __ZAP_NO_CARRY_14:
 	LDA __MATH0+3
 	STA _RL+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 59:     la[1] = a - b
-	LDA _MAIN$A
-	LDX #$00
-	STA __MATH0
+	STY __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _MAIN$B
+	LDA #$C8
 	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	STA _LA+4
@@ -399,17 +373,10 @@ __ZAP_NO_CARRY_14:
 	LDA __MATH0+3
 	STA _RL+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 61:     s.l = a - b
-	LDA _MAIN$A
-	LDX #$00
-	STA __MATH0
+	STY __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _MAIN$B
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	STA _S+2
@@ -435,8 +402,7 @@ __ZAP_NO_CARRY_14:
 	LDA #$11
 	STA _BIG+56
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 65:     rb[0] = big[b + a]              ; index 300 -> 77
-	LDA _MAIN$B
-	LDX #$00
+	LDA #$C8
 	CLC
 	ADC _MAIN$A
 	BCC __ZAP_NO_CARRY_15
@@ -451,7 +417,7 @@ __ZAP_NO_CARRY_15:
 	LDA (__TMP0)
 	STA _RB
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 66:     rb[1] = big[b - a + 256 - 300]  ; index 56 -> 11
-	LDA _MAIN$B
+	LDA #$C8
 	LDX #$00
 	SEC
 	SBC _MAIN$A
@@ -481,17 +447,17 @@ __ZAP_NO_CARRY_16:
 	LDA (__TMP0)
 	STA _RB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 67:     rb[2] = b - a           ; 64 (BYTE target wraps)
-	LDA _MAIN$B
+	LDA #$C8
 	SEC
 	SBC _MAIN$A
 	STA _RB+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 68:     rb[3] = a - b           ; 9C (BYTE target wraps)
-	LDA _MAIN$A
+	LDA #$64
 	SEC
 	SBC _MAIN$B
 	STA _RB+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 70:     mw[0] = (a - b) + w     ; 0384 (1000 - 100)
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	SEC
 	SBC _MAIN$B
@@ -508,7 +474,7 @@ __ZAP_NO_CARRY_17:
 	STA _MW
 	STX _MW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 71:     mw[1] = w + (a - b)     ; 0384
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	SEC
 	SBC _MAIN$B
@@ -525,27 +491,23 @@ __ZAP_NO_CARRY_18:
 	STA _MW+2
 	STX _MW+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 72:     ml = l + (a - b)        ; 0001863C (100000 - 100)
-	LDA _MAIN$A
-	LDX #$00
+	LDA #$64
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _MAIN$B
+	LDA #$C8
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
-	LDA _MAIN$L
+	LDA #$A0
 	STA __MATH1
-	LDA _MAIN$L+1
+	LDA #$86
 	STA __MATH1+1
-	LDA _MAIN$L+2
+	LDA #$01
 	STA __MATH1+2
-	LDA _MAIN$L+3
-	STA __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA _ML
@@ -556,7 +518,7 @@ __ZAP_NO_CARRY_18:
 	LDA __MATH0+3
 	STA _ML+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 73:     q = p + (b - a)         ; +100 elements
-	LDA _MAIN$B
+	LDA #$C8
 	LDX #$00
 	SEC
 	SBC _MAIN$A
@@ -568,16 +530,18 @@ __ZAP_NO_CARRY_19:
 	ROL __TMP4
 	CLC
 	ADC _MAIN$P
-	STA _MAIN$Q
+	TAY
 	LDA __TMP4
 	ADC _MAIN$P+1
-	STA _MAIN$Q+1
+	TAX
+	TYA
+	STA _MAIN$Q
+	STX _MAIN$Q+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 74:     mw[2] = q - p           ; 0064
-	LDA _MAIN$Q
 	SEC
 	SBC _MAIN$P
 	STA __TMP3
-	LDA _MAIN$Q+1
+	TXA
 	SBC _MAIN$P+1
 	STA __TMP3+1
 	LSR __TMP3+1
@@ -587,7 +551,7 @@ __ZAP_NO_CARRY_19:
 	STA _MW+4
 	STX _MW+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 75:     q = q + (a - b)         ; -100 elements
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	SEC
 	SBC _MAIN$B
@@ -599,16 +563,16 @@ __ZAP_NO_CARRY_20:
 	ROL __TMP4
 	CLC
 	ADC _MAIN$Q
-	STA _MAIN$Q
+	TAY
 	LDA __TMP4
 	ADC _MAIN$Q+1
-	STA _MAIN$Q+1
+	TAX
+	TYA
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 76:     mw[3] = q - p           ; 0000
-	LDA _MAIN$Q
 	SEC
 	SBC _MAIN$P
 	STA __TMP3
-	LDA _MAIN$Q+1
+	TXA
 	SBC _MAIN$P+1
 	STA __TMP3+1
 	LSR __TMP3+1
@@ -618,7 +582,7 @@ __ZAP_NO_CARRY_20:
 	STA _MW+6
 	STX _MW+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 77:     if (a - b) + w == 900   ; WORD-typed condition
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	SEC
 	SBC _MAIN$B
@@ -641,7 +605,7 @@ __ZAP_NO_CARRY_24:
 	STA _MB
 __ZAP_else_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 80:     wv[b + a - 1] = $5678   ; index 299
-	LDA _MAIN$B
+	LDA #$C8
 	LDX #$00
 	CLC
 	ADC _MAIN$A
@@ -679,7 +643,7 @@ __ZAP_NO_CARRY_27:
 	LDA #$AB
 	STA _WV+401
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 83:     mw[5] = wv[(a - b) + 300]   ; index 200 -> ABCD
-	LDA _MAIN$A
+	LDA #$64
 	LDX #$00
 	SEC
 	SBC _MAIN$B
@@ -709,7 +673,7 @@ __ZAP_NO_CARRY_28:
 	STA _MW+10
 	STX _MW+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 84:     w = (r + (b - a - 101))^    ; r - 1 element -> 2222
-	LDA _MAIN$B
+	LDA #$C8
 	LDX #$00
 	SEC
 	SBC _MAIN$A
@@ -730,10 +694,8 @@ __ZAP_NO_CARRY_30:
 	LDA __TMP4
 	ADC _MAIN$R+1
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	TAX
-	DEY
 	LDA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion.zap 85:     mb[1] = low(w)
 	STA _MB+1

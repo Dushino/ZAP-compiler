@@ -1,5 +1,54 @@
 # Progress Tracker
 
+## Registers in loops and across calls (2026-12-12)
+
+Proposed by the user: load a register in front of a loop when the loop does not change it, and
+find out from the call tree which registers a called routine changes.
+
+### What changed
+
+- **`asm_model.py`** (new): instruction model moved out of `regopt.py`.
+- **`asm_flow.py`** (new): `Code` / `Flow` (nodes, edges, callers), `Routines` (summaries over
+  the call tree), `Facts` (constants and variables in registers, variables with a known value,
+  on all paths to a node), `Loop` / `LoopPass` (redundant loads across labels, loads moved out of
+  loops, compare in X / Y, loop variable kept in a register). See docs/ARCHITECTURE.md.
+- **`regopt.py`**: a segment starts with the facts valid on all paths; `JSR` keeps what the
+  routine keeps and reads only the variables the routine reads; liveness at `RTS` from the actual
+  callers, a procedure returns no register; `INC m / LDY m` → `INY / STY m`; `LDA m` → `LDA #n`
+  when m has a known value; a constant stored repeatedly waits in a free X / Y.
+- **Aliases**: only variables whose address is used (`Code.taken`: immediates, tables, ASM text)
+  can be read or written through a pointer, by `POKE` or by unknown code.
+- **`codegen_expr.py`**: `WORD == 0` and `WORD > BYTE` branched directly to the end of the body.
+- **`compiler_pipeline._liveness_block`**: fall-through and missing DEFAULT of SWITCH; values
+  needed behind a loop are live in the whole loop.
+- `#NOEXPORT` variables, constants and functions: use in another file is an error.
+
+### Errors found by the new random tests
+
+| Error | Since |
+|---|---|
+| Locals sharing a slot after SWITCH / a skipped loop (see above) | always, without -O1 too |
+| Index register cache (`_index_reg_holds`): a label reached by a branch from before the cached load was taken for unreachable, so Y was used although the load had been skipped | since C1, without -O1 too |
+| `suppress_byte_return_x` of `b = f(...)` was inherited by the arguments: BYTE → WORD parameter without `LDX #0`; the shortcut for a single argument did not use `_gen_arg_value` | always, without -O1 too |
+| Direct branch over a long body (`Range error` in ca65) | always, without -O1 too |
+| regopt: a branch to the next label that became `JMP` lost the liveness behind it | regopt.py |
+
+### Verification
+
+- `make tests`: 303 pass + 178 fail, 0 errors (new: 332 – 337).
+- `generated_tests/flow/asmfuzz.py`: 200 000 random assembly programs with the final version
+  (more than a million during the work), the same memory and the same volatile accesses before
+  and after (−20 % executed instructions). Errors put into the optimiser on purpose are found.
+- `generated_tests/combo/argcombo.py` (new): 18 288 calls (signature × position × other arguments
+  × use of the result) with garbage in X and Y, 179 136 parameters checked.
+- `generated_tests/flow/fuzz.py`: random ZAP programs in four variants; `check_loops.py`: 23
+  loops; `far.py`: 4 088 conditions with a long body.
+- Matrices with the final version, 0 wrong values: `combo.py` 23 484, `--leaves` 6 × 29 880, `--const`
+  scalar_W, cmp_L, arg_B, `--truth`, `storecombo.py` 38 376, `ptrcombo.py` 28 256, `mathcheck.py` 325 620.
+- `examples/` and `benchmarks/`: 132 builds, the BIOS compiles.
+- Size of the tests with -O1: −5.8 % (65C02), −7.0 % (6502); cycles −1.3 % / −1.6 % (delay loops
+  prevail; array loops up to −28 %). Compile time of benchmarks.zap: 0.28 s (before: 0.15 s).
+
 ## One treatment of constants, default values and initializers; documentation checked (2026-12-12)
 
 Decided by the user: `case` accepts every constant expression; unknown command line options

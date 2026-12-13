@@ -119,6 +119,34 @@ __ZAP_NO_CARRY_5:
 __ZAP_else_1:
 __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/288-struct-element-address/struct-element-address.zap 17:     r[1] = bs[i].x          ; c = 0: not computed before
+	LDA _T1$I
+	LDX #$00
+	STA __TMP3
+	LDX #$00
+	STX __TMP4
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_6
+	INC __TMP4
+__ZAP_NO_CARRY_6:
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_7
+	INC __TMP4
+__ZAP_NO_CARRY_7:
+	ASL A
+	ROL __TMP4
+	LDX __TMP4
+	CLC
+	ADC #<_BS
+	STA __TMP0
+	TXA
+	ADC #>_BS
+	STA __TMP0+1
 	LDY #$01
 	LDA (__TMP0),Y
 	TAX
@@ -152,15 +180,15 @@ _T2:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_6
+	BCC __ZAP_NO_CARRY_8
 	INC __TMP4
-__ZAP_NO_CARRY_6:
+__ZAP_NO_CARRY_8:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_7
+	BCC __ZAP_NO_CARRY_9
 	INC __TMP4
-__ZAP_NO_CARRY_7:
+__ZAP_NO_CARRY_9:
 	ASL A
 	ROL __TMP4
 	LDX __TMP4
@@ -191,15 +219,15 @@ __ZAP_NO_CARRY_7:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_8
+	BCC __ZAP_NO_CARRY_10
 	INC __TMP4
-__ZAP_NO_CARRY_8:
+__ZAP_NO_CARRY_10:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_9
+	BCC __ZAP_NO_CARRY_11
 	INC __TMP4
-__ZAP_NO_CARRY_9:
+__ZAP_NO_CARRY_11:
 	ASL A
 	ROL __TMP4
 	LDX __TMP4
@@ -241,15 +269,15 @@ _T3$P                   = __LVSLOT_3
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_10
+	BCC __ZAP_NO_CARRY_12
 	INC __TMP4
-__ZAP_NO_CARRY_10:
+__ZAP_NO_CARRY_12:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_11
+	BCC __ZAP_NO_CARRY_13
 	INC __TMP4
-__ZAP_NO_CARRY_11:
+__ZAP_NO_CARRY_13:
 	ASL A
 	ROL __TMP4
 	LDX __TMP4
@@ -281,15 +309,15 @@ __ZAP_NO_CARRY_11:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_12
+	BCC __ZAP_NO_CARRY_14
 	INC __TMP4
-__ZAP_NO_CARRY_12:
+__ZAP_NO_CARRY_14:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_13
+	BCC __ZAP_NO_CARRY_15
 	INC __TMP4
-__ZAP_NO_CARRY_13:
+__ZAP_NO_CARRY_15:
 	ASL A
 	ROL __TMP4
 	LDX __TMP4
@@ -317,7 +345,7 @@ _MAIN$J                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/288-struct-element-address/struct-element-address.zap 33:     for j = 0 to 4
 	LDA #$00
 	STA _MAIN$J
-__ZAP_for_body_14:
+__ZAP_for_body_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/288-struct-element-address/struct-element-address.zap 34:         bs[j].x = 100 * j
 	LDA #$64
 	LDX #$00
@@ -336,15 +364,15 @@ __ZAP_for_body_14:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_18
+	BCC __ZAP_NO_CARRY_20
 	INC __TMP4
-__ZAP_NO_CARRY_18:
+__ZAP_NO_CARRY_20:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_19
+	BCC __ZAP_NO_CARRY_21
 	INC __TMP4
-__ZAP_NO_CARRY_19:
+__ZAP_NO_CARRY_21:
 	ASL A
 	ROL __TMP4
 	LDX __TMP4
@@ -363,7 +391,7 @@ __ZAP_NO_CARRY_19:
 	INC _MAIN$J
 	LDA _MAIN$J
 	CMP #$04
-	BCC __ZAP_for_body_14
+	BCC __ZAP_for_body_16
 ; /home/dusan/src/ZAP-compiler/tests/pass/288-struct-element-address/struct-element-address.zap 36:     r[0] = 7
 	LDA #$07
 	LDX #$00

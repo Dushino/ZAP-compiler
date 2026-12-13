@@ -62,7 +62,6 @@ __ZAP_repeat_1:
 	BNE __ZAP_repeat_1
 __ZAP_endrepeat_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 18:     if i == 3
-	LDA _MAIN$I
 	CMP #$03
 	BNE __ZAP_else_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 19:         result = result + 1     ; 1: break stopped at i=3, not i=10
@@ -83,7 +82,6 @@ __ZAP_repeat_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 31:         cnt = cnt + 1           ; runs on j=1,3,4 but NOT j=2
 	INC _MAIN$CNT
 __ZAP_repeat_cond_11:
-	LDA _MAIN$J
 	CMP #$04
 	BNE __ZAP_repeat_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 33:     if j == 4
@@ -110,8 +108,8 @@ __ZAP_repeat_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 46:         k = 0
 	STZ _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 47:         while k < 10
+	LDA #$00
 __ZAP_while_25:
-	LDA _MAIN$K
 	CMP #$0A
 	BCS __ZAP_endwhile_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 48:             k = k + 1
@@ -153,8 +151,8 @@ __ZAP_repeat_37:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 69:         k = 0
 	STZ _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 70:         while k < 4
+	LDA #$00
 __ZAP_while_40:
-	LDA _MAIN$K
 	CMP #$04
 	BCS __ZAP_endwhile_41
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 71:             k = k + 1
@@ -215,7 +213,6 @@ __ZAP_endrepeat_57:
 	JMP __ZAP_while_52
 __ZAP_endwhile_53:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 100:     if i == 3
-	LDA _MAIN$I
 	CMP #$03
 	BNE __ZAP_else_61
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 101:         result = result + 1     ; 8: while ran 3 times (inner break didn't exit while)

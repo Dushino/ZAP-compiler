@@ -44,3 +44,5 @@ docs/Gemfile.lock
 tests.txt
 
 
+generated_tests/flow/out/
+generated_tests/combo/out/arg_[0-9]*

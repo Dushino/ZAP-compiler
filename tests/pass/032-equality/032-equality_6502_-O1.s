@@ -49,7 +49,7 @@ _MAIN$X1                = __LVSLOT_3
 	LDA #$00
 	STA _MAIN$X1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/032-equality/032-equality.zap 8:     if x == y
-	LDA _MAIN$X
+	LDA #$32
 	CMP _MAIN$Y
 	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/032-equality/032-equality.zap 9:         result = result + 1
@@ -59,7 +59,6 @@ __ZAP_else_1:
 	LDX #$00
 	CPX _MAIN$X1+1
 	BNE __ZAP_else_4
-	LDA _MAIN$X
 	CMP _MAIN$X1
 	BNE __ZAP_else_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/032-equality/032-equality.zap 13:         result = result + 16    
@@ -69,9 +68,7 @@ __ZAP_else_1:
 	STA _RESULT
 __ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/032-equality/032-equality.zap 16:     if x1 == y
-	LDX _MAIN$X1+1
-	BNE __ZAP_else_8
-	LDA _MAIN$X1
+	LDA #$32
 	CMP _MAIN$Y
 	BNE __ZAP_else_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/032-equality/032-equality.zap 17:         result = result + $20

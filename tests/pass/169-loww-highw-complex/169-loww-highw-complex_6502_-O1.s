@@ -36,8 +36,8 @@ _LS:	.res 4
 GLOBAL_START:
 ; Globals initialization
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 12: byte result @40000 = 0
-	LDA #$00
-	STA _RESULT
+	LDX #$00
+	STX _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 13: long la = $12345678
 	LDA #$78
 	STA _LA
@@ -50,10 +50,9 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 14: long lb = $00000001
 	LDA #$01
 	STA _LB
-	LDA #$00
-	STA _LB+1
-	STA _LB+2
-	STA _LB+3
+	STX _LB+1
+	STX _LB+2
+	STX _LB+3
 ; Call MAIN
 	JSR _MAIN
 	JMP *
@@ -150,7 +149,6 @@ __ZAP_else_5:
 	LDA _LB+3
 	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	CMP #$79
 	BNE __ZAP_else_9
@@ -182,37 +180,34 @@ __ZAP_else_9:
 	INC _RESULT
 __ZAP_else_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 49:     tw = LOWW(ls.val)
-	LDA _LS
+	LDA #$11
 	STA __MATH0
-	LDA _LS+1
+	LDA #$00
 	STA __MATH0+1
-	LDA _LS+2
+	LDA #$BB
 	STA __MATH0+2
-	LDA _LS+3
+	LDA #$AA
 	STA __MATH0+3
-	LDA __MATH0
-	LDX __MATH0+1
+	LDA #$11
+	LDX #$00
 	STA _MAIN$TW
 	STX _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 50:     if tw == $0011
 	CMP #$11
 	BNE __ZAP_else_15
-	CPX #$00
-	BNE __ZAP_else_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 51:         result = result + 1
 	INC _RESULT
 __ZAP_else_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 55:     tw = HIGHW(ls.val)
-	LDA _LS
 	STA __MATH0
-	LDA _LS+1
+	LDA #$00
 	STA __MATH0+1
-	LDA _LS+2
+	LDA #$BB
 	STA __MATH0+2
-	LDA _LS+3
+	LDA #$AA
 	STA __MATH0+3
-	LDA __MATH0+2
-	LDX __MATH0+3
+	LDA #$BB
+	LDX #$AA
 	STA _MAIN$TW
 	STX _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 56:     if tw == $AABB

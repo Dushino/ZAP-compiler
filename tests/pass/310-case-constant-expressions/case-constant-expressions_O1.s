@@ -262,61 +262,51 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/310-case-constant-expressions/case-constant-expressions.zap 77:     r[1] = which($12)
 	LDA #$12
 	JSR _WHICH
-	LDX #$00
 	STA _R+2
 	STX _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/310-case-constant-expressions/case-constant-expressions.zap 78:     r[2] = which($37)
 	LDA #$37
 	JSR _WHICH
-	LDX #$00
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/310-case-constant-expressions/case-constant-expressions.zap 79:     r[3] = which(32)
 	LDA #$20
 	JSR _WHICH
-	LDX #$00
 	STA _R+6
 	STX _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/310-case-constant-expressions/case-constant-expressions.zap 80:     r[4] = which(68)
 	LDA #$44
 	JSR _WHICH
-	LDX #$00
 	STA _R+8
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/310-case-constant-expressions/case-constant-expressions.zap 81:     r[5] = which(10)
 	LDA #$0A
 	JSR _WHICH
-	LDX #$00
 	STA _R+10
 	STX _R+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/310-case-constant-expressions/case-constant-expressions.zap 82:     r[6] = which(248)
 	LDA #$F8
 	JSR _WHICH
-	LDX #$00
 	STA _R+12
 	STX _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/310-case-constant-expressions/case-constant-expressions.zap 83:     r[7] = which(2)
 	LDA #$02
 	JSR _WHICH
-	LDX #$00
 	STA _R+14
 	STX _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/310-case-constant-expressions/case-constant-expressions.zap 84:     r[8] = which(0)
 	TXA
 	JSR _WHICH
-	LDX #$00
 	STA _R+16
 	STX _R+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/310-case-constant-expressions/case-constant-expressions.zap 85:     r[9] = which($35)
 	LDA #$35
 	JSR _WHICH
-	LDX #$00
 	STA _R+18
 	STX _R+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/310-case-constant-expressions/case-constant-expressions.zap 86:     r[10] = which(1) + which(50) * 256
 	LDA #$01
 	JSR _WHICH
-	LDX #$00
 	PHA
 	PHX
 	LDA #$32
@@ -346,7 +336,6 @@ _MAIN:
 	LDX #$56
 	JSR _WHICHW
 	TAX
-	STZ __TMP0
 	STX __TMP0+1
 	PLX
 	PLA
@@ -370,7 +359,6 @@ _MAIN:
 	LDX #$01
 	JSR _WHICHW
 	TAX
-	STZ __TMP0
 	STX __TMP0+1
 	PLX
 	PLA
@@ -404,7 +392,6 @@ _MAIN:
 	STA _WHICHL$V+3
 	JSR _WHICHL
 	TAX
-	STZ __TMP0
 	STX __TMP0+1
 	PLX
 	PLA
@@ -438,7 +425,6 @@ _MAIN:
 	STZ _WHICHL$V+3
 	JSR _WHICHL
 	TAX
-	STZ __TMP0
 	STX __TMP0+1
 	PLX
 	PLA
@@ -455,18 +441,14 @@ _MAIN:
 	LDA #$07
 	LDX #$00
 	JSR _WHICHW
-	LDX #$00
 	PHA
 	PHX
 	LDA #$F8
 	STA _WHICHL$V
 	LDA #$FF
 	STA _WHICHL$V+1
-	STZ _WHICHL$V+2
-	STZ _WHICHL$V+3
 	JSR _WHICHL
 	TAX
-	STZ __TMP0
 	STX __TMP0+1
 	PLX
 	PLA

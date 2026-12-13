@@ -55,8 +55,6 @@ _MAIN$W                 = __LVSLOT_2
 _MAIN$L                 = __LVSLOT_3
 _MAIN$PTR               = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 15:     byte b = 10
-	LDA #$0A
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 18:     word w = 1000
 	LDA #$E8
 	STA _MAIN$W
@@ -78,7 +76,7 @@ __ZAP_ARR_COPY_1:
 	CPX #4
 	BNE __ZAP_ARR_COPY_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 31:     b += 5
-	LDA _MAIN$B
+	LDA #$0A
 	CLC
 	ADC #$05
 	STA _MAIN$B
@@ -100,7 +98,6 @@ __ZAP_else_2:
 	INC _RESULT
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 43:     b *= 2
-	LDA _MAIN$B
 	ASL
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 44:     if b == 24
@@ -110,7 +107,6 @@ __ZAP_else_5:
 	INC _RESULT
 __ZAP_else_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 49:     b /= 4
-	LDA _MAIN$B
 	LSR
 	LSR
 	STA _MAIN$B
@@ -121,7 +117,6 @@ __ZAP_else_8:
 	INC _RESULT
 __ZAP_else_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 55:     b %= 4
-	LDA _MAIN$B
 	AND #$03
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 56:     if b == 2
@@ -131,7 +126,6 @@ __ZAP_else_11:
 	INC _RESULT
 __ZAP_else_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 61:     b &= $0F
-	LDA _MAIN$B
 	AND #$0F
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 62:     if b == 2
@@ -141,7 +135,6 @@ __ZAP_else_14:
 	INC _RESULT
 __ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 67:     b |= $10
-	LDA _MAIN$B
 	ORA #$10
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 68:     if b == 18
@@ -151,7 +144,6 @@ __ZAP_else_17:
 	INC _RESULT
 __ZAP_else_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 73:     b ^= 18
-	LDA _MAIN$B
 	EOR #$12
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 74:     b ^= 7
 	EOR #$07
@@ -181,11 +173,11 @@ __ZAP_else_26:
 	INC _RESULT
 __ZAP_else_29:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 93:     w += 256
-	LDA _MAIN$W
+	LDA #$E8
 	CLC
 	ADC #$00
 	STA _MAIN$W
-	LDA _MAIN$W+1
+	LDA #$03
 	ADC #$01
 	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 94:     if w == 1256
@@ -199,7 +191,6 @@ __ZAP_else_29:
 	INC _RESULT
 __ZAP_else_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 99:     w -= 256
-	LDA _MAIN$W
 	SEC
 	SBC #$00
 	STA _MAIN$W
@@ -244,22 +235,10 @@ __ZAP_else_40:
 __ZAP_else_44:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 118:     l += 1
 	INC _MAIN$L
-	BNE __ZAP_SKIP_INC32_48
-	INC _MAIN$L+1
-	BNE __ZAP_SKIP_INC32_48
-	INC _MAIN$L+2
-	BNE __ZAP_SKIP_INC32_48
-	INC _MAIN$L+3
-__ZAP_SKIP_INC32_48:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 119:     if l == 65537
-	LDA _MAIN$L+3
-	BNE __ZAP_else_49
-	LDA _MAIN$L+2
+	LDA #$01
 	CMP #$01
 	BNE __ZAP_else_49
-	LDA _MAIN$L+1
-	BNE __ZAP_else_49
-	LDA _MAIN$L
 	CMP #$01
 	BNE __ZAP_else_49
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 120:         result = result + 1     ; 15
@@ -267,16 +246,9 @@ __ZAP_SKIP_INC32_48:
 __ZAP_else_49:
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 124:     l -= 1
 	LDA _MAIN$L
-	BNE __ZAP_SKIP_DEC32_53
-	LDA _MAIN$L+1
-	BNE __ZAP_SKIP_DEC32_53
-	LDA _MAIN$L+2
-	BNE __ZAP_SKIP_DEC32_53
-	DEC _MAIN$L+3
+	BEQ __ZAP_SKIP_DEC32_53
 __ZAP_SKIP_DEC32_53:
 	LDA _MAIN$L
-	BNE __ZAP_SKIP_DEC32_2_54
-	LDA _MAIN$L+1
 	BNE __ZAP_SKIP_DEC32_2_54
 	DEC _MAIN$L+2
 __ZAP_SKIP_DEC32_2_54:
@@ -286,8 +258,6 @@ __ZAP_SKIP_DEC32_2_54:
 __ZAP_SKIP_DEC32_3_55:
 	DEC _MAIN$L
 ; /home/dusan/src/ZAP-compiler/tests/pass/140-compound-assign/140-compound-assign.zap 125:     if l == 65536
-	LDA _MAIN$L+3
-	BNE __ZAP_else_56
 	LDA _MAIN$L+2
 	CMP #$01
 	BNE __ZAP_else_56

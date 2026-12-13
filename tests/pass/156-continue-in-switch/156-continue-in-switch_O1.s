@@ -46,8 +46,8 @@ _MAIN$CNT               = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 12:     cnt = 0
 	STZ _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 13:     while i < 5
+	LDA #$00
 __ZAP_while_1:
-	LDA _MAIN$I
 	CMP #$05
 	BCS __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 14:         i = i + 1
@@ -91,7 +91,6 @@ __ZAP_repeat_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 38:         cnt = cnt + 1   ; runs for k=1,3,4,5 but NOT k=2
 	INC _MAIN$CNT
 __ZAP_repeat_cond_14:
-	LDA _MAIN$K
 	CMP #$05
 	BNE __ZAP_repeat_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 40:     if cnt == 4

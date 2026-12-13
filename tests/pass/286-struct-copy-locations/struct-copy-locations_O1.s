@@ -186,8 +186,6 @@ _MAIN$L1                = __LVSLOT_3
 _MAIN$L2                = __LVSLOT_4
 _MAIN$L3                = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/286-struct-copy-locations/struct-copy-locations.zap 40:     byte i = 2
-	LDA #$02
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/286-struct-copy-locations/struct-copy-locations.zap 41:     PT l1 = cp
 	LDA #<__ARRAY_DATA_1
 	STA __TMP0
@@ -231,17 +229,13 @@ _MAIN$L3                = __LVSLOT_5
 	STA __TMP0
 	LDA #>_MAIN$L2
 	STA __TMP0+1
-	LDA #<_SUM$P
-	STA __TMP2
-	LDA #>_SUM$P
-	STA __TMP2+1
 	LDX #$07
 	JSR __COPY_BYTES
 	JSR _SUM
 	STA _R+2
 	STX _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/286-struct-copy-locations/struct-copy-locations.zap 46:     arr[i] = l1
-	LDA _MAIN$I
+	LDA #$02
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -287,7 +281,7 @@ __ZAP_NO_CARRY_2:
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/286-struct-copy-locations/struct-copy-locations.zap 48:     big[i + 50] = l2
-	LDA _MAIN$I
+	LDA #$02
 	LDX #$00
 	CLC
 	ADC #$32
@@ -445,7 +439,7 @@ __ZAP_NO_CARRY_3:
 	LDX #$07
 	JSR __COPY_BYTES
 ; /home/dusan/src/ZAP-compiler/tests/pass/286-struct-copy-locations/struct-copy-locations.zap 60:     bx.pa[i] = bx.p
-	LDA _MAIN$I
+	LDA #$02
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -683,7 +677,7 @@ __ZAP_NO_CARRY_17:
 	STA _R+22
 	STX _R+23
 ; /home/dusan/src/ZAP-compiler/tests/pass/286-struct-copy-locations/struct-copy-locations.zap 67:     (gp + 1)^ = (gp - 2 + i)^
-	LDA _MAIN$I
+	LDA #$02
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -749,10 +743,6 @@ __ZAP_FIELD_NO_CARRY_20:
 	STA __TMP0
 	LDA #>__ARRAY_DATA_1
 	STA __TMP0+1
-	LDA #<_SUM$P
-	STA __TMP2
-	LDA #>_SUM$P
-	STA __TMP2+1
 	LDX #$07
 	JSR __COPY_BYTES
 	JSR _SUM
@@ -763,10 +753,6 @@ __ZAP_FIELD_NO_CARRY_20:
 	LDX _GP+1
 	STA __TMP0
 	STX __TMP0+1
-	LDA #<_SUM$P
-	STA __TMP2
-	LDA #>_SUM$P
-	STA __TMP2+1
 	LDX #$07
 	JSR __COPY_BYTES
 	JSR _SUM
@@ -874,7 +860,7 @@ __ZAP_NO_CARRY_27:
 	LDX #$07
 	JSR __MEMCMP
 	BEQ __ZAP_then_23
-	LDA _MAIN$I
+	LDA #$02
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -949,13 +935,12 @@ __ZAP_NO_CARRY_37:
 	LDX _GP+1
 	STA __TMP2
 	STX __TMP2+1
-	LDA __TMP1
 	LDX #$07
 	JSR __MEMCMP
 	BEQ __ZAP_cond_next_35
 	JMP __ZAP_else_30
 __ZAP_cond_next_35:
-	LDA _MAIN$I
+	LDA #$02
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -994,7 +979,7 @@ __ZAP_FIELD_NO_CARRY_40:
 	BEQ __ZAP_cond_next_34
 	JMP __ZAP_else_30
 __ZAP_cond_next_34:
-	LDA _MAIN$I
+	LDA #$02
 	LDX #$00
 	CLC
 	ADC #$32
@@ -1133,7 +1118,7 @@ __MUL16:
 	STZ __TMP3
 	LDA __MATH1
 	STA __TMP4
-	LDA __MATH1+1
+	TXA
 	STA __TMP4+1
 	STZ __MATH0
 	STZ __MATH0+1

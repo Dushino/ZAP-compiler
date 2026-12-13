@@ -32,8 +32,8 @@ __LVSLOT_4:	.res 2
 GLOBAL_START:
 ; Globals initialization
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 17: byte   bdata  @$9C40 = 10
-	LDA #$0A
-	STA _BDATA
+	LDX #$0A
+	STX _BDATA
 ; /home/dusan/src/ZAP-compiler/tests/pass/177-struct-pointer-fields/177-struct-pointer-fields.zap 18: word   wdata  @$9C41 = 1000
 	LDA #$E8
 	STA _WDATA
@@ -46,8 +46,7 @@ GLOBAL_START:
 	STA _TDATA+1
 	LDA #$01
 	STA _TDATA+2
-	LDA #$0A
-	STA _TDATA+3
+	STX _TDATA+3
 ; Call MAIN
 	JSR _MAIN
 	JMP *

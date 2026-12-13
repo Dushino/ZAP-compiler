@@ -100,8 +100,8 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 9: word w2 = 300
 	LDA #$2C
 	STA _W2
-	LDA #$01
-	STA _W2+1
+	LDX #$01
+	STX _W2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 10: long l1 = 305419896
 	LDA #$78
 	STA _L1
@@ -114,17 +114,15 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 11: long l2 = 100000
 	LDA #$A0
 	STA _L2
-	LDA #$86
-	STA _L2+1
-	LDA #$01
-	STA _L2+2
+	LDY #$86
+	STY _L2+1
+	STX _L2+2
 	STZ _L2+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 12: byte s = 3
 	LDA #$03
 	STA _S
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 34: byte i1 = 1
-	LDA #$01
-	STA _I1
+	STX _I1
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 35: byte i9 = 9
 	LDA #$09
 	STA _I9
@@ -138,10 +136,8 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 129: long kl[1] = {99968}
 	LDA #$80
 	STA _KL
-	LDA #$86
-	STA _KL+1
-	LDA #$01
-	STA _KL+2
+	STY _KL+1
+	STX _KL+2
 	STZ _KL+3
 ; Call MAIN
 	JSR _MAIN
@@ -155,8 +151,6 @@ _FBX$X                  = __LVSLOT_1
 	STA _FBX$X
 _FBX$W                  = __LVSLOT_4
 _FBX$K                  = __LVSLOT_2
-	LDA #$02
-	STA _FBX$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 56:     w = junk * 3 + 7
 	LDA _JUNK
 	LDX _JUNK+1
@@ -187,7 +181,7 @@ __ZAP_NO_CARRY_1:
 	JSR __DIV16_8_A
 	PHA
 	PHX
-	LDA _FBX$K
+	LDA #$02
 	LDX #$00
 	CLC
 	ADC #$01
@@ -402,7 +396,6 @@ _MAIN$TL                = __LVSLOT_5
 	JSR _LINIT
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 135:     tb = (b1 - w2) + pl1^
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -414,10 +407,9 @@ _MAIN$TL                = __LVSLOT_5
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA __MATH_STACK+0
-	TXA
+	LDA __MATH0+1
 	STA __MATH_STACK+1
 	LDA __MATH0+2
 	STA __MATH_STACK+2
@@ -445,7 +437,7 @@ _MAIN$TL                = __LVSLOT_5
 	STA __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
-	TXA
+	LDA __MATH_STACK+1
 	STA __MATH0+1
 	LDA __MATH_STACK+2
 	STA __MATH0+2
@@ -469,7 +461,6 @@ _MAIN$TL                = __LVSLOT_5
 	ADC _PBX+1
 	STA __TMP0+1
 	LDA (__TMP0)
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -481,7 +472,6 @@ _MAIN$TL                = __LVSLOT_5
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -492,12 +482,9 @@ _MAIN$TL                = __LVSLOT_5
 	STA __MATH1+3
 	JSR SUB32
 	LDA __MATH0
-	LDX __MATH0+1
-	STA _MAIN$TW
-	STX _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 138:     res[1] = tw
 	STA _RES+4
-	TXA
+	LDA __MATH0+1
 	STA _RES+5
 	STZ _RES+6
 	STZ _RES+7
@@ -523,7 +510,6 @@ __ZAP_NO_CARRY_3:
 	LDY #$01
 	LDA (__TMP0),Y
 	TAX
-	DEY
 	LDA (__TMP0)
 	STA __MATH0
 	STX __MATH0+1
@@ -614,7 +600,6 @@ __ZAP_NO_CARRY_3:
 	ROR A
 	LDX __TMP0
 	STA __MATH_STACK+0
-	STX __MATH_STACK+1
 	LDA _KB
 	STA __TMP0
 	STZ __TMP0+1
@@ -710,7 +695,6 @@ __ZAP_else_8:
 __ZAP_endif_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 151:     if ((pbx[0] - w2) & l2) == kl[0]
 	LDA (_PBX)
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -810,13 +794,9 @@ __ZAP_NO_CARRY_16:
 	LDX __TMP0
 	STA __TMP2
 	STX __TMP2+1
-	LDA _IV
+	LDA #$06
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_17
-	INX
-__ZAP_NO_CARRY_17:
-	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
@@ -829,19 +809,13 @@ __ZAP_NO_CARRY_17:
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 158:     res[6] = bw[iv]
-	LDA _IV
-	LDX #$00
+	LDA #$06
 	ASL A
-	BCC __ZAP_NO_CARRY_18
-	INX
-__ZAP_NO_CARRY_18:
-	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
@@ -919,7 +893,7 @@ __MUL16:
 	STZ __TMP3
 	LDA __MATH1
 	STA __TMP4
-	LDA __MATH1+1
+	TXA
 	STA __TMP4+1
 	STZ __MATH0
 	STZ __MATH0+1
@@ -950,8 +924,6 @@ MUL16_SKIP:
 	ROL __TMP3
 	DEX
 	BNE MUL16_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __DIV16_8_A:
 	STA __MATH1

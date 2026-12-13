@@ -56,8 +56,6 @@ _MAIN$TAB               = __LVSLOT_1
 _MAIN$NEWLINE           = __LVSLOT_2
 _MAIN$STR               = __BSSSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/060-escape-sequences/060-escape-sequences.zap 6:     byte tab = '\t'
-	LDA #$09
-	STA _MAIN$TAB
 ; /home/dusan/src/ZAP-compiler/tests/pass/060-escape-sequences/060-escape-sequences.zap 7:     byte newline = '\n'
 	LDA #$0A
 	STA _MAIN$NEWLINE
@@ -73,7 +71,7 @@ _MAIN$STR               = __BSSSLOT_3
 	LDX #4
 	JSR __COPY_BYTES
 ; /home/dusan/src/ZAP-compiler/tests/pass/060-escape-sequences/060-escape-sequences.zap 12:     result1 = tab + newline
-	LDA _MAIN$TAB
+	LDA #$09
 	CLC
 	ADC _MAIN$NEWLINE
 	STA _RESULT1

@@ -48,19 +48,17 @@ GLOBAL_START:
 	LDA #$A5
 	STA _B
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 10: word w = $1234
-	LDA #$34
-	STA _W
-	LDA #$12
-	STA _W+1
+	LDX #$34
+	STX _W
+	LDY #$12
+	STY _W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 11: long l = $12345678
 	LDA #$78
 	STA _L
 	LDA #$56
 	STA _L+1
-	LDA #$34
-	STA _L+2
-	LDA #$12
-	STA _L+3
+	STX _L+2
+	STY _L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 12: byte f = $F0
 	LDA #$F0
 	STA _F
@@ -111,12 +109,12 @@ _MAIN:
 	STA __MATH0+2
 	LDA _L+3
 	STA __MATH0+3
-	LDA #$F0
-	STA __MATH1
-	LDA #$FF
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	LDX #$F0
+	STX __MATH1
+	LDY #$FF
+	STY __MATH1+1
+	STY __MATH1+2
+	STY __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -153,7 +151,7 @@ _MAIN:
 	STA _R+4
 	LDA __MATH0+1
 	STA _R+5
-	LDA __MATH0+2
+	LDA #$00
 	STA _R+6
 	STA _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 27:     r[2] = b & ~$0F
@@ -164,26 +162,17 @@ _MAIN:
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
-	LDA __MATH0+1
-	AND __MATH1+1
-	AND __MATH1+2
-	AND __MATH1+3
-	TAX
-	LDA __MATH0
 	STA _R+8
-	TXA
+	LDA #$00
 	STA _R+9
 	STA _R+10
 	STA _R+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 28:     r[3] = ~$0F
-	LDA #$F0
-	STA _R+12
-	LDA #$FF
-	STA _R+13
-	STA _R+14
-	STA _R+15
+	STX _R+12
+	STY _R+13
+	STY _R+14
+	STY _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 29:     r[4] = 0
-	TXA
 	STA _R+16
 	STA _R+17
 	STA _R+18
@@ -195,7 +184,7 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 31:         r[4] = 1
 	LDA #$01
 	STA _R+16
-	TXA
+	LDA #$00
 	STA _R+17
 	STA _R+18
 	STA _R+19
@@ -230,10 +219,9 @@ __ZAP_then_6:
 	STA __MATH1+2
 	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _R+16
-	TXA
+	LDA __MATH0+1
 	STA _R+17
 	LDA __MATH0+2
 	STA _R+18
@@ -241,54 +229,41 @@ __ZAP_then_6:
 	STA _R+19
 __ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 36:     r[5] = NBIG
-	LDA #$F0
-	STA _R+20
-	LDA #$FF
+	STX _R+20
+	TYA
 	STA _R+21
 	STA _R+22
 	STA _R+23
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 37:     r[6] = NW
-	LDA #$F0
-	STA _R+24
-	LDA #$FF
+	STX _R+24
 	STA _R+25
 	LDA #$00
 	STA _R+26
 	STA _R+27
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 38:     r[7] = NB
-	LDA #$F0
-	STA _R+28
-	LDA #$00
+	STX _R+28
 	STA _R+29
 	STA _R+30
 	STA _R+31
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 39:     r[8] = fb()
 	JSR _FB
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDX #$00
+	STX __MATH0+2
+	STX __MATH0+3
 	STA _R+32
-	LDA __MATH0+1
-	STA _R+33
-	STA _R+34
-	STA _R+35
+	STX _R+33
+	STX _R+34
+	STX _R+35
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 40:     r[9] = fw()
 	JSR _FW
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
 	STA _R+36
 	TXA
 	STA _R+37
-	LDA __MATH0+2
-	STA _R+38
-	STA _R+39
+	LDX #$00
+	STX _R+38
+	STX _R+39
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 41:     r[10] = fl()
 	JSR _FL
 	LDA __MATH0
@@ -302,16 +277,14 @@ __ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 42:     r[11] = b * -3
 	LDA _B
 	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA #$FD
 	STA __MATH1
-	LDA #$FF
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STY __MATH1+1
+	STY __MATH1+2
+	STY __MATH1+3
 	JSR MUL32
 	LDA __MATH0
 	STA _R+44
@@ -324,10 +297,9 @@ __ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 43:     r[12] = (200 - 300) % b
 	LDA #$9C
 	STA __MATH0
-	LDA #$FF
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STY __MATH0+1
+	STY __MATH0+2
+	STY __MATH0+3
 	LDA _B
 	STA __MATH1
 	LDA #$00
@@ -335,10 +307,9 @@ __ZAP_else_4:
 	STA __MATH1+2
 	STA __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _R+48
-	TXA
+	LDA __MATH0+1
 	STA _R+49
 	LDA __MATH0+2
 	STA _R+50
@@ -351,12 +322,6 @@ __ZAP_else_4:
 	STA __MATH0+1
 	STA __MATH0+2
 	STA __MATH0+3
-	LDA _B
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	STA _R+52
@@ -379,60 +344,52 @@ __ZAP_else_4:
 	STA _R+56
 	TXA
 	STA _R+57
-	LDA #$00
-	STA _R+58
-	STA _R+59
+	LDX #$00
+	STX _R+58
+	STX _R+59
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 47:     b = ~$0F >> 1
 	LDA #$F0
 	LSR
 	STA _B
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 48:     r[15] = b
 	STA _R+60
-	LDA #$00
-	STA _R+61
-	STA _R+62
-	STA _R+63
+	STX _R+61
+	STX _R+62
+	STX _R+63
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 49:     r[16] = LOW(BIG)
-	LDA #$78
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	STX __MATH0+2
+	STX __MATH0+3
 	STA _R+64
-	LDA __MATH0+1
-	STA _R+65
-	STA _R+66
-	STA _R+67
+	STX _R+65
+	STX _R+66
+	STX _R+67
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 50:     r[17] = HIGH(BIG)
 	LDA #$56
 	STA _R+68
-	LDA __MATH0+1
-	STA _R+69
-	STA _R+70
-	STA _R+71
+	STX _R+69
+	STX _R+70
+	STX _R+71
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 51:     r[18] = LOWW(BIG)
 	LDA #$78
 	STA _R+72
 	LDA #$56
 	STA _R+73
-	LDA __MATH0+2
-	STA _R+74
-	STA _R+75
+	STX _R+74
+	STX _R+75
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 52:     r[19] = HIGHW(BIG)
 	LDA #$34
 	LDX #$12
 	STA _R+76
 	TXA
 	STA _R+77
-	LDA __MATH0+2
+	LDA #$00
 	STA _R+78
 	STA _R+79
 ; /home/dusan/src/ZAP-compiler/tests/pass/316-constant-widths/constant-widths.zap 53:     r[20] = HIGH(CW)
+	STA __MATH0+1
 	LDA #$AB
 	STA _R+80
-	LDA __MATH0+1
+	LDA #$00
 	STA _R+81
 	STA _R+82
 	STA _R+83
@@ -440,7 +397,7 @@ __ZAP_else_4:
 	LDA #$56
 	STA __MATH0
 	STA _R+84
-	LDA __MATH0+1
+	LDA #$00
 	STA _R+85
 	STA _R+86
 	STA _R+87

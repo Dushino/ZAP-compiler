@@ -45,9 +45,6 @@ GLOBAL_START:
 ; -- Procedure MAIN --
 _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 23:     r.x = 100
-	LDA #$64
-	STA _R
-	STZ _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 24:     r.y = 1000
 	LDA #$E8
 	STA _R+2
@@ -55,10 +52,10 @@ _MAIN:
 	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 27:     r.x += 50
 	CLC
-	LDA _R
+	LDA #$64
 	ADC #$32
 	STA _R
-	LDA _R+1
+	LDA #$00
 	ADC #$00
 	STA _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 28:     if r.x == 150
@@ -72,8 +69,6 @@ _MAIN:
 	INC _RESULT
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 33:     r.x *= 2
-	LDA _R
-	LDX _R+1
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -90,10 +85,10 @@ __ZAP_else_1:
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 39:     r.y -= 5
 	SEC
-	LDA _R+2
+	LDA #$E8
 	SBC #$05
 	STA _R+2
-	LDA _R+3
+	LDA #$03
 	SBC #$00
 	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 40:     if r.y == 995
@@ -107,8 +102,6 @@ __ZAP_else_5:
 	INC _RESULT
 __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/236-struct-word-compound/236-struct-word-compound.zap 45:     r.y /= 5
-	LDA _R+2
-	LDX _R+3
 	STA __MATH0
 	STX __MATH0+1
 	LDA #$05

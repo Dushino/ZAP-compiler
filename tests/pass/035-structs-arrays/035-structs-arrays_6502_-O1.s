@@ -40,22 +40,16 @@ GLOBAL_START:
 _MAIN:
 _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 9:     r.values[0] = $02
-	LDA #$02
-	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 10:     r.values[1] = $14
-	LDA #$14
-	STA _MAIN$R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 11:     r.values[2] = $06
-	LDA #$06
-	STA _MAIN$R+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/035-structs-arrays/035-structs-arrays.zap 12:     result = r.values[0] + r.values[1] + r.values[2] ; $1C
-	LDA _MAIN$R
+	LDA #$02
 	STA __TMP1
-	LDA _MAIN$R+1
+	LDA #$14
 	CLC
 	ADC __TMP1
 	STA __TMP1
-	LDA _MAIN$R+2
+	LDA #$06
 	CLC
 	ADC __TMP1
 	STA _RESULT

@@ -64,7 +64,6 @@ _BYTE_AT$PTR            = __LVSLOT_1
 _BYTE_AT$IDX            = __LVSLOT_2
 	STA _BYTE_AT$PTR
 	STX _BYTE_AT$PTR+1
-	STY _BYTE_AT$IDX
 ; /home/dusan/src/ZAP-compiler/tests/pass/173-string-highbyte/173-string-highbyte.zap 12:     return (ptr + idx)^
 	LDA (_BYTE_AT$PTR),Y
 	RTS
@@ -96,7 +95,6 @@ _MAIN:
 	STA _OUT5
 ; /home/dusan/src/ZAP-compiler/tests/pass/173-string-highbyte/173-string-highbyte.zap 35:     out6 = byte_at("X\x9B", 1)   ; expect $9B
 	LDA #<__STR_DATA_1
-	LDX #>__STR_DATA_1
 	LDY #$01
 	JSR _BYTE_AT
 	STA _OUT6

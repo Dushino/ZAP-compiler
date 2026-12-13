@@ -35,8 +35,8 @@ GLOBAL_START:
 ; ---------------------------------------------------------------------------
 ; -- Function BY_SWITCH --
 _BY_SWITCH:
-_BY_SWITCH$N            = __LVSLOT_1
-_BY_SWITCH$X            = __LVSLOT_1
+_BY_SWITCH$N            = __LVSLOT_2
+_BY_SWITCH$X            = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 6:     switch n
 	CMP #$00
 	BEQ __ZAP_case_2
@@ -48,7 +48,6 @@ _BY_SWITCH$X            = __LVSLOT_1
 __ZAP_case_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 9:             x = 10
 	LDA #$0A
-	STA _BY_SWITCH$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 10:             break
 	JMP __ZAP_endswitch_1
 __ZAP_case_3:
@@ -56,19 +55,17 @@ __ZAP_case_3:
 __ZAP_case_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 14:             x = 30
 	LDA #$1E
-	STA _BY_SWITCH$X
 __ZAP_endswitch_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 16:     return x
-	LDA _BY_SWITCH$X
 	RTS
 
 
 ; ---------------------------------------------------------------------------
 ; -- Function BY_RETURN --
 _BY_RETURN:
-_BY_RETURN$N            = __LVSLOT_1
+_BY_RETURN$N            = __LVSLOT_2
 	STA _BY_RETURN$N
-_BY_RETURN$X            = __LVSLOT_1
+_BY_RETURN$X            = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 21:     if n == 0
 	LDA _BY_RETURN$N
 	BNE __ZAP_else_8
@@ -77,7 +74,6 @@ _BY_RETURN$X            = __LVSLOT_1
 	RTS
 __ZAP_else_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 24:         x = n * 2
-	LDA _BY_RETURN$N
 	ASL A
 	LDX #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 26:     return x
@@ -87,14 +83,13 @@ __ZAP_else_8:
 ; ---------------------------------------------------------------------------
 ; -- Procedure MAIN --
 _MAIN:
-_MAIN$I                 = __LVSLOT_1
-_MAIN$LAST              = __LVSLOT_2
+_MAIN$I                 = __LVSLOT_2
+_MAIN$LAST              = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 32:     r[0] = by_switch(0) + by_switch(1)
 	LDA #$00
 	JSR _BY_SWITCH
-	LDX #$00
 	PHA
-	TXA
+	LDA #$00
 	PHA
 	LDA #$01
 	JSR _BY_SWITCH
@@ -121,27 +116,23 @@ _MAIN$LAST              = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 34:     r[2] = by_switch(7)
 	LDA #$07
 	JSR _BY_SWITCH
-	LDX #$00
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 35:     r[3] = by_return(0) + by_return(4)
 	TXA
 	JSR _BY_RETURN
-	LDX #$00
 	PHA
-	TXA
+	LDA #$00
 	PHA
 	LDA #$04
 	JSR _BY_RETURN
-	LDX #$00
 	STA __TMP0
-	STX __TMP0+1
 	PLA
 	PLA
 	CLC
 	ADC __TMP0
 	TAY
-	TXA
+	LDA #$00
 	ADC __TMP0+1
 	TAX
 	TYA
@@ -166,7 +157,6 @@ __ZAP_repeat_11:
 	CMP #$02
 	BEQ __ZAP_repeat_cond_12
 __ZAP_repeat_cond_12:
-	LDA _MAIN$I
 	CMP #$05
 	BNE __ZAP_repeat_11
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 44:     r[4] = last
@@ -176,22 +166,21 @@ __ZAP_repeat_cond_12:
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 45:     for i = 0 to 4
 	STX _MAIN$I
+	LDA #$07
+	LDY #$00
 __ZAP_for_body_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 46:         switch i
-	LDA _MAIN$I
-	CMP #$03
+	CPY #$03
 	BNE __ZAP_for_cont_18
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 48:                 last = 7
-	LDA #$07
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 49:                 break
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 53:         r[5] = last
-	LDX #$00
 	STA _R+10
 	STX _R+11
 __ZAP_for_cont_18:
 	INC _MAIN$I
-	LDA _MAIN$I
-	CMP #$04
+	LDY _MAIN$I
+	CPY #$04
 	BCC __ZAP_for_body_17
 	RTS
 

@@ -44,27 +44,16 @@ _MAIN:
 _MAIN$ARR               = __LVSLOT_1
 _MAIN$SUM               = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/011-arrays-mixed/011-arrays-mixed.zap 6:     arr[0] = 1000
-	LDA #$E8
-	LDX #$03
-	STA _MAIN$ARR
-	STX _MAIN$ARR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/011-arrays-mixed/011-arrays-mixed.zap 7:     arr[1] = 2000
 	LDA #$D0
-	LDX #$07
 	STA _MAIN$ARR+2
-	STX _MAIN$ARR+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/011-arrays-mixed/011-arrays-mixed.zap 8:     arr[2] = 3000
 	LDA #$B8
 	STA _MAIN$ARR+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/011-arrays-mixed/011-arrays-mixed.zap 9:     sum = arr[0] + arr[1] + arr[2]
-	LDA _MAIN$ARR
+	LDA #$E8
 	CLC
 	ADC _MAIN$ARR+2
-	TAY
-	LDA _MAIN$ARR+1
-	ADC _MAIN$ARR+3
-	TAX
-	TYA
 	CLC
 	ADC _MAIN$ARR+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/011-arrays-mixed/011-arrays-mixed.zap 10:     result = sum

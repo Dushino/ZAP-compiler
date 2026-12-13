@@ -39,14 +39,12 @@ _MAIN$A                 = __LVSLOT_1
 _MAIN$B                 = __LVSLOT_2
 _MAIN$SUM               = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/016-comparison-operators/016-comparison-operators.zap 4:     byte a = 100
-	LDA #$64
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/016-comparison-operators/016-comparison-operators.zap 5:     byte b = 50
 	LDA #$32
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/016-comparison-operators/016-comparison-operators.zap 6:     byte sum = 0
 ; /home/dusan/src/ZAP-compiler/tests/pass/016-comparison-operators/016-comparison-operators.zap 8:     sum = a + b
-	LDA _MAIN$A
+	LDA #$64
 	CLC
 	ADC _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/016-comparison-operators/016-comparison-operators.zap 9:     result = sum

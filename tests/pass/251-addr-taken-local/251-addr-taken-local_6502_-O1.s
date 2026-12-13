@@ -96,7 +96,7 @@ _MAIN$P                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/251-addr-taken-local/251-addr-taken-local.zap 25:     second()
 	JSR _SECOND
 ; /home/dusan/src/ZAP-compiler/tests/pass/251-addr-taken-local/251-addr-taken-local.zap 26:     r3 = pick(x)            ; 100 = $64
-	LDA _MAIN$X
+	LDA #$63
 	JSR _PICK
 	STA _R3
 	RTS

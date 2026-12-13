@@ -45,17 +45,11 @@ GLOBAL_START:
 _MAIN:
 _MAIN$I                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 26:     byte i = 1
-	LDA #$01
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 27:     r[0] = LOWW(cp.z)           ; 34464
 	LDA __ARRAY_DATA_1+1
 	STA __MATH0
 	LDA __ARRAY_DATA_1+2
 	STA __MATH0+1
-	LDA __ARRAY_DATA_1+3
-	STA __MATH0+2
-	LDA __ARRAY_DATA_1+4
-	STA __MATH0+3
 	LDA __MATH0
 	LDX __MATH0+1
 	STA _R
@@ -71,7 +65,7 @@ _MAIN$I                 = __LVSLOT_1
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 30:     r[3] = cp.in.b[i]           ; 2
-	LDA _MAIN$I
+	LDA #$01
 	CLC
 	ADC #<__ARRAY_DATA_1
 	STA __TMP0
@@ -88,7 +82,7 @@ _MAIN$I                 = __LVSLOT_1
 	STA _R+8
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 32:     r[5] = LOWW(ca[i].z)        ; 14464
-	LDA _MAIN$I
+	LDA #$01
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -157,7 +151,7 @@ __ZAP_NO_CARRY_2:
 	STA _R+20
 	STX _R+21
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 38:     r[11] = pp[i]               ; 4660
-	LDA _MAIN$I
+	LDA #$01
 	ASL A
 	TAY
 	LDA __ARRAY_DATA_3,Y
@@ -170,14 +164,13 @@ __ZAP_NO_CARRY_2:
 	STA _R+24
 	STX _R+25
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 40:     r[13] = m[i][i + 1]         ; 0
-	LDA _MAIN$I
+	LDA #$01
 	STA __TMP3
 	ASL A
-	CLC
 	ADC __TMP3
 	ASL A
 	STA __TMP1
-	LDA _MAIN$I
+	LDA #$01
 	CLC
 	ADC #$01
 	ASL A
@@ -189,7 +182,7 @@ __ZAP_NO_CARRY_2:
 	STA _R+26
 	STX _R+27
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 41:     r[14] = m[0][i]             ; 2
-	LDA _MAIN$I
+	LDA #$01
 	ASL A
 	TAY
 	LDA __ARRAY_DATA_4,Y
@@ -202,7 +195,7 @@ __ZAP_NO_CARRY_2:
 	STA _R+30
 	STX _R+31
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 43:     r[16] = neg[i]              ; 9
-	LDY _MAIN$I
+	LDY #$01
 	LDA __ARRAY_DATA_5,Y
 	STA _R+32
 	STX _R+33
@@ -212,7 +205,6 @@ __ZAP_NO_CARRY_2:
 	STX _R+35
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 45:     r[18] = neg[i + 1]          ; 7
 	TYA
-	CLC
 	ADC #$01
 	TAY
 	LDA __ARRAY_DATA_5,Y
@@ -223,7 +215,7 @@ __ZAP_NO_CARRY_2:
 	STA _R+38
 	STX _R+39
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 47:     r[20] = str[i + 1]          ; 0
-	LDA _MAIN$I
+	LDA #$01
 	CLC
 	ADC #$01
 	TAY

@@ -25,7 +25,7 @@
 ; PIA (6520) Address Equates
 ; https://www.atariarchives.org/mapping/memorymap.php
 ;-------------------------------------------------------------------------
-.module "PIA"
+.module "PIA.zap"
 
 
 ; Read / write Addresses

@@ -1261,6 +1261,7 @@ __ZAP_LSHIFT_END_15:
 	LSR __TMP0
 	ROR A
 	LDX __TMP0
+	LDX #$00
 	JSR _PW
 ; /home/dusan/src/ZAP-compiler/tests/pass/270-mixed-width-args-returns-1/mixed-width-args-returns-1.zap 215:     res[21] = gw
 	LDA _GW

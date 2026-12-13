@@ -37,13 +37,11 @@ _MAIN:
 _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/030-conditional-true/030-conditional-true.zap 4:     byte x = 100
-	LDA #$64
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/030-conditional-true/030-conditional-true.zap 5:     byte y = 50
 	LDA #$32
 	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/030-conditional-true/030-conditional-true.zap 7:     if x > y 
-	LDA _MAIN$X
+	LDA #$64
 	CMP _MAIN$Y
 	BEQ __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/030-conditional-true/030-conditional-true.zap 8:         result = 1

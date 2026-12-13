@@ -90,8 +90,8 @@ __ZAP_ARR_COPY_1:
 	LDA #$AB
 	STA _GB+255
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 27:     gb[2] = $11
-	LDA #$11
-	STA _GB+2
+	LDY #$11
+	STY _GB+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 28:     gb[3] = $22
 	LDA #$22
 	STA _GB+3
@@ -112,8 +112,7 @@ __ZAP_ARR_COPY_1:
 	STA _GL+29
 	LDA #$22
 	STA _GL+30
-	LDA #$11
-	STA _GL+31
+	STY _GL+31
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 32:     big[299] = $77
 	LDA #$77
 	STA _BIG+299
@@ -123,11 +122,11 @@ __ZAP_ARR_COPY_1:
 	STA _MAIN$PA+2
 	STX _MAIN$PA+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 35:     r[0] = gb[j]            ; AB  boundary index 255
-	LDY _MAIN$J
+	LDY #$FF
 	LDA _GB,Y
 	STA _R
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 36:     r[1] = gb[i]            ; 11
-	LDY _MAIN$I
+	LDY #$02
 	LDA _GB,Y
 	STA _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 37:     r[2] = gb[i + 1]        ; 22  expression index
@@ -138,7 +137,7 @@ __ZAP_ARR_COPY_1:
 	LDA _GB,Y
 	STA _R+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 38:     r[3] = lb[i]            ; 07  local (ZP) array
-	LDY _MAIN$I
+	LDY #$02
 	LDA _MAIN$LB,Y
 	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 39:     r[4] = lb[IDX3]         ; 08  constant (named) index
@@ -162,18 +161,14 @@ __ZAP_ARR_COPY_1:
 	LDA _MAIN$W+1
 	STA _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 44:     w = gw[127]             ; BEEF boundary index 127
-	LDA _GW+254
-	STA _MAIN$W
-	LDA _GW+255
-	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 45:     r[8] = low(w)           ; EF
-	LDA _MAIN$W
+	LDA #$EF
 	STA _R+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 46:     r[9] = high(w)          ; BE
-	LDA _MAIN$W+1
+	LDA #$BE
 	STA _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 47:     w = gb[i]               ; byte element into word: X must be 0
-	LDY _MAIN$I
+	LDY #$02
 	LDA _GB,Y
 	STA _MAIN$W
 	LDA #$00
@@ -201,8 +196,7 @@ __ZAP_ARR_COPY_1:
 	LDA _MAIN$L
 	STA _R+12
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 52:     r[13] = high(highw(l))  ; 11
-	LDX _MAIN$L+3
-	TXA
+	LDA _MAIN$L+3
 	STA _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 53:     r[14] = lb[lb[0] - 4]   ; lb[1] = 06  nested subscript index
 	LDA _MAIN$LB
@@ -218,37 +212,31 @@ __ZAP_ARR_COPY_1:
 	LDA _GB,Y
 	STA _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 55:     r[16] = big[299]        ; 77  large array (generic path)
-	LDA _BIG+299
+	LDA #$77
 	STA _R+16
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 56:     r[17] = (pa[1])^        ; 63  pointer array element
 	LDX #$02
 	LDA (_MAIN$PA,X)
 	STA _R+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 57:     w = gw[i] + gw[i]       ; 0204
-	LDA _MAIN$I
+	TXA
 	ASL A
 	TAY
-	LDA _MAIN$I
+	TXA
 	ASL A
 	TAX
-	CLC
 	LDA _GW,Y
 	ADC _GW,X
-	STA _MAIN$W
-	LDA _GW+1,Y
-	ADC _GW+1,X
-	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 58:     r[18] = low(w)          ; 04
-	LDA _MAIN$W
 	STA _R+18
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 59:     r[19] = cb[3] + cb[i]   ; 28 + 1E = 46
 	LDA __ARRAY_DATA_2+3
-	LDY _MAIN$I
+	LDY #$02
 	CLC
 	ADC __ARRAY_DATA_2,Y
 	STA _R+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 60:     if gb[j] == $AB
-	LDY _MAIN$J
+	LDY #$FF
 	LDA _GB,Y
 	CMP #$AB
 	BNE __ZAP_else_2
@@ -257,7 +245,7 @@ __ZAP_ARR_COPY_1:
 	STA _R+20
 __ZAP_else_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/252-indexed-array-read/252-indexed-array-read.zap 63:     r[21] = pick(gb[i])     ; 12
-	LDY _MAIN$I
+	LDY #$02
 	LDA _GB,Y
 	JSR _PICK
 	STA _R+21

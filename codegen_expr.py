@@ -4685,9 +4685,10 @@ class CodeGen:
                 lbl: str = code.split(":", 1)[0]
                 if self._FWD_ONLY_LABEL_RE.match(lbl) is None:
                     return False
-                reached: bool = state != "dead" or lbl in preds
-                ok: bool = (state != "invalid" and preds.get(lbl, True)
-                            and not self._label_is_referenced(lbl, upto=pos))
+                # a branch from code before the cache point comes without the value
+                earlier: bool = self._label_is_referenced(lbl, upto=pos)
+                reached: bool = state != "dead" or lbl in preds or earlier
+                ok: bool = state != "invalid" and preds.get(lbl, True) and not earlier
                 state = ("valid" if ok else "invalid") if reached else "dead"
                 continue
             parts = code.split(None, 1)
@@ -6712,8 +6713,8 @@ class CodeGen:
         prev_assign_type: SemType | None = self.assign_target_type
         prev_suppress_return_x: bool = self.suppress_byte_return_x
         self.assign_target_type = ctx_type
-        if ctx_type.base == "BYTE" and not ctx_type.is_pointer:
-            self.suppress_byte_return_x = True
+        # an argument does not inherit the flag from the assignment around the call
+        self.suppress_byte_return_x = ctx_type.base == "BYTE" and not ctx_type.is_pointer
         try:
             self.gen_expr(rhs)
         finally:
@@ -7947,24 +7948,10 @@ class CodeGen:
                         reg_case = "three_bytes"
                         reg_y_index = 2
 
-            # Fast path: only register args (no memory params to store)
-            if reg_case == "word0" and reg_indices == {0}:
-                arg = next(a for i, _, _, _, a in resolved if i == 0)
-                prev_force: bool = self.force_word_result
-                self.force_word_result = True
-                try:
-                    self.gen_expr(arg)
-                finally:
-                    self.force_word_result = prev_force
-                return
-            if reg_case == "byte0" and reg_indices == {0}:
-                arg = next(a for i, _, _, _, a in resolved if i == 0)
-                prev_suppress: bool = self.suppress_byte_return_x
-                self.suppress_byte_return_x = True
-                try:
-                    self.gen_expr(arg)
-                finally:
-                    self.suppress_byte_return_x = prev_suppress
+            # The only argument goes to a register
+            if reg_case in ("word0", "byte0") and reg_indices == {0} and len(resolved) == 1:
+                _, _, _, sem, arg = resolved[0]
+                self._gen_reg_arg_value(arg, sem)
                 return
 
         restore_ops: list[str] = []
@@ -8952,13 +8939,9 @@ class CodeGen:
                     self.gen_expr(_zb_word_expr)
                     self.emit("\tSTX TMP0")
                     self.emit("\tORA TMP0")
-                if cond.op == BinOp.NE:
-                    self.emit(f"\tBNE {lbl_true}")
-                    self.emit(f"\tJMP {lbl_false}")
-                else:  # EQ
-                    self.emit(f"\tBNE {lbl_false}")
-                    # fall through to lbl_true handled by caller
-                    self.emit(f"\tJMP {lbl_true}")
+                # lbl_false may be out of the range of a branch
+                self.emit(f"\t{'BNE' if cond.op == BinOp.NE else 'BEQ'} {lbl_true}")
+                self.emit(f"\tJMP {lbl_false}")
                 return
 
         if is_32bit:
@@ -9140,8 +9123,10 @@ class CodeGen:
                                 self.emit(f"\tBNE {lbl_true}")
                                 load_left_low()
                                 self.emit(f"\tCMP {cmp_lo}")
-                                self.emit(f"\tBEQ {lbl_false}")
+                                lbl_else_tmp = self.new_label("REL_ELSE_TMP")
+                                self.emit(f"\tBEQ {lbl_else_tmp}")     # lbl_false may be too far
                                 self.emit(f"\tBCS {lbl_true}")
+                                self.emit(f"{lbl_else_tmp}:")
                                 self.emit(f"\tJMP {lbl_false}")
                                 return
                             if cond.op == BinOp.GE:

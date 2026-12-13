@@ -58,8 +58,8 @@ _MAIN$Q                 = __LVSLOT_2
 	STA _MAIN$Q
 	STX _MAIN$Q+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/289-xor-parentheses/xor-parentheses.zap 8:     r[0] = a ^ (b + 1)
-	LDA _MAIN$B
-	LDX _MAIN$B+1
+	LDA #$0F
+	LDX #$00
 	CLC
 	ADC #$01
 	BCC __ZAP_NO_CARRY_1
@@ -74,8 +74,8 @@ __ZAP_NO_CARRY_1:
 	STA _R
 	STX _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/289-xor-parentheses/xor-parentheses.zap 9:     r[1] = (a + 1) ^ (b + 2)
-	LDA _MAIN$A
-	LDX _MAIN$A+1
+	LDA #$F0
+	LDX #$00
 	CLC
 	ADC #$01
 	BCC __ZAP_NO_CARRY_2
@@ -83,8 +83,8 @@ __ZAP_NO_CARRY_1:
 __ZAP_NO_CARRY_2:
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$B
-	LDX _MAIN$B+1
+	LDA #$0F
+	LDX #$00
 	CLC
 	ADC #$02
 	BCC __ZAP_NO_CARRY_3
@@ -99,26 +99,21 @@ __ZAP_NO_CARRY_3:
 	STA _R+2
 	STX _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/289-xor-parentheses/xor-parentheses.zap 10:     r[2] = a ^ ~b
-	LDA _MAIN$B
+	LDA #$0F
 	EOR #$FF
 	TAY
-	LDA _MAIN$B+1
+	LDA #$00
 	EOR #$FF
 	TAX
 	TYA
 	EOR _MAIN$A
-	TAY
-	TXA
-	EOR _MAIN$A+1
-	TAX
-	TYA
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/289-xor-parentheses/xor-parentheses.zap 11:     r[3] = (a) ^ b
-	LDA _MAIN$A
+	TYA
 	EOR _MAIN$B
 	TAY
-	LDA _MAIN$A+1
+	LDA #$00
 	EOR _MAIN$B+1
 	TAX
 	TYA
@@ -174,23 +169,17 @@ __ZAP_NO_CARRY_3:
 	STA _R+12
 	STX _R+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/289-xor-parentheses/xor-parentheses.zap 15:     r[7] = (a & 48) ^ ~(b)
-	LDA _MAIN$A
+	LDA #$F0
 	AND #$30
 	STA __TMP1
-	STZ __TMP1+1
-	LDA _MAIN$B
+	LDA #$0F
 	EOR #$FF
 	TAY
-	LDA _MAIN$B+1
+	LDA #$00
 	EOR #$FF
 	TAX
 	TYA
 	EOR __TMP1
-	TAY
-	TXA
-	EOR __TMP1+1
-	TAX
-	TYA
 	STA _R+14
 	STX _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/289-xor-parentheses/xor-parentheses.zap 16:     (p + 0)^ = 5

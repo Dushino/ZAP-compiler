@@ -64,7 +64,6 @@ GLOBAL_START:
 _MAKE_FLAT:
 _MAKE_FLAT$T            = __LVSLOT_1
 _MAKE_FLAT$V            = __LVSLOT_2
-	STA _MAKE_FLAT$T
 _MAKE_FLAT$R            = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 40:     r.tag = t
 	STA _MAKE_FLAT$R
@@ -114,16 +113,16 @@ _MAIN:
 	LDA #$09
 	STA _S1+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 51:     if s1.val == $12345678
-	LDA _S1+4
+	LDA #$12
 	CMP #$12
 	BNE __ZAP_else_1
-	LDA _S1+3
+	LDA #$34
 	CMP #$34
 	BNE __ZAP_else_1
-	LDA _S1+2
+	LDA #$56
 	CMP #$56
 	BNE __ZAP_else_1
-	LDA _S1+1
+	LDA #$78
 	CMP #$78
 	BNE __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 52:         result = result + 1
@@ -146,13 +145,13 @@ __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 59:     if farr[1].val == $ABCD1234
 	CMP #$AB
 	BNE __ZAP_else_5
-	LDA _FARR+9
+	LDA #$CD
 	CMP #$CD
 	BNE __ZAP_else_5
-	LDA _FARR+8
+	LDA #$12
 	CMP #$12
 	BNE __ZAP_else_5
-	LDA _FARR+7
+	LDA #$34
 	CMP #$34
 	BNE __ZAP_else_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 60:         result = result + 1
@@ -222,13 +221,13 @@ __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 74:     if ou.sub.n == $0A0B0C0D
 	CMP #$0A
 	BNE __ZAP_else_13
-	LDA _OU+3
+	LDA #$0B
 	CMP #$0B
 	BNE __ZAP_else_13
-	LDA _OU+2
+	LDA #$0C
 	CMP #$0C
 	BNE __ZAP_else_13
-	LDA _OU+1
+	LDA #$0D
 	CMP #$0D
 	BNE __ZAP_else_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 75:         result = result + 1
@@ -248,13 +247,13 @@ __ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 81:     if ouarr[0].sub.n == $DEADBEEF
 	CMP #$DE
 	BNE __ZAP_else_17
-	LDA _OUARR+3
+	LDA #$AD
 	CMP #$AD
 	BNE __ZAP_else_17
-	LDA _OUARR+2
+	LDA #$BE
 	CMP #$BE
 	BNE __ZAP_else_17
-	LDA _OUARR+1
+	LDA #$EF
 	CMP #$EF
 	BNE __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/164-struct-long-field/164-struct-long-field.zap 82:         result = result + 1

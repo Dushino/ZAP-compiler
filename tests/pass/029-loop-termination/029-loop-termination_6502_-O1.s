@@ -47,7 +47,6 @@ __ZAP_while_1:
 	JMP __ZAP_while_1
 __ZAP_endwhile_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/029-loop-termination/029-loop-termination.zap 11:     result = val
-	LDA _MAIN$VAL
 	STA _RESULT
 	RTS
 

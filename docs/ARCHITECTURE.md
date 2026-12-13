@@ -57,6 +57,7 @@ Source file (.zap)
      ▼
 8. Post-processing
    ├── Register Opt.    regopt.py           Values and liveness of registers, flags, memory (-O1)
+   │                    asm_flow.py         Control flow, routines, loops for regopt.py
    ├── Control flow     codegen_expr.py     Tail calls, branch threading, dead code (-O1)
    ├── Branch inversion codegen_expr.py     Bxx skip / JMP target → B~xx target
    ├── Jump Threading   jump_threading.py   Eliminates redundant branch/jump chains
@@ -92,7 +93,9 @@ Output assembly (.s)    ca65 format
 | `dce.py` | ~100 | Dead code elimination |
 | `jump_threading.py` | ~110 | Jump chain threading |
 | `label_cleanup.py` | ~90 | Unused label removal |
-| `regopt.py` | ~1100 | Register / flag / memory value tracking pass (-O1) |
+| `regopt.py` | ~850 | Register / flag / memory value tracking pass (-O1) |
+| `asm_flow.py` | ~1150 | Control flow graph of the assembly, summaries of routines, facts across labels, loops (-O1) |
+| `asm_model.py` | ~280 | Model of one 6502/65C02 instruction: operand, registers, flags and memory it uses |
 | `asm_blocks.py` | ~60 | Hides user ASM blocks from the text passes |
 | `codegen_expr.py` | ~9850 | Code generation + control-flow passes |
 | `errors.py` | ~80 | `SemanticError` with file/line/col context |
@@ -332,8 +335,8 @@ and missed aliases, branch targets, changed index registers and ASM blocks.
 
 User `asm … end` blocks are emitted verbatim. The text passes never see them:
 `asm_blocks.hide_asm_blocks()` replaces every block by one opaque line with its size, and
-`restore_asm_blocks()` puts it back. `regopt.py` sees the block markers and treats a block
-as a barrier where everything is live.
+`restore_asm_blocks()` puts it back. For `regopt.py` a block is a barrier where everything is
+live; its instructions are only read, to find the registers and variables that it changes.
 
 ### Register value tracking (`regopt.py`)
 
@@ -345,10 +348,11 @@ immediates, direct and indirect reads).
 Liveness of registers, flags and memory is computed over the whole program:
 
 - branch and `JMP` targets are known labels; an unknown target keeps everything live;
-- `JSR f`: what is live at the entry of `f` or after the call; the math routines read only
-  `__MATH0/1` and `__TMPn`;
-- `RTS`: the registers; a flag only if some call in the program uses the flag it returns
-  (all flags when an ASM block calls a routine); slot-shared locals and `__TMPn` are dead.
+- `JSR f`: what `f` reads, and what is live after the call and can pass through `f`; the math
+  routines read only `__MATH0/1` and `__TMPn`;
+- `RTS`: what is live after the calls that can return there, and the registers that the routine
+  keeps. If it can be called from an unknown place (ASM block, table, module export), a
+  function needs all registers and a procedure none; slot-shared locals and `__TMPn` are dead.
 
 Rewrites, applied to a segment until nothing changes (after each one the state is updated
 only where it can differ):
@@ -361,9 +365,14 @@ only where it can differ):
 - a conditional branch with a known flag is removed or becomes `JMP`;
 - store of the value a cell already holds, or store overwritten before it is read, removed;
 - zero stored with `STZ` (65C02) or a register holding zero (6502);
-- `(p),Y` with Y = 0 → `(p)` (65C02).
+- `(p),Y` with Y = 0 → `(p)` (65C02);
+- `INC m / LDY m` with Y = m → `INY / STY m`; `LDA m` → `LDA #n` when m has a known value;
+- `LDA #n / STA a … LDA #n / STA b` → `LDX #n / STX a … STX b` when X (or Y) is free.
 
-Nothing is carried across a label. VOLATILE, PORT and fixed-address operands are never
+A segment starts with the facts that hold on every path to it (next section), limited to
+registers and variables that are live there; so no rewrite in another segment can remove them.
+
+VOLATILE, PORT and fixed-address operands are never
 tracked: the code generator collects their labels in `CodeGen.volatile_labels`, which also
 guards the AST-level dead-store elimination, the index-register cache and the FOR-loop
 shortcuts. An indirect access that must always happen (`PEEK`, `POKE`, data behind a
@@ -372,13 +381,47 @@ shortcuts. An indirect access that must always happen (`PEEK`, `POKE`, data behi
 local, is optimised. A variable shared with an interrupt handler must therefore be declared
 `volatile`.
 
+### Calls and loops (`asm_flow.py`)
+
+| Class | What it computes |
+|---|---|
+| `Code` | Lines → nodes (instruction, label, barrier). An ASM block is one opaque node in `nodes`; in `full` its instructions are nodes as well |
+| `Code.taken` | Variables whose address is used (`#<name`, tables, names in ASM blocks). Only these can be changed or read through a pointer, by `POKE` or by unknown code such as the operating system |
+| `Flow` | Successors, predecessors, callers; labels whose address is used can be entered from anywhere |
+| `Routines` | Over the call tree (fixed point, recursion included): registers a routine keeps, reads, lets through; variables it reads and writes. Registers, stack and N/Z are followed symbolically, so `PHA … PLA` and `TXA / PHA … PLA / TAX` count as "keeps". `TSX`, `TXS`, taking the return address and unknown code: everything is changed |
+| `Facts` | Forward over the whole code: constants and variables whose value A, X and Y hold on every path to a node; variables with a known value |
+| `Loop` | Tree of loops = strongly connected parts of the graph, with all edges that enter them |
+| `LoopPass` | The rewrites below |
+
+When the segments do not change any more, `LoopPass.run()` does the first of these steps that
+finds something, and the analysis starts again:
+
+1. loads and transfers of a value that the register already has are removed (`LDA m` → `TXA`
+   when X holds m);
+2. all writes of a register in a loop load the same value: the load moves in front of every
+   entry of the loop (before the label, or before the `JMP` into the loop). Outer loops first.
+   `LDA i / CMP #n` does not count when X or Y can be used instead;
+3. `LDA i / CMP #n … TAY` → `LDY i / CPY #n`;
+4. a variable loaded at the beginning of a loop is kept in the register by the end of the
+   loop (`LDA i / CMP #n` → `LDY i / CPY #n`, `INC i` → `INY / STY i`); the load then remains
+   only in front of the loop. If nothing reads `i`, the `STY` is removed as a dead store;
+5. `LDA #n / STA v` in a loop that does not use X or Y → `LDY #n` in front of it, `STY v`.
+
+Conditions: the register and N/Z are dead where the new load is inserted; the number of inserted
+loads is not higher than the number of removed ones; volatile variables and variables written
+by an interrupt handler (code that ends with `RTI` or jumps to an unknown address) are not
+considered. Two changes that could influence each other are never made after one analysis.
+
+Tests: `generated_tests/flow/asmfuzz.py` (random assembly, both versions run in an emulator),
+`fuzz.py` (random ZAP programs in four variants), `check_loops.py` (what stays in a loop).
+
 ---
 
 ## Module System
 
 `.module` files export their symbols and procedures for use by including files. The module system:
 - Loads every file once; files that include each other are accepted, but types are not visible across such a cycle.
-- Hides names marked `#NOEXPORT` in a `.module` file: types from the parser (`exported_types`), procedures in `ProcTable`, variables, constants and functions in `symbols.check_exported()`, which compares the file of the use with the file of the owner and prints a warning.
+- Hides names marked `#NOEXPORT` in a `.module` file: types from the parser (`exported_types`), procedures in `ProcTable`, variables, constants and functions in `symbols.check_exported()`, which compares the file of the use with the file of the owner.
 - Finds `.module` and `.include` lines in one place (`_split_directives`), outside of ASM blocks.
 - Ensures module constructors (`proc Constructor()`) are always included even if not directly called.
 - Propagates struct and enum definitions across module boundaries.

@@ -51,24 +51,19 @@ _MAIN$C                 = __LVSLOT_3
 _MAIN$D                 = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/243-negative-literals/243-negative-literals.zap 18:     byte a = -5        ; two's complement byte: 256 - 5 = 251 = $FB
 ; /home/dusan/src/ZAP-compiler/tests/pass/243-negative-literals/243-negative-literals.zap 19:     byte b = -1        ; two's complement byte: 256 - 1 = 255 = $FF
-	LDA #$FF
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/243-negative-literals/243-negative-literals.zap 20:     byte c = -128      ; two's complement byte: 256 - 128 = 128 = $80
-	LDA #$80
-	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/243-negative-literals/243-negative-literals.zap 22:     d = 0 - 5          ; runtime subtraction, same result: 251
 	LDA #$FB
-	STA _MAIN$D
 ; /home/dusan/src/ZAP-compiler/tests/pass/243-negative-literals/243-negative-literals.zap 24:     result1 = a
 	STA _RESULT1
 ; /home/dusan/src/ZAP-compiler/tests/pass/243-negative-literals/243-negative-literals.zap 25:     result2 = b
-	LDA _MAIN$B
+	LDA #$FF
 	STA _RESULT2
 ; /home/dusan/src/ZAP-compiler/tests/pass/243-negative-literals/243-negative-literals.zap 26:     result3 = c
-	LDA _MAIN$C
+	LDA #$80
 	STA _RESULT3
 ; /home/dusan/src/ZAP-compiler/tests/pass/243-negative-literals/243-negative-literals.zap 27:     result4 = d
-	LDA _MAIN$D
+	LDA #$FB
 	STA _RESULT4
 	RTS
 

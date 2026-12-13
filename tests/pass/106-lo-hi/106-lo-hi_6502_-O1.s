@@ -55,15 +55,7 @@ _MAIN:
 _MAIN$B                 = __LVSLOT_1
 _MAIN$PTR               = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/106-lo-hi/106-lo-hi.zap 12:     word b = $2345
-	LDA #$45
-	STA _MAIN$B
-	LDA #$23
-	STA _MAIN$B+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/106-lo-hi/106-lo-hi.zap 13:     byte ^ptr = 40000    
-	LDA #$40
-	STA _MAIN$PTR
-	LDA #$9C
-	STA _MAIN$PTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/106-lo-hi/106-lo-hi.zap 15:     result1 = low(a)
 	LDA #$34
 	STA _RESULT1
@@ -71,16 +63,16 @@ _MAIN$PTR               = __LVSLOT_2
 	LDA #$12
 	STA _RESULT2
 ; /home/dusan/src/ZAP-compiler/tests/pass/106-lo-hi/106-lo-hi.zap 18:     result3 = low(b)
-	LDA _MAIN$B
+	LDA #$45
 	STA _RESULT3
 ; /home/dusan/src/ZAP-compiler/tests/pass/106-lo-hi/106-lo-hi.zap 19:     result4 = high(b)   
-	LDA _MAIN$B+1
+	LDA #$23
 	STA _RESULT4
 ; /home/dusan/src/ZAP-compiler/tests/pass/106-lo-hi/106-lo-hi.zap 21:     result5 = low(ptr)
-	LDA _MAIN$PTR
+	LDA #$40
 	STA _RESULT5
 ; /home/dusan/src/ZAP-compiler/tests/pass/106-lo-hi/106-lo-hi.zap 22:     result6 = high(ptr)   
-	LDA _MAIN$PTR+1
+	LDA #$9C
 	STA _RESULT6
 	RTS
 

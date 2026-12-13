@@ -43,13 +43,9 @@ GLOBAL_START:
 _MAIN:
 _MAIN$W                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 17:     word w = 100
-	LDA #$64
-	STA _MAIN$W
-	LDA #$00
-	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 20:     w *= 3
-	LDA _MAIN$W
-	LDX _MAIN$W+1
+	LDA #$64
+	LDX #$00
 	STA __TMP3
 	STX __TMP3+1
 	STX __TMP4
@@ -74,8 +70,6 @@ _MAIN$W                 = __LVSLOT_1
 	INC _RESULT
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 26:     w /= 5
-	LDA _MAIN$W
-	LDX _MAIN$W+1
 	STA __MATH0
 	STX __MATH0+1
 	LDA #$05
@@ -91,8 +85,6 @@ __ZAP_else_1:
 	INC _RESULT
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 32:     w %= 17
-	LDA _MAIN$W
-	LDX _MAIN$W+1
 	STA __MATH0
 	STX __MATH0+1
 	LDA #$11
@@ -108,7 +100,6 @@ __ZAP_else_5:
 	INC _RESULT
 __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 38:     w &= $0F
-	LDA _MAIN$W
 	AND #$0F
 	STA _MAIN$W
 	LDA #$00
@@ -117,30 +108,23 @@ __ZAP_else_9:
 	LDA _MAIN$W
 	CMP #$09
 	BNE __ZAP_else_13
-	LDX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 40:         result = result + 1
 	INC _RESULT
 __ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 44:     w |= $F0
-	LDA _MAIN$W
 	ORA #$F0
 	STA _MAIN$W
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 45:     if w == $F9
 	CMP #$F9
 	BNE __ZAP_else_17
-	LDX _MAIN$W+1
-	BNE __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 46:         result = result + 1
 	INC _RESULT
 __ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 50:     w ^= $FF
-	LDA _MAIN$W
 	EOR #$FF
 	STA _MAIN$W
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 51:     if w == 6
 	CMP #$06
-	BNE __ZAP_else_21
-	LDX _MAIN$W+1
 	BNE __ZAP_else_21
 ; /home/dusan/src/ZAP-compiler/tests/pass/233-word-compound-full/233-word-compound-full.zap 52:         result = result + 1
 	INC _RESULT

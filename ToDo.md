@@ -60,7 +60,7 @@
 
 ## Optimisations proposed by the user (2026-12-12) — after the open errors are solved
 
-[ ] **Register loads that do not change in a loop → before the loop.** Example from benchmarks.s (`test_e()`, `for i=0 to max / flags[i] = 1`):
+[x] **Register loads that do not change in a loop → before the loop.** Example from benchmarks.s (`test_e()`, `for i=0 to max / flags[i] = 1`):
     `L: LDA #$01 / LDY #$00 / STA (__TMP0),Y / INC __TMP0 … / INC i … / LDX i+1 / CPX #$20 / BCC L`
     → `LDY #$00` (and `LDA #$01`) once before `L`. In general: any register that is set to the same value in every pass and not changed elsewhere in the loop.
     A longer peephole window does not help, because the loop can have any length. Proposal (regopt.py, which already has segments, branch targets and liveness over the whole program):
@@ -68,11 +68,18 @@
     2. for `LDr #k` (or `LDr m`, if nothing in the loop writes `m` and it is not volatile) inside the loop: `r` has no other definition in the loop and is not live at `L` from outside → move the load in front of `L`; when the loop is entered by `JMP __ZAP_for_next_N`, in front of that jump;
     3. the length of the loop does not matter, only the sets "registers / cells written in the loop". The same information lets values be carried across labels (see the item in the regopt section: value at a label = what all predecessors agree on), and solves the +2 cycles per pass of the running pointer (section C1).
     Estimate for the example: 34 → 30 cycles per pass. When `i` is used only for the running pointer, the test could compare the pointer with its end address and `INC i` disappears: → about 22 cycles
-[ ] **Registers that a called routine does not change.** Today every `JSR` makes A, X, Y unknown. Compute for every routine the set of registers it changes, over the call tree (fixed point; recursion and unknown targets = all registers; runtime routines `__MUL8` … included; ASM blocks: all registers, or read the instructions of the block). Then
+    — DONE 2026-12-12 (`asm_flow.py`, tests 334 and 335, `generated_tests/flow/`): constants and variables; also the loop variable stays in X / Y (`LDA i / CMP #40` → `INY / CPY #40`), so `for i = 0 to 40 / a[i] = 7` has 4 instructions per pass (before: 7)
+[x] **Registers that a called routine does not change.** Today every `JSR` makes A, X, Y unknown. Compute for every routine the set of registers it changes, over the call tree (fixed point; recursion and unknown targets = all registers; runtime routines `__MUL8` … included; ASM blocks: all registers, or read the instructions of the block). Then
     - a loop that contains a call can use the optimisation above,
     - a sequence of calls need not load the same value again (`LDA #1 / JSR f / LDA #1 / JSR g`).
     A register also counts as unchanged when the routine saves and restores it: `PHA … PLA`, `TXA / PHA … PLA / TAX`, `TYA / PHA … PLA / TAY`, on the 65C02 also `PHX / PLX / PHY / PLY`, and transfers `TAX / TXA / TAY / TYA` (`TSX / TXS` → give up). regopt already follows values through transfers and the stack, so the condition is: at every `RTS` the register holds the value it had at the entry of the routine.
     The same summary for memory (cells a routine reads / writes) would help the item "every JSR keeps all memory live". Do both proposals together: they need the same control flow graph and routine summaries
+    — DONE 2026-12-12: `asm_flow.Routines` (registers kept, read, passed through; variables written), #asm routines included
+Follow-ups:
+[x] A constant that is stored in a loop where A is busy: use a free X or Y, outside of loops, too — DONE 2026-12-12 (`LoopPass._constant_in_free_register`, `regopt._constant_in_free_register`)
+[ ] WORD loop variable used only for a running pointer: compare the pointer with its end address and drop `INC i`
+[ ] Loops with a WORD counter: keep the low byte in X / Y like a BYTE counter
+[ ] ASM blocks in a loop make all registers live; a block whose instructions are all known could be analysed like a #asm routine (needs a decision: may a block rely on registers set by the code before it?)
 
 ## One treatment of <expression> in every place (requested by the user, 2026-12-12)
 
@@ -95,20 +102,21 @@ Intended differences (documented, no change): LONG passed to a WORD parameter, W
 
 ## Found during the check of the documentation (2026-12-12)
 
-[x] `#NOEXPORT` checked for functions, variables and constants, too — DONE 2026-12-12: a warning (`symbols.check_exported`), because the BIOS uses such a variable (`cursor_cnt` of vga.zap in system.zap:70)
-[ ] Decide (user): turn that warning into an error, as for procedures and types
+[x] `#NOEXPORT` checked for functions, variables and constants, too — DONE 2026-12-12: an error (`symbols.check_exported`; decided by the user)
+[x] BIOS (other repo): src/system.zap:70 writes `CURSOR_CNT`, which is `#noexport` in src/vga.zap — an error now; remove the modifier or add a procedure to vga.zap — DONE 2026-12-12 (by the user)
 [x] Types of an included file without `.module` needed `#EXPORT`, procedures and variables did not — DONE 2026-12-12: everything of a plain file is visible
 [x] Conditional directives of ca65 (`.if` ... `.endif`) inside ASM blocks collided with the ZAP preprocessor — DONE 2026-12-12 (test 330)
 [x] `for i = 0 to 256` with a BYTE `i` never ends — DONE 2026-12-12: warning (`warn_endless_for`)
 [x] Recursive calls compiled without a warning, although locals are not on a stack — DONE 2026-12-12: warning when a local is needed after the call
-[ ] BIOS (other repo): lib/atari/PIA.zap contains `.moduloe "PIA.zap"`, which is an error now (nothing includes the file); delete the line like in this repo
+[x] BIOS (other repo): lib/atari/PIA.zap contains `.moduloe "PIA.zap"`, which is an error now (nothing includes the file); delete the line like in this repo — DONE 2026-12-12 (by the user)
+[ ] BIOS (other repo): `IRQ_HANDLER` in src/system.zap saves only A, but changes Y (`ldy _ACIA_WPOS` … `iny`) — add `phy` / `ply`. With -O1 the program now keeps values in Y much longer (e.g. `LDY _ACIA_RPOS / CPY _ACIA_WPOS` … `LDA (buffer),Y`), so a received character can destroy them
 [ ] PDF versions in docs/ are older than the *.md files — regenerate
-[ ] VS Code extension: snippet `ford` and the AI prompt used `downto`, which does not exist — corrected in the sources, the .vsix has to be rebuilt
+[x] VS Code extension: snippet `ford` and the AI prompt used `downto`, which does not exist — corrected in the sources, the .vsix has to be rebuilt — DONE 2026-12-12 (rebuilt and deployed by the user)
 
 ## Follow-ups of the operand / address rewrite (2026-12-12)
 
-[ ] regopt: a local whose address is never taken (`#<LABEL` nowhere in the code) cannot be read or written through a pointer or by a called routine; today every indirect access and every JSR keeps all memory live (dead `STA _P$I` stores of parameters remain)
-[ ] regopt: liveness of the registers at RTS from the actual callers (as is done for the flags)
+[x] regopt: a local whose address is never taken (`#<LABEL` nowhere in the code) cannot be read or written through a pointer or by a called routine; today every indirect access and every JSR keeps all memory live (dead `STA _P$I` stores of parameters remain) — DONE 2026-12-12 (`Code.taken`, `Routine.looks_at`; for globals, too)
+[x] regopt: liveness of the registers at RTS from the actual callers (as is done for the flags) — DONE 2026-12-12 (`Flow.returns`)
 [x] `h.ptr[i]`, `pa[k][i]` and `(h.ptr + i)^` (pointer in a field or array element) — DONE 2026-12-12 (`pointer_subscript`, test 331)
 [x] `word_array[k] = pointer` is rejected ("Cannot assign address to lvalue") while `word_var = pointer` is allowed — DONE 2026-12-12: allowed for every target
 [ ] `a[f()] op= e` evaluates `f()` twice (documented: exactly `a[f()] = a[f()] op e`); evaluating the target once like C would need a temporary address
@@ -153,7 +161,7 @@ Intended differences (documented, no change): LONG passed to a WORD parameter, W
 [x] `continue` in a `for` performs the step, then the test (C-like) — user decision 2026-12-11, implemented (`for_cont` label)
 [x] Variable step uses the same rotated loop (`_gen_for`; `_gen_for_general` removed); a variable step is treated as positive (documented)
 [ ] BYTE loops counting up to a constant could count a hidden register (`LDX #n / … / DEX / BNE`) when the variable is not used after the loop; this needs liveness of the loop variable
-[ ] After `STZ i` the entry test reloads `LDA i` (regopt could use `LDA #0`); `0 < n` could be `LDA n / BEQ`
+[ ] (`LDA i` → `LDA #0` after `STZ i`: DONE 2026-12-12); `0 < n` could be `LDA n / BEQ`
 [x] `high(big[299])` with a constant index into a large array builds the pointer at run time (`LDA #$56 / LDX #$02 / ADC #<_BIG …`); a constant index should give `LDA _BIG+599` — DONE 2026-12-12
 
 Here is the full audit report with implementation plan.

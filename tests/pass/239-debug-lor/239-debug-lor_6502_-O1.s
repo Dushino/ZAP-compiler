@@ -102,12 +102,9 @@ __ZAP_then_14:
 	STA _R3
 __ZAP_else_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 33:     if r.flag || 0
-	LDA _R
-	BEQ __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 34:         r4 = 1
 	LDA #$01
 	STA _R4
-__ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/239-debug-lor/239-debug-lor.zap 37:     if arr[1] && arr[1]
 	LDA _ARR+1
 	BEQ __ZAP_else_22

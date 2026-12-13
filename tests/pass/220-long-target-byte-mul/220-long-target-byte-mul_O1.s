@@ -77,15 +77,13 @@ _MAIN$LL                = __LVSLOT_3
 	INC _RESULT
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 23:     aa = 200
-	LDA #$C8
-	STA _MAIN$AA
+	LDX #$C8
+	STX _MAIN$AA
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 24:     bb = 5
 	LDA #$05
 	STA _MAIN$BB
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 25:     ll = aa / bb
-	LDA _MAIN$AA
-	STA __MATH0
-	LDA _MAIN$BB
+	STX __MATH0
 	JSR __DIV8_A
 	LDA __MATH0
 	STA _MAIN$LL
@@ -108,15 +106,13 @@ __ZAP_else_1:
 	INC _RESULT
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 31:     aa = 200
-	LDA #$C8
-	STA _MAIN$AA
+	LDX #$C8
+	STX _MAIN$AA
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 32:     bb = 7
 	LDA #$07
 	STA _MAIN$BB
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 33:     ll = aa % bb
-	LDA _MAIN$AA
-	STA __MATH0
-	LDA _MAIN$BB
+	STX __MATH0
 	JSR __MOD8_A
 	LDA __MATH0
 	STA _MAIN$LL
@@ -176,8 +172,6 @@ MUL8_SKIP:
 	ROL __TMP0+1
 	DEX
 	BNE MUL8_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __DIV8_A:
 	STA __MATH1
@@ -201,7 +195,6 @@ DIV8_SKIP:
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA __MATH0
 	RTS
 __MOD8_A:
 	STA __MATH1

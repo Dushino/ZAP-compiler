@@ -49,31 +49,23 @@ _MAIN$C                 = __LVSLOT_3
 _MAIN$D                 = __LVSLOT_4
 _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 4:     byte a = $3C
-	LDA #$3C
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 5:     byte b = $0F
 	LDA #$0F
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 6:     byte c = 2
-	LDA #$02
-	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 7:     byte d = 1
-	LDA #$01
-	STA _MAIN$D
 ; /home/dusan/src/ZAP-compiler/tests/pass/108-bitwise-shift-rpn/108-bitwise-shift-rpn.zap 9:     byte r = (a & b) + (a ^ b) + (a << c) + (b >> d) + (a | b)
-	LDA _MAIN$A
+	LDA #$3C
 	AND _MAIN$B
 	STA __TMP1
-	LDA _MAIN$A
+	LDA #$3C
 	EOR _MAIN$B
 	CLC
 	ADC __TMP1
 	PHA
-	LDA _MAIN$A
-	STA __TMP1
-	LDA _MAIN$C
+	LDA #$02
 	STA __TMP2
-	LDA __TMP1
+	LDA #$3C
 	STA __TMP0
 __ZAP_LSHIFT8_LOOP_1:
 	ASL __TMP0
@@ -83,24 +75,19 @@ __ZAP_LSHIFT8_LOOP_1:
 	CLC
 	ADC __TMP0
 	PHA
-	LDA _MAIN$B
-	STA __TMP1
-	LDA _MAIN$D
+	LDA #$01
 	STA __TMP2
-	LDA __TMP1
+	LDA #$0F
 	STA __TMP0
-	LDA __TMP2
-	BEQ __ZAP_RSHIFT8_END_4
 __ZAP_RSHIFT8_LOOP_3:
 	LSR __TMP0
 	DEC __TMP2
 	BNE __ZAP_RSHIFT8_LOOP_3
-__ZAP_RSHIFT8_END_4:
 	PLA
 	CLC
 	ADC __TMP0
 	STA __TMP1
-	LDA _MAIN$A
+	LDA #$3C
 	ORA _MAIN$B
 	CLC
 	ADC __TMP1

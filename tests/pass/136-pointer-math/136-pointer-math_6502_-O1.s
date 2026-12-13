@@ -47,16 +47,16 @@ _MAIN:
 _MAIN$RESULT_WORD       = __LVSLOT_1
 _MAIN$FOR_END_1         = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 4:     byte byte_var @40001 = 0
-	LDA #$00
-	STA _MAIN$BYTE_VAR
+	LDY #$00
+	STY _MAIN$BYTE_VAR
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 5:     word word_var @40002 = 0
-	STA _MAIN$WORD_VAR
-	STA _MAIN$WORD_VAR+1
+	STY _MAIN$WORD_VAR
+	STY _MAIN$WORD_VAR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 6:     long long_var @40004 = 0
-	STA _MAIN$LONG_VAR
-	STA _MAIN$LONG_VAR+1
-	STA _MAIN$LONG_VAR+2
-	STA _MAIN$LONG_VAR+3
+	STY _MAIN$LONG_VAR
+	STY _MAIN$LONG_VAR+1
+	STY _MAIN$LONG_VAR+2
+	STY _MAIN$LONG_VAR+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 7:     byte ^ptr_var @40007 = @byte_var
 	LDA #<$9C41
 	LDX #>$9C41
@@ -73,11 +73,9 @@ _MAIN$FOR_END_1         = __LVSLOT_2
 	STA _MAIN$PTR_LONG
 	STX _MAIN$PTR_LONG+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 11:     word result_word = 0
-	LDA #$00
-	STA _MAIN$RESULT_WORD
-	STA _MAIN$RESULT_WORD+1
+	STY _MAIN$RESULT_WORD
+	STY _MAIN$RESULT_WORD+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/136-pointer-math/136-pointer-math.zap 14:     if ptr_long == @long_var
-	LDA #<$9C44
 	STA __TMP0
 	STX __TMP0+1
 	LDA _MAIN$PTR_LONG
@@ -184,14 +182,11 @@ __ZAP_CARRY_SUB_PTR_15:
 	EOR #$FF
 	SEC
 	ADC _MAIN$PTR_WORD
-	TAY
+	STA __TMP3
 	LDA #>$9C42
 	EOR #$FF
 	ADC _MAIN$PTR_WORD+1
-	TAX
-	TYA
-	STA __TMP3
-	STX __TMP3+1
+	STA __TMP3+1
 	LSR __TMP3+1
 	ROR __TMP3
 	LDA __TMP3

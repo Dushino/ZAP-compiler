@@ -127,20 +127,18 @@ __ZAP_INC_WORD_1:
 	LDA _ARR+3
 	STA _RB+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 42:     for i = 0 to 4
-	STZ _MAIN$I
+	LDY #$00
 __ZAP_for_body_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 43:         vbuf[i] = i * 3
-	LDA _MAIN$I
+	TYA
 	STA __TMP3
 	ASL A
 	CLC
 	ADC __TMP3
-	LDX #$00
-	LDY _MAIN$I
 	STA _VBUF,Y
-	INC _MAIN$I
-	LDA _MAIN$I
-	CMP #$04
+	INY
+	STY _MAIN$I
+	CPY #$04
 	BCC __ZAP_for_body_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 45:     rb[2] = vbuf[3]             ; 09
 	LDA _VBUF+3
@@ -175,7 +173,7 @@ __ZAP_for_body_2:
 	STZ _MAIN$I
 	LDA _FLAG
 	STA _MAIN$FOR_END_1
-	TXA
+	LDA #$00
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endfor_9
 __ZAP_for_body_6:
@@ -217,7 +215,7 @@ __ZAP_endwhile_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 68:     bump()                      ; rb[11] = 02
 	JSR _BUMP
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 69:     rb[8] = g                   ; 02
-	LDA _G
+	LDA #$02
 	STA _RB+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 70:     rw[1] = cnt - 1             ; 03E8
 	LDA _CNT

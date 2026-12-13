@@ -68,7 +68,6 @@ __ZAP_else_9:
 __ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 57:     if SIZEOF(WithLong) == 6
 	LDA #$06
-	LDX #$00
 	CMP #$06
 	BNE __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/159-sizeof/159-sizeof.zap 58:         result = result + 1

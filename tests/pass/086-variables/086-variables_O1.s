@@ -40,21 +40,13 @@ _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_2
 _MAIN$Z                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/086-variables/086-variables.zap 4:     byte x = 100
-	LDA #$64
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/086-variables/086-variables.zap 5:     word y = 200
 	LDA #$C8
 	STA _MAIN$Y
-	STZ _MAIN$Y+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/086-variables/086-variables.zap 6:     word z = x + y
-	LDA _MAIN$X
+	LDA #$64
 	CLC
 	ADC _MAIN$Y
-	TAY
-	LDA #$00
-	ADC _MAIN$Y+1
-	TAX
-	TYA
 ; /home/dusan/src/ZAP-compiler/tests/pass/086-variables/086-variables.zap 7:     result = z ; implicit truncation if required
 	STA _RESULT
 	RTS

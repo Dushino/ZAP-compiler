@@ -88,8 +88,8 @@ _MAIN$P                 = __LVSLOT_3
 _MAIN$J                 = __LVSLOT_4
 _MAIN$V                 = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 13:     word scr = $5000
-	LDA #$00
-	STA _MAIN$SCR
+	LDY #$00
+	STY _MAIN$SCR
 	LDA #$50
 	STA _MAIN$SCR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 14:     byte ^p = @mem
@@ -104,24 +104,22 @@ _MAIN$V                 = __LVSLOT_5
 	LDA #$4D
 	STA _MAIN$V
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 17:     base = $5000
-	LDA #$00
-	STA _BASE
+	STY _BASE
 	LDA #$50
 	STA _BASE+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 18:     POKE(scr, 10)
 	LDA #$0A
-	LDY #$00
 	STA (_MAIN$SCR),Y	; volatile access
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 19:     POKE(scr + 1, v)
-	LDA _MAIN$V
+	LDA #$4D
 	LDY #$01
 	STA (_MAIN$SCR),Y	; volatile access
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 20:     POKE(scr + j, 12)
-	LDY _MAIN$J
+	LDY #$02
 	LDA #$0C
 	STA (_MAIN$SCR),Y	; volatile access
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 21:     POKE(gi + scr, v + 1)
-	LDA _MAIN$V
+	LDA #$4D
 	CLC
 	ADC #$01
 	STA __TMP2
@@ -167,14 +165,13 @@ __ZAP_NO_CARRY_2:
 	CLC
 	ADC _MAIN$SCR
 	STA __TMP0
-	LDA #$00
+	TYA
 	ADC _MAIN$SCR+1
 	STA __TMP0+1
-	LDY #$00
 	PLA
 	STA (__TMP0),Y	; volatile access
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 25:     POKE(base + j * 4 - 1, mem[j])
-	LDY _MAIN$J
+	LDY #$02
 	LDA _MEM,Y
 	STA __TMP2
 	TYA
@@ -202,11 +199,11 @@ __ZAP_NO_CARRY_3:
 	LDY #$00
 	STA (__TMP0),Y	; volatile access
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 26:     POKE(scr + 300, 99)
-	LDA _MAIN$SCR
+	TYA
 	CLC
 	ADC #$2C
 	STA __TMP0
-	LDA _MAIN$SCR+1
+	LDA #$50
 	ADC #$01
 	STA __TMP0+1
 	LDA #$63
@@ -222,16 +219,16 @@ __ZAP_NO_CARRY_3:
 	STA _R+2
 	STX _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 29:     r[2] = PEEK(j + scr)        ; 12
-	LDY _MAIN$J
+	LDY #$02
 	LDA (_MAIN$SCR),Y	; volatile access
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 30:     r[3] = PEEK(scr + gi)       ; 78
-	LDA _MAIN$SCR
+	TXA
 	CLC
 	ADC _GI
 	STA __TMP0
-	LDA _MAIN$SCR+1
+	LDA #$50
 	ADC _GI+1
 	STA __TMP0+1
 	LDY #$00
@@ -267,11 +264,11 @@ __ZAP_NO_CARRY_3:
 	STA _R+14
 	STX _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 35:     r[8] = PEEK(scr + 300)      ; 99
-	LDA _MAIN$SCR
+	TXA
 	CLC
 	ADC #$2C
 	STA __TMP0
-	LDA _MAIN$SCR+1
+	LDA #$50
 	ADC #$01
 	STA __TMP0+1
 	LDY #$00
@@ -279,7 +276,7 @@ __ZAP_NO_CARRY_3:
 	STA _R+16
 	STX _R+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 36:     r[9] = PEEK(scr + j) + PEEK(scr + 1)        ; 89
-	LDY _MAIN$J
+	LDY #$02
 	LDA (_MAIN$SCR),Y	; volatile access
 	STA __TMP1
 	STX __TMP1+1
@@ -300,10 +297,8 @@ __ZAP_NO_CARRY_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 38:     scr = $5040
 	LDA #$40
 	STA _MAIN$SCR
-	LDA #$50
-	STA _MAIN$SCR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 39:     POKE(scr + j, 5)
-	LDY _MAIN$J
+	LDY #$FA
 	LDA #$05
 	STA (_MAIN$SCR),Y	; volatile access
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 40:     r[10] = PEEK($513A)         ; 5
@@ -315,8 +310,8 @@ __ZAP_NO_CARRY_3:
 	TXA
 	STA _MEM+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/309-peek-poke-address-forms/peek-poke-address-forms.zap 42:     if PEEK(scr - 61) || PEEK(scr + j) == 6
-	LDA _MAIN$SCR
-	LDX _MAIN$SCR+1
+	LDA #$40
+	LDX #$50
 	SEC
 	SBC #$3D
 	BCS __ZAP_NO_CARRY_9
@@ -327,7 +322,7 @@ __ZAP_NO_CARRY_9:
 	LDY #$00
 	LDA (__TMP0),Y	; volatile access
 	BNE __ZAP_then_6
-	LDY _MAIN$J
+	LDY #$FA
 	LDA (_MAIN$SCR),Y	; volatile access
 	CMP #$06
 	BNE __ZAP_else_4
@@ -363,18 +358,17 @@ __MUL16:
 	STA __TMP0
 	LDA __MATH0+1
 	STA __TMP1
-	LDA #$00
-	STA __TMP2
-	STA __TMP3
+	LDX #$00
+	STX __TMP2
+	STX __TMP3
 	LDA __MATH1
 	STA __TMP4
 	LDA __MATH1+1
 	STA __TMP4+1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$10
 MUL16_LOOP:
 	LSR __TMP4+1

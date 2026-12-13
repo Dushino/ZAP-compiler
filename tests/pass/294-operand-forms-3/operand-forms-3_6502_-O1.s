@@ -102,8 +102,8 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 9: word w2 = 300
 	LDA #$2C
 	STA _W2
-	LDA #$01
-	STA _W2+1
+	LDX #$01
+	STX _W2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 10: long l1 = 305419896
 	LDA #$78
 	STA _L1
@@ -118,16 +118,14 @@ GLOBAL_START:
 	STA _L2
 	LDA #$86
 	STA _L2+1
-	LDA #$01
-	STA _L2+2
+	STX _L2+2
 	LDA #$00
 	STA _L2+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 12: byte s = 3
 	LDA #$03
 	STA _S
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 34: byte i1 = 1
-	LDA #$01
-	STA _I1
+	STX _I1
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 35: byte i9 = 9
 	LDA #$09
 	STA _I9
@@ -176,8 +174,6 @@ _FBX$X                  = __LVSLOT_3
 	STA _FBX$X
 _FBX$W                  = __LVSLOT_6
 _FBX$K                  = __LVSLOT_4
-	LDA #$02
-	STA _FBX$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 56:     w = junk * 3 + 7
 	LDA _JUNK
 	LDX _JUNK+1
@@ -209,7 +205,7 @@ __ZAP_NO_CARRY_3:
 	PHA
 	TXA
 	PHA
-	LDA _FBX$K
+	LDA #$02
 	LDX #$00
 	CLC
 	ADC #$01
@@ -257,8 +253,6 @@ _FWX$X                  = __LVSLOT_5
 	STX _FWX$X+1
 _FWX$W                  = __LVSLOT_6
 _FWX$K                  = __LVSLOT_2
-	LDA #$02
-	STA _FWX$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 68:     w = junk * 3 + 7
 	LDA _JUNK
 	LDX _JUNK+1
@@ -290,7 +284,7 @@ __ZAP_NO_CARRY_5:
 	PHA
 	TXA
 	PHA
-	LDA _FWX$K
+	LDA #$02
 	LDX #$00
 	CLC
 	ADC #$01
@@ -531,15 +525,14 @@ _F9:
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	LDX #$00
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	STA __MATH_STACK+0
@@ -550,7 +543,6 @@ _F9:
 	LDA __MATH0+3
 	STA __MATH_STACK+3
 	LDA _I9
-	LDX #$00
 	SEC
 	SBC #$01
 	BCS __ZAP_NO_CARRY_7
@@ -612,9 +604,6 @@ _F19:
 	LDA (_PW0),Y
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
-	LDX #$00
-	STX __MATH_STACK+2
-	STX __MATH_STACK+3
 	LDY #$01
 	LDA (_PW1),Y
 	TAX
@@ -639,7 +628,6 @@ _F19:
 	STA __MATH_STACK+2
 	LDA __MATH0+3
 	STA __MATH_STACK+3
-	LDY #$00
 	LDA (_PL1),Y
 	STA __MATH0
 	INY
@@ -689,21 +677,12 @@ _F29:
 	INY
 	LDA (_PL0),Y
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDY #$00
 	LDA (_PB1),Y
-	LDX #$00
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
+	STY __MATH1+1
+	STY __MATH1+2
+	STY __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	STA __MATH_STACK+0
@@ -713,12 +692,8 @@ _F29:
 	STA __MATH_STACK+2
 	LDA __MATH0+3
 	STA __MATH_STACK+3
-	LDY #$00
 	LDA (_PB1),Y
 	STA __MATH1
-	STY __MATH1+1
-	STY __MATH1+2
-	STY __MATH1+3
 	JSR MUL32
 	LDA __MATH0
 	LDX __MATH0+1
@@ -817,13 +792,11 @@ __ZAP_NO_CARRY_9:
 	TXA
 	ADC #>_GBA
 	STA __TMP0+1
-	LDY #$00
 	LDA (__TMP0),Y
 	EOR #$FF
 	SEC
 	ADC __TMP1
 	LSR
-	STA _MAIN$TB
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 148:     res[0] = tb
 	STA _RES
 	TYA
@@ -857,8 +830,6 @@ __ZAP_NO_CARRY_9:
 	ADC __TMP1+1
 	TAX
 	TYA
-	STA _MAIN$TW
-	STX _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 150:     res[1] = tw
 	STA _RES+4
 	TXA
@@ -935,13 +906,10 @@ __ZAP_NO_CARRY_9:
 	LDA (_SP),Y
 	SEC
 	SBC _W2
-	TAY
-	LDA #$00
-	SBC _W2+1
-	TAX
-	TYA
 	STA __MATH0
-	STX __MATH0+1
+	TYA
+	SBC _W2+1
+	STA __MATH0+1
 	LDA _B2
 	JSR __MUL16_8_A
 	STA __MATH_STACK+0
@@ -959,7 +927,7 @@ __ZAP_NO_CARRY_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 154:         res[3] = 1
 	LDA #$01
 	STA _RES+12
-	LDA #$00
+	TYA
 	STA _RES+13
 	STA _RES+14
 	STA _RES+15
@@ -974,7 +942,6 @@ __ZAP_else_10:
 	STA _RES+15
 __ZAP_endif_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 158:     if kw[0] == ((pbx[fbx(0)] - w2) % b2)
-	LDA #$00
 	JSR _FBX
 	CLC
 	ADC _PBX
@@ -986,13 +953,10 @@ __ZAP_endif_11:
 	LDA (__TMP0),Y
 	SEC
 	SBC _W2
-	TAY
-	LDA #$00
-	SBC _W2+1
-	TAX
-	TYA
 	STA __MATH0
-	STX __MATH0+1
+	TYA
+	SBC _W2+1
+	STA __MATH0+1
 	LDA _B2
 	JSR __MOD16_8_A
 	STA __TMP0
@@ -1006,7 +970,7 @@ __ZAP_endif_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 159:         res[4] = 1
 	LDA #$01
 	STA _RES+16
-	LDA #$00
+	TYA
 	STA _RES+17
 	STA _RES+18
 	STA _RES+19
@@ -1022,8 +986,8 @@ __ZAP_else_14:
 __ZAP_endif_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 163:     if ((b1 - w2) & pbx[1]) == kl[0]
 	LDA _B1
-	LDX #$00
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
@@ -1045,10 +1009,7 @@ __ZAP_endif_15:
 	LDY #$01
 	LDA (_PBX),Y
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -1075,7 +1036,7 @@ __ZAP_endif_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 164:         res[5] = 1
 	TYA
 	STA _RES+20
-	LDA #$00
+	TXA
 	STA _RES+21
 	STA _RES+22
 	STA _RES+23
@@ -1090,8 +1051,6 @@ __ZAP_else_18:
 	STA _RES+23
 __ZAP_endif_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 168:     iv = 6
-	LDA #$06
-	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 169:     bw[iv] = (gba[fbx(9)] + gwa[fbx(8)]) / gba[fbx(8)]
 	LDA #$09
 	JSR _FBX
@@ -1159,38 +1118,27 @@ __ZAP_NO_CARRY_22:
 	JSR __DIV16_8_A
 	STA __TMP2
 	STX __TMP2+1
-	LDA _IV
+	LDA #$06
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_23
-	INX
-__ZAP_NO_CARRY_23:
-	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
 	LDA __TMP2
-	LDY #$00
 	STA (__TMP0),Y
 	LDA __TMP2+1
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 170:     res[6] = bw[iv]
-	LDA _IV
-	LDX #$00
+	LDA #$06
 	ASL A
-	BCC __ZAP_NO_CARRY_24
-	INX
-__ZAP_NO_CARRY_24:
-	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
@@ -1235,11 +1183,10 @@ __ZAP_NO_CARRY_24:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC _PLX
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC _PLX+1
 	STA __TMP0+1
 	LDY #$00
@@ -1275,12 +1222,11 @@ __ZAP_NO_CARRY_24:
 	LDY #$00
 	STA (_QB),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 173:     res[7] = qb^
-	STA __MATH0
-	STY __MATH0+1
-	STY __MATH0+2
-	STY __MATH0+3
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	STA _RES+28
-	TYA
+	TXA
 	STA _RES+29
 	STA _RES+30
 	STA _RES+31
@@ -1313,7 +1259,6 @@ __ZAP_NO_CARRY_25:
 	STY __MATH1+2
 	STY __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1323,10 +1268,9 @@ __ZAP_NO_CARRY_25:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -1353,7 +1297,7 @@ __ZAP_NO_CARRY_25:
 	STA _RES+36
 	TXA
 	STA _RES+37
-	LDA __MATH0+2
+	LDA #$00
 	STA _RES+38
 	STA _RES+39
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 177:     tb = (pwx[fbx(0)] + sb[fbx(2)]) >> 1
@@ -1397,7 +1341,6 @@ __ZAP_NO_CARRY_26:
 	STX __TMP0
 	LSR __TMP0
 	ROR A
-	STA _MAIN$TB
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 178:     res[10] = tb
 	STA _RES+40
 	LDA #$00
@@ -1450,12 +1393,9 @@ __ZAP_NO_CARRY_26:
 	STA __MATH0+3
 	JSR ADD32
 	LDA __MATH0
-	LDX __MATH0+1
-	STA _MAIN$TW
-	STX _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 180:     res[11] = tw
 	STA _RES+44
-	TXA
+	LDA __MATH0+1
 	STA _RES+45
 	LDA #$00
 	STA _RES+46
@@ -1569,9 +1509,6 @@ __ZAP_endif_28:
 	LDA (_PWX),Y
 	STA __MATH_STACK+0
 	STX __MATH_STACK+1
-	LDX #$00
-	STX __MATH_STACK+2
-	STX __MATH_STACK+3
 	LDY #$03
 	LDA (_PWX),Y
 	TAX
@@ -1579,21 +1516,19 @@ __ZAP_endif_28:
 	LDA (_PWX),Y
 	STA __MATH1
 	STX __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	STA __MATH1+3
+	LDX #$00
+	STX __MATH1+2
+	STX __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
 	LDA __MATH_STACK+1
 	STA __MATH0+1
-	LDA __MATH_STACK+2
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0+2
+	STX __MATH0+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA __MATH_STACK+0
-	TXA
+	LDA __MATH0+1
 	STA __MATH_STACK+1
 	LDA __MATH0+2
 	STA __MATH_STACK+2
@@ -1621,7 +1556,7 @@ __ZAP_endif_28:
 	STA __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
-	TXA
+	LDA __MATH_STACK+1
 	STA __MATH0+1
 	LDA __MATH_STACK+2
 	STA __MATH0+2
@@ -1641,7 +1576,7 @@ __ZAP_endif_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 189:         res[14] = 1
 	LDA #$01
 	STA _RES+56
-	LDA #$00
+	TXA
 	STA _RES+57
 	STA _RES+58
 	STA _RES+59
@@ -1730,8 +1665,6 @@ __ZAP_else_35:
 	STA _RES+63
 __ZAP_endif_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 198:     iv = 16
-	LDA #$10
-	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 199:     bw[iv] = (gwa[fbx(9)] - gwa[fbx(8)]) * gla[fbx(8)]
 	LDA #$09
 	JSR _FBX
@@ -1838,13 +1771,9 @@ __ZAP_NO_CARRY_40:
 	LDX __MATH0+1
 	STA __TMP2
 	STX __TMP2+1
-	LDA _IV
+	LDA #$10
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_41
-	INX
-__ZAP_NO_CARRY_41:
-	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
@@ -1857,19 +1786,13 @@ __ZAP_NO_CARRY_41:
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 200:     res[16] = bw[iv]
-	LDA _IV
-	LDX #$00
+	LDA #$10
 	ASL A
-	BCC __ZAP_NO_CARRY_42
-	INX
-__ZAP_NO_CARRY_42:
-	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
@@ -1954,8 +1877,6 @@ __ZAP_NO_CARRY_42:
 	LDY #$00
 	STA (_QB),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 203:     res[17] = qb^
-	STA __MATH0
-	STY __MATH0+1
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+68
@@ -2036,10 +1957,9 @@ __ZAP_NO_CARRY_43:
 	LDA __MATH_STACK+3
 	STA __MATH0+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2057,18 +1977,14 @@ __ZAP_NO_CARRY_43:
 	STA _RES+75
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 206:     res[19] = f19()
 	JSR _F19
-	STA __MATH0
-	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDY #$00
+	STY __MATH0+2
+	STY __MATH0+3
 	STA _RES+76
 	TXA
 	STA _RES+77
-	LDA __MATH0+2
-	STA _RES+78
-	STA _RES+79
+	STY _RES+78
+	STY _RES+79
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 207:     tb = ((pwx + 0)^ - (pwx + 1)^) >> 1
 	LDY #$01
 	LDA (_PWX),Y
@@ -2094,16 +2010,14 @@ __ZAP_NO_CARRY_43:
 	STX __TMP0
 	LSR __TMP0
 	ROR A
-	STA _MAIN$TB
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 208:     res[20] = tb
 	STA _RES+80
-	LDA #$00
-	STA _RES+81
-	STA _RES+82
-	STA _RES+83
+	LDX #$00
+	STX _RES+81
+	STX _RES+82
+	STX _RES+83
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 209:     tw = (b1 + l2) - sp^.b2f
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STX __MATH0+1
 	LDA _L2
@@ -2115,31 +2029,19 @@ __ZAP_NO_CARRY_43:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR ADD32
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDY #$01
 	LDA (_SP),Y
-	LDX #$00
 	STA __MATH1
 	STX __MATH1+1
 	STX __MATH1+2
 	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0
-	LDX __MATH0+1
-	STA _MAIN$TW
-	STX _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 210:     res[21] = tw
 	STA _RES+84
-	TXA
+	LDA __MATH0+1
 	STA _RES+85
-	LDA #$00
+	TXA
 	STA _RES+86
 	STA _RES+87
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 211:     tl = ((pbx + 0)^ * l2) / b2
@@ -2160,15 +2062,13 @@ __ZAP_NO_CARRY_43:
 	JSR MUL32
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STY __MATH1+1
+	STY __MATH1+2
+	STY __MATH1+3
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$TL
-	TXA
+	LDA __MATH0+1
 	STA _MAIN$TL+1
 	LDA __MATH0+2
 	STA _MAIN$TL+2
@@ -2177,7 +2077,7 @@ __ZAP_NO_CARRY_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 212:     res[22] = tl
 	LDA _MAIN$TL
 	STA _RES+88
-	TXA
+	LDA _MAIN$TL+1
 	STA _RES+89
 	LDA _MAIN$TL+2
 	STA _RES+90
@@ -2200,26 +2100,15 @@ __ZAP_NO_CARRY_43:
 	STA __MATH0+3
 	LDA _B1
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA __MATH1
 	JSR RSHIFT32
-	LDX __MATH0+1
 	LDA __MATH0+3
 	BNE __ZAP_else_44
 	LDA __MATH0+2
 	BNE __ZAP_else_44
-	TXA
+	LDA __MATH0+1
 	BNE __ZAP_else_44
 	LDA __MATH0
 	CMP _KB+2
@@ -2245,10 +2134,10 @@ __ZAP_endif_45:
 	LDA _B1
 	JSR _FBX
 	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	LDX #$00
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -2260,10 +2149,9 @@ __ZAP_endif_45:
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR MOD32
 	LDA __MATH0+3
 	BNE __ZAP_else_48
@@ -2304,9 +2192,6 @@ __ZAP_endif_49:
 	LDA (__TMP0),Y
 	STA __MATH_STACK+0
 	LDX #$00
-	STX __MATH_STACK+1
-	STX __MATH_STACK+2
-	STX __MATH_STACK+3
 	LDA _I9
 	SEC
 	SBC #$01
@@ -2318,14 +2203,12 @@ __ZAP_NO_CARRY_55:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_GLA
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_GLA
 	STA __TMP0+1
-	LDY #$00
 	LDA (__TMP0),Y
 	STA __MATH0
 	INY
@@ -2347,11 +2230,9 @@ __ZAP_NO_CARRY_55:
 	STA __MATH1+3
 	LDA __MATH_STACK+0
 	STA __MATH0
-	LDA __MATH_STACK+1
+	LDA #$00
 	STA __MATH0+1
-	LDA __MATH_STACK+2
 	STA __MATH0+2
-	LDA __MATH_STACK+3
 	STA __MATH0+3
 	JSR SUB32
 	LDA __MATH0
@@ -2401,13 +2282,12 @@ __ZAP_NO_CARRY_56:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
-	LDX __MATH0+1
 	CMP _KL+11
 	BNE __ZAP_else_52
 	LDA __MATH0+2
 	CMP _KL+10
 	BNE __ZAP_else_52
-	TXA
+	LDA __MATH0+1
 	CMP _KL+9
 	BNE __ZAP_else_52
 	LDA __MATH0
@@ -2431,16 +2311,14 @@ __ZAP_else_52:
 	STA _RES+103
 __ZAP_endif_53:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 228:     iv = 26
-	LDA #$1A
-	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 229:     bw[iv] = (fbx(b1) + l2) / b2
 	LDA _B1
 	JSR _FBX
 	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	LDX #$00
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -2452,22 +2330,17 @@ __ZAP_endif_53:
 	JSR ADD32
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR DIV32
 	LDA __MATH0
 	LDX __MATH0+1
 	STA __TMP2
 	STX __TMP2+1
-	LDA _IV
+	LDA #$1A
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_58
-	INX
-__ZAP_NO_CARRY_58:
-	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
@@ -2480,27 +2353,17 @@ __ZAP_NO_CARRY_58:
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 230:     res[26] = bw[iv]
-	LDA _IV
-	LDX #$00
+	LDA #$1A
 	ASL A
-	BCC __ZAP_NO_CARRY_59
-	INX
-__ZAP_NO_CARRY_59:
-	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
 	LDA (__TMP0),Y
-	STA __MATH0
-	STX __MATH0+1
-	STY __MATH0+2
-	STY __MATH0+3
 	STA _RES+104
 	TXA
 	STA _RES+105
@@ -2520,11 +2383,10 @@ __ZAP_NO_CARRY_59:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_GLA
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_GLA
 	STA __TMP0+1
 	LDA (__TMP0),Y
@@ -2540,29 +2402,14 @@ __ZAP_NO_CARRY_59:
 	STA __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
-	LDA _B2
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	LDY #$00
 	STA (_QB),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 233:     res[27] = qb^
-	STA __MATH0
-	STY __MATH0+1
-	STY __MATH0+2
-	STY __MATH0+3
 	STA _RES+108
-	TYA
+	TXA
 	STA _RES+109
 	STA _RES+110
 	STA _RES+111
@@ -2591,11 +2438,11 @@ __ZAP_NO_CARRY_59:
 	JSR _FBX
 	TAY
 	LDA _SB,Y
-	LDX #$00
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
+	LDA #$00
+	STA __MATH1+1
+	STA __MATH1+2
+	STA __MATH1+3
 	PLA
 	STA __MATH0+3
 	PLA
@@ -2605,29 +2452,16 @@ __ZAP_NO_CARRY_59:
 	PLA
 	STA __MATH0
 	JSR ADD32
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDA _I1
 	CLC
 	ADC #$01
 	TAY
 	LDA _SB,Y
-	LDX #$00
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -2645,16 +2479,10 @@ __ZAP_NO_CARRY_59:
 	STA _RES+115
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 236:     res[29] = f29()
 	JSR _F29
-	STA __MATH0
-	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
 	STA _RES+116
 	TXA
 	STA _RES+117
-	LDA __MATH0+2
+	LDA #$00
 	STA _RES+118
 	STA _RES+119
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 237:     tb = ((plx + 0)^ + (pbx + 1)^) >> 1
@@ -2670,33 +2498,18 @@ __ZAP_NO_CARRY_59:
 	INY
 	LDA (_PLX),Y
 	STA __MATH0+3
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDY #$01
 	LDA (_PBX),Y
-	LDX #$00
-	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
-	JSR ADD32
-	LDX __MATH0+1
-	LDA #$01
 	STA __MATH1
 	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA __MATH1
+	JSR ADD32
+	TYA
+	STA __MATH1
 	JSR RSHIFT32
 	LDA __MATH0
-	STA _MAIN$TB
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 238:     res[30] = tb
 	STA _RES+120
 	LDA #$00
@@ -2735,13 +2548,12 @@ __ZAP_NO_CARRY_59:
 	STX __MATH1+2
 	STX __MATH1+3
 	JSR MUL32
-	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	LDY #$00
+	STY __MATH1+1
+	STY __MATH1+2
+	STY __MATH1+3
 	JSR ADD32
 	LDA __MATH0
 	LDX __MATH0+1
@@ -2751,9 +2563,8 @@ __ZAP_NO_CARRY_59:
 	STA _RES+124
 	TXA
 	STA _RES+125
-	LDA #$00
-	STA _RES+126
-	STA _RES+127
+	STY _RES+126
+	STY _RES+127
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 241:     tl = (sp^.l1f - sb[fbx(2)]) & sp^.b2f
 	LDY #$06
 	LDA (_SP),Y
@@ -2779,11 +2590,11 @@ __ZAP_NO_CARRY_59:
 	JSR _FBX
 	TAY
 	LDA _SB,Y
-	LDX #$00
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
+	LDA #$00
+	STA __MATH1+1
+	STA __MATH1+2
+	STA __MATH1+3
 	PLA
 	STA __MATH0+3
 	PLA
@@ -2793,21 +2604,9 @@ __ZAP_NO_CARRY_59:
 	PLA
 	STA __MATH0
 	JSR SUB32
-	LDA __MATH0
-	STA __MATH_STACK+0
-	LDA __MATH0+1
-	STA __MATH_STACK+1
-	LDA __MATH0+2
-	STA __MATH_STACK+2
-	LDA __MATH0+3
-	STA __MATH_STACK+3
 	LDY #$01
 	LDA (_SP),Y
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -2863,8 +2662,8 @@ __ZAP_NO_CARRY_59:
 	JSR _FBX
 	TAY
 	LDA _SB,Y
-	LDX #$00
 	STA __MATH1
+	LDX #$00
 	STX __MATH1+1
 	STX __MATH1+2
 	STX __MATH1+3
@@ -2877,14 +2676,8 @@ __ZAP_NO_CARRY_59:
 	PLA
 	STA __MATH0
 	JSR SUB32
-	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA __MATH1
 	JSR RSHIFT32
 	LDA __MATH0+3
 	BNE __ZAP_else_60
@@ -2898,10 +2691,9 @@ __ZAP_NO_CARRY_59:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 244:         res[33] = 1
 	LDA #$01
 	STA _RES+132
-	LDA #$00
-	STA _RES+133
-	STA _RES+134
-	STA _RES+135
+	STX _RES+133
+	STX _RES+134
+	STX _RES+135
 	JMP __ZAP_endif_61
 __ZAP_else_60:
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 246:         res[33] = 2
@@ -3029,7 +2821,6 @@ __ZAP_NO_CARRY_71:
 	TXA
 	ADC #>_GBA
 	STA __TMP0+1
-	LDY #$00
 	LDA (__TMP0),Y
 	STA __MATH1
 	STY __MATH1+1
@@ -3091,13 +2882,9 @@ __ZAP_NO_CARRY_73:
 	JSR __MUL16_8_A
 	STA __TMP2
 	STX __TMP2+1
-	LDA _IV
+	LDA #$24
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_74
-	INX
-__ZAP_NO_CARRY_74:
-	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
@@ -3110,25 +2897,17 @@ __ZAP_NO_CARRY_74:
 	INY
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 260:     res[36] = bw[iv]
-	LDA _IV
-	LDX #$00
+	LDA #$24
 	ASL A
-	BCC __ZAP_NO_CARRY_75
-	INX
-__ZAP_NO_CARRY_75:
-	CLC
 	ADC #<_BW
 	STA __TMP0
 	TXA
 	ADC #>_BW
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	TAX
 	DEY
 	LDA (__TMP0),Y
-	STA __MATH0
-	STX __MATH0+1
 	STY __MATH0+2
 	STY __MATH0+3
 	STA _RES+144
@@ -3174,7 +2953,6 @@ __ZAP_NO_CARRY_76:
 	TXA
 	ADC #>_GBA
 	STA __TMP0+1
-	LDY #$00
 	LDA (__TMP0),Y
 	EOR #$FF
 	SEC
@@ -3197,14 +2975,12 @@ __ZAP_NO_CARRY_77:
 	TXA
 	ADC #>_GBA
 	STA __TMP0+1
-	LDY #$00
 	LDA (__TMP0),Y
 	LDX __TMP1
 	STX __MATH0
 	LDX __TMP1+1
 	STX __MATH0+1
 	JSR __MOD16_8_A
-	LDY #$00
 	STA (_QB),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/294-operand-forms-3/operand-forms-3.zap 263:     res[37] = qb^
 	STY __MATH0+2
@@ -3260,10 +3036,9 @@ __ZAP_NO_CARRY_77:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _PL$X
-	TXA
+	LDA __MATH0+1
 	STA _PL$X+1
 	LDA __MATH0+2
 	STA _PL$X+2
@@ -3283,16 +3058,14 @@ __ZAP_NO_CARRY_77:
 	JSR _F39
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	LDY #$00
+	STY __MATH0+2
+	STY __MATH0+3
 	STA _RES+156
 	TXA
 	STA _RES+157
-	LDA __MATH0+2
-	STA _RES+158
-	STA _RES+159
+	STY _RES+158
+	STY _RES+159
 	RTS
 
 
@@ -3369,18 +3142,17 @@ __MUL16:
 	STA __TMP0
 	LDA __MATH0+1
 	STA __TMP1
-	LDA #$00
-	STA __TMP2
-	STA __TMP3
+	LDX #$00
+	STX __TMP2
+	STX __TMP3
 	LDA __MATH1
 	STA __TMP4
 	LDA __MATH1+1
 	STA __TMP4+1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$10
 MUL16_LOOP:
 	LSR __TMP4+1

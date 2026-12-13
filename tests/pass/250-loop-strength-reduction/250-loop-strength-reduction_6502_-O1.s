@@ -104,30 +104,28 @@ _MAIN$W                 = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 30:     word w = 3
 	LDA #$03
 	STA _MAIN$W
-	LDA #$00
-	STA _MAIN$W+1
+	LDX #$00
+	STX _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 33:     big[0] = 0
-	STA _BIG
+	STX _BIG
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 34:     big[1] = 7
 	LDA #$07
 	STA _BIG+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 35:     big[2] = 0
-	LDA #$00
-	STA _BIG+2
+	STX _BIG+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 36:     big[3] = 7
-	LDA #$07
 	STA _BIG+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 37:     big[4] = 7
 	STA _BIG+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 38:     big[5] = 7
 	STA _BIG+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 39:     for i = 0 to 6
-	LDA #$00
-	STA _MAIN$I
+	STX _MAIN$I
 	LDA #<_BIG
 	STA __TMP2
 	LDA #>_BIG
 	STA __TMP2+1
+	LDX #$02
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 40:         if big[i] == 0
 	LDY #$00
@@ -135,7 +133,6 @@ __ZAP_for_body_1:
 	BNE __ZAP_else_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 41:             touch(1, 2, 3)
 	LDA #$01
-	LDX #$02
 	LDY #$03
 	JSR _TOUCH
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 42:             hits = hits + 1
@@ -156,18 +153,18 @@ __ZAP_LSR_NC_8:
 	STA __TMP0
 	LDA #>_BIG
 	STA __TMP0+1
-__ZAP_for_body_9:
-; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 48:         big[i] = 5
 	LDA #$05
 	LDY #$00
+__ZAP_for_body_9:
+; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 48:         big[i] = 5
 	STA (__TMP0),Y
 	INC __TMP0
 	BNE __ZAP_LSR_NC_13
 	INC __TMP0+1
 __ZAP_LSR_NC_13:
 	INC _MAIN$I
-	LDA _MAIN$I
-	CMP #$0A
+	LDX _MAIN$I
+	CPX #$0A
 	BCC __ZAP_for_body_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 50:     f0 = big[0]
 	LDA _BIG
@@ -186,22 +183,19 @@ __ZAP_while_14:
 	BNE __ZAP_endwhile_15
 __ZAP_while_body_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 56:         arr[k] = 9
-	LDA _MAIN$K
 	CLC
 	ADC #<_ARR
 	STA __TMP0
-	LDA #$00
+	TYA
 	ADC #>_ARR
 	STA __TMP0+1
 	LDA #$09
-	LDY #$00
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 57:         k = k + 1
 	INC _MAIN$K
 	JMP __ZAP_while_14
 __ZAP_endwhile_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 59:     wi = k
-	LDA _MAIN$K
 	STA _WI
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 60:     w2 = arr[2]
 	LDA _ARR+2
@@ -222,15 +216,13 @@ __ZAP_while_17:
 	BNE __ZAP_endwhile_18
 __ZAP_while_body_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 64:         arr[w] = 4
-	LDA _MAIN$W
 	CLC
 	ADC #<_ARR
 	STA __TMP0
-	LDA _MAIN$W+1
+	TXA
 	ADC #>_ARR
 	STA __TMP0+1
 	LDA #$04
-	LDY #$00
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 65:         w = w + 1
 	INC _MAIN$W
@@ -241,7 +233,7 @@ __ZAP_endwhile_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 67:     ww = w
 	LDA _MAIN$W
 	STA _WW
-	LDA _MAIN$W+1
+	TXA
 	STA _WW+1
 	RTS
 

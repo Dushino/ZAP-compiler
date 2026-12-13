@@ -54,19 +54,16 @@ _MAIN$VAL               = __LVSLOT_1
 _MAIN$ARR               = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/120-var-const-combinations/120-var-const-combinations.zap 9:     byte val = 5
 	LDA #$05
-	STA _MAIN$VAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/120-var-const-combinations/120-var-const-combinations.zap 13:     res_mixed = val + K
 	CLC
 	ADC #$0A
 	STA _RES_MIXED
 ; /home/dusan/src/ZAP-compiler/tests/pass/120-var-const-combinations/120-var-const-combinations.zap 16:     arr[0] = 1
-	LDA #$01
-	STA _MAIN$ARR
 ; /home/dusan/src/ZAP-compiler/tests/pass/120-var-const-combinations/120-var-const-combinations.zap 17:     arr[4] = 2
 	LDA #$02
 	STA _MAIN$ARR+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/120-var-const-combinations/120-var-const-combinations.zap 18:     res_array = arr[0] + arr[4]
-	LDA _MAIN$ARR
+	LDA #$01
 	CLC
 	ADC _MAIN$ARR+4
 	STA _RES_ARRAY

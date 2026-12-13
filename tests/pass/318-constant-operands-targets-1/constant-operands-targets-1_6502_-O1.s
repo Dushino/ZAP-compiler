@@ -68,8 +68,8 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 9: word w2 = 300
 	LDA #$2C
 	STA _W2
-	LDA #$01
-	STA _W2+1
+	LDX #$01
+	STX _W2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 10: long l1 = 305419896
 	LDA #$78
 	STA _L1
@@ -84,8 +84,7 @@ GLOBAL_START:
 	STA _L2
 	LDA #$86
 	STA _L2+1
-	LDA #$01
-	STA _L2+2
+	STX _L2+2
 	LDA #$00
 	STA _L2+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 12: byte s = 3
@@ -108,19 +107,18 @@ _MAIN$TL                = __LVSLOT_3
 	ADC #$64
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 54:     res[0] = tb
 	STA _RES
-	LDA #$00
-	STA _RES+1
-	STA _RES+2
-	STA _RES+3
+	LDX #$00
+	STX _RES+1
+	STX _RES+2
+	STX _RES+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 55:     tb = b1 | 100
 	LDA _B1
 	ORA #$64
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 56:     res[1] = tb
 	STA _RES+4
-	LDA #$00
-	STA _RES+5
-	STA _RES+6
-	STA _RES+7
+	STX _RES+5
+	STX _RES+6
+	STX _RES+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 57:     tb = b1 * 300
 	LDA _B1
 	LDX #$2C
@@ -130,43 +128,39 @@ _MAIN$TL                = __LVSLOT_3
 	JSR __MUL16_8_A
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 58:     res[2] = tb
 	STA _RES+8
-	LDA #$00
-	STA _RES+9
-	STA _RES+10
-	STA _RES+11
+	LDX #$00
+	STX _RES+9
+	STX _RES+10
+	STX _RES+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 59:     tb = b1 ^ 300
 	LDA _B1
 	EOR #$2C
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 60:     res[3] = tb
 	STA _RES+12
-	LDA #$00
-	STA _RES+13
-	STA _RES+14
-	STA _RES+15
+	STX _RES+13
+	STX _RES+14
+	STX _RES+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 61:     tb = b1 / 100000
 	LDA _B1
 	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA #$A0
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
 	LDA #$01
 	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
+	STX __MATH1+3
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 62:     res[4] = tb
 	STA _RES+16
-	LDA #$00
-	STA _RES+17
-	STA _RES+18
-	STA _RES+19
+	LDX #$00
+	STX _RES+17
+	STX _RES+18
+	STX _RES+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 63:     tb = l2 - 200
 	LDA _L2
 	STA __MATH0
@@ -178,73 +172,64 @@ _MAIN$TL                = __LVSLOT_3
 	STA __MATH0+3
 	LDA #$C8
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
 	JSR SUB32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 64:     res[5] = tb
 	STA _RES+20
-	LDA #$00
-	STA _RES+21
-	STA _RES+22
-	STA _RES+23
+	STX _RES+21
+	STX _RES+22
+	STX _RES+23
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 65:     tb = 60000 % c_b2
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 66:     res[6] = tb
-	STA _RES+24
-	STA _RES+25
-	STA _RES+26
-	STA _RES+27
+	STX _RES+24
+	STX _RES+25
+	STX _RES+26
+	STX _RES+27
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 67:     tb = 60000 + c_w2
 	LDA #$8C
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 68:     res[7] = tb
 	STA _RES+28
-	LDA #$00
-	STA _RES+29
-	STA _RES+30
-	STA _RES+31
+	STX _RES+29
+	STX _RES+30
+	STX _RES+31
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 69:     tb = w1 | 300
 	LDA _W1
 	ORA #$2C
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 70:     res[8] = tb
 	STA _RES+32
-	LDA #$00
-	STA _RES+33
-	STA _RES+34
-	STA _RES+35
+	STX _RES+33
+	STX _RES+34
+	STX _RES+35
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 71:     tb = w1 * 100000
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	LDY #$00
+	STY __MATH0+2
+	STY __MATH0+3
 	LDA #$A0
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
 	LDA #$01
 	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
 	JSR MUL32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 72:     res[9] = tb
 	STA _RES+36
-	LDA #$00
-	STA _RES+37
-	STA _RES+38
-	STA _RES+39
+	STY _RES+37
+	STY _RES+38
+	STY _RES+39
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 73:     tb = 60000 ^ c_l2
 	LDA #$C0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 74:     res[10] = tb
 	STA _RES+40
-	LDA #$00
-	STA _RES+41
-	STA _RES+42
-	STA _RES+43
+	STY _RES+41
+	STY _RES+42
+	STY _RES+43
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 75:     tb = l1 % 100
 	LDA _L1
 	STA __MATH0
@@ -256,19 +241,17 @@ _MAIN$TL                = __LVSLOT_3
 	STA __MATH0+3
 	LDA #$64
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STY __MATH1+1
+	STY __MATH1+2
+	STY __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 76:     res[11] = tb
 	STA _RES+44
-	LDA #$00
-	STA _RES+45
-	STA _RES+46
-	STA _RES+47
+	LDX #$00
+	STX _RES+45
+	STX _RES+46
+	STX _RES+47
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 77:     tb = l1 + 300
 	LDA _L1
 	STA __MATH0
@@ -280,35 +263,29 @@ _MAIN$TL                = __LVSLOT_3
 	STA __MATH0+3
 	LDA #$2C
 	STA __MATH1
-	LDA #$01
-	STA __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	STA __MATH1+3
+	LDY #$01
+	STY __MATH1+1
 	JSR ADD32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 78:     res[12] = tb
 	STA _RES+48
-	LDA #$00
-	STA _RES+49
-	STA _RES+50
-	STA _RES+51
+	STX _RES+49
+	STX _RES+50
+	STX _RES+51
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 79:     tb = 305419896 & c_w2
 	LDA #$28
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 80:     res[13] = tb
 	STA _RES+52
-	LDA #$00
-	STA _RES+53
-	STA _RES+54
-	STA _RES+55
+	STX _RES+53
+	STX _RES+54
+	STX _RES+55
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 81:     tb = 305419896 - c_l2
 	LDA #$D8
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 82:     res[14] = tb
 	STA _RES+56
-	LDA #$00
-	STA _RES+57
-	STA _RES+58
-	STA _RES+59
+	STX _RES+57
+	STX _RES+58
+	STX _RES+59
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 83:     tb = l1 ^ 100000
 	LDA _L1
 	STA __MATH0
@@ -322,10 +299,7 @@ _MAIN$TL                = __LVSLOT_3
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
+	STY __MATH1+2
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
@@ -341,26 +315,23 @@ _MAIN$TL                = __LVSLOT_3
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 84:     res[15] = tb
 	STA _RES+60
-	LDA #$00
-	STA _RES+61
-	STA _RES+62
-	STA _RES+63
+	STX _RES+61
+	STX _RES+62
+	STX _RES+63
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 85:     tb = 60000 >> 1
 	LDA #$30
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 86:     res[16] = tb
 	STA _RES+64
-	LDA #$00
-	STA _RES+65
-	STA _RES+66
-	STA _RES+67
+	STX _RES+65
+	STX _RES+66
+	STX _RES+67
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 87:     tb = ~100000
 	LDA #$5F
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 88:     res[17] = tb
 	STA _RES+68
-	LDA #$00
-	STA _RES+69
-	STA _RES+70
-	STA _RES+71
+	STX _RES+69
+	STX _RES+70
+	STX _RES+71
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 89:     tb = (b1 - c_b2) * b2
 	LDA _B1
 	SEC
@@ -370,10 +341,10 @@ _MAIN$TL                = __LVSLOT_3
 	JSR __MUL8_A
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 90:     res[18] = tb
 	STA _RES+72
-	LDA #$00
-	STA _RES+73
-	STA _RES+74
-	STA _RES+75
+	LDX #$00
+	STX _RES+73
+	STX _RES+74
+	STX _RES+75
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 91:     tb = (b1 - c_b2) & b2
 	LDA _B1
 	SEC
@@ -381,23 +352,20 @@ _MAIN$TL                = __LVSLOT_3
 	AND _B2
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 92:     res[19] = tb
 	STA _RES+76
-	LDA #$00
-	STA _RES+77
-	STA _RES+78
-	STA _RES+79
+	STX _RES+77
+	STX _RES+78
+	STX _RES+79
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 93:     tb = (c_b1 - c_b2) + w2
 	LDA #$64
 	CLC
 	ADC _W2
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 94:     res[20] = tb
 	STA _RES+80
-	LDA #$00
-	STA _RES+81
-	STA _RES+82
-	STA _RES+83
+	STX _RES+81
+	STX _RES+82
+	STX _RES+83
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 95:     tb = (b1 - c_b2) % w2
 	LDA _B1
-	LDX #$00
 	SEC
 	SBC #$64
 	BCS __ZAP_NO_CARRY_1
@@ -429,19 +397,18 @@ __ZAP_NO_CARRY_2:
 	JSR __DIV16_AX
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 98:     res[22] = tb
 	STA _RES+88
-	LDA #$00
-	STA _RES+89
-	STA _RES+90
-	STA _RES+91
+	LDX #$00
+	STX _RES+89
+	STX _RES+90
+	STX _RES+91
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 99:     tb = (b1 - 100) * l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
-	LDA #$64
-	STA __MATH1
+	LDY #$64
+	STY __MATH1
 	STX __MATH1+1
 	STX __MATH1+2
 	STX __MATH1+3
@@ -458,19 +425,17 @@ __ZAP_NO_CARRY_2:
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 100:     res[23] = tb
 	STA _RES+92
-	LDA #$00
-	STA _RES+93
-	STA _RES+94
-	STA _RES+95
+	LDX #$00
+	STX _RES+93
+	STX _RES+94
+	STX _RES+95
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 101:     tb = (b1 - c_b2) & l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
-	LDA #$64
-	STA __MATH1
+	STY __MATH1
 	STX __MATH1+1
 	STX __MATH1+2
 	STX __MATH1+3
@@ -487,56 +452,50 @@ __ZAP_NO_CARRY_2:
 	AND __MATH1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 102:     res[24] = tb
 	STA _RES+96
-	LDA #$00
-	STA _RES+97
-	STA _RES+98
-	STA _RES+99
+	STX _RES+97
+	STX _RES+98
+	STX _RES+99
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 103:     tb = (200 + w2) - b2
 	LDA #$C8
 	CLC
 	ADC _W2
-	TAY
 	SEC
 	SBC _B2
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 104:     res[25] = tb
 	STA _RES+100
-	LDA #$00
-	STA _RES+101
-	STA _RES+102
-	STA _RES+103
+	STX _RES+101
+	STX _RES+102
+	STX _RES+103
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 105:     tb = (200 + c_w2) >> 1
 	LDA #$FA
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 106:     res[26] = tb
 	STA _RES+104
-	LDA #$00
-	STA _RES+105
-	STA _RES+106
-	STA _RES+107
+	STX _RES+105
+	STX _RES+106
+	STX _RES+107
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 107:     tb = (200 - 300) & b2
 	LDA #$9C
 	AND _B2
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 108:     res[27] = tb
 	STA _RES+108
-	LDA #$00
-	STA _RES+109
-	STA _RES+110
-	STA _RES+111
+	STX _RES+109
+	STX _RES+110
+	STX _RES+111
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 109:     tb = (c_w1 - c_b2) + l2
 	LDA #$FC
 	LDX #$E9
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	LDX #$00
+	STX __MATH0+2
+	STX __MATH0+3
 	JSR ADD32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 110:     res[28] = tb
 	STA _RES+112
-	LDA #$00
-	STA _RES+113
-	STA _RES+114
-	STA _RES+115
+	STX _RES+113
+	STX _RES+114
+	STX _RES+115
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 111:     tb = (60000 + b2) >> 1
 	LDA #$60
 	LDX #$EA
@@ -550,24 +509,22 @@ __ZAP_NO_CARRY_3:
 	ROR A
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 112:     res[29] = tb
 	STA _RES+116
-	LDA #$00
-	STA _RES+117
-	STA _RES+118
-	STA _RES+119
+	LDY #$00
+	STY _RES+117
+	STY _RES+118
+	STY _RES+119
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 113:     tb = (c_w1 - b2) & l2
 	LDA #$60
 	LDX #$EA
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	STY __MATH0+2
+	STY __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STY __MATH1+1
+	STY __MATH1+2
+	STY __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -575,231 +532,158 @@ __ZAP_NO_CARRY_3:
 	AND __MATH1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 114:     res[30] = tb
 	STA _RES+120
-	LDA #$00
-	STA _RES+121
-	STA _RES+122
-	STA _RES+123
+	STY _RES+121
+	STY _RES+122
+	STY _RES+123
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 115:     tb = (w1 + w2) - 100000
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	STY __MATH0+2
+	STY __MATH0+3
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
-	LDA #$A0
-	STA __MATH1
+	LDX #$A0
+	STX __MATH1
 	LDA #$86
 	STA __MATH1+1
 	LDA #$01
 	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 116:     res[31] = tb
 	STA _RES+124
-	LDA #$00
-	STA _RES+125
-	STA _RES+126
-	STA _RES+127
+	STY _RES+125
+	STY _RES+126
+	STY _RES+127
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 117:     tb = (60000 + c_w2) >> 1
 	LDA #$C6
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 118:     res[32] = tb
 	STA _RES+128
-	LDA #$00
-	STA _RES+129
-	STA _RES+130
-	STA _RES+131
+	STY _RES+129
+	STY _RES+130
+	STY _RES+131
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 119:     tb = (c_w1 - c_w2) & l2
-	LDA #$34
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	STY __MATH0+2
+	STY __MATH0+3
 	LDA _L2
 	STA __MATH1
-	LDA __MATH0
+	LDA #$34
 	AND __MATH1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 120:     res[33] = tb
 	STA _RES+132
-	LDA #$00
-	STA _RES+133
-	STA _RES+134
-	STA _RES+135
+	STY _RES+133
+	STY _RES+134
+	STY _RES+135
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 121:     tb = (b1 + 100000) - b2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
-	STX __MATH0+1
-	LDA #$A0
-	STA __MATH1
-	LDA #$86
-	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
-	STX __MATH1+3
+	STY __MATH0+1
+	STX __MATH1
 	JSR ADD32
-	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STY __MATH1+1
+	STY __MATH1+2
 	JSR SUB32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 122:     res[34] = tb
 	STA _RES+136
-	LDA #$00
-	STA _RES+137
-	STA _RES+138
-	STA _RES+139
+	STY _RES+137
+	STY _RES+138
+	STY _RES+139
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 123:     tb = (b1 + 100000) >> 1
 	LDA _B1
-	LDX #$00
 	STA __MATH0
-	STX __MATH0+1
-	STX __MATH0+2
-	STX __MATH0+3
-	LDA #$A0
-	STA __MATH1
+	STY __MATH0+1
+	STY __MATH0+2
+	STY __MATH0+3
+	STX __MATH1
 	LDA #$86
 	STA __MATH1+1
 	LDA #$01
 	STA __MATH1+2
-	STX __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA #$01
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA __MATH1
 	JSR RSHIFT32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 124:     res[35] = tb
 	STA _RES+140
-	LDA #$00
-	STA _RES+141
-	STA _RES+142
-	STA _RES+143
+	LDX #$00
+	STX _RES+141
+	STX _RES+142
+	STX _RES+143
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 125:     tb = (b1 - c_l2) & b2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
-	LDA #$A0
-	STA __MATH1
-	LDA #$86
-	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
 	LDA __MATH0
 	AND __MATH1
-	STA __MATH0
-	LDA __MATH0+1
-	AND __MATH1+1
-	TAX
-	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 126:     res[36] = tb
 	STA _RES+144
-	LDA #$00
-	STA _RES+145
-	STA _RES+146
-	STA _RES+147
+	STX _RES+145
+	STX _RES+146
+	STX _RES+147
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 127:     tb = (305419896 - 100) + b2
 	LDA #$14
 	STA __MATH0
-	LDA #$56
-	STA __MATH0+1
+	LDY #$56
+	STY __MATH0+1
 	LDA #$34
 	STA __MATH0+2
 	LDA #$12
 	STA __MATH0+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 128:     res[37] = tb
 	STA _RES+148
-	LDA #$00
-	STA _RES+149
-	STA _RES+150
-	STA _RES+151
+	STX _RES+149
+	STX _RES+150
+	STX _RES+151
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 129:     tb = (c_l1 - b2) * c_b2
 	LDA #$78
 	STA __MATH0
-	LDA #$56
-	STA __MATH0+1
+	STY __MATH0+1
 	LDA #$34
 	STA __MATH0+2
 	LDA #$12
 	STA __MATH0+3
-	LDA _B2
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	JSR SUB32
 	LDA #$64
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	JSR MUL32
-	LDX __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 130:     res[38] = tb
 	STA _RES+152
-	LDA #$00
-	STA _RES+153
-	STA _RES+154
-	STA _RES+155
+	LDX #$00
+	STX _RES+153
+	STX _RES+154
+	STX _RES+155
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 131:     tb = (305419896 - b2) & b2
 	LDA #$78
 	STA __MATH0
-	LDA #$56
-	STA __MATH0+1
+	STY __MATH0+1
 	LDA #$34
 	STA __MATH0+2
 	LDA #$12
 	STA __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR SUB32
-	LDA _B2
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -812,10 +696,9 @@ __ZAP_NO_CARRY_3:
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 132:     res[39] = tb
 	STA _RES+156
-	LDA #$00
-	STA _RES+157
-	STA _RES+158
-	STA _RES+159
+	STX _RES+157
+	STX _RES+158
+	STX _RES+159
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 133:     tb = (c_w1 - b2) + b2
 	LDA #$60
 	SEC
@@ -862,10 +745,10 @@ __ZAP_NO_CARRY_6:
 	JSR __DIV16_8_A
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 138:     res[42] = tb
 	STA _RES+168
-	LDA #$00
-	STA _RES+169
-	STA _RES+170
-	STA _RES+171
+	LDY #$00
+	STY _RES+169
+	STY _RES+170
+	STY _RES+171
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 139:     tb = (b1 * w2) / 100000
 	LDA _B1
 	LDX _W2
@@ -880,8 +763,7 @@ __ZAP_NO_CARRY_6:
 	STA __MATH1+1
 	LDA #$01
 	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
+	STY __MATH1+3
 	JSR DIV32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 140:     res[43] = tb
@@ -909,13 +791,12 @@ __ZAP_NO_CARRY_6:
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 142:     res[44] = tb
 	STA _RES+176
-	LDA #$00
-	STA _RES+177
-	STA _RES+178
-	STA _RES+179
+	LDX #$00
+	STX _RES+177
+	STX _RES+178
+	STX _RES+179
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 143:     tb = (c_b1 + w2) / l2
 	LDA #$C8
-	LDX #$00
 	STA __MATH0
 	STX __MATH0+1
 	STX __MATH0+2
@@ -939,10 +820,10 @@ __ZAP_NO_CARRY_6:
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 144:     res[45] = tb
 	STA _RES+180
-	LDA #$00
-	STA _RES+181
-	STA _RES+182
-	STA _RES+183
+	LDY #$00
+	STY _RES+181
+	STY _RES+182
+	STY _RES+183
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 145:     tb = b1 / -300
 	LDA _B1
 	STA __MATH0
@@ -951,10 +832,9 @@ __ZAP_NO_CARRY_6:
 	JSR __DIV8_16_AX
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 146:     res[46] = tb
 	STA _RES+184
-	LDA #$00
-	STA _RES+185
-	STA _RES+186
-	STA _RES+187
+	STY _RES+185
+	STY _RES+186
+	STY _RES+187
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 147:     tb = -100000 >> s
 	LDA #$60
 	STA __MATH0
@@ -966,19 +846,17 @@ __ZAP_NO_CARRY_6:
 	STA __MATH0+3
 	LDA _S
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA __MATH1
+	STY __MATH1+1
+	STY __MATH1+2
+	STY __MATH1+3
 	JSR RSHIFT32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 148:     res[47] = tb
 	STA _RES+188
-	LDA #$00
-	STA _RES+189
-	STA _RES+190
-	STA _RES+191
+	LDY #$00
+	STY _RES+189
+	STY _RES+190
+	STY _RES+191
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 149:     tb = -300 % w1
 	LDA #$D4
 	LDX #$FE
@@ -989,17 +867,16 @@ __ZAP_NO_CARRY_6:
 	JSR __MOD16_AX
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 150:     res[48] = tb
 	STA _RES+192
-	LDA #$00
-	STA _RES+193
-	STA _RES+194
-	STA _RES+195
+	STY _RES+193
+	STY _RES+194
+	STY _RES+195
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 151:     tb = -100 + l1
 	LDA #$9C
 	STA __MATH0
-	LDA #$FF
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	LDX #$FF
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA _L1
 	STA __MATH1
 	LDA _L1+1
@@ -1012,10 +889,9 @@ __ZAP_NO_CARRY_6:
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 152:     res[49] = tb
 	STA _RES+196
-	LDA #$00
-	STA _RES+197
-	STA _RES+198
-	STA _RES+199
+	STY _RES+197
+	STY _RES+198
+	STY _RES+199
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 153:     tb = l1 & -300
 	LDA _L1
 	STA __MATH0
@@ -1027,9 +903,8 @@ __ZAP_NO_CARRY_6:
 	STA __MATH1
 	LDA #$FE
 	STA __MATH1+1
-	LDA #$FF
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+2
+	STX __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -1042,27 +917,24 @@ __ZAP_NO_CARRY_6:
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 154:     res[50] = tb
 	STA _RES+200
-	LDA #$00
-	STA _RES+201
-	STA _RES+202
-	STA _RES+203
+	STY _RES+201
+	STY _RES+202
+	STY _RES+203
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 155:     tb = ~100 * 200
 	LDA #$18
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 156:     res[51] = tb
 	STA _RES+204
-	LDA #$00
-	STA _RES+205
-	STA _RES+206
-	STA _RES+207
+	STY _RES+205
+	STY _RES+206
+	STY _RES+207
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 157:     tb = b1 ^ ~300
 	LDA _B1
 	EOR #$D3
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 158:     res[52] = tb
 	STA _RES+208
-	LDA #$00
-	STA _RES+209
-	STA _RES+210
-	STA _RES+211
+	STY _RES+209
+	STY _RES+210
+	STY _RES+211
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 159:     tb = w1 / ~100
 	LDA _W1
 	LDX _W1+1
@@ -1073,10 +945,9 @@ __ZAP_NO_CARRY_6:
 	JSR __DIV16_AX
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 160:     res[53] = tb
 	STA _RES+212
-	LDA #$00
-	STA _RES+213
-	STA _RES+214
-	STA _RES+215
+	STY _RES+213
+	STY _RES+214
+	STY _RES+215
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 161:     tb = ~300 >> 1
 	LDA #$D3
 	LDX #$FE
@@ -1085,10 +956,9 @@ __ZAP_NO_CARRY_6:
 	ROR A
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 162:     res[54] = tb
 	STA _RES+216
-	LDA #$00
-	STA _RES+217
-	STA _RES+218
-	STA _RES+219
+	STY _RES+217
+	STY _RES+218
+	STY _RES+219
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 163:     tb = ~100 % l1
 	LDA #$9B
 	STA __MATH0
@@ -1105,14 +975,13 @@ __ZAP_NO_CARRY_6:
 	LDA _L1+3
 	STA __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 164:     res[55] = tb
 	STA _RES+220
-	LDA #$00
-	STA _RES+221
-	STA _RES+222
-	STA _RES+223
+	LDX #$00
+	STX _RES+221
+	STX _RES+222
+	STX _RES+223
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 165:     tb = l1 - ~100000
 	LDA _L1
 	STA __MATH0
@@ -1134,13 +1003,11 @@ __ZAP_NO_CARRY_6:
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 166:     res[56] = tb
 	STA _RES+224
-	LDA #$00
-	STA _RES+225
-	STA _RES+226
-	STA _RES+227
+	STX _RES+225
+	STX _RES+226
+	STX _RES+227
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 167:     tw = b1 + 100
 	LDA _B1
-	LDX #$00
 	CLC
 	ADC #$64
 	BCC __ZAP_NO_CARRY_7
@@ -1150,18 +1017,17 @@ __ZAP_NO_CARRY_7:
 	STA _RES+228
 	TXA
 	STA _RES+229
-	LDA #$00
-	STA _RES+230
-	STA _RES+231
+	LDX #$00
+	STX _RES+230
+	STX _RES+231
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 169:     tw = b1 | 100
 	LDA _B1
 	ORA #$64
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 170:     res[58] = tw
 	STA _RES+232
-	LDA #$00
-	STA _RES+233
-	STA _RES+234
-	STA _RES+235
+	STX _RES+233
+	STX _RES+234
+	STX _RES+235
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 171:     tw = b1 * 300
 	LDA _B1
 	LDX #$2C
@@ -1173,48 +1039,39 @@ __ZAP_NO_CARRY_7:
 	STA _RES+236
 	TXA
 	STA _RES+237
-	LDA #$00
-	STA _RES+238
-	STA _RES+239
+	LDX #$00
+	STX _RES+238
+	STX _RES+239
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 173:     tw = b1 ^ 300
 	LDA _B1
 	EOR #$2C
-	STA _MAIN$TW
-	LDA #$00
-	EOR #$01
-	STA _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 174:     res[60] = tw
-	LDA _MAIN$TW
 	STA _RES+240
-	LDA _MAIN$TW+1
-	STA _RES+241
-	LDA #$00
-	STA _RES+242
-	STA _RES+243
+	LDY #$01
+	STY _RES+241
+	STX _RES+242
+	STX _RES+243
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 175:     tw = b1 / 100000
 	LDA _B1
 	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA #$A0
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
+	STY __MATH1+2
+	STX __MATH1+3
 	JSR DIV32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 176:     res[61] = tw
 	STA _RES+244
 	LDA __MATH0+1
 	STA _RES+245
-	LDA #$00
-	STA _RES+246
-	STA _RES+247
+	LDX #$00
+	STX _RES+246
+	STX _RES+247
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 177:     tw = l2 - 200
 	SEC
 	LDA _L2
@@ -1228,28 +1085,22 @@ __ZAP_NO_CARRY_7:
 	STA _RES+248
 	LDA _MAIN$TW+1
 	STA _RES+249
-	LDA #$00
-	STA _RES+250
-	STA _RES+251
+	STX _RES+250
+	STX _RES+251
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 179:     tw = 60000 % c_b2
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 180:     res[63] = tw
-	STA _RES+252
-	STA _RES+253
-	STA _RES+254
-	STA _RES+255
+	STX _RES+252
+	STX _RES+253
+	STX _RES+254
+	STX _RES+255
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 181:     tw = 60000 + c_w2
-	LDA #$8C
-	STA _MAIN$TW
-	LDA #$EB
-	STA _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 182:     res[64] = tw
-	LDA _MAIN$TW
+	LDA #$8C
 	STA _RES+256
-	LDA _MAIN$TW+1
+	LDA #$EB
 	STA _RES+257
-	LDA #$00
-	STA _RES+258
-	STA _RES+259
+	STX _RES+258
+	STX _RES+259
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 183:     tw = w1 | 300
 	LDA _W1
 	ORA #$2C
@@ -1262,47 +1113,32 @@ __ZAP_NO_CARRY_7:
 	STA _RES+260
 	LDA _MAIN$TW+1
 	STA _RES+261
-	LDA #$00
-	STA _RES+262
-	STA _RES+263
+	STX _RES+262
+	STX _RES+263
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 185:     tw = w1 * 100000
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA #$A0
-	STA __MATH1
-	LDA #$86
-	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
+	LDY #$00
+	STY __MATH0+2
+	STY __MATH0+3
 	JSR MUL32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 186:     res[66] = tw
 	STA _RES+264
 	LDA __MATH0+1
 	STA _RES+265
-	LDA #$00
-	STA _RES+266
-	STA _RES+267
+	STY _RES+266
+	STY _RES+267
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 187:     tw = 60000 ^ c_l2
-	LDA #$C0
-	STA _MAIN$TW
-	LDA #$6C
-	STA _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 188:     res[67] = tw
-	LDA _MAIN$TW
+	LDA #$C0
 	STA _RES+268
-	LDA _MAIN$TW+1
+	LDA #$6C
 	STA _RES+269
-	LDA #$00
-	STA _RES+270
-	STA _RES+271
+	STY _RES+270
+	STY _RES+271
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 189:     tw = l1 % 100
 	LDA _L1
 	STA __MATH0
@@ -1314,19 +1150,18 @@ __ZAP_NO_CARRY_7:
 	STA __MATH0+3
 	LDA #$64
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STY __MATH1+1
+	STY __MATH1+2
+	STY __MATH1+3
 	JSR MOD32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 190:     res[68] = tw
 	STA _RES+272
 	LDA __MATH0+1
 	STA _RES+273
-	LDA #$00
-	STA _RES+274
-	STA _RES+275
+	LDX #$00
+	STX _RES+274
+	STX _RES+275
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 191:     tw = l1 + 300
 	CLC
 	LDA _L1
@@ -1340,34 +1175,23 @@ __ZAP_NO_CARRY_7:
 	STA _RES+276
 	LDA _MAIN$TW+1
 	STA _RES+277
-	LDA #$00
-	STA _RES+278
-	STA _RES+279
+	STX _RES+278
+	STX _RES+279
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 193:     tw = 305419896 & c_w2
-	LDA #$28
-	STA _MAIN$TW
-	LDA #$00
-	STA _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 194:     res[70] = tw
-	LDA _MAIN$TW
+	LDA #$28
 	STA _RES+280
-	LDA _MAIN$TW+1
-	STA _RES+281
-	STA _RES+282
-	STA _RES+283
+	STX _RES+281
+	STX _RES+282
+	STX _RES+283
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 195:     tw = 305419896 - c_l2
-	LDA #$D8
-	STA _MAIN$TW
-	LDA #$CF
-	STA _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 196:     res[71] = tw
-	LDA _MAIN$TW
+	LDA #$D8
 	STA _RES+284
-	LDA _MAIN$TW+1
+	LDA #$CF
 	STA _RES+285
-	LDA #$00
-	STA _RES+286
-	STA _RES+287
+	STX _RES+286
+	STX _RES+287
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 197:     tw = l1 ^ 100000
 	LDA _L1
 	EOR #$A0
@@ -1380,38 +1204,26 @@ __ZAP_NO_CARRY_7:
 	STA _RES+288
 	LDA _MAIN$TW+1
 	STA _RES+289
-	LDA #$00
-	STA _RES+290
-	STA _RES+291
+	STX _RES+290
+	STX _RES+291
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 199:     tw = 60000 >> 1
-	LDA #$30
-	STA _MAIN$TW
-	LDA #$75
-	STA _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 200:     res[73] = tw
-	LDA _MAIN$TW
+	LDA #$30
 	STA _RES+292
-	LDA _MAIN$TW+1
+	LDA #$75
 	STA _RES+293
-	LDA #$00
-	STA _RES+294
-	STA _RES+295
+	STX _RES+294
+	STX _RES+295
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 201:     tw = ~100000
-	LDA #$5F
-	STA _MAIN$TW
-	LDA #$79
-	STA _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 202:     res[74] = tw
-	LDA _MAIN$TW
+	LDA #$5F
 	STA _RES+296
-	LDA _MAIN$TW+1
+	LDA #$79
 	STA _RES+297
-	LDA #$00
-	STA _RES+298
-	STA _RES+299
+	STX _RES+298
+	STX _RES+299
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 203:     tw = (b1 - c_b2) * b2
 	LDA _B1
-	LDX #$00
 	SEC
 	SBC #$64
 	BCS __ZAP_NO_CARRY_8
@@ -1494,18 +1306,17 @@ __ZAP_NO_CARRY_11:
 	STA _RES+316
 	TXA
 	STA _RES+317
-	LDA #$00
-	STA _RES+318
-	STA _RES+319
+	LDX #$00
+	STX _RES+318
+	STX _RES+319
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 213:     tw = (b1 - 100) * l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
-	LDA #$64
-	STA __MATH1
+	LDY #$64
+	STY __MATH1
 	STX __MATH1+1
 	STX __MATH1+2
 	STX __MATH1+3
@@ -1524,18 +1335,16 @@ __ZAP_NO_CARRY_11:
 	STA _RES+320
 	LDA __MATH0+1
 	STA _RES+321
-	LDA #$00
-	STA _RES+322
-	STA _RES+323
+	LDX #$00
+	STX _RES+322
+	STX _RES+323
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 215:     tw = (b1 - c_b2) & l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
-	LDA #$64
-	STA __MATH1
+	STY __MATH1
 	STX __MATH1+1
 	STX __MATH1+2
 	STX __MATH1+3
@@ -1555,15 +1364,14 @@ __ZAP_NO_CARRY_11:
 	STA _RES+324
 	LDA __MATH0+1
 	STA _RES+325
-	LDA #$00
-	STA _RES+326
-	STA _RES+327
+	STX _RES+326
+	STX _RES+327
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 217:     tw = (200 + w2) - b2
 	LDA #$C8
 	CLC
 	ADC _W2
 	TAY
-	LDA #$00
+	TXA
 	ADC _W2+1
 	TAX
 	TYA
@@ -1576,30 +1384,24 @@ __ZAP_NO_CARRY_12:
 	STA _RES+328
 	TXA
 	STA _RES+329
-	LDA #$00
-	STA _RES+330
-	STA _RES+331
+	LDX #$00
+	STX _RES+330
+	STX _RES+331
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 219:     tw = (200 + c_w2) >> 1
-	LDA #$FA
-	STA _MAIN$TW
-	LDA #$00
-	STA _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 220:     res[83] = tw
-	LDA _MAIN$TW
+	LDA #$FA
 	STA _RES+332
-	LDA _MAIN$TW+1
-	STA _RES+333
-	STA _RES+334
-	STA _RES+335
+	STX _RES+333
+	STX _RES+334
+	STX _RES+335
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 221:     tw = (200 - 300) & b2
 	LDA #$9C
 	AND _B2
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 222:     res[84] = tw
 	STA _RES+336
-	LDA _MAIN$TW+1
-	STA _RES+337
-	STA _RES+338
-	STA _RES+339
+	STX _RES+337
+	STX _RES+338
+	STX _RES+339
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 223:     tw = (c_w1 - c_b2) + l2
 	CLC
 	LDA #$FC
@@ -1613,9 +1415,8 @@ __ZAP_NO_CARRY_12:
 	STA _RES+340
 	LDA _MAIN$TW+1
 	STA _RES+341
-	LDA #$00
-	STA _RES+342
-	STA _RES+343
+	STX _RES+342
+	STX _RES+343
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 225:     tw = (60000 + b2) >> 1
 	LDA #$60
 	LDX #$EA
@@ -1631,23 +1432,21 @@ __ZAP_NO_CARRY_13:
 	STA _RES+344
 	LDA __TMP0
 	STA _RES+345
-	LDA #$00
-	STA _RES+346
-	STA _RES+347
+	LDY #$00
+	STY _RES+346
+	STY _RES+347
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 227:     tw = (c_w1 - b2) & l2
 	LDA #$60
 	LDX #$EA
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	STY __MATH0+2
+	STY __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STY __MATH1+1
+	STY __MATH1+2
+	STY __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -1664,56 +1463,42 @@ __ZAP_NO_CARRY_13:
 	STA _RES+348
 	LDA __MATH0+1
 	STA _RES+349
-	LDA #$00
-	STA _RES+350
-	STA _RES+351
+	STY _RES+350
+	STY _RES+351
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 229:     tw = (w1 + w2) - 100000
 	LDA _W1
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	STY __MATH0+2
+	STY __MATH0+3
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
-	LDA #$A0
-	STA __MATH1
+	LDX #$A0
+	STX __MATH1
 	LDA #$86
 	STA __MATH1+1
 	LDA #$01
 	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 230:     res[88] = tw
 	STA _RES+352
 	LDA __MATH0+1
 	STA _RES+353
-	LDA #$00
-	STA _RES+354
-	STA _RES+355
+	STY _RES+354
+	STY _RES+355
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 231:     tw = (60000 + c_w2) >> 1
-	LDA #$C6
-	STA _MAIN$TW
-	LDA #$75
-	STA _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 232:     res[89] = tw
-	LDA _MAIN$TW
+	LDA #$C6
 	STA _RES+356
-	LDA _MAIN$TW+1
+	LDA #$75
 	STA _RES+357
-	LDA #$00
-	STA _RES+358
-	STA _RES+359
+	STY _RES+358
+	STY _RES+359
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 233:     tw = (c_w1 - c_w2) & l2
 	LDA #$34
 	AND _L2
@@ -1726,93 +1511,60 @@ __ZAP_NO_CARRY_13:
 	STA _RES+360
 	LDA _MAIN$TW+1
 	STA _RES+361
-	LDA #$00
-	STA _RES+362
-	STA _RES+363
+	STY _RES+362
+	STY _RES+363
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 235:     tw = (b1 + 100000) - b2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
-	STX __MATH0+1
-	STX __MATH0+2
-	STX __MATH0+3
-	LDA #$A0
-	STA __MATH1
-	LDA #$86
-	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
-	STX __MATH1+3
+	STY __MATH0+1
+	STY __MATH0+2
+	STY __MATH0+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STY __MATH1+1
+	STY __MATH1+2
 	JSR SUB32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 236:     res[91] = tw
 	STA _RES+364
 	LDA __MATH0+1
 	STA _RES+365
-	LDA #$00
-	STA _RES+366
-	STA _RES+367
+	STY _RES+366
+	STY _RES+367
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 237:     tw = (b1 + 100000) >> 1
 	LDA _B1
-	LDX #$00
 	STA __MATH0
-	STX __MATH0+1
-	STX __MATH0+2
-	STX __MATH0+3
-	LDA #$A0
-	STA __MATH1
+	STY __MATH0+1
+	STY __MATH0+2
+	STY __MATH0+3
+	STX __MATH1
 	LDA #$86
 	STA __MATH1+1
 	LDA #$01
 	STA __MATH1+2
-	STX __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA #$01
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA __MATH1
 	JSR RSHIFT32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 238:     res[92] = tw
 	STA _RES+368
 	LDA __MATH0+1
 	STA _RES+369
-	LDA #$00
-	STA _RES+370
-	STA _RES+371
+	LDX #$00
+	STX _RES+370
+	STX _RES+371
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 239:     tw = (b1 - c_l2) & b2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
-	LDA #$A0
-	STA __MATH1
-	LDA #$86
-	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -1820,14 +1572,12 @@ __ZAP_NO_CARRY_13:
 	AND __MATH1+1
 	STA __MATH0+1
 	LDA __MATH0
-	LDX __MATH0+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 240:     res[93] = tw
 	STA _RES+372
-	TXA
+	LDA __MATH0+1
 	STA _RES+373
-	LDA #$00
-	STA _RES+374
-	STA _RES+375
+	STX _RES+374
+	STX _RES+375
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 241:     tw = (305419896 - 100) + b2
 	CLC
 	LDA #$14
@@ -1841,12 +1591,11 @@ __ZAP_NO_CARRY_13:
 	STA _RES+376
 	LDA _MAIN$TW+1
 	STA _RES+377
-	LDA #$00
-	STA _RES+378
-	STA _RES+379
+	STX _RES+378
+	STX _RES+379
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 243:     tw = (c_l1 - b2) * c_b2
-	LDA #$78
-	STA __MATH0
+	LDY #$78
+	STY __MATH0
 	LDA #$56
 	STA __MATH0+1
 	LDA #$34
@@ -1856,23 +1605,17 @@ __ZAP_NO_CARRY_13:
 	JSR SUB32
 	LDA #$64
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	JSR MUL32
 	LDA __MATH0
-	LDX __MATH0+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 244:     res[95] = tw
 	STA _RES+380
-	TXA
+	LDA __MATH0+1
 	STA _RES+381
-	LDA #$00
-	STA _RES+382
-	STA _RES+383
+	LDX #$00
+	STX _RES+382
+	STX _RES+383
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 245:     tw = (305419896 - b2) & b2
-	LDA #$78
-	STA __MATH0
+	STY __MATH0
 	LDA #$56
 	STA __MATH0+1
 	LDA #$34
@@ -1881,17 +1624,10 @@ __ZAP_NO_CARRY_13:
 	STA __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR SUB32
-	LDA _B2
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -1909,9 +1645,8 @@ __ZAP_NO_CARRY_13:
 	STA _RES+384
 	LDA __MATH0+1
 	STA _RES+385
-	LDA #$00
-	STA _RES+386
-	STA _RES+387
+	STX _RES+386
+	STX _RES+387
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 247:     tw = (c_w1 - b2) + b2
 	LDA #$60
 	LDX #$EA
@@ -1967,9 +1702,9 @@ __ZAP_NO_CARRY_17:
 	STA _RES+396
 	TXA
 	STA _RES+397
-	LDA #$00
-	STA _RES+398
-	STA _RES+399
+	LDY #$00
+	STY _RES+398
+	STY _RES+399
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 253:     tw = (b1 * w2) / 100000
 	LDA _B1
 	LDX _W2
@@ -1984,8 +1719,7 @@ __ZAP_NO_CARRY_17:
 	STA __MATH1+1
 	LDA #$01
 	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
+	STY __MATH1+3
 	JSR DIV32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 254:     res[100] = tw
@@ -2016,12 +1750,11 @@ __ZAP_NO_CARRY_17:
 	STA _RES+404
 	LDA __MATH0+1
 	STA _RES+405
-	LDA #$00
-	STA _RES+406
-	STA _RES+407
+	LDX #$00
+	STX _RES+406
+	STX _RES+407
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 257:     tw = (c_b1 + w2) / l2
 	LDA #$C8
-	LDX #$00
 	STA __MATH0
 	STX __MATH0+1
 	STX __MATH0+2
@@ -2047,9 +1780,9 @@ __ZAP_NO_CARRY_17:
 	STA _RES+408
 	LDA __MATH0+1
 	STA _RES+409
-	LDA #$00
-	STA _RES+410
-	STA _RES+411
+	LDY #$00
+	STY _RES+410
+	STY _RES+411
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 259:     tw = b1 / -300
 	LDA _B1
 	STA __MATH0
@@ -2060,9 +1793,8 @@ __ZAP_NO_CARRY_17:
 	STA _RES+412
 	TXA
 	STA _RES+413
-	LDA #$00
-	STA _RES+414
-	STA _RES+415
+	STY _RES+414
+	STY _RES+415
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 261:     tw = -100000 >> s
 	LDA #$60
 	STA __MATH0
@@ -2074,20 +1806,18 @@ __ZAP_NO_CARRY_17:
 	STA __MATH0+3
 	LDA _S
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA __MATH1
+	STY __MATH1+1
+	STY __MATH1+2
+	STY __MATH1+3
 	JSR RSHIFT32
 	LDA __MATH0
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 262:     res[104] = tw
 	STA _RES+416
 	LDA __MATH0+1
 	STA _RES+417
-	LDA #$00
-	STA _RES+418
-	STA _RES+419
+	LDY #$00
+	STY _RES+418
+	STY _RES+419
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 263:     tw = -300 % w1
 	LDA #$D4
 	LDX #$FE
@@ -2100,9 +1830,8 @@ __ZAP_NO_CARRY_17:
 	STA _RES+420
 	TXA
 	STA _RES+421
-	LDA #$00
-	STA _RES+422
-	STA _RES+423
+	STY _RES+422
+	STY _RES+423
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 265:     tw = -100 + l1
 	CLC
 	LDA #$9C
@@ -2116,9 +1845,8 @@ __ZAP_NO_CARRY_17:
 	STA _RES+424
 	LDA _MAIN$TW+1
 	STA _RES+425
-	LDA #$00
-	STA _RES+426
-	STA _RES+427
+	STY _RES+426
+	STY _RES+427
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 267:     tw = l1 & -300
 	LDA _L1
 	AND #$D4
@@ -2131,37 +1859,25 @@ __ZAP_NO_CARRY_17:
 	STA _RES+428
 	LDA _MAIN$TW+1
 	STA _RES+429
-	LDA #$00
-	STA _RES+430
-	STA _RES+431
+	STY _RES+430
+	STY _RES+431
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 269:     tw = ~100 * 200
-	LDA #$18
-	STA _MAIN$TW
-	LDA #$B1
-	STA _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 270:     res[108] = tw
-	LDA _MAIN$TW
+	LDA #$18
 	STA _RES+432
-	LDA _MAIN$TW+1
+	LDA #$B1
 	STA _RES+433
-	LDA #$00
-	STA _RES+434
-	STA _RES+435
+	STY _RES+434
+	STY _RES+435
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 271:     tw = b1 ^ ~300
 	LDA _B1
 	EOR #$D3
-	STA _MAIN$TW
-	LDA #$00
-	EOR #$FE
-	STA _MAIN$TW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 272:     res[109] = tw
-	LDA _MAIN$TW
 	STA _RES+436
-	LDA _MAIN$TW+1
+	LDA #$FE
 	STA _RES+437
-	LDA #$00
-	STA _RES+438
-	STA _RES+439
+	STY _RES+438
+	STY _RES+439
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 273:     tw = w1 / ~100
 	LDA _W1
 	LDX _W1+1
@@ -2174,9 +1890,8 @@ __ZAP_NO_CARRY_17:
 	STA _RES+440
 	TXA
 	STA _RES+441
-	LDA #$00
-	STA _RES+442
-	STA _RES+443
+	STY _RES+442
+	STY _RES+443
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 275:     tw = ~300 >> 1
 	LDA #$D3
 	LDX #$FE
@@ -2187,9 +1902,8 @@ __ZAP_NO_CARRY_17:
 	STA _RES+444
 	LDA __TMP0
 	STA _RES+445
-	LDA #$00
-	STA _RES+446
-	STA _RES+447
+	STY _RES+446
+	STY _RES+447
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 277:     tw = ~100 % l1
 	LDA #$9B
 	STA __MATH0
@@ -2211,9 +1925,9 @@ __ZAP_NO_CARRY_17:
 	STA _RES+448
 	LDA __MATH0+1
 	STA _RES+449
-	LDA #$00
-	STA _RES+450
-	STA _RES+451
+	LDX #$00
+	STX _RES+450
+	STX _RES+451
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 279:     tw = l1 - ~100000
 	SEC
 	LDA _L1
@@ -2227,12 +1941,10 @@ __ZAP_NO_CARRY_17:
 	STA _RES+452
 	LDA _MAIN$TW+1
 	STA _RES+453
-	LDA #$00
-	STA _RES+454
-	STA _RES+455
+	STX _RES+454
+	STX _RES+455
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 281:     tl = b1 + 100
 	LDA _B1
-	LDX #$00
 	STA __MATH0
 	STX __MATH0+1
 	STX __MATH0+2
@@ -2262,29 +1974,14 @@ __ZAP_NO_CARRY_17:
 	STA _RES+459
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 283:     tl = b1 | 100
 	LDA _B1
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA #$64
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA __MATH0
+	STX __MATH0+2
+	STX __MATH0+3
 	ORA __MATH1
-	STA _MAIN$TL
-	LDA __MATH0+1
-	STA _MAIN$TL+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 284:     res[115] = tl
-	LDA _MAIN$TL
 	STA _RES+460
-	LDA _MAIN$TL+1
-	STA _RES+461
-	STA _RES+462
-	STA _RES+463
+	STX _RES+461
+	STX _RES+462
+	STX _RES+463
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 285:     tl = b1 * 300
 	LDA _B1
 	LDX #$2C
@@ -2313,40 +2010,30 @@ __ZAP_NO_CARRY_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 287:     tl = b1 ^ 300
 	LDA _B1
 	EOR #$2C
-	STA _MAIN$TL
-	LDA #$00
-	EOR #$01
-	STA _MAIN$TL+1
-	LDA #$00
-	EOR #$00
-	STA _MAIN$TL+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 288:     res[117] = tl
-	LDA _MAIN$TL
 	STA _RES+468
-	LDA _MAIN$TL+1
-	STA _RES+469
-	LDA _MAIN$TL+2
-	STA _RES+470
-	STA _RES+471
+	LDX #$01
+	STX _RES+469
+	LDY #$00
+	STY _RES+470
+	STY _RES+471
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 289:     tl = b1 / 100000
 	LDA _B1
 	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STY __MATH0+1
+	STY __MATH0+2
+	STY __MATH0+3
 	LDA #$A0
 	STA __MATH1
 	LDA #$86
 	STA __MATH1+1
-	LDA #$01
-	STA __MATH1+2
-	LDA #$00
-	STA __MATH1+3
+	STX __MATH1+2
+	STY __MATH1+3
 	JSR DIV32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$TL
+	LDA __MATH0+1
+	STA _MAIN$TL+1
 	LDA __MATH0+2
 	STA _MAIN$TL+2
 	LDA __MATH0+3
@@ -2354,7 +2041,7 @@ __ZAP_NO_CARRY_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/318-constant-operands-targets-1/constant-operands-targets-1.zap 290:     res[118] = tl
 	LDA _MAIN$TL
 	STA _RES+472
-	TXA
+	LDA _MAIN$TL+1
 	STA _RES+473
 	LDA _MAIN$TL+2
 	STA _RES+474
@@ -2398,15 +2085,14 @@ __MUL8_A:
 __MUL8:
 	LDA __MATH0
 	STA __TMP0
-	LDA #$00
-	STA __TMP0+1
+	LDX #$00
+	STX __TMP0+1
 	LDA __MATH1
 	STA __TMP1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$08
 MUL8_LOOP:
 	LSR __TMP1
@@ -2424,7 +2110,6 @@ MUL8_SKIP:
 	DEX
 	BNE MUL8_LOOP
 	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __MUL16_8_A:
 	STA __MATH1
@@ -2479,18 +2164,17 @@ __MUL16:
 	STA __TMP0
 	LDA __MATH0+1
 	STA __TMP1
-	LDA #$00
-	STA __TMP2
-	STA __TMP3
+	LDX #$00
+	STX __TMP2
+	STX __TMP3
 	LDA __MATH1
 	STA __TMP4
 	LDA __MATH1+1
 	STA __TMP4+1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$10
 MUL16_LOOP:
 	LSR __TMP4+1
@@ -2516,8 +2200,6 @@ MUL16_SKIP:
 	ROL __TMP3
 	DEX
 	BNE MUL16_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __DIV16_8_A:
 	STA __MATH1

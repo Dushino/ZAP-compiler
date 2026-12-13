@@ -197,19 +197,9 @@ _MAIN$Y                 = __LVSLOT_1
 _MAIN$I                 = __LVSLOT_6
 _MAIN$W                 = __LVSLOT_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 47:     byte x = $11
-	LDA #$11
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 48:     byte y = $22
-	LDA #$22
-	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 49:     byte i = 2
-	LDA #$02
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 50:     word w = $3344
-	LDA #$44
-	STA _MAIN$W
-	LDA #$33
-	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 51:     k = 0
 	LDA #$00
 	STA _K
@@ -217,21 +207,21 @@ _MAIN$W                 = __LVSLOT_7
 	LDA #$55
 	STA _ARR+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 53:     p3(x, y, 1)                 ; 11 22 01
-	LDA _MAIN$X
-	LDX _MAIN$Y
+	LDA #$11
+	LDX #$22
 	LDY #$01
 	JSR _P3
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 54:     p3(x, arr[i], y)            ; 11 55 22   (complex middle argument)
-	LDY _MAIN$I
+	LDY #$02
 	LDX _ARR,Y
-	LDA _MAIN$X
-	LDY _MAIN$Y
+	LDA #$11
+	LDY #$22
 	JSR _P3
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 55:     p3(arr[i], x, id(9))        ; 55 11 09   (complex first and last)
-	LDY _MAIN$I
+	LDY #$02
 	LDA _ARR,Y
 	PHA
-	LDA _MAIN$X
+	LDA #$11
 	PHA
 	LDA #$09
 	JSR _ID
@@ -263,15 +253,14 @@ _MAIN$W                 = __LVSLOT_7
 	PLA
 	JSR _P3
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 58:     pw1(w, x)                   ; 44 33 11
-	LDA _MAIN$W
-	LDX _MAIN$W+1
-	LDY _MAIN$X
+	LDA #$44
+	LDX #$33
+	LDY #$11
 	JSR _PW1
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 59:     pw1(@arr, id(4))            ; lo(@arr) hi(@arr) 04  (address replaced below)
 	LDA #<_ARR
-	LDX #>_ARR
 	PHA
-	TXA
+	LDA #>_ARR
 	PHA
 	LDA #$04
 	JSR _ID
@@ -282,7 +271,6 @@ _MAIN$W                 = __LVSLOT_7
 	JSR _PW1
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 60:     r[18] = lastw == @arr       ; 01
 	LDA #<_ARR
-	LDX #>_ARR
 	STA __TMP0
 	STX __TMP0+1
 	LDA _LASTW
@@ -301,8 +289,8 @@ __ZAP_bool_end_3:
 	LDA #$00
 	STA _R+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 62:     pw2(w + 1, $1234, y)        ; 45 34 22  (y must survive id(4) above)
-	LDA _MAIN$W
-	LDX _MAIN$W+1
+	LDA #$44
+	LDX #$33
 	CLC
 	ADC #$01
 	BCC __ZAP_NO_CARRY_5
@@ -315,7 +303,7 @@ __ZAP_NO_CARRY_5:
 	STA _PW2$V
 	LDA #$12
 	STA _PW2$V+1
-	LDA _MAIN$Y
+	LDA #$22
 	STA _PW2$B
 	PLA
 	PLA
@@ -334,14 +322,13 @@ __ZAP_NO_CARRY_5:
 	LDA #$01
 	JSR _ID
 	PHA
-	LDA #$02
+	TXA
 	JSR _ID
 	PHA
 	LDA #$03
 	JSR _ID
 	TAY
 	PLA
-	TAX
 	PLA
 	JSR _PD
 ; /home/dusan/src/ZAP-compiler/tests/pass/260-register-arguments/260-register-arguments.zap 66:     r[38] = k                   ; 27 bytes written → 1B

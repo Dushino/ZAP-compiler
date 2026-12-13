@@ -225,7 +225,6 @@ __ZAP_for_body_26:
 	STA _BIGM+399
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 46:     i = 19
 	LDA #$13
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 47:     bigm[i][i] = bigm[i][i] + 1
 	STA __TMP3
 	STZ __TMP4
@@ -244,7 +243,7 @@ __ZAP_NO_CARRY_30:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$I
+	LDA #$13
 	CLC
 	ADC __TMP1
 	TAY
@@ -262,7 +261,7 @@ __ZAP_NO_CARRY_30:
 	CLC
 	ADC #$01
 	STA __TMP2
-	LDA _MAIN$I
+	LDA #$13
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -280,7 +279,7 @@ __ZAP_NO_CARRY_31:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$I
+	LDA #$13
 	CLC
 	ADC __TMP1
 	TAY
@@ -309,13 +308,11 @@ __ZAP_NO_CARRY_31:
 	LDA _M+5
 	STA _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 53:     i = 2
-	LDA #$02
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 54:     j = 1
 	LDA #$01
 	STA _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 55:     r[4] = m[i][j]          ; 15
-	LDA _MAIN$I
+	LDA #$02
 	ASL A
 	ASL A
 	ADC _MAIN$J
@@ -329,7 +326,7 @@ __ZAP_NO_CARRY_31:
 	LDA _WM+11
 	STA _R+6
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 58:     r[7] = high(wm[i - 1][j])   ; 01
-	LDA _MAIN$I
+	LDA #$02
 	SEC
 	SBC #$01
 	STA __TMP3
@@ -338,7 +335,7 @@ __ZAP_NO_CARRY_31:
 	ADC __TMP3
 	ASL A
 	STA __TMP1
-	LDA _MAIN$J
+	LDA #$01
 	ASL A
 	ADC __TMP1
 	TAY
@@ -346,31 +343,15 @@ __ZAP_NO_CARRY_31:
 	STA _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 59:     r[8] = low(loww(lm[1][1]))  ; 44
 	LDA _LM+12
-	STA __MATH0
-	LDA _LM+13
-	STA __MATH0+1
-	LDA _LM+14
-	STA __MATH0+2
-	LDA _LM+15
-	STA __MATH0+3
-	LDA __MATH0
 	STA _R+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 60:     i = 1
 	LDA #$01
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 61:     r[9] = high(highw(lm[i][0]))   ; 0A
 	ASL A
 	ASL A
 	ASL A
 	TAY
-	LDA _LM,Y
-	STA __MATH0
-	LDA _LM+1,Y
-	STA __MATH0+1
-	LDA _LM+2,Y
-	STA __MATH0+2
 	LDA _LM+3,Y
-	STA __MATH0+3
 	STA _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 62:     r[10] = cube[1][2][3]   ; 06
 	LDA _CUBE+23
@@ -389,7 +370,7 @@ __ZAP_NO_CARRY_31:
 	ASL A
 	ASL A
 	STA __TMP1
-	LDA _MAIN$J
+	LDA #$02
 	ASL A
 	ASL A
 	ADC __TMP1
@@ -402,7 +383,7 @@ __ZAP_NO_CARRY_31:
 	LDA __ARRAY_DATA_1+5
 	STA _R+12
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 68:     r[13] = tbl[i][j]       ; 06
-	LDA _MAIN$I
+	LDA #$01
 	ASL A
 	ADC __TMP3
 	CLC
@@ -442,11 +423,7 @@ __ZAP_for_body_36:
 	LDA _MAIN$S
 	STA _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 78:     i = 3
-	LDA #$03
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 79:     j = 7
-	LDA #$07
-	STA _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 80:     lbig[3][7] = $11223344
 	LDA #$44
 	STA _LBIG+148
@@ -457,7 +434,7 @@ __ZAP_for_body_36:
 	LDA #$11
 	STA _LBIG+151
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 81:     r[16] = low(loww(lbig[i][j]))     ; 44
-	LDA _MAIN$I
+	LDA #$03
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -477,7 +454,7 @@ __ZAP_NO_CARRY_40:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$J
+	LDA #$07
 	STZ __TMP4
 	ASL A
 	ROL __TMP4
@@ -498,20 +475,12 @@ __ZAP_NO_CARRY_40:
 	STA __TMP0+1
 	LDY #$00
 	LDA (__TMP0)
-	STA __MATH0
 	INY
-	LDA (__TMP0),Y
-	STA __MATH0+1
 	INY
-	LDA (__TMP0),Y
-	STA __MATH0+2
 	INY
-	LDA (__TMP0),Y
-	STA __MATH0+3
-	LDA __MATH0
 	STA _R+16
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 82:     r[17] = high(highw(lbig[i][j]))   ; 11
-	LDA _MAIN$I
+	TYA
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -531,7 +500,7 @@ __ZAP_NO_CARRY_41:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$J
+	LDA #$07
 	STZ __TMP4
 	ASL A
 	ROL __TMP4
@@ -551,20 +520,13 @@ __ZAP_NO_CARRY_41:
 	ADC #>_LBIG
 	STA __TMP0+1
 	LDY #$00
-	LDA (__TMP0)
-	STA __MATH0
+	INY
+	INY
 	INY
 	LDA (__TMP0),Y
-	STA __MATH0+1
-	INY
-	LDA (__TMP0),Y
-	STA __MATH0+2
-	INY
-	LDA (__TMP0),Y
-	STA __MATH0+3
 	STA _R+17
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 83:     lbig[i][j] = $55667788
-	LDA _MAIN$I
+	TYA
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -584,7 +546,7 @@ __ZAP_NO_CARRY_42:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$J
+	LDA #$07
 	STZ __TMP4
 	ASL A
 	ROL __TMP4
@@ -629,7 +591,7 @@ __ZAP_NO_CARRY_42:
 	STA __MATH0+3
 	STA _R+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 86:     wbig[i - 1][j] = $ABCD
-	LDA _MAIN$I
+	TYA
 	LDX #$00
 	SEC
 	SBC #$01
@@ -657,16 +619,11 @@ __ZAP_NO_CARRY_43:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$J
-	LDX #$00
+	LDA #$07
 	ASL A
-	BCC __ZAP_NO_CARRY_44
-	INX
-__ZAP_NO_CARRY_44:
-	CLC
 	ADC __TMP1
 	TAY
-	TXA
+	LDA #$00
 	ADC __TMP1+1
 	TAX
 	TYA
@@ -686,7 +643,7 @@ __ZAP_NO_CARRY_44:
 	LDA _WBIG+62
 	STA _R+20
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 88:     r[21] = high(wbig[i - 1][j])      ; AB
-	LDA _MAIN$I
+	LDA #$03
 	LDX #$00
 	SEC
 	SBC #$01
@@ -714,16 +671,11 @@ __ZAP_NO_CARRY_45:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$J
-	LDX #$00
+	LDA #$07
 	ASL A
-	BCC __ZAP_NO_CARRY_46
-	INX
-__ZAP_NO_CARRY_46:
-	CLC
 	ADC __TMP1
 	TAY
-	TXA
+	LDA #$00
 	ADC __TMP1+1
 	TAX
 	TYA
@@ -737,7 +689,7 @@ __ZAP_NO_CARRY_46:
 	LDA (__TMP0),Y
 	STA _R+21
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 89:     bbig[i][j + 2] = $5A
-	LDA _MAIN$I
+	LDA #$03
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -755,7 +707,7 @@ __ZAP_NO_CARRY_47:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$J
+	LDA #$07
 	LDX #$00
 	CLC
 	ADC #$02
@@ -781,7 +733,7 @@ __ZAP_NO_CARRY_48:
 	LDA _BBIG+69
 	STA _R+22
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 91:     r[23] = bbig[i][j + 2]            ; 5A
-	LDA _MAIN$I
+	LDA #$03
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -799,7 +751,7 @@ __ZAP_NO_CARRY_49:
 	LDX __TMP4
 	STA __TMP1
 	STX __TMP1+1
-	LDA _MAIN$J
+	LDA #$07
 	LDX #$00
 	CLC
 	ADC #$02

@@ -105,17 +105,14 @@ _TWICE$X                = __LVSLOT_7
 _A1:
 _A1$I                   = __LVSLOT_2
 _A1$X                   = __LVSLOT_3
-	STA _A1$I
-	STX _A1$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 26:     r[i] = x
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_R
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_R
 	STA __TMP0+1
 	LDA _A1$X
@@ -132,17 +129,14 @@ _A1$X                   = __LVSLOT_3
 _A2:
 _A2$I                   = __LVSLOT_2
 _A2$X                   = __LVSLOT_3
-	STA _A2$I
-	STX _A2$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 29:     r[i] = x
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_R
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_R
 	STA __TMP0+1
 	LDA _A2$X
@@ -159,17 +153,14 @@ _A2$X                   = __LVSLOT_3
 _A3:
 _A3$I                   = __LVSLOT_2
 _A3$X                   = __LVSLOT_3
-	STA _A3$I
-	STX _A3$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 32:     r[i] = x
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_R
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_R
 	STA __TMP0+1
 	LDA _A3$X
@@ -186,17 +177,14 @@ _A3$X                   = __LVSLOT_3
 _A4:
 _A4$I                   = __LVSLOT_2
 _A4$X                   = __LVSLOT_3
-	STA _A4$I
-	STX _A4$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 35:     r[i] = x
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_R
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_R
 	STA __TMP0+1
 	LDA _A4$X
@@ -216,7 +204,6 @@ _A5$X                   = __LVSLOT_7
 _A5$Y                   = __LVSLOT_8
 	STA _A5$I
 	STX _A5$I+1
-	STY _A5$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 38:     r[i] = x + y
 	TYA
 	LDX #$00
@@ -232,11 +219,10 @@ __ZAP_NO_CARRY_2:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_R
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_R
 	STA __TMP0+1
 	LDA __TMP2
@@ -307,11 +293,10 @@ __ZAP_NO_CARRY_4:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_R
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_R
 	STA __TMP0+1
 	LDA __TMP2
@@ -329,28 +314,23 @@ _A7:
 _A7$I                   = __LVSLOT_2
 _A7$P                   = __LVSLOT_10
 	STA _A7$I
-	STX _A7$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 48:     r[i] = p^
 	LDY #$00
 	LDA (_A7$P),Y
-	LDX #$00
 	STA __TMP2
-	STX __TMP2+1
 	LDA _A7$I
-	LDX _A7$I+1
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_R
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_R
 	STA __TMP0+1
 	LDA __TMP2
 	STA (__TMP0),Y
-	LDA __TMP2+1
+	TYA
 	INY
 	STA (__TMP0),Y
 	RTS
@@ -361,17 +341,14 @@ _A7$P                   = __LVSLOT_10
 _A8:
 _A8$I                   = __LVSLOT_2
 _A8$X                   = __LVSLOT_3
-	STA _A8$I
-	STX _A8$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 51:     r[i] = x
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_R
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_R
 	STA __TMP0+1
 	LDA _A8$X
@@ -391,8 +368,6 @@ _MAIN$GB                = __LVSLOT_1
 _MAIN$ARR               = __LVSLOT_5
 _MAIN$CB                = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 55:     byte g = 1
-	LDA #$01
-	STA _MAIN$G
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 56:     word gb = 55
 	LDA #$37
 	STA _MAIN$GB
@@ -417,11 +392,9 @@ _MAIN$CB                = __LVSLOT_6
 	LDA #$12
 	STA _A2$X+1
 	LDA #$01
-	LDX #$00
 	JSR _A2
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 61:     a3(2)
 	LDA _GB
-	LDX #$00
 	CLC
 	ADC _GB
 	BCC __ZAP_NO_CARRY_5
@@ -450,7 +423,6 @@ __ZAP_NO_CARRY_6:
 	LDA #$34
 	STA _A5$Y
 	LDA #$04
-	LDX #$00
 	LDY #$03
 	JSR _A5
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 64:     r[5] = f1()
@@ -464,7 +436,6 @@ __ZAP_NO_CARRY_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 65:     r[6] = f1(1000)
 	LDA #$E8
 	LDX #$03
-	LDY #$F0
 	JSR _F1
 	STA _R+12
 	STX _R+13
@@ -506,7 +477,6 @@ __ZAP_NO_CARRY_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 69:     a8(11)
 	LDY #$00
 	LDA (_PG),Y
-	LDX #$00
 	CLC
 	ADC _G
 	BCC __ZAP_NO_CARRY_7
@@ -519,11 +489,10 @@ __ZAP_NO_CARRY_7:
 	JSR _A8
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 70:     r[12] = n
 	LDA _N
-	LDX #$00
 	STA _R+24
 	STX _R+25
 ; /home/dusan/src/ZAP-compiler/tests/pass/312-default-value-expressions/default-value-expressions.zap 71:     r[13] = g + gb + arr + CB
-	LDA _MAIN$G
+	LDA #$01
 	CLC
 	ADC _MAIN$GB
 	TAY
@@ -561,18 +530,17 @@ __MUL16:
 	STA __TMP0
 	LDA __MATH0+1
 	STA __TMP1
-	LDA #$00
-	STA __TMP2
-	STA __TMP3
+	LDX #$00
+	STX __TMP2
+	STX __TMP3
 	LDA __MATH1
 	STA __TMP4
 	LDA __MATH1+1
 	STA __TMP4+1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$10
 MUL16_LOOP:
 	LSR __TMP4+1
@@ -598,8 +566,6 @@ MUL16_SKIP:
 	ROL __TMP3
 	DEX
 	BNE MUL16_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __ARRAY_DATA_1:
 	.byte $04, $05, $06

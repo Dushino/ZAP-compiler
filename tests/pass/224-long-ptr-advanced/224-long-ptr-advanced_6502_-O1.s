@@ -94,11 +94,11 @@ _MAIN$DIST              = __LVSLOT_3
 _MAIN$SUM               = __LVSLOT_4
 _MAIN$J                 = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 26:     long sum = 0
-	LDA #$00
-	STA _MAIN$SUM
-	STA _MAIN$SUM+1
-	STA _MAIN$SUM+2
-	STA _MAIN$SUM+3
+	LDY #$00
+	STY _MAIN$SUM
+	STY _MAIN$SUM+1
+	STY _MAIN$SUM+2
+	STY _MAIN$SUM+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 30:     lptr  = @larr[3]
 	LDA #<(_LARR+12)
 	LDX #>(_LARR+12)
@@ -125,18 +125,14 @@ _MAIN$J                 = __LVSLOT_5
 	LDX __TMP3+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
-	LDA __MATH0
+	STY __MATH0+2
+	STY __MATH0+3
 	STA _MAIN$DIST
 	TXA
 	STA _MAIN$DIST+1
-	LDA __MATH0+2
-	STA _MAIN$DIST+2
-	STA _MAIN$DIST+3
+	STY _MAIN$DIST+2
+	STY _MAIN$DIST+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 33:     if dist == 3
-	TXA
 	BNE __ZAP_else_1
 	LDA _MAIN$DIST
 	CMP #$03
@@ -167,7 +163,6 @@ __ZAP_else_5:
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 46:     lptr^ = lval2
 	LDA _LVAL2
-	LDY #$00
 	STA (_MAIN$LPTR),Y
 	LDA _LVAL2+1
 	INY
@@ -225,10 +220,9 @@ __ZAP_for_body_13:
 	LDA _MAIN$SUM+3
 	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$SUM
-	TXA
+	LDA __MATH0+1
 	STA _MAIN$SUM+1
 	LDA __MATH0+2
 	STA _MAIN$SUM+2

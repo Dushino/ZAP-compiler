@@ -57,7 +57,6 @@ GLOBAL_START:
 ; -- Procedure PUTCHAR --
 _PUTCHAR:
 _PUTCHAR$CH             = __LVSLOT_1
-	STA _PUTCHAR$CH
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 29:     curptr^ = ch
 	LDY #$00
 	STA (_CURPTR),Y
@@ -174,8 +173,8 @@ _MAIN$RV                = __LVSLOT_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 68:     s1 = {1, 2, 1204, 40000, MyEnum.B, {10, 20}}
 	LDA #$01
 	STA _MAIN$S1
-	LDA #$02
-	STA _MAIN$S1+1
+	LDX #$02
+	STX _MAIN$S1+1
 	LDA #$B4
 	STA _MAIN$S1+2
 	LDA #$04
@@ -184,8 +183,7 @@ _MAIN$RV                = __LVSLOT_7
 	STA _MAIN$S1+4
 	LDA #$9C
 	STA _MAIN$S1+5
-	LDA #$02
-	STA _MAIN$S1+6
+	STX _MAIN$S1+6
 	LDA #$0A
 	STA _MAIN$S1+7
 	LDA #$14
@@ -204,37 +202,29 @@ _MAIN$RV                = __LVSLOT_7
 	LDX #$0A
 	JSR __COPY_BYTES
 	JSR _TEST1
-	STA _MAIN$RV
-	STX _MAIN$RV+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 70:     putchar(low(rv))    ; should be 41239 / 256 = $17
 	JSR _PUTCHAR
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 71:     putchar(high(rv))    ; should be 41239 % 256 = $A1
-	LDA _MAIN$RV+1
+	TXA
 	JSR _PUTCHAR
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 73:     rv = test1(s2)
 	LDA #<__ARRAY_DATA_2
 	STA __TMP0
 	LDA #>__ARRAY_DATA_2
 	STA __TMP0+1
-	LDA #<_TEST1$S
-	STA __TMP2
-	LDA #>_TEST1$S
-	STA __TMP2+1
 	LDX #$0A
 	JSR __COPY_BYTES
 	JSR _TEST1
-	STA _MAIN$RV
-	STX _MAIN$RV+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 74:     putchar(low(rv))    ; should be 41238 / 256 = $17
 	JSR _PUTCHAR
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 75:     putchar(high(rv))    ; should be 41238 % 256 = $A1
-	LDA _MAIN$RV+1
+	TXA
 	JSR _PUTCHAR
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 77:     rv = test1({1, 2, 1204, 40000, MyEnum.B, {10, 20}})
 	LDA #$01
 	STA _TEST1$S
-	LDA #$02
-	STA _TEST1$S+1
+	LDX #$02
+	STX _TEST1$S+1
 	LDA #$B4
 	STA _TEST1$S+2
 	LDA #$04
@@ -243,8 +233,7 @@ _MAIN$RV                = __LVSLOT_7
 	STA _TEST1$S+4
 	LDA #$9C
 	STA _TEST1$S+5
-	LDA #$02
-	STA _TEST1$S+6
+	STX _TEST1$S+6
 	LDA #$0A
 	STA _TEST1$S+7
 	LDA #$14
@@ -252,18 +241,16 @@ _MAIN$RV                = __LVSLOT_7
 	LDA #$00
 	STA _TEST1$S+9
 	JSR _TEST1
-	STA _MAIN$RV
-	STX _MAIN$RV+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 78:     putchar(low(rv))    ; should be 41239 / 256 = $17
 	JSR _PUTCHAR
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 79:     putchar(high(rv))    ; should be 41239 % 256 = $A1
-	LDA _MAIN$RV+1
+	TXA
 	JSR _PUTCHAR
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 81:     test1({1, 2, 1204, 40000, MyEnum.B, {10, 20}})
 	LDA #$01
 	STA _TEST1$S
-	LDA #$02
-	STA _TEST1$S+1
+	LDX #$02
+	STX _TEST1$S+1
 	LDA #$B4
 	STA _TEST1$S+2
 	LDA #$04
@@ -272,8 +259,7 @@ _MAIN$RV                = __LVSLOT_7
 	STA _TEST1$S+4
 	LDA #$9C
 	STA _TEST1$S+5
-	LDA #$02
-	STA _TEST1$S+6
+	STX _TEST1$S+6
 	LDA #$0A
 	STA _TEST1$S+7
 	LDA #$14

@@ -60,7 +60,6 @@ __ZAP_case_2:
 	JMP __ZAP_endswitch_1
 __ZAP_case_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 35:             hit = 1         ; should NOT execute despite bval now = 2
-	LDA #$01
 	STA _MAIN$HIT
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 36:             break
 __ZAP_endswitch_1:
@@ -111,7 +110,6 @@ __ZAP_else_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 62:             break
 __ZAP_endswitch_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 64:     if bval == 99
-	LDA _MAIN$BVAL
 	CMP #$63
 	BNE __ZAP_else_20
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 65:         result = result + 1     ; 3

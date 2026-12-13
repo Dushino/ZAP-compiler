@@ -65,8 +65,8 @@ _COUNT_BYTES$COUNT      = __LVSLOT_5
 	LDA #$00
 	STA _COUNT_BYTES$COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 14:     while ptr^ != 0
+	TAY
 __ZAP_while_1:
-	LDY #$00
 	LDA (_COUNT_BYTES$PTR),Y
 	BEQ __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 15:         count += 1
@@ -88,7 +88,6 @@ _WRITE_DATA:
 _WRITE_DATA$CHANNEL     = __LVSLOT_4
 _WRITE_DATA$BUF         = __LVSLOT_11
 _WRITE_DATA$LEN         = __LVSLOT_5
-	STA _WRITE_DATA$CHANNEL
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 25:     return buf^ + len
 	LDY #$00
 	LDA (_WRITE_DATA$BUF),Y
@@ -169,10 +168,8 @@ _MAIN$W                 = __LVSLOT_6
 	JSR _COUNT_BYTES
 	STA _WRITE_DATA$LEN
 	LDA #<_MAIN$TEXT
-	LDX #>_MAIN$TEXT
 	STA _WRITE_DATA$BUF
 	STX _WRITE_DATA$BUF+1
-	LDA #$01
 	JSR _WRITE_DATA
 	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 49:     if r == 77
@@ -187,10 +184,8 @@ __ZAP_else_5:
 	JSR _COUNT_BYTES
 	STA _WRITE_DATA$LEN
 	LDA #<_MAIN$TEXT2
-	LDX #>_MAIN$TEXT2
 	STA _WRITE_DATA$BUF
 	STX _WRITE_DATA$BUF+1
-	LDA #$02
 	JSR _WRITE_DATA
 	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 57:     if r == 67
@@ -245,7 +240,6 @@ __ZAP_else_11:
 	LDX #>_MAIN$TEXT
 	STA _WRITE_DATA$BUF
 	STX _WRITE_DATA$BUF+1
-	LDA #$00
 	JSR _WRITE_DATA
 	STA _MAIN$R
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 73:     if r == 79

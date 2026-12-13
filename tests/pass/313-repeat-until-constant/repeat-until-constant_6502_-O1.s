@@ -125,7 +125,6 @@ __ZAP_NO_CARRY_20:
 	STA _R+6
 	STX _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/313-repeat-until-constant/repeat-until-constant.zap 34:     for i = 0 to 3
-	STX _MAIN$I
 __ZAP_for_body_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/313-repeat-until-constant/repeat-until-constant.zap 35:         repeat
 ; /home/dusan/src/ZAP-compiler/tests/pass/313-repeat-until-constant/repeat-until-constant.zap 36:             r[3] = r[3] + 1

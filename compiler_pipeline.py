@@ -725,7 +725,8 @@ def _liveness_block(
             continue
 
         if isinstance(st, WhileStmt):
-            loop_live_in = set(live)
+            cond_uses = _expr_used_locals(st.cond, name_to_id)
+            loop_live_in = live | cond_uses     # the body need not be executed at all
             while True:
                 body_in = _liveness_block(
                     st.body,
@@ -740,11 +741,9 @@ def _liveness_block(
                     break_live=live,
                     continue_live=loop_live_in,
                 )
-                cond_uses = _expr_used_locals(st.cond, name_to_id)
-                new_live_in = cond_uses | body_in
-                if new_live_in == loop_live_in:
+                if body_in <= loop_live_in:
                     break
-                loop_live_in = new_live_in
+                loop_live_in = loop_live_in | body_in
             cond_calls = _expr_call_names(st.cond)
             cond_live_out = body_in | live
             for callee in cond_calls:
@@ -755,7 +754,8 @@ def _liveness_block(
             continue
 
         if isinstance(st, RepeatUntilStmt):
-            loop_live_in = set(live)
+            cond_uses = _expr_used_locals(st.cond, name_to_id)
+            loop_live_in = live | cond_uses     # at the condition (also after CONTINUE)
             while True:
                 body_in = _liveness_block(
                     st.body,
@@ -770,11 +770,9 @@ def _liveness_block(
                     break_live=live,
                     continue_live=loop_live_in,
                 )
-                cond_uses = _expr_used_locals(st.cond, name_to_id)
-                new_live_in = cond_uses | body_in
-                if new_live_in == loop_live_in:
+                if body_in <= loop_live_in:
                     break
-                loop_live_in = new_live_in
+                loop_live_in = loop_live_in | body_in
             cond_calls = _expr_call_names(st.cond)
             cond_live_out = body_in | live
             for callee in cond_calls:
@@ -785,7 +783,6 @@ def _liveness_block(
             continue
 
         if isinstance(st, ForStmt):
-            loop_live_in = set(live)
             loop_uses = _expr_used_locals(st.start, name_to_id)
             loop_uses |= _expr_used_locals(st.end, name_to_id)
             if st.step is not None:
@@ -827,6 +824,7 @@ def _liveness_block(
             if st.step is not None:
                 loop_calls |= _expr_call_names(st.step)
 
+            loop_live_in = live | loop_uses     # the body need not be executed at all
             while True:
                 body_in = _liveness_block(
                     st.body,
@@ -841,10 +839,9 @@ def _liveness_block(
                     break_live=live,
                     continue_live=loop_live_in,
                 )
-                new_live_in = loop_uses | body_in
-                if new_live_in == loop_live_in:
+                if body_in <= loop_live_in:
                     break
-                loop_live_in = new_live_in
+                loop_live_in = loop_live_in | body_in
 
             for callee in loop_calls:
                 if callee in valid_callees:
@@ -855,11 +852,14 @@ def _liveness_block(
             continue
 
         if isinstance(st, SwitchStmt):
-            case_ins: list[set[str]] = []
-            for case in st.cases:
-                case_in = _liveness_block(
+            # A branch without BREAK continues with the next one; without DEFAULT no branch
+            # needs to be executed.
+            merged: set[str] = set() if any(case.is_default for case in st.cases) else set(live)
+            next_in = live
+            for case in reversed(st.cases):
+                next_in = _liveness_block(
                     case.body,
-                    live,
+                    next_in,
                     name_to_id,
                     valid_callees,
                     call_live_across,
@@ -870,12 +870,9 @@ def _liveness_block(
                     break_live=live,  # break inside a switch exits the switch
                     continue_live=continue_live,
                 )
-                case_ins.append(case_in)
+                merged |= next_in
             cond_uses = _expr_used_locals(st.expr, name_to_id)
             cond_calls = _expr_call_names(st.expr)
-            merged = set()
-            for ci in case_ins:
-                merged |= ci
             for callee in cond_calls:
                 if callee in valid_callees:
                     call_live_across.record(caller_name, callee, merged | cond_uses, merged | _used_beside_call([st.expr], callee, name_to_id), st)
@@ -2105,9 +2102,11 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         # passes open opportunities for each other: alternate until nothing changes.
         from regopt import optimize_registers
         volatile_labels = cg.volatile_labels | cg.port_labels | cg.fixed_address_labels
+        procedures = {cg.asm_symbol_name(ap.ast.name) for ap in analyzed_procs}
         for _ in range(6):
             before = cg.code
-            cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02, volatile_labels=volatile_labels)
+            cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02, volatile_labels=volatile_labels,
+                                         procedures=procedures)
             cg.code, asm_blocks = hide_asm_blocks(cg.code, cg._instr_byte_size)
             cg.peephole_optimize()
             cg.code = restore_asm_blocks(cg.code, asm_blocks)

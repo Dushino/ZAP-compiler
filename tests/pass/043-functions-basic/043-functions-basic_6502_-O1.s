@@ -36,7 +36,6 @@ GLOBAL_START:
 _ADD2:
 _ADD2$A                 = __LVSLOT_1
 _ADD2$B                 = __LVSLOT_2
-	STA _ADD2$A
 	STX _ADD2$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/043-functions-basic/043-functions-basic.zap 6:     if a > 5 
 	CMP #$05
@@ -46,7 +45,6 @@ _ADD2$B                 = __LVSLOT_2
 	RTS
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/043-functions-basic/043-functions-basic.zap 10:     return a + b
-	LDA _ADD2$A
 	CLC
 	ADC _ADD2$B
 	RTS

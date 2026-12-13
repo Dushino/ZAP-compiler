@@ -57,15 +57,14 @@ GLOBAL_START:
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 12: word wi = 3
 	LDA #$03
 	STA _WI
-	LDA #$00
-	STA _WI+1
+	LDX #$00
+	STX _WI+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 13: S23 ^p23 = $1000
-	STA _P23
+	STX _P23
 	LDA #$10
 	STA _P23+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 14: S63 ^p63 = $2000
-	LDA #$00
-	STA _P63
+	STX _P63
 	LDA #$20
 	STA _P63+1
 ; Call MAIN
@@ -78,17 +77,16 @@ GLOBAL_START:
 _MAIN:
 _MAIN$TW                = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 19:     r[0] = b * 0
-	LDA #$00
-	STA _R
-	STA _R+1
+	LDX #$00
+	STX _R
+	STX _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 20:     r[1] = w * 0
-	STA _R+2
-	STA _R+3
+	STX _R+2
+	STX _R+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 21:     r[2] = b * 1
 	LDA _B
 	STA _R+4
-	LDA #$00
-	STA _R+5
+	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 22:     r[3] = w * 1
 	LDA _W
 	STA _R+6
@@ -96,7 +94,6 @@ _MAIN$TW                = __LVSLOT_1
 	STA _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 23:     r[4] = b * 2
 	LDA _B
-	LDX #$00
 	ASL A
 	BCC __ZAP_NO_CARRY_1
 	INX
@@ -1178,15 +1175,14 @@ __ZAP_NO_CARRY_25:
 	LDA _B
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+128
+	LDY #$00
+	STY _R+128
 	STX _R+129
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 84:     r[65] = w * 512
 	LDA _W
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+130
+	STY _R+130
 	STX _R+131
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 85:     r[66] = b * 768
 	LDA _B
@@ -1195,8 +1191,7 @@ __ZAP_NO_CARRY_25:
 	CLC
 	ADC __TMP3
 	TAX
-	LDA #$00
-	STA _R+132
+	STY _R+132
 	STX _R+133
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 86:     r[67] = w * 768
 	LDA _W
@@ -1205,8 +1200,7 @@ __ZAP_NO_CARRY_25:
 	CLC
 	ADC __TMP3
 	TAX
-	LDA #$00
-	STA _R+134
+	STY _R+134
 	STX _R+135
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 87:     r[68] = b * 1000
 	LDA _B
@@ -1232,16 +1226,14 @@ __ZAP_NO_CARRY_25:
 	ASL A
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+140
+	STY _R+140
 	STX _R+141
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 90:     r[71] = w * 1024
 	LDA _W
 	ASL A
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+142
+	STY _R+142
 	STX _R+143
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 91:     r[72] = b * 4096
 	LDA _B
@@ -1250,8 +1242,7 @@ __ZAP_NO_CARRY_25:
 	ASL A
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+144
+	STY _R+144
 	STX _R+145
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 92:     r[73] = w * 4096
 	LDA _W
@@ -1260,8 +1251,7 @@ __ZAP_NO_CARRY_25:
 	ASL A
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+146
+	STY _R+146
 	STX _R+147
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 93:     r[74] = b * 40000
 	LDA _B
@@ -1293,7 +1283,6 @@ __ZAP_NO_CARRY_25:
 	BCC __ZAP_NO_CARRY_26
 	INC __TMP4
 __ZAP_NO_CARRY_26:
-	LDX #$00
 	STA _R+152
 	STX _R+153
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 96:     r[77] = LOW(b * 10)
@@ -1310,7 +1299,6 @@ __ZAP_NO_CARRY_26:
 __ZAP_NO_CARRY_27:
 	ASL A
 	ROL __TMP4
-	LDX #$00
 	STA _R+154
 	STX _R+155
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 97:     r[78] = LOW(b * 12)
@@ -1327,7 +1315,6 @@ __ZAP_NO_CARRY_28:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX #$00
 	STA _R+156
 	STX _R+157
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 98:     r[79] = LOW(b * 100)
@@ -1354,7 +1341,6 @@ __ZAP_NO_CARRY_30:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX #$00
 	STA _R+158
 	STX _R+159
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 99:     r[80] = LOW(b * 255)
@@ -1583,8 +1569,7 @@ __ZAP_NO_CARRY_30:
 	STX _R+193
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 116:     r[97] = w << 8
 	LDX _W
-	LDA #$00
-	STA _R+194
+	STY _R+194
 	STX _R+195
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 117:     r[98] = w >> 8
 	LDA _W+1
@@ -1595,8 +1580,7 @@ __ZAP_NO_CARRY_30:
 	LDA _W
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+198
+	STY _R+198
 	STX _R+199
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 119:     r[100] = w >> 9
 	LDA _W+1
@@ -1609,8 +1593,7 @@ __ZAP_NO_CARRY_30:
 	ASL A
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+202
+	STY _R+202
 	STX _R+203
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 121:     r[102] = w >> 10
 	LDA _W+1
@@ -1625,8 +1608,7 @@ __ZAP_NO_CARRY_30:
 	ASL A
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+206
+	STY _R+206
 	STX _R+207
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 123:     r[104] = w >> 11
 	LDA _W+1
@@ -1643,8 +1625,7 @@ __ZAP_NO_CARRY_30:
 	ASL A
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+210
+	STY _R+210
 	STX _R+211
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 125:     r[106] = w >> 12
 	LDA _W+1
@@ -1663,8 +1644,7 @@ __ZAP_NO_CARRY_30:
 	ASL A
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+214
+	STY _R+214
 	STX _R+215
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 127:     r[108] = w >> 13
 	LDA _W+1
@@ -1685,8 +1665,7 @@ __ZAP_NO_CARRY_30:
 	ASL A
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+218
+	STY _R+218
 	STX _R+219
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 129:     r[110] = w >> 14
 	LDA _W+1
@@ -1709,8 +1688,7 @@ __ZAP_NO_CARRY_30:
 	ASL A
 	ASL A
 	TAX
-	LDA #$00
-	STA _R+222
+	STY _R+222
 	STX _R+223
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 131:     r[112] = w >> 15
 	LDA _W+1
@@ -1928,7 +1906,7 @@ __ZAP_NO_CARRY_30:
 	STX _R+257
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 148:     r[129] = b << 8
 	LDX _B
-	LDA #$00
+	TYA
 	STA _R+258
 	STX _R+259
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 149:     r[130] = b >> 8
@@ -1939,7 +1917,7 @@ __ZAP_NO_CARRY_30:
 	LDA _B
 	ASL A
 	TAX
-	LDA #$00
+	TYA
 	STA _R+262
 	STX _R+263
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 151:     r[132] = b >> 9
@@ -1973,14 +1951,14 @@ __ZAP_NO_CARRY_32:
 __ZAP_NO_CARRY_33:
 	CLC
 	ADC _P23
-	STA _MAIN$TW
+	TAY
 	LDA __TMP4
 	ADC _P23+1
-	STA _MAIN$TW+1
+	TAX
+	TYA
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 153:     r[133] = tw
-	LDA _MAIN$TW
 	STA _R+266
-	LDA _MAIN$TW+1
+	TXA
 	STA _R+267
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 154:     tw = p23 + wi
 	LDA _WI
@@ -2019,14 +1997,14 @@ __ZAP_NO_CARRY_33:
 	TXA
 	CLC
 	ADC _P23
-	STA _MAIN$TW
+	TAY
 	LDA __TMP4
 	ADC _P23+1
-	STA _MAIN$TW+1
+	TAX
+	TYA
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 155:     r[134] = tw
-	LDA _MAIN$TW
 	STA _R+268
-	LDA _MAIN$TW+1
+	TXA
 	STA _R+269
 ; /home/dusan/src/ZAP-compiler/tests/pass/290-constant-multiply-shift/constant-multiply-shift.zap 156:     tw = p63 + bi
 	LDA _BI
@@ -2175,7 +2153,6 @@ __ZAP_NO_CARRY_45:
 	BCC __ZAP_NO_CARRY_46
 __ZAP_NO_CARRY_46:
 	AND #$FF
-	LDX #$00
 	STA _R+286
 	STX _R+287
 	RTS
@@ -2193,15 +2170,14 @@ __MUL8_A:
 __MUL8:
 	LDA __MATH0
 	STA __TMP0
-	LDA #$00
-	STA __TMP0+1
+	LDX #$00
+	STX __TMP0+1
 	LDA __MATH1
 	STA __TMP1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$08
 MUL8_LOOP:
 	LSR __TMP1
@@ -2274,18 +2250,17 @@ __MUL16:
 	STA __TMP0
 	LDA __MATH0+1
 	STA __TMP1
-	LDA #$00
-	STA __TMP2
-	STA __TMP3
+	LDX #$00
+	STX __TMP2
+	STX __TMP3
 	LDA __MATH1
 	STA __TMP4
 	LDA __MATH1+1
 	STA __TMP4+1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$10
 MUL16_LOOP:
 	LSR __TMP4+1

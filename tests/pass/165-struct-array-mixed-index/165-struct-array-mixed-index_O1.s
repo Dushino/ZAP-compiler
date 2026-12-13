@@ -167,7 +167,6 @@ _MAIN$I                 = __LVSLOT_1
 	ADC __TMP3
 	ASL A
 	ASL A
-	LDX #$00
 	TAY
 	LDA _ARR12,Y
 	STA _OUT5

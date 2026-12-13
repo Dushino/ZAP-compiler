@@ -158,10 +158,10 @@ _MAIN$K                 = __LVSLOT_1
 	STA __TMP0
 	LDA #>_BA
 	STA __TMP0+1
+	LDY #$00
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 35:         ba[k] = k
 	LDA _MAIN$K
-	LDY #$00
 	STA (__TMP0),Y
 	INC __TMP0
 	BNE __ZAP_LSR_NC_5
@@ -722,7 +722,6 @@ __ZAP_NO_CARRY_15:
 	STA __TMP0
 	STX __TMP0+1
 	LDA __TMP2
-	LDY #$02
 	STA (__TMP0),Y
 	LDA __TMP2+1
 	INY
@@ -817,9 +816,8 @@ __ZAP_NO_CARRY_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 65:     ptab[idx(1)][idx(2)] = 55
 	LDA #$02
 	JSR _IDX
-	LDX #$00
 	PHA
-	TXA
+	LDA #$00
 	PHA
 	LDA #$01
 	JSR _IDX
@@ -949,7 +947,7 @@ __ZAP_NO_CARRY_19:
 	LDA #$01
 	JMP __ZAP_bool_end_22
 __ZAP_bool_false_21:
-	LDA #$00
+	TYA
 __ZAP_bool_end_22:
 	LDX #$00
 	STA _R+38
@@ -984,7 +982,7 @@ __ZAP_NO_CARRY_27:
 	LDA #$01
 	JMP __ZAP_bool_end_26
 __ZAP_bool_false_25:
-	LDA #$00
+	TYA
 __ZAP_bool_end_26:
 	LDX #$00
 	STA _R+40
@@ -998,7 +996,6 @@ __ZAP_bool_end_26:
 	ADC #$01
 	STA __TMP0+1
 	LDA #$0B
-	LDY #$00
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 75:     r[21] = ba[299]
 	LDA _BA+299
@@ -1007,13 +1004,11 @@ __ZAP_bool_end_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 76:     r[22] = h.two[idx(1)][idx(3)]
 	LDA #$03
 	JSR _IDX
-	LDX #$00
 	PHA
 	TXA
 	PHA
 	LDA #$01
 	JSR _IDX
-	LDX #$00
 	ASL A
 	BCC __ZAP_NO_CARRY_29
 	INX
@@ -1049,13 +1044,10 @@ __ZAP_NO_CARRY_29:
 	LDA _STAB+2
 	SEC
 	SBC _STAB
-	TAY
+	STA __MATH0
 	LDA _STAB+3
 	SBC _STAB+1
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	STA __MATH0+1
 	LDA #$03
 	STA __MATH1
 	JSR __DIV16_8

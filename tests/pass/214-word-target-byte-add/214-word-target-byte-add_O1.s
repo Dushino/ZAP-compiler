@@ -40,13 +40,11 @@ _MAIN$A                 = __LVSLOT_1
 _MAIN$B                 = __LVSLOT_2
 _MAIN$W                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/214-word-target-byte-add/214-word-target-byte-add.zap 12:     a = 200
-	LDA #$C8
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/214-word-target-byte-add/214-word-target-byte-add.zap 13:     b = 100
 	LDA #$64
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/214-word-target-byte-add/214-word-target-byte-add.zap 14:     w = a + b       ; WORD target -> 16-bit ADD -> 300 = $012C
-	LDA _MAIN$A
+	LDA #$C8
 	LDX #$00
 	CLC
 	ADC _MAIN$B

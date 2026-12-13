@@ -96,9 +96,6 @@ _PRINTB:
 _PRINTB$ARG             = __LVSLOT_2
 _PRINTB$LZERO           = __LVSLOT_3
 _PRINTB$RALIGN          = __LVSLOT_4
-	STA _PRINTB$ARG
-	STX _PRINTB$LZERO
-	STY _PRINTB$RALIGN
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 51:     print_bin[0] = arg
 	STA _PRINT_BIN
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 52:     print_bin[1] = 0
@@ -118,9 +115,6 @@ _PRINTW:
 _PRINTW$ARG             = __LVSLOT_6
 _PRINTW$LZERO           = __LVSLOT_2
 _PRINTW$RALIGN          = __LVSLOT_3
-	STA _PRINTW$ARG
-	STX _PRINTW$ARG+1
-	STY _PRINTW$LZERO
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 59:     bcd_convert()
 	JMP _BCD_CONVERT
 
@@ -149,126 +143,43 @@ _MAIN$B                 = __LVSLOT_1
 _MAIN$W                 = __LVSLOT_5
 _MAIN$L                 = __LVSLOT_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 71:     byte  b = 42
-	LDA #$2A
-	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 72:     word  w = 12345
-	LDA #$39
-	STA _MAIN$W
-	LDA #$30
-	STA _MAIN$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 73:     long  l = 1000000
-	LDA #$40
-	STA _MAIN$L
-	LDA #$42
-	STA _MAIN$L+1
-	LDA #$0F
-	STA _MAIN$L+2
-	LDA #$00
-	STA _MAIN$L+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 76:     printb(b)
-	LDA _MAIN$B
-	LDX #$01
-	LDY #$01
+	LDA #$2A
 	JSR _PRINTB
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 77:     printb(b, 0)
-	LDA _MAIN$B
-	LDX #$00
-	LDY #$01
+	LDA #$2A
 	JSR _PRINTB
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 78:     printb(b, 0, 0)
-	LDA _MAIN$B
-	LDX #$00
+	LDA #$2A
 	LDY #$00
 	JSR _PRINTB
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 79:     printb(b, 1, 0)
-	LDA _MAIN$B
-	LDX #$01
-	LDY #$00
+	LDA #$2A
 	JSR _PRINTB
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 80:     printb(0)
-	LDA #$00
-	LDX #$01
-	LDY #$01
+	TYA
 	JSR _PRINTB
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 81:     printb(255)
 	LDA #$FF
-	LDX #$01
-	LDY #$01
 	JSR _PRINTB
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 84:     printw(w)
-	LDA #$01
-	STA _PRINTW$RALIGN
-	LDA _MAIN$W
-	LDX _MAIN$W+1
-	LDY #$01
 	JSR _PRINTW
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 85:     printw(w, 0)
-	LDA #$01
-	STA _PRINTW$RALIGN
-	LDA _MAIN$W
-	LDX _MAIN$W+1
-	LDY #$00
 	JSR _PRINTW
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 86:     printw(w, 0, 0)
-	LDA #$00
-	STA _PRINTW$RALIGN
-	LDA _MAIN$W
-	LDX _MAIN$W+1
-	LDY #$00
 	JSR _PRINTW
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 87:     printw(0)
-	LDA #$01
-	STA _PRINTW$RALIGN
-	LDA #$00
-	TAX
 	LDY #$01
 	JSR _PRINTW
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 88:     printw(65535)
-	LDA #$01
-	STA _PRINTW$RALIGN
-	LDA #$FF
-	TAX
-	LDY #$01
 	JSR _PRINTW
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 91:     printl(l)
-	LDA _MAIN$L
-	STA _PRINTL$ARG
-	LDA _MAIN$L+1
-	STA _PRINTL$ARG+1
-	LDA _MAIN$L+2
-	STA _PRINTL$ARG+2
-	LDA _MAIN$L+3
-	STA _PRINTL$ARG+3
-	LDA #$01
-	STA _PRINTL$LZERO
-	STA _PRINTL$RALIGN
 	JSR _PRINTL
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 92:     printl(l, 0)
-	LDA _MAIN$L
-	STA _PRINTL$ARG
-	LDA _MAIN$L+1
-	STA _PRINTL$ARG+1
-	LDA _MAIN$L+2
-	STA _PRINTL$ARG+2
-	LDA _MAIN$L+3
-	STA _PRINTL$ARG+3
-	LDA #$00
-	STA _PRINTL$LZERO
-	LDA #$01
-	STA _PRINTL$RALIGN
 	JSR _PRINTL
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 93:     printl(l, 0, 0)
-	LDA _MAIN$L
-	STA _PRINTL$ARG
-	LDA _MAIN$L+1
-	STA _PRINTL$ARG+1
-	LDA _MAIN$L+2
-	STA _PRINTL$ARG+2
-	LDA _MAIN$L+3
-	STA _PRINTL$ARG+3
-	LDA #$00
-	STA _PRINTL$LZERO
-	STA _PRINTL$RALIGN
 	JSR _PRINTL
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 94:     printl(0)
 	LDA #$00
@@ -276,29 +187,20 @@ _MAIN$L                 = __LVSLOT_8
 	STA _PRINTL$ARG+1
 	STA _PRINTL$ARG+2
 	STA _PRINTL$ARG+3
-	LDA #$01
+	TYA
 	STA _PRINTL$LZERO
 	STA _PRINTL$RALIGN
 	JSR _PRINTL
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 97:     putx(b)
-	LDA _MAIN$B
 	JSR _PUTX
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 98:     putxw(w)
-	LDA _MAIN$W
-	LDX _MAIN$W+1
 	JSR _PUTXW
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 99:     putxw(0)
-	LDA #$00
-	TAX
 	JSR _PUTXW
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 100:     putxw($ABCD)
-	LDA #$CD
-	LDX #$AB
 	JSR _PUTXW
 ; /home/dusan/src/ZAP-compiler/tests/pass/207-print-decimal/207-print-decimal.zap 103:     printb(255)
 	LDA #$FF
-	LDX #$01
-	LDY #$01
 	JMP _PRINTB
 
 

@@ -108,7 +108,7 @@ _HELPER$Z               = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/327-asm-references/asm-references.zap 20:     z = z + 1
 	INC _HELPER$Z
 ; /home/dusan/src/ZAP-compiler/tests/pass/327-asm-references/asm-references.zap 21:     return z
-	LDA _HELPER$Z
+	LDA #$65
 	RTS
 
 

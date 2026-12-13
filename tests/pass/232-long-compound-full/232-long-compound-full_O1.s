@@ -47,14 +47,10 @@ GLOBAL_START:
 _MAIN:
 _MAIN$L                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/232-long-compound-full/232-long-compound-full.zap 17:     long l = 1000
-	LDA #$E8
-	STA _MAIN$L
-	LDA #$03
-	STA _MAIN$L+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/232-long-compound-full/232-long-compound-full.zap 20:     l *= 2
-	LDA _MAIN$L
+	LDA #$E8
 	STA __MATH0
-	LDA _MAIN$L+1
+	LDA #$03
 	STA __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
@@ -129,10 +125,9 @@ __ZAP_else_5:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR MOD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$L
-	TXA
+	LDA __MATH0+1
 	STA _MAIN$L+1
 	LDA __MATH0+2
 	STA _MAIN$L+2
@@ -142,7 +137,7 @@ __ZAP_else_5:
 	BNE __ZAP_else_9
 	LDA _MAIN$L+2
 	BNE __ZAP_else_9
-	TXA
+	LDA _MAIN$L+1
 	BNE __ZAP_else_9
 	LDA _MAIN$L
 	CMP #$C8
@@ -162,15 +157,10 @@ __ZAP_else_9:
 	INC _RESULT
 __ZAP_else_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/232-long-compound-full/232-long-compound-full.zap 44:     l |= $100
-	LDA _MAIN$L+1
+	LDA #$00
 	ORA #$01
 	STA _MAIN$L+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/232-long-compound-full/232-long-compound-full.zap 45:     if l == $1C8
-	LDA _MAIN$L+3
-	BNE __ZAP_else_17
-	LDA _MAIN$L+2
-	BNE __ZAP_else_17
-	LDA _MAIN$L+1
 	CMP #$01
 	BNE __ZAP_else_17
 	LDA _MAIN$L
@@ -184,10 +174,6 @@ __ZAP_else_17:
 	EOR #$FF
 	STA _MAIN$L
 ; /home/dusan/src/ZAP-compiler/tests/pass/232-long-compound-full/232-long-compound-full.zap 51:     if l == $137
-	LDA _MAIN$L+3
-	BNE __ZAP_else_21
-	LDA _MAIN$L+2
-	BNE __ZAP_else_21
 	LDA _MAIN$L+1
 	CMP #$01
 	BNE __ZAP_else_21

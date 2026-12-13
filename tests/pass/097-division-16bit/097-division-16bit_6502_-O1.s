@@ -42,22 +42,14 @@ _MAIN:
 _MAIN$A                 = __LVSLOT_1
 _MAIN$B                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/097-division-16bit/097-division-16bit.zap 4:     word a = 1000
-	LDA #$E8
-	STA _MAIN$A
-	LDA #$03
-	STA _MAIN$A+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/097-division-16bit/097-division-16bit.zap 5:     word b = 30
-	LDA #$1E
-	STA _MAIN$B
-	LDA #$00
-	STA _MAIN$B+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/097-division-16bit/097-division-16bit.zap 7:     result = a / b ; integer division 1000/30 = 33 (0x0021)
-	LDA _MAIN$A
-	LDX _MAIN$A+1
+	LDA #$E8
+	LDX #$03
 	STA __MATH0
 	STX __MATH0+1
-	LDA _MAIN$B
-	LDX _MAIN$B+1
+	LDA #$1E
+	LDX #$00
 	JSR __DIV16_AX
 	STA _RESULT
 	STX _RESULT+1

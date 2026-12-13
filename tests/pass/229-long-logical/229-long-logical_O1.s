@@ -74,19 +74,8 @@ _MAIN$Z                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 36:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 40:     if z || z
-	LDA _MAIN$Z
-	ORA _MAIN$Z+1
-	ORA _MAIN$Z+2
-	ORA _MAIN$Z+3
-	BNE __ZAP_endif_15
-	LDA _MAIN$Z
-	ORA _MAIN$Z+1
-	ORA _MAIN$Z+2
-	ORA _MAIN$Z+3
-	BNE __ZAP_endif_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 42:         result = result + 1
 	INC _RESULT
-__ZAP_endif_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/229-long-logical/229-long-logical.zap 46:     if larr[0] || larr[1]
 	LDA _LARR
 	ORA _LARR+1

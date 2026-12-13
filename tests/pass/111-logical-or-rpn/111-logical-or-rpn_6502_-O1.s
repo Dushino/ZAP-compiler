@@ -46,23 +46,13 @@ _MAIN$R                 = __LVSLOT_1
 	LDA #$0A
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/111-logical-or-rpn/111-logical-or-rpn.zap 6:     byte c = 3
-	LDA #$03
-	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/111-logical-or-rpn/111-logical-or-rpn.zap 7:     byte d = 5
 	LDA #$05
-	STA _MAIN$D
 ; /home/dusan/src/ZAP-compiler/tests/pass/111-logical-or-rpn/111-logical-or-rpn.zap 9:     byte r = (a > b) || (c < d)
 	CMP _MAIN$B
 	BNE __ZAP_cond_next_5
 __ZAP_cond_next_5:
-	LDA _MAIN$C
-	CMP _MAIN$D
-	BCS __ZAP_bool_false_2
 	LDA #$01
-	JMP __ZAP_bool_end_3
-__ZAP_bool_false_2:
-	LDA #$00
-__ZAP_bool_end_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/111-logical-or-rpn/111-logical-or-rpn.zap 10:     result = r
 	STA _RESULT
 	RTS

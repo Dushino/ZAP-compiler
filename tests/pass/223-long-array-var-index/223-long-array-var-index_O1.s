@@ -192,11 +192,10 @@ __ZAP_else_9:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_LARR
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_LARR
 	STA __TMP0+1
 	LDA #$44

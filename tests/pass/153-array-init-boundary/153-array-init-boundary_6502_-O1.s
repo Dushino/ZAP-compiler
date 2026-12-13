@@ -135,8 +135,8 @@ _MAIN$P129              = __LVSLOT_6
 	STA __TMP2+1
 	LDA #$00
 	STA __TMP4
-	LDA #$01
-	STA __TMP4+1
+	LDX #$01
+	STX __TMP4+1
 	JSR COPY_BYTES16
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 125:     Pair p129[129] = {
 	LDA #<__ARRAY_DATA_7
@@ -149,8 +149,7 @@ _MAIN$P129              = __LVSLOT_6
 	STA __TMP2+1
 	LDA #$02
 	STA __TMP4
-	LDA #$01
-	STA __TMP4+1
+	STX __TMP4+1
 	JSR COPY_BYTES16
 ; /home/dusan/src/ZAP-compiler/tests/pass/153-array-init-boundary/153-array-init-boundary.zap 146:     if b255[0] == 5
 	LDA _MAIN$B255

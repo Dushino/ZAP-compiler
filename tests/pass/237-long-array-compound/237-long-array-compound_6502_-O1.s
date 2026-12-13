@@ -167,10 +167,9 @@ __ZAP_else_5:
 	LDA __MATH0+3
 	ORA __MATH1+3
 	STA __MATH0+3
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _LARR+8
-	TXA
+	LDA __MATH0+1
 	STA _LARR+9
 	LDA __MATH0+2
 	STA _LARR+10
@@ -182,7 +181,7 @@ __ZAP_else_5:
 	LDA _LARR+10
 	CMP #$33
 	BNE __ZAP_else_9
-	TXA
+	LDA _LARR+9
 	CMP #$33
 	BNE __ZAP_else_9
 	LDA _LARR+8
@@ -195,6 +194,7 @@ __ZAP_else_9:
 	LDA #$00
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 38:     while i < 3
+	LDX #$01
 __ZAP_while_13:
 	LDA _MAIN$I
 	CMP #$03
@@ -208,17 +208,11 @@ __ZAP_while_13:
 	STA __MATH0+2
 	LDA _LARR+3
 	STA __MATH0+3
-	LDA #$01
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _LARR
-	TXA
+	LDA __MATH0+1
 	STA _LARR+1
 	LDA __MATH0+2
 	STA _LARR+2

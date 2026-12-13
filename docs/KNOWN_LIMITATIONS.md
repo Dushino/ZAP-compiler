@@ -696,8 +696,10 @@ Parameter passing is optimized per compilation. Register assignments (A, X, Y) f
 
 ### ASM Blocks Are Opaque to the Optimizer
 
-No optimization pass analyzes or changes the code inside `asm ... end` blocks, with or
-without `-O1`. The instructions appear in the output exactly as written.
+No optimization pass changes the code inside `asm ... end` blocks, with or without `-O1`. The
+instructions appear in the output exactly as written. With `-O1` they are read to find out which
+registers and variables they change. A block in a loop keeps the optimizer from holding values
+in registers across it, because the block may need any of them.
 
 Names that occur in an `asm` block (`_NAME`, `_PROC$NAME`) count as used, so the variables,
 procedures and functions behind them are not removed. When assembler code from another file

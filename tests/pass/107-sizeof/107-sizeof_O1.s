@@ -36,19 +36,15 @@ GLOBAL_START:
 	LDA #$12
 	STA _RESULT1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/107-sizeof/107-sizeof.zap 2: word result2 @40002 = $2345
-	LDA #$45
-	STA _RESULT2
+	LDX #$45
+	STX _RESULT2
 	LDA #$23
 	STA _RESULT2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/107-sizeof/107-sizeof.zap 3: word result3 @40004 = $2345
-	LDA #$45
-	STA _RESULT3
-	LDA #$23
+	STX _RESULT3
 	STA _RESULT3+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/107-sizeof/107-sizeof.zap 4: word result4 @40006 = $2345
-	LDA #$45
-	STA _RESULT4
-	LDA #$23
+	STX _RESULT4
 	STA _RESULT4+1
 ; Call MAIN
 	JSR _MAIN

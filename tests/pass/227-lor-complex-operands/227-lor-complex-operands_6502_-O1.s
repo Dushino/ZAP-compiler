@@ -87,11 +87,8 @@ __ZAP_then_14:
 	INC _RESULT
 __ZAP_else_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 44:     if r.flag || 0
-	LDA _R
-	BEQ __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 45:         result = result + 1
 	INC _RESULT
-__ZAP_else_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/227-lor-complex-operands/227-lor-complex-operands.zap 49:     if arr[1] && arr[1]
 	LDA _ARR+1
 	BEQ __ZAP_else_22

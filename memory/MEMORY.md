@@ -22,6 +22,8 @@
 | compiler_pipeline.py | Main orchestrator (2019 lines); DCE, liveness, variable sharing |
 | codegen_expr.py | Code generator (~10,000 lines); control-flow peephole passes |
 | regopt.py | -O1: value tracking + liveness of registers, flags, memory |
+| asm_flow.py | -O1: control flow graph, routine summaries (call tree), facts across labels, loops |
+| asm_model.py | Model of one 6502/65C02 instruction (used by regopt, asm_flow) |
 | asm_blocks.py | Hides user ASM blocks from the text passes |
 | constfold.py | Constant folding pass |
 | constsubst.py | Replaces const/enum refs with literals |

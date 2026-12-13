@@ -63,9 +63,7 @@ __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-null-ptr/165-null-ptr.zap 18:     if NULL == ptr
 	LDA _MAIN$PTR
 	ORA _MAIN$PTR+1
-	BNE __ZAP_else_4
-	JMP __ZAP_endif_5
-__ZAP_else_4:
+	BEQ __ZAP_endif_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/165-null-ptr/165-null-ptr.zap 21:         result = result | 2
 	LDA _RESULT
 	ORA #$02

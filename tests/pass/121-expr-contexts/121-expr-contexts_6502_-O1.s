@@ -76,20 +76,18 @@ _MAIN$TMP_VAL           = __LVSLOT_5
 	LDA #$03
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 10:     byte c = 4
-	LDA #$04
-	STA _MAIN$C
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 11:     byte i = 0
 	LDA #$00
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 13:     byte tmp_val = 0
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 19:     tmp_val = (a + b) * 2
-	LDA _MAIN$A
+	LDA #$02
 	CLC
 	ADC _MAIN$B
 	ASL A
 	STA _MAIN$TMP_VAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 20:     if tmp_val > c + 5
-	LDA _MAIN$C
+	LDA #$04
 	CLC
 	ADC #$05
 	STA __TMP0
@@ -120,9 +118,9 @@ __ZAP_endwhile_6:
 	LDA _MAIN$I
 	STA _RES_WHILE
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 33:     switch (a * b) + 1
-	LDA _MAIN$A
+	LDA #$02
 	STA __MATH0
-	LDA _MAIN$B
+	LDA #$03
 	JSR __MUL8_A
 	CLC
 	ADC #$01
@@ -142,9 +140,9 @@ __ZAP_endswitch_8:
 	LDA #$58
 	STA _MAIN$ARR+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 43:     res_arr = arr[a * b + 1]
-	LDA _MAIN$A
+	LDA #$02
 	STA __MATH0
-	LDA _MAIN$B
+	LDA #$03
 	JSR __MUL8_A
 	CLC
 	ADC #$01
@@ -152,9 +150,9 @@ __ZAP_endswitch_8:
 	LDA _MAIN$ARR,Y
 	STA _RES_ARR
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 47:     if a + b * c == 14
-	LDA _MAIN$B
+	LDA #$03
 	STA __MATH0
-	LDA _MAIN$C
+	LDA #$04
 	JSR __MUL8_A
 	CLC
 	ADC _MAIN$A
@@ -184,15 +182,14 @@ __MUL8_A:
 __MUL8:
 	LDA __MATH0
 	STA __TMP0
-	LDA #$00
-	STA __TMP0+1
+	LDX #$00
+	STX __TMP0+1
 	LDA __MATH1
 	STA __TMP1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$08
 MUL8_LOOP:
 	LSR __TMP1
@@ -210,5 +207,4 @@ MUL8_SKIP:
 	DEX
 	BNE MUL8_LOOP
 	LDA __MATH0
-	LDX __MATH0+1
 	RTS

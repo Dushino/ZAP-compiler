@@ -45,34 +45,27 @@ _L2:	.res 4
 GLOBAL_START:
 ; Globals initialization
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 6: byte b1 = 0
-	LDA #$00
-	STA _B1
+	LDX #$00
+	STX _B1
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 7: byte b2 = 4
-	LDA #$04
-	STA _B2
+	LDY #$04
+	STY _B2
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 8: word w1 = 256
-	LDA #$00
-	STA _W1
+	STX _W1
 	LDA #$01
 	STA _W1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 9: word w2 = 1024
-	LDA #$00
-	STA _W2
-	LDA #$04
-	STA _W2+1
+	STX _W2
+	STY _W2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 10: long l1 = 65536
-	LDA #$00
-	STA _L1
-	STA _L1+1
-	STA _L1+3
-	LDA #$01
+	STX _L1
+	STX _L1+1
+	STX _L1+3
 	STA _L1+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 11: long l2 = 16777216
-	LDA #$00
-	STA _L2
-	STA _L2+1
-	STA _L2+2
-	LDA #$01
+	STX _L2
+	STX _L2+1
+	STX _L2+2
 	STA _L2+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 12: byte s = 3
 	LDA #$03
@@ -87,8 +80,8 @@ GLOBAL_START:
 _F10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 43:     return (b1 - b2) % l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
@@ -140,18 +133,16 @@ _F12:
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	LDX #$00
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -171,8 +162,8 @@ _F12:
 _F13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 52:     return (b1 + l2) >> 1
 	LDA _B1
-	LDX #$00
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
@@ -185,14 +176,11 @@ _F13:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA #$01
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
-	LDA __MATH1
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR RSHIFT32
 	LDA __MATH0
 	LDX __MATH0+1
@@ -218,12 +206,6 @@ _F14:
 	STA __MATH1+2
 	STA __MATH1+3
 	JSR SUB32
-	LDA _B2
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -246,8 +228,8 @@ _F14:
 _F15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 58:     return (b1 - w2) + l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
@@ -258,7 +240,6 @@ _F15:
 	STX __MATH1+2
 	STX __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -340,8 +321,8 @@ _F28:
 _F29:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 70:     return (b1 - l2) & b2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
@@ -356,10 +337,9 @@ _F29:
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -401,8 +381,8 @@ __ZAP_NO_CARRY_8:
 _F31:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 76:     return (b1 - w2) * l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
@@ -433,20 +413,18 @@ _F32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 79:     return b1 | b2
 	LDA _B1
 	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	LDX #$00
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	LDA __MATH0
 	ORA __MATH1
 	STA __MATH0
-	LDX __MATH0+1
 	RTS
 
 
@@ -455,11 +433,11 @@ _F32:
 _F33:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 82:     return b1 - l2
 	LDA _B1
-	LDX #$00
 	STA __MATH0
-	STX __MATH0+1
-	STX __MATH0+2
-	STX __MATH0+3
+	LDA #$00
+	STA __MATH0+1
+	STA __MATH0+2
+	STA __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -487,7 +465,7 @@ _F34:
 	LDA #$01
 	JMP __ZAP_bool_end_11
 __ZAP_bool_false_10:
-	LDA #$00
+	TXA
 __ZAP_bool_end_11:
 	CMP #$00
 	RTS
@@ -620,8 +598,8 @@ _F49:
 _F50:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 103:     return b2 - w1
 	LDA _B2
-	LDX #$00
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
@@ -814,10 +792,10 @@ __ZAP_endif_26:
 	STA __MATH0+3
 	LDA _B1
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	LDX #$00
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	ORA __MATH0+1
@@ -827,10 +805,9 @@ __ZAP_endif_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 129:         res[2] = 1
 	LDA #$01
 	STA _RES+8
-	LDA #$00
-	STA _RES+9
-	STA _RES+10
-	STA _RES+11
+	STX _RES+9
+	STX _RES+10
+	STX _RES+11
 	JMP __ZAP_endif_29
 __ZAP_else_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 131:         res[2] = 2
@@ -873,9 +850,6 @@ __ZAP_endif_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 138:     if (w1 ^ l2) == 0
 	LDA _W1
 	STA __MATH0
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -890,10 +864,10 @@ __ZAP_endif_32:
 	LDA _W1+1
 	EOR __MATH1+1
 	STA __MATH0+1
-	LDA __MATH0+2
+	LDA #$00
 	EOR __MATH1+2
 	STA __MATH0+2
-	LDA __MATH0+3
+	LDA #$00
 	EOR __MATH1+3
 	BNE __ZAP_else_34
 	LDA __MATH0+2
@@ -932,9 +906,9 @@ __ZAP_endif_35:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	STA __MATH1+3
+	LDY #$00
+	STY __MATH1+2
+	STY __MATH1+3
 	JSR MUL32
 	LDA __MATH0+3
 	BNE __ZAP_else_38
@@ -947,10 +921,9 @@ __ZAP_endif_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 144:         res[5] = 1
 	LDA #$01
 	STA _RES+20
-	LDA #$00
-	STA _RES+21
-	STA _RES+22
-	STA _RES+23
+	STY _RES+21
+	STY _RES+22
+	STY _RES+23
 	JMP __ZAP_endif_39
 __ZAP_else_38:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 146:         res[5] = 2
@@ -1374,10 +1347,10 @@ __ZAP_endif_86:
 	STA __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	LDX #$00
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	ORA __MATH0+1
@@ -1387,16 +1360,15 @@ __ZAP_endif_86:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 219:         res[20] = 1
 	LDA #$01
 	STA _RES+80
-	LDA #$00
-	STA _RES+81
-	STA _RES+82
-	STA _RES+83
+	STX _RES+81
+	STX _RES+82
+	STX _RES+83
 	JMP __ZAP_endif_89
 __ZAP_else_88:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 221:         res[20] = 2
 	LDA #$02
 	STA _RES+80
-	LDA #$00
+	TXA
 	STA _RES+81
 	STA _RES+82
 	STA _RES+83
@@ -1414,9 +1386,8 @@ __ZAP_endif_89:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+2
+	STX __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -1437,10 +1408,9 @@ __ZAP_endif_89:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 224:         res[21] = 1
 	LDA #$01
 	STA _RES+84
-	LDA #$00
-	STA _RES+85
-	STA _RES+86
-	STA _RES+87
+	STX _RES+85
+	STX _RES+86
+	STX _RES+87
 	JMP __ZAP_endif_92
 __ZAP_else_91:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 226:         res[21] = 2
@@ -1574,8 +1544,8 @@ __ZAP_else_105:
 __ZAP_endif_106:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 248:     if ((b1 + b2) / l2) && s
 	LDA _B1
-	LDX #$00
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
@@ -1623,17 +1593,15 @@ __ZAP_endif_110:
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	LDX #$00
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -1643,7 +1611,6 @@ __ZAP_endif_110:
 	LDA _L2+3
 	STA __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 	ORA __MATH0+1
 	ORA __MATH0+2
@@ -1654,7 +1621,7 @@ __ZAP_endif_110:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 254:         res[27] = 1
 	LDA #$01
 	STA _RES+108
-	LDA #$00
+	TXA
 	STA _RES+109
 	STA _RES+110
 	STA _RES+111
@@ -1885,9 +1852,9 @@ __ZAP_endif_142:
 	LDX _W2+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	LDX #$00
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA _L1
 	STA __MATH1
 	LDA _L1+1
@@ -1897,7 +1864,6 @@ __ZAP_endif_142:
 	LDA _L1+3
 	STA __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
 	LDA __MATH0
 	ORA __MATH0+1
 	ORA __MATH0+2
@@ -1906,10 +1872,9 @@ __ZAP_endif_142:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 304:         res[37] = 1
 	LDA #$01
 	STA _RES+148
-	LDA #$00
-	STA _RES+149
-	STA _RES+150
-	STA _RES+151
+	STX _RES+149
+	STX _RES+150
+	STX _RES+151
 	JMP __ZAP_endif_145
 __ZAP_else_144:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 306:         res[37] = 2
@@ -1950,13 +1915,13 @@ __ZAP_endif_148:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
-	LDA #$01
-	STA __MATH1
+	LDX #$01
+	STX __MATH1
 	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA __MATH1
+	TXA
 	JSR LSHIFT32
 	LDA __MATH0
 	ORA __MATH0+1
@@ -1964,8 +1929,7 @@ __ZAP_endif_148:
 	ORA __MATH0+3
 	BNE __ZAP_else_150
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 314:         res[39] = 1
-	LDA #$01
-	STA _RES+156
+	STX _RES+156
 	LDA #$00
 	STA _RES+157
 	STA _RES+158
@@ -2108,16 +2072,15 @@ __ZAP_endif_165:
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	LDX #$00
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA _W2
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	LDA #$00
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -2139,7 +2102,6 @@ __ZAP_endif_165:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
-	LDX __MATH0+1
 	LDA __MATH0
 	ORA __MATH0+1
 	ORA __MATH0+2
@@ -2150,7 +2112,7 @@ __ZAP_endif_165:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 339:         res[44] = 1
 	LDA #$01
 	STA _RES+176
-	LDA #$00
+	TXA
 	STA _RES+177
 	STA _RES+178
 	STA _RES+179
@@ -2159,7 +2121,7 @@ __ZAP_else_168:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 341:         res[44] = 2
 	LDA #$02
 	STA _RES+176
-	LDA #$00
+	TXA
 	STA _RES+177
 	STA _RES+178
 	STA _RES+179
@@ -2175,20 +2137,11 @@ __ZAP_endif_169:
 	STA __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR SUB32
-	LDX __MATH0+1
-	LDA _B2
-	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	ORA __MATH0+1
 	ORA __MATH0+2
@@ -2199,10 +2152,9 @@ __ZAP_endif_169:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 344:         res[45] = 1
 	LDA #$01
 	STA _RES+180
-	LDA #$00
-	STA _RES+181
-	STA _RES+182
-	STA _RES+183
+	STX _RES+181
+	STX _RES+182
+	STX _RES+183
 	JMP __ZAP_endif_173
 __ZAP_else_172:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 346:         res[45] = 2
@@ -2419,13 +2371,13 @@ __ZAP_endif_201:
 	STA __MATH0+2
 	LDA _L1+3
 	STA __MATH0+3
-	LDA #$01
-	STA __MATH1
+	LDX #$01
+	STX __MATH1
 	LDA #$00
 	STA __MATH1+1
 	STA __MATH1+2
 	STA __MATH1+3
-	LDA __MATH1
+	TXA
 	JSR RSHIFT32
 	LDA __MATH0
 	ORA __MATH0+1
@@ -2433,8 +2385,7 @@ __ZAP_endif_201:
 	ORA __MATH0+3
 	BEQ __ZAP_else_203
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 394:         res[55] = 1
-	LDA #$01
-	STA _RES+220
+	STX _RES+220
 	LDA #$00
 	STA _RES+221
 	STA _RES+222
@@ -2477,8 +2428,8 @@ __ZAP_else_206:
 __ZAP_endif_207:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 403:     if !((b1 + b2) - l2)
 	LDA _B1
-	LDX #$00
 	STA __MATH0
+	LDX #$00
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
@@ -2488,7 +2439,6 @@ __ZAP_endif_207:
 	STX __MATH1+2
 	STX __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA _L2
 	STA __MATH1
 	LDA _L2+1
@@ -2506,7 +2456,7 @@ __ZAP_endif_207:
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 404:         res[57] = 1
 	LDA #$01
 	STA _RES+228
-	LDA #$00
+	TXA
 	STA _RES+229
 	STA _RES+230
 	STA _RES+231
@@ -2556,15 +2506,14 @@ __ZAP_endif_213:
 	LDX _W1+1
 	STA __MATH0
 	STX __MATH0+1
-	LDA #$00
-	STA __MATH0+2
-	STA __MATH0+3
+	LDX #$00
+	STX __MATH0+2
+	STX __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDA #$00
-	STA __MATH1+1
-	STA __MATH1+2
-	STA __MATH1+3
+	STX __MATH1+1
+	STX __MATH1+2
+	STX __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -2586,19 +2535,17 @@ __ZAP_endif_213:
 	LDA __MATH0+3
 	AND __MATH1+3
 	STA __MATH0+3
-	LDX __MATH0+1
-	CMP #$00
 	BNE __ZAP_else_215
 	LDA __MATH0+2
 	BNE __ZAP_else_215
-	TXA
+	LDA __MATH0+1
 	BNE __ZAP_else_215
 	LDA __MATH0
 	BNE __ZAP_else_215
 ; /home/dusan/src/ZAP-compiler/tests/pass/306-truth-values-1/truth-values-1.zap 414:         res[59] = 1
 	LDA #$01
 	STA _RES+236
-	LDA #$00
+	TXA
 	STA _RES+237
 	STA _RES+238
 	STA _RES+239
@@ -2627,15 +2574,14 @@ __MUL8_A:
 __MUL8:
 	LDA __MATH0
 	STA __TMP0
-	LDA #$00
-	STA __TMP0+1
+	LDX #$00
+	STX __TMP0+1
 	LDA __MATH1
 	STA __TMP1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$08
 MUL8_LOOP:
 	LSR __TMP1
@@ -2708,18 +2654,17 @@ __MUL16:
 	STA __TMP0
 	LDA __MATH0+1
 	STA __TMP1
-	LDA #$00
-	STA __TMP2
-	STA __TMP3
+	LDX #$00
+	STX __TMP2
+	STX __TMP3
 	LDA __MATH1
 	STA __TMP4
 	LDA __MATH1+1
 	STA __TMP4+1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$10
 MUL16_LOOP:
 	LSR __TMP4+1
@@ -2745,8 +2690,6 @@ MUL16_SKIP:
 	ROL __TMP3
 	DEX
 	BNE MUL16_LOOP
-	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __DIV8_A:
 	STA __MATH1

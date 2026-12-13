@@ -52,16 +52,14 @@ _MAIN$A                 = __LVSLOT_1
 _MAIN$B                 = __LVSLOT_2
 _MAIN$V                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/249-struct-comparison/249-struct-comparison.zap 21:     a.x = 3
-	LDA #$03
-	STA _MAIN$A
+	LDX #$03
+	STX _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/249-struct-comparison/249-struct-comparison.zap 22:     a.y = 7
 	LDA #$07
 	STA _MAIN$A+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/249-struct-comparison/249-struct-comparison.zap 23:     b.x = 3
-	LDA #$03
-	STA _MAIN$B
+	STX _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/249-struct-comparison/249-struct-comparison.zap 24:     b.y = 7
-	LDA #$07
 	STA _MAIN$B+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/249-struct-comparison/249-struct-comparison.zap 27:     if a == b
 	LDA #<_MAIN$A

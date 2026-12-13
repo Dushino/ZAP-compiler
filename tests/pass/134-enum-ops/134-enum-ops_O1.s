@@ -37,8 +37,8 @@ _MAIN:
 	LDA #$05
 	STA _B_RESULTS+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/134-enum-ops/134-enum-ops.zap 22:     b_results[2] = State.INIT * 2                 ; 10
-	LDA #$0A
-	STA _B_RESULTS+2
+	LDX #$0A
+	STX _B_RESULTS+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/134-enum-ops/134-enum-ops.zap 23:     b_results[3] = State.STOPPED / State.INIT     ; 4
 	LDA #$04
 	STA _B_RESULTS+3
@@ -46,8 +46,7 @@ _MAIN:
 	LDA #$03
 	STA _B_RESULTS+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/134-enum-ops/134-enum-ops.zap 25:     b_results[5] = State.START & 15               ; 10
-	LDA #$0A
-	STA _B_RESULTS+5
+	STX _B_RESULTS+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/134-enum-ops/134-enum-ops.zap 26:     b_results[6] = State.INIT | 2                 ; 7
 	LDA #$07
 	STA _B_RESULTS+6
@@ -55,10 +54,9 @@ _MAIN:
 	LDA #$06
 	STA _B_RESULTS+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/134-enum-ops/134-enum-ops.zap 28:     b_results[8] = State.INIT << 1                ; 10
-	LDA #$0A
-	STA _B_RESULTS+8
+	STX _B_RESULTS+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/134-enum-ops/134-enum-ops.zap 29:     b_results[9] = State.STOPPED >> 1             ; 10
-	STA _B_RESULTS+9
+	STX _B_RESULTS+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/134-enum-ops/134-enum-ops.zap 30:     b_results[10] = State.INIT == 5               ; 1
 	LDA #$01
 	STA _B_RESULTS+10

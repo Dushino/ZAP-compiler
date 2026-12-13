@@ -70,7 +70,7 @@ _MAIN$ACC               = __LVSLOT_2
 	LDA _CHIP
 	STA _MAIN$TMP
 ; /home/dusan/src/ZAP-compiler/tests/pass/211-port-struct-no-dead-store/211-port-struct-no-dead-store.zap 46:     acc = acc + tmp
-	LDA _MAIN$ACC
+	LDA #$00
 	CLC
 	ADC _MAIN$TMP
 	STA _MAIN$ACC

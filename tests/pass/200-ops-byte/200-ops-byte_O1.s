@@ -86,13 +86,13 @@ __ZAP_ARR_COPY_2:
 ; -- Procedure MAIN --
 _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 22:    a = 1
-	LDA #$01
+	LDX #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 23:    res[0] = a
-	STA _RES
+	STX _RES
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 24:    a = 1 + 2 * 3
-	LDA #$07
+	LDY #$07
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 25:    res[1] = a
-	STA _RES+1
+	STY _RES+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 26:    a = ca
 	LDA #$05
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 27:    res[2] = a
@@ -106,9 +106,8 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 31:    res[4] = a
 	STA _RES+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 32:    a = ca - 5  ; const - const
-	STZ _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 33:    res[5] = a
-	LDA _A
+	LDA #$00
 	STA _RES+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 34:    a = 4 - 5   ; const - const
 	LDA #$FF
@@ -123,12 +122,11 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 39:    res[8] = a
 	STA _RES+8
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 40:    a = ca / 5  ; const / const
-	LDA #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 41:    res[9] = a
-	STA _RES+9
+	STX _RES+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 42:    a = 4 / 5   ; const / const
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 43:    res[10] = a
-	LDA _A
+	LDA #$00
 	STA _RES+10
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 44:    a = ca % 5  ; const % const
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 45:    res[11] = a
@@ -147,7 +145,7 @@ _MAIN:
 	STA _RES+14
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 52:    a = ca >> 5 ; const >> const
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 53:    res[15] = a
-	LDA _A
+	LDA #$00
 	STA _RES+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 54:    a = 4 >> 5  ; const >> const
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 55:    res[16] = a
@@ -169,43 +167,41 @@ _MAIN:
 	STA _RES+20
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 64:    a = ca ^ 5  ; const ^ const
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 65:    res[21] = a
-	LDA _A
+	LDA #$00
 	STA _RES+21
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 66:    a = 4 ^ 5   ; const ^ const
-	LDA #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 67:    res[22] = a
-	STA _RES+22
+	STX _RES+22
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 68:    a = ca && 5 ; const && const
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 69:    res[23] = a
-	STA _RES+23
+	STX _RES+23
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 70:    a = 4 && 5  ; const && const
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 71:    res[24] = a
-	STA _RES+24
+	STX _RES+24
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 72:    a = ca || 5 ; const || const
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 73:    res[25] = a
-	STA _RES+25
+	STX _RES+25
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 74:    a = 4 || 5  ; const || const
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 75:    res[26] = a
-	STA _RES+26
+	STX _RES+26
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 76:    c = a
-	STA _C
+	STX _C
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 77:    res[27] = c
-	STA _RES+27
+	STX _RES+27
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 80:    a = ~5
-	LDA #$FA
+	LDX #$FA
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 81:    res[28] = a
-	STA _RES+28
+	STX _RES+28
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 82:    a = ~ca
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 83:    res[29] = a
-	STA _RES+29
+	STX _RES+29
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 84:    a = 1 + 2 * 3
-	LDA #$07
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 85:    res[30] = a
-	STA _RES+30
+	STY _RES+30
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 86:    a = ~(ca + 5)
-	LDA #$F5
+	LDY #$F5
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 87:    res[31] = a
-	STA _RES+31
+	STY _RES+31
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 88:    a = ~(ca - 5)
 	LDA #$FF
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 89:    res[32] = a
@@ -231,14 +227,12 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 99:    res[37] = a
 	STA _RES+37
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 100:    a = ~(ca & 5)
-	LDA #$FA
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 101:    res[38] = a
-	STA _RES+38
+	STX _RES+38
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 102:    a = ~(ca | 5)
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 103:    res[39] = a
-	STA _RES+39
+	STX _RES+39
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 104:    a = ~(ca ^ 5)
-	LDA #$FF
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 105:    res[40] = a
 	STA _RES+40
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 106:    a = ~(ca && 5)
@@ -253,16 +247,14 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 111:    res[43] = a
 	STA _RES+43
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 112:    a = ~ca - 5
-	LDA #$F5
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 113:    res[44] = a
-	STA _RES+44
+	STY _RES+44
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 114:    a = ~ca * 5
 	LDA #$E2
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 115:    res[45] = a
 	STA _RES+45
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 116:    a = ~ca / 5
-	LDA #$FA
-	STA __MATH0
+	STX __MATH0
 	LDA #$05
 	JSR __DIV8_A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 117:    res[46] = a
@@ -288,9 +280,8 @@ _MAIN:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 123:    res[49] = a
 	STA _RES+49
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 124:    a = ~ca & 5
-	STZ _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 125:    res[50] = a
-	LDA _A
+	LDA #$00
 	STA _RES+50
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 126:    a = ~ca | 5
 	LDA #$FF
@@ -416,7 +407,6 @@ __ZAP_cond_next_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 169:    res[71] = a
 	STA _RES+71
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 170:    a = ~c
-	LDA _C
 	EOR #$FF
 	STA _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 171:    res[72] = a
@@ -479,13 +469,10 @@ __ZAP_NO_CARRY_13:
 	LDA _PD+4
 	LDX _PD+5
 	EOR #$FF
-	TAY
+	STA __MATH0
 	TXA
 	EOR #$FF
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	STA __MATH0+1
 	LDA #$05
 	JSR __MUL16_8_A
 	STA _A
@@ -495,13 +482,10 @@ __ZAP_NO_CARRY_13:
 	LDA _PD+4
 	LDX _PD+5
 	EOR #$FF
-	TAY
+	STA __MATH0
 	TXA
 	EOR #$FF
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	STA __MATH0+1
 	LDA #$05
 	JSR __DIV16_8_A
 	STA _A
@@ -511,13 +495,10 @@ __ZAP_NO_CARRY_13:
 	LDA _PD+4
 	LDX _PD+5
 	EOR #$FF
-	TAY
+	STA __MATH0
 	TXA
 	EOR #$FF
-	TAX
-	TYA
-	STA __MATH0
-	STX __MATH0+1
+	STA __MATH0+1
 	LDA #$05
 	JSR __MOD16_8_A
 	STA _A
@@ -628,39 +609,30 @@ __ZAP_bool_end_16:
 	ORA __TMP4
 	BEQ __ZAP_cond_next_22
 __ZAP_cond_next_22:
-	LDA #$01
+	LDX #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 205:    res[89] = a
-	STA _RES+89
+	STX _RES+89
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 207:    a = !0
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 208:    res[90] = a
-	STA _RES+90
+	STX _RES+90
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 209:    a = !1
-	STZ _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 210:    res[91] = a
-	LDA _A
+	LDA #$00
 	STA _RES+91
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 211:    a = !ca
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 212:    res[92] = a
 	STA _RES+92
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 213:    a = !a
-	LDA #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 214:    res[93] = a
-	STA _RES+93
+	STX _RES+93
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 215:    a = !c
-	LDA _C
-	BNE __ZAP_bool_false_27
-	LDA #$01
-	JMP __ZAP_bool_end_28
-__ZAP_bool_false_27:
-	LDA #$00
-__ZAP_bool_end_28:
-	STA _A
+	STZ _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 216:    res[94] = a
 	STA _RES+94
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 217:    a = !d[2]
 	LDA _D+2
 	BNE __ZAP_bool_false_30
-	LDA #$01
+	TXA
 	JMP __ZAP_bool_end_31
 __ZAP_bool_false_30:
 	LDA #$00
@@ -919,23 +891,21 @@ __ZAP_bool_end_76:
 	ORA __TMP4
 	BNE __ZAP_cond_next_82
 __ZAP_cond_next_82:
-	LDA #$01
+	LDX #$01
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 250:    res[111] = a
-	STA _RES+111
+	STX _RES+111
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 253:    a = 0
 	STZ _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 254:    res[112] = a
-	LDA _A
+	LDA #$00
 	STA _RES+112
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 255:    a = a + 1   ; INC
 	INC _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 256:    res[113] = a
-	LDA _A
-	STA _RES+113
+	STX _RES+113
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 257:    a = a - 1   ; DEC
 	DEC _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 258:    res[114] = a
-	LDA _A
 	STA _RES+114
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 259:    a = a * 2   ; << 1
 	ASL
@@ -1033,19 +1003,19 @@ __ZAP_bool_end_89:
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 286:    res[128] = a
 	STA _RES+128
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 290:    a = 1 + 2 * 3     ; expression to RPN
-	LDA #$07
-	STA _A
+	LDY #$07
+	STY _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 291:    res[129] = a
-	STA _RES+129
+	STY _RES+129
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 292:    a = a - 1         ; should use DEC
 	DEC _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 293:    res[130] = a
-	LDA _A
+	LDA #$06
 	STA _RES+130
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 294:    a = a + 1         ; should use INC
 	INC _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 295:    res[131] = a
-	LDA _A
+	TYA
 	STA _RES+131
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 296:    a = a * 2         ; should use ASL
 	ASL
@@ -1096,8 +1066,7 @@ __ZAP_bool_end_89:
 	LDA #$06
 	STA _D
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 315:    d[1] = 7
-	LDA #$07
-	STA _D+1
+	STY _D+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/200-ops-byte/200-ops-byte.zap 316:    d[2] = 8
 	LDA #$08
 	STA _D+2
@@ -1143,7 +1112,6 @@ MUL8_SKIP:
 	DEX
 	BNE MUL8_LOOP
 	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __MUL16_8_A:
 	STA __MATH1
@@ -1184,7 +1152,6 @@ MUL16_8_SKIP:
 	DEX
 	BNE MUL16_8_LOOP
 	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 __DIV8_A:
 	STA __MATH1
@@ -1235,7 +1202,6 @@ DIV16_8_SKIP:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	LDA __MATH0
-	LDX __MATH0+1
 	RTS
 DIV16_8_SUB9:
 	SBC __MATH1

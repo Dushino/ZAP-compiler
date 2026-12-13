@@ -58,18 +58,10 @@ _MAIN$C                 = __LVSLOT_3
 	LDA #$03
 	STA _MAIN$A+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/096-arithmetic-16bit/096-arithmetic-16bit.zap 5:     word b = 200
-	LDA #$C8
-	STA _MAIN$B
-	LDA #$00
-	STA _MAIN$B+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/096-arithmetic-16bit/096-arithmetic-16bit.zap 6:     word c = 50
-	LDA #$32
-	STA _MAIN$C
-	LDA #$00
-	STA _MAIN$C+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/096-arithmetic-16bit/096-arithmetic-16bit.zap 8:     result = a + b * (c + 1) - 10 ; 1000 + 200 * 51 - 10 = 1000 + 10200 - 10 = 11190 (0x2B96)
-	LDA _MAIN$C
-	LDX _MAIN$C+1
+	LDA #$32
+	LDX #$00
 	CLC
 	ADC #$01
 	BCC __ZAP_NO_CARRY_1
@@ -77,8 +69,8 @@ _MAIN$C                 = __LVSLOT_3
 __ZAP_NO_CARRY_1:
 	STA __MATH0
 	STX __MATH0+1
-	LDA _MAIN$B
-	LDX _MAIN$B+1
+	LDA #$C8
+	LDX #$00
 	JSR __MUL16_AX
 	CLC
 	ADC _MAIN$A
@@ -112,18 +104,17 @@ __MUL16:
 	STA __TMP0
 	LDA __MATH0+1
 	STA __TMP1
-	LDA #$00
-	STA __TMP2
-	STA __TMP3
+	LDX #$00
+	STX __TMP2
+	STX __TMP3
 	LDA __MATH1
 	STA __TMP4
 	LDA __MATH1+1
 	STA __TMP4+1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$10
 MUL16_LOOP:
 	LSR __TMP4+1

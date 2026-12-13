@@ -50,7 +50,6 @@ _MAIN$L                 = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 16:     b = 200
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 17:     l = a + b
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -82,19 +81,16 @@ _MAIN$L                 = __LVSLOT_3
 	INC _RESULT
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 23:     a = 1
-	LDA #$01
-	STA _MAIN$A
+	LDX #$01
+	STX _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 24:     b = 255
 	LDA #$FF
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 25:     l = a + b
-	LDA _MAIN$A
-	LDX #$00
-	STA __MATH0
+	STX __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _MAIN$B
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
@@ -121,19 +117,16 @@ __ZAP_else_1:
 	INC _RESULT
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 31:     a = 201
-	LDA #$C9
-	STA _MAIN$A
+	LDX #$C9
+	STX _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 32:     b = 200
 	LDA #$C8
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 33:     l = a - b
-	LDA _MAIN$A
-	LDX #$00
-	STA __MATH0
+	STX __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
 	STZ __MATH0+3
-	LDA _MAIN$B
 	STA __MATH1
 	STZ __MATH1+1
 	STZ __MATH1+2
@@ -165,7 +158,6 @@ __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 40:     b = 100
 	STA _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/219-long-target-byte-add/219-long-target-byte-add.zap 41:     l = a + b + 100
-	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
 	STZ __MATH0+2
@@ -175,17 +167,10 @@ __ZAP_else_9:
 	STZ __MATH1+2
 	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
-	LDA #$64
-	STA __MATH1
-	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR ADD32
-	LDX __MATH0+1
 	LDA __MATH0
 	STA _MAIN$L
-	TXA
+	LDA __MATH0+1
 	STA _MAIN$L+1
 	LDA __MATH0+2
 	STA _MAIN$L+2
@@ -195,7 +180,7 @@ __ZAP_else_9:
 	BNE __ZAP_else_13
 	LDA _MAIN$L+2
 	BNE __ZAP_else_13
-	TXA
+	LDA _MAIN$L+1
 	CMP #$01
 	BNE __ZAP_else_13
 	LDA _MAIN$L

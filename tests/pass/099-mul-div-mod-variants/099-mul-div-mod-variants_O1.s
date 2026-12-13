@@ -105,125 +105,89 @@ _MAIN$D16_1             = __LVSLOT_10
 _MAIN$D16A              = __LVSLOT_11
 _MAIN$D16B              = __LVSLOT_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 13:     byte m8a = 12
-	LDA #$0C
-	STA _MAIN$M8A
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 14:     byte m8b = 13
-	LDA #$0D
-	STA _MAIN$M8B
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 15:     byte m8_2 = 200
-	LDA #$C8
-	STA _MAIN$M8_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 16:     word m16_1 = 51
-	LDA #$33
-	STA _MAIN$M16_1
-	STZ _MAIN$M16_1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 17:     word m16a = 300
-	LDA #$2C
-	STA _MAIN$M16A
-	LDA #$01
-	STA _MAIN$M16A+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 18:     word m16b = 200
-	LDA #$C8
-	STA _MAIN$M16B
-	STZ _MAIN$M16B+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 20:     byte d8a = 100
-	LDA #$64
-	STA _MAIN$D8A
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 21:     byte d8b = 3
-	LDA #$03
-	STA _MAIN$D8B
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 22:     byte d8_2 = 200
-	LDA #$C8
-	STA _MAIN$D8_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 23:     word d16_1 = 50
-	LDA #$32
-	STA _MAIN$D16_1
-	STZ _MAIN$D16_1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 24:     word d16a = 60000
-	LDA #$60
-	STA _MAIN$D16A
-	LDA #$EA
-	STA _MAIN$D16A+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 25:     word d16b = 300
-	LDA #$2C
-	STA _MAIN$D16B
-	LDA #$01
-	STA _MAIN$D16B+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 28:     r0 = m8a * m8b         ; 8x8 -> 12*13 = 156 (0x009C)
-	LDA _MAIN$M8A
+	LDA #$0C
 	STA __MATH0
-	LDA _MAIN$M8B
+	LDA #$0D
 	JSR __MUL8_A
 	STA _R0
 	STX _R0+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 29:     r1 = m8_2 * m16_1      ; 8x16 -> 200*51 = 10200 (0x27D8)
-	LDA _MAIN$M8_2
-	LDX _MAIN$M16_1
+	LDA #$C8
+	LDX #$33
 	STX __MATH0
-	LDX _MAIN$M16_1+1
-	STX __MATH0+1
+	STZ __MATH0+1
 	JSR __MUL16_8_A
 	STA _R1
 	STX _R1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 30:     r2 = m16a * m16b       ; 16x16 -> 300*200 = 60000 (0xEA60)
-	LDA _MAIN$M16A
-	LDX _MAIN$M16A+1
+	LDA #$2C
+	LDX #$01
 	STA __MATH0
 	STX __MATH0+1
-	LDA _MAIN$M16B
-	LDX _MAIN$M16B+1
+	LDA #$C8
+	LDX #$00
 	JSR __MUL16_AX
 	STA _R2
 	STX _R2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 33:     r3 = d8a / d8b         ; 8x8 -> 100/3 = 33 (0x0021)
-	LDA _MAIN$D8A
+	LDA #$64
 	STA __MATH0
-	LDA _MAIN$D8B
+	LDA #$03
 	JSR __DIV8_A
 	LDX #$00
 	STA _R3
 	STX _R3+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 34:     r4 = d8_2 / d16_1      ; 8x16 -> 200/50 = 4 (0x0004)
-	LDA _MAIN$D8_2
+	LDA #$C8
 	STA __MATH0
-	LDA _MAIN$D16_1
-	LDX _MAIN$D16_1+1
+	LDA #$32
 	JSR __DIV8_16_AX
 	STA _R4
 	STX _R4+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 35:     r5 = d16a / d16b       ; 16x16 -> 60000/300 = 200 (0x00C8)
-	LDA _MAIN$D16A
-	LDX _MAIN$D16A+1
+	LDA #$60
+	LDX #$EA
 	STA __MATH0
 	STX __MATH0+1
-	LDA _MAIN$D16B
-	LDX _MAIN$D16B+1
+	LDA #$2C
+	LDX #$01
 	JSR __DIV16_AX
 	STA _R5
 	STX _R5+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 38:     r6 = d8a % d8b         ; 8x8 -> 100 % 3 = 1 (0x0001)
-	LDA _MAIN$D8A
+	LDA #$64
 	STA __MATH0
-	LDA _MAIN$D8B
+	LDA #$03
 	JSR __MOD8_A
 	LDX #$00
 	STA _R6
 	STX _R6+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 39:     r7 = d8_2 % d16_1      ; 8x16 -> 200 % 50 = 0 (0x0000)
-	LDA _MAIN$D8_2
+	LDA #$C8
 	STA __MATH0
-	LDA _MAIN$D16_1
-	LDX _MAIN$D16_1+1
+	LDA #$32
 	JSR __MOD8_16_AX
 	STA _R7
 	STX _R7+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/099-mul-div-mod-variants/099-mul-div-mod-variants.zap 40:     r8 = d16a % d16b       ; 16x16 -> 60000 % 300 = 0 (0x0000)
-	LDA _MAIN$D16A
-	LDX _MAIN$D16A+1
+	LDA #$60
+	LDX #$EA
 	STA __MATH0
 	STX __MATH0+1
-	LDA _MAIN$D16B
-	LDX _MAIN$D16B+1
+	LDA #$2C
+	LDX #$01
 	JSR __MOD16_AX
 	STA _R8
 	STX _R8+1
@@ -324,7 +288,7 @@ __MUL16:
 	STZ __TMP3
 	LDA __MATH1
 	STA __TMP4
-	LDA __MATH1+1
+	TXA
 	STA __TMP4+1
 	STZ __MATH0
 	STZ __MATH0+1

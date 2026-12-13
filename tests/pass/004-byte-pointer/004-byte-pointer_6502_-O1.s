@@ -38,15 +38,13 @@ _MAIN:
 _MAIN$TARGET            = __LVSLOT_1
 _MAIN$PTR               = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/004-byte-pointer/004-byte-pointer.zap 4:     byte target = 42
-	LDA #$2A
-	STA _MAIN$TARGET
 ; /home/dusan/src/ZAP-compiler/tests/pass/004-byte-pointer/004-byte-pointer.zap 5:     byte ^ptr = @value
 	LDA #<$9C40
 	LDX #>$9C40
 	STA _MAIN$PTR
 	STX _MAIN$PTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/004-byte-pointer/004-byte-pointer.zap 6:     ptr^ = target    
-	LDA _MAIN$TARGET
+	LDA #$2A
 	LDY #$00
 	STA (_MAIN$PTR),Y
 	RTS

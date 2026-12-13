@@ -57,12 +57,10 @@ _MAIN$W                 = __LVSLOT_3
 	LDA #$03
 	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 27:     y = 7
-	LDA #$07
-	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 28:     w = 40*y + x
 	LDA #$28
 	STA __MATH0
-	LDA _MAIN$Y
+	LDA #$07
 	JSR __MUL8_A
 	CLC
 	ADC _MAIN$X
@@ -112,11 +110,10 @@ __ZAP_NO_CARRY_2:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 47:     r4_lo = low(w)
 	STA _R4_LO
 ; /home/dusan/src/ZAP-compiler/tests/pass/218-word-target-mixed-chain/218-word-target-mixed-chain.zap 48:     r4_hi = high(w)
-	TXA
+	LDA __TMP4
 	STA _R4_HI
 	RTS
 
@@ -133,15 +130,14 @@ __MUL8_A:
 __MUL8:
 	LDA __MATH0
 	STA __TMP0
-	LDA #$00
-	STA __TMP0+1
+	LDX #$00
+	STX __TMP0+1
 	LDA __MATH1
 	STA __TMP1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$08
 MUL8_LOOP:
 	LSR __TMP1

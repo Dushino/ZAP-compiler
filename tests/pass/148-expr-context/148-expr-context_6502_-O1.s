@@ -105,7 +105,6 @@ __ZAP_while_7:
 	JMP __ZAP_while_7
 __ZAP_endwhile_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 61:     if n == 12
-	LDA _MAIN$N
 	CMP #$0C
 	BNE __ZAP_else_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 62:         result = result + 1     ; 3
@@ -120,7 +119,7 @@ __ZAP_else_10:
 	CLC
 	ADC #$05
 	STA _MAIN$FOR_END_1
-	LDA _MAIN$I
+	LDA #$00
 	CMP _MAIN$FOR_END_1
 	BCS __ZAP_endfor_16
 __ZAP_for_body_13:
@@ -151,7 +150,6 @@ __ZAP_else_17:
 	ASL A
 	CLC
 	ADC __TMP3
-	LDX #$00
 	STA _MAIN$FOR_END_2
 	LDA _MAIN$I
 	CMP _MAIN$FOR_END_2
@@ -224,7 +222,6 @@ __ZAP_else_40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 114:     if id(val * 2 - 2) == 12
 	LDA _VAL
 	ASL A
-	LDX #$00
 	SEC
 	SBC #$02
 	JSR _ID
@@ -236,7 +233,6 @@ __ZAP_else_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 119:     switch val * 2 - 2
 	LDA _VAL
 	ASL A
-	LDX #$00
 	SEC
 	SBC #$02
 	CMP #$0C

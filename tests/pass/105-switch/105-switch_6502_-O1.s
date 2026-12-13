@@ -41,7 +41,6 @@ _MAIN$I                 = __LVSLOT_1
 	STA _MAIN$I
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/105-switch/105-switch.zap 7:         switch i
-	LDA _MAIN$I
 	CMP #$01
 	BEQ __ZAP_case_6
 	CMP #$05

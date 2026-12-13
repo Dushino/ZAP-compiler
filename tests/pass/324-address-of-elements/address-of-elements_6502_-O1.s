@@ -437,7 +437,6 @@ __ZAP_bool_end_37:
 ; /home/dusan/src/ZAP-compiler/tests/pass/324-address-of-elements/address-of-elements.zap 40:     r[7] = @arr[f(i) * 2]
 	LDA _I
 	JSR _F
-	LDX #$00
 	ASL A
 	BCC __ZAP_NO_CARRY_39
 	INX
@@ -479,7 +478,6 @@ __ZAP_bool_end_42:
 	LDA #$01
 	JSR _F
 	STA __TMP3
-	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4

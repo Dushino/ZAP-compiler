@@ -59,32 +59,26 @@ _MAIN$Y16               = __LVSLOT_1
 _MAIN$Y29               = __LVSLOT_2
 _MAIN$Y8                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/244-shiftadd-mul/244-shiftadd-mul.zap 24:     byte y16 = 16
-	LDA #$10
-	STA _MAIN$Y16
 ; /home/dusan/src/ZAP-compiler/tests/pass/244-shiftadd-mul/244-shiftadd-mul.zap 25:     byte y29 = 29
-	LDA #$1D
-	STA _MAIN$Y29
 ; /home/dusan/src/ZAP-compiler/tests/pass/244-shiftadd-mul/244-shiftadd-mul.zap 26:     byte y8  = 8
-	LDA #$08
-	STA _MAIN$Y8
 ; /home/dusan/src/ZAP-compiler/tests/pass/244-shiftadd-mul/244-shiftadd-mul.zap 28:     result1 = 40 * y16   ; 640  = $0280  was $0180 before fix
 	LDA #$28
 	STA __MATH0
-	LDA _MAIN$Y16
+	LDA #$10
 	JSR __MUL8_A
 	STA _RESULT1
 	STX _RESULT1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/244-shiftadd-mul/244-shiftadd-mul.zap 29:     result2 = 40 * y29   ; 1160 = $0488  was $0388 before fix
 	LDA #$28
 	STA __MATH0
-	LDA _MAIN$Y29
+	LDA #$1D
 	JSR __MUL8_A
 	STA _RESULT2
 	STX _RESULT2+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/244-shiftadd-mul/244-shiftadd-mul.zap 30:     result3 = 24 * y8    ; 192  = $00C0  (8+16) * 8 = sanity check
 	LDA #$18
 	STA __MATH0
-	LDA _MAIN$Y8
+	LDA #$08
 	JSR __MUL8_A
 	STA _RESULT3
 	STX _RESULT3+1
@@ -108,15 +102,14 @@ __MUL8_A:
 __MUL8:
 	LDA __MATH0
 	STA __TMP0
-	LDA #$00
-	STA __TMP0+1
+	LDX #$00
+	STX __TMP0+1
 	LDA __MATH1
 	STA __TMP1
-	LDA #$00
-	STA __MATH0
-	STA __MATH0+1
-	STA __MATH0+2
-	STA __MATH0+3
+	STX __MATH0
+	STX __MATH0+1
+	STX __MATH0+2
+	STX __MATH0+3
 	LDX #$08
 MUL8_LOOP:
 	LSR __TMP1

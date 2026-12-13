@@ -105,8 +105,8 @@ __ZAP_else_1:
 	LDA #$00
 	STA _MAIN$WI+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 34:     val = larr[wi]
-	LDA _MAIN$WI
-	LDX _MAIN$WI+1
+	LDA #$04
+	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -187,21 +187,17 @@ __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 47:     wi = 2
 	LDA #$02
 	STA _MAIN$WI
-	LDA #$00
-	STA _MAIN$WI+1
+	STX _MAIN$WI+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 48:     larr[wi] = $11223344
-	LDA _MAIN$WI
-	LDX _MAIN$WI+1
 	STX __TMP4
 	ASL A
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	CLC
 	ADC #<_LARR
 	STA __TMP0
-	TXA
+	LDA __TMP4
 	ADC #>_LARR
 	STA __TMP0+1
 	LDA #$44

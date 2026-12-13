@@ -62,8 +62,6 @@ GLOBAL_START:
 _MAKE_VEC:
 _MAKE_VEC$A             = __LVSLOT_1
 _MAKE_VEC$B             = __LVSLOT_2
-	STA _MAKE_VEC$A
-	STX _MAKE_VEC$B
 _MAKE_VEC$V             = __LVSLOT_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/154-struct-func-field-access/154-struct-func-field-access.zap 39:     v.x = a
 	STA _MAKE_VEC$V
@@ -91,8 +89,6 @@ _MAKE_VEC$V             = __LVSLOT_6
 _MAKE_WVEC:
 _MAKE_WVEC$A            = __LVSLOT_7
 _MAKE_WVEC$B            = __LVSLOT_8
-	STA _MAKE_WVEC$A
-	STX _MAKE_WVEC$A+1
 _MAKE_WVEC$W            = __LVSLOT_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/154-struct-func-field-access/154-struct-func-field-access.zap 46:     w.wx = a
 	STA _MAKE_WVEC$W

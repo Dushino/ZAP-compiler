@@ -41,21 +41,19 @@ _LVAL:	.res 4
 GLOBAL_START:
 ; Globals initialization
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 11: byte result @$0200 = 0
-	LDA #$00
-	STA _RESULT
+	LDX #$00
+	STX _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 13: word wval = 100
 	LDA #$64
 	STA _WVAL
-	LDA #$00
-	STA _WVAL+1
+	STX _WVAL+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 14: long lval = 1000
 	LDA #$E8
 	STA _LVAL
 	LDA #$03
 	STA _LVAL+1
-	LDA #$00
-	STA _LVAL+2
-	STA _LVAL+3
+	STX _LVAL+2
+	STX _LVAL+3
 ; Call MAIN
 	JSR _MAIN
 	JMP *
@@ -87,7 +85,6 @@ _MAIN$LPTR              = __LVSLOT_2
 	BCC __ZAP_NO_CARRY_1
 	INX
 __ZAP_NO_CARRY_1:
-	LDY #$00
 	STA (_MAIN$WPTR),Y
 	INY
 	TXA
@@ -102,7 +99,6 @@ __ZAP_NO_CARRY_1:
 	INC _RESULT
 __ZAP_else_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 27:     wptr^ *= 2
-	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
 	DEY
@@ -110,10 +106,9 @@ __ZAP_else_2:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
-	LDX __TMP4
 	STA (_MAIN$WPTR),Y
 	INY
-	TXA
+	LDA __TMP4
 	STA (_MAIN$WPTR),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/235-deref-compound/235-deref-compound.zap 28:     if wval == 300
 	LDA _WVAL
@@ -192,7 +187,6 @@ __ZAP_else_10:
 	STA __MATH1+2
 	STA __MATH1+3
 	JSR MUL32
-	LDX __MATH0+1
 	LDA __MATH0
 	LDY #$00
 	STA (_MAIN$LPTR),Y

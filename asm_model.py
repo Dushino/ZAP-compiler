@@ -1,0 +1,277 @@
+# The author of this software stands in solidarity with 🇺🇦 Ukraine.
+# We believe in a world where international borders are respected and human rights are upheld.
+# We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
+
+"""asm_model.py — model of the generated 6502/65C02 instructions, shared by regopt.py
+(values and liveness inside segments) and asm_flow.py (control flow, routines, loops)."""
+
+from __future__ import annotations
+
+import re
+from typing import Any, TypeGuard
+
+LABEL_RE = re.compile(r'^[A-Za-z_@.][\w$@.]*:')
+EQU_RE = re.compile(r'^([A-Za-z_][\w$]*)\s*=\s*(.+)$')
+SYMOFF_RE = re.compile(r'^([A-Za-z_][\w$]*)\s*(?:([+-])\s*(\$[0-9A-Fa-f]+|%[01]+|\d+))?$')
+
+BRANCH_FLAG: dict[str, str] = {'BEQ': 'Z', 'BNE': 'Z', 'BCC': 'C', 'BCS': 'C',
+                                'BMI': 'N', 'BPL': 'N', 'BVC': 'V', 'BVS': 'V'}
+ALL: frozenset[str] = frozenset({'A', 'X', 'Y', 'N', 'Z', 'C', 'V'})
+NZ: frozenset[str] = frozenset({'N', 'Z'})
+# Comment that marks an instruction accessing volatile data through a pointer (PEEK / POKE,
+# `volatile byte ^p`): the access is never removed, merged with another one or reused.
+VOLATILE_MARK = '; volatile access'
+FLAGS: frozenset[str] = frozenset({'N', 'Z', 'C', 'V'})
+MEM_READ_OPS: frozenset[str] = frozenset({
+    'LDA', 'LDX', 'LDY', 'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY', 'BIT',
+    'ASL', 'LSR', 'ROL', 'ROR', 'INC', 'DEC', 'TRB', 'TSB'})
+MEM_WRITE_OPS: frozenset[str] = frozenset({
+    'STA', 'STX', 'STY', 'STZ', 'ASL', 'LSR', 'ROL', 'ROR', 'INC', 'DEC', 'TRB', 'TSB'})
+STORE_OPS: frozenset[str] = frozenset({'STA', 'STX', 'STY', 'STZ'})
+KNOWN_OPS: frozenset[str] = frozenset({
+    'LDA', 'LDX', 'LDY', 'STA', 'STX', 'STY', 'STZ', 'TAX', 'TAY', 'TXA', 'TYA', 'TSX', 'TXS',
+    'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY', 'BIT', 'ASL', 'LSR', 'ROL', 'ROR',
+    'INC', 'DEC', 'INA', 'DEA', 'INX', 'DEX', 'INY', 'DEY', 'CLC', 'SEC', 'CLV', 'CLD', 'SED',
+    'CLI', 'SEI', 'PHA', 'PHX', 'PHY', 'PHP', 'PLA', 'PLX', 'PLY', 'PLP', 'TRB', 'TSB', 'NOP',
+    'JMP', 'JSR', 'RTS', 'RTI', 'BRK', 'BRA'} | set(BRANCH_FLAG))
+
+
+# Parse a ca65 numeric literal ($hex, %bin, decimal), or None.
+def parse_num(text: str) -> int | None:
+    """Return the integer value of a numeric literal."""
+    t = text.strip()
+    try:
+        if t.startswith('$'):
+            return int(t[1:], 16)
+        if t.startswith('%'):
+            return int(t[1:], 2)
+        return int(t, 10)
+    except ValueError:
+        return None
+
+
+class Ins:
+    """One instruction line inside a segment."""
+    __slots__ = ('idx', 'op', 'operand', 'mode', 'key', 'volatile', 'base', 'uid',
+                 'live_out', 'mem_out', 'proc', 'proc_local', 'side_lo', 'side_mem', 'falls', 'routine',
+                 'marked', 'in_asm', 'target')
+    _next_uid = 0
+
+    def __init__(self, idx: int, op: str, operand: str | None) -> None:
+        self.idx = idx
+        self.op = op
+        self.operand = operand
+        self.mode = self._mode()
+        self.key: tuple | None = None      # canonical memory key of the operand (direct or pointer)
+        self.volatile = False      # VOLATILE / PORT / fixed address / unresolvable operand
+        self.marked = False        # line carries VOLATILE_MARK
+        self.base: str | None = None       # resolved base symbol
+        self.proc: str = ''        # enclosing procedure label (last non-__ZAP_ label)
+        self.proc_local = False    # operand is a slot-shared local of self.proc
+        self.live_out: frozenset[str] = ALL                    # set by the global liveness pass
+        self.mem_out: tuple[bool, frozenset] = (True, frozenset())
+        # liveness coming from successors other than the next instruction (branch target, exit)
+        self.side_lo: frozenset[str] = frozenset()
+        self.side_mem: tuple[bool, frozenset] = (False, frozenset())
+        self.falls = True                  # control may continue with the next instruction
+        self.routine: Any = None           # JSR: asm_flow.Routine, None when unknown
+        self.in_asm = False                # written by the user in an ASM block
+        self.target = ''                   # label of a jump, branch or call
+        Ins._next_uid += 1
+        self.uid = Ins._next_uid
+
+    # Addressing mode from the operand text.
+    def _mode(self) -> str:
+        """imp / acc / imm / abs / absx / absy / ind / indx / indy."""
+        o = self.operand
+        if o is None:
+            return 'imp'
+        u = o.upper().replace(' ', '')
+        if u == 'A':
+            return 'acc'
+        if u.startswith('#'):
+            return 'imm'
+        if u.startswith('('):
+            if u.endswith('),Y'):
+                return 'indy'
+            if u.endswith(',X)'):
+                return 'indx'
+            return 'ind'
+        if u.endswith(',X'):
+            return 'absx'
+        if u.endswith(',Y'):
+            return 'absy'
+        return 'abs'
+
+
+# Value number of an immediate operand ('#$12', '#<LABEL', ...).
+def imm_value(operand: str) -> tuple:
+    """Numeric immediates compare by value, symbolic ones by normalised text."""
+    text = operand.strip()[1:].replace(' ', '').upper()
+    n = parse_num(text)
+    if n is not None:
+        return ('imm', n & 0xFF)
+    return ('sym', text)
+
+
+# True for a numeric immediate value number.
+def is_imm(v: tuple | None) -> TypeGuard[tuple]:
+    """('imm', n) values can be folded."""
+    return v is not None and v[0] == 'imm'
+
+
+class Resolver:
+    """Resolves operand symbols through equates to canonical memory keys."""
+
+    def __init__(self, lines: list[str], volatile_labels: set[str]) -> None:
+        self.equ: dict[str, str] = {}
+        self.volatile_labels = {v.upper() for v in volatile_labels}
+        for line in lines:
+            code = line.split(';', 1)[0].strip()
+            m = EQU_RE.match(code)
+            if m and not code.endswith(':'):
+                self.equ[m.group(1).upper()] = m.group(2).strip()
+
+    # Follow equates: (base, offset, numeric?).
+    def resolve(self, sym: str, off: int, depth: int = 0) -> tuple[str | None, int, bool]:
+        """Resolve sym+off to a base symbol (or a numeric address)."""
+        if depth > 20 or sym not in self.equ:
+            return sym, off, False
+        expr = self.equ[sym].replace(' ', '')
+        n = parse_num(expr)
+        if n is not None:
+            return None, n + off, True
+        m = SYMOFF_RE.match(expr)
+        if not m:
+            return sym, off, False
+        o2 = parse_num(m.group(3)) if m.group(3) else 0
+        if m.group(2) == '-':
+            o2 = -(o2 or 0)
+        return self.resolve(m.group(1).upper(), off + (o2 or 0), depth + 1)
+
+    # Fill key / volatile / local of an instruction from its operand.
+    def annotate(self, ins: Ins) -> None:
+        """Memory operands only (immediates, implied and branch targets are skipped)."""
+        if ins.mode in ('imp', 'acc', 'imm') or ins.op in ('JMP', 'JSR', 'BRA') or ins.op in BRANCH_FLAG:
+            return
+        o = (ins.operand or '').upper().replace(' ', '')
+        if ins.mode in ('absx', 'absy'):
+            o = o[:-2]
+        elif ins.mode in ('indy', 'indx'):
+            o = o[1:-3]
+        elif ins.mode == 'ind':
+            o = o[1:-1]
+        n = parse_num(o)
+        if n is not None:
+            ins.volatile = True
+            return
+        m = SYMOFF_RE.match(o)
+        if not m:
+            ins.volatile = True
+            return
+        name = m.group(1)
+        off = parse_num(m.group(3)) if m.group(3) else 0
+        if m.group(2) == '-':
+            off = -(off or 0)
+        if name in self.volatile_labels:
+            ins.volatile = True
+            return
+        base, off, numeric = self.resolve(name, off or 0)
+        if numeric or base is None or base in self.volatile_labels:
+            ins.volatile = True
+            return
+        ins.base = base
+        ins.key = (base, off)
+        ins.proc_local = (bool(ins.proc) and name.startswith(ins.proc + '$')
+                          and base.startswith(('__LVSLOT', '__BSSSLOT')))
+
+
+# Register / flag use and definition sets of an instruction.
+def use_def(ins: Ins) -> tuple[set[str], set[str]]:
+    """Conservative for anything unusual (use everything)."""
+    op, mode = ins.op, ins.mode
+    use: set[str] = set()
+    d: set[str] = set()
+    if mode in ('absx', 'indx'):
+        use.add('X')
+    if mode in ('absy', 'indy'):
+        use.add('Y')
+    if op in ('LDA', 'LDX', 'LDY'):
+        d |= {op[2]} | NZ
+    elif op in ('STA', 'STX', 'STY'):
+        use.add(op[2])
+    elif op == 'STZ':
+        pass
+    elif op in ('TAX', 'TAY'):
+        use.add('A'); d |= {op[2]} | NZ
+    elif op in ('TXA', 'TYA'):
+        use.add(op[1]); d |= {'A'} | NZ
+    elif op == 'TSX':
+        d |= {'X'} | NZ
+    elif op == 'TXS':
+        use.add('X')
+    elif op in ('ADC', 'SBC'):
+        use |= {'A', 'C'}; d |= {'A', 'C', 'V'} | NZ
+    elif op in ('AND', 'ORA', 'EOR'):
+        use.add('A'); d |= {'A'} | NZ
+    elif op == 'CMP':
+        use.add('A'); d |= {'C'} | NZ
+    elif op == 'CPX':
+        use.add('X'); d |= {'C'} | NZ
+    elif op == 'CPY':
+        use.add('Y'); d |= {'C'} | NZ
+    elif op == 'BIT':
+        use.add('A'); d |= {'Z'} if mode == 'imm' else {'Z', 'N', 'V'}
+    elif op in ('ASL', 'LSR', 'ROL', 'ROR'):
+        if mode in ('imp', 'acc'):
+            use.add('A'); d.add('A')
+        if op in ('ROL', 'ROR'):
+            use.add('C')
+        d |= {'C'} | NZ
+    elif op in ('INC', 'DEC'):
+        if mode in ('imp', 'acc'):
+            use.add('A'); d.add('A')
+        d |= NZ
+    elif op in ('INA', 'DEA'):
+        use.add('A'); d |= {'A'} | NZ
+    elif op in ('INX', 'DEX'):
+        use.add('X'); d |= {'X'} | NZ
+    elif op in ('INY', 'DEY'):
+        use.add('Y'); d |= {'Y'} | NZ
+    elif op in ('CLC', 'SEC'):
+        d.add('C')
+    elif op == 'CLV':
+        d.add('V')
+    elif op == 'PHA':
+        use.add('A')
+    elif op == 'PHX':
+        use.add('X')
+    elif op == 'PHY':
+        use.add('Y')
+    elif op == 'PHP':
+        use |= {'N', 'Z', 'C', 'V'}
+    elif op == 'PLA':
+        d |= {'A'} | NZ
+    elif op == 'PLX':
+        d |= {'X'} | NZ
+    elif op == 'PLY':
+        d |= {'Y'} | NZ
+    elif op == 'PLP':
+        d |= {'N', 'Z', 'C', 'V'}
+    elif op in BRANCH_FLAG:
+        use.add(BRANCH_FLAG[op])
+    elif op in ('TRB', 'TSB'):
+        use.add('A'); d.add('Z')
+    elif op in ('NOP', 'CLD', 'SED', 'CLI', 'SEI', 'JMP', 'BRA', 'RTS'):
+        pass            # (what the target / caller needs is known from the successors)
+    else:
+        use |= ALL     # JSR of an unknown routine, RTI, BRK, unknown: everything is used
+    return use, d
+
+
+# (reads memory, writes memory) of an instruction with a memory operand.
+def mem_rw(ins: Ins) -> tuple[bool, bool]:
+    """Immediate / implied / control-flow instructions touch no data memory here."""
+    if ins.mode in ('imp', 'acc', 'imm') or ins.op in ('JMP', 'JSR', 'BRA') or ins.op in BRANCH_FLAG:
+        return False, False
+    return ins.op in MEM_READ_OPS, ins.op in MEM_WRITE_OPS

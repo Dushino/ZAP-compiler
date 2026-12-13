@@ -57,9 +57,9 @@ _MAIN$PRIME             = __LVSLOT_2
 	STA __TMP0
 	LDA #>_MAIN$FLAGS
 	STA __TMP0+1
+	LDA #$00
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 17:         flags[i] = 0
-	LDA #$00
 	STA (__TMP0)
 	INC __TMP0
 	BNE __ZAP_LSR_NC_5
@@ -78,26 +78,22 @@ __ZAP_INC_WORD_6:
 	LDA #$01
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 20:     flags[i] = 42
-	LDA _MAIN$I
+	LDA #$04
 	CLC
 	ADC #<_MAIN$FLAGS
 	STA __TMP0
-	LDA _MAIN$I+1
+	LDA #$01
 	ADC #>_MAIN$FLAGS
 	STA __TMP0+1
 	LDA #$2A
 	STA (__TMP0)
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 23:     i = 260
-	LDA #$04
-	STA _MAIN$I
-	LDA #$01
-	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 24:     if flags[i] == 42
-	LDA _MAIN$I
+	LDA #$04
 	CLC
 	ADC #<_MAIN$FLAGS
 	STA __TMP0
-	LDA _MAIN$I+1
+	LDA #$01
 	ADC #>_MAIN$FLAGS
 	STA __TMP0+1
 	LDA (__TMP0)
@@ -110,11 +106,11 @@ __ZAP_else_7:
 	STZ _MAIN$I
 	STZ _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 30:     if flags[i] == 0
-	LDA _MAIN$I
+	LDA #$00
 	CLC
 	ADC #<_MAIN$FLAGS
 	STA __TMP0
-	LDA _MAIN$I+1
+	LDA #$00
 	ADC #>_MAIN$FLAGS
 	STA __TMP0+1
 	LDA (__TMP0)
@@ -128,11 +124,11 @@ __ZAP_else_10:
 	LDA #$01
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 37:     flags[i] = 99
-	LDA _MAIN$I
+	LDA #$2C
 	CLC
 	ADC #<_MAIN$FLAGS
 	STA __TMP0
-	LDA _MAIN$I+1
+	LDA #$01
 	ADC #>_MAIN$FLAGS
 	STA __TMP0+1
 	LDA #$63
@@ -205,13 +201,9 @@ __ZAP_else_16:
 	INC _RESULT
 __ZAP_else_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 61:     i = 300
-	LDA #$2C
-	STA _MAIN$I
-	LDA #$01
-	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 62:     prime = i * 2 + 3
-	LDA _MAIN$I
-	LDX _MAIN$I+1
+	LDA #$2C
+	LDX #$01
 	STX __TMP4
 	ASL A
 	ROL __TMP4

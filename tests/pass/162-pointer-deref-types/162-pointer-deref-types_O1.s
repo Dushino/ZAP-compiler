@@ -139,7 +139,6 @@ __ZAP_else_11:
 	INC _MAIN$WPTR+1
 __ZAP_CARRY_ADD_PTR_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 57:     if wptr^ == $2345
-	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
 	LDA (_MAIN$WPTR)
@@ -162,7 +161,6 @@ __ZAP_else_15:
 	INC _MAIN$WPTR+1
 __ZAP_CARRY_ADD_PTR_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/162-pointer-deref-types/162-pointer-deref-types.zap 64:     if wptr^ == $3456
-	LDY #$01
 	LDA (_MAIN$WPTR),Y
 	TAX
 	LDA (_MAIN$WPTR)

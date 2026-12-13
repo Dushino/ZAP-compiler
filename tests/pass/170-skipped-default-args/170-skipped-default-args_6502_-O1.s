@@ -133,7 +133,6 @@ __ZAP_else_7:
 	LDA #$04
 	STA _ADD4$D
 	LDA #$01
-	LDX #$02
 	LDY #$03
 	JSR _ADD4
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 54:     if out == 10
@@ -146,7 +145,6 @@ __ZAP_else_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 59:     tmp = fadd(1,,3)
 	LDA #$01
 	LDX #$14
-	LDY #$03
 	JSR _FADD
 	STA _MAIN$TMP
 ; /home/dusan/src/ZAP-compiler/tests/pass/170-skipped-default-args/170-skipped-default-args.zap 60:     if tmp == 24

@@ -113,12 +113,10 @@ _MAIN$B                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 35:     out4 = b
 	STA _OUT4
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 38:     a = 6
-	LDA #$06
-	STA _MAIN$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 39:     b = 3 * a      ; 3 * 6  = 18 = $12
 	LDA #$03
 	STA __MATH0
-	LDA _MAIN$A
+	LDA #$06
 	JSR __MUL8_A
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 40:     out5 = b
 	STA _OUT5
@@ -135,7 +133,6 @@ _MAIN$B                 = __LVSLOT_1
 	ASL A
 	ASL A
 	ASL A
-	LDX #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/172-mul-small-const/172-mul-small-const.zap 49:     out7 = b
 	STA _OUT7
 	RTS
@@ -177,5 +174,4 @@ MUL8_SKIP:
 	DEX
 	BNE MUL8_LOOP
 	LDA __MATH0
-	LDX __MATH0+1
 	RTS

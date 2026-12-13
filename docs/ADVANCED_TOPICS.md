@@ -947,6 +947,29 @@ end
 Fixed-address variables (`byte TIMER @20`) and `port` variables are volatile
 automatically.
 
+The handler must save every register it changes (`A`, `X` and `Y`), including those changed by
+the procedures it calls. With `-O1` the program keeps values in registers during whole loops,
+so a register changed by a handler destroys a counter or a constant that is needed much later:
+
+```zap
+volatile byte ticks
+
+proc IRQ_HANDLER() #keep #asm
+    pha
+    txa
+    pha
+    tya
+    pha
+    inc _TICKS
+    pla
+    tay
+    pla
+    tax
+    pla
+    rti
+end
+```
+
 ### Game Loop with Hardware
 
 ```zap
@@ -986,6 +1009,31 @@ Constant expressions, dead code, unused names and shared memory of locals are ha
 whole program: it removes repeated loads, stores that nobody reads and superfluous compares,
 uses registers for parameters and shortens branches. The contents of `asm` blocks are never
 changed.
+
+In loops the optimizer
+
+- loads a register in front of the loop when the loop does not change it (a constant that is
+  stored in every pass, `LDY #$00` for a pointer, a variable that the loop does not write);
+- keeps a `byte` loop variable in `X` or `Y` when it is used as an index.
+
+```zap
+byte a[40]
+
+proc fill()
+    byte i
+    for i = 0 to 40     ;       LDY #$00
+        a[i] = 7        ;       LDA #$07
+    end                 ; loop: STA _A,Y
+end                     ;       INY / CPY #$28 / BCC loop
+```
+
+This works across calls as well: for every routine, including those written in assembler, the
+compiler finds out which registers it changes. A register that a routine saves and restores
+(`PHA` ... `PLA`, `TXA` / `PHA` ... `PLA` / `TAX`, `PHX` ... `PLX`) counts as unchanged.
+
+A pointer or `POKE` can change a variable only when the program uses the address of the
+variable (`@x`, or its name in an `asm` block). Do not rely on the order of variables in memory:
+writing behind the end of an array to reach the next variable is not recognised.
 
 ### Constant Folding
 
@@ -1056,7 +1104,8 @@ end
 ### Keep Loops Simple
 
 The optimizer keeps values in registers by itself. It helps when the loop variable is a local
-`byte`, arrays have at most 256 bytes and the body does not call procedures:
+`byte`, arrays have at most 256 bytes and the body contains neither calls of procedures that
+need all registers nor `asm` blocks:
 
 ```zap
 byte data[200]

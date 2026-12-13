@@ -55,11 +55,10 @@ __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/176-struct-base-memo/176-struct-base-memo.zap 28:     helper()
 	JSR _HELPER
 ; /home/dusan/src/ZAP-compiler/tests/pass/176-struct-base-memo/176-struct-base-memo.zap 29:     vecs[i].x = vecs[i].x + 1
-	LDA _MAIN$I
+	LDA #$03
 	ASL A
 	TAY
 	LDA _VECS,Y
-	CLC
 	ADC #$01
 	STA _VECS,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/176-struct-base-memo/176-struct-base-memo.zap 32:     i = 5

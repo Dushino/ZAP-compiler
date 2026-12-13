@@ -36,9 +36,9 @@ GLOBAL_START:
 ; ---------------------------------------------------------------------------
 ; -- Function BY_SWITCH --
 _BY_SWITCH:
-_BY_SWITCH$N            = __LVSLOT_1
+_BY_SWITCH$N            = __LVSLOT_2
 	STA _BY_SWITCH$N
-_BY_SWITCH$X            = __LVSLOT_1
+_BY_SWITCH$X            = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 6:     switch n
 	LDA _BY_SWITCH$N
 	CMP #$00
@@ -71,9 +71,9 @@ __ZAP_endswitch_1:
 ; ---------------------------------------------------------------------------
 ; -- Function BY_RETURN --
 _BY_RETURN:
-_BY_RETURN$N            = __LVSLOT_1
+_BY_RETURN$N            = __LVSLOT_2
 	STA _BY_RETURN$N
-_BY_RETURN$X            = __LVSLOT_1
+_BY_RETURN$X            = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 21:     if n == 0
 	LDA _BY_RETURN$N
 	BNE __ZAP_else_8
@@ -97,8 +97,8 @@ __ZAP_endif_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 29: proc main()
 ; -- Procedure MAIN --
 _MAIN:
-_MAIN$I                 = __LVSLOT_1
-_MAIN$LAST              = __LVSLOT_2
+_MAIN$I                 = __LVSLOT_2
+_MAIN$LAST              = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 32:     r[0] = by_switch(0) + by_switch(1)
 	LDA #$00
 	JSR _BY_SWITCH

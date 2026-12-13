@@ -37,13 +37,11 @@ _MAIN:
 _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/084-whitespace-comments/084-whitespace-comments.zap 5:     byte x = 1  ; inline comment
-	LDA #$01
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/084-whitespace-comments/084-whitespace-comments.zap 8:     byte y = 2
 	LDA #$02
 	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/084-whitespace-comments/084-whitespace-comments.zap 9:     result = x + y
-	LDA _MAIN$X
+	LDA #$01
 	CLC
 	ADC _MAIN$Y
 	STA _RESULT

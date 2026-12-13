@@ -37,13 +37,11 @@ _MAIN:
 _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/017-subtraction/017-subtraction.zap 4:     byte x = 100
-	LDA #$64
-	STA _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/017-subtraction/017-subtraction.zap 5:     byte y = 50
 	LDA #$32
 	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/017-subtraction/017-subtraction.zap 7:     result = x - y
-	LDA _MAIN$X
+	LDA #$64
 	SEC
 	SBC _MAIN$Y
 	STA _RESULT

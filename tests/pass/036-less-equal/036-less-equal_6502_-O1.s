@@ -40,22 +40,20 @@ _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_2
 _MAIN$X1                = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 4:     byte x = 10
-	LDA #$0A
-	STA _MAIN$X
+	LDX #$0A
+	STX _MAIN$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 5:     byte y = 20
 	LDA #$14
 	STA _MAIN$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 6:     word x1 = $0a10
 	LDA #$10
 	STA _MAIN$X1
-	LDA #$0A
-	STA _MAIN$X1+1
+	STX _MAIN$X1+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 8:     if x <= y 
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 9:         result = 1
 	LDA #$01
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 12:     if x <= x1
-	LDX #$00
 ; /home/dusan/src/ZAP-compiler/tests/pass/036-less-equal/036-less-equal.zap 13:         result = result + $10 
 	LDA _RESULT
 	CLC

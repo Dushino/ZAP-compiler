@@ -38,17 +38,14 @@ GLOBAL_START:
 _MAIN:
 _MAIN$PTR               = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/006-word-pointers/006-word-pointers.zap 4:     word target = 3000
-	LDA #$B8
-	STA _MAIN$TARGET
+	LDX #$B8
+	STX _MAIN$TARGET
 	LDA #$0B
 	STA _MAIN$TARGET+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/006-word-pointers/006-word-pointers.zap 5:     word ptr = 0
 ; /home/dusan/src/ZAP-compiler/tests/pass/006-word-pointers/006-word-pointers.zap 6:     ptr = @target
-	LDX #>_MAIN$TARGET
 ; /home/dusan/src/ZAP-compiler/tests/pass/006-word-pointers/006-word-pointers.zap 7:     result = target
-	LDA _MAIN$TARGET
-	STA _RESULT
-	LDA _MAIN$TARGET+1
+	STX _RESULT
 	STA _RESULT+1
 	RTS
 

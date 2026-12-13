@@ -1,1 +1,1 @@
-5:5: warning: 'COUNTER' is not exported by hidden.zaplib (#NOEXPORT)
+5:5: error: 'COUNTER' is not exported by hidden.zaplib (#NOEXPORT)

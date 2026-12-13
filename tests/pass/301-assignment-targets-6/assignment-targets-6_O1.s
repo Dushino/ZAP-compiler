@@ -125,15 +125,14 @@ GLOBAL_START:
 	LDA #$02
 	STA _SH
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 10: word wi = 3
-	LDA #$03
-	STA _WI
+	LDX #$03
+	STX _WI
 	STZ _WI+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 11: byte i = 1
 	LDA #$01
 	STA _I
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 12: byte i3 = 3
-	LDA #$03
-	STA _I3
+	STX _I3
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 13: byte ix[3] = {9, 3, 9}
 	; Copy array [9, 3, 9] (3 elements)
 	LDX #$00
@@ -172,8 +171,6 @@ _FW$X                   = __LVSLOT_1
 	STA _FW$X
 	STX _FW$X+1
 _FW$K                   = __LVSLOT_2
-	LDA #$02
-	STA _FW$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 46:     junk = (junk / 5) * (gb[k + 1] % 7) + (junk << k)
 	LDA _JUNK
 	LDX _JUNK+1
@@ -183,7 +180,7 @@ _FW$K                   = __LVSLOT_2
 	JSR __DIV16_8_A
 	PHA
 	PHX
-	LDA _FW$K
+	LDA #$02
 	LDX #$00
 	CLC
 	ADC #$01
@@ -212,19 +209,16 @@ __ZAP_NO_CARRY_2:
 	LDA _JUNK
 	LDX _JUNK+1
 	STA __TMP1
-	LDA _FW$K
+	LDA #$02
 	STA __TMP2
 	LDA __TMP1
 	STA __TMP0
 	STX __TMP0+1
-	LDA __TMP2
-	BEQ __ZAP_LSHIFT_END_4
 __ZAP_LSHIFT_LOOP_3:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
 	BNE __ZAP_LSHIFT_LOOP_3
-__ZAP_LSHIFT_END_4:
 	PLX
 	PLA
 	CLC
@@ -248,8 +242,6 @@ _FI:
 _FI$X                   = __LVSLOT_2
 	STA _FI$X
 _FI$K                   = __LVSLOT_3
-	LDA #$02
-	STA _FI$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 69:     calls += 1
 	INC _CALLS
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 70:     junk = (junk / 3) * (gb[k] + 1) + (junk << k)
@@ -261,7 +253,7 @@ _FI$K                   = __LVSLOT_3
 	JSR __DIV16_8_A
 	STA __TMP1
 	STX __TMP1+1
-	LDA _FI$K
+	LDA #$02
 	CLC
 	ADC #<_GB
 	STA __TMP0
@@ -285,19 +277,16 @@ __ZAP_NO_CARRY_5:
 	LDA _JUNK
 	LDX _JUNK+1
 	STA __TMP1
-	LDA _FI$K
+	LDA #$02
 	STA __TMP2
 	LDA __TMP1
 	STA __TMP0
 	STX __TMP0+1
-	LDA __TMP2
-	BEQ __ZAP_LSHIFT_END_7
 __ZAP_LSHIFT_LOOP_6:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
 	BNE __ZAP_LSHIFT_LOOP_6
-__ZAP_LSHIFT_END_7:
 	PLX
 	PLA
 	CLC
@@ -336,28 +325,23 @@ _INIT:
 	LDA _IVB
 	STA _VB
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 78:     sb[2] = 22
-	LDA #$16
-	STA _SB+2
+	LDX #$16
+	STX _SB+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 79:     sb[4] = 44
 	LDA #$2C
 	STA _SB+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 80:     gb[2] = 22
-	LDA #$16
-	STA _GB+2
+	STX _GB+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 81:     gb[4] = 44
-	LDA #$2C
 	STA _GB+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 82:     st.ab[0] = 33
-	LDA #$21
-	STA _ST+11
+	LDX #$21
+	STX _ST+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 83:     st.ab[2] = 44
-	LDA #$2C
 	STA _ST+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 84:     ss[1].ab[0] = 33
-	LDA #$21
-	STA _SS+43
+	STX _SS+43
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 85:     ss[1].ab[2] = 44
-	LDA #$2C
 	STA _SS+45
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 86:     sb[3] = ivb
 	LDA _IVB
@@ -395,35 +379,30 @@ _INIT:
 	LDA _IVW+1
 	STA _VW+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 97:     sw[2] = 22
-	LDA #$16
-	STA _SW+4
+	LDX #$16
+	STX _SW+4
 	STZ _SW+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 98:     sw[4] = 44
 	LDA #$2C
 	STA _SW+8
 	STZ _SW+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 99:     gw[2] = 22
-	LDA #$16
-	STA _GW+4
+	STX _GW+4
 	STZ _GW+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 100:     gw[4] = 44
-	LDA #$2C
 	STA _GW+8
 	STZ _GW+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 101:     st.aw[0] = 33
-	LDA #$21
-	STA _ST+14
+	LDX #$21
+	STX _ST+14
 	STZ _ST+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 102:     st.aw[2] = 44
-	LDA #$2C
 	STA _ST+18
 	STZ _ST+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 103:     ss[1].aw[0] = 33
-	LDA #$21
-	STA _SS+46
+	STX _SS+46
 	STZ _SS+47
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 104:     ss[1].aw[2] = 44
-	LDA #$2C
 	STA _SS+50
 	STZ _SS+51
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 105:     sw[3] = ivw
@@ -483,8 +462,8 @@ _INIT:
 	LDA _IVL+3
 	STA _VL+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 116:     sl[2] = 22
-	LDA #$16
-	STA _SL+8
+	LDX #$16
+	STX _SL+8
 	STZ _SL+9
 	STZ _SL+10
 	STZ _SL+11
@@ -495,37 +474,32 @@ _INIT:
 	STZ _SL+18
 	STZ _SL+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 118:     gl[2] = 22
-	LDA #$16
-	STA _GL+8
+	STX _GL+8
 	STZ _GL+9
 	STZ _GL+10
 	STZ _GL+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 119:     gl[4] = 44
-	LDA #$2C
 	STA _GL+16
 	STZ _GL+17
 	STZ _GL+18
 	STZ _GL+19
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 120:     st.al[0] = 33
-	LDA #$21
-	STA _ST+20
+	LDX #$21
+	STX _ST+20
 	STZ _ST+21
 	STZ _ST+22
 	STZ _ST+23
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 121:     st.al[2] = 44
-	LDA #$2C
 	STA _ST+28
 	STZ _ST+29
 	STZ _ST+30
 	STZ _ST+31
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 122:     ss[1].al[0] = 33
-	LDA #$21
-	STA _SS+52
+	STX _SS+52
 	STZ _SS+53
 	STZ _SS+54
 	STZ _SS+55
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 123:     ss[1].al[2] = 44
-	LDA #$2C
 	STA _SS+60
 	STZ _SS+61
 	STZ _SS+62
@@ -629,28 +603,23 @@ _INIT:
 	STA _SQ
 	STX _SQ+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 138:     st.x1 = 111
-	LDA #$6F
-	STA _ST
+	LDX #$6F
+	STX _ST
 	STZ _ST+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 139:     st.x2 = 222
 	LDA #$DE
 	STA _ST+9
 	STZ _ST+10
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 140:     ss[1].x1 = 111
-	LDA #$6F
-	LDX #$00
-	STA _SS+32
+	STX _SS+32
 	STZ _SS+33
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 141:     ss[1].x2 = 222
-	LDA #$DE
 	STA _SS+41
 	STZ _SS+42
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 142:     bs[1].x1 = 111
-	LDA #$6F
-	STA _BS+32
+	STX _BS+32
 	STZ _BS+33
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 143:     bs[1].x2 = 222
-	LDA #$DE
 	STA _BS+41
 	STZ _BS+42
 	RTS
@@ -772,7 +741,7 @@ __ZAP_NO_CARRY_9:
 	STA _RES
 	TXA
 	STA _RES+1
-	LDA __MATH0+2
+	LDA #$00
 	STA _RES+2
 	STA _RES+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 150:     if ss[1].aw[0] == 33 && ss[1].aw[2] == 44 && calls == 4
@@ -826,7 +795,7 @@ _T1:
 	PHA
 	TXA
 	PHA
-	LDA __MATH0+2
+	LDA #$00
 	PHA
 	PHA
 	LDA #$01
@@ -1009,7 +978,7 @@ _T2:
 	STZ __MATH0+2
 	STZ __MATH0+3
 	STA _RES+8
-	LDA __MATH0+1
+	LDA #$00
 	STA _RES+9
 	STA _RES+10
 	STA _RES+11
@@ -1113,7 +1082,7 @@ __MUL16:
 	STZ __TMP3
 	LDA __MATH1
 	STA __TMP4
-	LDA __MATH1+1
+	TXA
 	STA __TMP4+1
 	STZ __MATH0
 	STZ __MATH0+1
