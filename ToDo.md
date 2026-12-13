@@ -13,16 +13,21 @@
 ## Found during the work, to be solved one by one (rule of the user, 2026-12-13: write it down first)
 
 [x] **Wrong code with interrupts: a ZAP procedure called from an interrupt handler shares memory with the main program.** `handler() #asm … jsr _TICK … rti`: `_TICK$I` and `_MAIN$K` are both `__LVSLOT_1`, so the interrupt destroys a local of the main program. The liveness analysis sees no call of the handler. Locals of everything that a handler can call must not share slots with the rest of the program (`write_analysis.is_handler` already recognises handlers). `__TMP0` … and `__MATH0` … are shared as well: decide whether the handler has to save them, the compiler gives the routines their own set, or it is an error / a documented limitation — DONE 2026-12-13 (`interrupts.py`): own slots, own `__IRQn_…` temporaries and runtime routines for every handler; warning when a routine is used by both sides
-[ ] Find out whether this can be optimised (user, 2026-12-13; benchmarks.s, `test_b()`: `FOR I=1 TO 3001 / X=45`): a constant goes to Y through A although A is not needed behind it
+[x] (DONE 2026-12-13: `regopt._load_where_needed`, also with `STA v` in between → `STY v`) Find out whether this can be optimised (user, 2026-12-13; benchmarks.s, `test_b()`: `FOR I=1 TO 3001 / X=45`): a constant goes to Y through A although A is not needed behind it
     `LDA #$0C / LDX #$B8 / TAY / L: LDA #$2D …` → `LDX #$B8 / LDY #$0C / L: LDA #$2D …` (one byte and 2 cycles less).
     regopt knows `LDA m / TAY` → `LDY m` only when the two instructions are neighbours; here `LDX` is between them
 [ ] `prioritize_locals_to_zp` never counts anything: it is called with the statement list and looks for attributes that the AST does not have (`condition`, `then_stmt`, `init`; `lhs`, `rhs`, `then_body`, `else_body`, `cases` are missing), so `zp_priority` is always 0 and the order of declaration decides who gets zero page
 [ ] Warning "Recursive call … overwrites": when the statement has no source position, `_warn_recursion` takes the routine instead, but that has no position either and `warn_once` stays silent; use `cg.proc_src` like `_warn_shared_with_interrupt`
 [ ] A routine that is called by an interrupt handler and by the main program exists only once (warning). It could be generated twice automatically; not possible for routines with ASM blocks that define labels
 [ ] BIOS (user): `IRQ_HANDLER` in src/system.zap saves A and Y, but calls the ZAP procedure `_VGA_ON_TIMER`, which may change all registers. Today its code does not use X; add `phx` / `plx`, because another version of the compiler or a change of the procedure can use it
-[ ] Handlers that end with `RTS` (called by the OS from its own handler, e.g. the Atari system timers) are not recognised, because nothing in the program tells them from an ordinary procedure; a modifier like `#INTERRUPT` would solve it (decision of the user)
+[ ] Modifier `#INTERRUPT` (proposal 2026-12-13, waits for the decision of the user). Handlers that end with `RTS`, because the OS calls them (Atari system timers), are not recognised today
+    - `proc vbi() #interrupt`: the compiler saves and restores the registers that the procedure changes and ends it with `RTI`
+    - `proc timer() #interrupt #asm`: the body stays verbatim (any ending: `rts`, `jmp $E462`), the modifier only says that it runs in an interrupt
+    - no parameters, no result, a call from the program is an error, `#KEEP` is implied; recognition by `RTI` stays
+    - `@vbi` (address of a procedure) is not possible today ("Undefined variable"), vectors have to be set in assembler
+[ ] Documentation: a `volatile word` shared with a handler is read byte by byte, an interrupt can come between the bytes (`SEI` / `CLI`, or read it twice until both values agree)
 [ ] Parser: a variable with the name of a type (`struct T` … `word t`) cannot be assigned in the first statement of a routine (`t = 1` → "Expected identifier, got '='"; also `p^ += 4` with `struct P`), but behind any other statement it works: the first statement is taken for a declaration. Look at the token behind the name
-[ ] `CodeGen.gen_vars` is a second, unused copy of `gen_vars_block` (about 350 lines): remove it
+[x] `CodeGen.gen_vars` is a second, unused copy of `gen_vars_block` (about 350 lines): remove it — DONE 2026-12-13
 [ ] A hidden loop pointer that gets no place in zero page still takes 2 bytes in BSS
 [ ] Base of a hidden pointer that needs a multiplication (`row[k][i]`) is computed in TMP0 and then copied: `STA __TMP0 / … / LDA __TMP0 / STA p`
 [ ] `if wa[i] >= wb[i]` and other comparisons of elements that a loop pointer follows load both values into registers and TMP; they could be compared byte by byte like copies and `+ -`

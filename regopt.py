@@ -562,6 +562,35 @@ class _Optimizer:
             self._delete(m)
         return True
 
+    # LDA m / … / TAY → LDY m when A is only stored in between and not needed behind the TAY.
+    def _load_where_needed(self, seg: _Segment, i: int) -> bool:
+        """STA v in between → STY v.  The other instructions must not touch the register."""
+        ins = seg.ins
+        stores: list[Ins] = []
+        flags_kept = True
+        for k in range(i + 1, len(ins)):
+            m = ins[k]
+            if m.op in ('TAX', 'TAY'):
+                r = m.op[2]
+                if ('A' in m.live_out or NZ & m.live_out and not flags_kept
+                        or ins[i].mode not in ('imm', 'abs', 'absy' if r == 'X' else 'absx')
+                        or any(r in part for n in ins[i + 1:k] for part in use_def(n))):
+                    return False
+                self._replace(ins[i], f'LD{r} {ins[i].operand}')
+                for n in stores:
+                    self._replace(n, f'ST{r} {n.operand}')
+                self._delete(m)
+                return True
+            use, d = use_def(m)
+            if 'A' in d or m.op in BRANCH_FLAG or m.op in ('JSR', 'JMP', 'BRA', 'RTS', 'RTI', 'BRK'):
+                return False
+            if 'A' in use:
+                if m.op != 'STA' or m.mode != 'abs':
+                    return False
+                stores.append(m)
+            flags_kept = flags_kept and not NZ & d
+        return False
+
     # LDA #n / STA a … LDA #n / STA b → LDX #n / STX a … STX b when X (or Y) is free.
     def _constant_in_free_register(self, seg: _Segment, i: int) -> bool:
         """Other values go through A between the stores.  Saves every LDA #n but the first."""
@@ -644,14 +673,8 @@ class _Optimizer:
                     if mode == 'abs' and is_imm(v):
                         self._replace(ins, f'{op} #${v[1]:02X}')     # the variable has a known value
                         return True
-                if op == 'LDA' and i + 1 < len(seg.ins):
-                    # LDA m / TAX → LDX m when A is not needed
-                    nxt = seg.ins[i + 1]
-                    if (nxt.op in ('TAX', 'TAY') and 'A' not in nxt.live_out
-                            and mode in ('imm', 'abs', 'absy' if nxt.op == 'TAX' else 'absx')):
-                        self._replace(nxt, f'LD{nxt.op[2]} {ins.operand}')
-                        self._delete(ins)
-                        return True
+                if op == 'LDA' and self._load_where_needed(seg, i):
+                    return True
                 continue
 
             # --- transfers ---

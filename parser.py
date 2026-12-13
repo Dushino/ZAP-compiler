@@ -506,6 +506,20 @@ class Parser:
         return EnumDecl(name, base, items, noexport=enum_noexport, export=enum_export, line=start_line, col=start_col, filename=self.filename)
 
 
+    # True when a declaration of local variables begins here.
+    def _is_declaration_start(self) -> bool:
+        """The name of a struct, union or enum begins one only when the name of a variable follows
+        (`Point p`, `Point ^p`); `p = 1`, `p^ = 1` and `p.x = 1` are statements with a variable that
+        has the same name as a type."""
+        if self.cur.type in (TOK_TYPE, TOK_TYPEMOD, TOK_PTR) or self.cur.type == TOK_OP and self.cur.value == "^":
+            return True
+        if self.cur.type != TOK_IDENT or self.cur.value.upper() not in self.struct_names:
+            return False
+        ahead: list[Token] = self.tokens[self.pos + 1:self.pos + 3]
+        if ahead and (ahead[0].type == TOK_PTR or ahead[0].type == TOK_OP and ahead[0].value == "^"):
+            del ahead[0]
+        return bool(ahead) and ahead[0].type == TOK_IDENT
+
     def parse_proc(self) -> ProcDecl:
         """Parse a procedure declaration and its body."""
         start_line: int = self.cur.line
@@ -571,29 +585,7 @@ class Parser:
                             pure_asm=True, asm_body=asm_body, line=start_line, col=start_col,
                             filename=self.filename)
 
-        def _is_declaration_start() -> bool:
-            """Check if current position starts a declaration"""
-            if self.cur.type in (TOK_TYPE, TOK_TYPEMOD):
-                return True
-            if self.cur.type == TOK_PTR or (self.cur.type == TOK_OP and self.cur.value == "^"):
-                return True
-            # For struct types, check if next token is an identifier (variable name)
-            # NOT a dot (which would indicate field access like node.data)
-            if self.cur.type == TOK_IDENT and self.cur.value.upper() in self.struct_names:
-                # Look ahead to see if next token is an identifier or [ or @ or = or ^ (pointer)
-                # If it's a dot, this is a statement, not a declaration
-                next_tok: Token | None = self.tokens[self.pos+1] if self.pos+1 < len(self.tokens) else None
-                if next_tok and (next_tok.type == TOK_IDENT or 
-                                next_tok.type == TOK_PTR or
-                                next_tok.type in (TOK_SQB, TOK_AT) or
-                                (next_tok.type == TOK_OP and next_tok.value in ("[", "@", "^")) or
-                                next_tok.type == TOK_EQU):
-                    return True
-                # If next token is dot or anything else, it's not a declaration
-                return False
-            return False
-
-        while _is_declaration_start():
+        while self._is_declaration_start():
             decl: Declaration = self.parse_declaration()
             for d in decl.declarators:
                 if d.name in seen_names:
@@ -690,7 +682,7 @@ class Parser:
                             pure_asm=True, asm_body=asm_body,
                             line=start_line, col=start_col, filename=self.filename)
 
-        while self.cur.type in (TOK_TYPE, TOK_TYPEMOD) or (self.cur.type == TOK_IDENT and self.cur.value.upper() in self.struct_names):
+        while self._is_declaration_start():
             decl: Declaration = self.parse_declaration()
             for d in decl.declarators:
                 if d.name in seen_names:
