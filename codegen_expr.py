@@ -6,7 +6,7 @@
 
 import re
 import sys
-from typing import Any, Callable, Literal, NoReturn, Sequence, cast
+from typing import Any, Callable, Iterable, Literal, NoReturn, Sequence, cast
 from version import __version__
 from constfold import const_is_true, const_value, const_width, fold_expr
 from constsubst import subst_const
@@ -574,26 +574,98 @@ class CodeGen:
         """
         self._emit_const_bytes_to_addr(sym.asm_name(), value & 0xFFFF, 2)
 
-    def _emit_inc_word(self, asm: str) -> None:
-        """Emit inc word.
-        Internal helper used during code generation.
-        """
-        lbl: str = self.new_label("INC_WORD")
-        self.emit(f"\tINC {asm}")
-        self.emit(f"\tBNE {lbl}")
-        self.emit(f"\tINC {asm}+1")
-        self.emit(f"{lbl}:")
+    # var += operand (-= with down); the operand is one byte: a constant or a label.
+    def _emit_step(self, var: str, operand: str, size: int, pages: Iterable[str] = (), down: bool = False) -> None:
+        """size: how many of the low bytes of var can change (2 for a WORD, up to 4 for a LONG).  The
+        higher bytes are touched only after a carry.  pages: variables whose byte 1 changes together
+        with byte 1 of var (hidden pointers of loops)."""
+        op = "DEC" if down else "INC"
+        done: str = self.new_label("INC_WORD")
+        by_one: bool = operand == "#$01"
+        if not by_one:
+            self.emit(f"\tLDA {var}")
+            self.emit("\tSEC" if down else "\tCLC")
+            self.emit(f"\t{'SBC' if down else 'ADC'} {operand}")
+            self.emit(f"\tSTA {var}")
+        elif not down:
+            self.emit(f"\tINC {var}")
+        elif size > 1:
+            self.emit(f"\tLDA {var}")
+        if size > 1:
+            self.emit(f"\t{'BNE' if by_one else 'BCS' if down else 'BCC'} {done}")
+        if size == 2:
+            for name in [var, *pages]:
+                self.emit(f"\t{op} {name}+1")
+        elif size > 2 and down:
+            skip: list[str] = [self.new_label("INC_WORD") for _ in range(size - 2)]
+            for k in range(1, size - 1):
+                self.emit(f"\tLDA {var}+{k}")
+                self.emit(f"\tBNE {skip[k - 1]}")
+            self.emit(f"\tDEC {var}+{size - 1}")
+            for k in range(size - 2, 0, -1):
+                self.emit(f"{skip[k - 1]}:")
+                self.emit(f"\tDEC {var}+{k}")
+            for name in pages:
+                self.emit(f"\tDEC {name}+1")
+        elif size > 2:
+            for name in pages:
+                self.emit(f"\tINC {name}+1")
+            for k in range(1, size):
+                self.emit(f"\tINC {var}+{k}")
+                if k < size - 1:
+                    self.emit(f"\tBNE {done}")
+        if size > 1:
+            self.emit(f"{done}:")
+        if by_one and down:
+            self.emit(f"\tDEC {var}")
 
-    def _emit_dec_word(self, asm: str) -> None:
-        """Emit dec word.
-        Internal helper used during code generation.
-        """
-        lbl: str = self.new_label("DEC_WORD")
-        self.emit(f"\tLDA {asm}")
-        self.emit(f"\tBNE {lbl}")
-        self.emit(f"\tDEC {asm}+1")
-        self.emit(f"{lbl}:")
-        self.emit(f"\tDEC {asm}")
+
+    # WORD or pointer in memory += constant.
+    def _emit_add_const(self, name: str, n: int) -> None:
+        """A negative number is subtracted."""
+        low, high = abs(n) & 0xFF, abs(n) >> 8 & 0xFF
+        if low and not high:
+            self._emit_step(name, f"#${low:02X}", 2, down=n < 0)
+            return
+        op, flag = ("ADC", "CLC") if n >= 0 else ("SBC", "SEC")
+        if low:
+            self.emit(f"\tLDA {name}")
+            self.emit(f"\t{flag}")
+            self.emit(f"\t{op} #${low:02X}")
+            self.emit(f"\tSTA {name}")
+        if high:
+            self.emit(f"\tLDA {name}+1")
+            if not low:
+                self.emit(f"\t{flag}")
+            self.emit(f"\t{op} #${high:02X}")
+            self.emit(f"\tSTA {name}+1")
+
+    # var = var +- other in place; False when the general code is needed.
+    def _gen_step_assign(self, sym: Symbol, t: SemType, other: Expr, down: bool) -> bool:
+        """A pointer and a constant, or a value that has only one byte.  A port is read and written as a
+        whole."""
+        name: str = sym.asm_name()
+        n: int | None = self._try_eval_const(other)
+        if sym.is_port:
+            return False
+        if t.is_pointer:
+            if n is None:
+                return False
+            self._emit_add_const(name, (-n if down else n) * t.pointee_size)
+            return True
+        if t.width == 1:
+            if n is None or not 1 <= n <= 3:
+                return False
+            for _ in range(n):
+                self.emit(f"\t{'DEC' if down else 'INC'} {name}")
+            return True
+        if t.width not in (2, 4) or t.is_struct:
+            return False
+        value = self._wide_operand_bytes(other, 4, allow_volatile=True)
+        if value is None or value[1] is not None or value[0][1:] != ["#$00"] * 3:
+            return False
+        self._emit_step(name, value[0][0], t.width, down=down)
+        return True
 
     # ---------------------------------------------------------------------------
     # Dead-store elimination (AST level)
@@ -3920,6 +3992,9 @@ class CodeGen:
         computed in 16 bits (addition and subtraction are promoted symmetrically, like in
         WORD contexts); a plain BYTE index is zero-extended (X = 0)."""
         t: SemType = self.tc_check(index).sem_type
+        if t.is_long:
+            self._gen_operand(index, True)
+            return True
         is_word: bool = t.base != "BYTE" or t.is_pointer
         promote: bool = not is_word and self._expr_may_overflow(index)
         saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
@@ -4205,7 +4280,10 @@ class CodeGen:
         self.suppress_byte_return_x = True
         self.force_word_result = False
         try:
-            self.gen_expr(index)
+            if self.tc_check(index).sem_type.is_long:
+                self._gen_operand(index, False)
+            else:
+                self.gen_expr(index)
         finally:
             self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
         if scale & (scale - 1) == 0:
@@ -4648,9 +4726,16 @@ class CodeGen:
     def _emit_wide_compare_ops(self, op: BinOp, l_ops: list[str], r_ops: list[str], *,
                                lbl_true: str, lbl_false: str, walking: bool = False) -> None:
         """EQ/NE: all bytes in any order.  <, >=, >, <=: compare from the most significant byte,
-        decide on the first difference (CMP sets C/Z).  Unsigned.  walking: see _walk()."""
+        decide on the first difference (CMP sets C/Z).  Unsigned.  walking: see _walk().
+        High bytes that are 0 on one side (a small constant, a narrower variable) are tested together:
+        when the other side is not 0 there, the result is known (lbl_known)."""
         if op in (BinOp.GT, BinOp.LE) and not r_ops[0].startswith("#"):
             op, l_ops, r_ops = self._REL_SWAPPED[op], r_ops, l_ops      # a > b ⇔ b < a: the carry alone decides
+        elif op in (BinOp.GT, BinOp.LE) and any(o != "#$FF" for o in r_ops):
+            # a > c ⇔ a >= c + 1
+            c: int = sum(int(o[2:], 16) << 8 * k for k, o in enumerate(r_ops)) + 1
+            op = BinOp.GE if op == BinOp.GT else BinOp.LT
+            r_ops = [f"#${c >> 8 * k & 0xFF:02X}" for k in range(len(r_ops))]
         width: int = len(l_ops)
         order = list(range(width - 1, -1, -1))
         at: int = 0
@@ -4669,6 +4754,21 @@ class CodeGen:
                 self.emit(f"\tJMP {lbl_false}")
             return
         lbl_decide: str = self.new_label("CMP32_DECIDE")
+        lbl_known: str | None = None
+        known_less: bool = False            # what is known then: left < right, or left > right
+        if op in (BinOp.LT, BinOp.GE):
+            while len(order) > 1 and l_ops[order[0]] == r_ops[order[0]] == "#$00":
+                order.pop(0)
+            for zero, value in ((r_ops, l_ops), (l_ops, r_ops)):
+                group = order[:next(n for n in range(len(order)) if zero[order[n]] != "#$00" or n == len(order) - 1)]
+                if group:
+                    for n, k in enumerate(group):
+                        at = self._walk(walking, at, k, value[k])
+                        self.emit(f"\t{'ORA' if n else 'LDA'} {value[k]}")
+                    lbl_known, known_less = self.new_label("REL_ELSE_TMP"), zero is l_ops
+                    self.emit(f"\tBNE {lbl_known}")
+                    order = order[len(group):]
+                    break
         for k in order[:-1]:
             at = self._walk(walking, at, k, l_ops[k], r_ops[k])
             self.emit(f"\tLDA {l_ops[k]}")
@@ -4678,6 +4778,17 @@ class CodeGen:
         self.emit(f"\tLDA {l_ops[0]}")
         self.emit(f"\tCMP {r_ops[0]}")
         self.emit(f"{lbl_decide}:")
+        if lbl_known is not None:
+            # the branch for the result that is not known stands in front of the label
+            known_true: bool = known_less == (op == BinOp.LT)
+            lbl_other: str = self.new_label("REL_ELSE_TMP") if known_true else lbl_true
+            self.emit(f"\t{'BCS' if known_less else 'BCC'} {lbl_other}")
+            self.emit(f"{lbl_known}:")
+            self.emit(f"\tJMP {lbl_true if known_true else lbl_false}")
+            if known_true:
+                self.emit(f"{lbl_other}:")
+                self.emit(f"\tJMP {lbl_false}")
+            return
         if op == BinOp.LT:
             self.emit(f"\tBCC {lbl_true}")
         elif op == BinOp.GE:
@@ -5299,8 +5410,12 @@ class CodeGen:
     # Evaluate one operand of a 16-bit (A/X) or 8-bit (A) operation.
     def _gen_operand(self, expr: Expr, wide: bool) -> None:
         """The assignment target only matters for the whole expression, not for its operands.
-        A BYTE value that cannot exceed 8 bits is evaluated in 8 bits and zero-extended here."""
+        A BYTE value that cannot exceed 8 bits is evaluated in 8 bits and zero-extended here;
+        only the low bytes of a LONG value are needed (index, offset, address)."""
         t: SemType = self.tc_check(expr).sem_type
+        if t.is_long:
+            self._gen_low_bytes(expr, wide)
+            return
         extend: bool = wide and t.base == "BYTE" and not t.is_pointer and not self._expr_may_overflow(expr)
         saved = (self.assign_target_type, self.force_word_result, self.suppress_byte_return_x)
         self.assign_target_type, self.force_word_result = None, wide and not extend
@@ -5312,6 +5427,20 @@ class CodeGen:
             self.assign_target_type, self.force_word_result, self.suppress_byte_return_x = saved
         if extend:
             self.emit("\tLDX #$00")
+
+    # Low byte (A) or WORD (A/X) of a LONG expression.
+    def _gen_low_bytes(self, expr: Expr, wide: bool) -> None:
+        """+ - & | ^ are computed in 8 / 16 bits, when nothing below depends on the high bytes."""
+        direct: list[str] | None = self._direct_operand(expr)
+        if direct is not None:
+            self.emit(f"\tLDA {direct[0]}")
+            if wide:
+                self.emit(f"\tLDX {direct[1]}")
+        elif isinstance(expr, BinaryExpr) and expr.op in self._WIDE_ALU and not self._expr_has_high_to_low_op(expr):
+            self._gen_inline_alu(expr, self.tc_check(expr.left), self.tc_check(expr.right), wide)
+        else:
+            target = ExprType(SemType("WORD" if wide else "BYTE", False), ExprKind.VALUE)
+            self._gen_store_value(target, expr, self.tc_check(expr))
 
     # Operand strings (low, high) of a value that can be used directly by ADC / SBC / AND ...
     def _direct_operand(self, expr: Expr) -> list[str] | None:
@@ -6620,111 +6749,12 @@ class CodeGen:
                     """
                     return isinstance(opnd, Identifier) and opnd.name == lhs.name
 
-                def small_const(opnd) -> int | None:
-                    """Helper for small const.
-                    Internal helper used during code generation.
-                    """
-                    if isinstance(opnd, IntLiteral) and opnd.value in {1, 2, 3}:
-                        return opnd.value
-                    return None
-
-                # var = var + k (k=1..3)
-                k_left: int | None = small_const(rhs.left)
-                k_right: int | None = small_const(rhs.right)
-
-                if rhs.op == BinOp.ADD:
-                    k: int | None = None
-                    if is_self(rhs.left) and k_right is not None:
-                        k = k_right
-                    elif is_self(rhs.right) and k_left is not None:
-                        k = k_left
-
-                    if k is not None:
-                        # For pointer arithmetic, scale by element size
-                        # LONG pointers move by 4, WORD by 2, BYTE by 1, struct by size
-                        total_inc: int = k * lhs_t.sem_type.pointee_size
-                        
-                        if is_word:
-                            # For 16-bit values, use proper ADD instead of looping INC
-                            if lhs_t.sem_type.is_pointer and total_inc > 1:
-                                # Use 16-bit addition for pointer arithmetic
-                                self.emit(f"\tLDA {asm}")
-                                self.emit(f"\tCLC")
-                                self.emit(f"\tADC #${total_inc:02X}")
-                                self.emit(f"\tSTA {asm}")
-                                lbl: str = self.new_label("CARRY_ADD_PTR")
-                                self.emit(f"\tBCC {lbl}")
-                                self.emit(f"\tINC {asm}+1")
-                                self.emit(f"{lbl}:")
-                            else:
-                                for _ in range(total_inc):
-                                    self._emit_inc_word(asm)
-                        elif lhs_t.sem_type.is_long:
-                            for _ in range(total_inc):
-                                lbl: str = self.new_label("SKIP_INC32")
-                                self.emit(f"\tINC {asm}")
-                                self.emit(f"\tBNE {lbl}")
-                                self.emit(f"\tINC {asm}+1")
-                                self.emit(f"\tBNE {lbl}")
-                                self.emit(f"\tINC {asm}+2")
-                                self.emit(f"\tBNE {lbl}")
-                                self.emit(f"\tINC {asm}+3")
-                                self.emit(f"{lbl}:")
-                        else:
-                            for _ in range(total_inc):
-                                self.emit(f"\tINC {asm}")
+                # var = var + e, var = e + var, var = var - e
+                if rhs.op in (BinOp.ADD, BinOp.SUB):
+                    other: Expr | None = (rhs.right if is_self(rhs.left) else
+                                          rhs.left if rhs.op == BinOp.ADD and is_self(rhs.right) else None)
+                    if other is not None and self._gen_step_assign(sym_lhs, cast(SemType, lhs_t.sem_type), other, rhs.op == BinOp.SUB):
                         return
-
-                # var = var - k (k=1..3) ; only when self - const on rhs
-                if rhs.op == BinOp.SUB and is_self(rhs.left) and k_right is not None:
-                    k = k_right
-                    # For pointer arithmetic, scale by element size
-                    # LONG pointers move by 4, WORD by 2, BYTE by 1, struct by size
-                    total_dec: int = k * lhs_t.sem_type.pointee_size
-                    
-                    if is_word:
-                        # For 16-bit values, use proper SBC instead of looping DEC
-                        if lhs_t.sem_type.is_pointer and total_dec > 1:
-                            # Use 16-bit subtraction for pointer arithmetic
-                            self.emit(f"\tLDA {asm}")
-                            self.emit(f"\tSEC")
-                            self.emit(f"\tSBC #${total_dec:02X}")
-                            self.emit(f"\tSTA {asm}")
-                            lbl: str = self.new_label("CARRY_SUB_PTR")
-                            self.emit(f"\tBCS {lbl}")
-                            self.emit(f"\tDEC {asm}+1")
-                            self.emit(f"{lbl}:")
-                        else:
-                            for _ in range(total_dec):
-                                self._emit_dec_word(asm)
-                    elif lhs_t.sem_type.is_long:
-                        for _ in range(total_dec):
-                            lbl: str = self.new_label("SKIP_DEC32")
-                            self.emit(f"\tLDA {asm}")
-                            self.emit(f"\tBNE {lbl}")
-                            self.emit(f"\tLDA {asm}+1")
-                            self.emit(f"\tBNE {lbl}")
-                            self.emit(f"\tLDA {asm}+2")
-                            self.emit(f"\tBNE {lbl}")
-                            self.emit(f"\tDEC {asm}+3")
-                            self.emit(f"{lbl}:")
-                            lbl2: str = self.new_label("SKIP_DEC32_2")
-                            self.emit(f"\tLDA {asm}")
-                            self.emit(f"\tBNE {lbl2}")
-                            self.emit(f"\tLDA {asm}+1")
-                            self.emit(f"\tBNE {lbl2}")
-                            self.emit(f"\tDEC {asm}+2")
-                            self.emit(f"{lbl2}:")
-                            lbl3: str = self.new_label("SKIP_DEC32_3")
-                            self.emit(f"\tLDA {asm}")
-                            self.emit(f"\tBNE {lbl3}")
-                            self.emit(f"\tDEC {asm}+1")
-                            self.emit(f"{lbl3}:")
-                            self.emit(f"\tDEC {asm}")
-                    else:
-                        for _ in range(total_dec):
-                            self.emit(f"\tDEC {asm}")
-                    return
 
                 # var = var * (power of 2) or var = var / (power of 2)
                 if rhs.op in {BinOp.MUL, BinOp.DIV} and is_self(rhs.left) and isinstance(rhs.right, IntLiteral):

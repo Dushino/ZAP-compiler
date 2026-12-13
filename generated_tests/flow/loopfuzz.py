@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Random loops over arrays, checked against a model: every program is generated as ZAP and as
-Python at the same time.  Covers FOR / WHILE / REPEAT, BYTE and WORD counters, steps, elements of
+Python at the same time.  Covers FOR / WHILE / REPEAT, BYTE, WORD and LONG counters, starts and ends
+(LONG ones also above 65535, where the index is the low WORD), steps, elements of
 1, 2, 4 bytes and structs, offsets in the index, pointers, PEEK / POKE, counters changed in the
 body, in called routines and through pointers, break, continue and nested loops
 (codegen_loops.py, write_analysis.py).  Every second program consists of directed loops: walks
@@ -23,7 +24,7 @@ STRUCTS = {'sa': 90, 'ss': 20}          # struct S { byte x  word y  byte z[3]  
 QUADS = {'ta': 400, 'ts': 30}            # struct T { byte x  word y  byte z }: 4 bytes
 QFIELDS = {'x': (0, 1), 'y': (1, 2), 'z': (3, 1)}
 FIELDS = {'x': (0, 1), 'y': (1, 2), 'l': (6, 4)}
-HEAD = '''struct S
+_HEAD = '''struct S
     byte x
     word y
     byte z[3]
@@ -51,9 +52,9 @@ byte ^pg = @bb
 word ^pw = @wa
 S ^ps = @sa
 word base
-word gi, gj, gs
+@GLOBALS@
 byte gb, gk
-word ^pi
+@PI@ ^pi
 proc add_gi()
     gi += 1
 end
@@ -69,7 +70,7 @@ end
 proc add_gk()
     gk += 3
 end
-proc add_to(word ^q)
+proc add_to(@PI@ ^q)
     q^ += 2
 end
 proc move_pg()
@@ -89,6 +90,15 @@ end
 '''
 
 
+# Global variables and routines; long: names of those that are LONG, pi: the variable that pi points to.
+def head(long=(), pi='gj'):
+    kind = lambda name: 'long' if name in long else 'word'
+    return _HEAD.replace('@PI@', kind(pi)).replace('@GLOBALS@', '\n'.join(f'{kind(x)} {x}' for x in ('gi', 'gj', 'gs')))
+
+
+HEAD = head()
+
+
 class Skip(Exception):
     """The model left an array or did not end."""
 
@@ -102,6 +112,7 @@ class Model:
         self.mem |= {n: bytearray(4 * c) for n, c in QUADS.items()}
         self.mem['m'] = bytearray(5 * 130)
         self.v = dict(gi=0, gj=0, gs=0, gb=0, gk=0, pg=0)
+        self.long = set()               # WORD variables that are LONG in this program
         self.steps = 0
 
     def tick(self, n=1):
@@ -122,7 +133,7 @@ class Model:
         data[off:off + width] = (value & (1 << 8 * width) - 1).to_bytes(width, 'little')
 
     def add_gi(self):
-        self.v['gi'] = self.v['gi'] + 1 & 0xFFFF
+        self.v['gi'] = self.v['gi'] + 1 & (0xFFFFFFFF if 'gi' in self.long else 0xFFFF)
 
     def deep_gi(self):
         if self.v['gi']:
@@ -152,6 +163,9 @@ class Gen:
         self.words = ['i', 'j', 'k', 'n', 's']
         self.bytes = ['b', 'c', 'd']
         self.taken = self.r.random() < 0.15             # the address of i is used
+        self.long = set()
+        if seed % 3:                                    # LONG instead of WORD
+            self.long = {x for x in ('i', 'j', 'k', 'n', 's', 'gi', 'gj', 'gs') if self.r.random() < 0.6}
         self.loops = []                                 # counters of the loops around
         self.depth = 0
         self.nest = 0
@@ -169,12 +183,21 @@ class Gen:
         if py is not None:
             self.p.append(pad + py)
 
+    # Largest value of a variable.
+    def mask(self, name):
+        return 0xFF if name in ('b', 'c', 'd', 'gb', 'gk') else 0xFFFFFFFF if name in self.long else 0xFFFF
+
     # (ZAP, Python) of a variable.
     def var(self, name):
         return name, f"v['{name}']"
 
     # An index that mostly stays inside of an array with `count` elements.
     def index(self, count):
+        z, p = self.any_index(count)
+        return z, f'({p} & 65535)'
+
+    # The same without the truncation to 16 bits.
+    def any_index(self, count):
         k = self.r.randrange(20)
         loops = [x for x in self.loops if x]
         if loops and k < 17:
@@ -247,6 +270,14 @@ class Gen:
         z, p = self.index(90)
         return f'ps[{z}].y', f"'sa', {p} * 10 + 1, 2"
 
+    # An address for PEEK / POKE and an argument for a WORD parameter: not LONG.
+    def raw(self, z):
+        is_long = self.long & set(re.findall(r'\w+', z))
+        return f'loww(base + ({z}))' if is_long and self.chance(0.4) else f'@ba + ({z})' if is_long else f'base + ({z})'
+
+    def argument(self, z):
+        return f'loww({z})' if self.long & set(re.findall(r'\w+', z)) else z
+
     # (ZAP, Python) of a value; + - & | ^ do not depend on the width.
     def value(self, depth=1):
         k = self.r.randrange(12)
@@ -258,7 +289,7 @@ class Gen:
             return z, f'ld({p})'
         if k == 8:
             z, p = self.index(700)
-            return self.pick(f'peek(base + ({z}))', f'peek_ba({z})'), f"ld('ba', {p}, 1)"
+            return self.pick(f'peek({self.raw(z)})', f'peek_ba({self.argument(z)})'), f"ld('ba', {p}, 1)"
         if k < 11:
             return self.var(self.pick(*self.words, *self.bytes, 'gj', 'gs'))
         c = self.pick(0, 1, 7, 255, 256, 0x1234)
@@ -277,8 +308,7 @@ class Gen:
         return f'{z2} {op} {z}', f'{p2} {op} ld({p})'
 
     def assign(self, name, zap, py):
-        mask = 0xFF if name in ('b', 'c', 'd', 'gb', 'gk') else 0xFFFF
-        self.out(f'{name} = {zap}', f"v['{name}'] = ({py}) & {mask}")
+        self.out(f'{name} = {zap}', f"v['{name}'] = ({py}) & {self.mask(name)}")
 
     # A change of a counter that the compiler can, or cannot follow.
     def change(self, x):
@@ -303,7 +333,7 @@ class Gen:
             self.out('add_gk()', 'add_gk()')
         elif x == 'i' and self.taken:
             z = self.pick('add_to(@i)', 'pi^ = pi^ + 2', 'bump_pi()')
-            self.out(z, f"v['i'] = v['i'] + {1 if 'bump' in z else 2} & 0xFFFF")
+            self.out(z, f"v['i'] = v['i'] + {1 if 'bump' in z else 2} & {self.mask('i')}")
         else:
             self.assign(x, f'{z} + 1', f'{p} + 1')
 
@@ -323,7 +353,7 @@ class Gen:
         elif k == 20 and self.chance(0.4):
             z, p = self.index(700)
             vz, vp = self.value(0)
-            self.out(f'poke(base + ({z}), low({vz}))', f"st('ba', {p}, 1, {vp})")
+            self.out(f'poke({self.raw(z)}, low({vz}))', f"st('ba', {p}, 1, {vp})")
         elif k in (13, 14) and self.loops and self.loops[-1]:
             self.change(self.pick(*[x for x in self.loops if x]))
         elif k == 15:
@@ -373,7 +403,7 @@ class Gen:
         wide = x not in ('b', 'c', 'gk')
         z, p = self.var(x)
         kind = self.pick('for', 'for', 'for', 'while', 'while', 'repeat')
-        limit = 65536 if wide else 256
+        limit = self.mask(x) + 1
         size = self.pick(3, 10, 40, 130, 300) if self.nest == 1 else self.pick(2, 5, 12)
         start = self.pick(0, 0, 0, 1, 5, 250, 256, 200)
         if not wide:
@@ -384,6 +414,12 @@ class Gen:
             size, step, kind = self.pick(255, 256, 257, 300, 511, 512, 513, 600), self.pick(1, 1, 1, 2), 'for'
         size = size * min(step, 3)
         mask = limit - 1
+        high = 0                                # added to the start and the end
+        if x in self.long and self.chance(0.35):
+            high = self.pick(0x10000, 0x10000, 0x12340000, 0xFFFF0000)
+            if idle and self.chance(0.6):
+                high -= self.r.randrange(size + start + 2)      # the carry goes to byte 2
+        names = lambda *a: [y for y in a if not high or y in self.long]
         body = self.r.randrange(1, 4) if not idle else 1
         if kind == 'for':
             down = self.chance(0.25)
@@ -393,16 +429,18 @@ class Gen:
                 e = e | 0xFF if down else (e + 255) & 0x700 & mask or e
             if self.chance(0.1):
                 a, e = e, a                     # not a single pass
+            a, e = a + high & mask, e + high & mask
             az, ap, ez, ep = str(a), str(a), str(e), str(e)
             if self.chance(0.3):
-                name = self.pick('n', 'gs') if wide else 'd'
-                self.assign(name, ez, ep)
-                ez, ep = self.var(name)
+                name = self.pick(*names('n', 'gs') or [None]) if wide else 'd'
+                if name:
+                    self.assign(name, ez, ep)
+                    ez, ep = self.var(name)
             elif self.chance(0.15):
-                ez, ep = f'n + {e}', f"(v['n'] + {e} & 65535)"
+                ez, ep = f'n + {e}', f"(v['n'] + {e} & {max(self.mask('n'), self.mask(x))})"
             if self.chance(0.2):
-                name = self.pick('gj', 'k') if wide else 'd'
-                if name != ez and name not in self.loops:
+                name = self.pick(*names('gj', 'k') or [None]) if wide else 'd'
+                if name and name != ez and name not in self.loops:
                     self.assign(name, az, ap)
                     az, ap = self.var(name)
             stepz, stepp = str(step), str(step)
@@ -420,13 +458,15 @@ class Gen:
             self.wrapping(x)
             return
         else:
+            start += high
             e = start + size & mask
             self.assign(x, str(start), str(start))
             ez, ep = str(e), str(e)
             if self.chance(0.3) and 'n' != x:
-                name = self.pick('gs', 'gj' if x != 'gj' and 'gj' not in self.loops else 'gs') if wide else 'd'
-                self.assign(name, ez, ep)
-                ez, ep = self.var(name)
+                name = self.pick(*names('gs', 'gj' if x != 'gj' and 'gj' not in self.loops else 'gs') or [None]) if wide else 'd'
+                if name:
+                    self.assign(name, ez, ep)
+                    ez, ep = self.var(name)
             after = ''
             if kind == 'while':
                 self.out(f'while {z} < {ez}', f'while {p} < {ep}:')
@@ -465,6 +505,7 @@ class Gen:
         z, p = self.var(x)
         name = self.pick('wa', 'wa', 'ba', 'la')
         w, c = ARRAYS[name][0], self.r.randrange(1, 250)
+        p = f'({p} & 65535)'
         self.out(f'{name}[{z}] = {c}', f"st('{name}', {p} * {w}, {w}, {c})")
         self.change(x)
         self.out(f'{name}[{z}] ^= {c}', f"st('{name}', {p} * {w}, {w}, ld('{name}', {p} * {w}, {w}) ^ {c})")
@@ -513,6 +554,7 @@ class Gen:
             z, p = f'{z} + d', f"({p} + v['d'])"
         elif c:
             z, p = f'{z} {"+" if c > 0 else "-"} {abs(c)}', f'({p} + {c})'
+        p = f'({p} & 65535)'
         if name in ('ta', 'sa'):
             size = 4 if name == 'ta' else 10
             f = self.pick('x', 'y', 'y')
@@ -578,19 +620,22 @@ class Gen:
         reach = max(first, last)
         records = reach < 85                # sa has only 90 elements
         far = [0, 0, 0, 0, 1, 2, 'd'] + [-1] * (min(first, last) > 0)
-        mask = 0xFFFF if wide else 0xFF
+        mask = self.mask(x)
         end = last + (1 if step > 0 else -1) * self.r.randrange(1, abs(step) + 1)
         if end < 0:
             end = last + step
+        high = self.pick(0x10000, 0x10000, 0x345670000, 0xFFFF0000) & mask if x in self.long and self.chance(0.3) else 0
+        first, last, end = first + high, last + high, end + high
+        names = lambda *a: [y for y in a if not high or y in self.long]
         ez, ep = str(end), str(end)
-        if self.chance(0.35):
-            name = self.pick('n', 'gs', 'k') if wide else 'gk'
+        if self.chance(0.35) and (not wide or names('n', 'gs', 'k')):
+            name = self.pick(*names('n', 'gs', 'k')) if wide else 'gk'
             if wide and end < 256 and self.chance(0.4):
                 name = 'gk'
             self.assign(name, ez, ep)
             ez, ep = self.var(name)
         az, ap = str(first), str(first)
-        if self.chance(0.2):
+        if self.chance(0.2) and (not wide or names('gj')):
             name = 'gj' if wide else 'gb'
             self.assign(name, az, ap)
             az, ap = self.var(name)
@@ -658,7 +703,9 @@ class Gen:
             for _ in range(self.r.randrange(2, 4)):
                 self.loop() if self.chance(0.8) else self.statement()
         body = ['    ' + x for x in self.z]
-        zap = HEAD + 'proc main()\n    word i, j, k, n, s\n    byte b, c, d\n    base = @ba\n    pi = @' + ('i' if self.taken else 'gj') + '\n' + '\n'.join(body) + '\n    gs ^= s\nend\n'
+        kind = lambda name: 'long' if name in self.long else 'word'
+        self.p.insert(0, f'long.update({sorted(self.long)})')
+        zap = head(self.long, 'i' if self.taken else 'gj') + 'proc main()\n' + ''.join(f'    {kind(x)} {x}\n' for x in self.words) + '    byte b, c, d\n    base = @ba\n    pi = @' + ('i' if self.taken else 'gj') + '\n' + '\n'.join(body) + '\n    gs ^= s\nend\n'
         return zap, '\n'.join(self.p)
 
 
@@ -666,7 +713,7 @@ class Gen:
 def expected(py):
     """Runs the Python form of a program."""
     m = Model()
-    env = dict(v=m.v, ld=m.ld, st=m.st, tick=m.tick, add_gi=m.add_gi, deep_gi=m.deep_gi, add_gk=m.add_gk, move_pg=m.move_pg, own_loop=m.own_loop)
+    env = dict(v=m.v, ld=m.ld, st=m.st, tick=m.tick, add_gi=m.add_gi, deep_gi=m.deep_gi, add_gk=m.add_gk, move_pg=m.move_pg, own_loop=m.own_loop, long=m.long)
     for n in 'ijknsbcd':
         m.v[n] = 0
     try:
@@ -675,8 +722,11 @@ def expected(py):
         return None
     result = {'_' + n.upper(): bytes(d) for n, d in m.mem.items()}
     v = m.v
-    result |= {'_GS': (v['gs'] ^ v['s']).to_bytes(2, 'little'), '_GI': v['gi'].to_bytes(2, 'little'),
-               '_GJ': v['gj'].to_bytes(2, 'little'), '_GB': bytes([v['gb']]), '_GK': bytes([v['gk']])}
+    v['gs'] ^= v['s']
+    for name in ('gs', 'gi', 'gj'):
+        size = 4 if name in m.long else 2
+        result['_' + name.upper()] = (v[name] & (1 << 8 * size) - 1).to_bytes(size, 'little')
+    result |= {'_GB': bytes([v['gb']]), '_GK': bytes([v['gk']])}
     return result
 
 

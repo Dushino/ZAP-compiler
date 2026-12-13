@@ -25,12 +25,21 @@ venv/
 **/*.cut
 **/*.txt
 **/*.SYS
+# ... but these belong to the disk images of benchmarks/ and work/
+!**/disk/DOS.SYS
+!**/disk/DUP.SYS
+!work/dos/*.atr
 
-# Scratch / generated assembly output (do not commit)
-generated_tests/*.s
-generated_tests/*.asm
+# Generated assembly output (do not commit); lib/**/*.s are sources
+tests/**/*.s
+generated_tests/**/*.s
+generated_tests/**/*.asm
+generated_tests/**/out/
 work/*.s
 benchmarks/*.s
+
+# Personal settings
+.claude/settings.local.json
 
 # Internal/private notes (not for public consumption)
 Internal_DOC/
@@ -43,7 +52,3 @@ docs/Gemfile.lock
 
 tests.txt
 
-
-generated_tests/flow/out/
-generated_tests/combo/out/arg_[0-9]*
-generated_tests/combo/out/cmp_[0-9]*

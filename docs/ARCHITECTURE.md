@@ -213,6 +213,13 @@ from the code that was actually generated, not from a guess about the expression
 `MATH_STACK` has fixed offsets and is used only when the other operand contains no call;
 with a call the value goes to the CPU stack.
 
+Where only the low bytes of a LONG value are needed (an index, an offset of a pointer, an address), `_gen_operand()`
+leaves them in A / X (`_gen_low_bytes()`): `+ - & | ^` are computed in 8 or 16 bits, anything that depends on the
+high bytes (`/ % >>`) in 32.
+
+Comparisons of multi-byte values (`_emit_wide_compare_ops()`) begin with the highest byte. High bytes that are 0 on one
+side (`l < 500`, `l < w`) are tested together: `LDA l+3 / ORA l+2 / BNE`.
+
 ### Memory Locations
 
 Every access to an element, a field or pointed-to data goes through the same steps, for
@@ -497,11 +504,19 @@ follow it. The pointers are ordinary locals for the liveness analysis (set in fr
 needed until its end); `assign_zeropage()` places them last, and a pointer without a place in zero
 page is not used.
 
+`_for_range()` finds out what is known about the variable of a FOR loop: `span` is the number of its low
+bytes that can change (1 to 4, the step behind the last pass included). Steps, the test for the end and the
+countdown work only with these bytes, so a LONG counter costs nothing more than a WORD. For the address
+only the low 16 bits of a LONG index count. A part of the index that is computed alone must have the same
+value as inside of the whole index, where arithmetic is done in 32 bits (`_sum_width()`).
+`CodeGen._emit_step()` is the only generator of `variable += one byte` (also outside of loops).
+
 `_gen_countdown()`: when the code of the body (after it has been generated) does not mention the
-variable of a FOR loop, the variable counts the remaining passes. `_is_free()` checks that nobody
+variable of a FOR loop, the variable counts the remaining passes, every byte the rounds of the one below.
+`_is_free()` checks that nobody
 can read it: local, not static, its address not used, no jump to the end of the loop.
 
-A byte whose index has a constant high byte (a BYTE variable, or a WORD variable of a FOR loop
+A byte whose index has a constant high byte (a BYTE variable, or a WORD or LONG variable of a FOR loop
 with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_location`).
 
 ---

@@ -1,5 +1,34 @@
 # Progress Tracker
 
+## Loops with LONG counters; LONG as an index (2026-12-13)
+
+- **Found first: a LONG index gave a wrong address** (`arr[l]`, `p[l]`, `(p + l)^`, `@arr[l]`, fields, dimensions), in all
+  versions back to April. The value was in `MATH0`, but the address was computed from A / X. No test had a LONG index.
+  Corrected in one place: `_gen_operand()` leaves the low bytes of a LONG value in A / X (`_gen_low_bytes()`; `+ - & | ^`
+  in 16 bits, anything that depends on the high bytes in 32).
+- **`codegen_loops.py`**: LONG variables can be counters. `ForRange.span` says how many low bytes of the variable can
+  change; the step, the test for the end and the countdown work only with them. All constant steps use the test
+  `i != last value`, not only 1 and -1. A WORD counter with a LONG end has the short test, too.
+- **`CodeGen._emit_step()`**: the only generator of `variable += one byte`, instead of four (loops, WORD, pointers, LONG).
+  `l += 5` used to call `ADD32`. With it an error went away: `p += 3` over more than 255 bytes was `ADC #$132`.
+- **`_emit_wide_compare_ops()`**: high bytes that are 0 on one side are tested together (`LDA / ORA / BNE`);
+  `a > c` is `a >= c + 1`.
+- **Tests**: `indexcombo.py` (new: 22 356 combinations of index form, place and use), `loopfuzz.py` with LONG variables in two of
+  three programs, 350–352 in the suite. Errors put into the new code on purpose: `loopfuzz.py` finds the common ones; the five rare
+  ones (end at a multiple of 65536, countdown over three bytes, WORD counter with an end above 65535 …) are in test 351.
+
+| Loop, cycles with `-O1` | LONG before | LONG now | WORD |
+|---|---|---|---|
+| `for i = 0 to 1000 / big[i] = 7` | 69 523 | 14 100 | 14 100 |
+| `for i = 0 to 500 / wa[i] = 0` | 49 269 | 11 075 | 11 075 |
+| `while i < 500 / wa[i] = wa[i + 1] / i += 1` | 118 268 | 25 120 | 21 824 |
+| `for i = 600 to 0 step -1 / big[i] ^= 1` | 53 038 | 12 677 | 12 677 |
+| `for i = 0 to n / sum += i` (n LONG, 1000) | 153 544 | 139 104 | 133 076 |
+
+Verification, 0 differences at the end: `make tests` 318 pass + 190 fail (351 was extended afterwards and run alone in all variants),
+`indexcombo.py` 89 424 results, `loopfuzz.py` 2 000 programs, `loopmix.py` 936, `cmpcombo.py` 12 960 comparisons, `storecombo.py` 38 376,
+`combo.py` 23 484 and 3 × 7 380 truth values, `ptrcombo.py` 27 520, `irqfuzz.py` 250 programs with 408 016 interrupts, `smallzp.py`
+3 170 runs. The other tests need 0.07 % fewer cycles; with `-O1` only test 259 is slower (4 cycles, see ToDo.md).
 ## `__MATH_STACK` only as large as needed (2026-12-13)
 
 - **`codegen_expr.py`**: `_detect_temp_usage()` returns the temporaries of a context with their sizes; the size of

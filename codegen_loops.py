@@ -6,8 +6,8 @@
 
 """codegen_loops.py — FOR / WHILE / REPEAT loops and the hidden pointers of arrays in them.
 
-Hidden pointers ("loop pointers").  The address of big[i] with a WORD index needs a 16-bit
-addition.  In a loop it is enough to do it once and to keep the address in step with i:
+Hidden pointers ("loop pointers").  The address of big[i] with a WORD or LONG index (only its low
+16 bits count) needs a 16-bit addition.  In a loop it is enough to do it once and to keep the address in step with i:
 
     elements of 1 byte:  p = address of big[0] + (high byte of i) * 256.  The access is
                          LDY i / LDA (p),Y and p changes only together with the high byte of i.
@@ -107,8 +107,8 @@ class ForRange:
     step: int | None = None         # constant step; the following ones only with constant bounds:
     end: int | None = None
     last: int | None = None         # in the last pass
-    high: int | None = None         # the high byte when it is the same in all passes
-    same_high: bool = False         # ... and behind the loop
+    high: int | None = None         # byte 1 when the bytes above byte 0 are the same in all passes
+    span: int = 4                   # how many low bytes can change, the step behind the last pass included
 
 
 @dataclass
@@ -180,7 +180,7 @@ class LoopCodegen:
                 if scale == 1 and (acc.width != 1 or self._known_location(acc.loc, 1, rng, st) is not None):
                     continue
                 moves: list[tuple[float, Step]] | None = []     # (the high byte of a BYTE index is always 0)
-                if scale > 1 or sym.type.width == 2:
+                if scale > 1 or sym.type.width > 1:
                     if var not in writes:
                         writes[var] = self._writes(st, index, sym)
                     moves = writes[var]
@@ -255,7 +255,7 @@ class LoopCodegen:
         if rng is None or rng.first is None or rng.last is None or not self._is_same_name(st.var, var):
             return None
         low, high = sorted((rng.first, rng.last))
-        return low * scale >> 8 if low * scale >> 8 == (high * scale + scale - 1) >> 8 else None
+        return low * scale >> 8 & 0xFF if low * scale >> 8 == (high * scale + scale - 1) >> 8 else None
 
     # The offsets used by pointers, every one once.
     @staticmethod
@@ -382,8 +382,8 @@ class LoopCodegen:
     # True for a variable that can be an index.
     @staticmethod
     def _is_counter(sym: Symbol) -> bool:
-        """BYTE or WORD, changed only by the program."""
-        return (sym.type.base in ('BYTE', 'WORD') and not sym.type.is_pointer and not sym.is_array
+        """Changed only by the program."""
+        return (sym.type.base in ('BYTE', 'WORD', 'LONG') and not sym.type.is_pointer and not sym.is_array
                 and not sym.is_const and not sym.is_volatile and not sym.is_port and sym.address is None)
 
     # All writes of an index variable in a loop: [(weight, step)]; None = there may be others.
@@ -466,12 +466,12 @@ class LoopCodegen:
         return None, None, 0, [(addr, 1)]
 
     # Take an expression apart: count * variable + constant + sum of the rest.
-    def _split(self, e: Expr, var: str) -> tuple[int, int, list[Expr]]:
-        """16-bit arithmetic; a sum with a pointer to something wider than a byte is not touched."""
+    def _split(self, e: Expr, var: str, width: int = 2) -> tuple[int, int, list[Expr]]:
+        """width: of the arithmetic; a sum with a pointer to something wider than a byte is not touched."""
         cg = self.cg
         try:
             lit = const_literal(e, cg.current_symtab, cg.struct_registry)
-            return 0, const_value(lit, 2), []
+            return 0, const_value(lit, width), []
         except Exception:
             pass
         if isinstance(e, Identifier) and cg.current_symtab.lookup(e.name).asm_name() == var:
@@ -479,17 +479,24 @@ class LoopCodegen:
         if isinstance(e, BinaryExpr) and e.op in (BinOp.ADD, BinOp.SUB):
             types = [cg.tc_check(x).sem_type for x in (e.left, e.right)]
             if all(not t.is_pointer or t.pointee_size == 1 for t in types):
-                (n1, c1, r1), (n2, c2, r2) = self._split(e.left, var), self._split(e.right, var)
+                (n1, c1, r1), (n2, c2, r2) = self._split(e.left, var, width), self._split(e.right, var, width)
                 if e.op == BinOp.ADD:
                     return n1 + n2, c1 + c2, r1 + r2
                 if not n2 and not r2:
                     return n1, c1 - c2, r1
         return 0, 0, [e]
 
+    # Bytes in which a sum, or a part of it, is computed.
+    def _sum_width(self, e: Expr) -> int:
+        """Parts of an address with a LONG index are in LONG context."""
+        t = self.cg.tc_check(e).sem_type
+        parts = [e.left, e.right] if isinstance(e, BinaryExpr) and e.op in (BinOp.ADD, BinOp.SUB) else []
+        return max(2, 0 if t.is_pointer else t.width, *map(self._sum_width, parts))
+
     # A location without the index variable: (base, scale of the variable), or None.
     def _without_index(self, loc: Location, var: str) -> tuple[Location, int] | None:
         """The variable must be there exactly once, and the rest must have the same value when it
-        is computed alone (BYTE arithmetic is wider inside of the whole index)."""
+        is computed alone (arithmetic of narrower values is wider inside of the whole index)."""
         label, pointer, off, terms = loc
         found = 0
         rest: list[tuple[Expr, int]] = []
@@ -503,9 +510,10 @@ class LoopCodegen:
                 return None
             found = scale
             off += const * scale
+            width = self._sum_width(index) if others else 2
             for e in others:
                 t = self.cg.tc_check(e).sem_type
-                if not t.is_pointer and (t.width > 2 or t.width == 1 and not isinstance(e, Identifier)):
+                if not t.is_pointer and t.width < width and not isinstance(e, Identifier):
                     return None
                 rest.append((e, scale))
         if not found:
@@ -589,7 +597,7 @@ class LoopCodegen:
 
     # A byte reached with an index register only: (index variable, mode, name, offset) or None.
     def _known_location(self, loc: Location, width: int, rng: ForRange | None = None, st=None) -> tuple[Identifier, str, str, int] | None:
-        """The high byte of the index is a constant: a BYTE variable, or a WORD variable of a loop
+        """The high byte of the index is a constant: a BYTE variable, or a wider variable of a loop
         with constant bounds.  Static objects: label,Y; otherwise a zero-page pointer: (p),Y."""
         if width != 1:
             return None
@@ -705,10 +713,10 @@ class LoopCodegen:
         add_high = False
         if lp.scale > 1:
             if value is not None:
-                off += value * lp.scale
+                off += value * lp.scale & 0xFFFF
             else:
                 terms = terms + [(lp.index, lp.scale)]
-        elif cg.current_symtab.lookup(lp.index.name).type.width == 2:
+        elif cg.current_symtab.lookup(lp.index.name).type.width > 1:
             if value is not None:
                 off += value & 0xFF00
             else:
@@ -746,16 +754,17 @@ class LoopCodegen:
 
     # Kind of an assignment to an index variable.
     def _step_of(self, lhs: Identifier, rhs: Expr) -> Step:
-        """The constants are -32768..32767."""
+        """The constants are -32768..32767, for a LONG variable -2^31..2^31 - 1."""
         sym: Symbol = self.cg.current_symtab.lookup(lhs.name)
         if not self._is_counter(sym):
             return None
-        count, const, rest = self._split(self._folded(rhs), sym.asm_name())
+        width = max(2, sym.type.width)
+        count, const, rest = self._split(self._folded(rhs), sym.asm_name(), width)
         if count != 1:
             return None
         if not rest:
-            k = const & 0xFFFF
-            return k - 0x10000 if k & 0x8000 else k
+            k = const & (1 << 8 * width) - 1
+            return k - (1 << 8 * width) if k >> 8 * width - 1 else k
         if len(rest) == 1 and not const and isinstance(rest[0], Identifier):
             step: Symbol = self.cg.current_symtab.lookup(rest[0].name)
             if self._is_counter(step) and step.type.width == 1:
@@ -775,11 +784,11 @@ class LoopCodegen:
         return True
 
     # i = rhs together with the pointers that follow i.
-    def _gen_step(self, lhs: Identifier, rhs: Expr, pointers: list[LoopPointer], carry: bool = True) -> None:
-        """carry: False when the step certainly does not change the high byte of i."""
+    def _gen_step(self, lhs: Identifier, rhs: Expr, pointers: list[LoopPointer], span: int = 4) -> None:
+        """span: how many low bytes of i the step can change."""
         cg = self.cg
         sym: Symbol = cg.current_symtab.lookup(lhs.name)
-        wide = sym.type.width == 2
+        wide = sym.type.width > 1
         step = self._step_of(lhs, rhs)
         pages = [self._symbol(lp).asm_name() for lp in pointers if lp.scale == 1 and wide]
         later = self._move_scaled(pointers, step)
@@ -789,7 +798,8 @@ class LoopCodegen:
                 if lp.scale == 1 and wide:
                     self._update_high(lp)
         elif step != 0:
-            self._gen_word_step(sym.asm_name(), step, pages, carry)
+            operand = f"#${abs(step):02X}" if isinstance(step, int) else cg.current_symtab.lookup(step.name).asm_name()
+            cg._emit_step(sym.asm_name(), operand, min(span, sym.type.width), pages, down=isinstance(step, int) and step < 0)
         self._init_pointers(later, lambda lp: None)
 
     # Move the pointers and offsets of elements wider than a byte; returns those to be computed again.
@@ -800,7 +810,7 @@ class LoopCodegen:
             if lp.scale == 1 or lp.offset is not None:
                 continue
             if isinstance(step, int):
-                self._add_to_pointer(self._symbol(lp).asm_name(), step * lp.scale)
+                self.cg._emit_add_const(self._symbol(lp).asm_name(), step * lp.scale)
             else:
                 later.append(lp)
         for offset in self._offsets(pointers):
@@ -842,58 +852,6 @@ class LoopCodegen:
         if step != -1:
             move_pages("BCS" if down else "BNE" if step == 1 else "BCC")
 
-    # WORD variable += step; the high bytes of `pages` change together with that of the variable.
-    def _gen_word_step(self, var: str, step: int | Identifier, pages: list[str], carry: bool) -> None:
-        """A constant step is -255..255."""
-        cg = self.cg
-        down = isinstance(step, int) and step < 0
-        op = "DEC" if down else "INC"
-        done = cg.new_label("INC_WORD")
-        if step == 1:
-            cg.emit(f"\tINC {var}")
-            branch = "BNE"
-        elif step == -1:
-            if carry:
-                cg.emit(f"\tLDA {var}")
-            branch = "BNE"
-        else:
-            operand = f"#${abs(step):02X}" if isinstance(step, int) else cg.current_symtab.lookup(step.name).asm_name()
-            cg.emit(f"\tLDA {var}")
-            cg.emit("\tSEC" if down else "\tCLC")
-            cg.emit(f"\t{'SBC' if down else 'ADC'} {operand}")
-            cg.emit(f"\tSTA {var}")
-            branch = "BCS" if down else "BCC"
-        if carry:
-            cg.emit(f"\t{branch} {done}")
-            for name in [var, *pages]:
-                cg.emit(f"\t{op} {name}+1")
-            cg.emit(f"{done}:")
-        if step == -1:
-            cg.emit(f"\tDEC {var}")
-
-    # p += constant.
-    def _add_to_pointer(self, name: str, n: int) -> None:
-        """A negative number is subtracted."""
-        cg = self.cg
-        op, flag, skip, change = ("ADC", "CLC", "BCC", "INC") if n >= 0 else ("SBC", "SEC", "BCS", "DEC")
-        low, high = abs(n) & 0xFF, abs(n) >> 8 & 0xFF
-        if low:
-            cg.emit(f"\tLDA {name}")
-            cg.emit(f"\t{flag}")
-            cg.emit(f"\t{op} #${low:02X}")
-            cg.emit(f"\tSTA {name}")
-        if low and not high:
-            done = cg.new_label("INC_WORD")
-            cg.emit(f"\t{skip} {done}")
-            cg.emit(f"\t{change} {name}+1")
-            cg.emit(f"{done}:")
-        elif high:
-            cg.emit(f"\tLDA {name}+1")
-            if not low:
-                cg.emit(f"\t{flag}")
-            cg.emit(f"\t{op} #${high:02X}")
-            cg.emit(f"\tSTA {name}+1")
-
     # High byte of a page pointer after the index variable got a new value.
     def _update_high(self, lp: LoopPointer) -> None:
         """Everything again when the low byte of the base is not simply that of the pointer."""
@@ -917,7 +875,7 @@ class LoopCodegen:
         if not self._is_counter(sym):
             return ForRange(False)
         limit = 1 << 8 * sym.type.width
-        rng = ForRange(not cg.writes.may_write(st.var.name, sym, st.body))
+        rng = ForRange(not cg.writes.may_write(st.var.name, sym, st.body), span=sym.type.width)
         symtab = cast(SymbolTable, cg.current_symtab)
         bounds = [cg.for_loop_operand(e, symtab, sym.type.width) if e is not None else IntLiteral(1)
                   for e in (st.start, st.end, st.step)]
@@ -928,26 +886,31 @@ class LoopCodegen:
             return rng
         rng.step = step
         if rng.first is None or end is None or not 0 <= end < limit:
-            # between 0 and a BYTE value
-            values = (bounds[1], rng.first) if step == 1 else (st.start, end) if step == -1 else (None, None)
-            if self._is_byte_variable(values[0]) and values[1] is not None and 0 <= values[1] < 256:
-                rng.high, rng.same_high = 0, True
+            if step in (1, -1):         # always between the start and the end
+                start_value = st.start if rng.first is None else IntLiteral(rng.first)
+                rng.span = min(rng.span, max(self._value_bytes(start_value), self._value_bytes(bounds[1])))
+                rng.high = 0 if rng.span == 1 else None
             return rng
         if rng.first < end if step > 0 else rng.first > end:
             last = rng.first + (abs(end - rng.first) - 1) // abs(step) * step
             if 0 <= last + step < limit:
                 rng.end, rng.last = end, last
+                rng.span = next(n for n in (1, 2, 3, 4) if rng.first >> 8 * n == last + step >> 8 * n)
                 if rng.first >> 8 == last >> 8:
-                    rng.high, rng.same_high = last >> 8, last >> 8 == last + step >> 8
+                    rng.high = last >> 8 & 0xFF
         return rng
 
-    # True for a plain BYTE variable.
-    def _is_byte_variable(self, e: Expr | None) -> bool:
-        """Its value is less than 256 in every context."""
+    # How many low bytes of a value can be different from 0.
+    def _value_bytes(self, e: Expr) -> int:
+        """Constants and plain variables; 4 for everything else."""
+        if isinstance(e, IntLiteral) and e.value >= 0:
+            return max(1, (e.value.bit_length() + 7) // 8)
         if not isinstance(e, Identifier):
-            return False
-        t = self.cg.tc_check(e).sem_type
-        return t.width == 1 and not t.is_pointer
+            return 4
+        sym: Symbol = self.cg.current_symtab.lookup(e.name)
+        if sym.is_array or sym.type.is_struct and not sym.type.is_pointer:
+            return 4
+        return 2 if sym.type.is_pointer else sym.type.width
 
     # True when a BYTE variable of a FOR loop never passes 0 / 255.
     def _cannot_wrap(self, st, var: str, rng: ForRange | None) -> bool:
@@ -972,12 +935,15 @@ class LoopCodegen:
         negative (counts down while i > end); a variable step is treated as positive.
 
                   i = start, hidden pointers
-                  [entry: i < end, else → endfor]  (omitted when it surely holds; a WORD /
-                                                    LONG test is not duplicated: JMP next)
+                  [entry: i < end, else → endfor]  (omitted when it surely holds; a WORD test is
+                                                    not duplicated: JMP next)
         body:     ...
         cont:     i += step                        (continue lands here: step, then test)
         next:     i >= end → endfor, else → body   (one backward branch per iteration)
         endfor:
+
+        With the step 1 or -1, or when all values are known, i == end is enough, and mostly the low
+        byte decides.
 
         When the code of the body does not mention i, it counts the remaining passes instead, see
         _gen_countdown().
@@ -992,7 +958,7 @@ class LoopCodegen:
         up = step is None or step > 0
         rng = self._for_range(st)
         sym: Symbol = cg.current_symtab.lookup(st.var.name)
-        counter = self._is_counter(sym) and sym.type.width == 2
+        counter = self._is_counter(sym) and sym.type.width > 1
         pointers = self._enter(st, rng)
 
         cond = BinaryExpr(st.var, BinOp.LT if up else BinOp.GT, end_var)
@@ -1004,17 +970,23 @@ class LoopCodegen:
         cg.loop_stack.append((lbl_cont, lbl_end))
         cg.break_stack.append(lbl_end)
         # i == end ends the loop when no value is left out and the loop was not entered behind it
-        exact = counter and rng.untouched and step in (1, -1) and self._is_word_operand(end_var)
+        exact = counter and rng.untouched and step in (1, -1) and self._is_plain_end(end_var, sym.type.width)
+        last_value: Expr = end_var
         passes: int | str | None = None         # how many times the body is executed
         if rng.last is not None and rng.first is not None and rng.step:
             passes = (rng.last - rng.first) // rng.step + 1
+            exact, last_value = counter, IntLiteral(rng.last + rng.step)
         elif not cg._for_enters_once(st, end_var, up):
             entry = self._entry_test(st, end_var, up) if exact else None
             lbl_first: str = cg.new_label("for_first")      # (the setup of a countdown follows)
             if entry is not None:
                 cg._emit_cond_branch(entry, lbl_true=lbl_first, lbl_false=lbl_end)
                 cg.emit(f"{lbl_first}:")
-                passes = "end" if up else "i"
+                if self._value_bytes(end_var) <= sym.type.width:
+                    passes = "end" if up else "i"
+            elif exact and sym.type.width == 4:
+                cg._emit_cond_branch(cond, lbl_true=lbl_first, lbl_false=lbl_end)
+                cg.emit(f"{lbl_first}:")
             elif cg._for_test_is_8bit(st.var, end_var):
                 cg._emit_cond_branch(cond, lbl_true=lbl_first, lbl_false=lbl_end)
                 cg.emit(f"{lbl_first}:")
@@ -1037,21 +1009,20 @@ class LoopCodegen:
         # i += step; a negative constant step as i -= |step|
         next_value = (BinaryExpr(st.var, BinOp.ADD, step_expr) if up
                       else BinaryExpr(st.var, BinOp.SUB, IntLiteral(-cast(int, step))))
-        same_high = counter and rng.same_high
         followers = [lp for lp in self._active if lp.var == sym.asm_name()]
         if passes is not None and self._is_free(sym, followers, rng, body, lbl_end):
             self._move_scaled(followers, rng.step)
             self._gen_countdown(st.var, passes, end_var, rng, (before, assigned, body), lbl_body)
-        elif exact and step == 1 and rng.end is not None and not rng.end & 0xFF:
+        elif exact and step == 1 and rng.end is not None and not rng.end & 0xFF and rng.span < 3:
             self._gen_last_page(sym.asm_name(), followers, high is not None, rng.end, lbl_body)
         else:
             if counter or followers:
-                self._gen_step(st.var, next_value, followers, carry=not same_high)
+                self._gen_step(st.var, next_value, followers, rng.span)
             else:
                 cg.gen_assign(st.var, next_value)
             cg.emit(f"{lbl_next}:")
             if exact:
-                self._gen_exact_test(sym.asm_name(), end_var, not same_high, lbl_body, lbl_end)
+                self._gen_exact_test(sym, last_value, rng.span, lbl_body)
             else:
                 cg._emit_cond_branch(exit_cond, lbl_true=lbl_end, lbl_false=lbl_body)
         cg.emit(f"{lbl_end}:")
@@ -1074,24 +1045,24 @@ class LoopCodegen:
     # Step and test of a FOR loop that counts the remaining passes in its variable.
     def _gen_countdown(self, var: Identifier, passes: int | str, end_var: Expr, rng: ForRange,
                        places: tuple[int, int, int], lbl_body: str) -> None:
-        """DEC i / BNE body [/ DEC i+1 / BNE body].  The high byte is the number of rounds of the low
-        one, i.e. one more than that of the number of passes unless the low byte is 0.  Behind the
-        loop the variable gets the value that it would have.
+        """DEC i / BNE body [/ DEC i+1 / BNE body …].  Every byte is the number of rounds of the one
+        below, i.e. one more than that of the number of passes unless all bytes below are 0.  Behind
+        the loop the variable gets the value that it would have.
         places: begin and end of `i = start` and the label of the body in the code."""
         cg = self.cg
         before, assigned, body = places
         sym: Symbol = cg.current_symtab.lookup(var.name)
         i = sym.asm_name()
-        two_bytes = sym.type.width == 2 and not (isinstance(passes, int) and passes <= 256) and rng.high != 0
+        size = rng.span if not isinstance(passes, int) else next(n for n in (1, 2, 3, 4) if passes <= 1 << 8 * n)
         mark: int = len(cg.code)
         final: Expr = end_var
         if isinstance(passes, int):
             final = IntLiteral(cast(int, rng.last) + cast(int, rng.step))
-            cg.emit(f"\tLDA #${passes & 0xFF:02X}")
-            cg.emit(f"\tSTA {i}")
-            if two_bytes:
-                cg.emit(f"\tLDA #${(passes + 255 >> 8) & 0xFF:02X}")
-                cg.emit(f"\tSTA {i}+1")
+            rounds = passes
+            for byte in [i, *(f"{i}+{k}" for k in range(1, size))]:
+                cg.emit(f"\tLDA #${rounds & 0xFF:02X}")
+                cg.emit(f"\tSTA {byte}")
+                rounds = rounds + 255 >> 8
         elif passes == "difference":
             end = cast(list, cg._direct_operand(end_var))[0]
             low, high = (f"#${rng.first:02X}", end) if cast(int, rng.step) > 0 else (end, i)
@@ -1103,7 +1074,17 @@ class LoopCodegen:
                 cg.emit(f"\tSTA {i}")
         else:
             source = i if passes == "i" else cg.current_symtab.lookup(cast(Identifier, end_var).name).asm_name()
-            if two_bytes:
+            for k in range(size - 1, 1, -1):
+                even = cg.new_label("for_even")
+                cg.emit(f"\tLDX {source}+{k}")
+                cg.emit(f"\tLDA {source}")
+                for below in range(1, k):
+                    cg.emit(f"\tORA {source}+{below}")
+                cg.emit(f"\tBEQ {even}")
+                cg.emit("\tINX")
+                cg.emit(f"{even}:")
+                cg.emit(f"\tSTX {i}+{k}")
+            if size > 1:
                 even = cg.new_label("for_even")
                 cg.emit(f"\tLDX {source}+1")
                 cg.emit(f"\tLDA {source}")
@@ -1116,7 +1097,7 @@ class LoopCodegen:
                 cg.emit(f"\tLDA {source}")
                 cg.emit(f"\tSTA {i}")
         setup = cg.code[mark:]
-        for byte in [i, f"{i}+1"] if two_bytes else [i]:
+        for byte in [i, *(f"{i}+{k}" for k in range(1, size))]:
             done = cg.new_label("for_same")
             cg.emit(f"\tDEC {byte}")
             cg.emit(f"\tBEQ {done}")
@@ -1131,12 +1112,13 @@ class LoopCodegen:
             del cg.code[before:assigned]
         cg._forget_cached_positions(before)
 
-    # True for a constant or a variable with at most 16 bits.
-    def _is_word_operand(self, e: Expr) -> bool:
-        """The end of a FOR loop."""
+    # True for a constant that the variable can reach, or a plain variable.
+    def _is_plain_end(self, e: Expr, width: int) -> bool:
+        """The end of a FOR loop; width: of its variable.  A WORD variable never reaches a greater LONG
+        end, the loop does not end in any case."""
         if isinstance(e, IntLiteral):
-            return 0 <= e.value <= 0xFFFF
-        return isinstance(e, Identifier) and self.cg.tc_check(e).sem_type.width <= 2
+            return 0 <= e.value < 1 << 8 * width
+        return isinstance(e, Identifier)
 
     # Short test whether a loop with the step 1 or -1 runs at all, or None.
     def _entry_test(self, st: ForStmt, end_var: Expr, up: bool) -> Expr | None:
@@ -1149,17 +1131,21 @@ class LoopCodegen:
         return None
 
     # i != end → body, else continue; the low byte first, because it is mostly different.
-    def _gen_exact_test(self, var: str, end_var: Expr, with_high: bool, lbl_body: str, lbl_end: str) -> None:
-        """with_high: False when the high bytes are known to be the same."""
-        cg = self.cg
-        if isinstance(end_var, IntLiteral):
-            ends = [f"#${end_var.value >> 8 * k & 0xFF:02X}" for k in (0, 1)]
+    def _gen_exact_test(self, sym: Symbol, end: Expr, span: int, lbl_body: str) -> None:
+        """span: the bytes above are the same.  When the end is wider than the variable, its other
+        bytes have to be 0."""
+        if isinstance(end, IntLiteral):
+            ends = [f"#${end.value >> 8 * k & 0xFF:02X}" for k in range(span)]
         else:
-            sym: Symbol = cg.current_symtab.lookup(cast(Identifier, end_var).name)
-            ends = [sym.asm_name(), f"{sym.asm_name()}+1" if sym.type.width == 2 else "#$00"]
-        self._gen_byte_test(var, ends[0], lbl_body)
-        if with_high:
-            self._gen_byte_test(f"{var}+1", ends[1], lbl_body, "X")
+            name = self.cg.current_symtab.lookup(cast(Identifier, end).name).asm_name()
+            used = self._value_bytes(end)
+            ends = [self.cg._label_plus(name, k) if k < used else "#$00" for k in range(max(span, used))]
+        var = sym.asm_name()
+        for k, operand in enumerate(ends):
+            if k < sym.type.width:
+                self._gen_byte_test(self.cg._label_plus(var, k), operand, lbl_body, "X" if k else "A")
+            else:
+                self._gen_byte_test(operand, "#$00", lbl_body, "X")
 
     # Byte != operand → target.
     def _gen_byte_test(self, byte: str, operand: str, target: str, reg: str = "A") -> None:
@@ -1189,7 +1175,7 @@ class LoopCodegen:
             for lp in pointers:
                 if lp.scale == 1:
                     cg.emit(f"\tINC {self._symbol(lp).asm_name()}+1")
-            self._gen_byte_test(f"{var}+1", f"#${end >> 8:02X}", lbl_body, "X")
+            self._gen_byte_test(f"{var}+1", f"#${end >> 8 & 0xFF:02X}", lbl_body, "X")
 
     # ---- WHILE, REPEAT -----------------------------------------------------------------
 

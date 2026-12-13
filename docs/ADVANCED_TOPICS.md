@@ -596,9 +596,9 @@ no `JMP`:
 ```
         LDA #0 / STA i          ; i = start
         [entry test]            ; omitted when start < end is known at compile time;
-                                ; a BYTE test is duplicated here; for i = 0 to n with a
-                                ; WORD i only tests n != 0; any other WORD/LONG/pointer
-                                ; test is reached by JMP __ZAP_for_next_N
+                                ; a BYTE or LONG test is duplicated here; for i = 0 to n
+                                ; with a WORD or LONG i only tests n != 0; any other
+                                ; WORD/pointer test is reached by JMP __ZAP_for_next_N
 __ZAP_for_body_N:
         ...                     ; body
 __ZAP_for_cont_N:               ; continue lands here: step, then test
@@ -609,9 +609,11 @@ __ZAP_for_next_N:
 __ZAP_endfor_N:
 ```
 
-A `word` loop variable with the step 1 or -1 that the body does not change is only compared for
-equality, the low byte first, because it differs in nearly every pass. When the end is a multiple
-of 256, the test is needed only when the low byte becomes 0.
+A `word` or `long` loop variable that the body does not change is only compared for equality, the
+low byte first, because it differs in nearly every pass. This needs the step 1 or -1, or a constant
+start, end and step. When the end is a multiple of 256, the test is needed only when the low byte
+becomes 0. Bytes that cannot change are neither counted nor compared, so `for i = 0 to 1000` costs the same
+with a `long` as with a `word` variable.
 
 A `while` loop has the same shape. It is entered at the test, and `continue` goes there, too:
 
@@ -627,7 +629,7 @@ __ZAP_endwhile_N:
 
 ##### Arrays in Loops
 
-The address of `big[i]` with a `word` index is a 16-bit sum. In a loop (`for`, `while`,
+The address of `big[i]` with a `word` or `long` index is a 16-bit sum. In a loop (`for`, `while`,
 `repeat`) the compiler computes it once and keeps it in a hidden pointer in zero page
 (`_PROC$FOR_PTR_N`), which moves together with the index:
 
@@ -660,7 +662,7 @@ end                         ;       INC i+1 / INC _CLEAR_FLAGS$FOR_PTR_1+1
 - The compiler uses at most 4 pointers for one loop, and only when they save time and there is
   room in zero page (2 bytes each, shared by loops that do not run at the same time).
 
-A `word` variable whose high byte cannot change, for example `for i = 0 to 200`, is used like a
+A `word` or `long` variable whose high bytes cannot change, for example `for i = 0 to 200`, is used like a
 `byte` index: `STA arr,Y`. The same holds for `i * size` when all used elements are in one page.
 
 ##### Loops That Only Count

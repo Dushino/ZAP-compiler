@@ -50,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arrays of `word`, `long` and small structs in loops** (also without `-O1`): a common offset in
   `Y` instead of a pointer addition for every array, arithmetic byte by byte. `wa[i] = 0` takes 22
   cycles per pass instead of 38, `wa[i] = wb[i] + wc[i]` 44 instead of 120.
+- **Loops with a `long` counter, start or end** are as fast as with `word` (also without `-O1`): only the bytes
+  that can change are counted and compared, and arrays use the same hidden pointers.
+  `for i = 0 to 1000 / big[i] = 7` with `long i` takes 14 cycles per pass instead of 69.
+- **`l += 5`, `l -= b`, `w += 3`** (a `long` or `word` variable and one byte) take 13 cycles in most cases; `long` used to
+  call a routine (over 100), `word` took up to 24 (also without `-O1`).
+- **`long` values compared with small constants or `word` values** need up to 10 cycles less (also without `-O1`).
 - **`for` loops whose body does not need the variable** count down (`DEX / BNE`).
 - **`while` loops** test the condition at the end (also without `-O1`): one branch per pass instead
   of a branch and a `JMP`. With `-O1` the first test is omitted when its result is known.
@@ -75,6 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed — wrong code in all versions so far
 
+- **A `long` value as an index** (`arr[l]`, `p[l]`, `(p + l)^`, `@arr[l]`, also in fields and dimensions) read or wrote
+  a wrong element in nearly all cases.
+- **`p += 3`** (1 to 3, also `-=`) with a pointer to a struct was refused by the assembler when the distance was
+  longer than 255 bytes.
 - **ZAP procedures called from an interrupt handler** shared local variables, temporaries and
   runtime routines with the main program, so an interrupt could destroy a running calculation.
   They now have their own ones (`__IRQn_…`); a procedure used by both sides gives a warning.
