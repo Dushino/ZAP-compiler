@@ -76,16 +76,9 @@ __ZAP_bool_end_3:
 	INC _RESULT
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 31:     a = 65536
-	STZ _MAIN$A
-	STZ _MAIN$A+1
-	STZ _MAIN$A+3
 	LDA #$01
-	STA _MAIN$A+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 32:     b = 65537
 	STA _MAIN$B
-	STA _MAIN$B+2
-	STZ _MAIN$B+1
-	STZ _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 33:     flag = (a == b)
 	LDA #$00
 	CMP _MAIN$B+3
@@ -106,78 +99,24 @@ __ZAP_bool_end_10:
 	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 34:     if flag == 0
 	LDA _MAIN$FLAG
-	BNE __ZAP_else_12
+	BNE __ZAP_bool_true_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 35:         result = result + 1
 	INC _RESULT
-__ZAP_else_12:
-; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 39:     flag = (a != b)
-	LDA #$00
-	CMP _MAIN$B+3
-	BNE __ZAP_bool_true_15
-	LDA #$01
-	CMP _MAIN$B+2
-	BNE __ZAP_bool_true_15
-	LDA #$00
-	CMP _MAIN$B+1
-	BNE __ZAP_bool_true_15
-	CMP _MAIN$B
-	BEQ __ZAP_bool_false_16
 __ZAP_bool_true_15:
 	LDA #$01
-__ZAP_bool_false_16:
 	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 40:     if flag == 1
 	CMP #$01
-	BNE __ZAP_else_18
+	BNE __ZAP_bool_end_23
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 41:         result = result + 1
 	INC _RESULT
-__ZAP_else_18:
-; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 45:     flag = (b > a)
-	LDA #$00
-	CMP _MAIN$A+3
-	BNE __ZAP_CMP32_DECIDE_24
-	LDA #$01
-	CMP _MAIN$A+2
-	BNE __ZAP_CMP32_DECIDE_24
-	LDA #$00
-	CMP _MAIN$A+1
-	BNE __ZAP_CMP32_DECIDE_24
-	LDA #$01
-	CMP _MAIN$A
-__ZAP_CMP32_DECIDE_24:
-	BEQ __ZAP_bool_false_22
-	BCC __ZAP_bool_false_22
-	LDA #$01
-	JMP __ZAP_bool_end_23
-__ZAP_bool_false_22:
-	LDA #$00
 __ZAP_bool_end_23:
-	STA _MAIN$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 46:     if flag == 1
 	CMP #$01
-	BNE __ZAP_else_26
+	BNE __ZAP_bool_true_29
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 47:         result = result + 1
 	INC _RESULT
-__ZAP_else_26:
-; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 51:     flag = (a < b)
-	LDA #$00
-	CMP _MAIN$B+3
-	BNE __ZAP_CMP32_DECIDE_32
-	LDA #$01
-	CMP _MAIN$B+2
-	BNE __ZAP_CMP32_DECIDE_32
-	LDA #$00
-	CMP _MAIN$B+1
-	BNE __ZAP_CMP32_DECIDE_32
-	CMP _MAIN$B
-__ZAP_CMP32_DECIDE_32:
-	BCS __ZAP_bool_false_30
-	LDA #$01
-	JMP __ZAP_bool_end_31
-__ZAP_bool_false_30:
-	LDA #$00
-__ZAP_bool_end_31:
-	STA _MAIN$FLAG
+__ZAP_bool_true_29:
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 52:     if flag == 1
 	CMP #$01
 	BNE __ZAP_else_33
@@ -185,14 +124,11 @@ __ZAP_bool_end_31:
 	INC _RESULT
 __ZAP_else_33:
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 57:     a = $FF000000
-	STZ _MAIN$A
-	STZ _MAIN$A+1
 	STZ _MAIN$A+2
 	LDA #$FF
 	STA _MAIN$A+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 58:     b = $FF000000
 	STZ _MAIN$B
-	STZ _MAIN$B+1
 	STZ _MAIN$B+2
 	STA _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 59:     flag = (a == b)
@@ -218,15 +154,7 @@ __ZAP_bool_end_38:
 	INC _RESULT
 __ZAP_else_40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 65:     a = $FF000000
-	STZ _MAIN$A
-	STZ _MAIN$A+1
-	STZ _MAIN$A+2
-	LDA #$FF
-	STA _MAIN$A+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 66:     b = $FE000000
-	STZ _MAIN$B
-	STZ _MAIN$B+1
-	STZ _MAIN$B+2
 	LDA #$FE
 	STA _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/228-long-cmp-value/228-long-cmp-value.zap 67:     flag = (a != b)

@@ -54,17 +54,12 @@ _MAIN$R                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 40:     if pts[2].x == 10
 	LDA #$0A
 	CMP #$0A
-	BNE __ZAP_else_1
+	BNE __ZAP_then_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 41:         result = result + 1     ; 1
 	INC _RESULT
-__ZAP_else_1:
-; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 43:     if pts[2].y == 20
-	LDA #$14
-	CMP #$14
-	BNE __ZAP_else_4
+__ZAP_then_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 44:         result = result + 1     ; 2
 	INC _RESULT
-__ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/174-struct-field-zp-access/174-struct-field-zp-access.zap 48:     pp = @pts[1]
 	LDA #<(_MAIN$PTS+2)
 	LDX #>(_MAIN$PTS+2)

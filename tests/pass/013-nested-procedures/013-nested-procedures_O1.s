@@ -42,16 +42,16 @@ _INCREMENT_ALL$I        = __LVSLOT_2
 	STZ _INCREMENT_ALL$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/013-nested-procedures/013-nested-procedures.zap 6:     while i < count
 	LDX #$00
-__ZAP_while_1:
-	CPX _INCREMENT_ALL$COUNT
-	BCS __ZAP_endwhile_2
+	JMP __ZAP_while_1
+__ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/013-nested-procedures/013-nested-procedures.zap 7:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/013-nested-procedures/013-nested-procedures.zap 8:         i = i + 1
 	INX
 	STX _INCREMENT_ALL$I
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+__ZAP_while_1:
+	CPX _INCREMENT_ALL$COUNT
+	BCC __ZAP_while_body_3
 	RTS
 
 

@@ -211,15 +211,13 @@ __ZAP_NO_CARRY_9:
 	STZ _MAIN$N+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 20:   while w > 256
 	LDX #$01
-__ZAP_while_10:
-	CPX #$01
-	BCC __ZAP_endwhile_11
-	BNE __ZAP_while_body_12
-	LDY _MAIN$W
-	BEQ __ZAP_endwhile_11
 __ZAP_while_body_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 21:     w -= 3
 	LDY _MAIN$W
+	BNE __ZAP_DEC_WORD_13
+	DEX
+__ZAP_DEC_WORD_13:
+	DEY
 	BNE __ZAP_DEC_WORD_14
 	DEX
 __ZAP_DEC_WORD_14:
@@ -228,19 +226,20 @@ __ZAP_DEC_WORD_14:
 	DEX
 __ZAP_DEC_WORD_15:
 	DEY
-	BNE __ZAP_DEC_WORD_16
-	DEX
-__ZAP_DEC_WORD_16:
-	DEY
 	STY _MAIN$W
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 22:     n += 1
 	INC _MAIN$N
-	BNE __ZAP_while_10
+	BNE __ZAP_INC_WORD_16
 	INC _MAIN$N+1
-	JMP __ZAP_while_10
+__ZAP_INC_WORD_16:
+	CPX #$01
+	BCC __ZAP_endwhile_11
+	BNE __ZAP_while_body_12
+	LDY _MAIN$W
+	BNE __ZAP_while_body_12
 __ZAP_endwhile_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 24:   r[2] = w                  ; 255
-	LDA _MAIN$W
+	TYA
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 25:   r[3] = n                  ; 15
@@ -302,16 +301,8 @@ __ZAP_endrepeat_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 36:   if g <= $8000
 	TAX
 	CPX #$80
-	BEQ __ZAP_else_26
-__ZAP_else_26:
-; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 39:   if !(g > $8000)
-	CPX #$80
-	BNE __ZAP_else_30
-__ZAP_else_30:
-; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 42:   if $8000 >= g
-	CPX #$80
-	BEQ __ZAP_else_36
-__ZAP_else_36:
+	BEQ __ZAP_endif_37
+__ZAP_endif_37:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 45:   r[6] = n                  ; 0
 	LDA #$00
 	TAX
@@ -325,7 +316,6 @@ __ZAP_else_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 47:   for w = g to 256 step -3
 	STX _MAIN$W
 	TAX
-	JMP __ZAP_for_next_42
 __ZAP_for_body_40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 48:     n += 1
 	INC _MAIN$N
@@ -339,7 +329,6 @@ __ZAP_INC_WORD_44:
 	BCS __ZAP_INC_WORD_45
 	DEX
 __ZAP_INC_WORD_45:
-__ZAP_for_next_42:
 	CPX #$01
 	BCC __ZAP_endfor_43
 	BNE __ZAP_for_body_40
@@ -347,7 +336,6 @@ __ZAP_for_next_42:
 	BNE __ZAP_for_body_40
 __ZAP_endfor_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 50:   r[7] = w                  ; 256
-	LDA _MAIN$W
 	STA _R+14
 	STX _R+15
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 51:   r[8] = n                  ; 130

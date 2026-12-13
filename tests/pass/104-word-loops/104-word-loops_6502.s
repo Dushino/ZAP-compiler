@@ -73,45 +73,44 @@ __ZAP_endfor_4:
 	STA _MAIN$I
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 17:     while i <= endv
-__ZAP_while_9:
-	LDX _MAIN$I+1
-	CPX _MAIN$ENDV+1
-	BCC __ZAP_while_body_11
-	BEQ __ZAP_LE_CHK_HI_13
-	BNE __ZAP_REL_ELSE_TMP_12
-__ZAP_LE_CHK_HI_13:
-	LDA _MAIN$I
-	CMP _MAIN$ENDV
-	BCC __ZAP_while_body_11
-	BEQ __ZAP_while_body_11
-__ZAP_REL_ELSE_TMP_12:
-	JMP __ZAP_endwhile_10
+	JMP __ZAP_while_9
 __ZAP_while_body_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 18:         result = result + 1
 	INC _MAIN$RESULT
-	BNE __ZAP_INC_WORD_14
+	BNE __ZAP_INC_WORD_12
 	INC _MAIN$RESULT+1
-__ZAP_INC_WORD_14:
+__ZAP_INC_WORD_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 19:         i = i + 1
 	INC _MAIN$I
-	BNE __ZAP_INC_WORD_15
+	BNE __ZAP_INC_WORD_13
 	INC _MAIN$I+1
-__ZAP_INC_WORD_15:
+__ZAP_INC_WORD_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 20:         if i == 100
 	LDA _MAIN$I
 	CMP #$64
-	BNE __ZAP_REL_ELSE_TMP_19
+	BNE __ZAP_REL_ELSE_TMP_17
 	LDX _MAIN$I+1
 	CPX #$00
-	BEQ __ZAP_then_18
-__ZAP_REL_ELSE_TMP_19:
-	JMP __ZAP_else_16
-__ZAP_then_18:
+	BEQ __ZAP_then_16
+__ZAP_REL_ELSE_TMP_17:
+	JMP __ZAP_else_14
+__ZAP_then_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 21:             break
 	JMP __ZAP_endwhile_10
-	JMP __ZAP_while_9
-__ZAP_else_16:
-	JMP __ZAP_while_9
+	JMP __ZAP_endif_15
+__ZAP_else_14:
+__ZAP_endif_15:
+__ZAP_while_9:
+	LDX _MAIN$I+1
+	CPX _MAIN$ENDV+1
+	BCC __ZAP_REL_ELSE_TMP_18
+	BNE __ZAP_endwhile_10
+	LDA _MAIN$I
+	CMP _MAIN$ENDV
+	BEQ __ZAP_REL_ELSE_TMP_18
+	BCS __ZAP_endwhile_10
+__ZAP_REL_ELSE_TMP_18:
+	JMP __ZAP_while_body_11
 __ZAP_endwhile_10:
 	RTS
 ; ---------------------------------------------------------------------------

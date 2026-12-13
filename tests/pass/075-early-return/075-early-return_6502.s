@@ -41,12 +41,8 @@ _HELPER2$A              = __LVSLOT_1
 	STA _HELPER2$A
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 7:     if a > 10
 	LDA _HELPER2$A
-	CMP #$0A
-	BEQ __ZAP_REL_ELSE_TMP_4
-	BCS __ZAP_then_3
-__ZAP_REL_ELSE_TMP_4:
-	JMP __ZAP_else_1
-__ZAP_then_3:
+	CMP #$0B
+	BCC __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 8:         return
 	RTS
 	JMP __ZAP_endif_2
@@ -54,17 +50,13 @@ __ZAP_else_1:
 __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 11:     if a > 5
 	LDA _HELPER2$A
-	CMP #$05
-	BEQ __ZAP_REL_ELSE_TMP_8
-	BCS __ZAP_then_7
-__ZAP_REL_ELSE_TMP_8:
-	JMP __ZAP_else_5
-__ZAP_then_7:
+	CMP #$06
+	BCC __ZAP_else_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 12:         return
 	RTS
-	JMP __ZAP_endif_6
-__ZAP_else_5:
-__ZAP_endif_6:
+	JMP __ZAP_endif_5
+__ZAP_else_4:
+__ZAP_endif_5:
 	RTS
 
 
@@ -75,32 +67,24 @@ _HELPER1$PAR1           = __LVSLOT_1
 	STA _HELPER1$PAR1
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 17:     if par1 > 10
 	LDA _HELPER1$PAR1
-	CMP #$0A
-	BEQ __ZAP_REL_ELSE_TMP_12
-	BCS __ZAP_then_11
-__ZAP_REL_ELSE_TMP_12:
-	JMP __ZAP_else_9
-__ZAP_then_11:
+	CMP #$0B
+	BCC __ZAP_else_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 18:         return 1
 	LDA #$01
 	RTS
-	JMP __ZAP_endif_10
-__ZAP_else_9:
-__ZAP_endif_10:
+	JMP __ZAP_endif_8
+__ZAP_else_7:
+__ZAP_endif_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 21:     if par1 > 5
 	LDA _HELPER1$PAR1
-	CMP #$05
-	BEQ __ZAP_REL_ELSE_TMP_16
-	BCS __ZAP_then_15
-__ZAP_REL_ELSE_TMP_16:
-	JMP __ZAP_else_13
-__ZAP_then_15:
+	CMP #$06
+	BCC __ZAP_else_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 22:         return 2
 	LDA #$02
 	RTS
-	JMP __ZAP_endif_14
-__ZAP_else_13:
-__ZAP_endif_14:
+	JMP __ZAP_endif_11
+__ZAP_else_10:
+__ZAP_endif_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 25:     return 3
 	LDA #$03
 	RTS

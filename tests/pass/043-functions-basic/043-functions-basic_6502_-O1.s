@@ -38,8 +38,7 @@ _ADD2$A                 = __LVSLOT_1
 _ADD2$B                 = __LVSLOT_2
 	STX _ADD2$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/043-functions-basic/043-functions-basic.zap 6:     if a > 5 
-	CMP #$05
-	BEQ __ZAP_else_1
+	CMP #$06
 	BCC __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/043-functions-basic/043-functions-basic.zap 7:         return a
 	RTS

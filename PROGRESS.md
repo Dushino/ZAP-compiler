@@ -1,5 +1,28 @@
 # Progress Tracker
 
+## WHILE loops tested at the end (2026-12-13)
+
+- **`LoopCodegen.gen_while`**: `JMP test / body / test: negated condition → end, else → body`, the
+  shape of FOR. `continue` goes to the test. `while 0` emits nothing. The label `while_body` is now
+  the target of a backward branch, so it was taken out of `_FWD_ONLY_LABEL_RE`.
+- **`LoopPass._known_tests`** (-O1): the `JMP test` of `i = 0 / while i < 10` is omitted, because the
+  result of the first test follows from known values. Only when the jump then disappears or
+  the whole loop is skipped: a second way into the middle of a loop made the code worse. It is
+  the last step, because the others need the test behind the entry of the loop.
+- **`CodeGen._simpler_relation`**: `x <= K` → `x < K + 1`, `x > K` → `x >= K + 1`, `x < 1` → `x == 0`, for all
+  types when the new constant fits into the width of x; not for a WORD and a multiple of 256.
+- **Superfluous stores** across labels (`LoopPass._redundant_loads`): the variable has the value on
+  all paths. Not for parameters and locals of another procedure (`lost`): they count as dead at its
+  `RTS`, so the value that was there may be gone after a later round.
+
+Measured against the previous version: -O1 size −0.7 %, no test more than 12 cycles slower;
+`while i < 200 / a[i] = 7` −22 %, length of a text (`while s[n] != 0`) −24 %, the sieve 1 053 809 →
+1 006 121 cycles (−4.5 %). Without -O1: unchanged size, one JMP less per pass.
+
+Verification, 0 differences: `make tests` 307 + 178 (new: 340, 341); asmfuzz 150 000, loopfuzz 1 500,
+fuzz 1 487 programs; cmpcombo 12 960 comparisons; combo 23 484, truth 7 380, leaves cmp_B 29 880;
+`far.py` 4 105; examples 132 builds. Compile time unchanged.
+
 ## Loops with a WORD counter (2026-12-13)
 
 `arr[i]` with a WORD index cost a 16-bit addition per access; the counter was incremented and

@@ -214,22 +214,18 @@ _MAIN:
 	CMP #$9C
 	BNE __ZAP_CMP32_DECIDE_4
 	LDA __MATH0
-	CMP #$40
+	CMP #$41
 __ZAP_CMP32_DECIDE_4:
-	BEQ __ZAP_REL_ELSE_TMP_5
-	BCS __ZAP_then_3
-__ZAP_REL_ELSE_TMP_5:
-	JMP __ZAP_else_1
-__ZAP_then_3:
+	BCC __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/133-long/133-long.zap 18:      c = c + 1 ; $C0F9
 	INC _C
-	BNE __ZAP_SKIP_INC32_6
+	BNE __ZAP_SKIP_INC32_5
 	INC _C+1
-	BNE __ZAP_SKIP_INC32_6
+	BNE __ZAP_SKIP_INC32_5
 	INC _C+2
-	BNE __ZAP_SKIP_INC32_6
+	BNE __ZAP_SKIP_INC32_5
 	INC _C+3
-__ZAP_SKIP_INC32_6:
+__ZAP_SKIP_INC32_5:
 	JMP __ZAP_endif_2
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/133-long/133-long.zap 20:      c = 0

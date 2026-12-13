@@ -45,16 +45,16 @@ _MAIN$SUM               = __LVSLOT_2
 	LDA #$00
 	STA _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/010-while-loop/010-while-loop.zap 7:     while count < 10
-__ZAP_while_1:
-	LDA _MAIN$COUNT
-	CMP #$0A
-	BCS __ZAP_endwhile_2
+	JMP __ZAP_while_1
+__ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/010-while-loop/010-while-loop.zap 8:         sum = sum + 1
 	INC _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/010-while-loop/010-while-loop.zap 9:         count = count + 1
 	INC _MAIN$COUNT
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+__ZAP_while_1:
+	LDA _MAIN$COUNT
+	CMP #$0A
+	BCC __ZAP_while_body_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/010-while-loop/010-while-loop.zap 12:     result = sum    ; result = 10
 	LDA _MAIN$SUM
 	STA _RESULT

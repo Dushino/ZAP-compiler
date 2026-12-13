@@ -55,10 +55,8 @@ _MAIN$CNT               = __LVSLOT_1
 	LDA #$00
 	STA _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 13:     while i < 5
-__ZAP_while_1:
-	LDA _MAIN$I
-	CMP #$05
-	BCS __ZAP_endwhile_2
+	JMP __ZAP_while_1
+__ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 14:         i = i + 1
 	INC _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 15:         switch i
@@ -68,8 +66,10 @@ __ZAP_while_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 17:             continue    ; jumps to while condition check, skipping cnt++
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 19:         cnt = cnt + 1   ; runs for i=1,2,4,5 but NOT i=3
 	INC _MAIN$CNT
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+__ZAP_while_1:
+	LDA _MAIN$I
+	CMP #$05
+	BCC __ZAP_while_body_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/156-continue-in-switch/156-continue-in-switch.zap 21:     if cnt == 4
 	LDA _MAIN$CNT
 	CMP #$04

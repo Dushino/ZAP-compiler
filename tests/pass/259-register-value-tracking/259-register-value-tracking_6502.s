@@ -307,14 +307,14 @@ __ZAP_for_body_10:
 	LDA #$02
 	STA _MAIN$D
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 100:     while d < 5
+	JMP __ZAP_while_14
+__ZAP_while_body_16:
+; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 101:         d = d + 1
+	INC _MAIN$D
 __ZAP_while_14:
 	LDA _MAIN$D
 	CMP #$05
-	BCS __ZAP_endwhile_15
-; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 101:         d = d + 1
-	INC _MAIN$D
-	JMP __ZAP_while_14
-__ZAP_endwhile_15:
+	BCC __ZAP_while_body_16
 ; /home/dusan/src/ZAP-compiler/tests/pass/259-register-value-tracking/259-register-value-tracking.zap 103:     r[21] = d                   ; 05
 	LDA _MAIN$D
 	STA _R+21

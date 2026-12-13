@@ -316,7 +316,6 @@ __ZAP_endif_16:
 	LDX #$00
 	STX __MATH1+1
 	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0+3
 	BNE __ZAP_else_19
@@ -433,7 +432,6 @@ __ZAP_endif_31:
 	STA __MATH1+1
 	LDY #$01
 	STY __MATH1+2
-	STX __MATH1+3
 	JSR MUL32
 	LDA __MATH0+3
 	BNE __ZAP_else_34
@@ -450,7 +448,7 @@ __ZAP_endif_31:
 	STA _RES+37
 	STA _RES+38
 	STA _RES+39
-	JMP __ZAP_endif_35
+	JMP __ZAP_else_38
 __ZAP_else_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 104:         res[9] = 2
 	LDA #$02
@@ -459,7 +457,6 @@ __ZAP_else_34:
 	STA _RES+37
 	STA _RES+38
 	STA _RES+39
-__ZAP_endif_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 106:     if (60000 ^ c_l2) == kb[10]
 	CMP #$01
 	BNE __ZAP_else_38
@@ -540,9 +537,6 @@ __ZAP_endif_43:
 	STA __MATH1
 	LDX #$01
 	STX __MATH1+1
-	LDY #$00
-	STY __MATH1+2
-	STY __MATH1+3
 	JSR ADD32
 	LDA __MATH0+3
 	BNE __ZAP_else_46
@@ -555,15 +549,16 @@ __ZAP_endif_43:
 	BNE __ZAP_else_46
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 117:         res[12] = 1
 	STX _RES+48
-	STY _RES+49
-	STY _RES+50
-	STY _RES+51
+	LDA #$00
+	STA _RES+49
+	STA _RES+50
+	STA _RES+51
 	JMP __ZAP_endif_47
 __ZAP_else_46:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 119:         res[12] = 2
 	LDA #$02
 	STA _RES+48
-	TYA
+	LDA #$00
 	STA _RES+49
 	STA _RES+50
 	STA _RES+51
@@ -575,20 +570,19 @@ __ZAP_endif_47:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 122:         res[13] = 1
 	TXA
 	STA _RES+52
-	TYA
+	LDA #$00
 	STA _RES+53
 	STA _RES+54
 	STA _RES+55
-	JMP __ZAP_endif_51
+	JMP __ZAP_else_53
 __ZAP_else_50:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 124:         res[13] = 2
 	LDA #$02
 	STA _RES+52
-	TYA
+	LDA #$00
 	STA _RES+53
 	STA _RES+54
 	STA _RES+55
-__ZAP_endif_51:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 126:     if (305419896 - c_l2) == kb[14]
 	CMP #$12
 	BNE __ZAP_else_53
@@ -602,7 +596,7 @@ __ZAP_endif_51:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 127:         res[14] = 1
 	TXA
 	STA _RES+56
-	TYA
+	LDA #$00
 	STA _RES+57
 	STA _RES+58
 	STA _RES+59
@@ -611,7 +605,7 @@ __ZAP_else_53:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 129:         res[14] = 2
 	LDA #$02
 	STA _RES+56
-	TYA
+	LDA #$00
 	STA _RES+57
 	STA _RES+58
 	STA _RES+59
@@ -630,7 +624,6 @@ __ZAP_endif_54:
 	LDA #$86
 	STA __MATH1+1
 	STX __MATH1+2
-	STY __MATH1+3
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
@@ -653,9 +646,10 @@ __ZAP_endif_54:
 	BNE __ZAP_else_57
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 132:         res[15] = 1
 	STX _RES+60
-	STY _RES+61
-	STY _RES+62
-	STY _RES+63
+	LDA #$00
+	STA _RES+61
+	STA _RES+62
+	STA _RES+63
 	JMP __ZAP_endif_58
 __ZAP_else_57:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 134:         res[15] = 2
@@ -680,7 +674,7 @@ __ZAP_endif_58:
 	STA _RES+65
 	STA _RES+66
 	STA _RES+67
-	JMP __ZAP_endif_62
+	JMP __ZAP_else_65
 __ZAP_else_61:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 139:         res[16] = 2
 	LDA #$02
@@ -689,7 +683,6 @@ __ZAP_else_61:
 	STA _RES+65
 	STA _RES+66
 	STA _RES+67
-__ZAP_endif_62:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 141:     if (~100000) == kb[17]
 	CMP #$FF
 	BNE __ZAP_else_65
@@ -1404,7 +1397,6 @@ __ZAP_endif_135:
 	STA __MATH1+1
 	LDA #$01
 	STA __MATH1+2
-	STX __MATH1+3
 	JSR ADD32
 	LDA #$01
 	JSR RSHIFT32
@@ -1440,13 +1432,6 @@ __ZAP_endif_139:
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
-	LDA #$A0
-	STA __MATH1
-	LDA #$86
-	STA __MATH1+1
-	LDY #$01
-	STY __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
@@ -1472,7 +1457,8 @@ __ZAP_endif_139:
 	CMP _KB+36
 	BNE __ZAP_else_142
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 237:         res[36] = 1
-	STY _RES+144
+	LDA #$01
+	STA _RES+144
 	TXA
 	STA _RES+145
 	STA _RES+146
@@ -1482,7 +1468,7 @@ __ZAP_else_142:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 239:         res[36] = 2
 	LDA #$02
 	STA _RES+144
-	TXA
+	LDA #$00
 	STA _RES+145
 	STA _RES+146
 	STA _RES+147
@@ -1498,9 +1484,6 @@ __ZAP_endif_143:
 	STA __MATH0+3
 	LDA _B2
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR ADD32
 	LDA __MATH0+3
 	BNE __ZAP_else_146
@@ -1514,9 +1497,10 @@ __ZAP_endif_143:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 242:         res[37] = 1
 	LDA #$01
 	STA _RES+148
-	STX _RES+149
-	STX _RES+150
-	STX _RES+151
+	LDA #$00
+	STA _RES+149
+	STA _RES+150
+	STA _RES+151
 	JMP __ZAP_endif_147
 __ZAP_else_146:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 244:         res[37] = 2
@@ -1538,10 +1522,6 @@ __ZAP_endif_147:
 	STA __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDY #$00
-	STY __MATH1+1
-	STY __MATH1+2
-	STY __MATH1+3
 	JSR SUB32
 	LDA #$64
 	STA __MATH1
@@ -1558,9 +1538,10 @@ __ZAP_endif_147:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 247:         res[38] = 1
 	LDA #$01
 	STA _RES+152
-	STY _RES+153
-	STY _RES+154
-	STY _RES+155
+	LDA #$00
+	STA _RES+153
+	STA _RES+154
+	STA _RES+155
 	JMP __ZAP_endif_151
 __ZAP_else_150:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 249:         res[38] = 2
@@ -2491,7 +2472,6 @@ __ZAP_endif_247:
 	LDX #$00
 	STX __MATH1+1
 	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0+3
 	BNE __ZAP_else_250
@@ -2614,7 +2594,6 @@ __ZAP_endif_262:
 	STA __MATH1+1
 	LDY #$01
 	STY __MATH1+2
-	STX __MATH1+3
 	JSR MUL32
 	LDA __MATH0+3
 	BNE __ZAP_else_265
@@ -2632,7 +2611,7 @@ __ZAP_endif_262:
 	STA _RES+265
 	STA _RES+266
 	STA _RES+267
-	JMP __ZAP_endif_266
+	JMP __ZAP_else_269
 __ZAP_else_265:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 389:         res[66] = 2
 	LDA #$02
@@ -2641,7 +2620,6 @@ __ZAP_else_265:
 	STA _RES+265
 	STA _RES+266
 	STA _RES+267
-__ZAP_endif_266:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 391:     if (60000 ^ c_l2) == kw[10]
 	CMP #$01
 	BNE __ZAP_else_269
@@ -2724,9 +2702,6 @@ __ZAP_endif_274:
 	STA __MATH1
 	LDX #$01
 	STX __MATH1+1
-	LDY #$00
-	STY __MATH1+2
-	STY __MATH1+3
 	JSR ADD32
 	LDA __MATH0+3
 	BNE __ZAP_else_277
@@ -2740,15 +2715,16 @@ __ZAP_endif_274:
 	BNE __ZAP_else_277
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 402:         res[69] = 1
 	STX _RES+276
-	STY _RES+277
-	STY _RES+278
-	STY _RES+279
+	LDA #$00
+	STA _RES+277
+	STA _RES+278
+	STA _RES+279
 	JMP __ZAP_endif_278
 __ZAP_else_277:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 404:         res[69] = 2
 	LDA #$02
 	STA _RES+276
-	TYA
+	LDA #$00
 	STA _RES+277
 	STA _RES+278
 	STA _RES+279
@@ -2763,20 +2739,19 @@ __ZAP_endif_278:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 407:         res[70] = 1
 	LDA #$01
 	STA _RES+280
-	TYA
+	LDA #$00
 	STA _RES+281
 	STA _RES+282
 	STA _RES+283
-	JMP __ZAP_endif_282
+	JMP __ZAP_else_285
 __ZAP_else_281:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 409:         res[70] = 2
 	LDA #$02
 	STA _RES+280
-	TYA
+	LDA #$00
 	STA _RES+281
 	STA _RES+282
 	STA _RES+283
-__ZAP_endif_282:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 411:     if (305419896 - c_l2) == kw[14]
 	CMP #$12
 	BNE __ZAP_else_285
@@ -2791,7 +2766,7 @@ __ZAP_endif_282:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 412:         res[71] = 1
 	LDA #$01
 	STA _RES+284
-	TYA
+	LDA #$00
 	STA _RES+285
 	STA _RES+286
 	STA _RES+287
@@ -2800,7 +2775,7 @@ __ZAP_else_285:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 414:         res[71] = 2
 	LDA #$02
 	STA _RES+284
-	TYA
+	LDA #$00
 	STA _RES+285
 	STA _RES+286
 	STA _RES+287
@@ -2820,7 +2795,6 @@ __ZAP_endif_286:
 	STA __MATH1+1
 	LDX #$01
 	STX __MATH1+2
-	STY __MATH1+3
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
@@ -2844,9 +2818,10 @@ __ZAP_endif_286:
 	BNE __ZAP_else_289
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 417:         res[72] = 1
 	STX _RES+288
-	STY _RES+289
-	STY _RES+290
-	STY _RES+291
+	LDA #$00
+	STA _RES+289
+	STA _RES+290
+	STA _RES+291
 	JMP __ZAP_endif_290
 __ZAP_else_289:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 419:         res[72] = 2
@@ -2871,7 +2846,7 @@ __ZAP_endif_290:
 	STA _RES+293
 	STA _RES+294
 	STA _RES+295
-	JMP __ZAP_endif_294
+	JMP __ZAP_else_297
 __ZAP_else_293:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 424:         res[73] = 2
 	LDA #$02
@@ -2880,7 +2855,6 @@ __ZAP_else_293:
 	STA _RES+293
 	STA _RES+294
 	STA _RES+295
-__ZAP_endif_294:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 426:     if (~100000) == kw[17]
 	CMP #$FF
 	BNE __ZAP_else_297
@@ -3627,7 +3601,6 @@ __ZAP_endif_372:
 	STA __MATH1+1
 	LDA #$01
 	STA __MATH1+2
-	STX __MATH1+3
 	JSR ADD32
 	LDA #$01
 	JSR RSHIFT32
@@ -3664,13 +3637,6 @@ __ZAP_endif_376:
 	STX __MATH0+1
 	STX __MATH0+2
 	STX __MATH0+3
-	LDA #$A0
-	STA __MATH1
-	LDA #$86
-	STA __MATH1+1
-	LDY #$01
-	STY __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
@@ -3697,7 +3663,8 @@ __ZAP_endif_376:
 	CMP _KW+72
 	BNE __ZAP_else_379
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 522:         res[93] = 1
-	STY _RES+372
+	LDA #$01
+	STA _RES+372
 	TXA
 	STA _RES+373
 	STA _RES+374
@@ -3707,7 +3674,7 @@ __ZAP_else_379:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 524:         res[93] = 2
 	LDA #$02
 	STA _RES+372
-	TXA
+	LDA #$00
 	STA _RES+373
 	STA _RES+374
 	STA _RES+375
@@ -3723,9 +3690,6 @@ __ZAP_endif_380:
 	STA __MATH0+3
 	LDA _B2
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR ADD32
 	LDA __MATH0+3
 	BNE __ZAP_else_383
@@ -3740,9 +3704,10 @@ __ZAP_endif_380:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 527:         res[94] = 1
 	LDA #$01
 	STA _RES+376
-	STX _RES+377
-	STX _RES+378
-	STX _RES+379
+	LDA #$00
+	STA _RES+377
+	STA _RES+378
+	STA _RES+379
 	JMP __ZAP_endif_384
 __ZAP_else_383:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 529:         res[94] = 2
@@ -3764,10 +3729,6 @@ __ZAP_endif_384:
 	STA __MATH0+3
 	LDA _B2
 	STA __MATH1
-	LDY #$00
-	STY __MATH1+1
-	STY __MATH1+2
-	STY __MATH1+3
 	JSR SUB32
 	LDA #$64
 	STA __MATH1
@@ -3785,9 +3746,10 @@ __ZAP_endif_384:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 532:         res[95] = 1
 	LDA #$01
 	STA _RES+380
-	STY _RES+381
-	STY _RES+382
-	STY _RES+383
+	LDA #$00
+	STA _RES+381
+	STA _RES+382
+	STA _RES+383
 	JMP __ZAP_endif_388
 __ZAP_else_387:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 534:         res[95] = 2
@@ -4583,15 +4545,8 @@ __ZAP_else_467:
 __ZAP_endif_468:
 ; /home/dusan/src/ZAP-compiler/tests/pass/321-constant-operands-compare-1/constant-operands-compare-1.zap 631:     if (b1 | 100) == kl[1]
 	LDA _B1
-	STA __MATH0
 	STX __MATH0+2
 	STX __MATH0+3
-	LDA #$64
-	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
-	LDA __MATH0
 	ORA __MATH1
 	STA __MATH0
 	TXA
@@ -4713,7 +4668,6 @@ __ZAP_endif_480:
 	STA __MATH1+1
 	LDA #$01
 	STA __MATH1+2
-	STX __MATH1+3
 	JSR DIV32
 	LDA __MATH0+3
 	CMP _KL+19
@@ -4758,7 +4712,6 @@ __ZAP_endif_484:
 	LDX #$00
 	STX __MATH1+1
 	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0+3
 	CMP _KL+23

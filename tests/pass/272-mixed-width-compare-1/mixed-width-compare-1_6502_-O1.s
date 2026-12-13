@@ -406,7 +406,7 @@ __ZAP_else_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/272-mixed-width-compare-1/mixed-width-compare-1.zap 87:         res[7] = 2
 	LDA #$02
 	STA _RES+28
-	TXA
+	LDA #$00
 	STA _RES+29
 	STA _RES+30
 	STA _RES+31
@@ -424,8 +424,6 @@ __ZAP_endif_27:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0+3
 	BNE __ZAP_else_30
@@ -439,9 +437,10 @@ __ZAP_endif_27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/272-mixed-width-compare-1/mixed-width-compare-1.zap 90:         res[8] = 1
 	LDA #$01
 	STA _RES+32
-	STX _RES+33
-	STX _RES+34
-	STX _RES+35
+	LDA #$00
+	STA _RES+33
+	STA _RES+34
+	STA _RES+35
 	JMP __ZAP_endif_31
 __ZAP_else_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/272-mixed-width-compare-1/mixed-width-compare-1.zap 92:         res[8] = 2
@@ -1952,8 +1951,6 @@ __ZAP_endif_187:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0+3
 	BNE __ZAP_else_190
@@ -1968,9 +1965,10 @@ __ZAP_endif_187:
 ; /home/dusan/src/ZAP-compiler/tests/pass/272-mixed-width-compare-1/mixed-width-compare-1.zap 290:         res[48] = 1
 	LDA #$01
 	STA _RES+192
-	STX _RES+193
-	STX _RES+194
-	STX _RES+195
+	TXA
+	STA _RES+193
+	STA _RES+194
+	STA _RES+195
 	JMP __ZAP_endif_191
 __ZAP_else_190:
 ; /home/dusan/src/ZAP-compiler/tests/pass/272-mixed-width-compare-1/mixed-width-compare-1.zap 292:         res[48] = 2
@@ -3389,8 +3387,6 @@ __ZAP_endif_339:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	LDA __MATH0
 	EOR __MATH1
 	STA __MATH0
@@ -3413,9 +3409,10 @@ __ZAP_endif_339:
 ; /home/dusan/src/ZAP-compiler/tests/pass/272-mixed-width-compare-1/mixed-width-compare-1.zap 465:         res[83] = 1
 	LDA #$01
 	STA _RES+332
-	STX _RES+333
-	STX _RES+334
-	STX _RES+335
+	TXA
+	STA _RES+333
+	STA _RES+334
+	STA _RES+335
 	JMP __ZAP_endif_343
 __ZAP_else_342:
 ; /home/dusan/src/ZAP-compiler/tests/pass/272-mixed-width-compare-1/mixed-width-compare-1.zap 467:         res[83] = 2
@@ -3622,8 +3619,6 @@ __ZAP_endif_359:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0+3
 	CMP _KL+35
@@ -3640,9 +3635,10 @@ __ZAP_endif_359:
 ; /home/dusan/src/ZAP-compiler/tests/pass/272-mixed-width-compare-1/mixed-width-compare-1.zap 490:         res[88] = 1
 	LDA #$01
 	STA _RES+352
-	STX _RES+353
-	STX _RES+354
-	STX _RES+355
+	TXA
+	STA _RES+353
+	STA _RES+354
+	STA _RES+355
 	JMP __ZAP_endif_363
 __ZAP_else_362:
 ; /home/dusan/src/ZAP-compiler/tests/pass/272-mixed-width-compare-1/mixed-width-compare-1.zap 492:         res[88] = 2
@@ -4082,9 +4078,6 @@ __ZAP_endif_407:
 	STX __MATH0+3
 	LDA _B2
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA #$01
 	STA __MATH1
@@ -4170,8 +4163,6 @@ __ZAP_endif_415:
 	LDA _B2
 	STA __MATH1
 	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA #$01
 	JSR RSHIFT32
@@ -4212,9 +4203,6 @@ __ZAP_endif_419:
 	STX __MATH0+3
 	LDA _B2
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -4511,8 +4499,6 @@ __ZAP_endif_443:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA _B2
 	STA __MATH1
@@ -4566,8 +4552,6 @@ __ZAP_endif_447:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA #$01
 	STA __MATH1
@@ -4705,8 +4689,6 @@ __ZAP_endif_459:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1
@@ -4847,9 +4829,6 @@ __ZAP_endif_471:
 	STX __MATH0+3
 	LDA _B2
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR ADD32
 	LDA #$01
 	JSR RSHIFT32
@@ -4892,9 +4871,6 @@ __ZAP_endif_475:
 	STX __MATH0+3
 	LDA _B2
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA __MATH0
 	AND __MATH1
@@ -4945,9 +4921,6 @@ __ZAP_endif_479:
 	STX __MATH0+3
 	LDA _B2
 	STA __MATH1
-	STX __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR ADD32
 	JSR DIV32
 	LDA __MATH0+3
@@ -4990,8 +4963,6 @@ __ZAP_endif_483:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	JSR SUB32
 	LDA _L2
 	STA __MATH1

@@ -249,17 +249,14 @@ __ZAP_NO_CARRY_9:
 	STA _MAIN$N
 	STA _MAIN$N+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 20:   while w > 256
-__ZAP_while_10:
-	LDX _MAIN$W+1
-	CPX #$01
-	BCC __ZAP_REL_ELSE_TMP_13
-	BNE __ZAP_while_body_12
-	LDA _MAIN$W
-	BNE __ZAP_while_body_12
-__ZAP_REL_ELSE_TMP_13:
-	JMP __ZAP_endwhile_11
+	JMP __ZAP_while_10
 __ZAP_while_body_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 21:     w -= 3
+	LDA _MAIN$W
+	BNE __ZAP_DEC_WORD_13
+	DEC _MAIN$W+1
+__ZAP_DEC_WORD_13:
+	DEC _MAIN$W
 	LDA _MAIN$W
 	BNE __ZAP_DEC_WORD_14
 	DEC _MAIN$W+1
@@ -270,17 +267,20 @@ __ZAP_DEC_WORD_14:
 	DEC _MAIN$W+1
 __ZAP_DEC_WORD_15:
 	DEC _MAIN$W
-	LDA _MAIN$W
-	BNE __ZAP_DEC_WORD_16
-	DEC _MAIN$W+1
-__ZAP_DEC_WORD_16:
-	DEC _MAIN$W
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 22:     n += 1
 	INC _MAIN$N
-	BNE __ZAP_INC_WORD_17
+	BNE __ZAP_INC_WORD_16
 	INC _MAIN$N+1
-__ZAP_INC_WORD_17:
-	JMP __ZAP_while_10
+__ZAP_INC_WORD_16:
+__ZAP_while_10:
+	LDX _MAIN$W+1
+	CPX #$01
+	BCC __ZAP_endwhile_11
+	BNE __ZAP_REL_ELSE_TMP_17
+	LDA _MAIN$W
+	BEQ __ZAP_endwhile_11
+__ZAP_REL_ELSE_TMP_17:
+	JMP __ZAP_while_body_12
 __ZAP_endwhile_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/339-word-compare-page/word-compare-page.zap 24:   r[2] = w                  ; 255
 	LDA _MAIN$W

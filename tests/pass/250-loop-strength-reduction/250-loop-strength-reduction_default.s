@@ -166,11 +166,7 @@ __ZAP_for_body_8:
 	LDA _BIG+10
 	STA _F10
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 55:     while k <= 5
-__ZAP_while_12:
-	LDA _MAIN$K
-	CMP #$05
-	BCC __ZAP_while_body_14
-	BNE __ZAP_endwhile_13
+	JMP __ZAP_while_12
 __ZAP_while_body_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 56:         arr[k] = 9
 	LDY _MAIN$K
@@ -178,8 +174,10 @@ __ZAP_while_body_14:
 	STA _ARR,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 57:         k = k + 1
 	INC _MAIN$K
-	JMP __ZAP_while_12
-__ZAP_endwhile_13:
+__ZAP_while_12:
+	LDA _MAIN$K
+	CMP #$06
+	BCC __ZAP_while_body_14
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 59:     wi = k
 	LDA _MAIN$K
 	STA _WI
@@ -199,17 +197,7 @@ __ZAP_endwhile_13:
 	CLC
 	ADC #>_ARR
 	STA _MAIN$FOR_PTR_1+1
-__ZAP_while_15:
-	LDX _MAIN$W+1
-	CPX #$00
-	BCC __ZAP_while_body_17
-	BNE __ZAP_REL_ELSE_TMP_18
-	LDA _MAIN$W
-	CMP #$08
-	BCC __ZAP_while_body_17
-	BEQ __ZAP_while_body_17
-__ZAP_REL_ELSE_TMP_18:
-	JMP __ZAP_endwhile_16
+	JMP __ZAP_while_15
 __ZAP_while_body_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 64:         arr[w] = 4
 	LDY _MAIN$W
@@ -217,11 +205,20 @@ __ZAP_while_body_17:
 	STA (_MAIN$FOR_PTR_1),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 65:         w = w + 1
 	INC _MAIN$W
-	BNE __ZAP_INC_WORD_19
+	BNE __ZAP_INC_WORD_18
 	INC _MAIN$W+1
 	INC _MAIN$FOR_PTR_1+1
-__ZAP_INC_WORD_19:
-	JMP __ZAP_while_15
+__ZAP_INC_WORD_18:
+__ZAP_while_15:
+	LDX _MAIN$W+1
+	CPX #$00
+	BCC __ZAP_REL_ELSE_TMP_19
+	BNE __ZAP_endwhile_16
+	LDA _MAIN$W
+	CMP #$09
+	BCS __ZAP_endwhile_16
+__ZAP_REL_ELSE_TMP_19:
+	JMP __ZAP_while_body_17
 __ZAP_endwhile_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 67:     ww = w
 	LDA _MAIN$W

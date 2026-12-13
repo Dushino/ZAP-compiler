@@ -122,93 +122,41 @@ _MAIN$E                 = __LVSLOT_9
 	STA _MAIN$E+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 37:     if la == $01010101
 	CMP #$01
-	BNE __ZAP_else_1
+	BNE __ZAP_then_7
 	CMP #$01
-	BNE __ZAP_else_1
+	BNE __ZAP_then_7
 	CMP #$01
-	BNE __ZAP_else_1
+	BNE __ZAP_then_7
 	CMP #$01
-	BNE __ZAP_else_1
+	BNE __ZAP_then_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 38:         result = result + 1     ; 1
 	INC _RESULT
-__ZAP_else_1:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 40:     if lb == 65536
-	CMP #$01
-	BNE __ZAP_else_5
+__ZAP_then_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 41:         result = result + 1     ; 2
 	INC _RESULT
-__ZAP_else_5:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 43:     if lc == $01000001
-	CMP #$01
-	BNE __ZAP_else_9
-	CMP #$01
-	BNE __ZAP_else_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 44:         result = result + 1     ; 3
 	INC _RESULT
-__ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 46:     if wa == $0303
 	TXA
 	CMP #$03
-	BNE __ZAP_else_13
+	BNE __ZAP_then_19
 	CPX #$03
-	BNE __ZAP_else_13
+	BNE __ZAP_then_19
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 47:         result = result + 1     ; 4
 	INC _RESULT
-__ZAP_else_13:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 53:     if x < y                ; 100 < 200 -> true
-	LDA #$00
-	CMP _MAIN$Y+3
-	BNE __ZAP_CMP32_DECIDE_20
-	CMP _MAIN$Y+2
-	BNE __ZAP_CMP32_DECIDE_20
-	CMP _MAIN$Y+1
-	BNE __ZAP_CMP32_DECIDE_20
-	LDA #$64
-	CMP _MAIN$Y
-__ZAP_CMP32_DECIDE_20:
-	BCS __ZAP_else_17
+__ZAP_then_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 54:         result = result + 1 ; 5
 	INC _RESULT
-__ZAP_else_17:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 56:     if y > x                ; 200 > 100 -> true
-	LDA #$00
-	CMP _MAIN$X+3
-	BNE __ZAP_CMP32_DECIDE_24
-	CMP _MAIN$X+2
-	BNE __ZAP_CMP32_DECIDE_24
-	CMP _MAIN$X+1
-	BNE __ZAP_CMP32_DECIDE_24
-	LDA #$C8
-	CMP _MAIN$X
-__ZAP_CMP32_DECIDE_24:
-	BEQ __ZAP_else_21
-	BCC __ZAP_else_21
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 57:         result = result + 1 ; 6
 	INC _RESULT
-__ZAP_else_21:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 59:     if x <= 100             ; 100 <= 100 -> true
-	LDA #$64
-	CMP #$64
-	BNE __ZAP_else_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 60:         result = result + 1 ; 7
 	INC _RESULT
-__ZAP_else_26:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 62:     if x >= 100             ; 100 >= 100 -> true
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 63:         result = result + 1 ; 8
 	INC _RESULT
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 65:     if x == 100             ; 100 == 100 -> true
-	CMP #$64
-	BNE __ZAP_else_34
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 66:         result = result + 1 ; 9
 	INC _RESULT
-__ZAP_else_34:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 68:     if y != 100             ; 200 != 100 -> true
-	LDA #$C8
-	CMP #$64
-	BEQ __ZAP_else_38
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 69:         result = result + 1 ; 10
 	INC _RESULT
-__ZAP_else_38:
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 73:     if lb < la              ; 65536 < 16843009 -> true
 	LDA #$00
 	CMP _MAIN$LA+3
@@ -253,60 +201,22 @@ __ZAP_else_45:
 	LDA #$01
 	CMP _MAIN$LB
 __ZAP_CMP32_DECIDE_52:
-	BEQ __ZAP_else_49
-	BCC __ZAP_else_49
+	BEQ __ZAP_case_55
+	BCC __ZAP_case_55
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 80:         result = result + 1 ; 12
 	INC _RESULT
-__ZAP_else_49:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 86:     switch bsw
-	LDA #$07
-	CMP #$07
-	BNE __ZAP_case_56
+__ZAP_case_55:
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 88:             result = result + 1 ; 13
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 89:             break
-	JMP __ZAP_endswitch_54
-__ZAP_case_56:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 91:             result = 255
-	LDA #$FF
-	STA _RESULT
-__ZAP_endswitch_54:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 94:     switch wsw
-	LDA #$03
-	CMP #$03
-	BNE __ZAP_case_60
-	CMP #$03
-	BNE __ZAP_case_60
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 96:             result = result + 1 ; 14
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 97:             break
-	JMP __ZAP_endswitch_58
-__ZAP_case_60:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 99:             result = 255
-	LDA #$FF
-	STA _RESULT
-__ZAP_endswitch_58:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 102:     switch lsw
-	LDA #$01
-	CMP #$01
-	BNE __ZAP_case_65
-	CMP #$01
-	BNE __ZAP_case_65
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 104:             result = result + 1 ; 15
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 105:             break
-	JMP __ZAP_endswitch_63
-__ZAP_case_65:
-; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 107:             result = 255
-	LDA #$FF
-	STA _RESULT
-__ZAP_endswitch_63:
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 113:     la = $01010101          ; runtime: 1 LDA #$01 + 4 STA
 	LDA #$01
-	STA _MAIN$LA
-	STA _MAIN$LA+1
-	STA _MAIN$LA+2
-	STA _MAIN$LA+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 114:     if la == $01010101
 	CMP #$01
 	BNE __ZAP_else_68
@@ -323,7 +233,6 @@ __ZAP_else_68:
 	STZ _MAIN$LA
 	STZ _MAIN$LA+1
 	STZ _MAIN$LA+3
-	STA _MAIN$LA+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 119:     if la == 65536
 	CMP #$01
 	BNE __ZAP_else_72
@@ -333,7 +242,6 @@ __ZAP_else_72:
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 127:     for s = s to e step 1
 	LDX #$00
 	LDY #$00
-	JMP __ZAP_for_next_78
 __ZAP_for_body_76:
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 128:         cnt = cnt + 1
 	INC _MAIN$CNT
@@ -354,7 +262,6 @@ __ZAP_SKIP_INC32_80:
 	BNE __ZAP_SKIP_INC32_81
 	INC _MAIN$S+3
 __ZAP_SKIP_INC32_81:
-__ZAP_for_next_78:
 	LDA _MAIN$S+3
 	CMP _MAIN$E+3
 	BNE __ZAP_CMP32_DECIDE_82

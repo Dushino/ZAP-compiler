@@ -63,6 +63,7 @@ class Code:
         self.nodes: list[Node] = []
         self.line: list[int] = []           # line number of every node of `nodes`
         self.full: list[Node] = []
+        self.spelling: dict[str, str] = {}  # label → as it is written in the code
         self.opaque: set[str] = set()       # labels that can be entered from anywhere
         self._addresses: set[str] = set()   # names whose address is used
         self.asm_calls = False              # an ASM block calls a routine
@@ -170,6 +171,7 @@ class Code:
                 if not name.startswith('@'):
                     self._scope = name
                 self._add(('label', self._label(name)), idx)
+                self.spelling[self._label(name)] = name
                 if not name.startswith('__ZAP_'):
                     self._proc = name.upper()
                 if rest:
@@ -762,18 +764,20 @@ class Loop:
 class LoopPass:
     """Rewrites that need the facts.  Every step works with a fresh analysis; run() stops after
     the first one that changes something:
-      1. loads and transfers of a value that the register already has are removed;
+      1. loads, transfers and stores of a value that is already there are removed;
       2. a register with the same value in the whole loop is loaded in front of the loop;
       3. LDA i / CMP n … TAY → LDY i / CPY n: the index is compared where it is needed;
       4. a variable loaded at the beginning of a loop stays in the register until the next pass,
          and INC i is done in the register when i is needed in it again; a counter that is
          only compared is kept in a register that the loop does not use;
-      5. a constant stored in the loop waits in X or Y when the loop does not use it."""
+      5. a constant stored in the loop waits in X or Y when the loop does not use it;
+      6. a jump to a test whose result is known (the entry of a loop) goes where the test goes."""
 
     def __init__(self, code: Code, flow: Flow, facts: Facts, live_in: list[frozenset[str]],
-                 routines: Routines, procedures: set[str]) -> None:
+                 routines: Routines, procedures: set[str], lost: dict[tuple, set[str]]) -> None:
         self.code, self.flow, self.facts, self.live_in = code, flow, facts, live_in
         self.routines, self.procedures = routines, procedures
+        self.lost = lost                            # variable → procedures whose RTS makes it dead
         self.breaks_contract = False
         self._calls: dict[int, set[int]] = {}       # part of the code → parts with the called routines
         self.nodes = flow.nodes
@@ -803,6 +807,8 @@ class LoopPass:
                     self._counter_in_free_register(loops)
                 if not self._changed():
                     self._constant_in_free_register(loops)
+                if not self._changed():
+                    self._known_tests()
         return self._changed()
 
     # True when there is something to do.
@@ -810,15 +816,106 @@ class LoopPass:
         """Any of the three kinds of changes."""
         return bool(self.delete or self.replace or self.insert)
 
-    # Loads and transfers of a value that the register already has, or that another register has.
+    # Step 6: JMP test … test: LDA i / CMP #n / BCC body → JMP body when i is known at the JMP.
+    def _known_tests(self) -> None:
+        """What the test leaves in the registers and flags must not be needed there.  It is the
+        last step, because the others look for the test behind the label where a loop is entered."""
+        for i, (kind, val) in enumerate(self.nodes):
+            target = self.flow.target[i]
+            if kind != 'ins' or val.op not in _JUMPS or target is None:
+                continue
+            state = self.facts.after[i]
+            loop = self.innermost.get(target)
+            for goal in self._decided(target, state):
+                if not (all(self.nodes[k][0] == 'label' for k in range(i + 1, goal + 1)) and goal > i
+                        or loop is None or goal not in loop.nodes):
+                    continue        # another way into the middle of the loop would do harm
+                self.replace[val.idx] = f'JMP {self.code.spelling[str(self.nodes[goal][1])]}'
+                if any(not facts <= now for facts, now in zip(self.facts.before[goal], state)):
+                    return          # the new way to the label changes the facts
+                break
+
+    # Labels that control certainly reaches from node j by loads, compares and branches.
+    def _decided(self, j: int, state: KnownFacts) -> list[int]:
+        """The farthest one first; only those behind a decided branch where the result of the
+        loads and compares is not needed."""
+        regs = {r: Facts._number(state[k]) for r, k in _REG_INDEX.items()}
+        known = dict(state[3])
+        flags: dict[str, bool] = {}
+        changed: set[str] = set()
+        labels: list[int] = []
+        decided = False
+
+        def value_of(ins: Ins) -> int | None:
+            """Constant operand."""
+            if ins.mode == 'imm':
+                value = imm_value(ins.operand or '')
+                return value[1] if value[0] == 'imm' else None
+            return known.get(ins.key)
+
+        for _ in range(40):
+            kind, val = self.nodes[j]
+            if kind == 'label':
+                if decided and not changed & self.live_in[j] and '@' not in val and val not in self.flow.twice:
+                    labels.insert(0, j)
+            elif kind != 'ins':
+                break
+            elif val.op in BRANCH_FLAG or val.op in _JUMPS:
+                flag = BRANCH_FLAG.get(val.op)
+                target = self.flow.target[j]
+                if target is None or flag is not None and flag not in flags:
+                    break
+                if flag is None or flags[flag] == (val.op in ('BCS', 'BEQ', 'BMI', 'BVS')):
+                    decided = decided or flag is not None
+                    j = target
+                    continue
+                decided = True
+            elif (val.mode not in ('imm', 'abs') or val.volatile or val.mode == 'abs' and (val.key is None or val.base in self.facts.hidden)
+                    or val.op not in ('LDA', 'LDX', 'LDY', 'CMP', 'CPX', 'CPY', 'ORA', 'AND', 'EOR')):
+                break
+            else:
+                n = value_of(val)
+                r = 'A' if val.op in ('CMP', 'ORA', 'AND', 'EOR') else val.op[2]
+                a = regs[r]
+                flags = {f: v for f, v in flags.items() if f == 'V' or f == 'C' and val.op[0] != 'C'}
+                changed |= NZ
+                if val.op[0] == 'C':
+                    changed.add('C')
+                    if a is not None and n is not None:
+                        flags |= {'C': a >= n, 'Z': a == n, 'N': bool(a - n & 0x80)}
+                else:
+                    if val.op[0] != 'L':
+                        both = a is not None and n is not None
+                        n = {'ORA': cast(int, a) | cast(int, n), 'AND': cast(int, a) & cast(int, n),
+                             'EOR': cast(int, a) ^ cast(int, n)}[val.op] if both else None
+                    regs[r] = n
+                    changed.add(r)
+                    if n is not None:
+                        flags |= {'Z': n == 0, 'N': n >= 0x80}
+            if not self.flow.falls[j]:
+                break
+            j += 1
+        return labels
+
+    # Loads and transfers of a value that the register already has, or that another register has,
+    # and stores of a value that the variable already has.
     def _redundant_loads(self) -> None:
         """They do not change any value, so all can go at once.  A variable in another register:
-        LDA m → TXA (shorter and faster)."""
+        LDA m → TXA (shorter and faster).  The store of an argument stays even if the parameter
+        still has the value from the last call: the procedure may lose it, see `lost`."""
         for i, (kind, val) in enumerate(self.nodes):
             if kind != 'ins':
                 continue
             ins: Ins = val
             regs = self.facts.before[i]
+            if ins.op in STORE_OPS:
+                if (ins.mode == 'abs' and ins.key is not None and not ins.volatile and ins.base not in self.facts.hidden
+                        and self.lost.get(ins.key, set()) <= {ins.proc}):
+                    held = frozenset([('imm', 0)]) if ins.op == 'STZ' else regs[_REG_INDEX[ins.op[2]]]
+                    n = self.facts._number(held)
+                    if ('cell', ins.key) in held or n is not None and (ins.key, n) in regs[3]:
+                        self.delete.add(ins.idx)
+                continue
             if ins.op in ('TAX', 'TAY', 'TXA', 'TYA'):
                 if regs[_REG_INDEX[ins.op[1]]] & regs[_REG_INDEX[ins.op[2]]] and not NZ & ins.live_out:
                     self.delete.add(ins.idx)

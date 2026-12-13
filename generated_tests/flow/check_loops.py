@@ -103,6 +103,8 @@ CASES = [
     ('WORD index: end is a multiple of 256', 'for w = 0 to 256\n b[w] = 7\nend', '6502', r'C(MP|PX|PY).*', 0),
     ('WORD index: high byte is constant', 'for w = 0 to 200\n b[w] = 7\nend', '6502', r'.*_MAIN\$.*', 0),
     ('WORD index, changed in the body', 'w = 0\nwhile w < 290\n b[w] = 7\n w += 3\nend', '6502', r'ADC.*', 1),
+    ('WHILE: test at the end', 'w = 0\nwhile w < 290\n b[w] = 7\n w += 3\nend', '6502', r'JMP.*', 0),
+    ('WHILE with two conditions', 'i = 0\nwhile i < 40 && a[i] != 5\n i += 1\nend', '6502', r'JMP.*', 0),
     ('WORD counter in X and Y', 'for w = 0 to 1000\n n = n + 1\nend', '65c02', r'.*_MAIN\$W.*', 0),
     ('WORD index, the base changes', 'for w = 0 to 280\n p[w] = 7\n p += 1\nend', '6502', r'ADC.*', 2),
     ('sequence of calls', 'for i = 0 to 40\n a[1] = 7\n saves()\n a[2] = 7\n saves()\n a[3] = 7\nend', '6502', r'LDA #\$07', 0),

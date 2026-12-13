@@ -187,7 +187,6 @@ __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 47:     wi = 2
 	LDA #$02
 	STA _MAIN$WI
-	STX _MAIN$WI+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/223-long-array-var-index/223-long-array-var-index.zap 48:     larr[wi] = $11223344
 	STX __TMP4
 	ASL A

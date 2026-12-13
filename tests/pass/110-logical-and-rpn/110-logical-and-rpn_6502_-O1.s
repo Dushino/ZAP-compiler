@@ -44,17 +44,9 @@ _MAIN$R                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/110-logical-and-rpn/110-logical-and-rpn.zap 4:     byte a = 5
 ; /home/dusan/src/ZAP-compiler/tests/pass/110-logical-and-rpn/110-logical-and-rpn.zap 5:     byte b = 10
 ; /home/dusan/src/ZAP-compiler/tests/pass/110-logical-and-rpn/110-logical-and-rpn.zap 6:     byte c = 3
-	LDA #$03
 ; /home/dusan/src/ZAP-compiler/tests/pass/110-logical-and-rpn/110-logical-and-rpn.zap 7:     byte d = 3
-	STA _MAIN$D
 ; /home/dusan/src/ZAP-compiler/tests/pass/110-logical-and-rpn/110-logical-and-rpn.zap 9:     byte r = (a < b) && (c == d)
-	CMP _MAIN$D
-	BNE __ZAP_bool_false_2
 	LDA #$01
-	JMP __ZAP_bool_end_3
-__ZAP_bool_false_2:
-	LDA #$00
-__ZAP_bool_end_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/110-logical-and-rpn/110-logical-and-rpn.zap 10:     result = r
 	STA _RESULT
 	RTS

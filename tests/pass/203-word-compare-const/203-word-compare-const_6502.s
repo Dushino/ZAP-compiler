@@ -144,14 +144,8 @@ __ZAP_endif_18:
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 46:     if i <= 511
 	LDX _MAIN$I+1
-	CPX #$01
+	CPX #$02
 	BCC __ZAP_then_23
-	BNE __ZAP_REL_ELSE_TMP_24
-	LDA _MAIN$I
-	CMP #$FF
-	BCC __ZAP_then_23
-	BEQ __ZAP_then_23
-__ZAP_REL_ELSE_TMP_24:
 	JMP __ZAP_else_21
 __ZAP_then_23:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 47:         result += 100

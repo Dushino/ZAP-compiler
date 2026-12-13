@@ -113,8 +113,6 @@ __ZAP_else_1:
 	LDA #$02
 	STA __MATH1
 	STZ __MATH1+1
-	STZ __MATH1+2
-	STZ __MATH1+3
 	JSR MUL32
 	LDA __MATH0
 	STA _LARR+4
@@ -189,12 +187,9 @@ __ZAP_else_5:
 	INC _RESULT
 __ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 37:     i = 0
-	STZ _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 38:     while i < 3
 	LDX #$00
-__ZAP_while_13:
-	CPX #$03
-	BCS __ZAP_endwhile_14
+__ZAP_while_body_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 39:         larr[0] += 1
 	LDA _LARR
 	STA __MATH0
@@ -218,8 +213,8 @@ __ZAP_while_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 40:         i = i + 1
 	INX
 	STX _MAIN$I
-	JMP __ZAP_while_13
-__ZAP_endwhile_14:
+	CPX #$03
+	BCC __ZAP_while_body_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/237-long-array-compound/237-long-array-compound.zap 42:     if larr[0] == 1003
 	LDA _LARR+3
 	BNE __ZAP_else_16

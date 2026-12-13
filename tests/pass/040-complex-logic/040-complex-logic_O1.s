@@ -43,16 +43,14 @@ _MAIN$B                 = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/040-complex-logic/040-complex-logic.zap 5:     byte b = 0
 	STZ _MAIN$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/040-complex-logic/040-complex-logic.zap 7:     while a == 1
-__ZAP_while_1:
-	LDA _MAIN$A
-	CMP #$01
-	BNE __ZAP_endwhile_2
+	LDA #$00
+__ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/040-complex-logic/040-complex-logic.zap 8:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/040-complex-logic/040-complex-logic.zap 9:         a = b
 	STZ _MAIN$A
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+	CMP #$01
+	BEQ __ZAP_while_body_3
 	RTS
 
 

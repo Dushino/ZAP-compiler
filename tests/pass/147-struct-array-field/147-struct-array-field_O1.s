@@ -77,17 +77,12 @@ _MAIN$SUM               = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 47:     if s.data[0] == 11
 	LDA #$0B
 	CMP #$0B
-	BNE __ZAP_else_1
+	BNE __ZAP_then_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 48:         result = result + 1     ; 1
 	INC _RESULT
-__ZAP_else_1:
-; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 50:     if s.data[3] == 44
-	LDA #$2C
-	CMP #$2C
-	BNE __ZAP_else_4
+__ZAP_then_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 51:         result = result + 1     ; 2
 	INC _RESULT
-__ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 55:     i = 2
 	LDA #$02
 	STA _MAIN$I
@@ -105,24 +100,14 @@ __ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 60:     if s.data[i] == 33
 	LDA _MAIN$S,Y
 	CMP #$21
-	BNE __ZAP_else_10
+	BNE __ZAP_then_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 61:         result = result + 1     ; 4
 	INC _RESULT
-__ZAP_else_10:
-; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 65:     if p.data[0] == 1
-	LDA #$01
-	CMP #$01
-	BNE __ZAP_else_13
+__ZAP_then_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 66:         result = result + 1     ; 5
 	INC _RESULT
-__ZAP_else_13:
-; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 68:     if p.data[3] == 4
-	LDA #$04
-	CMP #$04
-	BNE __ZAP_else_16
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 69:         result = result + 1     ; 6
 	INC _RESULT
-__ZAP_else_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 73:     sum = 0
 	STZ _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/147-struct-array-field/147-struct-array-field.zap 74:     for j = 0 to 4

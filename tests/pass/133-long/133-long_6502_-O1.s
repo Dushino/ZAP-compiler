@@ -185,9 +185,8 @@ _MAIN:
 	CMP #$9C
 	BNE __ZAP_CMP32_DECIDE_4
 	LDA __MATH0
-	CMP #$40
+	CMP #$41
 __ZAP_CMP32_DECIDE_4:
-	BEQ __ZAP_else_1
 	BCC __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/133-long/133-long.zap 18:      c = c + 1 ; $C0F9
 	INC _C

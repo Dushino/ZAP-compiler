@@ -38,14 +38,12 @@ _MAIN$VAL               = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/029-loop-termination/029-loop-termination.zap 5:     val = 0
 	STZ _MAIN$VAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/029-loop-termination/029-loop-termination.zap 7:     while val < 5
-__ZAP_while_1:
-	LDA _MAIN$VAL
-	CMP #$05
-	BCS __ZAP_endwhile_2
+__ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/029-loop-termination/029-loop-termination.zap 8:         val = val + 1
 	INC _MAIN$VAL
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+	LDA _MAIN$VAL
+	CMP #$05
+	BCC __ZAP_while_body_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/029-loop-termination/029-loop-termination.zap 11:     result = val
 	STA _RESULT
 	RTS

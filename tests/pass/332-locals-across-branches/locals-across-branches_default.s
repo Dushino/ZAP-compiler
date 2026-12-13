@@ -119,17 +119,17 @@ _WHILE_SKIPPED$Z        = __LVSLOT_2
 	ADC #$01
 	STA _WHILE_SKIPPED$Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/332-locals-across-branches/locals-across-branches.zap 34:     while y < zero
-__ZAP_while_6:
-	LDA _WHILE_SKIPPED$Y
-	CMP _ZERO
-	BCS __ZAP_endwhile_7
+	JMP __ZAP_while_6
+__ZAP_while_body_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/332-locals-across-branches/locals-across-branches.zap 35:         x = 1
 	LDA #$01
 	STA _WHILE_SKIPPED$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/332-locals-across-branches/locals-across-branches.zap 36:         y += 1
 	INC _WHILE_SKIPPED$Y
-	JMP __ZAP_while_6
-__ZAP_endwhile_7:
+__ZAP_while_6:
+	LDA _WHILE_SKIPPED$Y
+	CMP _ZERO
+	BCC __ZAP_while_body_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/332-locals-across-branches/locals-across-branches.zap 38:     r[1] += x
 	LDA _R+2
 	LDX _R+3
@@ -293,12 +293,8 @@ __ZAP_repeat_25:
 	STA _REPEAT_BREAK$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/332-locals-across-branches/locals-across-branches.zap 88:         if i > 2
 	LDA _REPEAT_BREAK$I
-	CMP #$02
-	BEQ __ZAP_REL_ELSE_TMP_31
-	BCS __ZAP_then_30
-__ZAP_REL_ELSE_TMP_31:
-	JMP __ZAP_else_28
-__ZAP_then_30:
+	CMP #$03
+	BCC __ZAP_else_28
 ; /home/dusan/src/ZAP-compiler/tests/pass/332-locals-across-branches/locals-across-branches.zap 89:             break
 	JMP __ZAP_endrepeat_27
 	JMP __ZAP_endif_29
@@ -308,20 +304,17 @@ __ZAP_endif_29:
 	LDA #$01
 	STA _REPEAT_BREAK$X
 	LDA _REPEAT_BREAK$I
-	CMP #$64
-	BEQ __ZAP_REL_ELSE_TMP_32
-	BCS __ZAP_endrepeat_27
-__ZAP_REL_ELSE_TMP_32:
-	JMP __ZAP_repeat_25
+	CMP #$65
+	BCC __ZAP_repeat_25
 __ZAP_endrepeat_27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/332-locals-across-branches/locals-across-branches.zap 93:     r[5] += x
 	LDA _R+10
 	LDX _R+11
 	CLC
 	ADC _REPEAT_BREAK$X
-	BCC __ZAP_NO_CARRY_33
+	BCC __ZAP_NO_CARRY_31
 	INX
-__ZAP_NO_CARRY_33:
+__ZAP_NO_CARRY_31:
 	STA _R+10
 	STX _R+11
 	RTS
@@ -342,7 +335,7 @@ _DEFAULT_FIRST$Y        = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/332-locals-across-branches/locals-across-branches.zap 100:     switch n
 	LDA _DEFAULT_FIRST$N
 	CMP #$C8
-	BEQ __ZAP_case_36
+	BEQ __ZAP_case_34
 ; /home/dusan/src/ZAP-compiler/tests/pass/332-locals-across-branches/locals-across-branches.zap 102:             y = n + 1
 	LDA _DEFAULT_FIRST$N
 	CLC
@@ -353,7 +346,7 @@ _DEFAULT_FIRST$Y        = __LVSLOT_3
 	SEC
 	SBC _DEFAULT_FIRST$Y
 	JSR _TRACE
-__ZAP_case_36:
+__ZAP_case_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/332-locals-across-branches/locals-across-branches.zap 105:             return x
 	LDA _DEFAULT_FIRST$X
 	RTS

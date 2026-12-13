@@ -204,15 +204,15 @@ __ZAP_endswitch_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 62:     vi = 0
 	STZ _VI
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 63:     while vi < 5
-__ZAP_while_13:
-	LDA _VI
-	CMP #$05
-	BCS __ZAP_endwhile_14
+	JMP __ZAP_while_13
+__ZAP_while_body_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 64:         vi += 2
 	INC _VI
 	INC _VI
-	JMP __ZAP_while_13
-__ZAP_endwhile_14:
+__ZAP_while_13:
+	LDA _VI
+	CMP #$05
+	BCC __ZAP_while_body_15
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 66:     rb[7] = vi                  ; 06
 	LDA _VI
 	STA _RB+7

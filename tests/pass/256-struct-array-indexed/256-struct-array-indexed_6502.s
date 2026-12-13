@@ -80,12 +80,8 @@ __ZAP_for_body_1:
 	STA _SPRITES+1,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 36:         if sprites[i].x > 200
 	LDA _SPRITES,Y
-	CMP #$C8
-	BEQ __ZAP_REL_ELSE_TMP_8
-	BCS __ZAP_then_7
-__ZAP_REL_ELSE_TMP_8:
-	JMP __ZAP_else_5
-__ZAP_then_7:
+	CMP #$C9
+	BCC __ZAP_else_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 37:             sprites[i].dx = 0
 	LDA #$00
 	STA _SPRITES+2,Y
@@ -111,7 +107,7 @@ _MAIN$K                 = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 45:     for i = 0 to 8
 	LDA #$00
 	STA _MAIN$I
-__ZAP_for_body_9:
+__ZAP_for_body_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 46:         sprites[i].x = i
 	LDA _MAIN$I
 	ASL A
@@ -133,7 +129,7 @@ __ZAP_for_body_9:
 	INC _MAIN$I
 	LDA _MAIN$I
 	CMP #$08
-	BCC __ZAP_for_body_9
+	BCC __ZAP_for_body_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/256-struct-array-indexed/256-struct-array-indexed.zap 51:     sprites[7].x = 200
 	LDA #$C8
 	STA _SPRITES+28
@@ -214,9 +210,9 @@ __ZAP_for_body_9:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_13
+	BCC __ZAP_NO_CARRY_12
 	INC __TMP4
-__ZAP_NO_CARRY_13:
+__ZAP_NO_CARRY_12:
 	LDX __TMP4
 	CLC
 	ADC #<_BIGRECS
@@ -278,9 +274,9 @@ __ZAP_NO_CARRY_13:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_14
+	BCC __ZAP_NO_CARRY_13
 	INC __TMP4
-__ZAP_NO_CARRY_14:
+__ZAP_NO_CARRY_13:
 	LDX __TMP4
 	CLC
 	ADC #<_RECS
@@ -303,9 +299,9 @@ __ZAP_NO_CARRY_14:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_15
+	BCC __ZAP_NO_CARRY_14
 	INC __TMP4
-__ZAP_NO_CARRY_15:
+__ZAP_NO_CARRY_14:
 	LDX __TMP4
 	CLC
 	ADC #<_RECS

@@ -172,7 +172,6 @@ __ZAP_else_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 54:     i = 200
 	LDA #$C8
 	STA _MAIN$I
-	STZ _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 55:     arr[i] = 5678
 	STZ __TMP4
 	ASL A

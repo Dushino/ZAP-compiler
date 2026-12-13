@@ -37,8 +37,7 @@ _MAIN:
 	STA _MAIN$EXPR
 ; /home/dusan/src/ZAP-compiler/tests/pass/063-expressions-complex/063-expressions-complex.zap 6:     if ((expr > 5) && (expr < 20)) || (expr == 0) 
 	LDA _MAIN$EXPR
-	CMP #$05
-	BEQ __ZAP_cond_next_5
+	CMP #$06
 	BCC __ZAP_cond_next_5
 	LDA _MAIN$EXPR
 	CMP #$14

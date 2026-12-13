@@ -136,10 +136,7 @@ _BY_POINTER$N           = __LVSLOT_4
 	STA _LIMIT
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 36:     while i < limit
 	LDX #>_LIMIT
-__ZAP_while_1:
-	LDA _BY_POINTER$I
-	CMP _LIMIT
-	BCS __ZAP_endwhile_2
+__ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 37:         i += 1
 	INC _BY_POINTER$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 38:         n += 1
@@ -147,13 +144,15 @@ __ZAP_while_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 39:         if i == 2
 	LDA _BY_POINTER$I
 	CMP #$02
-	BNE __ZAP_while_1
+	BNE __ZAP_else_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 40:             set(@limit, 6)
 	LDA #<_LIMIT
 	LDY #$06
 	JSR _SET
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+__ZAP_else_4:
+	LDA _BY_POINTER$I
+	CMP _LIMIT
+	BCC __ZAP_while_body_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 43:     r[0] = n
 	LDA _BY_POINTER$N
 	LDX #$00
@@ -224,14 +223,23 @@ __ZAP_repeat_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 62:         n += 1
 	INC _BY_ASM$N
 	LDA _BY_ASM$X
-	CMP #$09
-	BEQ __ZAP_repeat_11
+	CMP #$0A
 	BCC __ZAP_repeat_11
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 64:     r[2] = n * 100 + x
 	LDA _BY_ASM$N
 	STA __TMP3
 	LDX #$00
 	STX __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_14
+	INC __TMP4
+__ZAP_NO_CARRY_14:
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
@@ -242,22 +250,12 @@ __ZAP_NO_CARRY_15:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	ASL A
-	ROL __TMP4
-	ADC __TMP3
-	BCC __ZAP_NO_CARRY_16
-	INC __TMP4
-__ZAP_NO_CARRY_16:
-	ASL A
-	ROL __TMP4
-	ASL A
-	ROL __TMP4
 	LDX __TMP4
 	CLC
 	ADC _BY_ASM$X
-	BCC __ZAP_NO_CARRY_17
+	BCC __ZAP_NO_CARRY_16
 	INX
-__ZAP_NO_CARRY_17:
+__ZAP_NO_CARRY_16:
 	STA _R+4
 	STX _R+5
 	RTS
@@ -276,7 +274,7 @@ _BY_TABLE$I             = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 71:     for i = 0 to 2
 	LDA #$00
 	STA _BY_TABLE$I
-__ZAP_for_body_18:
+__ZAP_for_body_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 72:         table[i]^ = table[i]^ + 1
 	ASL A
 	TAX
@@ -287,12 +285,22 @@ __ZAP_for_body_18:
 	INC _BY_TABLE$I
 	LDA _BY_TABLE$I
 	CMP #$02
-	BCC __ZAP_for_body_18
+	BCC __ZAP_for_body_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 74:     r[3] = limit * 100 + other
 	LDA _LIMIT
 	STA __TMP3
 	LDX #$00
 	STX __TMP4
+	ASL A
+	ROL __TMP4
+	ADC __TMP3
+	BCC __ZAP_NO_CARRY_21
+	INC __TMP4
+__ZAP_NO_CARRY_21:
+	ASL A
+	ROL __TMP4
+	ASL A
+	ROL __TMP4
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
@@ -303,22 +311,12 @@ __ZAP_NO_CARRY_22:
 	ROL __TMP4
 	ASL A
 	ROL __TMP4
-	ASL A
-	ROL __TMP4
-	ADC __TMP3
-	BCC __ZAP_NO_CARRY_23
-	INC __TMP4
-__ZAP_NO_CARRY_23:
-	ASL A
-	ROL __TMP4
-	ASL A
-	ROL __TMP4
 	LDX __TMP4
 	CLC
 	ADC _OTHER
-	BCC __ZAP_NO_CARRY_24
+	BCC __ZAP_NO_CARRY_23
 	INX
-__ZAP_NO_CARRY_24:
+__ZAP_NO_CARRY_23:
 	STA _R+6
 	STX _R+7
 	RTS
@@ -341,12 +339,12 @@ _BY_WORD_POINTER$I      = __LVSLOT_2
 	STA _BIG+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 81:     for i = 0 to 3
 	STA _BY_WORD_POINTER$I
-__ZAP_for_body_25:
+__ZAP_for_body_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 82:         big += 1
 	INC _BIG
-	BNE __ZAP_INC_WORD_29
+	BNE __ZAP_INC_WORD_28
 	INC _BIG+1
-__ZAP_INC_WORD_29:
+__ZAP_INC_WORD_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 83:         p^ = p^ + 10
 	LDY #$01
 	LDA (_BY_WORD_POINTER$P),Y
@@ -355,9 +353,9 @@ __ZAP_INC_WORD_29:
 	LDA (_BY_WORD_POINTER$P),Y
 	CLC
 	ADC #$0A
-	BCC __ZAP_NO_CARRY_30
+	BCC __ZAP_NO_CARRY_29
 	INX
-__ZAP_NO_CARRY_30:
+__ZAP_NO_CARRY_29:
 	STA (_BY_WORD_POINTER$P),Y
 	INY
 	TXA
@@ -365,7 +363,7 @@ __ZAP_NO_CARRY_30:
 	INC _BY_WORD_POINTER$I
 	LDA _BY_WORD_POINTER$I
 	CMP #$03
-	BCC __ZAP_for_body_25
+	BCC __ZAP_for_body_24
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 85:     r[4] = big
 	LDA _BIG
 	LDX _BIG+1
@@ -387,7 +385,7 @@ _BY_STRUCT_POINTER$I    = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 91:     for i = 0 to 3
 	LDA #$00
 	STA _BY_STRUCT_POINTER$I
-__ZAP_for_body_31:
+__ZAP_for_body_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 92:         st.w += 1
 	CLC
 	LDA _ST+1
@@ -404,9 +402,9 @@ __ZAP_for_body_31:
 	LDA (_BY_STRUCT_POINTER$P),Y
 	CLC
 	ADC #$05
-	BCC __ZAP_NO_CARRY_35
+	BCC __ZAP_NO_CARRY_34
 	INX
-__ZAP_NO_CARRY_35:
+__ZAP_NO_CARRY_34:
 	STA (_BY_STRUCT_POINTER$P),Y
 	INY
 	TXA
@@ -420,7 +418,7 @@ __ZAP_NO_CARRY_35:
 	INC _BY_STRUCT_POINTER$I
 	LDA _BY_STRUCT_POINTER$I
 	CMP #$03
-	BCC __ZAP_for_body_31
+	BCC __ZAP_for_body_30
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 96:     r[5] = st.w
 	LDA _ST+1
 	LDX _ST+2
@@ -451,7 +449,7 @@ _BY_ELEMENT$I           = __LVSLOT_2
 	LDA #$00
 	TAY
 	TAX
-__ZAP_for_body_36:
+__ZAP_for_body_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 105:         p^ = arr[2] + arr[2]
 	LDA _ARR+2
 	CLC
@@ -459,7 +457,7 @@ __ZAP_for_body_36:
 	STA (_BY_ELEMENT$P),Y
 	INX
 	CPX #$05
-	BCC __ZAP_for_body_36
+	BCC __ZAP_for_body_35
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 107:     r[7] = arr[2]
 	LDA _ARR+2
 	LDX #$00
@@ -486,17 +484,17 @@ _CONSTANTS$FLAG         = __LVSLOT_4
 	LDA #$01
 	LDX #$00
 	TAY
-__ZAP_for_body_40:
+__ZAP_for_body_39:
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 117:         flag = 0
 	STX _CONSTANTS$FLAG
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 118:         if arr[i] == 32
 	LDA _ARR,Y
 	CMP #$20
-	BNE __ZAP_else_44
+	BNE __ZAP_else_43
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 119:             flag = 5
 	LDA #$05
 	STA _CONSTANTS$FLAG
-__ZAP_else_44:
+__ZAP_else_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 121:         low1 = low1 + flag
 	LDA _CONSTANTS$LOW1
 	CLC
@@ -509,9 +507,9 @@ __ZAP_else_44:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_47
+	BCC __ZAP_NO_CARRY_46
 	INC __TMP4
-__ZAP_NO_CARRY_47:
+__ZAP_NO_CARRY_46:
 	CLC
 	ADC _CONSTANTS$T
 	STA _CONSTANTS$T
@@ -520,7 +518,7 @@ __ZAP_NO_CARRY_47:
 	STA _CONSTANTS$T+1
 	INY
 	CPY #$05
-	BCC __ZAP_for_body_40
+	BCC __ZAP_for_body_39
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 124:     r[8] = t
 	LDA _CONSTANTS$T
 	LDX _CONSTANTS$T+1

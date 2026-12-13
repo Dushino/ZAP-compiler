@@ -41,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   loop is tested with one compare in most passes. The low byte of the counter, or the whole
   counter, stays in `X` / `Y`. `for i = 0 to 2000 / flags[i] = 1` takes 16 cycles per pass
   instead of 31.
+- **`while` loops** test the condition at the end (also without `-O1`): one branch per pass instead
+  of a branch and a `JMP`. With `-O1` the first test is omitted when its result is known.
+- **Comparisons with constants**: `x <= 5` is tested as `x < 6` and `w > 255` as `w >= 256`, which
+  needs one branch, or one byte, less (also without `-O1`).
+- A store of a value that the variable already has on every path is removed.
 - **Calls**: the compiler knows which registers and variables every routine changes (also
   `#asm` routines that save and restore registers), so values survive a call.
 - Values of registers and variables are followed across branches and labels. A variable

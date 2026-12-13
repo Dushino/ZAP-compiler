@@ -1042,11 +1042,7 @@ _FAR_LOOPS:
 	LDA #$02
 	STA _G
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 124:     while w == 0
-__ZAP_while_15:
-	LDA _W
-	ORA _W+1
-	BEQ __ZAP_while_body_17
-	JMP __ZAP_endwhile_16
+	JMP __ZAP_while_15
 __ZAP_while_body_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 125:         w = 1
 	LDA #$01
@@ -1230,7 +1226,11 @@ __ZAP_while_body_17:
 	CLC
 	ADC #$11
 	STA _G
-	JMP __ZAP_while_15
+__ZAP_while_15:
+	LDA _W
+	ORA _W+1
+	BNE __ZAP_endwhile_16
+	JMP __ZAP_while_body_17
 __ZAP_endwhile_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/333-far-conditions/far-conditions.zap 145:     r[4] = g
 	LDA _G

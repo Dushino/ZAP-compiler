@@ -38,16 +38,17 @@ _MAIN$I                 = __LVSLOT_1
 	LDA #$00
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/053-control-flow-break/053-control-flow-break.zap 6:     while i < 10
-__ZAP_while_1:
-	LDA _MAIN$I
-	CMP #$0A
-	BCS __ZAP_endwhile_2
+	JMP __ZAP_while_1
+__ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/053-control-flow-break/053-control-flow-break.zap 7:         if i == 5
 	CMP #$05
 	BEQ __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/053-control-flow-break/053-control-flow-break.zap 10:         i = i + 1
 	INC _MAIN$I
-	JMP __ZAP_while_1
+__ZAP_while_1:
+	LDA _MAIN$I
+	CMP #$0A
+	BCC __ZAP_while_body_3
 __ZAP_endwhile_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/053-control-flow-break/053-control-flow-break.zap 13:     result = i
 	STA _RESULT

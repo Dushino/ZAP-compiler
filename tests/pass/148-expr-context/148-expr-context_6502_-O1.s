@@ -92,6 +92,10 @@ __ZAP_else_4:
 	LDA #$00
 	STA _MAIN$N
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 58:     while n < val + 5
+	JMP __ZAP_while_7
+__ZAP_while_body_9:
+; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 59:         n = n + 1
+	INC _MAIN$N
 __ZAP_while_7:
 	LDA _VAL
 	CLC
@@ -99,11 +103,7 @@ __ZAP_while_7:
 	STA __TMP0
 	LDA _MAIN$N
 	CMP __TMP0
-	BCS __ZAP_endwhile_8
-; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 59:         n = n + 1
-	INC _MAIN$N
-	JMP __ZAP_while_7
-__ZAP_endwhile_8:
+	BCC __ZAP_while_body_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 61:     if n == 12
 	CMP #$0C
 	BNE __ZAP_else_10
@@ -114,14 +114,13 @@ __ZAP_else_10:
 	LDA #$00
 	STA _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 67:     for i = 0 to val + 5
-	STA _MAIN$I
 	LDA _VAL
 	CLC
 	ADC #$05
 	STA _MAIN$FOR_END_1
 	LDA #$00
 	CMP _MAIN$FOR_END_1
-	BCS __ZAP_endfor_16
+	BCS __ZAP_endif_18
 	TAY
 __ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 68:         cnt = cnt + 1
@@ -130,7 +129,6 @@ __ZAP_for_body_13:
 	STY _MAIN$I
 	CPY _MAIN$FOR_END_1
 	BCC __ZAP_for_body_13
-__ZAP_endfor_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 70:     if cnt == 12
 	LDA _MAIN$CNT
 	CMP #$0C
@@ -138,6 +136,7 @@ __ZAP_endfor_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 71:         result = result + 1     ; 4
 	INC _RESULT
 __ZAP_else_17:
+__ZAP_endif_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 75:     cnt = 0
 	LDA #$00
 	STA _MAIN$CNT
@@ -154,7 +153,7 @@ __ZAP_else_17:
 	STA _MAIN$FOR_END_2
 	LDX _MAIN$I
 	CPX _MAIN$FOR_END_2
-	BCS __ZAP_endfor_23
+	BCS __ZAP_endif_25
 __ZAP_for_body_20:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 77:         cnt = cnt + 1
 	INC _MAIN$CNT
@@ -162,7 +161,6 @@ __ZAP_for_body_20:
 	STX _MAIN$I
 	CPX _MAIN$FOR_END_2
 	BCC __ZAP_for_body_20
-__ZAP_endfor_23:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 79:     if cnt == 9
 	LDA _MAIN$CNT
 	CMP #$09
@@ -170,6 +168,7 @@ __ZAP_endfor_23:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 80:         result = result + 1     ; 5
 	INC _RESULT
 __ZAP_else_24:
+__ZAP_endif_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 84:     if id(val + 5) == 12
 	LDA _VAL
 	CLC

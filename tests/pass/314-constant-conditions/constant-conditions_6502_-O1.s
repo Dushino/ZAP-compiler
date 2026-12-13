@@ -66,7 +66,7 @@ __ZAP_else_1:
 	STA _R+6
 	STX _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 22:     while $20000
-__ZAP_while_5:
+__ZAP_while_body_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 23:         r[3] = r[3] + 1
 	LDA _R+6
 	LDX _R+7
@@ -81,9 +81,9 @@ __ZAP_NO_CARRY_8:
 	LDA _R+6
 	LDX _R+7
 	CMP #$04
-	BNE __ZAP_while_5
+	BNE __ZAP_while_body_7
 	CPX #$00
-	BNE __ZAP_while_5
+	BNE __ZAP_while_body_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 28:     r[4] = 0
 	LDA #$00
 	TAX

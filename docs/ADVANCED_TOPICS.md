@@ -553,7 +553,7 @@ end
 
 The labels describe the structure (the numbers are unique in the whole program):
 ```
-__ZAP_while_*, __ZAP_endwhile_*                       ; WHILE
+__ZAP_while_*, __ZAP_while_body_*, __ZAP_endwhile_*   ; WHILE
 __ZAP_repeat_*, __ZAP_repeat_cond_*, __ZAP_endrepeat_*  ; REPEAT
 __ZAP_for_body_*, __ZAP_for_cont_*, __ZAP_endfor_*    ; FOR
 __ZAP_then_*, __ZAP_else_*, __ZAP_endif_*             ; IF
@@ -612,6 +612,18 @@ __ZAP_endfor_N:
 A `word` loop variable with the step 1 or -1 that the body does not change is only compared for
 equality, the low byte first, because it differs in nearly every pass. When the end is a multiple
 of 256, the test is needed only when the low byte becomes 0.
+
+A `while` loop has the same shape. It is entered at the test, and `continue` goes there, too:
+
+```
+        JMP __ZAP_while_N       ; -O1: omitted when the result of the first test is known
+__ZAP_while_body_N:
+        ...                     ; body
+__ZAP_while_N:
+        LDA i / CMP #$0A        ; i < 10
+        BCC __ZAP_while_body_N
+__ZAP_endwhile_N:
+```
 
 ##### Arrays in Loops
 

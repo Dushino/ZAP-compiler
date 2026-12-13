@@ -156,11 +156,7 @@ __ZAP_for_body_8:
 	LDA _BIG+10
 	STA _F10
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 55:     while k <= 5
-__ZAP_while_12:
-	LDA _MAIN$K
-	CMP #$05
-	BCC __ZAP_while_body_14
-	BNE __ZAP_endwhile_13
+	JMP __ZAP_while_12
 __ZAP_while_body_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 56:         arr[k] = 9
 	TAY
@@ -168,8 +164,10 @@ __ZAP_while_body_14:
 	STA _ARR,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 57:         k = k + 1
 	INC _MAIN$K
-	JMP __ZAP_while_12
-__ZAP_endwhile_13:
+__ZAP_while_12:
+	LDA _MAIN$K
+	CMP #$06
+	BCC __ZAP_while_body_14
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 59:     wi = k
 	STA _WI
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 60:     w2 = arr[2]
@@ -189,24 +187,24 @@ __ZAP_endwhile_13:
 	ADC #>_ARR
 	STA _MAIN$FOR_PTR_1+1
 	LDA #$04
-__ZAP_while_15:
-	LDX _MAIN$W+1
-	BNE __ZAP_endwhile_16
-	LDY _MAIN$W
-	CPY #$08
-	BCC __ZAP_while_body_17
-	BNE __ZAP_endwhile_16
+	JMP __ZAP_while_15
 __ZAP_while_body_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 64:         arr[w] = 4
 	STA (_MAIN$FOR_PTR_1),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 65:         w = w + 1
 	INY
 	STY _MAIN$W
-	BNE __ZAP_while_15
+	BNE __ZAP_INC_WORD_18
 	INX
 	STX _MAIN$W+1
 	INC _MAIN$FOR_PTR_1+1
-	JMP __ZAP_while_15
+__ZAP_INC_WORD_18:
+__ZAP_while_15:
+	LDX _MAIN$W+1
+	BNE __ZAP_endwhile_16
+	LDY _MAIN$W
+	CPY #$09
+	BCC __ZAP_while_body_17
 __ZAP_endwhile_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/250-loop-strength-reduction/250-loop-strength-reduction.zap 67:     ww = w
 	LDA _MAIN$W

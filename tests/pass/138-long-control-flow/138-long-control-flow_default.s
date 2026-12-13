@@ -80,12 +80,8 @@ __ZAP_else_1:
 	STA _RESULT
 __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 17:     while my_long
-__ZAP_while_4:
-	LDA _MAIN$MY_LONG
-	ORA _MAIN$MY_LONG+1
-	ORA _MAIN$MY_LONG+2
-	ORA _MAIN$MY_LONG+3
-	BEQ __ZAP_endwhile_5
+	JMP __ZAP_while_4
+__ZAP_while_body_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 18:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 19:         my_long = 0
@@ -93,8 +89,12 @@ __ZAP_while_4:
 	STZ _MAIN$MY_LONG+1
 	STZ _MAIN$MY_LONG+2
 	STZ _MAIN$MY_LONG+3
-	JMP __ZAP_while_4
-__ZAP_endwhile_5:
+__ZAP_while_4:
+	LDA _MAIN$MY_LONG
+	ORA _MAIN$MY_LONG+1
+	ORA _MAIN$MY_LONG+2
+	ORA _MAIN$MY_LONG+3
+	BNE __ZAP_while_body_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 23:     my_long = 65536
 	STZ _MAIN$MY_LONG
 	STZ _MAIN$MY_LONG+1

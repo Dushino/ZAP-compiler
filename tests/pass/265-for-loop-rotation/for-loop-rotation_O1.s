@@ -384,9 +384,7 @@ __ZAP_INC_WORD_69:
 	STA _MAIN$J
 	LDA #$01
 	STA _MAIN$J+1
-	TAX
-	LDY #$2C
-	JMP __ZAP_for_next_74
+	JMP __ZAP_endfor_75
 __ZAP_for_body_72:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 115:         ws += 1
 	INC _MAIN$WS
@@ -399,7 +397,6 @@ __ZAP_INC_WORD_76:
 	INX
 	STX _MAIN$J+1
 __ZAP_INC_WORD_77:
-__ZAP_for_next_74:
 	CPX #$01
 	BCC __ZAP_for_body_72
 	BNE __ZAP_endfor_75
@@ -407,13 +404,11 @@ __ZAP_for_next_74:
 	BCC __ZAP_for_body_72
 __ZAP_endfor_75:
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 117:     rw[1] = ws                      ; 0000
-	LDA _MAIN$WS
-	LDX _MAIN$WS+1
+	LDA #$00
+	TAX
 	STA _RW+2
 	STX _RW+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 119:     ws = 0
-	STZ _MAIN$WS
-	STZ _MAIN$WS+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/265-for-loop-rotation/for-loop-rotation.zap 120:     for p = @wa to @wa[3] + 1       ; end: expression → FOR_END temp
 	LDA #<_WA
 	LDX #>_WA

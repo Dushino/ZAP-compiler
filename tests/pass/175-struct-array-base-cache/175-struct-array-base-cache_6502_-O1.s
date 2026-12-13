@@ -54,17 +54,12 @@ _MAIN$SUM               = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 35:     if items[0].val == 1
 	LDA #$01
 	CMP #$01
-	BNE __ZAP_else_1
+	BNE __ZAP_then_6
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 36:         result = result + 1     ; 1
 	INC _RESULT
-__ZAP_else_1:
-; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 38:     if items[0].flag == 2
-	LDA #$02
-	CMP #$02
-	BNE __ZAP_else_4
+__ZAP_then_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 39:         result = result + 1     ; 2
 	INC _RESULT
-__ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 43:     items[3].val = 9
 	LDA #$09
 	STA _MAIN$ITEMS+6
@@ -74,17 +69,12 @@ __ZAP_else_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 45:     if items[3].val == 9
 	LDA #$09
 	CMP #$09
-	BNE __ZAP_else_7
+	BNE __ZAP_then_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 46:         result = result + 1     ; 3
 	INC _RESULT
-__ZAP_else_7:
-; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 48:     if items[3].flag == 8
-	LDA #$08
-	CMP #$08
-	BNE __ZAP_else_10
+__ZAP_then_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 49:         result = result + 1     ; 4
 	INC _RESULT
-__ZAP_else_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/175-struct-array-base-cache/175-struct-array-base-cache.zap 53:     i = 2
 	LDA #$02
 	STA _MAIN$I

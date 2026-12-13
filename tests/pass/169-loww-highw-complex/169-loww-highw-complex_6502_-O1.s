@@ -199,13 +199,6 @@ __ZAP_else_12:
 	INC _RESULT
 __ZAP_else_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/169-loww-highw-complex/169-loww-highw-complex.zap 55:     tw = HIGHW(ls.val)
-	STA __MATH0
-	LDA #$00
-	STA __MATH0+1
-	LDA #$BB
-	STA __MATH0+2
-	LDA #$AA
-	STA __MATH0+3
 	LDA #$BB
 	LDX #$AA
 	STA _MAIN$TW

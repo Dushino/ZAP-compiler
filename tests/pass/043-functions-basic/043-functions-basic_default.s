@@ -42,12 +42,8 @@ _ADD2$B                 = __LVSLOT_2
 	STX _ADD2$B
 ; /home/dusan/src/ZAP-compiler/tests/pass/043-functions-basic/043-functions-basic.zap 6:     if a > 5 
 	LDA _ADD2$A
-	CMP #$05
-	BEQ __ZAP_REL_ELSE_TMP_4
-	BCS __ZAP_then_3
-__ZAP_REL_ELSE_TMP_4:
-	JMP __ZAP_else_1
-__ZAP_then_3:
+	CMP #$06
+	BCC __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/043-functions-basic/043-functions-basic.zap 7:         return a
 	LDA _ADD2$A
 	RTS

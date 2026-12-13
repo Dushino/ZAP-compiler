@@ -78,7 +78,7 @@ __ZAP_endif_2:
 	STA _R+6
 	STX _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 22:     while $20000
-__ZAP_while_5:
+__ZAP_while_body_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 23:         r[3] = r[3] + 1
 	LDA _R+6
 	LDX _R+7
@@ -101,9 +101,10 @@ __ZAP_REL_ELSE_TMP_12:
 __ZAP_then_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 25:             break
 	JMP __ZAP_endwhile_6
-	JMP __ZAP_while_5
+	JMP __ZAP_endif_10
 __ZAP_else_9:
-	JMP __ZAP_while_5
+__ZAP_endif_10:
+	JMP __ZAP_while_body_7
 __ZAP_endwhile_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 28:     r[4] = 0
 	LDA #$00

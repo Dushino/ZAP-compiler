@@ -1367,7 +1367,7 @@ __ZAP_else_88:
 ; /home/dusan/src/ZAP-compiler/tests/pass/307-truth-values-2/truth-values-2.zap 221:         res[20] = 2
 	LDA #$02
 	STA _RES+80
-	TXA
+	LDA #$00
 	STA _RES+81
 	STA _RES+82
 	STA _RES+83
@@ -1385,8 +1385,6 @@ __ZAP_endif_89:
 	STA __MATH1
 	LDA _W2+1
 	STA __MATH1+1
-	STX __MATH1+2
-	STX __MATH1+3
 	LDA __MATH0
 	AND __MATH1
 	STA __MATH0
@@ -1407,9 +1405,10 @@ __ZAP_endif_89:
 ; /home/dusan/src/ZAP-compiler/tests/pass/307-truth-values-2/truth-values-2.zap 224:         res[21] = 1
 	LDA #$01
 	STA _RES+84
-	STX _RES+85
-	STX _RES+86
-	STX _RES+87
+	LDA #$00
+	STA _RES+85
+	STA _RES+86
+	STA _RES+87
 	JMP __ZAP_endif_92
 __ZAP_else_91:
 ; /home/dusan/src/ZAP-compiler/tests/pass/307-truth-values-2/truth-values-2.zap 226:         res[21] = 2

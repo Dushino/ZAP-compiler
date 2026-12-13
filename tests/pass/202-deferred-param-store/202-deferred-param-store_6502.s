@@ -66,10 +66,8 @@ _COUNT_BYTES$COUNT      = __LVSLOT_5
 	LDA #$00
 	STA _COUNT_BYTES$COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 14:     while ptr^ != 0
-__ZAP_while_1:
-	LDY #$00
-	LDA (_COUNT_BYTES$PTR),Y
-	BEQ __ZAP_endwhile_2
+	JMP __ZAP_while_1
+__ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 15:         count += 1
 	INC _COUNT_BYTES$COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 16:         ptr += 1        ; modifies __LVSLOT holding 'ptr'
@@ -77,8 +75,10 @@ __ZAP_while_1:
 	BNE __ZAP_INC_WORD_4
 	INC _COUNT_BYTES$PTR+1
 __ZAP_INC_WORD_4:
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+__ZAP_while_1:
+	LDY #$00
+	LDA (_COUNT_BYTES$PTR),Y
+	BNE __ZAP_while_body_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/202-deferred-param-store/202-deferred-param-store.zap 18:     return count
 	LDA _COUNT_BYTES$COUNT
 	RTS

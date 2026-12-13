@@ -101,6 +101,10 @@ __ZAP_endif_5:
 	LDA #$00
 	STA _MAIN$N
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 58:     while n < val + 5
+	JMP __ZAP_while_7
+__ZAP_while_body_9:
+; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 59:         n = n + 1
+	INC _MAIN$N
 __ZAP_while_7:
 	LDA _VAL
 	CLC
@@ -108,11 +112,7 @@ __ZAP_while_7:
 	STA __TMP0
 	LDA _MAIN$N
 	CMP __TMP0
-	BCS __ZAP_endwhile_8
-; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 59:         n = n + 1
-	INC _MAIN$N
-	JMP __ZAP_while_7
-__ZAP_endwhile_8:
+	BCC __ZAP_while_body_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/148-expr-context/148-expr-context.zap 61:     if n == 12
 	LDA _MAIN$N
 	CMP #$0C

@@ -140,10 +140,8 @@ __ZAP_repeat_22:
 	LDA #$00
 	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 47:         while k < 10
-__ZAP_while_25:
-	LDA _MAIN$K
-	CMP #$0A
-	BCS __ZAP_endwhile_26
+	JMP __ZAP_while_25
+__ZAP_while_body_27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 48:             k = k + 1
 	INC _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 49:             if k == 3
@@ -152,9 +150,13 @@ __ZAP_while_25:
 	BNE __ZAP_else_28
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 50:                 break           ; exits while only
 	JMP __ZAP_endwhile_26
-	JMP __ZAP_while_25
+	JMP __ZAP_endif_29
 __ZAP_else_28:
-	JMP __ZAP_while_25
+__ZAP_endif_29:
+__ZAP_while_25:
+	LDA _MAIN$K
+	CMP #$0A
+	BCC __ZAP_while_body_27
 __ZAP_endwhile_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 53:         j = j + k               ; k==3 each time
 	LDA _MAIN$J
@@ -196,10 +198,8 @@ __ZAP_repeat_37:
 	LDA #$00
 	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 70:         while k < 4
-__ZAP_while_40:
-	LDA _MAIN$K
-	CMP #$04
-	BCS __ZAP_endwhile_41
+	JMP __ZAP_while_40
+__ZAP_while_body_42:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 71:             k = k + 1
 	INC _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 72:             if k == 2
@@ -213,8 +213,10 @@ __ZAP_else_43:
 __ZAP_endif_44:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 75:             cnt = cnt + 1
 	INC _MAIN$CNT
-	JMP __ZAP_while_40
-__ZAP_endwhile_41:
+__ZAP_while_40:
+	LDA _MAIN$K
+	CMP #$04
+	BCC __ZAP_while_body_42
 	LDA _MAIN$I
 	CMP #$02
 	BNE __ZAP_repeat_37
@@ -243,10 +245,8 @@ __ZAP_endif_50:
 	LDA #$00
 	STA _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 89:     while i < 3
-__ZAP_while_52:
-	LDA _MAIN$I
-	CMP #$03
-	BCS __ZAP_endwhile_53
+	JMP __ZAP_while_52
+__ZAP_while_body_54:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 90:         k = 0
 	LDA #$00
 	STA _MAIN$K
@@ -274,8 +274,10 @@ __ZAP_endrepeat_57:
 	CLC
 	ADC _MAIN$K
 	STA _MAIN$J
-	JMP __ZAP_while_52
-__ZAP_endwhile_53:
+__ZAP_while_52:
+	LDA _MAIN$I
+	CMP #$03
+	BCC __ZAP_while_body_54
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 100:     if i == 3
 	LDA _MAIN$I
 	CMP #$03

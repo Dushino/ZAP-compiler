@@ -669,16 +669,7 @@ __ZAP_endfor_71:
 	CLC
 	ADC #>_B
 	STA _CHANGED_COUNTER$FOR_PTR_12+1
-__ZAP_while_80:
-	LDX _CHANGED_COUNTER$I+1
-	CPX #$02
-	BCC __ZAP_while_body_82
-	BNE __ZAP_REL_ELSE_TMP_83
-	LDA _CHANGED_COUNTER$I
-	CMP #$58
-	BCC __ZAP_while_body_82
-__ZAP_REL_ELSE_TMP_83:
-	JMP __ZAP_endwhile_81
+	JMP __ZAP_while_80
 __ZAP_while_body_82:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 103:     b[i] = 3
 	LDY _CHANGED_COUNTER$I
@@ -689,11 +680,20 @@ __ZAP_while_body_82:
 	CLC
 	ADC _CHANGED_COUNTER$D
 	STA _CHANGED_COUNTER$I
-	BCC __ZAP_INC_WORD_84
+	BCC __ZAP_INC_WORD_83
 	INC _CHANGED_COUNTER$I+1
 	INC _CHANGED_COUNTER$FOR_PTR_12+1
-__ZAP_INC_WORD_84:
-	JMP __ZAP_while_80
+__ZAP_INC_WORD_83:
+__ZAP_while_80:
+	LDX _CHANGED_COUNTER$I+1
+	CPX #$02
+	BCC __ZAP_REL_ELSE_TMP_84
+	BNE __ZAP_endwhile_81
+	LDA _CHANGED_COUNTER$I
+	CMP #$58
+	BCS __ZAP_endwhile_81
+__ZAP_REL_ELSE_TMP_84:
+	JMP __ZAP_while_body_82
 __ZAP_endwhile_81:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 106:   r[9] = count(@b, 700)                         ; 360
 	LDA #$BC
@@ -717,17 +717,8 @@ __ZAP_endwhile_81:
 	CLC
 	ADC #>_B
 	STA _CHANGED_COUNTER$FOR_PTR_13+1
-__ZAP_while_85:
-	LDX _CHANGED_COUNTER$I+1
-	CPX #$02
-	BCC __ZAP_while_body_87
-	BNE __ZAP_REL_ELSE_TMP_88
-	LDA _CHANGED_COUNTER$I
-	CMP #$58
-	BCC __ZAP_while_body_87
-__ZAP_REL_ELSE_TMP_88:
-	JMP __ZAP_endwhile_86
-__ZAP_while_body_87:
+	JMP __ZAP_while_86
+__ZAP_while_body_88:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 109:     b[i] = 1
 	LDY _CHANGED_COUNTER$I
 	LDA #$01
@@ -752,8 +743,17 @@ __ZAP_while_body_87:
 	CLC
 	ADC #>_B
 	STA _CHANGED_COUNTER$FOR_PTR_13+1
-	JMP __ZAP_while_85
-__ZAP_endwhile_86:
+__ZAP_while_86:
+	LDX _CHANGED_COUNTER$I+1
+	CPX #$02
+	BCC __ZAP_REL_ELSE_TMP_89
+	BNE __ZAP_endwhile_87
+	LDA _CHANGED_COUNTER$I
+	CMP #$58
+	BCS __ZAP_endwhile_87
+__ZAP_REL_ELSE_TMP_89:
+	JMP __ZAP_while_body_88
+__ZAP_endwhile_87:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 112:   r[10] = b[3] * 10 + b[306] + count(@b, 700)   ; 10 + 1 + 362
 	LDA _B+3
 	LDX #$00
@@ -765,9 +765,9 @@ __ZAP_endwhile_86:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_89
+	BCC __ZAP_NO_CARRY_91
 	INC __TMP4
-__ZAP_NO_CARRY_89:
+__ZAP_NO_CARRY_91:
 	ASL A
 	ROL __TMP4
 	LDX __TMP4
@@ -810,7 +810,7 @@ __ZAP_NO_CARRY_89:
 	LDA #$00
 	STA _CHANGED_COUNTER$I
 	STA _CHANGED_COUNTER$I+1
-__ZAP_for_body_90:
+__ZAP_for_body_92:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 114:     step_var(@i)
 	LDA #<_CHANGED_COUNTER$I
 	LDX #>_CHANGED_COUNTER$I
@@ -828,19 +828,19 @@ __ZAP_for_body_90:
 	LDY #$00
 	STA (__TMP0),Y
 	INC _CHANGED_COUNTER$I
-	BNE __ZAP_INC_WORD_94
+	BNE __ZAP_INC_WORD_96
 	INC _CHANGED_COUNTER$I+1
-__ZAP_INC_WORD_94:
+__ZAP_INC_WORD_96:
 	LDX _CHANGED_COUNTER$I+1
 	CPX #$00
-	BCC __ZAP_REL_ELSE_TMP_95
-	BNE __ZAP_endfor_93
+	BCC __ZAP_REL_ELSE_TMP_97
+	BNE __ZAP_endfor_95
 	LDA _CHANGED_COUNTER$I
 	CMP #$28
-	BCS __ZAP_endfor_93
-__ZAP_REL_ELSE_TMP_95:
-	JMP __ZAP_for_body_90
-__ZAP_endfor_93:
+	BCS __ZAP_endfor_95
+__ZAP_REL_ELSE_TMP_97:
+	JMP __ZAP_for_body_92
+__ZAP_endfor_95:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 117:   r[11] = b[4] + b[9] + b[39] + b[34]           ; 4 * 100
 	LDA _B+4
 	LDX #$00
@@ -883,7 +883,7 @@ __ZAP_endfor_93:
 	LDA #$00
 	STA _G
 	STA _G+1
-__ZAP_for_body_97:
+__ZAP_for_body_99:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 119:     step_g()
 	JSR _STEP_G
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 120:     a[g] = 7
@@ -899,19 +899,19 @@ __ZAP_for_body_97:
 	LDY #$00
 	STA (__TMP0),Y
 	INC _G
-	BNE __ZAP_INC_WORD_101
+	BNE __ZAP_INC_WORD_103
 	INC _G+1
-__ZAP_INC_WORD_101:
+__ZAP_INC_WORD_103:
 	LDX _G+1
 	CPX #$01
-	BCC __ZAP_REL_ELSE_TMP_102
-	BNE __ZAP_endfor_100
+	BCC __ZAP_REL_ELSE_TMP_104
+	BNE __ZAP_endfor_102
 	LDA _G
 	CMP #$2C
-	BCS __ZAP_endfor_100
-__ZAP_REL_ELSE_TMP_102:
-	JMP __ZAP_for_body_97
-__ZAP_endfor_100:
+	BCS __ZAP_endfor_102
+__ZAP_REL_ELSE_TMP_104:
+	JMP __ZAP_for_body_99
+__ZAP_endfor_102:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 122:   r[12] = a[2] + a[5] + a[299] + a[256]         ; 7 + 7 + 7 + (1)
 	LDA _A+2
 	LDX #$00
@@ -977,7 +977,7 @@ _NESTED$FOR_PTR_16      = __LVSLOT_6
 	STA _NESTED$FOR_PTR_14
 	LDA #>_A
 	STA _NESTED$FOR_PTR_14+1
-__ZAP_for_body_104:
+__ZAP_for_body_106:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 131:     a[i] = 1
 	LDY _NESTED$I
 	LDA #$01
@@ -986,20 +986,20 @@ __ZAP_for_body_104:
 	CLC
 	ADC #$64
 	STA _NESTED$I
-	BCC __ZAP_INC_WORD_108
+	BCC __ZAP_INC_WORD_110
 	INC _NESTED$I+1
 	INC _NESTED$FOR_PTR_14+1
-__ZAP_INC_WORD_108:
+__ZAP_INC_WORD_110:
 	LDX _NESTED$I+1
 	CPX #$02
-	BCC __ZAP_REL_ELSE_TMP_109
-	BNE __ZAP_endfor_107
+	BCC __ZAP_REL_ELSE_TMP_111
+	BNE __ZAP_endfor_109
 	LDA _NESTED$I
 	CMP #$58
-	BCS __ZAP_endfor_107
-__ZAP_REL_ELSE_TMP_109:
-	JMP __ZAP_for_body_104
-__ZAP_endfor_107:
+	BCS __ZAP_endfor_109
+__ZAP_REL_ELSE_TMP_111:
+	JMP __ZAP_for_body_106
+__ZAP_endfor_109:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 133:   for i = 0 to 600
 	LDA #$00
 	STA _NESTED$I
@@ -1008,32 +1008,32 @@ __ZAP_endfor_107:
 	STA _NESTED$FOR_PTR_15
 	LDA #>_A
 	STA _NESTED$FOR_PTR_15+1
-__ZAP_for_body_111:
+__ZAP_for_body_113:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 134:     if a[i]
 	LDY _NESTED$I
 	LDA (_NESTED$FOR_PTR_15),Y
-	BEQ __ZAP_else_115
+	BEQ __ZAP_else_117
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 135:       t += 1
 	INC _NESTED$T
-	BNE __ZAP_INC_WORD_118
+	BNE __ZAP_INC_WORD_120
 	INC _NESTED$T+1
-__ZAP_INC_WORD_118:
+__ZAP_INC_WORD_120:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 136:       inner_loop()
 	JSR _INNER_LOOP
-	JMP __ZAP_endif_116
-__ZAP_else_115:
-__ZAP_endif_116:
+	JMP __ZAP_endif_118
+__ZAP_else_117:
+__ZAP_endif_118:
 	INC _NESTED$I
-	BNE __ZAP_INC_WORD_119
+	BNE __ZAP_INC_WORD_121
 	INC _NESTED$I+1
 	INC _NESTED$FOR_PTR_15+1
-__ZAP_INC_WORD_119:
+__ZAP_INC_WORD_121:
 	LDA _NESTED$I
 	CMP #$58
-	BNE __ZAP_for_body_111
+	BNE __ZAP_for_body_113
 	LDX _NESTED$I+1
 	CPX #$02
-	BNE __ZAP_for_body_111
+	BNE __ZAP_for_body_113
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 139:   r[13] = t * 100 + b[269] + b[270]             ; 606
 	LDA _NESTED$T
 	LDX _NESTED$T+1
@@ -1077,17 +1077,17 @@ __ZAP_INC_WORD_119:
 	STA _NESTED$FOR_PTR_16
 	LDA #>_A
 	STA _NESTED$FOR_PTR_16+1
-__ZAP_for_body_122:
+__ZAP_for_body_124:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 142:     if a[i]
 	LDY _NESTED$I
 	LDA (_NESTED$FOR_PTR_16),Y
-	BEQ __ZAP_else_126
+	BEQ __ZAP_else_128
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 143:       for j = 299 to 400
 	LDA #$2B
 	STA _NESTED$J
 	LDA #$01
 	STA _NESTED$J+1
-__ZAP_for_body_129:
+__ZAP_for_body_131:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 144:         t += a[j] + a[i]
 	LDY _NESTED$J
 	LDA _A+256,Y
@@ -1116,21 +1116,21 @@ __ZAP_for_body_129:
 	INC _NESTED$J
 	LDA _NESTED$J
 	CMP #$90
-	BNE __ZAP_for_body_129
-	JMP __ZAP_endif_127
-__ZAP_else_126:
-__ZAP_endif_127:
+	BNE __ZAP_for_body_131
+	JMP __ZAP_endif_129
+__ZAP_else_128:
+__ZAP_endif_129:
 	INC _NESTED$I
-	BNE __ZAP_INC_WORD_135
+	BNE __ZAP_INC_WORD_137
 	INC _NESTED$I+1
 	INC _NESTED$FOR_PTR_16+1
-__ZAP_INC_WORD_135:
+__ZAP_INC_WORD_137:
 	LDA _NESTED$I
 	CMP #$58
-	BNE __ZAP_for_body_122
+	BNE __ZAP_for_body_124
 	LDX _NESTED$I+1
 	CPX #$02
-	BNE __ZAP_for_body_122
+	BNE __ZAP_for_body_124
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 148:   r[14] = t                                     ; 6 * (1 + 101)
 	LDA _NESTED$T
 	LDX _NESTED$T+1
@@ -1159,7 +1159,7 @@ _ELEMENTS$FOR_PTR_22    = __LVSLOT_6
 	STA _ELEMENTS$FOR_PTR_17
 	LDA #>_WA
 	STA _ELEMENTS$FOR_PTR_17+1
-__ZAP_for_body_138:
+__ZAP_for_body_140:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 155:     wa[i] = i
 	LDA _ELEMENTS$I
 	LDY #$00
@@ -1171,19 +1171,19 @@ __ZAP_for_body_138:
 	CLC
 	ADC #$02
 	STA _ELEMENTS$FOR_PTR_17
-	BCC __ZAP_INC_WORD_142
+	BCC __ZAP_INC_WORD_144
 	INC _ELEMENTS$FOR_PTR_17+1
-__ZAP_INC_WORD_142:
+__ZAP_INC_WORD_144:
 	INC _ELEMENTS$I
-	BNE __ZAP_INC_WORD_143
+	BNE __ZAP_INC_WORD_145
 	INC _ELEMENTS$I+1
-__ZAP_INC_WORD_143:
+__ZAP_INC_WORD_145:
 	LDA _ELEMENTS$I
 	CMP #$2C
-	BNE __ZAP_for_body_138
+	BNE __ZAP_for_body_140
 	LDX _ELEMENTS$I+1
 	CPX #$01
-	BNE __ZAP_for_body_138
+	BNE __ZAP_for_body_140
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 157:   r[15] = wa[0] + wa[128] + wa[299]             ; 427
 	LDA _WA
 	LDX _WA+1
@@ -1220,7 +1220,7 @@ __ZAP_INC_WORD_143:
 	STA _ELEMENTS$FOR_PTR_18
 	LDA #>_WA
 	STA _ELEMENTS$FOR_PTR_18+1
-__ZAP_for_body_146:
+__ZAP_for_body_148:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 159:     wa[i] += wa[i - 1]
 	LDY #$03
 	LDA (_ELEMENTS$FOR_PTR_18),Y
@@ -1250,19 +1250,19 @@ __ZAP_for_body_146:
 	CLC
 	ADC #$02
 	STA _ELEMENTS$FOR_PTR_18
-	BCC __ZAP_INC_WORD_150
+	BCC __ZAP_INC_WORD_152
 	INC _ELEMENTS$FOR_PTR_18+1
-__ZAP_INC_WORD_150:
+__ZAP_INC_WORD_152:
 	INC _ELEMENTS$I
-	BNE __ZAP_INC_WORD_151
+	BNE __ZAP_INC_WORD_153
 	INC _ELEMENTS$I+1
-__ZAP_INC_WORD_151:
+__ZAP_INC_WORD_153:
 	LDA _ELEMENTS$I
 	CMP #$2C
-	BNE __ZAP_for_body_146
+	BNE __ZAP_for_body_148
 	LDX _ELEMENTS$I+1
 	CPX #$01
-	BNE __ZAP_for_body_146
+	BNE __ZAP_for_body_148
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 161:   r[16] = wa[299]                               ; 44850
 	LDA _WA+598
 	LDX _WA+599
@@ -1276,7 +1276,7 @@ __ZAP_INC_WORD_151:
 	STA _ELEMENTS$FOR_PTR_19
 	LDA #>_LA
 	STA _ELEMENTS$FOR_PTR_19+1
-__ZAP_for_body_154:
+__ZAP_for_body_156:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 163:     la[i] = i
 	LDA _ELEMENTS$I
 	LDY #$00
@@ -1329,13 +1329,13 @@ __ZAP_for_body_154:
 	CLC
 	ADC #$04
 	STA _ELEMENTS$FOR_PTR_19
-	BCC __ZAP_INC_WORD_158
+	BCC __ZAP_INC_WORD_160
 	INC _ELEMENTS$FOR_PTR_19+1
-__ZAP_INC_WORD_158:
+__ZAP_INC_WORD_160:
 	INC _ELEMENTS$I
 	LDA _ELEMENTS$I
 	CMP #$64
-	BNE __ZAP_for_body_154
+	BNE __ZAP_for_body_156
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 166:   r[17] = la[99] - 70000                        ; 99
 	LDA _LA+396
 	STA __MATH0
@@ -1368,7 +1368,7 @@ __ZAP_INC_WORD_158:
 	STA _ELEMENTS$FOR_PTR_20
 	LDA #>_PTS
 	STA _ELEMENTS$FOR_PTR_20+1
-__ZAP_for_body_161:
+__ZAP_for_body_163:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 168:     pts[i].c = low(i)
 	LDA _ELEMENTS$I
 	LDY #$00
@@ -1402,13 +1402,13 @@ __ZAP_for_body_161:
 	CLC
 	ADC #$06
 	STA _ELEMENTS$FOR_PTR_20
-	BCC __ZAP_INC_WORD_165
+	BCC __ZAP_INC_WORD_167
 	INC _ELEMENTS$FOR_PTR_20+1
-__ZAP_INC_WORD_165:
+__ZAP_INC_WORD_167:
 	INC _ELEMENTS$I
 	LDA _ELEMENTS$I
 	CMP #$5A
-	BNE __ZAP_for_body_161
+	BNE __ZAP_for_body_163
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 172:   r[18] = pts[89].c + pts[89].x + pts[89].z[2] + pts[0].z[2]     ; 89 + 267 + 10
 	LDA _PTS+534
 	LDX #$00
@@ -1454,7 +1454,7 @@ __ZAP_INC_WORD_165:
 	STA _ELEMENTS$FOR_PTR_21
 	LDA #>(_PTS+1)
 	STA _ELEMENTS$FOR_PTR_21+1
-__ZAP_for_body_168:
+__ZAP_for_body_170:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 174:     pts[k].x = k
 	LDA _ELEMENTS$K
 	LDY #$00
@@ -1466,13 +1466,13 @@ __ZAP_for_body_168:
 	CLC
 	ADC #$06
 	STA _ELEMENTS$FOR_PTR_21
-	BCC __ZAP_INC_WORD_172
+	BCC __ZAP_INC_WORD_174
 	INC _ELEMENTS$FOR_PTR_21+1
-__ZAP_INC_WORD_172:
+__ZAP_INC_WORD_174:
 	INC _ELEMENTS$K
 	LDA _ELEMENTS$K
 	CMP #$5A
-	BCC __ZAP_for_body_168
+	BCC __ZAP_for_body_170
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 176:   r[19] = pts[89].x + pts[88].c                 ; 177
 	LDA _PTS+535
 	LDX _PTS+536
@@ -1514,9 +1514,9 @@ __ZAP_INC_WORD_172:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_173
+	BCC __ZAP_NO_CARRY_175
 	INC __TMP4
-__ZAP_NO_CARRY_173:
+__ZAP_NO_CARRY_175:
 	ASL A
 	ROL __TMP4
 	LDX __TMP4
@@ -1530,7 +1530,7 @@ __ZAP_NO_CARRY_173:
 	LDX __TMP0+1
 	STA _ELEMENTS$FOR_PTR_22
 	STX _ELEMENTS$FOR_PTR_22+1
-__ZAP_for_body_174:
+__ZAP_for_body_176:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 179:     m[k][i] = 1
 	LDY _ELEMENTS$I
 	LDA #$01
@@ -1542,7 +1542,7 @@ __ZAP_for_body_174:
 	INC _ELEMENTS$I
 	LDA _ELEMENTS$I
 	CMP #$82
-	BNE __ZAP_for_body_174
+	BNE __ZAP_for_body_176
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 182:   r[20] = count(@m[2][0], 130) + m[3][129]      ; 259
 	LDA #<(_M+260)
 	LDX #>(_M+260)
@@ -1574,7 +1574,7 @@ __ZAP_for_body_174:
 	LDA #$00
 	STA _ELEMENTS$I
 	STA _ELEMENTS$I+1
-__ZAP_for_body_180:
+__ZAP_for_body_182:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 184:     small[i] = low(i)
 	LDA _ELEMENTS$I
 	LDY _ELEMENTS$I
@@ -1582,7 +1582,7 @@ __ZAP_for_body_180:
 	INC _ELEMENTS$I
 	LDA _ELEMENTS$I
 	CMP #$14
-	BNE __ZAP_for_body_180
+	BNE __ZAP_for_body_182
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 186:   r[21] = count(@small, 20) + i                 ; 190 + 20
 	LDA #$14
 	STA _COUNT$N
@@ -1619,7 +1619,7 @@ _POINTERS$FOR_PTR_23    = __LVSLOT_6
 	LDX _SCR+1
 	STA _POINTERS$FOR_PTR_23
 	STX _POINTERS$FOR_PTR_23+1
-__ZAP_for_body_186:
+__ZAP_for_body_188:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 194:     poke(scr + i, 1)
 	LDY _POINTERS$I
 	LDA #$01
@@ -1632,9 +1632,9 @@ __ZAP_for_body_186:
 	LDX _POINTERS$I+1
 	CLC
 	ADC #$02
-	BCC __ZAP_NO_CARRY_190
+	BCC __ZAP_NO_CARRY_192
 	INX
-__ZAP_NO_CARRY_190:
+__ZAP_NO_CARRY_192:
 	CLC
 	ADC _FAR
 	STA __TMP0
@@ -1645,16 +1645,16 @@ __ZAP_NO_CARRY_190:
 	LDY #$00
 	STA (__TMP0),Y
 	INC _POINTERS$I
-	BNE __ZAP_INC_WORD_191
+	BNE __ZAP_INC_WORD_193
 	INC _POINTERS$I+1
 	INC _POINTERS$FOR_PTR_23+1
-__ZAP_INC_WORD_191:
+__ZAP_INC_WORD_193:
 	LDA _POINTERS$I
 	CMP #$2C
-	BNE __ZAP_for_body_186
+	BNE __ZAP_for_body_188
 	LDX _POINTERS$I+1
 	CPX #$01
-	BNE __ZAP_for_body_186
+	BNE __ZAP_for_body_188
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 197:   r[22] = count(@a, 700) + count(@b, 700)       ; 600
 	LDA #$BC
 	STA _COUNT$N
@@ -1691,7 +1691,7 @@ __ZAP_INC_WORD_191:
 	LDA #$00
 	STA _POINTERS$I
 	STA _POINTERS$I+1
-__ZAP_for_body_194:
+__ZAP_for_body_196:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 199:     far[i] = 4
 	LDY _POINTERS$I
 	LDA #$04
@@ -1699,13 +1699,13 @@ __ZAP_for_body_194:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 200:     if i == 9
 	LDA _POINTERS$I
 	CMP #$09
-	BNE __ZAP_REL_ELSE_TMP_201
+	BNE __ZAP_REL_ELSE_TMP_203
 	LDX _POINTERS$I+1
 	CPX #$00
-	BEQ __ZAP_then_200
-__ZAP_REL_ELSE_TMP_201:
-	JMP __ZAP_else_198
-__ZAP_then_200:
+	BEQ __ZAP_then_202
+__ZAP_REL_ELSE_TMP_203:
+	JMP __ZAP_else_200
+__ZAP_then_202:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 201:       far += 100            ; the base of the address changes
 	LDA _FAR
 	CLC
@@ -1714,13 +1714,13 @@ __ZAP_then_200:
 	LDA _FAR+1
 	ADC #$00
 	STA _FAR+1
-	JMP __ZAP_endif_199
-__ZAP_else_198:
-__ZAP_endif_199:
+	JMP __ZAP_endif_201
+__ZAP_else_200:
+__ZAP_endif_201:
 	INC _POINTERS$I
 	LDA _POINTERS$I
 	CMP #$14
-	BNE __ZAP_for_body_194
+	BNE __ZAP_for_body_196
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 204:   r[23] = b[9] + b[10] + b[110] + b[119]        ; 4 + 1 + 4 + 4
 	LDA _B+9
 	LDX #$00
@@ -1787,21 +1787,21 @@ _BOUNDS$FOR_PTR_25      = __LVSLOT_6
 	STA _BOUNDS$I+1
 	LDA _BOUNDS$N
 	ORA _BOUNDS$N+1
-	BEQ __ZAP_endfor_207
-__ZAP_for_body_204:
+	BEQ __ZAP_endfor_209
+__ZAP_for_body_206:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 213:     passes += 1
 	INC _BOUNDS$PASSES
 	INC _BOUNDS$I
-	BNE __ZAP_INC_WORD_208
+	BNE __ZAP_INC_WORD_210
 	INC _BOUNDS$I+1
-__ZAP_INC_WORD_208:
+__ZAP_INC_WORD_210:
 	LDA _BOUNDS$I
 	CMP _BOUNDS$N
-	BNE __ZAP_for_body_204
+	BNE __ZAP_for_body_206
 	LDX _BOUNDS$I+1
 	CPX _BOUNDS$N+1
-	BNE __ZAP_for_body_204
-__ZAP_endfor_207:
+	BNE __ZAP_for_body_206
+__ZAP_endfor_209:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 215:   r[24] = passes                                ; 0
 	LDA _BOUNDS$PASSES
 	LDX #$00
@@ -1812,25 +1812,25 @@ __ZAP_endfor_207:
 	STA _BOUNDS$I
 	LDA _BOUNDS$FROM+1
 	STA _BOUNDS$I+1
-	JMP __ZAP_for_next_213
-__ZAP_for_body_211:
+	JMP __ZAP_for_next_215
+__ZAP_for_body_213:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 217:     passes += 1
 	INC _BOUNDS$PASSES
 	INC _BOUNDS$I
-	BNE __ZAP_INC_WORD_215
+	BNE __ZAP_INC_WORD_217
 	INC _BOUNDS$I+1
-__ZAP_INC_WORD_215:
-__ZAP_for_next_213:
+__ZAP_INC_WORD_217:
+__ZAP_for_next_215:
 	LDX _BOUNDS$I+1
 	CPX #$00
-	BCC __ZAP_REL_ELSE_TMP_216
-	BNE __ZAP_endfor_214
+	BCC __ZAP_REL_ELSE_TMP_218
+	BNE __ZAP_endfor_216
 	LDA _BOUNDS$I
 	CMP #$0A
-	BCS __ZAP_endfor_214
-__ZAP_REL_ELSE_TMP_216:
-	JMP __ZAP_for_body_211
-__ZAP_endfor_214:
+	BCS __ZAP_endfor_216
+__ZAP_REL_ELSE_TMP_218:
+	JMP __ZAP_for_body_213
+__ZAP_endfor_216:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 219:   r[25] = passes                                ; 0
 	LDA _BOUNDS$PASSES
 	LDX #$00
@@ -1841,8 +1841,8 @@ __ZAP_endfor_214:
 	STA _BOUNDS$I
 	STA _BOUNDS$I+1
 	LDA _BOUNDS$E
-	BEQ __ZAP_endfor_221
-__ZAP_for_body_218:
+	BEQ __ZAP_endfor_223
+__ZAP_for_body_220:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 221:     a[i] = 1
 	LDY _BOUNDS$I
 	LDA #$01
@@ -1850,8 +1850,8 @@ __ZAP_for_body_218:
 	INC _BOUNDS$I
 	LDA _BOUNDS$I
 	CMP _BOUNDS$E
-	BNE __ZAP_for_body_218
-__ZAP_endfor_221:
+	BNE __ZAP_for_body_220
+__ZAP_endfor_223:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 223:   r[26] = count(@a, 700) + i                    ; 400
 	LDA #$BC
 	STA _COUNT$N
@@ -1882,23 +1882,23 @@ __ZAP_endfor_221:
 	STA _BOUNDS$FOR_PTR_24+1
 	LDA _BOUNDS$I
 	ORA _BOUNDS$I+1
-	BEQ __ZAP_endfor_227
-__ZAP_for_body_224:
+	BEQ __ZAP_endfor_229
+__ZAP_for_body_226:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 225:     a[i] = 2
 	LDY _BOUNDS$I
 	LDA #$02
 	STA (_BOUNDS$FOR_PTR_24),Y
 	LDA _BOUNDS$I
-	BNE __ZAP_INC_WORD_228
+	BNE __ZAP_INC_WORD_230
 	DEC _BOUNDS$I+1
 	DEC _BOUNDS$FOR_PTR_24+1
-__ZAP_INC_WORD_228:
+__ZAP_INC_WORD_230:
 	DEC _BOUNDS$I
 	LDA _BOUNDS$I
-	BNE __ZAP_for_body_224
+	BNE __ZAP_for_body_226
 	LDX _BOUNDS$I+1
-	BNE __ZAP_for_body_224
-__ZAP_endfor_227:
+	BNE __ZAP_for_body_226
+__ZAP_endfor_229:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 227:   r[27] = count(@a, 700)                        ; 1 + 600
 	LDA #$BC
 	STA _COUNT$N
@@ -1923,47 +1923,47 @@ __ZAP_endfor_227:
 	STA _BOUNDS$FOR_PTR_25+1
 	LDA _BOUNDS$N
 	ORA _BOUNDS$N+1
-	BEQ __ZAP_endfor_234
-__ZAP_for_body_231:
+	BEQ __ZAP_endfor_236
+__ZAP_for_body_233:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 230:     if i == 256
 	LDA _BOUNDS$I
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_238
+	BNE __ZAP_REL_ELSE_TMP_240
 	LDX _BOUNDS$I+1
 	CPX #$01
-	BEQ __ZAP_then_237
-__ZAP_REL_ELSE_TMP_238:
-	JMP __ZAP_else_235
-__ZAP_then_237:
+	BEQ __ZAP_then_239
+__ZAP_REL_ELSE_TMP_240:
+	JMP __ZAP_else_237
+__ZAP_then_239:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 231:       continue
-	JMP __ZAP_for_cont_232
-	JMP __ZAP_endif_236
-__ZAP_else_235:
-__ZAP_endif_236:
+	JMP __ZAP_for_cont_234
+	JMP __ZAP_endif_238
+__ZAP_else_237:
+__ZAP_endif_238:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 233:     if a[i] == 0
 	LDY _BOUNDS$I
 	LDA (_BOUNDS$FOR_PTR_25),Y
-	BNE __ZAP_else_239
+	BNE __ZAP_else_241
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 234:       break
-	JMP __ZAP_endfor_234
-	JMP __ZAP_endif_240
-__ZAP_else_239:
-__ZAP_endif_240:
+	JMP __ZAP_endfor_236
+	JMP __ZAP_endif_242
+__ZAP_else_241:
+__ZAP_endif_242:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 236:     passes += 1
 	INC _BOUNDS$PASSES
-__ZAP_for_cont_232:
+__ZAP_for_cont_234:
 	INC _BOUNDS$I
-	BNE __ZAP_INC_WORD_242
+	BNE __ZAP_INC_WORD_244
 	INC _BOUNDS$I+1
 	INC _BOUNDS$FOR_PTR_25+1
-__ZAP_INC_WORD_242:
+__ZAP_INC_WORD_244:
 	LDA _BOUNDS$I
 	CMP _BOUNDS$N
-	BNE __ZAP_for_body_231
+	BNE __ZAP_for_body_233
 	LDX _BOUNDS$I+1
 	CPX _BOUNDS$N+1
-	BNE __ZAP_for_body_231
-__ZAP_endfor_234:
+	BNE __ZAP_for_body_233
+__ZAP_endfor_236:
 ; /home/dusan/src/ZAP-compiler/tests/pass/338-word-counter-loops/word-counter-loops.zap 238:   r[28] = passes + i                            ; 256 + 257 (passes wraps)
 	LDA _BOUNDS$PASSES
 	LDX #$00

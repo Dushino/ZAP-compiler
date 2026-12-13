@@ -38,18 +38,16 @@ GLOBAL_START:
 _HELPER2:
 _HELPER2$A              = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 7:     if a > 10
-	CMP #$0A
-	BEQ __ZAP_else_1
+	CMP #$0B
 	BCC __ZAP_else_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 8:         return
 	RTS
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 11:     if a > 5
-	CMP #$05
-	BEQ __ZAP_else_5
-	BCC __ZAP_else_5
+	CMP #$06
+	BCC __ZAP_else_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 12:         return
-__ZAP_else_5:
+__ZAP_else_4:
 	RTS
 
 
@@ -58,21 +56,19 @@ __ZAP_else_5:
 _HELPER1:
 _HELPER1$PAR1           = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 17:     if par1 > 10
-	CMP #$0A
-	BEQ __ZAP_else_9
-	BCC __ZAP_else_9
+	CMP #$0B
+	BCC __ZAP_else_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 18:         return 1
 	LDA #$01
 	RTS
-__ZAP_else_9:
+__ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 21:     if par1 > 5
-	CMP #$05
-	BEQ __ZAP_else_13
-	BCC __ZAP_else_13
+	CMP #$06
+	BCC __ZAP_else_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 22:         return 2
 	LDA #$02
 	RTS
-__ZAP_else_13:
+__ZAP_else_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/075-early-return/075-early-return.zap 25:     return 3
 	LDA #$03
 	RTS

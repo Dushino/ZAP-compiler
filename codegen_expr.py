@@ -8,7 +8,7 @@ import re
 import sys
 from typing import Any, Callable, Literal, NoReturn, Sequence, cast
 from version import __version__
-from constfold import const_is_true, const_value, fold_expr
+from constfold import const_is_true, const_value, const_width, fold_expr
 from constsubst import subst_const
 from symbols import StructInfo, StructFieldInfo, Symbol, SymbolTable, SemType, StructRegistry
 from sema_types import ExprKind, ExprType
@@ -4656,7 +4656,7 @@ class CodeGen:
 
     # Labels that are only targets of forward jumps (never loop heads).
     _FWD_ONLY_LABEL_RE = re.compile(
-        r"__ZAP_(then|else|endif|REL_ELSE_TMP|REL_TRUE|REL_END|while_body|endwhile|cond_next|cond_true|"
+        r"__ZAP_(then|else|endif|REL_ELSE_TMP|REL_TRUE|REL_END|endwhile|cond_next|cond_true|"
         r"CMP_TRUE|CMP_END|INC_WORD|NO_CARRY|FIELD_NO_CARRY)_\d+$")
     _BRANCH_OPS_ALL: set[str] = {"BEQ", "BNE", "BCC", "BCS", "BMI", "BPL", "BVC", "BVS", "BRA"}
 
@@ -8558,12 +8558,32 @@ class CodeGen:
             return
         self._emit_relational_branch_body(cond, lbl_true=lbl_true, lbl_false=lbl_false)
 
+    # x <= K → x < K + 1 and x > K → x >= K + 1: the carry alone decides.
+    def _simpler_relation(self, cond: BinaryExpr) -> BinaryExpr:
+        """Also x < 1 → x == 0.  Only when the new constant fits into the width of x."""
+        if not isinstance(cond.right, IntLiteral) or cond.op not in (BinOp.LT, BinOp.LE, BinOp.GT, BinOp.GE):
+            return cond
+        left: SemType = self.tc_check(cond.left).sem_type
+        width: int = 2 if left.is_pointer else left.width
+        k: int = const_value(cond.right, width)
+        if k < 0 or const_width(cond.right) > width:
+            return cond
+        less: bool = cond.op in (BinOp.LT, BinOp.LE)
+        if cond.op in (BinOp.LE, BinOp.GT):
+            if k == 0 or k + 1 >= 1 << 8 * width or width == 2 and not k & 0xFF:
+                return cond             # a test for zero (of the low byte), or always the same result
+            return BinaryExpr(cond.left, BinOp.LT if less else BinOp.GE, IntLiteral(k + 1))
+        if k == 1:
+            return BinaryExpr(cond.left, BinOp.EQ if less else BinOp.NE, IntLiteral(0))
+        return cond
+
     # Relational branch with operand types as seen by tc_check (promotions already applied).
     def _emit_relational_branch_body(self, cond: BinaryExpr, *, lbl_true: str, lbl_false: str) -> None:
         """8-bit compares suppress the LDX #$00 of BYTE loads.  A constant on the left side is
         moved to the right one, where it is an immediate operand."""
         if isinstance(cond.left, IntLiteral) and not isinstance(cond.right, IntLiteral):
             cond = BinaryExpr(cond.right, self._REL_SWAPPED[cond.op], cond.left)
+        cond = self._simpler_relation(cond)
         # For 8-bit comparisons, suppress LDX #$00 — only A matters for CMP.
         left_t_br: ExprType = self.tc_check(cond.left)
         right_t_br: ExprType = self.tc_check(cond.right)

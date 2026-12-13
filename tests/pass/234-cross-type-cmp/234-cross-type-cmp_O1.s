@@ -54,14 +54,13 @@ _MAIN$BV                = __LVSLOT_3
 	STZ _MAIN$BV
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 23:     if lv == wv
 	CMP _MAIN$WV+1
-	BNE __ZAP_else_1
+	BNE __ZAP_then_7
 	LDA #$00
 	CMP _MAIN$WV
-	BNE __ZAP_else_1
+	BNE __ZAP_then_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 24:         result = result + 1
 	INC _RESULT
-__ZAP_else_1:
-; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 28:     if lv > bv
+__ZAP_then_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 29:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/234-cross-type-cmp/234-cross-type-cmp.zap 33:     if lv != bv

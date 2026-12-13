@@ -46,17 +46,17 @@ _MAIN$I                 = __LVSLOT_2
 	LDA #$00
 	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/042-array-loop/042-array-loop.zap 8:     while i < 10
-__ZAP_while_1:
-	LDA _MAIN$I
-	CMP #$0A
-	BCS __ZAP_endwhile_2
+	JMP __ZAP_while_1
+__ZAP_while_body_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/042-array-loop/042-array-loop.zap 9:         arr[i] = i
 	TAY
 	STA _MAIN$ARR,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/042-array-loop/042-array-loop.zap 10:         i = i + 1
 	INC _MAIN$I
-	JMP __ZAP_while_1
-__ZAP_endwhile_2:
+__ZAP_while_1:
+	LDA _MAIN$I
+	CMP #$0A
+	BCC __ZAP_while_body_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/042-array-loop/042-array-loop.zap 13:     result = arr[9]
 	LDA _MAIN$ARR+9
 	STA _RESULT

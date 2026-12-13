@@ -186,7 +186,6 @@ __ZAP_bool_end_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 46:     pa = @bval1
 	LDA #<_BVAL1
 	STA _MAIN$PA
-	STX _MAIN$PA+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/246-multi-ptr-decl/246-multi-ptr-decl.zap 47:     pb = @bval2
 	LDA #<_BVAL2
 	LDX #>_BVAL2

@@ -119,16 +119,16 @@ __ZAP_else_1:
 	STA _RES_IF
 __ZAP_endif_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 27:     while i * 2 < 10
+	JMP __ZAP_while_5
+__ZAP_while_body_7:
+; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 28:         i = i + 1
+	INC _MAIN$I
 __ZAP_while_5:
 	LDA _MAIN$I
 	ASL A
 	LDX #$00
 	CMP #$0A
-	BCS __ZAP_endwhile_6
-; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 28:         i = i + 1
-	INC _MAIN$I
-	JMP __ZAP_while_5
-__ZAP_endwhile_6:
+	BCC __ZAP_while_body_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/121-expr-contexts/121-expr-contexts.zap 30:     res_while = i
 	LDA _MAIN$I
 	STA _RES_WHILE

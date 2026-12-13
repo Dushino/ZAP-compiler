@@ -260,20 +260,9 @@ _MAIN$L                 = __LVSLOT_7
 	LDA #$02
 	STA _HWREG
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 68:     switch b
-	LDA #$FF
-	CMP #$FF
-	BEQ __ZAP_case_35
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 70:             rb[0] = 9
-	LDA #$09
-	STA _RB
-; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 71:             break
-	JMP __ZAP_endswitch_32
-__ZAP_case_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 76:             rb[0] = 2
-	LDA #$02
 	STA _RB
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 77:             break
-__ZAP_endswitch_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 80:     switch hwreg
 	LDA _HWREG
 	CMP #$01
@@ -460,7 +449,6 @@ __ZAP_endswitch_80:
 	STA _RB+12
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 154:     i = 1
 	LDA #$01
-	STA _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/277-switch-selector/switch-selector.zap 155:     switch la[i]
 	ASL A
 	ASL A

@@ -61,6 +61,50 @@ _MAIN$COUNT             = __LVSLOT_4
 	LDA #$00
 	STA _MAIN$COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 24:     while a && b
+	JMP __ZAP_while_1
+__ZAP_while_body_3:
+; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 25:         a = a - 1
+	LDA _MAIN$A
+	BNE __ZAP_SKIP_DEC32_4
+	LDA _MAIN$A+1
+	BNE __ZAP_SKIP_DEC32_4
+	LDA _MAIN$A+2
+	BNE __ZAP_SKIP_DEC32_4
+	DEC _MAIN$A+3
+__ZAP_SKIP_DEC32_4:
+	LDA _MAIN$A
+	BNE __ZAP_SKIP_DEC32_2_5
+	LDA _MAIN$A+1
+	BNE __ZAP_SKIP_DEC32_2_5
+	DEC _MAIN$A+2
+__ZAP_SKIP_DEC32_2_5:
+	LDA _MAIN$A
+	BNE __ZAP_SKIP_DEC32_3_6
+	DEC _MAIN$A+1
+__ZAP_SKIP_DEC32_3_6:
+	DEC _MAIN$A
+; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 26:         b = b - 1
+	LDA _MAIN$B
+	BNE __ZAP_SKIP_DEC32_7
+	LDA _MAIN$B+1
+	BNE __ZAP_SKIP_DEC32_7
+	LDA _MAIN$B+2
+	BNE __ZAP_SKIP_DEC32_7
+	DEC _MAIN$B+3
+__ZAP_SKIP_DEC32_7:
+	LDA _MAIN$B
+	BNE __ZAP_SKIP_DEC32_2_8
+	LDA _MAIN$B+1
+	BNE __ZAP_SKIP_DEC32_2_8
+	DEC _MAIN$B+2
+__ZAP_SKIP_DEC32_2_8:
+	LDA _MAIN$B
+	BNE __ZAP_SKIP_DEC32_3_9
+	DEC _MAIN$B+1
+__ZAP_SKIP_DEC32_3_9:
+	DEC _MAIN$B
+; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 27:         count = count + 1
+	INC _MAIN$COUNT
 __ZAP_while_1:
 	LDA _MAIN$A
 	ORA _MAIN$A+1
@@ -71,60 +115,17 @@ __ZAP_while_1:
 	ORA _MAIN$B+1
 	ORA _MAIN$B+2
 	ORA _MAIN$B+3
-	BEQ __ZAP_endwhile_2
-; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 25:         a = a - 1
-	LDA _MAIN$A
-	BNE __ZAP_SKIP_DEC32_5
-	LDA _MAIN$A+1
-	BNE __ZAP_SKIP_DEC32_5
-	LDA _MAIN$A+2
-	BNE __ZAP_SKIP_DEC32_5
-	DEC _MAIN$A+3
-__ZAP_SKIP_DEC32_5:
-	LDA _MAIN$A
-	BNE __ZAP_SKIP_DEC32_2_6
-	LDA _MAIN$A+1
-	BNE __ZAP_SKIP_DEC32_2_6
-	DEC _MAIN$A+2
-__ZAP_SKIP_DEC32_2_6:
-	LDA _MAIN$A
-	BNE __ZAP_SKIP_DEC32_3_7
-	DEC _MAIN$A+1
-__ZAP_SKIP_DEC32_3_7:
-	DEC _MAIN$A
-; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 26:         b = b - 1
-	LDA _MAIN$B
-	BNE __ZAP_SKIP_DEC32_8
-	LDA _MAIN$B+1
-	BNE __ZAP_SKIP_DEC32_8
-	LDA _MAIN$B+2
-	BNE __ZAP_SKIP_DEC32_8
-	DEC _MAIN$B+3
-__ZAP_SKIP_DEC32_8:
-	LDA _MAIN$B
-	BNE __ZAP_SKIP_DEC32_2_9
-	LDA _MAIN$B+1
-	BNE __ZAP_SKIP_DEC32_2_9
-	DEC _MAIN$B+2
-__ZAP_SKIP_DEC32_2_9:
-	LDA _MAIN$B
-	BNE __ZAP_SKIP_DEC32_3_10
-	DEC _MAIN$B+1
-__ZAP_SKIP_DEC32_3_10:
-	DEC _MAIN$B
-; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 27:         count = count + 1
-	INC _MAIN$COUNT
-	JMP __ZAP_while_1
+	BNE __ZAP_while_body_3
 __ZAP_endwhile_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 30:     if count == 2
 	LDA _MAIN$COUNT
 	CMP #$02
-	BNE __ZAP_else_11
+	BNE __ZAP_else_12
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 31:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_12
-__ZAP_else_11:
-__ZAP_endif_12:
+	JMP __ZAP_endif_13
+__ZAP_else_12:
+__ZAP_endif_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 35:     a = 0
 	LDA #$00
 	STA _MAIN$A
@@ -141,13 +142,13 @@ __ZAP_endif_12:
 	LDA #$00
 	STA _MAIN$COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 38:     repeat
-__ZAP_repeat_14:
+__ZAP_repeat_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 39:         count = count + 1
 	INC _MAIN$COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 40:         if count == 3
 	LDA _MAIN$COUNT
 	CMP #$03
-	BNE __ZAP_else_17
+	BNE __ZAP_else_18
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 41:             b = 1
 	LDA #$01
 	STA _MAIN$B
@@ -155,29 +156,29 @@ __ZAP_repeat_14:
 	STA _MAIN$B+1
 	STA _MAIN$B+2
 	STA _MAIN$B+3
-	JMP __ZAP_endif_18
-__ZAP_else_17:
-__ZAP_endif_18:
+	JMP __ZAP_endif_19
+__ZAP_else_18:
+__ZAP_endif_19:
 	LDA _MAIN$A
 	ORA _MAIN$A+1
 	ORA _MAIN$A+2
 	ORA _MAIN$A+3
-	BNE __ZAP_endrepeat_16
+	BNE __ZAP_endrepeat_17
 	LDA _MAIN$B
 	ORA _MAIN$B+1
 	ORA _MAIN$B+2
 	ORA _MAIN$B+3
-	BEQ __ZAP_repeat_14
-__ZAP_endrepeat_16:
+	BEQ __ZAP_repeat_15
+__ZAP_endrepeat_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 44:     if count == 3
 	LDA _MAIN$COUNT
 	CMP #$03
-	BNE __ZAP_else_22
+	BNE __ZAP_else_23
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 45:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_23
-__ZAP_else_22:
-__ZAP_endif_23:
+	JMP __ZAP_endif_24
+__ZAP_else_23:
+__ZAP_endif_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 49:     a = $10000
 	LDA #$00
 	STA _MAIN$A
@@ -198,20 +199,8 @@ __ZAP_endif_23:
 	STA _MAIN$B+2
 	STA _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 52:     while b < 3
-__ZAP_while_25:
-	LDA _MAIN$B+3
-	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_28
-	LDA _MAIN$B+2
-	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_28
-	LDA _MAIN$B+1
-	CMP #$00
-	BNE __ZAP_CMP32_DECIDE_28
-	LDA _MAIN$B
-	CMP #$03
-__ZAP_CMP32_DECIDE_28:
-	BCS __ZAP_endwhile_26
+	JMP __ZAP_while_26
+__ZAP_while_body_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 53:         if a && a
 	LDA _MAIN$A
 	ORA _MAIN$A+1
@@ -244,29 +233,41 @@ __ZAP_endif_30:
 	BNE __ZAP_SKIP_INC32_34
 	INC _MAIN$B+3
 __ZAP_SKIP_INC32_34:
-	JMP __ZAP_while_25
-__ZAP_endwhile_26:
+__ZAP_while_26:
+	LDA _MAIN$B+3
+	CMP #$00
+	BNE __ZAP_CMP32_DECIDE_35
+	LDA _MAIN$B+2
+	CMP #$00
+	BNE __ZAP_CMP32_DECIDE_35
+	LDA _MAIN$B+1
+	CMP #$00
+	BNE __ZAP_CMP32_DECIDE_35
+	LDA _MAIN$B
+	CMP #$03
+__ZAP_CMP32_DECIDE_35:
+	BCC __ZAP_while_body_28
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 58:     if c == 3
 	LDA _MAIN$C+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_38
+	BNE __ZAP_REL_ELSE_TMP_39
 	LDA _MAIN$C+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_38
+	BNE __ZAP_REL_ELSE_TMP_39
 	LDA _MAIN$C+1
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_38
+	BNE __ZAP_REL_ELSE_TMP_39
 	LDA _MAIN$C
 	CMP #$03
-	BEQ __ZAP_then_37
-__ZAP_REL_ELSE_TMP_38:
-	JMP __ZAP_else_35
-__ZAP_then_37:
+	BEQ __ZAP_then_38
+__ZAP_REL_ELSE_TMP_39:
+	JMP __ZAP_else_36
+__ZAP_then_38:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 59:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_36
-__ZAP_else_35:
-__ZAP_endif_36:
+	JMP __ZAP_endif_37
+__ZAP_else_36:
+__ZAP_endif_37:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 63:     a = 1
 	LDA #$01
 	STA _MAIN$A
@@ -295,22 +296,22 @@ __ZAP_endif_36:
 	ORA _MAIN$A+1
 	ORA _MAIN$A+2
 	ORA _MAIN$A+3
-	BEQ __ZAP_else_39
+	BEQ __ZAP_else_40
 	LDA _MAIN$B
 	ORA _MAIN$B+1
 	ORA _MAIN$B+2
 	ORA _MAIN$B+3
-	BEQ __ZAP_else_39
+	BEQ __ZAP_else_40
 	LDA _MAIN$C
 	ORA _MAIN$C+1
 	ORA _MAIN$C+2
 	ORA _MAIN$C+3
-	BEQ __ZAP_else_39
+	BEQ __ZAP_else_40
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 67:         result = result + 1
 	INC _RESULT
-	JMP __ZAP_endif_40
-__ZAP_else_39:
-__ZAP_endif_40:
+	JMP __ZAP_endif_41
+__ZAP_else_40:
+__ZAP_endif_41:
 	RTS
 ; ---------------------------------------------------------------------------
 

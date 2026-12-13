@@ -80,9 +80,8 @@ _PUTS$CH                = __LVSLOT_2
 	LDA (_PUTS$STR),Y
 	STA _PUTS$CH
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 42:     while ch != 0
-__ZAP_while_2:
-	LDA _PUTS$CH
-	BEQ __ZAP_endwhile_3
+	JMP __ZAP_while_2
+__ZAP_while_body_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 43:         putchar(ch)
 	JSR _PUTCHAR
 ; /home/dusan/src/ZAP-compiler/tests/pass/118-stdio/118-stdio.zap 44:         str = str + 1
@@ -94,8 +93,9 @@ __ZAP_INC_WORD_5:
 	LDY #$00
 	LDA (_PUTS$STR),Y
 	STA _PUTS$CH
-	JMP __ZAP_while_2
-__ZAP_endwhile_3:
+__ZAP_while_2:
+	LDA _PUTS$CH
+	BNE __ZAP_while_body_4
 	RTS
 
 

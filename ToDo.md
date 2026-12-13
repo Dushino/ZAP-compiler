@@ -2,6 +2,12 @@
 
 [x] check if HIGH(BYTE) or HIGHW(BYTE) or HIGHW(WORD) allways results in 0 - issue a warning — DONE 2026-12-12: HIGH of a BYTE expression gives a warning; HIGHW/LOWW of anything but a LONG is an error
 
+## Loops: next steps, in this order (user, 2026-12-13)
+
+[x] 1. WHILE loops test at the beginning and return by JMP (3 cycles per pass); the test belongs to the bottom like in FOR loops (`JMP test / body: … / test: … / Bcc body`) — DONE 2026-12-13, with -O1 also without the JMP when the result of the first test is known (`LoopPass._known_tests`)
+[ ] 2. **Faster loops over WORD arrays** (estimate: 41 → 29 cycles per pass for `wa[i] = 0`) — to be done BEFORE the optimisations for LONG: today `p += 2` costs 13 cycles per pass; with the byte offset 2 * i in Y (`STA (p),Y / INY / STA (p),Y / INY / BNE`) it would be 2 to 5. Needs a counter of bytes instead of elements; the same for arrays of LONG (4 * i)
+[ ] 3. The optimisations of the WORD loops for LONG: counters, ends and indices of type LONG, arrays of LONG
+
 ## Follow-ups of optimisation C1 — indexed addressing of small arrays (2026-12-10)
 
 [ ] WORD index into a small array (<= 256 B) still uses the TMP0 pointer path; could use the low byte in Y (changes only out-of-bounds behaviour)
@@ -12,7 +18,7 @@
 [x] `_gen_field_access`: the `ptr^.array_field` branch emits `INC A+1` (not valid code); currently unreachable because `p^.arr` is rejected earlier — remove or fix together with supporting `p^.arr` — DONE 2026-12-12: it was reachable (`p^.arr[0] = v`); replaced by `_gen_location`, `p^.arr[i]` works
 [x] Struct base memo slots (`__SBM_n`, `_predeclare_struct_base_memos`) are still declared for small struct arrays that no longer use them (harmless shared slot, but dead locals) — DONE 2026-12-12: removed: the memo was wrong after branches and calls
 [x] Loop strength reduction (running pointer, arrays > 256 B) costs +2 cycles/iteration on 6502 after the Y=0 / hoisted-constant fixes (`LDY #0` and `LDA #k` per access); a correct hoisting needs a register the loop condition does not clobber — DONE 2026-12-13: replaced by the hidden pointers of `codegen_loops.py` (the old version was also wrong, see PROGRESS)
-[ ] Index register cache treats only `__ZAP_(then|else|endif|REL_*|while_body|endwhile|CMP_*|INC_WORD)_N` labels as forward-only; extend carefully when new label kinds appear
+[ ] Index register cache treats only `__ZAP_(then|else|endif|REL_*|endwhile|CMP_*|INC_WORD)_N` labels as forward-only; extend carefully when new label kinds appear
 
 ## Follow-ups of optimisation C2 — conditions as jump code (2026-12-10)
 
@@ -79,8 +85,6 @@ Follow-ups:
 [x] A constant that is stored in a loop where A is busy: use a free X or Y, outside of loops, too — DONE 2026-12-12 (`LoopPass._constant_in_free_register`, `regopt._constant_in_free_register`)
 [x] WORD loop variable used only for a running pointer: compare the pointer with its end address and drop `INC i` — DONE 2026-12-13 differently: for elements of 1 byte the low byte of `i` is the index in Y, so one register serves both
 [x] Loops with a WORD counter: keep the low byte in X / Y like a BYTE counter — DONE 2026-12-13: `codegen_loops.py` and `LoopPass`; `for i = 0 to 2000 / flags[i] = 1`: 31 → 16 cycles per pass
-[ ] Arrays of WORD / LONG in loops: `p += 2` costs 13 cycles per pass; with the byte offset 2 * i in Y (`STA (p),Y / INY / STA (p),Y / INY / BNE`) it would be 2 to 5 (about 41 → 29 cycles per pass for `wa[i] = 0`). Needs a counter of bytes instead of elements
-[ ] WHILE loops test at the beginning and return by JMP (3 cycles per pass); the test could be at the bottom like in FOR loops (`JMP test / body: … / test: … / Bcc body`)
 [ ] ASM blocks in a loop make all registers live; a block whose instructions are all known could be analysed like a #asm routine (needs a decision: may a block rely on registers set by the code before it?)
 
 ## One treatment of <expression> in every place (requested by the user, 2026-12-12)

@@ -78,7 +78,6 @@ _MAIN$LL                = __LVSLOT_3
 __ZAP_else_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 23:     aa = 200
 	LDX #$C8
-	STX _MAIN$AA
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 24:     bb = 5
 	LDA #$05
 	STA _MAIN$BB
@@ -107,7 +106,6 @@ __ZAP_else_1:
 __ZAP_else_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 31:     aa = 200
 	LDX #$C8
-	STX _MAIN$AA
 ; /home/dusan/src/ZAP-compiler/tests/pass/220-long-target-byte-mul/220-long-target-byte-mul.zap 32:     bb = 7
 	LDA #$07
 	STA _MAIN$BB

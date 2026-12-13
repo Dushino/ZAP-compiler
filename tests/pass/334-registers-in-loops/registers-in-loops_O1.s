@@ -308,16 +308,16 @@ __ZAP_endfor_28:
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 98:     while x < 3
 	LDY #$C8
-__ZAP_while_29:
-	LDA _NO_PASS$X
-	CMP #$03
-	BCS __ZAP_endwhile_30
+	JMP __ZAP_while_29
+__ZAP_while_body_31:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 99:         a[0] = 200
 	STY _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 100:         x += 1
 	INC _NO_PASS$X
-	JMP __ZAP_while_29
-__ZAP_endwhile_30:
+__ZAP_while_29:
+	LDA _NO_PASS$X
+	CMP #$03
+	BCC __ZAP_while_body_31
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 102:     r[5] = x + a[0]
 	CLC
 	ADC _A
@@ -342,20 +342,19 @@ _CHANGING_LIMIT$PASSES  = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 110:     while i < limit
 	LDY #$00
 	LDX #$00
-__ZAP_while_33:
-	CPY _LIMIT
-	BCS __ZAP_endwhile_34
+__ZAP_while_body_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 111:         i += 1
 	INY
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 112:         passes += 1
 	INX
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 113:         if passes < 5
 	CPX #$05
-	BCS __ZAP_while_33
+	BCS __ZAP_else_36
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 114:             change_limit()
 	JSR _CHANGE_LIMIT
-	JMP __ZAP_while_33
-__ZAP_endwhile_34:
+__ZAP_else_36:
+	CPY _LIMIT
+	BCC __ZAP_while_body_35
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 117:     r[6] = passes
 	TXA
 	LDX #$00
@@ -371,23 +370,24 @@ __ZAP_endwhile_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 121:     while i < limit
 	LDX #$00
 	LDY #$00
-__ZAP_while_39:
-	CPX _LIMIT
-	BCS __ZAP_endwhile_40
+	JMP __ZAP_while_39
+__ZAP_while_body_41:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 122:         i += 1
 	INX
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 123:         passes += 1
 	INY
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 124:         if passes < 4
 	CPY #$04
-	BCS __ZAP_while_39
+	BCS __ZAP_else_42
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 125:             q^ = q^ + 1
 	LDA (_Q)
 	CLC
 	ADC #$01
 	STA (_Q)
-	JMP __ZAP_while_39
-__ZAP_endwhile_40:
+__ZAP_else_42:
+__ZAP_while_39:
+	CPX _LIMIT
+	BCC __ZAP_while_body_41
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 128:     r[7] = passes
 	TYA
 	LDX #$00
@@ -573,8 +573,7 @@ __ZAP_repeat_74:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 188:         i += 1
 	INX
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 189:         if i > 200
-	CPX #$C8
-	BEQ __ZAP_else_77
+	CPX #$C9
 	BCC __ZAP_else_77
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 190:             w = 2
 	STA _W

@@ -126,7 +126,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/e.act
 ; Action!: 76 = 1.52s
-; Zap! $0023 =  35 / 50 = 0.70s
+; Zap! $0022 =  34 / 50 = 0.68s
 proc test_e()
     const word max = 8192
     byte flags[max]

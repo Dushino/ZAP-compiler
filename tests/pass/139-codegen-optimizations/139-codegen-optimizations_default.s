@@ -257,11 +257,9 @@ __ZAP_endif_22:
 	CMP #$00
 	BNE __ZAP_CMP32_DECIDE_29
 	LDA _MAIN$X
-	CMP #$64
+	CMP #$65
 __ZAP_CMP32_DECIDE_29:
-	BCC __ZAP_then_28
-	BNE __ZAP_else_26
-__ZAP_then_28:
+	BCS __ZAP_else_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/139-codegen-optimizations/139-codegen-optimizations.zap 60:         result = result + 1 ; 7
 	INC _RESULT
 	JMP __ZAP_endif_27

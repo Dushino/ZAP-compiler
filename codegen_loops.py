@@ -891,24 +891,34 @@ class LoopCodegen:
 
     # Generate a WHILE loop.
     def gen_while(self, st: WhileStmt) -> None:
-        """The condition is at the beginning; continue goes there."""
+        """The condition is at the end and the loop is entered there (continue goes there, too):
+        one backward branch per pass.
+
+                  JMP while
+        body:     ...
+        while:    condition does not hold → endwhile, else → body
+        endwhile:
+        """
         cg = self.cg
+        cond: Expr = self._folded(st.cond)
+        if isinstance(cond, IntLiteral) and not const_is_true(cond):
+            return
         pointers = self._enter(st)
-        lbl_start: str = cg.new_label("while")
+        lbl_test: str = cg.new_label("while")
         lbl_end: str = cg.new_label("endwhile")
         lbl_body: str = cg.new_label("while_body")
-        cg.loop_stack.append((lbl_start, lbl_end))
+        cg.loop_stack.append((lbl_test, lbl_end))
         cg.break_stack.append(lbl_end)
-        cond: Expr = self._folded(st.cond)
-        cg.emit(f"{lbl_start}:")
-        if not isinstance(cond, IntLiteral) or const_is_true(cond):
-            if not isinstance(cond, IntLiteral):
-                # Jump code: relations, &&, || and ! branch directly (no 0/1 value)
-                cg._emit_cond_branch(cond, lbl_true=lbl_body, lbl_false=lbl_end)
-            cg.emit(f"{lbl_body}:")
-            for s in st.body:
-                cg.gen_stmt(s)
-            cg.emit(f"\tJMP {lbl_start}")
+        if not isinstance(cond, IntLiteral):
+            cg.emit(f"\tJMP {lbl_test}")
+        cg.emit(f"{lbl_body}:")
+        for s in st.body:
+            cg.gen_stmt(s)
+        cg.emit(f"{lbl_test}:")
+        if isinstance(cond, IntLiteral):
+            cg.emit(f"\tJMP {lbl_body}")
+        else:
+            cg._emit_cond_branch(UnaryExpr(UnOp.NOT, cond), lbl_true=lbl_end, lbl_false=lbl_body)
         cg.emit(f"{lbl_end}:")
         cg.loop_stack.pop()
         cg.break_stack.pop()

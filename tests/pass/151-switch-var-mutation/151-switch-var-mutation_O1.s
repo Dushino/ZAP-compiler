@@ -50,35 +50,31 @@ _MAIN$WVAL              = __LVSLOT_3
 	CMP #$01
 	BEQ __ZAP_case_2
 	CMP #$02
-	BNE __ZAP_endswitch_1
+	BNE __ZAP_then_8
 	JMP __ZAP_case_3
 __ZAP_case_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 32:             bval = 2        ; dispatch already matched case 1; changing bval has no effect
 	LDA #$02
 	STA _MAIN$BVAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 33:             break
-	JMP __ZAP_endswitch_1
+	JMP __ZAP_then_8
 __ZAP_case_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 35:             hit = 1         ; should NOT execute despite bval now = 2
-	STA _MAIN$HIT
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 36:             break
-__ZAP_endswitch_1:
-; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 38:     if hit == 0
-	LDA _MAIN$HIT
-	BNE __ZAP_else_6
+	JMP __ZAP_endif_7
+__ZAP_then_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 39:         result = result + 1     ; 1
 	INC _RESULT
-__ZAP_else_6:
+__ZAP_endif_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 43:     bval = 1
 	LDA #$01
 	STA _MAIN$BVAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 44:     cnt = 0
-	STZ _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 45:     switch bval
 	CMP #$01
 	BEQ __ZAP_case_10
 	CMP #$02
-	BNE __ZAP_endswitch_9
+	BNE __ZAP_endif_15
 	JMP __ZAP_case_11
 __ZAP_case_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 47:             bval = 2        ; changes bval, then falls through (no break)
@@ -90,7 +86,6 @@ __ZAP_case_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 50:             cnt = cnt + 1   ; cnt = 2 — reached by FALL-THROUGH, not by dispatch
 	INC _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 51:             break
-__ZAP_endswitch_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 53:     if cnt == 2
 	LDA _MAIN$CNT
 	CMP #$02
@@ -98,23 +93,20 @@ __ZAP_endswitch_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 54:         result = result + 1     ; 2
 	INC _RESULT
 __ZAP_else_14:
+__ZAP_endif_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 58:     bval = 1
 	LDA #$01
 	STA _MAIN$BVAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 59:     switch bval
 	CMP #$01
-	BNE __ZAP_endswitch_17
+	BNE __ZAP_endif_21
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 61:             bval = 99
 	LDA #$63
 	STA _MAIN$BVAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 62:             break
-__ZAP_endswitch_17:
-; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 64:     if bval == 99
-	CMP #$63
-	BNE __ZAP_else_20
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 65:         result = result + 1     ; 3
 	INC _RESULT
-__ZAP_else_20:
+__ZAP_endif_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 69:     wval = 100
 	LDA #$64
 	STA _MAIN$WVAL
@@ -125,51 +117,37 @@ __ZAP_else_20:
 	CMP #$64
 	BEQ __ZAP_case_24
 	CMP #$C8
-	BEQ __ZAP_case_25
-	JMP __ZAP_endswitch_23
+	BEQ __ZAP_endif_30
+	JMP __ZAP_then_31
 __ZAP_case_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 73:             wval = 200      ; dispatch already matched case 100
 	LDA #$C8
 	STA _MAIN$WVAL
-	STZ _MAIN$WVAL+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 74:             break
-	JMP __ZAP_endswitch_23
-__ZAP_case_25:
-; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 76:             hit = 1         ; should NOT execute
-	LDA #$01
-	STA _MAIN$HIT
-; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 77:             break
-__ZAP_endswitch_23:
-; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 79:     if hit == 0
-	LDA _MAIN$HIT
-	BNE __ZAP_else_29
+__ZAP_then_31:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 80:         result = result + 1     ; 4
 	INC _RESULT
-__ZAP_else_29:
+__ZAP_endif_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 84:     wval = 100
 	LDA #$64
 	STA _MAIN$WVAL
-	STZ _MAIN$WVAL+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 85:     cnt = 0
-	STZ _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 86:     switch wval
 	CMP #$64
 	BEQ __ZAP_case_33
 	CMP #$C8
 	BEQ __ZAP_case_34
-	JMP __ZAP_endswitch_32
+	JMP __ZAP_endif_39
 __ZAP_case_33:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 88:             wval = 200
 	LDA #$C8
 	STA _MAIN$WVAL
-	STZ _MAIN$WVAL+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 89:             cnt = cnt + 1   ; cnt = 1
 	INC _MAIN$CNT
 __ZAP_case_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 91:             cnt = cnt + 1   ; cnt = 2 — reached by FALL-THROUGH
 	INC _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 92:             break
-__ZAP_endswitch_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 94:     if cnt == 2
 	LDA _MAIN$CNT
 	CMP #$02
@@ -177,10 +155,10 @@ __ZAP_endswitch_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 95:         result = result + 1     ; 5
 	INC _RESULT
 __ZAP_else_38:
+__ZAP_endif_39:
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 99:     wval = 100
 	LDA #$64
 	STA _MAIN$WVAL
-	STZ _MAIN$WVAL+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/151-switch-var-mutation/151-switch-var-mutation.zap 100:     switch wval
 	CMP #$64
 	BNE __ZAP_endswitch_41

@@ -400,8 +400,9 @@ local, is optimised. A variable shared with an interrupt handler must therefore 
 When the segments do not change any more, `LoopPass.run()` does the first of these steps that
 finds something, and the analysis starts again:
 
-1. loads and transfers of a value that the register already has are removed (`LDA m` → `TXA`
-   when X holds m);
+1. loads and transfers of a value that the register already has, and stores of a value that the
+   variable already has, are removed (`LDA m` → `TXA` when X holds m). Locals and parameters of
+   another procedure are left out: they count as dead at its `RTS`, so their value may get lost;
 2. all writes of a register in a loop load the same value: the load moves in front of every
    entry of the loop (before the label, or before the `JMP` into the loop). Outer loops first.
    `LDA i / CMP #n` does not count when X or Y can be used instead;
@@ -414,7 +415,10 @@ finds something, and the analysis starts again:
    kept in a register that the loop does not use. The last one may take a register that the
    routine has kept so far (`register_liveness()` finds out whether a caller needs it); the
    summaries of the routines are then computed again;
-5. `LDA #n / STA v` in a loop that does not use X or Y → `LDY #n` in front of it, `STY v`.
+5. `LDA #n / STA v` in a loop that does not use X or Y → `LDY #n` in front of it, `STY v`;
+6. `JMP test`, where `test` consists of loads, compares and branches whose result follows from the
+   known values of variables and registers, goes directly where the test goes (the entry of a
+   WHILE loop). It is the last step: the others need the test behind the entry of the loop.
 
 Conditions: the register and N/Z are dead where the new load is inserted; the number of inserted
 loads is not higher than the number of removed ones; volatile variables and variables written

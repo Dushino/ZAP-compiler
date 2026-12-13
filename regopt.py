@@ -418,6 +418,11 @@ class _Optimizer:
         rts_mem: dict[str, tuple[bool, frozenset]] = {
             p: (True, frozenset(k - scratch_keys | tmp_keys - math_keys)) for p, k in proc_keys.items()}
         rts_default: tuple[bool, frozenset] = (True, frozenset(tmp_keys - math_keys))
+        # variable → procedures that lose it at their RTS ('' = every routine)
+        self.lost: dict[tuple, set[str]] = {k: {''} for k in tmp_keys}
+        for p, keys in proc_keys.items():
+            for k in keys:
+                self.lost.setdefault(k, set()).add(p)
         live_in: list[frozenset[str]] = [frozenset()] * n
         mem_in: list[tuple[bool, frozenset]] = [(False, frozenset())] * n
         live_out: list[frozenset[str]] = [frozenset()] * n
@@ -797,7 +802,7 @@ class _Optimizer:
     # Rewrites that use the facts known across labels; True if something changed.
     def _loop_pass(self, facts: Facts) -> bool:
         """See asm_flow.LoopPass."""
-        todo = LoopPass(self.code, self.flow, facts, self.live_in, cast(Routines, self.routines), self.procedures)
+        todo = LoopPass(self.code, self.flow, facts, self.live_in, cast(Routines, self.routines), self.procedures, self.lost)
         if not todo.run():
             return False
         if todo.breaks_contract:
