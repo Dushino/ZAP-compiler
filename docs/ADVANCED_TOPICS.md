@@ -995,6 +995,48 @@ proc poll_joystick()
 end
 ```
 
+### Procedures Called by an Interrupt Handler
+
+A handler is a routine that ends with `RTI`, or with a `JMP` to the operating system, and that nobody
+calls. Everything that it calls has its own memory: local variables and parameters never share a
+place with those of the main program or of another handler, and the generated code uses its own
+temporaries (`__IRQ1_TMP0`, `__IRQ1_MATH0`, …) and its own copies of the runtime routines
+(`__IRQ1_MUL32`). Only what is needed is created, in programs without handlers nothing.
+
+```zap
+volatile word seconds
+byte frames = 0
+
+proc count_time()               ; an ordinary procedure, long arithmetic is possible as well
+    frames += 1
+    if frames == 50
+        frames = 0
+        seconds += 1
+    end
+end
+
+proc vbi() #keep #asm
+    pha                         ; the handler has to save the registers
+    txa
+    pha
+    tya
+    pha
+    jsr _COUNT_TIME
+    pla
+    tay
+    pla
+    tax
+    pla
+    rti
+end
+```
+
+- A procedure that is called by a handler **and** by the main program exists only once, so an
+  interrupt during its call overwrites its variables. The compiler gives a warning. Write a
+  second copy of it, or disable the interrupts around the call in the main program (`SEI` / `CLI`).
+- A handler that ends with `RTS`, because the operating system calls it, cannot be recognised. It
+  must not call ZAP procedures with local variables or calculations.
+
 ### Variables Shared with an Interrupt Handler
 
 The optimiser treats every ordinary variable, global or local, as if only the program

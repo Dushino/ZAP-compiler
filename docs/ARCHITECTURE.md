@@ -101,6 +101,7 @@ Output assembly (.s)    ca65 format
 | `asm_blocks.py` | ~60 | Hides user ASM blocks from the text passes |
 | `codegen_expr.py` | ~9450 | Code generation + control-flow passes |
 | `codegen_loops.py` | ~940 | FOR / WHILE / REPEAT, hidden pointers of arrays in loops |
+| `interrupts.py` | ~130 | Contexts: which routines run in interrupts, names of their temporaries and runtime routines |
 | `write_analysis.py` | ~150 | What can change a variable: assignments, calls, pointers, interrupt handlers |
 | `errors.py` | ~80 | `SemanticError` with file/line/col context |
 | `ast_walker.py` | ~420 | Traversal of the AST used by all analyses |
@@ -431,6 +432,24 @@ considered. Two changes that could influence each other are never made after one
 Tests: `generated_tests/flow/asmfuzz.py` (random assembly, both versions run in an emulator),
 `fuzz.py` (random ZAP programs in four variants), `check_loops.py` (what stays in a loop),
 `loopfuzz.py` (random loops over arrays, the results are computed in Python).
+
+### Code that runs in interrupts (`interrupts.py`)
+
+`InterruptContexts` divides the routines: context 0 is the main program, context n the n-th handler with
+everything that it calls. Handlers are separated from each other as well, because an NMI can interrupt an IRQ.
+
+- `share_locals_liveness()` adds an edge between all locals of different contexts, so they never share a slot.
+- `CodeGen.gen_routine()` generates a routine with the usual names (`__TMP0`, `JSR ADD32`) while
+  `use_context(n)` collects the temporaries and runtime routines of the context, and then renames them
+  (`rename()`; ASM blocks are left alone). The footer emits the runtime routines once per context.
+- `measure_contexts()` generates the routines of the handlers on trial before the final
+  `assign_zeropage()`, which then keeps room for their temporaries.
+- A LONG result is in `__MATH0` of the context of the *function*; `_long_results()` copies it behind the
+  `JSR` when the caller belongs to another context.
+- A routine called from two contexts belongs to the handler; `_warn_shared_with_interrupt()` reports it.
+
+Test: `generated_tests/flow/irqfuzz.py` runs programs in an emulator and interrupts them at random
+instructions; the results of the main program and of the handlers must be as without the other one.
 
 ### Arrays in loops (`codegen_loops.py`)
 

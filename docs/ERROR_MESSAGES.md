@@ -416,6 +416,16 @@ warning: Recursive call of 'FAC' overwrites N of 'FAC', which is needed after th
 **Cause**: Locals and parameters have fixed addresses. The inner call changes them.
 **Fix**: Use a loop, or keep the values in an array that serves as a stack.
 
+### Routine used by an interrupt handler and by the main program (warning)
+
+```
+warning: 'TRIPLE' is called by the interrupt handler 'VBI' and by the main program: an interrupt during the call overwrites its variables (use a copy of the routine, or SEI / CLI around the call)
+```
+
+**Cause**: Local variables, parameters and temporaries of a routine have fixed addresses. When the interrupt comes while the main program is in the routine, the handler calls it again and changes them. Routines that use no such memory are not reported.
+**Fix**: Write a second copy of the routine for the handler, or disable the interrupts around the call. See
+[Procedures Called by an Interrupt Handler](ADVANCED_TOPICS.md#procedures-called-by-an-interrupt-handler).
+
 ### FOR loop never ends (warning)
 ```
 warning: FOR loop never ends: BYTE variable 'I' cannot reach the bound 256

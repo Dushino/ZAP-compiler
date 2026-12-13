@@ -29,6 +29,7 @@ from ast_nodes import (
     AsmBlock, FieldAccess, StringLiteral
 )
 from codegen_loops import Location, LoopCodegen
+from interrupts import TEMPS, InterruptContexts, context_name, rename, rename_runtime
 from regopt import VOLATILE_MARK
 from write_analysis import WriteAnalysis
 from sema import const_literal
@@ -64,6 +65,12 @@ class CodeGen:
         self.for_temp_map: dict[int, set[str]] | None = None
         # What can change a variable; set by compiler_pipeline
         self.writes: WriteAnalysis = WriteAnalysis()
+        # Code that runs in interrupts (interrupts.py); set by compiler_pipeline
+        self.contexts: InterruptContexts = InterruptContexts(self.writes, set())
+        self._context: int = 0              # the one whose code is being generated
+        self._context_state: dict[int, tuple] = {}      # used temporaries and runtime routines of the others
+        self._context_temps: dict[int, set[str]] = {}   # temporaries of handlers for assign_zeropage()
+        self.touches_memory: set[str] = set()           # routines that write their locals or temporaries
         # True while the lines of a user ASM block are emitted (no rewriting of operands)
         self._in_asm_block: bool = False
         # id(operand) -> promoted type of a comparison operand (see _promote_compare_operands)
@@ -95,6 +102,8 @@ class CodeGen:
         self.func_param_specs: dict[str, list[tuple[str, int, object, SemType]]] = func_param_specs or {}
         # Labels of functions written completely in assembler (#ASM), upper case; set by the pipeline
         self.pure_asm_funcs: set[str] = set()
+        # Label of a function with a LONG result, upper case → its name; set by the pipeline
+        self.long_functions: dict[str, str] = {}
         self.func_return_buffers: dict[str, tuple[str, StructInfo]] = func_return_buffers or {}
         self.pruned_procs: list[str] = pruned_procs or []
         # Exports set (populated by pipeline)
@@ -1368,10 +1377,15 @@ class CodeGen:
         self.emit("")
         self.emit("; ---------------------------------------------------------------------------")
         self.emit(f".segment \"{self.seg_code}\"")
-        self._gen_copy_bytes_routine()
-        self._gen_copy_bytes16_routine()
-        self._gen_memcmp_routine()
-        self._gen_math_routines()
+        for n in [0, *self.contexts.numbers()]:
+            previous: int = self.use_context(n)
+            start: int = len(self.code)
+            self._gen_copy_bytes_routine()
+            self._gen_copy_bytes16_routine()
+            self._gen_memcmp_routine()
+            self._gen_math_routines()
+            self.code[start:] = rename_runtime(self.code[start:], n)
+            self.use_context(previous)
         self._gen_string_data()
         self.emit("\n; End of file")
 
@@ -2431,39 +2445,128 @@ class CodeGen:
                 self.emit("")
 
 
+    # Switch to the temporaries and runtime routines of a context; returns the previous one.
+    def use_context(self, n: int) -> int:
+        """0: main program, n: n-th interrupt handler (interrupts.py)."""
+        previous: int = self._context
+        if n != previous:
+            self._context_state[previous] = (self.used_temps, self.math_routines_needed, self.copy_bytes_needed,
+                                             self.copy_bytes16_needed, self.memcmp_needed)
+            (self.used_temps, self.math_routines_needed, self.copy_bytes_needed, self.copy_bytes16_needed,
+             self.memcmp_needed) = self._context_state.pop(n, (set(), set(), False, False, False))
+            self._context = n
+        return previous
+
+    # Generate a procedure or a function in its context.
+    def gen_routine(self, routine: AnalyzedProc | AnalyzedFunc) -> None:
+        """The code of an interrupt handler gets its own temporaries and runtime routines."""
+        name: str = routine.ast.name
+        n: int = self.contexts.number(name)
+        previous: int = self.use_context(n)
+        start: int = len(self.code)
+        if isinstance(routine, AnalyzedFunc):
+            self.gen_func(routine)
+        else:
+            self.gen_proc(routine)
+        lines: list[str] = self.code[start:]
+        own: str = re.escape(self.asm_symbol_name(name)) + r"\$"
+        if any(re.search(rf"\b(?:ST[AXYZ]|INC|DEC|ASL|LSR|ROL|ROR)\s+(?:{own}|__)|\bJSR\s+(?!_[A-Za-z])", line, re.IGNORECASE)
+               for line in lines):
+            self.touches_memory.add(name.upper())
+        if self.contexts.handlers:
+            self.code[start:] = self._long_results(rename(lines, n, self._routine_labels()), n)
+        self.use_context(previous)
+
+    # Labels of all routines of the program, in upper case.
+    def _routine_labels(self) -> set[str]:
+        """The runtime routines are not among them."""
+        return {self.asm_symbol_name(name).upper() for name in self.writes.calls}
+
+    # LONG results of functions from another context: __MATH0 of the function → __MATH0 here.
+    def _long_results(self, lines: list[str], n: int) -> list[str]:
+        """A function written in assembler uses the names of the main program."""
+        result: list[str] = []
+        in_asm = False
+        for line in lines:
+            result.append(line)
+            stripped: str = line.strip()
+            if stripped.startswith("; ASM_BLOCK_"):
+                in_asm = stripped.endswith("BEGIN")
+            if in_asm or not stripped.startswith("JSR _"):
+                continue
+            label: str = stripped.split()[1].upper()
+            source: int = 0 if label in self.pure_asm_funcs else self.contexts.number(self.long_functions.get(label, ""))
+            if label in self.long_functions and source != n:
+                for k in range(4):
+                    result.append(f"\tLDA {self._label_plus(context_name(source, '__MATH0'), k)}")
+                    result.append(f"\tSTA {self._label_plus(context_name(n, '__MATH0'), k)}")
+                self.used_temps.add("MATH0")
+                if source != n and source in self._context_state:
+                    self._context_state[source][0].add("MATH0")
+                elif source != n:
+                    self._context_state[source] = ({"MATH0"}, set(), False, False, False)
+        return result
+
+    # Generate the routines of interrupt handlers on trial to find out which temporaries they need.
+    def measure_contexts(self, routines: list) -> None:
+        """assign_zeropage() keeps room for them."""
+        if not self.contexts.handlers:
+            return
+        mark: int = len(self.code)
+        label_id: int = self.label_id
+        for routine in routines:
+            if self.contexts.number(routine.ast.name):
+                self.gen_routine(routine)
+        for n in self.contexts.numbers():
+            previous = self.use_context(n)
+            self._context_temps[n] = self._detect_temp_usage(self.code[mark:])
+            self.use_context(previous)
+        del self.code[mark:]
+        self.label_id = label_id
+        self._context_state.clear()
+        self.touches_memory.clear()
+        self._forget_cached_positions(0)
+
     def _detect_temp_usage(self, code: list[str] | None = None) -> set[str]:
-        """Scan generated code for temp usage and combine with flagged temps."""
-        # Include MATH_STACK/MATH0/MATH1 alongside TMP slots so all are detected uniformly
-        temp_names: set[str] = {self._internal_name_map.get(n, n) for n in
-                                 ("TMP0", "TMP1", "TMP2", "TMP3", "TMP4", "TMP5",
-                                  "MATH_STACK", "MATH0", "MATH1")}
-        temps: set[str] = {self._internal_name_map.get(n, n) for n in self.used_temps}
+        """Scan generated code for temp usage and combine with flagged temps.  Names of the
+        context that is in use, see use_context()."""
+        temps: set[str] = set(self.used_temps)
         code = self.code if code is None else code
-
         if self.copy_bytes_needed:
-            temps.update({self._internal_name_map.get(n, n) for n in ("TMP0", "TMP1", "TMP2", "TMP3")})
-
+            temps |= {"TMP0", "TMP1", "TMP2", "TMP3"}
         if self.copy_bytes16_needed:
-            temps.update({self._internal_name_map.get(n, n) for n in ("TMP0", "TMP1", "TMP2", "TMP3", "TMP4")})
+            temps |= {"TMP0", "TMP1", "TMP2", "TMP3", "TMP4"}
 
         # Predict TMPs needed by math routines (emitted later in gen_file_footer)
         needed = set(self.math_routines_needed)
         if needed & {"MUL8", "MUL8_A", "MUL16_8"}:
-            temps.update({self._internal_name_map.get(n, n) for n in ("TMP0", "TMP1")})
+            temps |= {"TMP0", "TMP1"}
         if "MUL16" in needed:
-            temps.update({self._internal_name_map.get(n, n) for n in ("TMP0", "TMP1", "TMP2", "TMP3", "TMP4")})
+            temps |= {"TMP0", "TMP1", "TMP2", "TMP3", "TMP4"}
         if needed & {"MUL32", "DIV32", "MOD32"}:
-            temps.update({self._internal_name_map.get(n, n) for n in ("TMP0", "TMP1", "TMP2", "TMP3")})
+            temps |= {"TMP0", "TMP1", "TMP2", "TMP3"}
         # All math routines use MATH0/MATH1 as operand registers; they're emitted in
         # gen_file_footer() after the scan, so predict them here from the flag
         if needed:
-            temps.update({self._internal_name_map.get(n, n) for n in ("MATH0", "MATH1")})
+            temps |= {"MATH0", "MATH1"}
 
+        names: dict[str, str] = {temp: self._temp_name(temp) for temp in TEMPS}
         for line in code:
-            for name in temp_names:
+            for temp, name in names.items():
                 if name in line:
-                    temps.add(name)
-        return temps
+                    temps.add(temp)
+        return {self._temp_name(temp) for temp in temps}
+
+    # Bytes of a temporary.
+    @staticmethod
+    def _temp_size(name: str) -> int:
+        """Any name with or without the prefix of a context."""
+        return 32 if name.endswith("MATH_STACK") else 4 if name.endswith(("MATH0", "MATH1")) else 2
+
+    # Name of a temporary in the context that is in use.
+    def _temp_name(self, temp: str) -> str:
+        """temp: without the underscores."""
+        return context_name(self._context, f"__{temp}")
 
     def assign_zeropage(self, procs=None, funcs=None) -> None:
         """Assign variables to the Zero Page segment before code generation starts."""
@@ -2527,6 +2630,8 @@ class CodeGen:
                               ("TMP1", 2), ("TMP2", 2), ("TMP3", 2), ("TMP4", 2)):
             if temp_name not in self.system_temp_slots:
                 zp_offset += ts
+        # ... and those of the interrupt handlers (measure_contexts)
+        zp_offset += sum(self._temp_size(name) for names in self._context_temps.values() for name in names)
 
         def _forced_sym_size(sym: Symbol) -> int:
             """Return allocation size of a variable for ZP budget purposes."""
@@ -2751,6 +2856,15 @@ class CodeGen:
                     # No shared slot - emit dedicated allocation
                     size: int = temp_sizes[name]
                     self.emit(f"{name}:\t.res {size}")
+        handler_temps: list[str] = []
+        for n in self.contexts.numbers():
+            previous = self.use_context(n)
+            handler_temps += sorted(self._detect_temp_usage(code))
+            self.use_context(previous)
+        if handler_temps:
+            self.emit("; System variables of interrupt handlers")
+            for name in handler_temps:
+                self.emit(f"{name}:\t.res {self._temp_size(name)}")
         self.emit("")
 
         # Collect all variables (globals + locals from procs and funcs)
@@ -2971,7 +3085,7 @@ class CodeGen:
 
         # ZP overflow check: compute actual total ZP usage and verify it fits
         # Count dedicated system temps (not aliases to shared slots)
-        zp_total = 0
+        zp_total = sum(map(self._temp_size, handler_temps))
         for temp_name, temp_size in sys_temp_names:
             internal_name = self._internal_name_map.get(temp_name, temp_name)
             if internal_name in temps_in_use and temp_name not in self.system_temp_slots:

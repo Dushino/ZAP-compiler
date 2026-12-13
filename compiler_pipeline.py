@@ -24,9 +24,11 @@ from dce import dce_block
 from asm_blocks import hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError, warn_once
 from ast_walker import walk_expr, walk_stmt, walk_initializer, address_taken_names, map_identifiers
+from interrupts import InterruptContexts
 from write_analysis import WriteAnalysis
 from collections import deque
 from dataclasses import fields, is_dataclass, replace
+from types import SimpleNamespace
 from typing import Any, Callable, cast
 
 # Pseudo-function names handled in codegen that are excluded from call-graph
@@ -958,7 +960,24 @@ def _warn_recursion(calls: _CallLiveness, transitive_calls: dict[str, set[str]],
                             "which is needed after the call (local variables are not stored on a stack)")
 
 
-def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int, set[str]] | None = None) -> dict[str, str]:
+# A routine called by an interrupt handler and by other code exists only once.
+def _warn_shared_with_interrupt(contexts: InterruptContexts, touched: set[str], routines: list, sources: dict) -> None:
+    """touched: routines that write their own variables or temporaries; the others do no harm.
+    sources: routine → (file, line, …) of its declaration."""
+    for r in routines:
+        name: str = r.ast.name.upper()
+        other: int | None = contexts.shared.get(name)
+        if other is None or name not in touched:
+            continue
+        handler: str = contexts.handlers[contexts.number(name) - 1]
+        caller: str = f"by '{contexts.handlers[other - 1]}'" if other else "by the main program"
+        place = sources.get(r.ast.name, ("", 1))
+        warn_once(SimpleNamespace(filename=place[0], line=place[1], col=1), f"'{name}' is called by the interrupt handler '{handler}' and {caller}: an interrupt during "
+                         "the call overwrites its variables (use a copy of the routine, or SEI / CLI around the call)")
+
+
+def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int, set[str]] | None = None,
+                          contexts: InterruptContexts | None = None) -> dict[str, str]:
     """
     Perform liveness-based variable slot sharing.
     Returns a dict mapping system temp names to their assigned shared slots.
@@ -1303,6 +1322,18 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
     for i, t1 in enumerate(system_ids):
         for t2 in system_ids[i + 1:]:
             _add_edge(t1, t2, graph, local_class)
+
+    # Interrupt handlers can come at any time: nothing of one context is shared with another
+    if contexts is not None and contexts.handlers:
+        groups: dict[int, list[str]] = {}
+        for routine, ids in routine_locals.items():
+            groups.setdefault(contexts.number(routine), []).extend(ids)
+        for n, ids in groups.items():
+            for m, others in groups.items():
+                if n < m:
+                    for a in ids:
+                        for b in others:
+                            _add_edge(a, b, graph, local_class)
 
     # Color per class
     by_class: dict[tuple, list[str]] = {}
@@ -2063,12 +2094,18 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
 
     # Predeclare for-loop temps so liveness can track them safely
     cg.writes = WriteAnalysis(list(analyzed_procs) + list(analyzed_funcs), list(global_symtab))
+    roots: set[str] = {"MAIN"} | {str(c).upper() for c in getattr(program, 'constructors', None) or []}
+    for sym in list(global_symtab) + [s for r in list(analyzed_procs) + list(analyzed_funcs) for s in r.locals if s.is_static]:
+        roots |= {name.upper() for name in _init_call_names(sym.init)}
+    cg.contexts = InterruptContexts(cg.writes, roots)
+    cg.long_functions = {cg.asm_symbol_name(af.ast.name).upper(): af.ast.name for af in analyzed_funcs
+                         if af.ret_type.is_long}
     for_temp_map = _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struct_registry, cg)
     # Give CodeGen the map so _get_for_temp_name uses the same IDs as the pre-declarations
     cg.for_temp_map = for_temp_map
 
     # Liveness-based local sharing (after DCE updates)
-    system_temp_slots = share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map=for_temp_map)
+    system_temp_slots = share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map=for_temp_map, contexts=cg.contexts)
     
     # Update CodeGen with system temp slot assignments
     cg.system_temp_slots = system_temp_slots
@@ -2078,6 +2115,9 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     
     # Assign zero-page variables before code emission so optimizations can rely on sym.in_zeropage
     cg.assign_zeropage(analyzed_procs, analyzed_funcs)
+    if cg.contexts.handlers:
+        cg.measure_contexts(list(analyzed_procs) + list(analyzed_funcs))
+        cg.assign_zeropage(analyzed_procs, analyzed_funcs)
     
     # Now generate code with updated stmt_src
     for p in program.procs:
@@ -2088,11 +2128,12 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         if isinstance(p, ProcDecl):
             ap = next((ap for ap in analyzed_procs if ap.ast.name == p.name), None)
             if ap:
-                cg.gen_proc(ap)
+                cg.gen_routine(ap)
         elif isinstance(p, FuncDecl):
             af = next((af for af in analyzed_funcs if af.ast.name == p.name), None)
             if af:
-                cg.gen_func(af)
+                cg.gen_routine(af)
+    _warn_shared_with_interrupt(cg.contexts, cg.touches_memory, list(analyzed_procs) + list(analyzed_funcs), cg.proc_src)
 
     # Keep code legal
     cg.legalize_illegal_ops()

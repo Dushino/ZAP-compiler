@@ -61,6 +61,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed — wrong code in all versions so far
 
+- **ZAP procedures called from an interrupt handler** shared local variables, temporaries and
+  runtime routines with the main program, so an interrupt could destroy a running calculation.
+  They now have their own ones (`__IRQn_…`); a procedure used by both sides gives a warning.
 - **`w <= 256`** (a `word` variable compared with any multiple of 256; also `!(w > 256)`,
   `256 >= w`, `until w <= 256` and loops counting down to 256) was true for 257 – 511, too.
 - **`arr[i]` in a `for` loop from 0 with an array longer than 256 bytes**: wrong elements were

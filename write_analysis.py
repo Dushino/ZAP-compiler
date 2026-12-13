@@ -28,15 +28,17 @@ from ast_walker import (
 from symbols import Symbol
 
 _RTI_RE = re.compile(r"^\s*(?:@?\w+:)?\s*RTI\b", re.IGNORECASE | re.MULTILINE)
+_JSR_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JSR\s+_(\w+)", re.IGNORECASE | re.MULTILINE)
 _JMP_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JMP\s+(\S+)", re.IGNORECASE | re.MULTILINE)
 
 
 # True when assembler text can be (a part of) an interrupt handler.
 def is_handler(text: str) -> bool:
-    """RTI, or JMP to something that is neither a routine (_NAME) nor a label in the text."""
+    """RTI, or JMP to something that is neither a routine (_NAME) nor a label in the text.  A reset
+    routine that jumps to the start of the program is not one."""
     if _RTI_RE.search(text):
         return True
-    labels = set(re.findall(r"^\s*(@?\w+):", text.upper(), re.MULTILINE))
+    labels = {"GLOBAL_START", *re.findall(r"^\s*(@?\w+):", text.upper(), re.MULTILINE)}
     return any(t.upper()[0] != '_' and t.upper() not in labels for t in _JMP_RE.findall(text))
 
 
@@ -50,8 +52,11 @@ class WriteAnalysis:
         self.writes: dict[str, set[str]] = {}       # routine → global variables it may change
         self.routine = ''
         self.taken_locals: set[str] = set()
-        calls: dict[str, set[str]] = {}
-        handlers: list[str] = []
+        self.calls: dict[str, set[str]] = {}        # routine → all routines reached from it
+        self.direct_calls: dict[str, set[str]] = {}
+        self.handlers: list[str] = []               # routines that end like an interrupt handler
+        self.called: set[str] = set()               # called by a statement or by JSR, not only mentioned
+        calls, handlers = self.calls, self.handlers
         for r in routines:
             name = r.ast.name.upper()
             body = self._statements(r)
@@ -60,12 +65,17 @@ class WriteAnalysis:
             self.writes[name] = self._direct_writes(body) - local
             calls[name] = self._calls(body)
             mentioned: set[str] = set()
+            for st in body:
+                walk_stmt(st, on_call_stmt=lambda n: self.called.add(n.name.upper()),
+                          on_call_expr=lambda n: self.called.add(n.name.upper()))
             for text in self._asm_texts(body):
                 mentioned |= asm_names(text)
-                if is_handler(text):
+                self.called.update(m.upper() for m in _JSR_RE.findall(text))
+                if is_handler(text) and name not in handlers:
                     handlers.append(name)
             self.taken |= mentioned
             self.writes[name] |= mentioned
+        self.direct_calls = {name: {c for c in called if c in calls} for name, called in calls.items()}
         for name in calls:
             reached: set[str] = set()
             work = list(calls[name])

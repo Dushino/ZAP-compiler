@@ -1,5 +1,26 @@
 # Progress Tracker
 
+## Code that runs in interrupts has its own memory (2026-12-13)
+
+A ZAP procedure called from an interrupt handler shared slots of local variables, `__TMP0` … `__MATH1`
+and the runtime routines with the interrupted program.
+
+- **`interrupts.py`** (new): contexts (main program; every handler with what it calls), names of their
+  temporaries and runtime routines. A handler ends with `RTI` or jumps to the operating system and is
+  never called (`JSR` or a call in ZAP; `lda #<_HANDLER` only mentions it). Handlers are separated from
+  each other, too: an NMI can interrupt an IRQ.
+- **`compiler_pipeline`**: no slots shared by different contexts; warning when a routine that writes its
+  variables or temporaries is called from two of them.
+- **`codegen_expr`**: `gen_routine()`, `use_context()`, `measure_contexts()`, `_long_results()`; one set of
+  runtime routines per context. `_detect_temp_usage()` works with names of a context.
+- Decision of the user: own sets instead of saving the temporaries in the handler.
+
+Verification: `generated_tests/flow/irqfuzz.py` (new) runs programs in an emulator and interrupts them at
+random instructions: 320 programs × 4 variants, 558 111 interrupts, 0 differences in the results of
+the main program and of two handlers (the previous compiler: 0 of 10 programs correct, some crash).
+Programs without handlers: the code of 682 compilations and of the BIOS is the same, byte by byte.
+`make tests` 309 + 178 (new: 343).
+
 ## Loops over arrays of WORD, LONG and small structs (2026-12-13)
 
 - **`LoopOffset`** (`codegen_loops.py`): for elements of 2, 4, 8 … 128 bytes the low byte of `i * size` is kept

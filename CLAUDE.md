@@ -100,6 +100,8 @@ Run after changing `regopt.py`, `asm_flow.py` or `asm_model.py` (in `generated_t
 4 variants, ~5/s), `check_loops.py` (which loads stay inside a loop).
 Run after changing `codegen_loops.py` or `write_analysis.py`: `loopfuzz.py [seed] [count]` (random
 loops over arrays against a model in Python, ~3/s) and `check_loops.py`.
+Run after changing temporaries, slots, runtime routines or `interrupts.py`: `irqfuzz.py [seed] [count]`
+(programs interrupted at random instructions, ~1/s).
 
 ### Rules for new tests
 - New regression tests go in `tests/pass/` or `tests/fail/` in their own numbered subdirectory.
@@ -133,6 +135,7 @@ Source text
   │
   ├─ codegen_expr.py    Code generation (~10 k lines — see below)
   ├─ codegen_loops.py   FOR / WHILE / REPEAT, hidden pointers of arrays in loops
+  ├─ interrupts.py      Own temporaries and slots for code that runs in interrupts
   ├─ write_analysis.py  What can change a variable (assignments, calls, pointers, interrupts)
   │
   ├─ regopt.py          -O1 only: value tracking and liveness of registers, flags and memory;
@@ -156,6 +159,7 @@ This is the largest and most complex file. Key concepts:
 - **`_gen_with_saved_left`**: keeps a value while other code runs. It generates that code first and uses TMP1 only when the code neither mentions TMP1 nor calls anything, else the CPU stack. Never assume that a temporary survives an expression: use this function.
 - **`_analyse_location` / `_gen_location`**: the only address computation for elements, fields and `p^` (load and store): label or pointer + offset + Σ index × scale. Indices are evaluated first, so they may contain calls.
 - **`SemType.is_long` / `pointee_size`**: use these instead of `base == "LONG"` (a `long ^` is a 16-bit value) and instead of computing the pointer scale by hand.
+- **Temporaries**: write `TMP0`, `MATH0` … and `JSR ADD32` as always; `gen_routine()` renames them for code of interrupt handlers (`__IRQn_TMP0`). Never build such a name by hand after the code was generated; use `_temp_name()`.
 - **Loop pointers** (`codegen_loops.py`): `plan()` runs before the variables get addresses, `location()` is asked by `_gen_location` first, `gen_index_assign()` moves the pointers at every assignment to their index variable. Ask `cg.writes.may_write()` whether a loop changes a variable; never guess it from the statements.
 - **`_gen_store_value(lhs_t, rhs, rhs_t)`**: the single RHS evaluation path — assignments, array elements, struct fields, `ptr^ =`, return values (`ReturnStmt`) and arguments (`_gen_arg_value`, used by `_emit_call_args` for register, stacked and memory parameters). Result: BYTE → A, WORD/pointer → A/X, LONG → MATH0. An expression is evaluated in max(target width, widest operand); narrowing to the target is used only when it cannot change the low bytes (no LONG operand, no `/ % >>`).
 - **`_gen_math_binop(expr, lt, rt, width)`**: 32-bit operations in MATH0/MATH1 (and the entry for `* / %`). The left value waits in MATH_STACK, or on the CPU stack when the right operand contains a call (MATH_STACK has fixed offsets that a callee would overwrite).

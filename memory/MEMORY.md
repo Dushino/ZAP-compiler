@@ -302,6 +302,11 @@
 - Measure every optimisation per test, not only the sum: the first version of the WHILE rotation made the sum smaller and single loops slower
 - `w <= 256`: a high byte that is equal does not decide `<=`; test comparisons with multiples of 256 (`cmpcombo.py`)
 
+## Interrupts (2026-12-13) — `interrupts.py`
+- Contexts: 0 = main program, n = n-th handler + everything it calls; different contexts share no slot, temporary or runtime routine. Code is generated with the usual names and renamed afterwards (`gen_routine`)
+- Changing temporaries or slots: compare the code of all tests with the previous compiler (it must be identical for programs without handlers) and run `irqfuzz.py`
+- Scripts with a process pool: Python 3.14 starts the workers fresh and re-imports the script, so `sys.argv` must not be changed at import; otherwise the workers test another compiler than intended. A new test must first FAIL on the old compiler
+
 ## Known fixed bugs
 - `codegen_expr.py` (was ~5168): `val & 0xFFFF` mask before LONG init was removed — it truncated bytes 2-3 for values > 65535
 - `compiler_pipeline.py:_predeclare_for_loop_temps`: `declare_temp` now takes `type_base: str` (was `is_word: bool`); end/step temps declared as LONG when loop var or bound is LONG; `RepeatUntilStmt` added to `scan_stmts` recursion
