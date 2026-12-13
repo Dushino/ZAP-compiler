@@ -14,23 +14,24 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__MATH_STACK            = __LVSLOT_3
-__MATH0                 = __LVSLOT_4
-__MATH1                 = __LVSLOT_5
-__TMP0                  = __LVSLOT_6
+__MATH_STACK            = __LVSLOT_4
+__MATH0                 = __LVSLOT_5
+__MATH1                 = __LVSLOT_6
+__TMP0                  = __LVSLOT_7
 __TMP1:	.res 2
-__TMP2                  = __LVSLOT_7
-__TMP3                  = __LVSLOT_8
-__TMP4                  = __LVSLOT_9
+__TMP2                  = __LVSLOT_8
+__TMP3                  = __LVSLOT_9
+__TMP4                  = __LVSLOT_10
 ; Fixed-address variables
 _R                      = $9C40
 ; Shared slots (for aliased locals)
 __LVSLOT_1:	.res 2
-__LVSLOT_2:	.res 1
-__LVSLOT_3:	.res 32
-__LVSLOT_4:	.res 4
+__LVSLOT_10:	.res 2
+__LVSLOT_2:	.res 2
+__LVSLOT_3:	.res 1
+__LVSLOT_4:	.res 32
 __LVSLOT_5:	.res 4
-__LVSLOT_6:	.res 2
+__LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 2
 __LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
@@ -42,7 +43,7 @@ _STAB:	.res 4
 _I:	.res 1
 ; Word variables
 _WI:	.res 2
-; ZP usage: 68 of 256 bytes ($00-$43), 188 free
+; ZP usage: 70 of 256 bytes ($00-$45), 186 free
 ; ---------------------------------------------------------------------------
 
 
@@ -137,7 +138,7 @@ GLOBAL_START:
 ; ---------------------------------------------------------------------------
 ; -- Function IDX --
 _IDX:
-_IDX$X                  = __LVSLOT_2
+_IDX$X                  = __LVSLOT_3
 	STA _IDX$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 28:     ba[0] = ba[0] + 1
 	LDA _BA
@@ -154,36 +155,30 @@ _IDX$X                  = __LVSLOT_2
 ; -- Procedure MAIN --
 _MAIN:
 _MAIN$K                 = __LVSLOT_1
+_MAIN$FOR_PTR_1         = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 34:     for k = 0 to 300
 	STZ _MAIN$K
 	STZ _MAIN$K+1
 	LDA #<_BA
-	STA __TMP0
+	STA _MAIN$FOR_PTR_1
 	LDA #>_BA
-	STA __TMP0+1
+	STA _MAIN$FOR_PTR_1+1
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 35:         ba[k] = k
+	LDY _MAIN$K
 	LDA _MAIN$K
-	LDX _MAIN$K+1
-	STA (__TMP0)
-	INC __TMP0
-	BNE __ZAP_LSR_NC_5
-	INC __TMP0+1
-__ZAP_LSR_NC_5:
+	STA (_MAIN$FOR_PTR_1),Y
 	INC _MAIN$K
-	BNE __ZAP_INC_WORD_6
+	BNE __ZAP_INC_WORD_5
 	INC _MAIN$K+1
-__ZAP_INC_WORD_6:
-	LDX _MAIN$K+1
-	CPX #$01
-	BCC __ZAP_REL_ELSE_TMP_7
-	BNE __ZAP_endfor_4
+	INC _MAIN$FOR_PTR_1+1
+__ZAP_INC_WORD_5:
 	LDA _MAIN$K
 	CMP #$2C
-	BCS __ZAP_endfor_4
-__ZAP_REL_ELSE_TMP_7:
-	JMP __ZAP_for_body_1
-__ZAP_endfor_4:
+	BNE __ZAP_for_body_1
+	LDX _MAIN$K+1
+	CPX #$01
+	BNE __ZAP_for_body_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 37:     h.bp = @ba
 	LDA #<_BA
 	LDX #>_BA
@@ -311,9 +306,9 @@ __ZAP_endfor_4:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_9
+	BCC __ZAP_NO_CARRY_8
 	INX
-__ZAP_NO_CARRY_9:
+__ZAP_NO_CARRY_8:
 	CLC
 	ADC _H+3
 	STA __TMP0
@@ -331,9 +326,9 @@ __ZAP_NO_CARRY_9:
 	LDX #$00
 	CLC
 	ADC #$01
-	BCC __ZAP_NO_CARRY_10
+	BCC __ZAP_NO_CARRY_9
 	INX
-__ZAP_NO_CARRY_10:
+__ZAP_NO_CARRY_9:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -469,9 +464,9 @@ __ZAP_NO_CARRY_10:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_11
+	BCC __ZAP_NO_CARRY_10
 	INC __TMP4
-__ZAP_NO_CARRY_11:
+__ZAP_NO_CARRY_10:
 	LDX __TMP4
 	CLC
 	ADC _H+7
@@ -600,9 +595,9 @@ __ZAP_NO_CARRY_11:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_12
+	BCC __ZAP_NO_CARRY_11
 	INC __TMP4
-__ZAP_NO_CARRY_12:
+__ZAP_NO_CARRY_11:
 	LDX __TMP4
 	CLC
 	ADC _STAB
@@ -671,9 +666,9 @@ __ZAP_NO_CARRY_12:
 	LDX #$00
 	CLC
 	ADC #$06
-	BCC __ZAP_NO_CARRY_13
+	BCC __ZAP_NO_CARRY_12
 	INX
-__ZAP_NO_CARRY_13:
+__ZAP_NO_CARRY_12:
 	STA __TMP1
 	STX __TMP1+1
 	LDY #$02
@@ -729,9 +724,9 @@ __ZAP_NO_CARRY_13:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_14
+	BCC __ZAP_NO_CARRY_13
 	INX
-__ZAP_NO_CARRY_14:
+__ZAP_NO_CARRY_13:
 	CLC
 	ADC _H+3
 	STA __TMP0
@@ -756,9 +751,9 @@ __ZAP_NO_CARRY_14:
 	LDA (__TMP0),Y
 	CLC
 	ADC #$05
-	BCC __ZAP_NO_CARRY_15
+	BCC __ZAP_NO_CARRY_14
 	INX
-__ZAP_NO_CARRY_15:
+__ZAP_NO_CARRY_14:
 	STA __TMP2
 	STX __TMP2+1
 	LDA _H+3
@@ -834,9 +829,9 @@ __ZAP_NO_CARRY_15:
 	ASL A
 	ROL __TMP4
 	ADC __TMP3
-	BCC __ZAP_NO_CARRY_16
+	BCC __ZAP_NO_CARRY_15
 	INC __TMP4
-__ZAP_NO_CARRY_16:
+__ZAP_NO_CARRY_15:
 	LDX __TMP4
 	CLC
 	ADC _H+7
@@ -863,9 +858,9 @@ __ZAP_NO_CARRY_16:
 	LDX _PA+8
 	CLC
 	ADC _PA+3
-	BCC __ZAP_NO_CARRY_17
+	BCC __ZAP_NO_CARRY_16
 	INX
-__ZAP_NO_CARRY_17:
+__ZAP_NO_CARRY_16:
 	STA _R+26
 	STX _R+27
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 65:     ptab[idx(1)][idx(2)] = 55
@@ -915,9 +910,9 @@ __ZAP_NO_CARRY_17:
 	LDX _H+4
 	CLC
 	ADC #$02
-	BCC __ZAP_NO_CARRY_18
+	BCC __ZAP_NO_CARRY_17
 	INX
-__ZAP_NO_CARRY_18:
+__ZAP_NO_CARRY_17:
 	STA _H+3
 	STX _H+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 68:     r[15] = h.wp^ + h.wp[1]
@@ -996,9 +991,9 @@ __ZAP_NO_CARRY_18:
 	LDX #$00
 	CLC
 	ADC _I
-	BCC __ZAP_NO_CARRY_19
+	BCC __ZAP_NO_CARRY_18
 	INX
-__ZAP_NO_CARRY_19:
+__ZAP_NO_CARRY_18:
 	STA _R+36
 	STX _R+37
 ; /home/dusan/src/ZAP-compiler/tests/pass/331-pointer-elements/pointer-elements.zap 72:     r[19] = h.wp == @wa[1]
@@ -1009,17 +1004,17 @@ __ZAP_NO_CARRY_19:
 	LDA _H+3
 	LDX _H+4
 	CMP __TMP0
-	BNE __ZAP_REL_ELSE_TMP_23
+	BNE __ZAP_REL_ELSE_TMP_22
 	CPX __TMP0+1
-	BEQ __ZAP_bool_true_20
-__ZAP_REL_ELSE_TMP_23:
-	JMP __ZAP_bool_false_21
-__ZAP_bool_true_20:
+	BEQ __ZAP_bool_true_19
+__ZAP_REL_ELSE_TMP_22:
+	JMP __ZAP_bool_false_20
+__ZAP_bool_true_19:
 	LDA #$01
-	JMP __ZAP_bool_end_22
-__ZAP_bool_false_21:
+	JMP __ZAP_bool_end_21
+__ZAP_bool_false_20:
 	LDA #$00
-__ZAP_bool_end_22:
+__ZAP_bool_end_21:
 	LDX #$00
 	LDX #$00
 	STA _R+38
@@ -1029,9 +1024,9 @@ __ZAP_bool_end_22:
 	LDX #$00
 	CLC
 	ADC #$01
-	BCC __ZAP_NO_CARRY_27
+	BCC __ZAP_NO_CARRY_26
 	INX
-__ZAP_NO_CARRY_27:
+__ZAP_NO_CARRY_26:
 	CLC
 	ADC _H+1
 	STA __TMP0
@@ -1049,17 +1044,17 @@ __ZAP_NO_CARRY_27:
 	LDA __MATH_STACK+0
 	LDX __MATH_STACK+1
 	CMP __TMP0
-	BNE __ZAP_REL_ELSE_TMP_28
+	BNE __ZAP_REL_ELSE_TMP_27
 	CPX __TMP0+1
-	BEQ __ZAP_bool_true_24
-__ZAP_REL_ELSE_TMP_28:
-	JMP __ZAP_bool_false_25
-__ZAP_bool_true_24:
+	BEQ __ZAP_bool_true_23
+__ZAP_REL_ELSE_TMP_27:
+	JMP __ZAP_bool_false_24
+__ZAP_bool_true_23:
 	LDA #$01
-	JMP __ZAP_bool_end_26
-__ZAP_bool_false_25:
+	JMP __ZAP_bool_end_25
+__ZAP_bool_false_24:
 	LDA #$00
-__ZAP_bool_end_26:
+__ZAP_bool_end_25:
 	LDX #$00
 	LDX #$00
 	STA _R+40
@@ -1094,9 +1089,9 @@ __ZAP_bool_end_26:
 	JSR _IDX
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_29
+	BCC __ZAP_NO_CARRY_28
 	INX
-__ZAP_NO_CARRY_29:
+__ZAP_NO_CARRY_28:
 	CLC
 	ADC #<_H
 	STA __TMP0

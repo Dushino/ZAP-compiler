@@ -38,18 +38,17 @@ _MAIN:
 _MAIN$COUNT             = __LVSLOT_1
 _MAIN$SUM               = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/010-while-loop/010-while-loop.zap 4:     byte count = 0
-	STZ _MAIN$COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/010-while-loop/010-while-loop.zap 5:     byte sum = 0
 	STZ _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/010-while-loop/010-while-loop.zap 7:     while count < 10
+	LDX #$00
 __ZAP_while_1:
-	LDA _MAIN$COUNT
-	CMP #$0A
+	CPX #$0A
 	BCS __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/010-while-loop/010-while-loop.zap 8:         sum = sum + 1
 	INC _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/010-while-loop/010-while-loop.zap 9:         count = count + 1
-	INC _MAIN$COUNT
+	INX
 	JMP __ZAP_while_1
 __ZAP_endwhile_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/010-while-loop/010-while-loop.zap 12:     result = sum    ; result = 10

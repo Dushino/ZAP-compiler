@@ -797,9 +797,11 @@ class _Optimizer:
     # Rewrites that use the facts known across labels; True if something changed.
     def _loop_pass(self, facts: Facts) -> bool:
         """See asm_flow.LoopPass."""
-        todo = LoopPass(self.code, self.flow, facts, self.live_in)
+        todo = LoopPass(self.code, self.flow, facts, self.live_in, cast(Routines, self.routines), self.procedures)
         if not todo.run():
             return False
+        if todo.breaks_contract:
+            self.routines = None
         for ins in (val for _, val in self.code.nodes if isinstance(val, Ins)):
             if ins.idx in todo.replace:
                 self._replace(ins, todo.replace[ins.idx])

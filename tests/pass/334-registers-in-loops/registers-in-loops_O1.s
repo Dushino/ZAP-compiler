@@ -13,7 +13,6 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP0                  = __LVSLOT_8
 __TMP1:	.res 2
 ; Fixed-address variables
 _R                      = $9C40
@@ -22,7 +21,7 @@ __LVSLOT_1:	.res 1
 __LVSLOT_2:	.res 1
 __LVSLOT_3:	.res 1
 __LVSLOT_4:	.res 2
-__LVSLOT_8:	.res 2
+__LVSLOT_5:	.res 2
 ; Pointer variables
 _Q:	.res 2
 ; Byte variables
@@ -150,9 +149,7 @@ __ZAP_for_body_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 58:         a[i] = 1
 	STA _A,Y
 	INY
-	STY _FILL_SMALL$I
-	LDX _FILL_SMALL$I
-	CPX #$28
+	CPY #$28
 	BCC __ZAP_for_body_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 60:     r[0] = sum(40)
 	LDA #$28
@@ -166,33 +163,28 @@ __ZAP_for_body_5:
 ; -- Procedure FILL_BIG --
 _FILL_BIG:
 _FILL_BIG$I             = __LVSLOT_4
+_FILL_BIG$FOR_PTR_1     = __LVSLOT_5
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 66:     for i = 0 to 300
-	STZ _FILL_BIG$I
 	STZ _FILL_BIG$I+1
 	LDA #<_B
-	STA __TMP0
+	STA _FILL_BIG$FOR_PTR_1
 	LDA #>_B
-	STA __TMP0+1
+	STA _FILL_BIG$FOR_PTR_1+1
 	LDA #$03
+	LDY #$00
 __ZAP_for_body_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 67:         b[i] = 3
-	STA (__TMP0)
-	INC __TMP0
-	BNE __ZAP_LSR_NC_13
-	INC __TMP0+1
-__ZAP_LSR_NC_13:
-	INC _FILL_BIG$I
-	BNE __ZAP_INC_WORD_14
+	STA (_FILL_BIG$FOR_PTR_1),Y
+	INY
+	BNE __ZAP_INC_WORD_13
 	INC _FILL_BIG$I+1
-__ZAP_INC_WORD_14:
+	INC _FILL_BIG$FOR_PTR_1+1
+__ZAP_INC_WORD_13:
+	CPY #$2C
+	BNE __ZAP_for_body_9
 	LDX _FILL_BIG$I+1
 	CPX #$01
-	BCC __ZAP_for_body_9
-	BNE __ZAP_endfor_12
-	LDY _FILL_BIG$I
-	CPY #$2C
-	BCC __ZAP_for_body_9
-__ZAP_endfor_12:
+	BNE __ZAP_for_body_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 69:     r[1] = b[0] + b[255] + b[256] + b[299]
 	LDA _B
 	LDX #$00
@@ -233,7 +225,7 @@ _WITH_CALLS$I           = __LVSLOT_1
 	STZ _WITH_CALLS$I
 	LDY #$00
 	LDA #$05
-__ZAP_for_body_17:
+__ZAP_for_body_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 75:         a[i] = 5
 	STA _A,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 76:         keeps_all()
@@ -248,22 +240,22 @@ __ZAP_for_body_17:
 	INC _WITH_CALLS$I
 	LDY _WITH_CALLS$I
 	CPY #$0A
-	BCC __ZAP_for_body_17
+	BCC __ZAP_for_body_16
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 79:     r[2] = sum(20) + n
 	LDA #$14
 	JSR _SUM
 	CLC
 	ADC _N
-	BCC __ZAP_NO_CARRY_21
+	BCC __ZAP_NO_CARRY_20
 	INX
-__ZAP_NO_CARRY_21:
+__ZAP_NO_CARRY_20:
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 80:     for i = 0 to 10
 	STZ _WITH_CALLS$I
 	LDY #$00
 	LDA #$06
-__ZAP_for_body_22:
+__ZAP_for_body_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 81:         a[i] = 6
 	STA _A,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 82:         sometimes()
@@ -278,7 +270,7 @@ __ZAP_for_body_22:
 	INC _WITH_CALLS$I
 	LDY _WITH_CALLS$I
 	CPY #$0A
-	BCC __ZAP_for_body_22
+	BCC __ZAP_for_body_21
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 85:     r[3] = sum(20)
 	LDA #$14
 	JSR _SUM
@@ -297,9 +289,9 @@ _NO_PASS$X              = __LVSLOT_3
 	STA _NO_PASS$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 93:     for i = from to 5
 	CMP #$05
-	BCS __ZAP_endfor_29
+	BCS __ZAP_endfor_28
 	TAY
-__ZAP_for_body_26:
+__ZAP_for_body_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 94:         a[i] = 9
 	LDA #$09
 	STA _A,Y
@@ -308,30 +300,30 @@ __ZAP_for_body_26:
 	STA _NO_PASS$X
 	INY
 	CPY #$05
-	BCC __ZAP_for_body_26
-__ZAP_endfor_29:
+	BCC __ZAP_for_body_25
+__ZAP_endfor_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 97:     r[4] = x
 	LDX #$00
 	STA _R+8
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 98:     while x < 3
 	LDY #$C8
-__ZAP_while_30:
+__ZAP_while_29:
 	LDA _NO_PASS$X
 	CMP #$03
-	BCS __ZAP_endwhile_31
+	BCS __ZAP_endwhile_30
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 99:         a[0] = 200
 	STY _A
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 100:         x += 1
 	INC _NO_PASS$X
-	JMP __ZAP_while_30
-__ZAP_endwhile_31:
+	JMP __ZAP_while_29
+__ZAP_endwhile_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 102:     r[5] = x + a[0]
 	CLC
 	ADC _A
-	BCC __ZAP_NO_CARRY_33
+	BCC __ZAP_NO_CARRY_32
 	INX
-__ZAP_NO_CARRY_33:
+__ZAP_NO_CARRY_32:
 	STA _R+10
 	STX _R+11
 	RTS
@@ -343,31 +335,29 @@ _CHANGING_LIMIT:
 _CHANGING_LIMIT$I       = __LVSLOT_1
 _CHANGING_LIMIT$PASSES  = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 107:     byte i = 0
-	STZ _CHANGING_LIMIT$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 108:     byte passes = 0
-	STZ _CHANGING_LIMIT$PASSES
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 109:     limit = 3
 	LDA #$03
 	STA _LIMIT
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 110:     while i < limit
-__ZAP_while_34:
-	LDA _CHANGING_LIMIT$I
-	CMP _LIMIT
-	BCS __ZAP_endwhile_35
+	LDY #$00
+	LDX #$00
+__ZAP_while_33:
+	CPY _LIMIT
+	BCS __ZAP_endwhile_34
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 111:         i += 1
-	INC _CHANGING_LIMIT$I
+	INY
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 112:         passes += 1
-	INC _CHANGING_LIMIT$PASSES
+	INX
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 113:         if passes < 5
-	LDA _CHANGING_LIMIT$PASSES
-	CMP #$05
-	BCS __ZAP_while_34
+	CPX #$05
+	BCS __ZAP_while_33
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 114:             change_limit()
 	JSR _CHANGE_LIMIT
-	JMP __ZAP_while_34
-__ZAP_endwhile_35:
+	JMP __ZAP_while_33
+__ZAP_endwhile_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 117:     r[6] = passes
-	LDA _CHANGING_LIMIT$PASSES
+	TXA
 	LDX #$00
 	STA _R+12
 	STX _R+13
@@ -377,31 +367,29 @@ __ZAP_endwhile_35:
 	STA _Q
 	STX _Q+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 119:     i = 0
-	STZ _CHANGING_LIMIT$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 120:     passes = 0
-	STZ _CHANGING_LIMIT$PASSES
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 121:     while i < limit
-__ZAP_while_40:
-	LDA _CHANGING_LIMIT$I
-	CMP _LIMIT
-	BCS __ZAP_endwhile_41
+	LDX #$00
+	LDY #$00
+__ZAP_while_39:
+	CPX _LIMIT
+	BCS __ZAP_endwhile_40
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 122:         i += 1
-	INC _CHANGING_LIMIT$I
+	INX
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 123:         passes += 1
-	INC _CHANGING_LIMIT$PASSES
+	INY
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 124:         if passes < 4
-	LDA _CHANGING_LIMIT$PASSES
-	CMP #$04
-	BCS __ZAP_while_40
+	CPY #$04
+	BCS __ZAP_while_39
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 125:             q^ = q^ + 1
 	LDA (_Q)
 	CLC
 	ADC #$01
 	STA (_Q)
-	JMP __ZAP_while_40
-__ZAP_endwhile_41:
+	JMP __ZAP_while_39
+__ZAP_endwhile_40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 128:     r[7] = passes
-	LDA _CHANGING_LIMIT$PASSES
+	TYA
 	LDX #$00
 	STA _R+14
 	STX _R+15
@@ -417,24 +405,22 @@ _NESTED$TOTAL           = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 134:     byte total = 0
 	STZ _NESTED$TOTAL
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 135:     for i = 0 to 4
-	STZ _NESTED$I
-__ZAP_for_body_46:
+	LDX #$00
+__ZAP_for_body_45:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 136:         for j = 0 to 5
 	LDA #$02
 	LDY #$00
-__ZAP_for_body_50:
+__ZAP_for_body_49:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 137:             a[j] = 2
 	STA _A,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 138:             total += 2
 	INC _NESTED$TOTAL
 	INC _NESTED$TOTAL
 	INY
-	STY _NESTED$J
-	LDX _NESTED$J
-	CPX #$05
-	BCC __ZAP_for_body_50
+	CPY #$05
+	BCC __ZAP_for_body_49
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 140:         a[i + 5] = 2
-	LDA _NESTED$I
+	TXA
 	CLC
 	ADC #$05
 	TAY
@@ -443,7 +429,7 @@ __ZAP_for_body_50:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 141:         for j = 4 to 0 step -1
 	LDA #$04
 	STA _NESTED$J
-__ZAP_for_body_54:
+__ZAP_for_body_53:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 142:             a[j + 10] = 0
 	CLC
 	ADC #$0A
@@ -452,19 +438,19 @@ __ZAP_for_body_54:
 	STA _A,Y
 	DEC _NESTED$J
 	LDA _NESTED$J
-	BNE __ZAP_for_body_54
-	INC _NESTED$I
-	LDA _NESTED$I
-	CMP #$04
-	BCC __ZAP_for_body_46
+	BNE __ZAP_for_body_53
+	INX
+	STX _NESTED$I
+	CPX #$04
+	BCC __ZAP_for_body_45
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 145:     r[8] = sum(15) + total
 	LDA #$0F
 	JSR _SUM
 	CLC
 	ADC _NESTED$TOTAL
-	BCC __ZAP_NO_CARRY_58
+	BCC __ZAP_NO_CARRY_57
 	INX
-__ZAP_NO_CARRY_58:
+__ZAP_NO_CARRY_57:
 	STA _R+16
 	STX _R+17
 	RTS
@@ -477,7 +463,7 @@ _WITH_ASM$I             = __LVSLOT_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 150:     for i = 0 to 6
 	STZ _WITH_ASM$I
 	LDY #$00
-__ZAP_for_body_59:
+__ZAP_for_body_58:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 151:         a[i] = 4
 	LDA #$04
 	STA _A,Y
@@ -497,15 +483,15 @@ __ZAP_for_body_59:
 	INC _WITH_ASM$I
 	LDY _WITH_ASM$I
 	CPY #$06
-	BCC __ZAP_for_body_59
+	BCC __ZAP_for_body_58
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 159:     r[9] = sum(12) + n
 	LDA #$0C
 	JSR _SUM
 	CLC
 	ADC _N
-	BCC __ZAP_NO_CARRY_63
+	BCC __ZAP_NO_CARRY_62
 	INX
-__ZAP_NO_CARRY_63:
+__ZAP_NO_CARRY_62:
 	STA _R+18
 	STX _R+19
 	RTS
@@ -520,20 +506,20 @@ _VOLATILE_IN_LOOP$X     = __LVSLOT_2
 	STZ _VOLATILE_IN_LOOP$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 165:     for i = 0 to 5
 	STZ _VOLATILE_IN_LOOP$I
-__ZAP_for_body_64:
+	LDX #$00
+	TXA
+__ZAP_for_body_63:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 166:         x += v
-	LDA _VOLATILE_IN_LOOP$X
 	CLC
 	ADC _V
 	STA _VOLATILE_IN_LOOP$X
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 167:         v = v + 1
 	INC _V
-	INC _VOLATILE_IN_LOOP$I
-	LDA _VOLATILE_IN_LOOP$I
-	CMP #$05
-	BCC __ZAP_for_body_64
+	INX
+	STX _VOLATILE_IN_LOOP$I
+	CPX #$05
+	BCC __ZAP_for_body_63
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 169:     r[10] = x
-	LDA _VOLATILE_IN_LOOP$X
 	LDX #$00
 	STA _R+20
 	STX _R+21
@@ -549,16 +535,15 @@ _WORDS$T                = __LVSLOT_4
 	STZ _WORDS$T
 	STZ _WORDS$T+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 176:     for i = 0 to 9
-	STZ _WORDS$I
+	LDY #$00
 	LDX #$01
-	LDA #$00
-__ZAP_for_body_68:
+__ZAP_for_body_67:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 177:         w = 256
 	STZ _W
 	STX _W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 178:         if i == 4
-	CMP #$04
-	BEQ __ZAP_for_cont_69
+	CPY #$04
+	BEQ __ZAP_for_cont_68
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 182:         t += w
 	CLC
 	LDA _WORDS$T
@@ -567,39 +552,36 @@ __ZAP_for_body_68:
 	LDA _WORDS$T+1
 	ADC _W+1
 	STA _WORDS$T+1
-__ZAP_for_cont_69:
-	INC _WORDS$I
-	LDA _WORDS$I
-	CMP #$09
-	BCC __ZAP_for_body_68
+__ZAP_for_cont_68:
+	INY
+	CPY #$09
+	BCC __ZAP_for_body_67
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 184:     r[11] = t
 	LDA _WORDS$T
 	LDX _WORDS$T+1
 	STA _R+22
 	STX _R+23
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 185:     i = 0
-	STZ _WORDS$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 186:     repeat
-	LDX #$01
-__ZAP_repeat_75:
+	LDX #$00
+	LDY #$01
+	LDA #$02
+__ZAP_repeat_74:
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 187:         w = 256
 	STZ _W
-	STX _W+1
+	STY _W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 188:         i += 1
-	INC _WORDS$I
+	INX
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 189:         if i > 200
-	LDA _WORDS$I
-	CMP #$C8
-	BEQ __ZAP_else_78
-	BCC __ZAP_else_78
+	CPX #$C8
+	BEQ __ZAP_else_77
+	BCC __ZAP_else_77
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 190:             w = 2
-	LDA #$02
 	STA _W
 	STZ _W+1
-__ZAP_else_78:
-	LDA _WORDS$I
-	CMP #$FF
-	BNE __ZAP_repeat_75
+__ZAP_else_77:
+	CPX #$FF
+	BNE __ZAP_repeat_74
 ; /home/dusan/src/ZAP-compiler/tests/pass/334-registers-in-loops/registers-in-loops.zap 193:     r[12] = w
 	LDA _W
 	LDX _W+1

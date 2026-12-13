@@ -23,6 +23,7 @@ from dce import dce_block
 from asm_blocks import hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError, warn_once
 from ast_walker import walk_expr, walk_stmt, walk_initializer, address_taken_names, map_identifiers
+from write_analysis import WriteAnalysis
 from collections import deque
 from dataclasses import fields, is_dataclass, replace
 from typing import Any, Callable, cast
@@ -623,6 +624,11 @@ def _liveness_block(
 
     live: set[str] = set(live_out)
 
+    def loop_pointers(st) -> set[str]:
+        """Hidden pointers of a loop: set in front of it, needed until its end."""
+        names = (for_temp_map or {}).get(id(st), set())
+        return {name_to_id[n.upper()] for n in names if n.startswith("FOR_PTR_") and n.upper() in name_to_id}
+
     for st in reversed(statements):
         if isinstance(st, AsmBlock):
             live = set(name_to_id.values()) | live
@@ -726,7 +732,8 @@ def _liveness_block(
 
         if isinstance(st, WhileStmt):
             cond_uses = _expr_used_locals(st.cond, name_to_id)
-            loop_live_in = live | cond_uses     # the body need not be executed at all
+            pointers = loop_pointers(st)
+            loop_live_in = live | cond_uses | pointers  # the body need not be executed at all
             while True:
                 body_in = _liveness_block(
                     st.body,
@@ -745,17 +752,19 @@ def _liveness_block(
                     break
                 loop_live_in = loop_live_in | body_in
             cond_calls = _expr_call_names(st.cond)
-            cond_live_out = body_in | live
+            cond_live_out = body_in | live | pointers
             for callee in cond_calls:
                 if callee in valid_callees:
                     call_live_across.record(caller_name, callee, cond_live_out | cond_uses, cond_live_out | _used_beside_call([st.cond], callee, name_to_id), st)
             live = loop_live_in
             _add_interference(live, graph, class_key)
+            live = live - pointers
             continue
 
         if isinstance(st, RepeatUntilStmt):
             cond_uses = _expr_used_locals(st.cond, name_to_id)
-            loop_live_in = live | cond_uses     # at the condition (also after CONTINUE)
+            pointers = loop_pointers(st)
+            loop_live_in = live | cond_uses | pointers  # at the condition (also after CONTINUE)
             while True:
                 body_in = _liveness_block(
                     st.body,
@@ -774,12 +783,13 @@ def _liveness_block(
                     break
                 loop_live_in = loop_live_in | body_in
             cond_calls = _expr_call_names(st.cond)
-            cond_live_out = body_in | live
+            cond_live_out = body_in | live | pointers
             for callee in cond_calls:
                 if callee in valid_callees:
                     call_live_across.record(caller_name, callee, cond_live_out | cond_uses, cond_live_out | _used_beside_call([st.cond], callee, name_to_id), st)
             live = loop_live_in
             _add_interference(live, graph, class_key)
+            live = live - pointers
             continue
 
         if isinstance(st, ForStmt):
@@ -849,6 +859,7 @@ def _liveness_block(
 
             live = loop_live_in
             _add_interference(live, graph, class_key)
+            live = live - loop_pointers(st)
             continue
 
         if isinstance(st, SwitchStmt):
@@ -1383,8 +1394,9 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
     return system_temp_slots
 
 
-def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struct_registry) -> dict[int, set[str]]:
-    """Create stable temp names for FOR loop end/step values."""
+def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struct_registry, cg: CodeGen) -> dict[int, set[str]]:
+    """Create stable temp names for FOR loop end/step values and for the hidden pointers of all
+    loops.  The keys are id(loop statement)."""
     from ast_nodes import ForStmt, IfStmt, WhileStmt, RepeatUntilStmt, SwitchStmt, IntLiteral, Identifier
     from symbols import SemType, Symbol
 
@@ -1397,14 +1409,14 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
         for_id += 1
         return f"FOR_{base}_{for_id}"
 
-    def declare_temp(local_tbl: SymbolTable, proc_name: str, name: str, type_base: str) -> None:
+    def declare_temp(local_tbl: SymbolTable, proc_name: str, name: str, type_base: str, is_pointer: bool = False) -> None:
         """Declare a temp symbol in the local table if absent."""
         key = local_tbl._key(name)
         if key in local_tbl._symbols:
             return
         sym = Symbol(
             name=name,
-            type=SemType(type_base, False),
+            type=SemType(type_base, is_pointer),
             is_const=False,
             const_value=None,
             is_array=False,
@@ -1414,11 +1426,12 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
             is_volatile=False,
             proc_name=proc_name,
             array_dims=None,
+            is_loop_pointer=is_pointer,
         )
         local_tbl.define(sym)
 
     def scan_stmts(stmts: list, tc: ExprTypeChecker, local_tbl: SymbolTable, proc_name: str,
-                   addr_taken: set[str] | None = None) -> None:
+                   writes: WriteAnalysis) -> None:
         """Scan statements to predeclare FOR-loop temporaries."""
         for st in stmts:
             if isinstance(st, ForStmt):
@@ -1429,7 +1442,7 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
 
                 # Same predicate as codegen: FOR_END temp only when end is neither a
                 # constant (immediate compare) nor a plain variable
-                if CodeGen.for_operand_needs_temp(st.end, cast(SymbolTable, tc.symtab), st, addr_taken):
+                if CodeGen.for_operand_needs_temp(st.end, cast(SymbolTable, tc.symtab), st, writes):
                     end_t = tc.check(st.end)
                     end_is_word = (
                         var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or
@@ -1443,7 +1456,7 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
 
                 # Same predicate as codegen (_gen_for): FOR_STEP temp only when step is neither
                 # a constant nor a plain variable
-                if CodeGen.for_operand_needs_temp(st.step, cast(SymbolTable, tc.symtab), st, addr_taken):
+                if CodeGen.for_operand_needs_temp(st.step, cast(SymbolTable, tc.symtab), st, writes):
                     step_t = tc.check(step_expr)
                     step_is_word = (
                         var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or
@@ -1456,41 +1469,40 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
                     temp_names.add(step_name)
 
                 for_temp_map[id(st)] = temp_names
-                scan_stmts(st.body, tc, local_tbl, proc_name, addr_taken)
+                scan_stmts(st.body, tc, local_tbl, proc_name, writes)
                 continue
 
             if isinstance(st, IfStmt):
-                scan_stmts(st.then_body, tc, local_tbl, proc_name, addr_taken)
+                scan_stmts(st.then_body, tc, local_tbl, proc_name, writes)
                 if st.else_body:
-                    scan_stmts(st.else_body, tc, local_tbl, proc_name, addr_taken)
+                    scan_stmts(st.else_body, tc, local_tbl, proc_name, writes)
                 continue
 
             if isinstance(st, WhileStmt):
-                scan_stmts(st.body, tc, local_tbl, proc_name, addr_taken)
+                scan_stmts(st.body, tc, local_tbl, proc_name, writes)
                 continue
 
             if isinstance(st, RepeatUntilStmt):
-                scan_stmts(st.body, tc, local_tbl, proc_name, addr_taken)
+                scan_stmts(st.body, tc, local_tbl, proc_name, writes)
                 continue
 
             if isinstance(st, SwitchStmt):
                 for case in st.cases:
-                    scan_stmts(case.body, tc, local_tbl, proc_name, addr_taken)
+                    scan_stmts(case.body, tc, local_tbl, proc_name, writes)
                 continue
 
-    for ap in analyzed_procs:
-        local_tbl: Any | None = getattr(ap.symtab, "local", None)
+    for routine in list(analyzed_procs) + list(analyzed_funcs):
+        local_tbl: Any | None = getattr(routine.symtab, "local", None)
         if local_tbl is None:
             continue
-        tc = ExprTypeChecker(ap.symtab, func_table, struct_registry)
-        scan_stmts(ap.ast.body, tc, local_tbl, ap.ast.name, address_taken_names(ap.ast.body, ap.locals))
-
-    for af in analyzed_funcs:
-        local_tbl = getattr(af.symtab, "local", None)
-        if local_tbl is None:
-            continue
-        tc = ExprTypeChecker(af.symtab, func_table, struct_registry)
-        scan_stmts(af.ast.body, tc, local_tbl, af.ast.name, address_taken_names(af.ast.body, af.locals))
+        name: str = routine.ast.name
+        tc = ExprTypeChecker(routine.symtab, func_table, struct_registry)
+        cg.writes.enter(routine)
+        scan_stmts(routine.ast.body, tc, local_tbl, name, cg.writes)
+        for st, pointer in cg.loops.plan(routine):
+            pointer.name = next_for_name("PTR")
+            declare_temp(local_tbl, name, pointer.name, "BYTE", is_pointer=True)
+            for_temp_map.setdefault(id(st), set()).add(pointer.name)
 
     return for_temp_map
 
@@ -2048,7 +2060,8 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
                 )
 
     # Predeclare for-loop temps so liveness can track them safely
-    for_temp_map = _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struct_registry)
+    cg.writes = WriteAnalysis(list(analyzed_procs) + list(analyzed_funcs), list(global_symtab))
+    for_temp_map = _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struct_registry, cg)
     # Give CodeGen the map so _get_for_temp_name uses the same IDs as the pre-declarations
     cg.for_temp_map = for_temp_map
 

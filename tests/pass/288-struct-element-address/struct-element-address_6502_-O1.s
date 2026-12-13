@@ -15,7 +15,6 @@ __MATH0                 = __LVSLOT_5
 __MATH1                 = __LVSLOT_6
 __TMP0                  = __LVSLOT_7
 __TMP1:	.res 2
-__TMP2                  = __LVSLOT_8
 __TMP3                  = __LVSLOT_9
 __TMP4                  = __LVSLOT_10
 ; Fixed-address variables
@@ -28,13 +27,12 @@ __LVSLOT_3:	.res 2
 __LVSLOT_5:	.res 4
 __LVSLOT_6:	.res 4
 __LVSLOT_7:	.res 2
-__LVSLOT_8:	.res 2
 __LVSLOT_9:	.res 2
 ; Pointer variables
 ; Byte variables
 _GI:	.res 1
 _T3$I:	.res 1
-; ZP usage: 24 of 256 bytes ($00-$17), 232 free
+; ZP usage: 22 of 256 bytes ($00-$15), 234 free
 ; ---------------------------------------------------------------------------
 
 
@@ -317,55 +315,39 @@ __ZAP_NO_CARRY_15:
 ; -- Procedure MAIN --
 _MAIN:
 _MAIN$J                 = __LVSLOT_1
+_MAIN$FOR_PTR_1         = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/288-struct-element-address/struct-element-address.zap 33:     for j = 0 to 4
 	LDA #$00
 	STA _MAIN$J
+	LDA #<_BS
+	STA _MAIN$FOR_PTR_1
+	LDA #>_BS
+	STA _MAIN$FOR_PTR_1+1
 __ZAP_for_body_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/288-struct-element-address/struct-element-address.zap 34:         bs[j].x = 100 * j
 	LDA #$64
 	STA __MATH0
 	LDA _MAIN$J
 	JSR __MUL8_A
-	STA __TMP2
-	STX __TMP2+1
-	LDA _MAIN$J
-	STA __TMP3
-	LDX #$00
-	STX __TMP4
-	ASL A
-	ROL __TMP4
-	ASL A
-	ROL __TMP4
-	ADC __TMP3
-	BCC __ZAP_NO_CARRY_20
-	INC __TMP4
-__ZAP_NO_CARRY_20:
-	ASL A
-	ROL __TMP4
-	ADC __TMP3
-	BCC __ZAP_NO_CARRY_21
-	INC __TMP4
-__ZAP_NO_CARRY_21:
-	ASL A
-	ROL __TMP4
-	CLC
-	ADC #<_BS
-	STA __TMP0
-	LDA __TMP4
-	ADC #>_BS
-	STA __TMP0+1
-	LDA __TMP2
 	LDY #$00
-	STA (__TMP0),Y
-	LDA __TMP2+1
+	STA (_MAIN$FOR_PTR_1),Y
 	INY
-	STA (__TMP0),Y
+	TXA
+	STA (_MAIN$FOR_PTR_1),Y
+	LDA _MAIN$FOR_PTR_1
+	CLC
+	ADC #$16
+	STA _MAIN$FOR_PTR_1
+	BCC __ZAP_INC_WORD_20
+	INC _MAIN$FOR_PTR_1+1
+__ZAP_INC_WORD_20:
 	INC _MAIN$J
 	LDA _MAIN$J
 	CMP #$04
 	BCC __ZAP_for_body_16
 ; /home/dusan/src/ZAP-compiler/tests/pass/288-struct-element-address/struct-element-address.zap 36:     r[0] = 7
 	LDA #$07
+	LDX #$00
 	STA _R
 	STX _R+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/288-struct-element-address/struct-element-address.zap 37:     t1(0, 3)

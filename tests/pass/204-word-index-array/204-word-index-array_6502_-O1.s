@@ -11,16 +11,18 @@
 
 .segment "ZEROPAGE"
 ; System variables
-__TMP0                  = __LVSLOT_7
-__TMP4                  = __LVSLOT_10
+__TMP0                  = __LVSLOT_8
+__TMP4                  = __LVSLOT_11
 ; Fixed-address variables
 _RESULT                 = $9C40
 ; Shared slots (for aliased locals)
-__LVSLOT_10:	.res 2
+__LVSLOT_11:	.res 2
 __LVSLOT_2:	.res 2
-__LVSLOT_7:	.res 2
+__LVSLOT_4:	.res 2
+__LVSLOT_8:	.res 2
+; Pointer variables
 ; Word variables
-; ZP usage: 6 of 256 bytes ($00-$05), 250 free
+; ZP usage: 8 of 256 bytes ($00-$07), 248 free
 ; ---------------------------------------------------------------------------
 
 
@@ -49,30 +51,26 @@ _MAIN$FLAGS             = __LVSLOT_1
 _MAIN$I                 = __LVSLOT_2
 _MAIN$ARR               = __LVSLOT_3
 _MAIN$PRIME             = __LVSLOT_2
+_MAIN$FOR_PTR_1         = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 16:     for i = 0 to 512
 	LDA #$00
-	STA _MAIN$I
 	STA _MAIN$I+1
 	LDA #<_MAIN$FLAGS
-	STA __TMP0
+	STA _MAIN$FOR_PTR_1
 	LDA #>_MAIN$FLAGS
-	STA __TMP0+1
+	STA _MAIN$FOR_PTR_1+1
 	LDA #$00
+	TAY
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 17:         flags[i] = 0
-	TAY
-	STA (__TMP0),Y
-	INC __TMP0
-	BNE __ZAP_LSR_NC_5
-	INC __TMP0+1
-__ZAP_LSR_NC_5:
-	INC _MAIN$I
-	BNE __ZAP_INC_WORD_6
+	STA (_MAIN$FOR_PTR_1),Y
+	INY
+	BNE __ZAP_for_body_1
 	INC _MAIN$I+1
-__ZAP_INC_WORD_6:
+	INC _MAIN$FOR_PTR_1+1
 	LDX _MAIN$I+1
 	CPX #$02
-	BCC __ZAP_for_body_1
+	BNE __ZAP_for_body_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 19:     i = 260
 	LDA #$04
 	STA _MAIN$I
@@ -87,6 +85,7 @@ __ZAP_INC_WORD_6:
 	ADC #>_MAIN$FLAGS
 	STA __TMP0+1
 	LDA #$2A
+	LDY #$00
 	STA (__TMP0),Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 23:     i = 260
 ; /home/dusan/src/ZAP-compiler/tests/pass/204-word-index-array/204-word-index-array.zap 24:     if flags[i] == 42

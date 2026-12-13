@@ -141,6 +141,9 @@ class Gen:
     def loop(self, depth):
         r = self.r
         c = self.free.pop()
+        if self.free and r.randrange(5) == 0:
+            self.word_loop(depth, c, self.free.pop())
+            return
         head, cond, end = self.new('for_body'), self.new('for_next'), self.new('endfor')
         n = r.randrange(1, 5)
         kind = r.randrange(5)
@@ -179,6 +182,26 @@ class Gen:
                 if kind == 1:
                     self.code.append(cond + ':')
                 self.op(f'LD{reg} {c}', f'{cp} #${n:02X}', f'BCC {head}')
+        self.code.append(end + ':')
+
+    # A counter of two bytes that passes the end of a page: $FE, $FF, $100, $101.
+    def word_loop(self, depth, c, d):
+        r = self.r
+        head, cond, end, carry = self.new('for_body'), self.new('for_next'), self.new('endfor'), self.new('INC_WORD')
+        low, high = r.choice('AAXY'), r.choice('AAXY')
+        cp = {'A': 'CMP', 'X': 'CPX', 'Y': 'CPY'}
+        self.op('LDA #$FE', f'STA {c}', 'LDA #$00', f'STA {d}')
+        self.code.append(head + ':')
+        self.active += [c, d]
+        if r.randrange(2):
+            self.op(r.choice([f'LDY {c}', f'LDX {c}', f'LDA {c}', 'LDA #$01']))
+        self.block(depth, (cond, end))
+        self.active = self.active[:-2]
+        self.code.append(cond + ':')
+        self.op(f'INC {c}', f'BNE {carry}', f'INC {d}')
+        self.code.append(carry + ':')
+        self.op(f'LD{low} {c}', f'{cp[low]} #${r.randrange(3):02X}', f'BNE {head}',
+                f'LD{high} {d}', f'{cp[high]} #$01', f'BNE {head}')
         self.code.append(end + ':')
 
     def routine(self, name):

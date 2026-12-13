@@ -48,7 +48,9 @@ _MAIN$ENDV              = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 9:     for i = 0 to endv
 	STZ _MAIN$I
 	STZ _MAIN$I+1
-	JMP __ZAP_for_next_3
+	LDA _MAIN$ENDV
+	ORA _MAIN$ENDV+1
+	BEQ __ZAP_endfor_4
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 10:         result = result + 1
 	INC _MAIN$RESULT
@@ -59,16 +61,12 @@ __ZAP_INC_WORD_5:
 	BNE __ZAP_INC_WORD_6
 	INC _MAIN$I+1
 __ZAP_INC_WORD_6:
-__ZAP_for_next_3:
-	LDX _MAIN$I+1
-	CPX _MAIN$ENDV+1
-	BCC __ZAP_REL_ELSE_TMP_7
-	BNE __ZAP_endfor_4
 	LDA _MAIN$I
 	CMP _MAIN$ENDV
-	BCS __ZAP_endfor_4
-__ZAP_REL_ELSE_TMP_7:
-	JMP __ZAP_for_body_1
+	BNE __ZAP_for_body_1
+	LDX _MAIN$I+1
+	CPX _MAIN$ENDV+1
+	BNE __ZAP_for_body_1
 __ZAP_endfor_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 16:     i = 0
 	STZ _MAIN$I

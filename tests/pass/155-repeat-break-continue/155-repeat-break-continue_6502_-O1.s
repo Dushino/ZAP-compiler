@@ -69,20 +69,21 @@ __ZAP_endrepeat_3:
 __ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 24:     j = 0
 	LDA #$00
-	STA _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 25:     cnt = 0
 	STA _MAIN$CNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 26:     repeat
+	TAX
 __ZAP_repeat_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 27:         j = j + 1
-	INC _MAIN$J
+	INX
+	STX _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 28:         if j == 2
-	LDA _MAIN$J
-	CMP #$02
+	CPX #$02
 	BEQ __ZAP_repeat_cond_11
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 31:         cnt = cnt + 1           ; runs on j=1,3,4 but NOT j=2
 	INC _MAIN$CNT
 __ZAP_repeat_cond_11:
+	TXA
 	CMP #$04
 	BNE __ZAP_repeat_10
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 33:     if j == 4
@@ -190,13 +191,13 @@ __ZAP_else_49:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 88:     j = 0
 	STA _MAIN$J
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 89:     while i < 3
+	TAX
 __ZAP_while_52:
 	LDA _MAIN$I
 	CMP #$03
 	BCS __ZAP_endwhile_53
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 90:         k = 0
-	LDA #$00
-	STA _MAIN$K
+	STX _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 91:         repeat
 __ZAP_repeat_55:
 ; /home/dusan/src/ZAP-compiler/tests/pass/155-repeat-break-continue/155-repeat-break-continue.zap 92:             k = k + 1

@@ -186,21 +186,8 @@ _FW$K                   = __LVSLOT_2
 	PHA
 	TXA
 	PHA
-	LDA _FW$K
-	LDX #$00
-	CLC
-	ADC #$01
-	BCC __ZAP_NO_CARRY_2
-	INX
-__ZAP_NO_CARRY_2:
-	CLC
-	ADC #<_GB
-	STA __TMP0
-	TXA
-	ADC #>_GB
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDY _FW$K
+	LDA _GB+1,Y
 	LDX #$00
 	STA __MATH0
 	LDA #$07
@@ -228,13 +215,13 @@ __ZAP_NO_CARRY_2:
 	STA __TMP0
 	STX __TMP0+1
 	LDA __TMP2
-	BEQ __ZAP_LSHIFT_END_4
-__ZAP_LSHIFT_LOOP_3:
+	BEQ __ZAP_LSHIFT_END_3
+__ZAP_LSHIFT_LOOP_2:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
-	BNE __ZAP_LSHIFT_LOOP_3
-__ZAP_LSHIFT_END_4:
+	BNE __ZAP_LSHIFT_LOOP_2
+__ZAP_LSHIFT_END_3:
 	LDA __TMP0
 	LDX __TMP0+1
 	STA __TMP0
@@ -276,23 +263,14 @@ _FI$K                   = __LVSLOT_3
 	JSR __DIV16_8_A
 	STA __TMP1
 	STX __TMP1+1
-	LDA _FI$K
-	LDX #$00
-	LDX #$00
-	CLC
-	ADC #<_GB
-	STA __TMP0
-	TXA
-	ADC #>_GB
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDY _FI$K
+	LDA _GB,Y
 	LDX #$00
 	CLC
 	ADC #$01
-	BCC __ZAP_NO_CARRY_5
+	BCC __ZAP_NO_CARRY_4
 	INX
-__ZAP_NO_CARRY_5:
+__ZAP_NO_CARRY_4:
 	STA __MATH0
 	STX __MATH0+1
 	LDA __TMP1
@@ -313,13 +291,13 @@ __ZAP_NO_CARRY_5:
 	STA __TMP0
 	STX __TMP0+1
 	LDA __TMP2
-	BEQ __ZAP_LSHIFT_END_7
-__ZAP_LSHIFT_LOOP_6:
+	BEQ __ZAP_LSHIFT_END_6
+__ZAP_LSHIFT_LOOP_5:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
-	BNE __ZAP_LSHIFT_LOOP_6
-__ZAP_LSHIFT_END_7:
+	BNE __ZAP_LSHIFT_LOOP_5
+__ZAP_LSHIFT_END_6:
 	LDA __TMP0
 	LDX __TMP0+1
 	STA __TMP0
@@ -746,9 +724,9 @@ _T0:
 	JSR _FI
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_8
+	BCC __ZAP_NO_CARRY_7
 	INX
-__ZAP_NO_CARRY_8:
+__ZAP_NO_CARRY_7:
 	STA __TMP0
 	STX __TMP0+1
 	PLA
@@ -803,9 +781,9 @@ __ZAP_NO_CARRY_8:
 	JSR _FI
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_9
+	BCC __ZAP_NO_CARRY_8
 	INX
-__ZAP_NO_CARRY_9:
+__ZAP_NO_CARRY_8:
 	STA __TMP0
 	STX __TMP0+1
 	PLA
@@ -851,35 +829,35 @@ __ZAP_NO_CARRY_9:
 	LDA _SS+46
 	LDX _SS+47
 	CMP #$21
-	BNE __ZAP_REL_ELSE_TMP_15
+	BNE __ZAP_REL_ELSE_TMP_14
 	CPX #$00
-	BEQ __ZAP_cond_next_14
-__ZAP_REL_ELSE_TMP_15:
-	JMP __ZAP_else_10
-__ZAP_cond_next_14:
+	BEQ __ZAP_cond_next_13
+__ZAP_REL_ELSE_TMP_14:
+	JMP __ZAP_else_9
+__ZAP_cond_next_13:
 	LDA _SS+50
 	LDX _SS+51
 	CMP #$2C
-	BNE __ZAP_REL_ELSE_TMP_16
+	BNE __ZAP_REL_ELSE_TMP_15
 	CPX #$00
-	BEQ __ZAP_cond_next_13
-__ZAP_REL_ELSE_TMP_16:
-	JMP __ZAP_else_10
-__ZAP_cond_next_13:
+	BEQ __ZAP_cond_next_12
+__ZAP_REL_ELSE_TMP_15:
+	JMP __ZAP_else_9
+__ZAP_cond_next_12:
 	LDA _CALLS
 	CMP #$04
-	BNE __ZAP_else_10
+	BNE __ZAP_else_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 151:         ok[0] = 1
 	LDA #$01
 	STA _OK
-	JMP __ZAP_endif_11
-__ZAP_else_10:
+	JMP __ZAP_endif_10
+__ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 153:         ok[0] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK
-__ZAP_endif_11:
+__ZAP_endif_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 155:     ss[1].aw[1] = ivw
 	LDA _IVW
 	STA _SS+48
@@ -998,19 +976,19 @@ _T1:
 	STA __MATH0+3
 	LDA __MATH0+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_22
+	BNE __ZAP_REL_ELSE_TMP_21
 	LDA __MATH0+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_22
+	BNE __ZAP_REL_ELSE_TMP_21
 	LDA __MATH0+1
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_22
+	BNE __ZAP_REL_ELSE_TMP_21
 	LDA __MATH0
 	CMP #$21
-	BEQ __ZAP_cond_next_21
-__ZAP_REL_ELSE_TMP_22:
-	JMP __ZAP_else_17
-__ZAP_cond_next_21:
+	BEQ __ZAP_cond_next_20
+__ZAP_REL_ELSE_TMP_21:
+	JMP __ZAP_else_16
+__ZAP_cond_next_20:
 	LDA _SS+60
 	STA __MATH0
 	LDA _SS+61
@@ -1021,33 +999,33 @@ __ZAP_cond_next_21:
 	STA __MATH0+3
 	LDA __MATH0+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_23
+	BNE __ZAP_REL_ELSE_TMP_22
 	LDA __MATH0+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_23
+	BNE __ZAP_REL_ELSE_TMP_22
 	LDA __MATH0+1
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_23
+	BNE __ZAP_REL_ELSE_TMP_22
 	LDA __MATH0
 	CMP #$2C
-	BEQ __ZAP_cond_next_20
-__ZAP_REL_ELSE_TMP_23:
-	JMP __ZAP_else_17
-__ZAP_cond_next_20:
+	BEQ __ZAP_cond_next_19
+__ZAP_REL_ELSE_TMP_22:
+	JMP __ZAP_else_16
+__ZAP_cond_next_19:
 	LDA _CALLS
 	CMP #$02
-	BNE __ZAP_else_17
+	BNE __ZAP_else_16
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 163:         ok[1] = 1
 	LDA #$01
 	STA _OK+1
-	JMP __ZAP_endif_18
-__ZAP_else_17:
+	JMP __ZAP_endif_17
+__ZAP_else_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 165:         ok[1] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+1
-__ZAP_endif_18:
+__ZAP_endif_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 167:     ss[1].al[1] = ivl
 	LDA _IVL
 	STA _SS+56
@@ -1130,24 +1108,24 @@ _T2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 174:     if ss[1].ab[0] == 33 && ss[1].ab[2] == 44 && calls == 2
 	LDA _SS+43
 	CMP #$21
-	BNE __ZAP_else_24
+	BNE __ZAP_else_23
 	LDA _SS+45
 	CMP #$2C
-	BNE __ZAP_else_24
+	BNE __ZAP_else_23
 	LDA _CALLS
 	CMP #$02
-	BNE __ZAP_else_24
+	BNE __ZAP_else_23
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 175:         ok[2] = 1
 	LDA #$01
 	STA _OK+2
-	JMP __ZAP_endif_25
-__ZAP_else_24:
+	JMP __ZAP_endif_24
+__ZAP_else_23:
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 177:         ok[2] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+2
-__ZAP_endif_25:
+__ZAP_endif_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/301-assignment-targets-6/assignment-targets-6.zap 179:     ss[1].ab[1] = ivb
 	LDA _IVB
 	STA _SS+44

@@ -126,7 +126,11 @@ __ZAP_endif_14:
 	LDX _MAIN$I+1
 	CPX #$02
 	BCC __ZAP_then_19
-	BNE __ZAP_else_17
+	BNE __ZAP_REL_ELSE_TMP_20
+	LDA _MAIN$I
+	BEQ __ZAP_then_19
+__ZAP_REL_ELSE_TMP_20:
+	JMP __ZAP_else_17
 __ZAP_then_19:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 41:         result += 1     ; +3
 	INC _RESULT
@@ -141,23 +145,23 @@ __ZAP_endif_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 46:     if i <= 511
 	LDX _MAIN$I+1
 	CPX #$01
-	BCC __ZAP_then_22
-	BNE __ZAP_REL_ELSE_TMP_23
+	BCC __ZAP_then_23
+	BNE __ZAP_REL_ELSE_TMP_24
 	LDA _MAIN$I
 	CMP #$FF
-	BCC __ZAP_then_22
-	BEQ __ZAP_then_22
-__ZAP_REL_ELSE_TMP_23:
-	JMP __ZAP_else_20
-__ZAP_then_22:
+	BCC __ZAP_then_23
+	BEQ __ZAP_then_23
+__ZAP_REL_ELSE_TMP_24:
+	JMP __ZAP_else_21
+__ZAP_then_23:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 47:         result += 100
 	LDA _RESULT
 	CLC
 	ADC #$64
 	STA _RESULT
-	JMP __ZAP_endif_21
-__ZAP_else_20:
-__ZAP_endif_21:
+	JMP __ZAP_endif_22
+__ZAP_else_21:
+__ZAP_endif_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 51:     i = 511
 	LDA #$FF
 	STA _MAIN$I
@@ -166,14 +170,18 @@ __ZAP_endif_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 52:     if i <= 512
 	LDX _MAIN$I+1
 	CPX #$02
-	BCC __ZAP_then_26
-	BNE __ZAP_else_24
-__ZAP_then_26:
+	BCC __ZAP_then_27
+	BNE __ZAP_REL_ELSE_TMP_28
+	LDA _MAIN$I
+	BEQ __ZAP_then_27
+__ZAP_REL_ELSE_TMP_28:
+	JMP __ZAP_else_25
+__ZAP_then_27:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 53:         result += 1     ; +4
 	INC _RESULT
-	JMP __ZAP_endif_25
-__ZAP_else_24:
-__ZAP_endif_25:
+	JMP __ZAP_endif_26
+__ZAP_else_25:
+__ZAP_endif_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 58:     i = 768
 	LDA #$00
 	STA _MAIN$I
@@ -182,18 +190,18 @@ __ZAP_endif_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 59:     if i > 512
 	LDX _MAIN$I+1
 	CPX #$02
-	BCC __ZAP_REL_ELSE_TMP_30
-	BNE __ZAP_then_29
+	BCC __ZAP_REL_ELSE_TMP_32
+	BNE __ZAP_then_31
 	LDA _MAIN$I
-	BNE __ZAP_then_29
-__ZAP_REL_ELSE_TMP_30:
-	JMP __ZAP_else_27
-__ZAP_then_29:
+	BNE __ZAP_then_31
+__ZAP_REL_ELSE_TMP_32:
+	JMP __ZAP_else_29
+__ZAP_then_31:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 60:         result += 1     ; +5
 	INC _RESULT
-	JMP __ZAP_endif_28
-__ZAP_else_27:
-__ZAP_endif_28:
+	JMP __ZAP_endif_30
+__ZAP_else_29:
+__ZAP_endif_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 64:     i = 256
 	LDA #$00
 	STA _MAIN$I
@@ -202,21 +210,21 @@ __ZAP_endif_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 65:     if i > 512
 	LDX _MAIN$I+1
 	CPX #$02
-	BCC __ZAP_REL_ELSE_TMP_34
-	BNE __ZAP_then_33
+	BCC __ZAP_REL_ELSE_TMP_36
+	BNE __ZAP_then_35
 	LDA _MAIN$I
-	BNE __ZAP_then_33
-__ZAP_REL_ELSE_TMP_34:
-	JMP __ZAP_else_31
-__ZAP_then_33:
+	BNE __ZAP_then_35
+__ZAP_REL_ELSE_TMP_36:
+	JMP __ZAP_else_33
+__ZAP_then_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 66:         result += 100
 	LDA _RESULT
 	CLC
 	ADC #$64
 	STA _RESULT
-	JMP __ZAP_endif_32
-__ZAP_else_31:
-__ZAP_endif_32:
+	JMP __ZAP_endif_34
+__ZAP_else_33:
+__ZAP_endif_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 70:     i = 512
 	LDA #$00
 	STA _MAIN$I
@@ -225,21 +233,21 @@ __ZAP_endif_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 71:     if i > 512
 	LDX _MAIN$I+1
 	CPX #$02
-	BCC __ZAP_REL_ELSE_TMP_38
-	BNE __ZAP_then_37
+	BCC __ZAP_REL_ELSE_TMP_40
+	BNE __ZAP_then_39
 	LDA _MAIN$I
-	BNE __ZAP_then_37
-__ZAP_REL_ELSE_TMP_38:
-	JMP __ZAP_else_35
-__ZAP_then_37:
+	BNE __ZAP_then_39
+__ZAP_REL_ELSE_TMP_40:
+	JMP __ZAP_else_37
+__ZAP_then_39:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 72:         result += 100
 	LDA _RESULT
 	CLC
 	ADC #$64
 	STA _RESULT
-	JMP __ZAP_endif_36
-__ZAP_else_35:
-__ZAP_endif_36:
+	JMP __ZAP_endif_38
+__ZAP_else_37:
+__ZAP_endif_38:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 76:     i = 513
 	LDA #$01
 	STA _MAIN$I
@@ -248,18 +256,18 @@ __ZAP_endif_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 77:     if i > 512
 	LDX _MAIN$I+1
 	CPX #$02
-	BCC __ZAP_REL_ELSE_TMP_42
-	BNE __ZAP_then_41
+	BCC __ZAP_REL_ELSE_TMP_44
+	BNE __ZAP_then_43
 	LDA _MAIN$I
-	BNE __ZAP_then_41
-__ZAP_REL_ELSE_TMP_42:
-	JMP __ZAP_else_39
-__ZAP_then_41:
+	BNE __ZAP_then_43
+__ZAP_REL_ELSE_TMP_44:
+	JMP __ZAP_else_41
+__ZAP_then_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 78:         result += 1     ; +6
 	INC _RESULT
-	JMP __ZAP_endif_40
-__ZAP_else_39:
-__ZAP_endif_40:
+	JMP __ZAP_endif_42
+__ZAP_else_41:
+__ZAP_endif_42:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 83:     i = 512
 	LDA #$00
 	STA _MAIN$I
@@ -268,12 +276,12 @@ __ZAP_endif_40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 84:     if i >= 512
 	LDX _MAIN$I+1
 	CPX #$02
-	BCC __ZAP_else_43
+	BCC __ZAP_else_45
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 85:         result += 1     ; +7
 	INC _RESULT
-	JMP __ZAP_endif_44
-__ZAP_else_43:
-__ZAP_endif_44:
+	JMP __ZAP_endif_46
+__ZAP_else_45:
+__ZAP_endif_46:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 89:     i = 256
 	LDA #$00
 	STA _MAIN$I
@@ -282,15 +290,15 @@ __ZAP_endif_44:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 90:     if i >= 512
 	LDX _MAIN$I+1
 	CPX #$02
-	BCC __ZAP_else_46
+	BCC __ZAP_else_48
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 91:         result += 100
 	LDA _RESULT
 	CLC
 	ADC #$64
 	STA _RESULT
-	JMP __ZAP_endif_47
-__ZAP_else_46:
-__ZAP_endif_47:
+	JMP __ZAP_endif_49
+__ZAP_else_48:
+__ZAP_endif_49:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 95:     i = 513
 	LDA #$01
 	STA _MAIN$I
@@ -299,12 +307,12 @@ __ZAP_endif_47:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 96:     if i >= 512
 	LDX _MAIN$I+1
 	CPX #$02
-	BCC __ZAP_else_49
+	BCC __ZAP_else_51
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 97:         result += 1     ; +8
 	INC _RESULT
-	JMP __ZAP_endif_50
-__ZAP_else_49:
-__ZAP_endif_50:
+	JMP __ZAP_endif_52
+__ZAP_else_51:
+__ZAP_endif_52:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 102:     i = 512
 	LDA #$00
 	STA _MAIN$I
@@ -313,18 +321,18 @@ __ZAP_endif_50:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 103:     if i == 512
 	LDA _MAIN$I
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_55
+	BNE __ZAP_REL_ELSE_TMP_57
 	LDX _MAIN$I+1
 	CPX #$02
-	BEQ __ZAP_then_54
-__ZAP_REL_ELSE_TMP_55:
-	JMP __ZAP_else_52
-__ZAP_then_54:
+	BEQ __ZAP_then_56
+__ZAP_REL_ELSE_TMP_57:
+	JMP __ZAP_else_54
+__ZAP_then_56:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 104:         result += 1     ; +9
 	INC _RESULT
-	JMP __ZAP_endif_53
-__ZAP_else_52:
-__ZAP_endif_53:
+	JMP __ZAP_endif_55
+__ZAP_else_54:
+__ZAP_endif_55:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 108:     i = 513
 	LDA #$01
 	STA _MAIN$I
@@ -333,16 +341,16 @@ __ZAP_endif_53:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 109:     if i != 512
 	LDA _MAIN$I
 	CMP #$00
-	BNE __ZAP_then_58
+	BNE __ZAP_then_60
 	LDX _MAIN$I+1
 	CPX #$02
-	BEQ __ZAP_else_56
-__ZAP_then_58:
+	BEQ __ZAP_else_58
+__ZAP_then_60:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 110:         result += 1     ; +10
 	INC _RESULT
-	JMP __ZAP_endif_57
-__ZAP_else_56:
-__ZAP_endif_57:
+	JMP __ZAP_endif_59
+__ZAP_else_58:
+__ZAP_endif_59:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 115:     count = 0
 	LDA #$00
 	STA _MAIN$COUNT
@@ -351,41 +359,37 @@ __ZAP_endif_57:
 	LDA #$00
 	STA _MAIN$I
 	STA _MAIN$I+1
-__ZAP_for_body_59:
+__ZAP_for_body_61:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 117:         count += 1
 	INC _MAIN$COUNT
-	BNE __ZAP_INC_WORD_63
+	BNE __ZAP_INC_WORD_65
 	INC _MAIN$COUNT+1
-__ZAP_INC_WORD_63:
+__ZAP_INC_WORD_65:
 	INC _MAIN$I
-	BNE __ZAP_INC_WORD_64
+	BNE __ZAP_INC_WORD_66
 	INC _MAIN$I+1
-__ZAP_INC_WORD_64:
-	LDX _MAIN$I+1
-	CPX #$01
-	BCC __ZAP_REL_ELSE_TMP_65
-	BNE __ZAP_endfor_62
+__ZAP_INC_WORD_66:
 	LDA _MAIN$I
 	CMP #$2C
-	BCS __ZAP_endfor_62
-__ZAP_REL_ELSE_TMP_65:
-	JMP __ZAP_for_body_59
-__ZAP_endfor_62:
+	BNE __ZAP_for_body_61
+	LDX _MAIN$I+1
+	CPX #$01
+	BNE __ZAP_for_body_61
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 119:     if count == 300
 	LDA _MAIN$COUNT
 	CMP #$2C
-	BNE __ZAP_REL_ELSE_TMP_70
+	BNE __ZAP_REL_ELSE_TMP_72
 	LDX _MAIN$COUNT+1
 	CPX #$01
-	BEQ __ZAP_then_69
-__ZAP_REL_ELSE_TMP_70:
-	JMP __ZAP_else_67
-__ZAP_then_69:
+	BEQ __ZAP_then_71
+__ZAP_REL_ELSE_TMP_72:
+	JMP __ZAP_else_69
+__ZAP_then_71:
 ; /home/dusan/src/ZAP-compiler/tests/pass/203-word-compare-const/203-word-compare-const.zap 120:         result += 1     ; +11
 	INC _RESULT
-	JMP __ZAP_endif_68
-__ZAP_else_67:
-__ZAP_endif_68:
+	JMP __ZAP_endif_70
+__ZAP_else_69:
+__ZAP_endif_70:
 	RTS
 ; ---------------------------------------------------------------------------
 

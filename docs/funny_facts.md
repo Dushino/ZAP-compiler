@@ -1,6 +1,6 @@
 # Funny or interresting facts
 
-These messages was captured during Claude sessions. Shows complexity of the language and / or compiler. In Czech language, as I communicate with Claude in Czech.
+These messages was captured during Claude sessions. Shows complexity of the compiler and testing. In Czech language, as I communicate with Claude in Czech.
 
 ## Claude messages
 
@@ -12,5 +12,10 @@ These messages was captured during Claude sessions. Shows complexity of the lang
 - 7:03 PM Pokračuj po obnovení limitu
 - 7:10 You've hit your 5-hour limit · resets 9:10pm
 
+2026-12-13
+
 - Staré chyby, které jsem cestou opravil
 
+- Mutace odhalily čtyři slepá místa testeru, která doplním.
+- ...
+- Tři ze šesti už tester odhalí.

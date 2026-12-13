@@ -180,9 +180,9 @@ __ZAP_for_body_2:
 __ZAP_for_body_6:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 55:         n += 1
 	INC _MAIN$N
-	INC _MAIN$I
-	LDA _MAIN$I
-	CMP _MAIN$FOR_END_1
+	INX
+	STX _MAIN$I
+	CPX _MAIN$FOR_END_1
 	BCC __ZAP_for_body_6
 __ZAP_endfor_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/280-volatile/volatile.zap 57:     rb[5] = n                   ; 03

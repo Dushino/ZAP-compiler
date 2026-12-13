@@ -178,21 +178,8 @@ _FB$K                   = __LVSLOT_2
 	PHA
 	TXA
 	PHA
-	LDA #$02
-	LDX #$00
-	CLC
-	ADC #$01
-	BCC __ZAP_NO_CARRY_2
-	INX
-__ZAP_NO_CARRY_2:
-	CLC
-	ADC #<_GB
-	STA __TMP0
-	TXA
-	ADC #>_GB
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDY #$02
+	LDA _GB+1,Y
 	STA __MATH0
 	LDA #$07
 	JSR __MOD8_A
@@ -210,16 +197,16 @@ __ZAP_NO_CARRY_2:
 	LDA _JUNK
 	LDX _JUNK+1
 	STA __TMP1
-	LDA #$02
+	TYA
 	STA __TMP2
 	LDA __TMP1
 	STA __TMP0
 	STX __TMP0+1
-__ZAP_LSHIFT_LOOP_3:
+__ZAP_LSHIFT_LOOP_2:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
-	BNE __ZAP_LSHIFT_LOOP_3
+	BNE __ZAP_LSHIFT_LOOP_2
 	PLA
 	TAX
 	PLA
@@ -254,21 +241,8 @@ _FW$K                   = __LVSLOT_1
 	PHA
 	TXA
 	PHA
-	LDA #$02
-	LDX #$00
-	CLC
-	ADC #$01
-	BCC __ZAP_NO_CARRY_5
-	INX
-__ZAP_NO_CARRY_5:
-	CLC
-	ADC #<_GB
-	STA __TMP0
-	TXA
-	ADC #>_GB
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDY #$02
+	LDA _GB+1,Y
 	STA __MATH0
 	LDA #$07
 	JSR __MOD8_A
@@ -286,16 +260,16 @@ __ZAP_NO_CARRY_5:
 	LDA _JUNK
 	LDX _JUNK+1
 	STA __TMP1
-	LDA #$02
+	TYA
 	STA __TMP2
 	LDA __TMP1
 	STA __TMP0
 	STX __TMP0+1
-__ZAP_LSHIFT_LOOP_6:
+__ZAP_LSHIFT_LOOP_4:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
-	BNE __ZAP_LSHIFT_LOOP_6
+	BNE __ZAP_LSHIFT_LOOP_4
 	PLA
 	TAX
 	PLA
@@ -331,21 +305,14 @@ _FI$K                   = __LVSLOT_2
 	JSR __DIV16_8_A
 	STA __TMP1
 	STX __TMP1+1
-	LDA #$02
-	CLC
-	ADC #<_GB
-	STA __TMP0
-	LDA #$00
-	ADC #>_GB
-	STA __TMP0+1
-	LDY #$00
-	LDA (__TMP0),Y
+	LDY #$02
+	LDA _GB,Y
 	LDX #$00
 	CLC
 	ADC #$01
-	BCC __ZAP_NO_CARRY_8
+	BCC __ZAP_NO_CARRY_6
 	INX
-__ZAP_NO_CARRY_8:
+__ZAP_NO_CARRY_6:
 	STA __MATH0
 	STX __MATH0+1
 	LDA __TMP1
@@ -362,11 +329,11 @@ __ZAP_NO_CARRY_8:
 	LDA __TMP1
 	STA __TMP0
 	STX __TMP0+1
-__ZAP_LSHIFT_LOOP_9:
+__ZAP_LSHIFT_LOOP_7:
 	ASL __TMP0
 	ROL __TMP0+1
 	DEC __TMP2
-	BNE __ZAP_LSHIFT_LOOP_9
+	BNE __ZAP_LSHIFT_LOOP_7
 	PLA
 	TAX
 	PLA
@@ -764,24 +731,24 @@ _T0:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 150:     if sb[2] == 22 && sb[4] == 44 && calls == 2
 	LDA _SB+2
 	CMP #$16
-	BNE __ZAP_else_11
+	BNE __ZAP_else_9
 	LDA _SB+4
 	CMP #$2C
-	BNE __ZAP_else_11
+	BNE __ZAP_else_9
 	LDA _CALLS
 	CMP #$02
-	BNE __ZAP_else_11
+	BNE __ZAP_else_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 151:         ok[0] = 1
 	LDA #$01
 	STA _OK
-	JMP __ZAP_endif_12
-__ZAP_else_11:
+	JMP __ZAP_endif_10
+__ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 153:         ok[0] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK
-__ZAP_endif_12:
+__ZAP_endif_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 155:     sb[3] = ivb
 	LDA _IVB
 	STA _SB+3
@@ -848,29 +815,29 @@ _T1:
 	LDA _SW+4
 	LDX _SW+5
 	CMP #$16
-	BNE __ZAP_else_16
+	BNE __ZAP_else_14
 	CPX #$00
-	BNE __ZAP_else_16
+	BNE __ZAP_else_14
 	LDA _SW+8
 	LDX _SW+9
 	CMP #$2C
-	BNE __ZAP_else_16
+	BNE __ZAP_else_14
 	CPX #$00
-	BNE __ZAP_else_16
+	BNE __ZAP_else_14
 	LDA _CALLS
 	CMP #$02
-	BNE __ZAP_else_16
+	BNE __ZAP_else_14
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 163:         ok[1] = 1
 	LDA #$01
 	STA _OK+1
-	JMP __ZAP_endif_17
-__ZAP_else_16:
+	JMP __ZAP_endif_15
+__ZAP_else_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 165:         ok[1] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+1
-__ZAP_endif_17:
+__ZAP_endif_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 167:     sw[3] = ivw
 	LDA _IVW
 	LDX _IVW+1
@@ -940,37 +907,37 @@ _T2:
 	STA _RES+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 174:     if sl[2] == 22 && sl[4] == 44 && calls == 1
 	LDA _SL+11
-	BNE __ZAP_else_23
+	BNE __ZAP_else_21
 	LDA _SL+10
-	BNE __ZAP_else_23
+	BNE __ZAP_else_21
 	LDA _SL+9
-	BNE __ZAP_else_23
+	BNE __ZAP_else_21
 	LDA _SL+8
 	CMP #$16
-	BNE __ZAP_else_23
+	BNE __ZAP_else_21
 	LDA _SL+19
-	BNE __ZAP_else_23
+	BNE __ZAP_else_21
 	LDA _SL+18
-	BNE __ZAP_else_23
+	BNE __ZAP_else_21
 	LDA _SL+17
-	BNE __ZAP_else_23
+	BNE __ZAP_else_21
 	LDA _SL+16
 	CMP #$2C
-	BNE __ZAP_else_23
+	BNE __ZAP_else_21
 	LDA _CALLS
 	CMP #$01
-	BNE __ZAP_else_23
+	BNE __ZAP_else_21
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 175:         ok[2] = 1
 	LDA #$01
 	STA _OK+2
-	JMP __ZAP_endif_24
-__ZAP_else_23:
+	JMP __ZAP_endif_22
+__ZAP_else_21:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 177:         ok[2] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+2
-__ZAP_endif_24:
+__ZAP_endif_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 179:     sl[3] = ivl
 	LDA _IVL
 	STA _SL+12
@@ -1013,26 +980,26 @@ _T3:
 	LDA _ST
 	LDX _ST+1
 	CMP #$6F
-	BNE __ZAP_else_30
+	BNE __ZAP_else_28
 	CPX #$00
-	BNE __ZAP_else_30
+	BNE __ZAP_else_28
 	LDA _ST+9
 	LDX _ST+10
 	CMP #$DE
-	BNE __ZAP_else_30
+	BNE __ZAP_else_28
 	CPX #$00
-	BNE __ZAP_else_30
+	BNE __ZAP_else_28
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 187:         ok[3] = 1
 	LDA #$01
 	STA _OK+3
-	JMP __ZAP_endif_31
-__ZAP_else_30:
+	JMP __ZAP_endif_29
+__ZAP_else_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 189:         ok[3] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+3
-__ZAP_endif_31:
+__ZAP_endif_29:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 191:     st.fw = ivw
 	LDA _IVW
 	STA _ST+3
@@ -1075,26 +1042,26 @@ _T4:
 	LDA _ST
 	LDX _ST+1
 	CMP #$6F
-	BNE __ZAP_else_37
+	BNE __ZAP_else_35
 	CPX #$00
-	BNE __ZAP_else_37
+	BNE __ZAP_else_35
 	LDA _ST+9
 	LDX _ST+10
 	CMP #$DE
-	BNE __ZAP_else_37
+	BNE __ZAP_else_35
 	CPX #$00
-	BNE __ZAP_else_37
+	BNE __ZAP_else_35
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 199:         ok[4] = 1
 	LDA #$01
 	STA _OK+4
-	JMP __ZAP_endif_38
-__ZAP_else_37:
+	JMP __ZAP_endif_36
+__ZAP_else_35:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 201:         ok[4] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+4
-__ZAP_endif_38:
+__ZAP_endif_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 203:     st.fl = ivl
 	LDA _IVL
 	STA _ST+5
@@ -1130,26 +1097,26 @@ _T5:
 	LDA _ST
 	LDX _ST+1
 	CMP #$6F
-	BNE __ZAP_else_44
+	BNE __ZAP_else_42
 	CPX #$00
-	BNE __ZAP_else_44
+	BNE __ZAP_else_42
 	LDA _ST+9
 	LDX _ST+10
 	CMP #$DE
-	BNE __ZAP_else_44
+	BNE __ZAP_else_42
 	CPX #$00
-	BNE __ZAP_else_44
+	BNE __ZAP_else_42
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 211:         ok[5] = 1
 	LDA #$01
 	STA _OK+5
-	JMP __ZAP_endif_45
-__ZAP_else_44:
+	JMP __ZAP_endif_43
+__ZAP_else_42:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 213:         ok[5] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+5
-__ZAP_endif_45:
+__ZAP_endif_43:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 215:     st.fb = ivb
 	LDA _IVB
 	STA _ST+2
@@ -1226,26 +1193,26 @@ _T6:
 	LDA _ST
 	LDX _ST+1
 	CMP #$6F
-	BNE __ZAP_else_51
+	BNE __ZAP_else_49
 	CPX #$00
-	BNE __ZAP_else_51
+	BNE __ZAP_else_49
 	LDA _ST+9
 	LDX _ST+10
 	CMP #$DE
-	BNE __ZAP_else_51
+	BNE __ZAP_else_49
 	CPX #$00
-	BNE __ZAP_else_51
+	BNE __ZAP_else_49
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 223:         ok[6] = 1
 	LDA #$01
 	STA _OK+6
-	JMP __ZAP_endif_52
-__ZAP_else_51:
+	JMP __ZAP_endif_50
+__ZAP_else_49:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 225:         ok[6] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+6
-__ZAP_endif_52:
+__ZAP_endif_50:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 227:     st.fl = ivl
 	LDA _IVL
 	STA _ST+5
@@ -1285,26 +1252,26 @@ _T7:
 	LDA _ST
 	LDX _ST+1
 	CMP #$6F
-	BNE __ZAP_else_58
+	BNE __ZAP_else_56
 	CPX #$00
-	BNE __ZAP_else_58
+	BNE __ZAP_else_56
 	LDA _ST+9
 	LDX _ST+10
 	CMP #$DE
-	BNE __ZAP_else_58
+	BNE __ZAP_else_56
 	CPX #$00
-	BNE __ZAP_else_58
+	BNE __ZAP_else_56
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 235:         ok[7] = 1
 	LDA #$01
 	STA _OK+7
-	JMP __ZAP_endif_59
-__ZAP_else_58:
+	JMP __ZAP_endif_57
+__ZAP_else_56:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 237:         ok[7] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+7
-__ZAP_endif_59:
+__ZAP_endif_57:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 239:     st.fb = ivb
 	LDA _IVB
 	STA _ST+2
@@ -1341,26 +1308,26 @@ _T8:
 	LDA _ST
 	LDX _ST+1
 	CMP #$6F
-	BNE __ZAP_else_65
+	BNE __ZAP_else_63
 	CPX #$00
-	BNE __ZAP_else_65
+	BNE __ZAP_else_63
 	LDA _ST+9
 	LDX _ST+10
 	CMP #$DE
-	BNE __ZAP_else_65
+	BNE __ZAP_else_63
 	CPX #$00
-	BNE __ZAP_else_65
+	BNE __ZAP_else_63
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 247:         ok[8] = 1
 	LDA #$01
 	STA _OK+8
-	JMP __ZAP_endif_66
-__ZAP_else_65:
+	JMP __ZAP_endif_64
+__ZAP_else_63:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 249:         ok[8] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+8
-__ZAP_endif_66:
+__ZAP_endif_64:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 251:     st.fw = ivw
 	LDA _IVW
 	STA _ST+3
@@ -1391,26 +1358,26 @@ _T9:
 	LDA _SS+32
 	LDX _SS+33
 	CMP #$6F
-	BNE __ZAP_else_72
+	BNE __ZAP_else_70
 	CPX #$00
-	BNE __ZAP_else_72
+	BNE __ZAP_else_70
 	LDA _SS+41
 	LDX _SS+42
 	CMP #$DE
-	BNE __ZAP_else_72
+	BNE __ZAP_else_70
 	CPX #$00
-	BNE __ZAP_else_72
+	BNE __ZAP_else_70
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 259:         ok[9] = 1
 	LDA #$01
 	STA _OK+9
-	JMP __ZAP_endif_73
-__ZAP_else_72:
+	JMP __ZAP_endif_71
+__ZAP_else_70:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 261:         ok[9] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+9
-__ZAP_endif_73:
+__ZAP_endif_71:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 263:     ss[1].fb = ivb
 	LDA _IVB
 	STA _SS+34
@@ -1428,9 +1395,9 @@ _T10:
 	LDX _SS+36
 	CLC
 	ADC _B
-	BCC __ZAP_NO_CARRY_79
+	BCC __ZAP_NO_CARRY_77
 	INX
-__ZAP_NO_CARRY_79:
+__ZAP_NO_CARRY_77:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 269:     res[10] = ss[1].fw
 	STA __MATH0
 	STX __MATH0+1
@@ -1448,26 +1415,26 @@ __ZAP_NO_CARRY_79:
 	LDA _SS+32
 	LDX _SS+33
 	CMP #$6F
-	BNE __ZAP_else_80
+	BNE __ZAP_else_78
 	CPX #$00
-	BNE __ZAP_else_80
+	BNE __ZAP_else_78
 	LDA _SS+41
 	LDX _SS+42
 	CMP #$DE
-	BNE __ZAP_else_80
+	BNE __ZAP_else_78
 	CPX #$00
-	BNE __ZAP_else_80
+	BNE __ZAP_else_78
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 271:         ok[10] = 1
 	LDA #$01
 	STA _OK+10
-	JMP __ZAP_endif_81
-__ZAP_else_80:
+	JMP __ZAP_endif_79
+__ZAP_else_78:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 273:         ok[10] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+10
-__ZAP_endif_81:
+__ZAP_endif_79:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 275:     ss[1].fw = ivw
 	LDA _IVW
 	LDX _IVW+1
@@ -1528,26 +1495,26 @@ _T11:
 	LDA _SS+32
 	LDX _SS+33
 	CMP #$6F
-	BNE __ZAP_else_87
+	BNE __ZAP_else_85
 	CPX #$00
-	BNE __ZAP_else_87
+	BNE __ZAP_else_85
 	LDA _SS+41
 	LDX _SS+42
 	CMP #$DE
-	BNE __ZAP_else_87
+	BNE __ZAP_else_85
 	CPX #$00
-	BNE __ZAP_else_87
+	BNE __ZAP_else_85
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 283:         ok[11] = 1
 	LDA #$01
 	STA _OK+11
-	JMP __ZAP_endif_88
-__ZAP_else_87:
+	JMP __ZAP_endif_86
+__ZAP_else_85:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 285:         ok[11] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+11
-__ZAP_endif_88:
+__ZAP_endif_86:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 287:     ss[1].fl = ivl
 	LDA _IVL
 	STA _SS+37
@@ -1601,26 +1568,26 @@ _T12:
 	LDA _SS+32
 	LDX _SS+33
 	CMP #$6F
-	BNE __ZAP_else_94
+	BNE __ZAP_else_92
 	CPX #$00
-	BNE __ZAP_else_94
+	BNE __ZAP_else_92
 	LDA _SS+41
 	LDX _SS+42
 	CMP #$DE
-	BNE __ZAP_else_94
+	BNE __ZAP_else_92
 	CPX #$00
-	BNE __ZAP_else_94
+	BNE __ZAP_else_92
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 295:         ok[12] = 1
 	LDA #$01
 	STA _OK+12
-	JMP __ZAP_endif_95
-__ZAP_else_94:
+	JMP __ZAP_endif_93
+__ZAP_else_92:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 297:         ok[12] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+12
-__ZAP_endif_95:
+__ZAP_endif_93:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 299:     ss[1].fw = ivw
 	LDA _IVW
 	LDX _IVW+1
@@ -1672,26 +1639,26 @@ _T13:
 	LDA _SS+32
 	LDX _SS+33
 	CMP #$6F
-	BNE __ZAP_else_101
+	BNE __ZAP_else_99
 	CPX #$00
-	BNE __ZAP_else_101
+	BNE __ZAP_else_99
 	LDA _SS+41
 	LDX _SS+42
 	CMP #$DE
-	BNE __ZAP_else_101
+	BNE __ZAP_else_99
 	CPX #$00
-	BNE __ZAP_else_101
+	BNE __ZAP_else_99
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 307:         ok[13] = 1
 	LDA #$01
 	STA _OK+13
-	JMP __ZAP_endif_102
-__ZAP_else_101:
+	JMP __ZAP_endif_100
+__ZAP_else_99:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 309:         ok[13] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+13
-__ZAP_endif_102:
+__ZAP_endif_100:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 311:     ss[1].fl = ivl
 	LDA _IVL
 	STA _SS+37
@@ -1734,26 +1701,26 @@ _T14:
 	LDA _SS+32
 	LDX _SS+33
 	CMP #$6F
-	BNE __ZAP_else_108
+	BNE __ZAP_else_106
 	CPX #$00
-	BNE __ZAP_else_108
+	BNE __ZAP_else_106
 	LDA _SS+41
 	LDX _SS+42
 	CMP #$DE
-	BNE __ZAP_else_108
+	BNE __ZAP_else_106
 	CPX #$00
-	BNE __ZAP_else_108
+	BNE __ZAP_else_106
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 319:         ok[14] = 1
 	LDA #$01
 	STA _OK+14
-	JMP __ZAP_endif_109
-__ZAP_else_108:
+	JMP __ZAP_endif_107
+__ZAP_else_106:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 321:         ok[14] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+14
-__ZAP_endif_109:
+__ZAP_endif_107:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 323:     ss[1].fb = ivb
 	LDA _IVB
 	STA _SS+34
@@ -1851,29 +1818,29 @@ _T15:
 	LDA _SS+32
 	LDX _SS+33
 	CMP #$6F
-	BNE __ZAP_else_115
+	BNE __ZAP_else_113
 	CPX #$00
-	BNE __ZAP_else_115
+	BNE __ZAP_else_113
 	LDA _SS+41
 	LDX _SS+42
 	CMP #$DE
-	BNE __ZAP_else_115
+	BNE __ZAP_else_113
 	CPX #$00
-	BNE __ZAP_else_115
+	BNE __ZAP_else_113
 	LDA _CALLS
 	CMP #$02
-	BNE __ZAP_else_115
+	BNE __ZAP_else_113
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 331:         ok[15] = 1
 	LDA #$01
 	STA _OK+15
-	JMP __ZAP_endif_116
-__ZAP_else_115:
+	JMP __ZAP_endif_114
+__ZAP_else_113:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 333:         ok[15] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+15
-__ZAP_endif_116:
+__ZAP_endif_114:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 335:     ss[1].fl = ivl
 	LDA _IVL
 	STA _SS+37
@@ -1935,29 +1902,29 @@ _T16:
 	LDA _SS+32
 	LDX _SS+33
 	CMP #$6F
-	BNE __ZAP_else_122
+	BNE __ZAP_else_120
 	CPX #$00
-	BNE __ZAP_else_122
+	BNE __ZAP_else_120
 	LDA _SS+41
 	LDX _SS+42
 	CMP #$DE
-	BNE __ZAP_else_122
+	BNE __ZAP_else_120
 	CPX #$00
-	BNE __ZAP_else_122
+	BNE __ZAP_else_120
 	LDA _CALLS
 	CMP #$02
-	BNE __ZAP_else_122
+	BNE __ZAP_else_120
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 343:         ok[16] = 1
 	LDA #$01
 	STA _OK+16
-	JMP __ZAP_endif_123
-__ZAP_else_122:
+	JMP __ZAP_endif_121
+__ZAP_else_120:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 345:         ok[16] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+16
-__ZAP_endif_123:
+__ZAP_endif_121:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 347:     ss[1].fb = ivb
 	LDA _IVB
 	STA _SS+34
@@ -2019,29 +1986,29 @@ _T17:
 	LDA _SS+32
 	LDX _SS+33
 	CMP #$6F
-	BNE __ZAP_else_129
+	BNE __ZAP_else_127
 	CPX #$00
-	BNE __ZAP_else_129
+	BNE __ZAP_else_127
 	LDA _SS+41
 	LDX _SS+42
 	CMP #$DE
-	BNE __ZAP_else_129
+	BNE __ZAP_else_127
 	CPX #$00
-	BNE __ZAP_else_129
+	BNE __ZAP_else_127
 	LDA _CALLS
 	CMP #$02
-	BNE __ZAP_else_129
+	BNE __ZAP_else_127
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 355:         ok[17] = 1
 	LDA #$01
 	STA _OK+17
-	JMP __ZAP_endif_130
-__ZAP_else_129:
+	JMP __ZAP_endif_128
+__ZAP_else_127:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 357:         ok[17] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+17
-__ZAP_endif_130:
+__ZAP_endif_128:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 359:     ss[1].fw = ivw
 	LDA _IVW
 	LDX _IVW+1
@@ -2094,26 +2061,26 @@ _T18:
 	LDA _BS+32
 	LDX _BS+33
 	CMP #$6F
-	BNE __ZAP_else_136
+	BNE __ZAP_else_134
 	CPX #$00
-	BNE __ZAP_else_136
+	BNE __ZAP_else_134
 	LDA _BS+41
 	LDX _BS+42
 	CMP #$DE
-	BNE __ZAP_else_136
+	BNE __ZAP_else_134
 	CPX #$00
-	BNE __ZAP_else_136
+	BNE __ZAP_else_134
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 367:         ok[18] = 1
 	LDA #$01
 	STA _OK+18
-	JMP __ZAP_endif_137
-__ZAP_else_136:
+	JMP __ZAP_endif_135
+__ZAP_else_134:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 369:         ok[18] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+18
-__ZAP_endif_137:
+__ZAP_endif_135:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 371:     bs[1].fb = ivb
 	LDA _IVB
 	STA _BS+34
@@ -2169,26 +2136,26 @@ _T19:
 	LDA _BS+32
 	LDX _BS+33
 	CMP #$6F
-	BNE __ZAP_else_143
+	BNE __ZAP_else_141
 	CPX #$00
-	BNE __ZAP_else_143
+	BNE __ZAP_else_141
 	LDA _BS+41
 	LDX _BS+42
 	CMP #$DE
-	BNE __ZAP_else_143
+	BNE __ZAP_else_141
 	CPX #$00
-	BNE __ZAP_else_143
+	BNE __ZAP_else_141
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 379:         ok[19] = 1
 	LDA #$01
 	STA _OK+19
-	JMP __ZAP_endif_144
-__ZAP_else_143:
+	JMP __ZAP_endif_142
+__ZAP_else_141:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 381:         ok[19] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+19
-__ZAP_endif_144:
+__ZAP_endif_142:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 383:     bs[1].fw = ivw
 	LDA _IVW
 	STA _BS+35
@@ -2292,26 +2259,26 @@ _T20:
 	LDA _BS+32
 	LDX _BS+33
 	CMP #$6F
-	BNE __ZAP_else_150
+	BNE __ZAP_else_148
 	CPX #$00
-	BNE __ZAP_else_150
+	BNE __ZAP_else_148
 	LDA _BS+41
 	LDX _BS+42
 	CMP #$DE
-	BNE __ZAP_else_150
+	BNE __ZAP_else_148
 	CPX #$00
-	BNE __ZAP_else_150
+	BNE __ZAP_else_148
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 391:         ok[20] = 1
 	LDA #$01
 	STA _OK+20
-	JMP __ZAP_endif_151
-__ZAP_else_150:
+	JMP __ZAP_endif_149
+__ZAP_else_148:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 393:         ok[20] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+20
-__ZAP_endif_151:
+__ZAP_endif_149:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 395:     bs[1].fl = ivl
 	LDA _IVL
 	STA _BS+37
@@ -2420,29 +2387,29 @@ _T21:
 	LDA _BS+32
 	LDX _BS+33
 	CMP #$6F
-	BNE __ZAP_else_157
+	BNE __ZAP_else_155
 	CPX #$00
-	BNE __ZAP_else_157
+	BNE __ZAP_else_155
 	LDA _BS+41
 	LDX _BS+42
 	CMP #$DE
-	BNE __ZAP_else_157
+	BNE __ZAP_else_155
 	CPX #$00
-	BNE __ZAP_else_157
+	BNE __ZAP_else_155
 	LDA _CALLS
 	CMP #$02
-	BNE __ZAP_else_157
+	BNE __ZAP_else_155
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 403:         ok[21] = 1
 	LDA #$01
 	STA _OK+21
-	JMP __ZAP_endif_158
-__ZAP_else_157:
+	JMP __ZAP_endif_156
+__ZAP_else_155:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 405:         ok[21] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+21
-__ZAP_endif_158:
+__ZAP_endif_156:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 407:     bs[1].fw = ivw
 	LDA _IVW
 	STA _BS+35
@@ -2569,29 +2536,29 @@ _T22:
 	LDA _BS+32
 	LDX _BS+33
 	CMP #$6F
-	BNE __ZAP_else_164
+	BNE __ZAP_else_162
 	CPX #$00
-	BNE __ZAP_else_164
+	BNE __ZAP_else_162
 	LDA _BS+41
 	LDX _BS+42
 	CMP #$DE
-	BNE __ZAP_else_164
+	BNE __ZAP_else_162
 	CPX #$00
-	BNE __ZAP_else_164
+	BNE __ZAP_else_162
 	LDA _CALLS
 	CMP #$02
-	BNE __ZAP_else_164
+	BNE __ZAP_else_162
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 415:         ok[22] = 1
 	LDA #$01
 	STA _OK+22
-	JMP __ZAP_endif_165
-__ZAP_else_164:
+	JMP __ZAP_endif_163
+__ZAP_else_162:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 417:         ok[22] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+22
-__ZAP_endif_165:
+__ZAP_endif_163:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 419:     bs[1].fl = ivl
 	LDA _IVL
 	STA _BS+37
@@ -2653,29 +2620,29 @@ _T23:
 	LDA _BS+32
 	LDX _BS+33
 	CMP #$6F
-	BNE __ZAP_else_171
+	BNE __ZAP_else_169
 	CPX #$00
-	BNE __ZAP_else_171
+	BNE __ZAP_else_169
 	LDA _BS+41
 	LDX _BS+42
 	CMP #$DE
-	BNE __ZAP_else_171
+	BNE __ZAP_else_169
 	CPX #$00
-	BNE __ZAP_else_171
+	BNE __ZAP_else_169
 	LDA _CALLS
 	CMP #$01
-	BNE __ZAP_else_171
+	BNE __ZAP_else_169
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 427:         ok[23] = 1
 	LDA #$01
 	STA _OK+23
-	JMP __ZAP_endif_172
-__ZAP_else_171:
+	JMP __ZAP_endif_170
+__ZAP_else_169:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 429:         ok[23] = 2 + calls
 	LDA #$02
 	CLC
 	ADC _CALLS
 	STA _OK+23
-__ZAP_endif_172:
+__ZAP_endif_170:
 ; /home/dusan/src/ZAP-compiler/tests/pass/299-assignment-targets-4/assignment-targets-4.zap 431:     bs[1].fb = ivb
 	LDA _IVB
 	STA _BS+34

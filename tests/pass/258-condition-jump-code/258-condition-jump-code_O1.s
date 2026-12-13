@@ -468,11 +468,10 @@ __ZAP_then_130:
 	STA _R+23
 __ZAP_else_128:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 125:     i = 0
-	STZ _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 126:     while i < 10 && ga[i & 3] == 0
-	LDX #$01
-	LDA #$00
+	LDX #$00
 __ZAP_while_153:
+	TXA
 	CMP #$0A
 	BCS __ZAP_endwhile_154
 	AND #$03
@@ -480,17 +479,17 @@ __ZAP_while_153:
 	LDA _GA,Y
 	BNE __ZAP_endwhile_154
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 127:         i = i + 1
-	INC _MAIN$I
+	INX
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 128:         if i == 3
-	LDA _MAIN$I
-	CMP #$03
+	CPX #$03
 	BNE __ZAP_while_153
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 129:             ga[3] = 1
-	STX _GA+3
+	LDA #$01
+	STA _GA+3
 	JMP __ZAP_while_153
 __ZAP_endwhile_154:
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 132:     r[24] = i                       ; 03 (ga[3] set at i=3, test ga[3]!=0 stops)
-	LDA _MAIN$I
+	TXA
 	STA _R+24
 ; /home/dusan/src/ZAP-compiler/tests/pass/258-condition-jump-code/258-condition-jump-code.zap 133:     i = 0
 	STZ _MAIN$I

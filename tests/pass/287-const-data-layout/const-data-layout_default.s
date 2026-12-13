@@ -74,17 +74,8 @@ _MAIN$I                 = __LVSLOT_1
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 30:     r[3] = cp.in.b[i]           ; 2
-	LDA _MAIN$I
-	LDX #$00
-	LDX #$00
-	CLC
-	ADC #<__ARRAY_DATA_1
-	STA __TMP0
-	TXA
-	ADC #>__ARRAY_DATA_1
-	STA __TMP0+1
-	LDY #$07
-	LDA (__TMP0),Y
+	LDY _MAIN$I
+	LDA __ARRAY_DATA_1+7,Y
 	LDX #$00
 	LDX #$00
 	STA _R+6

@@ -112,7 +112,8 @@ __ZAP_else_5:
 	SEC
 	SBC _VB
 	STA (_AFTER_IF$PB),Y
-	DEC _AFTER_IF$I
+	DEY
+	STY _AFTER_IF$I
 	BNE __ZAP_for_body_1
 	RTS
 

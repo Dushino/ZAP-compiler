@@ -69,10 +69,11 @@ _MAIN$S                 = __LVSLOT_4
 	STA _MAIN$S
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 22:     for i = 0 to ROWS
 	STA _MAIN$I
-	TAX
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 23:         for j = 0 to COLS
-	STX _MAIN$J
+	LDA #$00
+	STA _MAIN$J
+	TAX
 __ZAP_for_body_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 24:             m[i][j] = i * 10 + j            ; computed value, two variable indices
 	LDA _MAIN$I
@@ -93,9 +94,9 @@ __ZAP_for_body_5:
 	TAY
 	PLA
 	STA _M,Y
-	INC _MAIN$J
-	LDA _MAIN$J
-	CMP #$04
+	INX
+	STX _MAIN$J
+	CPX #$04
 	BCC __ZAP_for_body_5
 	INC _MAIN$I
 	LDA _MAIN$I
@@ -110,7 +111,8 @@ __ZAP_for_body_5:
 	LDA #$55
 	STA _M+4,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 30:     for i = 0 to 2
-	STX _MAIN$I
+	LDA #$00
+	STA _MAIN$I
 __ZAP_for_body_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 31:         for j = 0 to 3
 	LDA #$00
@@ -178,13 +180,15 @@ __ZAP_NO_CARRY_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 38:     for i = 0 to 2
 	LDA #$00
 	STA _MAIN$I
-	TAX
 __ZAP_for_body_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 39:         for j = 0 to 3
-	STX _MAIN$J
+	LDA #$00
+	STA _MAIN$J
 __ZAP_for_body_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 40:             for k = 0 to 4
-	STX _MAIN$K
+	LDA #$00
+	STA _MAIN$K
+	TAX
 __ZAP_for_body_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 41:                 cube[i][j][k] = i + j + k
 	LDA _MAIN$I
@@ -211,9 +215,9 @@ __ZAP_for_body_26:
 	TAY
 	PLA
 	STA _CUBE,Y
-	INC _MAIN$K
-	LDA _MAIN$K
-	CMP #$04
+	INX
+	STX _MAIN$K
+	CPX #$04
 	BCC __ZAP_for_body_26
 	INC _MAIN$J
 	LDA _MAIN$J
@@ -230,6 +234,7 @@ __ZAP_for_body_26:
 	LDA #$13
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 47:     bigm[i][i] = bigm[i][i] + 1
 	STA __TMP3
+	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -403,10 +408,11 @@ __ZAP_NO_CARRY_31:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 70:     for i = 0 to ROWS
 	LDA #$00
 	STA _MAIN$I
-	TAX
 __ZAP_for_body_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 71:         for j = 0 to COLS
-	STX _MAIN$J
+	LDA #$00
+	STA _MAIN$J
+	TAX
 __ZAP_for_body_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 72:             s = s + m[i][j]
 	LDA _MAIN$I
@@ -419,9 +425,9 @@ __ZAP_for_body_36:
 	CLC
 	ADC _MAIN$S
 	STA _MAIN$S
-	INC _MAIN$J
-	LDA _MAIN$J
-	CMP #$04
+	INX
+	STX _MAIN$J
+	CPX #$04
 	BCC __ZAP_for_body_36
 	INC _MAIN$I
 	LDA _MAIN$I
@@ -444,6 +450,7 @@ __ZAP_for_body_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 81:     r[16] = low(loww(lbig[i][j]))     ; 44
 	LDA #$03
 	STA __TMP3
+	LDX #$00
 	STX __TMP4
 	ASL A
 	ROL __TMP4

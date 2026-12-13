@@ -93,6 +93,7 @@ __ZAP_NO_CARRY_8:
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 29:     for i = 0 to 5
 	STZ _MAIN$I
+	TAY
 __ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 30:         repeat
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 31:             r[4] = r[4] + 1
@@ -106,9 +107,9 @@ __ZAP_NO_CARRY_20:
 	STA _R+8
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 32:             break
-	INC _MAIN$I
-	LDA _MAIN$I
-	CMP #$05
+	INY
+	STY _MAIN$I
+	CPY #$05
 	BCC __ZAP_for_body_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/314-constant-conditions/constant-conditions.zap 35:     r[5] = 9
 	LDA #$09

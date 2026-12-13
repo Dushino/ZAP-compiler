@@ -584,9 +584,11 @@ end
 
 A variable counts as changed when the body assigns it, uses it as a nested loop
 variable, takes its address (`@n`) or contains an `asm` block. A variable that is
-`volatile` always counts as changed. For a global variable, or a local whose address is
-taken somewhere in the routine, any call, `POKE` or store through a pointer in the body
-also counts as a change.
+`volatile` always counts as changed, and so does a global variable that an interrupt handler
+changes. A call in the body changes the global variables that the called routine, or a routine
+called by it, assigns or mentions in an `asm` block. `POKE` and a store through a pointer
+change only variables whose address the program uses (`@n`); a local variable of this kind also
+counts as changed by every call.
 
 The test sits at the bottom of the loop, so each iteration runs one backward branch and
 no `JMP`:
@@ -594,7 +596,8 @@ no `JMP`:
 ```
         LDA #0 / STA i          ; i = start
         [entry test]            ; omitted when start < end is known at compile time;
-                                ; a BYTE test is duplicated here, a WORD/LONG/pointer
+                                ; a BYTE test is duplicated here; for i = 0 to n with a
+                                ; WORD i only tests n != 0; any other WORD/LONG/pointer
                                 ; test is reached by JMP __ZAP_for_next_N
 __ZAP_for_body_N:
         ...                     ; body
@@ -605,6 +608,44 @@ __ZAP_for_next_N:
         BCC __ZAP_for_body_N
 __ZAP_endfor_N:
 ```
+
+A `word` loop variable with the step 1 or -1 that the body does not change is only compared for
+equality, the low byte first, because it differs in nearly every pass. When the end is a multiple
+of 256, the test is needed only when the low byte becomes 0.
+
+##### Arrays in Loops
+
+The address of `big[i]` with a `word` index is a 16-bit sum. In a loop (`for`, `while`,
+`repeat`) the compiler computes it once and keeps it in a hidden pointer in zero page
+(`_PROC$FOR_PTR_N`), which moves together with the index:
+
+```zap
+byte flags[8192]
+
+proc clear_flags()
+    word i
+    for i = 0 to 8192       ;       _CLEAR_FLAGS$FOR_PTR_1 = address of flags
+        flags[i] = 0        ; loop: LDY i / LDA #$00 / STA (_CLEAR_FLAGS$FOR_PTR_1),Y
+    end                     ;       INC i / BNE loop
+end                         ;       INC i+1 / INC _CLEAR_FLAGS$FOR_PTR_1+1
+                            ;       LDX i+1 / CPX #$20 / BNE loop
+```
+
+- Elements of 1 byte: the pointer holds the address for the high byte of `i`, the low byte is
+  in `Y`. Every array has its own pointer, but only once per 256 passes something has to be
+  added to it.
+- Wider elements and arrays of structs: the pointer holds the address of `arr[i]` and the size
+  of an element is added in every pass. All fields of `arr[i]` share one pointer.
+- It works for `arr[i]`, `arr[i + 3]`, `arr[i + x]`, `p[i]`, `(p + i)^`, `row[k][i]`,
+  `PEEK(adr + i)` and `POKE(adr + i, v)`, when the loop does not change `x`, `p`, `k` and `adr`.
+- The body may change the index: after `i += n` with a constant or a `byte` variable `n` the
+  pointer simply moves, after any other assignment it is computed again. No pointer is used when
+  the loop contains an `asm` block, or when a call or a store through a pointer could change `i`.
+- The compiler uses at most 4 pointers for one loop, and only when they save time and there is
+  room in zero page (2 bytes each, shared by loops that do not run at the same time).
+
+A `word` variable whose high byte cannot change, for example `for i = 0 to 200`, is used like a
+`byte` index: `STA arr,Y`.
 
 ##### SWITCH Code Shape
 
@@ -1014,7 +1055,9 @@ In loops the optimizer
 
 - loads a register in front of the loop when the loop does not change it (a constant that is
   stored in every pass, `LDY #$00` for a pointer, a variable that the loop does not write);
-- keeps a `byte` loop variable in `X` or `Y` when it is used as an index.
+- keeps the loop variable (the low byte of a `word` one) in `X` or `Y` when it is used as an
+  index, or when the loop only counts and does not need the register for anything else;
+- uses hidden pointers for arrays, see [Arrays in Loops](#arrays-in-loops) (also without `-O1`).
 
 ```zap
 byte a[40]
@@ -1103,9 +1146,10 @@ end
 
 ### Keep Loops Simple
 
-The optimizer keeps values in registers by itself. It helps when the loop variable is a local
-`byte`, arrays have at most 256 bytes and the body contains neither calls of procedures that
-need all registers nor `asm` blocks:
+The optimizer keeps values in registers by itself. It helps when the loop variable is local, the
+body does not change the base of the arrays and contains neither calls of procedures that need
+all registers nor `asm` blocks. Arrays with at most 256 bytes and a `byte` index are the fastest;
+a `word` index into an array of bytes costs about the same:
 
 ```zap
 byte data[200]

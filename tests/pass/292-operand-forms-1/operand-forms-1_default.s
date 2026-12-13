@@ -213,20 +213,8 @@ __ZAP_NO_CARRY_3:
 	JSR __DIV16_8_A
 	PHA
 	PHX
-	LDA _FBX$K
-	LDX #$00
-	CLC
-	ADC #$01
-	BCC __ZAP_NO_CARRY_4
-	INX
-__ZAP_NO_CARRY_4:
-	CLC
-	ADC #<_GBA
-	STA __TMP0
-	TXA
-	ADC #>_GBA
-	STA __TMP0+1
-	LDA (__TMP0)
+	LDY _FBX$K
+	LDA _GBA+1,Y
 	LDX #$00
 	STA __MATH0
 	LDA #$07
@@ -280,9 +268,9 @@ _FWX$K                  = __LVSLOT_3
 	LDX __TMP4
 	CLC
 	ADC #$07
-	BCC __ZAP_NO_CARRY_5
+	BCC __ZAP_NO_CARRY_4
 	INX
-__ZAP_NO_CARRY_5:
+__ZAP_NO_CARRY_4:
 	STA _FWX$W
 	STX _FWX$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 69:     junk = (w / 5) * (gwa[k + 1] % 7) + w
@@ -298,9 +286,9 @@ __ZAP_NO_CARRY_5:
 	LDX #$00
 	CLC
 	ADC #$01
-	BCC __ZAP_NO_CARRY_6
+	BCC __ZAP_NO_CARRY_5
 	INX
-__ZAP_NO_CARRY_6:
+__ZAP_NO_CARRY_5:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -370,9 +358,9 @@ _FLX$K                  = __LVSLOT_3
 	LDX __TMP4
 	CLC
 	ADC #$07
-	BCC __ZAP_NO_CARRY_7
+	BCC __ZAP_NO_CARRY_6
 	INX
-__ZAP_NO_CARRY_7:
+__ZAP_NO_CARRY_6:
 	STA _FLX$W
 	STX _FLX$W+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 81:     junk = (w / 5) * (gla[k + 1] % 7) + w
@@ -391,9 +379,9 @@ __ZAP_NO_CARRY_7:
 	LDX #$00
 	CLC
 	ADC #$01
-	BCC __ZAP_NO_CARRY_8
+	BCC __ZAP_NO_CARRY_7
 	INX
-__ZAP_NO_CARRY_8:
+__ZAP_NO_CARRY_7:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -686,9 +674,9 @@ _F19:
 	LDX _SW+1,Y
 	SEC
 	SBC _B2
-	BCS __ZAP_NO_CARRY_9
+	BCS __ZAP_NO_CARRY_8
 	DEX
-__ZAP_NO_CARRY_9:
+__ZAP_NO_CARRY_8:
 	RTS
 
 
@@ -729,20 +717,8 @@ _F29:
 ; -- Function F39 --
 _F39:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 140:     return l1 & gba[i9 - 1]
-	LDA _I9
-	LDX #$00
-	SEC
-	SBC #$01
-	BCS __ZAP_NO_CARRY_10
-	DEX
-__ZAP_NO_CARRY_10:
-	CLC
-	ADC #<_GBA
-	STA __TMP0
-	TXA
-	ADC #>_GBA
-	STA __TMP0+1
-	LDA (__TMP0)
+	LDY _I9
+	LDA _GBA-1,Y
 	LDX #$00
 	STA __MATH0
 	STZ __MATH0+1
@@ -863,22 +839,22 @@ _MAIN$TL                = __LVSLOT_1
 	STA __TMP0
 	LDA __MATH_STACK+0
 	CMP __TMP0
-	BNE __ZAP_else_11
+	BNE __ZAP_else_9
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 154:         res[3] = 1
 	LDA #$01
 	STA _RES+12
 	STZ _RES+13
 	STZ _RES+14
 	STZ _RES+15
-	JMP __ZAP_endif_12
-__ZAP_else_11:
+	JMP __ZAP_endif_10
+__ZAP_else_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 156:         res[3] = 2
 	LDA #$02
 	STA _RES+12
 	STZ _RES+13
 	STZ _RES+14
 	STZ _RES+15
-__ZAP_endif_12:
+__ZAP_endif_10:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 158:     if kw[0] == (b1 | (pbx + 1)^)
 	LDY #$01
 	LDA (_PBX),Y
@@ -889,27 +865,27 @@ __ZAP_endif_12:
 	LDA _KW
 	LDX _KW+1
 	CMP __TMP0
-	BNE __ZAP_REL_ELSE_TMP_17
+	BNE __ZAP_REL_ELSE_TMP_15
 	CPX __TMP0+1
-	BEQ __ZAP_then_16
-__ZAP_REL_ELSE_TMP_17:
-	JMP __ZAP_else_14
-__ZAP_then_16:
+	BEQ __ZAP_then_14
+__ZAP_REL_ELSE_TMP_15:
+	JMP __ZAP_else_12
+__ZAP_then_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 159:         res[4] = 1
 	LDA #$01
 	STA _RES+16
 	STZ _RES+17
 	STZ _RES+18
 	STZ _RES+19
-	JMP __ZAP_endif_15
-__ZAP_else_14:
+	JMP __ZAP_endif_13
+__ZAP_else_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 161:         res[4] = 2
 	LDA #$02
 	STA _RES+16
 	STZ _RES+17
 	STZ _RES+18
 	STZ _RES+19
-__ZAP_endif_15:
+__ZAP_endif_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 163:     if (pbx[0] ^ b2) == kl[0]
 	LDA (_PBX)
 	LDX #$00
@@ -938,34 +914,34 @@ __ZAP_endif_15:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP _KL+3
-	BNE __ZAP_REL_ELSE_TMP_21
+	BNE __ZAP_REL_ELSE_TMP_19
 	LDA __MATH0+2
 	CMP _KL+2
-	BNE __ZAP_REL_ELSE_TMP_21
+	BNE __ZAP_REL_ELSE_TMP_19
 	LDA __MATH0+1
 	CMP _KL+1
-	BNE __ZAP_REL_ELSE_TMP_21
+	BNE __ZAP_REL_ELSE_TMP_19
 	LDA __MATH0
 	CMP _KL
-	BEQ __ZAP_then_20
-__ZAP_REL_ELSE_TMP_21:
-	JMP __ZAP_else_18
-__ZAP_then_20:
+	BEQ __ZAP_then_18
+__ZAP_REL_ELSE_TMP_19:
+	JMP __ZAP_else_16
+__ZAP_then_18:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 164:         res[5] = 1
 	LDA #$01
 	STA _RES+20
 	STZ _RES+21
 	STZ _RES+22
 	STZ _RES+23
-	JMP __ZAP_endif_19
-__ZAP_else_18:
+	JMP __ZAP_endif_17
+__ZAP_else_16:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 166:         res[5] = 2
 	LDA #$02
 	STA _RES+20
 	STZ _RES+21
 	STZ _RES+22
 	STZ _RES+23
-__ZAP_endif_19:
+__ZAP_endif_17:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 168:     iv = 6
 	LDA #$06
 	STA _IV
@@ -978,9 +954,9 @@ __ZAP_endif_19:
 	JSR _FBX
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_22
+	BCC __ZAP_NO_CARRY_20
 	INX
-__ZAP_NO_CARRY_22:
+__ZAP_NO_CARRY_20:
 	CLC
 	ADC #<_GWA
 	STA __TMP0
@@ -1009,9 +985,9 @@ __ZAP_NO_CARRY_22:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_23
+	BCC __ZAP_NO_CARRY_21
 	INX
-__ZAP_NO_CARRY_23:
+__ZAP_NO_CARRY_21:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -1029,9 +1005,9 @@ __ZAP_NO_CARRY_23:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_24
+	BCC __ZAP_NO_CARRY_22
 	INX
-__ZAP_NO_CARRY_24:
+__ZAP_NO_CARRY_22:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -1153,9 +1129,9 @@ __ZAP_NO_CARRY_24:
 	JSR _FBX
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_25
+	BCC __ZAP_NO_CARRY_23
 	INX
-__ZAP_NO_CARRY_25:
+__ZAP_NO_CARRY_23:
 	CLC
 	ADC #<_GWA
 	STA __TMP0
@@ -1274,34 +1250,34 @@ __ZAP_NO_CARRY_25:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_29
+	BNE __ZAP_REL_ELSE_TMP_27
 	LDA __MATH0+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_29
+	BNE __ZAP_REL_ELSE_TMP_27
 	LDA __MATH0+1
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_29
+	BNE __ZAP_REL_ELSE_TMP_27
 	LDA __MATH0
 	CMP _KB+1
-	BEQ __ZAP_then_28
-__ZAP_REL_ELSE_TMP_29:
-	JMP __ZAP_else_26
-__ZAP_then_28:
+	BEQ __ZAP_then_26
+__ZAP_REL_ELSE_TMP_27:
+	JMP __ZAP_else_24
+__ZAP_then_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 184:         res[13] = 1
 	LDA #$01
 	STA _RES+52
 	STZ _RES+53
 	STZ _RES+54
 	STZ _RES+55
-	JMP __ZAP_endif_27
-__ZAP_else_26:
+	JMP __ZAP_endif_25
+__ZAP_else_24:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 186:         res[13] = 2
 	LDA #$02
 	STA _RES+52
 	STZ _RES+53
 	STZ _RES+54
 	STZ _RES+55
-__ZAP_endif_27:
+__ZAP_endif_25:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 188:     if kw[1] == (sb[fbx(1)] / l2)
 	LDA #$01
 	JSR _FBX
@@ -1325,34 +1301,34 @@ __ZAP_endif_27:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_33
+	BNE __ZAP_REL_ELSE_TMP_31
 	LDA __MATH0+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_33
+	BNE __ZAP_REL_ELSE_TMP_31
 	LDA __MATH0+1
 	CMP _KW+3
-	BNE __ZAP_REL_ELSE_TMP_33
+	BNE __ZAP_REL_ELSE_TMP_31
 	LDA __MATH0
 	CMP _KW+2
-	BEQ __ZAP_then_32
-__ZAP_REL_ELSE_TMP_33:
-	JMP __ZAP_else_30
-__ZAP_then_32:
+	BEQ __ZAP_then_30
+__ZAP_REL_ELSE_TMP_31:
+	JMP __ZAP_else_28
+__ZAP_then_30:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 189:         res[14] = 1
 	LDA #$01
 	STA _RES+56
 	STZ _RES+57
 	STZ _RES+58
 	STZ _RES+59
-	JMP __ZAP_endif_31
-__ZAP_else_30:
+	JMP __ZAP_endif_29
+__ZAP_else_28:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 191:         res[14] = 2
 	LDA #$02
 	STA _RES+56
 	STZ _RES+57
 	STZ _RES+58
 	STZ _RES+59
-__ZAP_endif_31:
+__ZAP_endif_29:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 193:     if (fbx(b1) % gla[i9 - 1]) == kl[1]
 	LDA _B1
 	JSR _FBX
@@ -1366,9 +1342,9 @@ __ZAP_endif_31:
 	LDX #$00
 	SEC
 	SBC #$01
-	BCS __ZAP_NO_CARRY_37
+	BCS __ZAP_NO_CARRY_35
 	DEX
-__ZAP_NO_CARRY_37:
+__ZAP_NO_CARRY_35:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -1414,47 +1390,40 @@ __ZAP_NO_CARRY_37:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP _KL+7
-	BNE __ZAP_REL_ELSE_TMP_38
+	BNE __ZAP_REL_ELSE_TMP_36
 	LDA __MATH0+2
 	CMP _KL+6
-	BNE __ZAP_REL_ELSE_TMP_38
+	BNE __ZAP_REL_ELSE_TMP_36
 	LDA __MATH0+1
 	CMP _KL+5
-	BNE __ZAP_REL_ELSE_TMP_38
+	BNE __ZAP_REL_ELSE_TMP_36
 	LDA __MATH0
 	CMP _KL+4
-	BEQ __ZAP_then_36
-__ZAP_REL_ELSE_TMP_38:
-	JMP __ZAP_else_34
-__ZAP_then_36:
+	BEQ __ZAP_then_34
+__ZAP_REL_ELSE_TMP_36:
+	JMP __ZAP_else_32
+__ZAP_then_34:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 194:         res[15] = 1
 	LDA #$01
 	STA _RES+60
 	STZ _RES+61
 	STZ _RES+62
 	STZ _RES+63
-	JMP __ZAP_endif_35
-__ZAP_else_34:
+	JMP __ZAP_endif_33
+__ZAP_else_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 196:         res[15] = 2
 	LDA #$02
 	STA _RES+60
 	STZ _RES+61
 	STZ _RES+62
 	STZ _RES+63
-__ZAP_endif_35:
+__ZAP_endif_33:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 198:     iv = 16
 	LDA #$10
 	STA _IV
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 199:     bw[iv] = gba[i9 - 0] | gla[i9 - 1]
-	LDA _I9
-	LDX #$00
-	CLC
-	ADC #<_GBA
-	STA __TMP0
-	TXA
-	ADC #>_GBA
-	STA __TMP0+1
-	LDA (__TMP0)
+	LDY _I9
+	LDA _GBA,Y
 	LDX #$00
 	STA __MATH_STACK+0
 	LDX #$00
@@ -1466,9 +1435,9 @@ __ZAP_endif_35:
 	LDX #$00
 	SEC
 	SBC #$01
-	BCS __ZAP_NO_CARRY_39
+	BCS __ZAP_NO_CARRY_37
 	DEX
-__ZAP_NO_CARRY_39:
+__ZAP_NO_CARRY_37:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -1531,9 +1500,9 @@ __ZAP_NO_CARRY_39:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_40
+	BCC __ZAP_NO_CARRY_38
 	INX
-__ZAP_NO_CARRY_40:
+__ZAP_NO_CARRY_38:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -1551,9 +1520,9 @@ __ZAP_NO_CARRY_40:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_41
+	BCC __ZAP_NO_CARRY_39
 	INX
-__ZAP_NO_CARRY_41:
+__ZAP_NO_CARRY_39:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -1829,27 +1798,27 @@ __ZAP_NO_CARRY_41:
 	LDA __MATH_STACK+0
 	LDX __MATH_STACK+1
 	CMP __TMP0
-	BNE __ZAP_REL_ELSE_TMP_45
+	BNE __ZAP_REL_ELSE_TMP_43
 	CPX __TMP0+1
-	BEQ __ZAP_then_44
-__ZAP_REL_ELSE_TMP_45:
-	JMP __ZAP_else_42
-__ZAP_then_44:
+	BEQ __ZAP_then_42
+__ZAP_REL_ELSE_TMP_43:
+	JMP __ZAP_else_40
+__ZAP_then_42:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 214:         res[23] = 1
 	LDA #$01
 	STA _RES+92
 	STZ _RES+93
 	STZ _RES+94
 	STZ _RES+95
-	JMP __ZAP_endif_43
-__ZAP_else_42:
+	JMP __ZAP_endif_41
+__ZAP_else_40:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 216:         res[23] = 2
 	LDA #$02
 	STA _RES+92
 	STZ _RES+93
 	STZ _RES+94
 	STZ _RES+95
-__ZAP_endif_43:
+__ZAP_endif_41:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 218:     if kw[2] == (sw[fbx(1)] + w2)
 	LDA #$01
 	JSR _FBX
@@ -1869,27 +1838,27 @@ __ZAP_endif_43:
 	LDA _KW+4
 	LDX _KW+5
 	CMP __TMP0
-	BNE __ZAP_REL_ELSE_TMP_49
+	BNE __ZAP_REL_ELSE_TMP_47
 	CPX __TMP0+1
-	BEQ __ZAP_then_48
-__ZAP_REL_ELSE_TMP_49:
-	JMP __ZAP_else_46
-__ZAP_then_48:
+	BEQ __ZAP_then_46
+__ZAP_REL_ELSE_TMP_47:
+	JMP __ZAP_else_44
+__ZAP_then_46:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 219:         res[24] = 1
 	LDA #$01
 	STA _RES+96
 	STZ _RES+97
 	STZ _RES+98
 	STZ _RES+99
-	JMP __ZAP_endif_47
-__ZAP_else_46:
+	JMP __ZAP_endif_45
+__ZAP_else_44:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 221:         res[24] = 2
 	LDA #$02
 	STA _RES+96
 	STZ _RES+97
 	STZ _RES+98
 	STZ _RES+99
-__ZAP_endif_47:
+__ZAP_endif_45:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 223:     if (fwx(w1) - sw[fbx(2)]) == kl[2]
 	LDA _W1
 	LDX _W1+1
@@ -1918,34 +1887,34 @@ __ZAP_endif_47:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP _KL+11
-	BNE __ZAP_REL_ELSE_TMP_53
+	BNE __ZAP_REL_ELSE_TMP_51
 	LDA __MATH0+2
 	CMP _KL+10
-	BNE __ZAP_REL_ELSE_TMP_53
+	BNE __ZAP_REL_ELSE_TMP_51
 	LDA __MATH0+1
 	CMP _KL+9
-	BNE __ZAP_REL_ELSE_TMP_53
+	BNE __ZAP_REL_ELSE_TMP_51
 	LDA __MATH0
 	CMP _KL+8
-	BEQ __ZAP_then_52
-__ZAP_REL_ELSE_TMP_53:
-	JMP __ZAP_else_50
-__ZAP_then_52:
+	BEQ __ZAP_then_50
+__ZAP_REL_ELSE_TMP_51:
+	JMP __ZAP_else_48
+__ZAP_then_50:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 224:         res[25] = 1
 	LDA #$01
 	STA _RES+100
 	STZ _RES+101
 	STZ _RES+102
 	STZ _RES+103
-	JMP __ZAP_endif_51
-__ZAP_else_50:
+	JMP __ZAP_endif_49
+__ZAP_else_48:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 226:         res[25] = 2
 	LDA #$02
 	STA _RES+100
 	STZ _RES+101
 	STZ _RES+102
 	STZ _RES+103
-__ZAP_endif_51:
+__ZAP_endif_49:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 228:     iv = 26
 	LDA #$1A
 	STA _IV
@@ -1973,9 +1942,9 @@ __ZAP_endif_51:
 	LDX #$00
 	SEC
 	SBC #$01
-	BCS __ZAP_NO_CARRY_54
+	BCS __ZAP_NO_CARRY_52
 	DEX
-__ZAP_NO_CARRY_54:
+__ZAP_NO_CARRY_52:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -2004,9 +1973,9 @@ __ZAP_NO_CARRY_54:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_55
+	BCC __ZAP_NO_CARRY_53
 	INX
-__ZAP_NO_CARRY_55:
+__ZAP_NO_CARRY_53:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -2024,9 +1993,9 @@ __ZAP_NO_CARRY_55:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_56
+	BCC __ZAP_NO_CARRY_54
 	INX
-__ZAP_NO_CARRY_56:
+__ZAP_NO_CARRY_54:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -2063,9 +2032,9 @@ __ZAP_NO_CARRY_56:
 	JSR _FBX
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_57
+	BCC __ZAP_NO_CARRY_55
 	INX
-__ZAP_NO_CARRY_57:
+__ZAP_NO_CARRY_55:
 	CLC
 	ADC _PWX
 	STA __TMP0
@@ -2100,9 +2069,9 @@ __ZAP_NO_CARRY_57:
 	JSR _FBX
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_58
+	BCC __ZAP_NO_CARRY_56
 	INX
-__ZAP_NO_CARRY_58:
+__ZAP_NO_CARRY_56:
 	CLC
 	ADC #<_GWA
 	STA __TMP0
@@ -2175,9 +2144,9 @@ __ZAP_NO_CARRY_58:
 	JSR _FBX
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_59
+	BCC __ZAP_NO_CARRY_57
 	INX
-__ZAP_NO_CARRY_59:
+__ZAP_NO_CARRY_57:
 	CLC
 	ADC _PWX
 	STA __TMP0
@@ -2379,34 +2348,34 @@ __ZAP_NO_CARRY_59:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_63
+	BNE __ZAP_REL_ELSE_TMP_61
 	LDA __MATH0+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_63
+	BNE __ZAP_REL_ELSE_TMP_61
 	LDA __MATH0+1
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_63
+	BNE __ZAP_REL_ELSE_TMP_61
 	LDA __MATH0
 	CMP _KB+3
-	BEQ __ZAP_then_62
-__ZAP_REL_ELSE_TMP_63:
-	JMP __ZAP_else_60
-__ZAP_then_62:
+	BEQ __ZAP_then_60
+__ZAP_REL_ELSE_TMP_61:
+	JMP __ZAP_else_58
+__ZAP_then_60:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 244:         res[33] = 1
 	LDA #$01
 	STA _RES+132
 	STZ _RES+133
 	STZ _RES+134
 	STZ _RES+135
-	JMP __ZAP_endif_61
-__ZAP_else_60:
+	JMP __ZAP_endif_59
+__ZAP_else_58:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 246:         res[33] = 2
 	LDA #$02
 	STA _RES+132
 	STZ _RES+133
 	STZ _RES+134
 	STZ _RES+135
-__ZAP_endif_61:
+__ZAP_endif_59:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 248:     if kw[3] == (pwx[0] | sl[fbx(2)])
 	LDY #$01
 	LDA (_PWX),Y
@@ -2459,34 +2428,34 @@ __ZAP_endif_61:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_67
+	BNE __ZAP_REL_ELSE_TMP_65
 	LDA __MATH0+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_67
+	BNE __ZAP_REL_ELSE_TMP_65
 	LDA __MATH0+1
 	CMP _KW+7
-	BNE __ZAP_REL_ELSE_TMP_67
+	BNE __ZAP_REL_ELSE_TMP_65
 	LDA __MATH0
 	CMP _KW+6
-	BEQ __ZAP_then_66
-__ZAP_REL_ELSE_TMP_67:
-	JMP __ZAP_else_64
-__ZAP_then_66:
+	BEQ __ZAP_then_64
+__ZAP_REL_ELSE_TMP_65:
+	JMP __ZAP_else_62
+__ZAP_then_64:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 249:         res[34] = 1
 	LDA #$01
 	STA _RES+136
 	STZ _RES+137
 	STZ _RES+138
 	STZ _RES+139
-	JMP __ZAP_endif_65
-__ZAP_else_64:
+	JMP __ZAP_endif_63
+__ZAP_else_62:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 251:         res[34] = 2
 	LDA #$02
 	STA _RES+136
 	STZ _RES+137
 	STZ _RES+138
 	STZ _RES+139
-__ZAP_endif_65:
+__ZAP_endif_63:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 253:     if (l2 - pwx[0]) == kl[3]
 	LDA _L2
 	STA __MATH0
@@ -2526,34 +2495,34 @@ __ZAP_endif_65:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP _KL+15
-	BNE __ZAP_REL_ELSE_TMP_71
+	BNE __ZAP_REL_ELSE_TMP_69
 	LDA __MATH0+2
 	CMP _KL+14
-	BNE __ZAP_REL_ELSE_TMP_71
+	BNE __ZAP_REL_ELSE_TMP_69
 	LDA __MATH0+1
 	CMP _KL+13
-	BNE __ZAP_REL_ELSE_TMP_71
+	BNE __ZAP_REL_ELSE_TMP_69
 	LDA __MATH0
 	CMP _KL+12
-	BEQ __ZAP_then_70
-__ZAP_REL_ELSE_TMP_71:
-	JMP __ZAP_else_68
-__ZAP_then_70:
+	BEQ __ZAP_then_68
+__ZAP_REL_ELSE_TMP_69:
+	JMP __ZAP_else_66
+__ZAP_then_68:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 254:         res[35] = 1
 	LDA #$01
 	STA _RES+140
 	STZ _RES+141
 	STZ _RES+142
 	STZ _RES+143
-	JMP __ZAP_endif_69
-__ZAP_else_68:
+	JMP __ZAP_endif_67
+__ZAP_else_66:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 256:         res[35] = 2
 	LDA #$02
 	STA _RES+140
 	STZ _RES+141
 	STZ _RES+142
 	STZ _RES+143
-__ZAP_endif_69:
+__ZAP_endif_67:
 ; /home/dusan/src/ZAP-compiler/tests/pass/292-operand-forms-1/operand-forms-1.zap 258:     iv = 36
 	LDA #$24
 	STA _IV
@@ -2618,9 +2587,9 @@ __ZAP_endif_69:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_72
+	BCC __ZAP_NO_CARRY_70
 	INX
-__ZAP_NO_CARRY_72:
+__ZAP_NO_CARRY_70:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -2638,9 +2607,9 @@ __ZAP_NO_CARRY_72:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_73
+	BCC __ZAP_NO_CARRY_71
 	INX
-__ZAP_NO_CARRY_73:
+__ZAP_NO_CARRY_71:
 	CLC
 	ADC #<_BW
 	STA __TMP0

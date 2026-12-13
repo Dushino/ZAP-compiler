@@ -323,12 +323,24 @@ def address_taken_names(stmts: list, locals_: list | None = None) -> set[str]:
     return names
 
 
+# Comparable form of an expression: its position in the source does not matter.
+def expr_key(node: Any) -> Any:
+    """Names are compared without case."""
+    if isinstance(node, (list, tuple)):
+        return tuple(expr_key(v) for v in node)
+    if not is_dataclass(node) or isinstance(node, type):
+        return node.upper() if isinstance(node, str) else node
+    return (type(node).__name__, *(expr_key(getattr(node, f.name)) for f in fields(node)
+                                   if f.name not in ("line", "col", "filename")))
+
+
 # True when the statements may change the variable `name` (case-insensitive).
-def stmts_may_write(name: str, stmts: list, escapes: bool) -> bool:
+def stmts_may_write(name: str, stmts: list, pointers: bool, calls: Callable[[str], bool], direct: bool = True) -> bool:
     """Direct writes: an assignment whose target is rooted at the variable, a FOR loop
-    with it as loop variable, `@name` (its address escapes) or an ASM block.  When
-    `escapes` (a global, or a local whose address is taken somewhere) every call, POKE
-    and store through a pointer may change it too.  Conservative: True when unsure."""
+    with it as loop variable, `@name` (its address escapes) or an ASM block.
+    pointers: POKE and a store through a pointer may change it, too; calls(routine): so may a
+    call of the routine (see write_analysis.py).  direct=False leaves out the assignments
+    `name = …`.  Conservative: True when unsure."""
     from ast_nodes import (
         AssignStmt, CallStmt, ForStmt, IfStmt, WhileStmt, RepeatUntilStmt, SwitchStmt,
         AsmBlock, Identifier, SubscriptExpr, FieldAccess, DerefExpr, UnOp,
@@ -355,7 +367,8 @@ def stmts_may_write(name: str, stmts: list, escapes: bool) -> bool:
                 return None, True
 
     def _on_call(node) -> None:
-        if escapes and node.name.upper() not in _PURE_BUILTINS:
+        callee = node.name.upper()
+        if callee not in _PURE_BUILTINS and (pointers if callee == "POKE" else calls(node.name)):
             found[0] = True
 
     def _on_unary(node) -> None:
@@ -371,20 +384,20 @@ def stmts_may_write(name: str, stmts: list, escapes: bool) -> bool:
         if isinstance(st, AssignStmt):
             root, indirect = _root(st.lhs)
             # a subscript of a pointer variable is a store through that pointer
-            if root == target or (escapes and (indirect or root is None)):
+            plain = isinstance(st.lhs, Identifier) and not direct
+            if root == target and not plain or (pointers and (indirect or root is None)):
                 found[0] = True
                 return
         if isinstance(st, ForStmt) and isinstance(st.var, Identifier) and st.var.name.upper() == target:
             found[0] = True
             return
-        if isinstance(st, CallStmt) and escapes and st.name.upper() not in _PURE_BUILTINS:
-            found[0] = True
-            return
+        if isinstance(st, CallStmt):
+            _on_call(st)
         # expressions of this statement (calls, @name); nested statements recursively
         if isinstance(st, (IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt)):
             for e in _stmt_exprs(st):
                 walk_expr(e, on_call_expr=_on_call, on_unary_expr=_on_unary)
-            for body in _stmt_bodies(st):
+            for body in stmt_bodies(st):
                 for s in body:
                     _visit(s)
         else:
@@ -411,7 +424,7 @@ def _stmt_exprs(st) -> list:
 
 
 # Statement lists nested in a compound statement.
-def _stmt_bodies(st) -> list:
+def stmt_bodies(st) -> list:
     """then/else, loop bodies and case bodies."""
     from ast_nodes import IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt
     if isinstance(st, IfStmt):

@@ -44,20 +44,20 @@ _MAIN$COUNT             = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 21:     a = 3
 	LDA #$03
 	STA _MAIN$A
-	LDA #$00
-	STA _MAIN$A+1
-	STA _MAIN$A+2
-	STA _MAIN$A+3
+	LDX #$00
+	STX _MAIN$A+1
+	STX _MAIN$A+2
+	STX _MAIN$A+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 22:     b = 2
 	LDA #$02
 	STA _MAIN$B
-	LDA #$00
-	STA _MAIN$B+1
-	STA _MAIN$B+2
-	STA _MAIN$B+3
+	STX _MAIN$B+1
+	STX _MAIN$B+2
+	STX _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 23:     count = 0
-	STA _MAIN$COUNT
+	STX _MAIN$COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 24:     while a && b
+	LDY #$00
 __ZAP_while_1:
 	LDA _MAIN$A
 	ORA _MAIN$A+1
@@ -74,7 +74,7 @@ __ZAP_while_1:
 	BNE __ZAP_SKIP_DEC32_5
 	LDA _MAIN$A+1
 	BNE __ZAP_SKIP_DEC32_5
-	LDA _MAIN$A+2
+	LDY _MAIN$A+2
 	BNE __ZAP_SKIP_DEC32_5
 	DEC _MAIN$A+3
 __ZAP_SKIP_DEC32_5:
@@ -82,7 +82,8 @@ __ZAP_SKIP_DEC32_5:
 	BNE __ZAP_SKIP_DEC32_2_6
 	LDA _MAIN$A+1
 	BNE __ZAP_SKIP_DEC32_2_6
-	DEC _MAIN$A+2
+	DEY
+	STY _MAIN$A+2
 __ZAP_SKIP_DEC32_2_6:
 	LDA _MAIN$A
 	BNE __ZAP_SKIP_DEC32_3_7
@@ -121,25 +122,25 @@ __ZAP_endwhile_2:
 	INC _RESULT
 __ZAP_else_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 35:     a = 0
-	LDA #$00
-	STA _MAIN$A
-	STA _MAIN$A+1
-	STA _MAIN$A+2
-	STA _MAIN$A+3
+	TXA
+	STX _MAIN$A
+	STX _MAIN$A+1
+	STX _MAIN$A+2
+	STX _MAIN$A+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 36:     b = 0
-	STA _MAIN$B
-	STA _MAIN$B+1
-	STA _MAIN$B+2
-	STA _MAIN$B+3
+	STX _MAIN$B
+	STX _MAIN$B+1
+	STX _MAIN$B+2
+	STX _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 37:     count = 0
-	STA _MAIN$COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 38:     repeat
+	TAY
 __ZAP_repeat_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 39:         count = count + 1
-	INC _MAIN$COUNT
+	INY
+	STY _MAIN$COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 40:         if count == 3
-	LDA _MAIN$COUNT
-	CMP #$03
+	CPY #$03
 	BNE __ZAP_else_17
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 41:             b = 1
 	LDA #$01
@@ -151,41 +152,39 @@ __ZAP_else_17:
 	ORA _MAIN$B+3
 	BEQ __ZAP_repeat_14
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 44:     if count == 3
-	LDA _MAIN$COUNT
+	TYA
 	CMP #$03
 	BNE __ZAP_else_22
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 45:         result = result + 1
 	INC _RESULT
 __ZAP_else_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 49:     a = $10000
-	LDA #$00
-	STA _MAIN$A
-	STA _MAIN$A+1
-	STA _MAIN$A+3
+	STX _MAIN$A
+	STX _MAIN$A+1
+	STX _MAIN$A+3
 	LDA #$01
 	STA _MAIN$A+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 50:     c = 0
-	LDA #$00
-	STA _MAIN$C
-	STA _MAIN$C+1
-	STA _MAIN$C+2
-	STA _MAIN$C+3
+	STX _MAIN$C
+	STX _MAIN$C+1
+	STX _MAIN$C+2
+	STX _MAIN$C+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 51:     b = 0
-	STA _MAIN$B
-	STA _MAIN$B+1
-	STA _MAIN$B+2
-	STA _MAIN$B+3
+	STX _MAIN$B
+	STX _MAIN$B+1
+	STX _MAIN$B+2
+	STX _MAIN$B+3
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 52:     while b < 3
+	LDY #$00
 __ZAP_while_25:
 	LDA _MAIN$B+3
 	CMP #$00
 	BNE __ZAP_CMP32_DECIDE_28
 	LDA _MAIN$B+2
 	BNE __ZAP_CMP32_DECIDE_28
-	LDA _MAIN$B+1
+	LDY _MAIN$B+1
 	BNE __ZAP_CMP32_DECIDE_28
-	LDA _MAIN$B
-	CMP #$03
+	CPX #$03
 __ZAP_CMP32_DECIDE_28:
 	BCS __ZAP_endwhile_26
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 54:             c = c + 1
@@ -198,9 +197,11 @@ __ZAP_CMP32_DECIDE_28:
 	INC _MAIN$C+3
 __ZAP_SKIP_INC32_33:
 ; /home/dusan/src/ZAP-compiler/tests/pass/238-long-logical-cond/238-long-logical-cond.zap 56:         b = b + 1
-	INC _MAIN$B
+	INX
+	STX _MAIN$B
 	BNE __ZAP_while_25
-	INC _MAIN$B+1
+	INY
+	STY _MAIN$B+1
 	BNE __ZAP_while_25
 	INC _MAIN$B+2
 	BNE __ZAP_while_25

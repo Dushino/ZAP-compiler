@@ -10,7 +10,6 @@ from typing import Any, Callable, Literal, NoReturn, Sequence, cast
 from version import __version__
 from constfold import const_is_true, const_value, fold_expr
 from constsubst import subst_const
-from ast_walker import address_taken_names, stmts_may_write
 from symbols import StructInfo, StructFieldInfo, Symbol, SymbolTable, SemType, StructRegistry
 from sema_types import ExprKind, ExprType
 from ast_nodes import (
@@ -29,7 +28,9 @@ from ast_nodes import (
     IfStmt, ReturnStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt,
     AsmBlock, FieldAccess, StringLiteral
 )
+from codegen_loops import Location, LoopCodegen
 from regopt import VOLATILE_MARK
+from write_analysis import WriteAnalysis
 from sema import const_literal
 from sema_shared import case_label_value
 from sema_expr import ExprTypeChecker, pointer_subscript
@@ -61,8 +62,8 @@ class CodeGen:
         self.for_id = 0
         # Map id(ForStmt) -> set[str] of pre-declared temp names; set by compiler_pipeline
         self.for_temp_map: dict[int, set[str]] | None = None
-        # upper-case names whose address (@) is taken in the routine being generated
-        self._routine_addr_taken: set[str] = set()
+        # What can change a variable; set by compiler_pipeline
+        self.writes: WriteAnalysis = WriteAnalysis()
         # True while the lines of a user ASM block are emitted (no rewriting of operands)
         self._in_asm_block: bool = False
         # id(operand) -> promoted type of a comparison operand (see _promote_compare_operands)
@@ -128,8 +129,8 @@ class CodeGen:
         # Track assignment context for optimizations that need target type
         self.assign_target_type: SemType | None = None  # Current assignment LHS type
         # Track assignment target for safe temp reuse in expression codegen
-        # Loop strength reduction: (array_asm, index_var_name) → ptr_asm for running pointers
-        self._loop_strength_ptr: dict[tuple[str, str], str] = {}
+        # FOR / WHILE / REPEAT and the hidden pointers of arrays in loops
+        self.loops: LoopCodegen = LoopCodegen(self)
         # Index register cache for small-array accesses: reg → ((var_asm, scale), code_pos, last_line)
         self._idx_reg_cache: dict[str, tuple[tuple[str, int], int, str | None]] = {}
         # Control-flow stacks
@@ -209,10 +210,9 @@ class CodeGen:
     # loop cannot change (the documented semantics: bound and step are evaluated once).
     @staticmethod
     def _for_operand_direct(expr: Expr, symtab: SymbolTable, stmt=None,
-                            addr_taken: set[str] | None = None) -> bool:
+                            writes: WriteAnalysis | None = None) -> bool:
         """A variable is read in every pass, so it must not change during the loop: not
-        VOLATILE, not the loop variable, not written in the body (see stmts_may_write; a
-        global or address-taken local may also change through calls / pointers).
+        VOLATILE, not the loop variable, not written in the body (see write_analysis.py).
         Otherwise it is read once into a temp."""
         if isinstance(expr, IntLiteral):
             return True
@@ -224,30 +224,29 @@ class CodeGen:
             return False
         if sym.is_volatile:
             return False
-        if stmt is None:
+        if stmt is None or writes is None:
             return False
         if isinstance(stmt.var, Identifier) and stmt.var.name.upper() == expr.name.upper():
             return False
-        escapes: bool = not sym.proc_name or expr.name.upper() in (addr_taken or set())
-        return not stmts_may_write(expr.name, stmt.body, escapes)
+        return not writes.may_write(expr.name, sym, stmt.body)
 
     # True when a FOR-loop END/STEP value needs a hidden temp (neither constant nor stable variable).
     @staticmethod
     def for_operand_needs_temp(expr: Expr | None, symtab: SymbolTable, stmt=None,
-                               addr_taken: set[str] | None = None) -> bool:
+                               writes: WriteAnalysis | None = None) -> bool:
         """Constants are compared/added as immediates, stable variables are used directly.
         Shared with compiler_pipeline._predeclare_for_loop_temps (same arguments)."""
         if expr is None:
             return False
         return not CodeGen._for_operand_direct(CodeGen.for_loop_operand(expr, symtab), symtab,
-                                               stmt, addr_taken)
+                                               stmt, writes)
 
     # FOR-loop end bound: the constant / variable itself, or a hidden temp holding the value.
     def _for_end_operand(self, stmt) -> Expr:
         """The temp (pre-declared by the pipeline) is assigned the end value once, before the loop."""
         end_expr: Expr = self.for_loop_operand(stmt.end, cast(SymbolTable, self.current_symtab), self.tc_check(stmt.var).sem_type.width)
         if self._for_operand_direct(end_expr, cast(SymbolTable, self.current_symtab), stmt,
-                                    self._routine_addr_taken):
+                                    self.writes):
             return end_expr
         end_name: str = self._get_for_temp_name(stmt, "END")
         end_t: ExprType = self.tc_check(stmt.end)
@@ -272,7 +271,7 @@ class CodeGen:
             return IntLiteral(1)
         step_expr: Expr = self.for_loop_operand(stmt.step, cast(SymbolTable, self.current_symtab), self.tc_check(stmt.var).sem_type.width)
         if self._for_operand_direct(step_expr, cast(SymbolTable, self.current_symtab), stmt,
-                                    self._routine_addr_taken):
+                                    self.writes):
             return step_expr
         step_name: str = self._get_for_temp_name(stmt, "STEP")
         var_t: ExprType = self.tc_check(stmt.var)
@@ -392,7 +391,7 @@ class CodeGen:
     _INDIRECT_RE = re.compile(r"\t[A-Z]{3} \([\w$+]+\)(?:,Y)?$|\t[A-Z]{3} \([\w$+]+,X\)$")
 
     # '<' and '>' bind tighter than '+' in ca65: #>LABEL+3 is (>LABEL)+3, not the page of LABEL+3.
-    _ADDR_BYTE_RE = re.compile(r"#([<>])([A-Za-z_$][\w$]*\+\d+)(?![\w$+])")
+    _ADDR_BYTE_RE = re.compile(r"#([<>])([A-Za-z_$][\w$]*[+-]\d+)(?![\w$+])")
 
     # One spelling per address: LABEL+3+1 → LABEL+4 (optimisers compare operands as text),
     # #<LABEL+3 → #<(LABEL+3).
@@ -613,7 +612,7 @@ class CodeGen:
             sym: Symbol = self.current_symtab.lookup(name)
         except KeyError:
             return True
-        if sym.proc_name and name not in self._routine_addr_taken:
+        if sym.proc_name and name not in self.writes.taken_locals:
             return False
 
         def walk(e) -> bool:
@@ -2471,15 +2470,9 @@ class CodeGen:
         
         # Collect all variables (globals + locals from procs and funcs)
         all_vars: list[Symbol] = list(self.global_symtab)
-        if procs:
-            for proc in procs:
-                all_vars.extend(proc.locals)
-                local_tbl = getattr(proc.symtab, "local", None)
-                if local_tbl is not None:
-                    all_vars.extend(list(local_tbl))
-        if funcs:
-            for func in funcs:
-                all_vars.extend(func.locals)
+        for routine in [*(procs or []), *(funcs or [])]:
+            all_vars.extend(routine.locals)
+            all_vars.extend(getattr(routine.symtab, "local", None) or [])   # with generated ones
 
         # Deduplicate
         uniq: dict[str, Symbol] = {}
@@ -2501,6 +2494,15 @@ class CodeGen:
 
         # Account for shared ZP slots (system temps + local slots that go to ZP)
         shared_zp_sizes: dict[str, int] = {}
+        # Hidden pointers of loops only speed the code up: they get what is left at the end,
+        # except when they share a slot with another variable
+        loop_pointers: list[Symbol] = [s for s in all_vars if s.is_loop_pointer]
+        other_slots: set[str] = {s.shared_slot for s in all_vars if s.shared_slot and not s.is_loop_pointer}
+        optional_slots: dict[str, list[Symbol]] = {}
+        for sym in loop_pointers:
+            if sym.shared_slot not in other_slots:
+                optional_slots.setdefault(sym.shared_slot or sym.asm_name(), []).append(sym)
+        all_vars = [s for s in all_vars if not s.is_loop_pointer or s.shared_slot in other_slots]
         for temp_name, slot_label in self.system_temp_slots.items():
             temp_sizes_map = {"MATH_STACK": 32, "MATH0": 4, "MATH1": 4,
                               "TMP0": 2, "TMP1": 2, "TMP2": 2, "TMP3": 2, "TMP4": 2, "TMP5": 2}
@@ -2677,6 +2679,13 @@ class CodeGen:
             if zp_offset + 4 <= ZEROPAGE_SIZE:
                 sym.in_zeropage = True
                 zp_offset += 4
+
+        # Step 5: hidden pointers of loops
+        for group in optional_slots.values():
+            if zp_offset + 2 <= ZEROPAGE_SIZE:
+                zp_offset += 2
+                for sym in group:
+                    sym.in_zeropage = True
 
     def gen_vars_block(self, procs=None, funcs=None, code: list[str] | None = None) -> list[str]:
         """Generate vars.
@@ -3833,7 +3842,7 @@ class CodeGen:
         Rewrites internal names and tracks usage.
         """
         line = self._rewrite_internal_names(line)
-        if not self._in_asm_block and line.startswith("\t") and "+" in line:
+        if not self._in_asm_block and line.startswith("\t") and ("+" in line or "-" in line):
             line = self._canonical_offsets(line)
         if self._volatile_access and self._INDIRECT_RE.match(line):
             line = f"{line}\t{VOLATILE_MARK}"
@@ -5214,7 +5223,7 @@ class CodeGen:
         return info
 
     # Address of an object as (label, pointer, offset, terms).
-    def _analyse_location(self, expr: Expr) -> tuple[str | None, Expr | None, int, list[tuple[Expr, int]]]:
+    def _analyse_location(self, expr: Expr) -> Location:
         """The address is `label` (static storage) or the value of `pointer`, plus the constant
         offset, plus index * scale for every term.  Nothing is emitted."""
         if isinstance(expr, Identifier):
@@ -5270,7 +5279,7 @@ class CodeGen:
         return t.kind == ExprKind.LVALUE and t.sem_type.is_pointer
 
     # Address given by a pointer-valued expression, in the form of _analyse_location.
-    def _analyse_pointer(self, expr: Expr) -> tuple[str | None, Expr | None, int, list[tuple[Expr, int]]]:
+    def _analyse_pointer(self, expr: Expr) -> Location:
         """@x, p + n, p - const and array names are taken apart, anything else is evaluated."""
         if isinstance(expr, UnaryExpr) and expr.op == UnOp.ADDROF:
             return self._analyse_location(expr.expr)
@@ -5314,9 +5323,16 @@ class CodeGen:
     # Emit the address computation; returns (mode, name, offset).
     def _gen_location(self, expr: Expr, width: int) -> tuple[str, str, int]:
         """'abs': label name + offset; 'ptr': (name),Y with Y = offset .. offset + width - 1;
-        'yind': (name),Y, Y is loaded; 'xind': (name,X), X is loaded.  The last two only for
-        single bytes.  Pointers that are not zero-page variables are copied to TMP0."""
-        label, pointer, off, terms = self._analyse_location(expr)
+        'absy': label name + offset,Y and 'yind': (name),Y, Y is loaded; 'xind': (name,X), X is
+        loaded.  The last three only for single bytes."""
+        where: Location = self._analyse_location(expr)
+        found = None if self._volatile_access else self.loops.location(where, width)
+        return found if found is not None else self._gen_location_at(where, width)
+
+    # The same for an address that is already taken apart.
+    def _gen_location_at(self, where: Location, width: int) -> tuple[str, str, int]:
+        """Pointers that are not zero-page variables are copied to TMP0."""
+        label, pointer, off, terms = where
         if isinstance(pointer, CallExpr) and not terms and pointer.name in self.func_return_buffers:
             specs = self.func_param_specs.get(pointer.name)
             if specs is not None:
@@ -5415,6 +5431,8 @@ class CodeGen:
         mode, name, off = loc
         if mode == "abs":
             return f"{op} {self._label_plus(name, off)}"
+        if mode == "absy":
+            return f"{op} {self._label_plus(name, off)},Y"
         if mode == "xind":
             return f"{op} ({name},X)"
         if mode == "ptr":
@@ -5460,7 +5478,11 @@ class CodeGen:
     # Address of an object → A/X.
     def _gen_address_value(self, expr: Expr) -> None:
         """Value of an array field, a row of a multi-dimensional array or a struct."""
-        mode, name, off = self._gen_location(expr, 2)      # (the one-byte modes have no address)
+        self._emit_address_ax(*self._gen_location(expr, 2))     # (the one-byte modes have no address)
+
+    # Address of a location ('abs' or 'ptr') → A/X.
+    def _emit_address_ax(self, mode: str, name: str, off: int) -> None:
+        """The arguments are the result of _gen_location."""
         if mode == "abs":
             self.emit(f"\tLDA #<{self._label_plus(name, off)}")
             self.emit(f"\tLDX #>{self._label_plus(name, off)}")
@@ -5479,12 +5501,6 @@ class CodeGen:
                 or isinstance(expr, FieldAccess) and self._field_info(expr).array_sizes):
             self._gen_address_value(expr)
             return
-        # Loop strength reduction: running pointer to arr[index variable]
-        if isinstance(expr, SubscriptExpr) and isinstance(expr.array, Identifier) and isinstance(expr.index, Identifier):
-            key = (self.current_symtab.lookup(expr.array.name).asm_name(), expr.index.name.upper())
-            if key in self._loop_strength_ptr:
-                self._emit_location_load(("ptr", self._loop_strength_ptr[key], 0), 1)
-                return
         acc = self._small_element_access(expr)
         if acc is not None:
             self._emit_small_array_load(acc)
@@ -5663,7 +5679,7 @@ class CodeGen:
         taken are out of its reach."""
         if not self._expr_has_calls(right) or self._try_eval_const(expr) is not None:
             return True
-        if not isinstance(expr, Identifier) or expr.name in self._routine_addr_taken:
+        if not isinstance(expr, Identifier) or expr.name in self.writes.taken_locals:
             return False
         sym: Symbol = self.current_symtab.lookup(expr.name)
         return bool(sym.proc_name) and not sym.is_static and not sym.is_volatile
@@ -6373,7 +6389,8 @@ class CodeGen:
     # Location addressed by a computed PEEK / POKE address (see _gen_location).
     def _gen_raw_location(self, addr: Expr) -> tuple[str, str, int]:
         """A WORD or pointer variable in zero page is used directly, also with a constant
-        (0..255) or a BYTE variable added: (p),Y.  Anything else is computed into TMP0."""
+        (0..255) or a BYTE variable added: (p),Y; a constant with a BYTE variable: $hhhh,Y; see
+        also codegen_loops.  Anything else is computed into TMP0."""
         def zp_word(e: Expr) -> str | None:
             """Zero-page WORD or pointer variable."""
             if not isinstance(e, Identifier):
@@ -6397,6 +6414,9 @@ class CodeGen:
                 if n is None and self._index_is_plain_ldy(offset, 1) and self._is_byte_index(offset):
                     self._emit_index_to_reg(offset, 1, "Y")
                     return "yind", base, 0
+        found = self.loops.raw_location(addr)
+        if found is not None:
+            return found
         self._gen_operand(addr, True)
         self.emit("\tSTA TMP0")
         self.emit("\tSTX TMP0+1")
@@ -6750,6 +6770,8 @@ class CodeGen:
     # Assignment statement (also used for compound assignments and initializers).
     def gen_assign(self, lhs: Expr, rhs: Expr) -> None:
         """A store through a volatile pointer marks all indirect accesses of the statement."""
+        if isinstance(lhs, Identifier) and self.loops.gen_index_assign(lhs, rhs):
+            return
         prev: bool = self._volatile_access
         self._volatile_access = prev or self._is_volatile_data_access(lhs)
         try:
@@ -7321,14 +7343,6 @@ class CodeGen:
             return
 
         if not isinstance(lhs, Identifier):
-            # Loop strength reduction: running pointer to arr[index variable]
-            if isinstance(lhs, SubscriptExpr) and isinstance(lhs.array, Identifier) and isinstance(lhs.index, Identifier):
-                lsr_ptr: str | None = self._loop_strength_ptr.get(
-                    (self.current_symtab.lookup(lhs.array.name).asm_name(), lhs.index.name.upper()))
-                if lsr_ptr is not None:
-                    self._gen_store_value(lhs_t, rhs, rhs_t)
-                    self._emit_indirect_store_zero(lsr_ptr)
-                    return
             self._gen_memory_store(lhs, lhs_t, rhs, rhs_t)
             return
 
@@ -7452,269 +7466,11 @@ class CodeGen:
         self.emit(f"{end_label}:")
         self.break_stack.pop()
 
-    # Generate a FOR loop (any step) as a rotated loop with the test at the bottom.
-    def _gen_for(self, stmt) -> None:
-        """start, end and step are evaluated once, in this order.  A constant step may be
-        negative (counts down while i > end); a variable step is treated as positive.
-        Includes loop strength reduction: when the body contains a single
-        arr[loop_var] access with element_width=1 and step=1, replaces the
-        per-iteration address computation with a running pointer in TMP0.
-        """
-        # i = start
-        self.gen_assign(stmt.var, stmt.start)
-
-        # End bound: constant (immediate compare), plain variable, or a temp set once
-        end_var: Expr = self._for_end_operand(stmt)
-
-        # Step: constant, plain variable, or a temp set once
-        step_expr: Expr = self._for_step_operand(stmt)
-        step_c: int | None = step_expr.value if isinstance(step_expr, IntLiteral) else None
-
-        # --- Loop strength reduction ---
-        # Detect: for i = 0 to N with body containing arr[i] where arr is a
-        # static byte array and step == 1.  Replace the per-iteration address
-        # computation with a running pointer.
-        # Step 1: Simple body → use TMP0 (no other TMP0 usage in body).
-        # Step 2: Complex body (if/while) → use TMP2 as dedicated pointer.
-        _lsr_key: tuple[str, str] | None = None
-        _lsr_slot: str = "TMP0"
-        if (step_c == 1
-                and isinstance(stmt.var, Identifier)
-                and not self.current_symtab.lookup(stmt.var.name).is_volatile
-                and isinstance(stmt.start, IntLiteral) and stmt.start.value == 0):
-            _lsr_key = self._detect_loop_strength_reduction(stmt.var.name, stmt.body)
-            if _lsr_key is None:
-                # Step 2: try with dedicated TMP2 slot for complex bodies
-                _lsr_key = self._detect_lsr_complex(stmt.var.name, stmt.body)
-                if _lsr_key is not None:
-                    _lsr_slot = "TMP2"
-                    self.used_temps.add("TMP2")
-
-        if _lsr_key:
-            arr_asm, _idx_name = _lsr_key
-            # Initialize the running pointer before the loop.  Accesses through it
-            # do not rely on Y or A being preserved across the loop body.
-            self.emit(f"\tLDA #<{arr_asm}")
-            self.emit(f"\tSTA {_lsr_slot}")
-            self.emit(f"\tLDA #>{arr_asm}")
-            self.emit(f"\tSTA {_lsr_slot}+1")
-            # Register the running pointer mapping
-            self._loop_strength_ptr[_lsr_key] = _lsr_slot
-
-        # Rotated loop (test at the bottom, C-like exclusive end bound):
-        #           [entry: i < end, else → endfor]  (omitted when it surely holds; a WORD/
-        #                                             LONG test is not duplicated: JMP next)
-        # body:     ...
-        # cont:     [running pointer += 1]  i += step  (continue lands here: step, then test)
-        # next:     i >= end → endfor, else → body     (one backward branch per iteration)
-        # endfor:
-        up: bool = step_c is None or step_c > 0
-        cond = BinaryExpr(stmt.var, BinOp.LT if up else BinOp.GT, end_var)
-        exit_cond = BinaryExpr(stmt.var, BinOp.GE if up else BinOp.LE, end_var)
-        lbl_body: str = self.new_label("for_body")
-        lbl_cont: str = self.new_label("for_cont")
-        lbl_next: str = self.new_label("for_next")
-        lbl_end: str = self.new_label("endfor")
-        self.loop_stack.append((lbl_cont, lbl_end))
-        self.break_stack.append(lbl_end)
-        if not self._for_enters_once(stmt, end_var, up):
-            if self._for_test_is_8bit(stmt.var, end_var):
-                self._emit_cond_branch(cond, lbl_true=lbl_body, lbl_false=lbl_end)
-            else:
-                self.emit(f"\tJMP {lbl_next}")
-        self.emit(f"{lbl_body}:")
-        for s in stmt.body:
-            self.gen_stmt(s)
-        self.emit(f"{lbl_cont}:")
-        if _lsr_key:
-            # Running pointer increment (+= 1), in step with the loop variable
-            self.emit(f"\tINC {_lsr_slot}")
-            lbl_nc = self.new_label("LSR_NC")
-            self.emit(f"\tBNE {lbl_nc}")
-            self.emit(f"\tINC {_lsr_slot}+1")
-            self.emit(f"{lbl_nc}:")
-        # i += step; a negative constant step as i -= |step| (reaches the DEC / SBC #k paths)
-        if up:
-            self.gen_stmt(AssignStmt(stmt.var, BinaryExpr(stmt.var, BinOp.ADD, step_expr)))
-        else:
-            self.gen_stmt(AssignStmt(stmt.var, BinaryExpr(stmt.var, BinOp.SUB, IntLiteral(-cast(int, step_c)))))
-        self.emit(f"{lbl_next}:")
-        self._emit_cond_branch(exit_cond, lbl_true=lbl_end, lbl_false=lbl_body)
-        self.emit(f"{lbl_end}:")
-        self.break_stack.pop()
-        self.loop_stack.pop()
-        if _lsr_key:
-            del self._loop_strength_ptr[_lsr_key]
-
-    def _detect_lsr_complex(self, loop_var: str, body: list) -> tuple[str, str] | None:
-        """Detect loop strength reduction for complex bodies (if/while inside).
-
-        Unlike the simple version, this allows nested control flow by using a
-        dedicated ZP slot (TMP2) instead of TMP0.  Returns (array_asm, loop_var_name)
-        if the body contains arr[loop_var] reads with element_width=1 and a static
-        byte array.  The array access may appear inside if/while bodies.
-        Does NOT handle arr[loop_var] writes (stores use TMP0 path anyway).
-        """
-        from ast_nodes import AssignStmt, CallStmt, IfStmt, WhileStmt, SubscriptExpr, CallExpr
-
-        found_arr: str | None = None
-        loop_var_upper = loop_var.upper()
-
-        def _find_arr_reads(stmts: list) -> bool:
-            """Recursively search for arr[loop_var] reads. Return False if disqualified."""
-            nonlocal found_arr
-            for s in stmts:
-                if isinstance(s, IfStmt):
-                    # Check condition for arr[loop_var] read
-                    if not _check_expr_for_arr_read(s.cond):
-                        return False
-                    if not _find_arr_reads(s.then_body):
-                        return False
-                    if s.else_body and not _find_arr_reads(s.else_body):
-                        return False
-                elif isinstance(s, WhileStmt):
-                    if not _check_expr_for_arr_read(s.cond):
-                        return False
-                    if not _find_arr_reads(s.body):
-                        return False
-                elif isinstance(s, AssignStmt):
-                    # LHS arr[loop_var] write: NOT handled by Step 2 (inner loop uses TMP0)
-                    if isinstance(s.lhs, SubscriptExpr):
-                        if (isinstance(s.lhs.index, Identifier)
-                                and s.lhs.index.name.upper() == loop_var_upper
-                                and isinstance(s.lhs.array, Identifier)):
-                            return False  # write to arr[loop_var] — can't use dedicated ptr
-                    if not _check_expr_for_arr_read(s.rhs):
-                        return False
-                elif isinstance(s, CallStmt):
-                    pass  # calls don't affect TMP2 (it's not a standard scratch reg)
-            return True
-
-        def _check_expr_for_arr_read(expr) -> bool:
-            """Check expression for arr[loop_var] subscript reads. Register if found."""
-            nonlocal found_arr
-            if isinstance(expr, SubscriptExpr):
-                if (isinstance(expr.array, Identifier) and isinstance(expr.index, Identifier)
-                        and expr.index.name.upper() == loop_var_upper):
-                    try:
-                        arr_sym: Symbol = self.current_symtab.lookup(expr.array.name)
-                    except KeyError:
-                        return False
-                    if not arr_sym.is_array:
-                        return False
-                    # Small arrays read with a BYTE index use LDA arr,Y — cheaper than
-                    # a running pointer, so they are not strength-reduced.
-                    if self._indexed_array_base(arr_sym) is not None and self._is_byte_index(expr.index):
-                        return True
-                    elem_w = self._calculate_element_width(arr_sym)
-                    if elem_w != 1:
-                        return False
-                    if arr_sym.type.is_pointer and not arr_sym.is_array:
-                        return False
-                    if arr_sym.address is not None:
-                        return False
-                    arr_asm = arr_sym.asm_name()
-                    if found_arr is not None and found_arr != arr_asm:
-                        return False  # multiple arrays
-                    found_arr = arr_asm
-                    return True
-                # Subscript with different index — fine, uses TMP0 not TMP2
-                return True
-            if isinstance(expr, BinaryExpr):
-                return _check_expr_for_arr_read(expr.left) and _check_expr_for_arr_read(expr.right)
-            if isinstance(expr, UnaryExpr):
-                return _check_expr_for_arr_read(expr.expr)
-            return True  # literals, identifiers, etc.
-
-        if not _find_arr_reads(body):
-            return None
-        if found_arr is None:
-            return None
-        return (found_arr, loop_var_upper)
-
-    def _detect_loop_strength_reduction(self, loop_var: str, body: list) -> tuple[str, str] | None:
-        """Check if for-loop body qualifies for strength reduction.
-
-        Returns (array_asm_name, loop_var_name) if the body contains exactly
-        one arr[loop_var] access with element_width=1, the array is a static
-        identifier with a known const label, and no other statement in the body
-        uses TMP0 (no other array subscripts, no pointer derefs, no function calls).
-        """
-        from ast_nodes import AssignStmt, CallStmt, IfStmt, WhileStmt, SubscriptExpr, CallExpr, DerefExpr, FieldAccess
-
-        found_arr: str | None = None
-        loop_var_upper = loop_var.upper()
-
-        def _has_tmp0_usage(expr) -> bool:
-            """Check if expression would use TMP0 (subscripts, derefs, calls)."""
-            if isinstance(expr, SubscriptExpr):
-                return True
-            if isinstance(expr, (DerefExpr, CallExpr)):
-                return True
-            if isinstance(expr, FieldAccess):
-                return True
-            if isinstance(expr, BinaryExpr):
-                return _has_tmp0_usage(expr.left) or _has_tmp0_usage(expr.right)
-            if isinstance(expr, UnaryExpr):
-                return _has_tmp0_usage(expr.expr)
-            return False
-
-        for s in body:
-            if isinstance(s, AssignStmt):
-                lhs = s.lhs
-                rhs = s.rhs
-                # Check if LHS is arr[loop_var]
-                if isinstance(lhs, SubscriptExpr):
-                    if (isinstance(lhs.array, Identifier) and isinstance(lhs.index, Identifier)
-                            and lhs.index.name.upper() == loop_var_upper):
-                        try:
-                            arr_sym: Symbol = self.current_symtab.lookup(lhs.array.name)
-                        except KeyError:
-                            return None
-                        if not arr_sym.is_array:
-                            return None
-                        # Small arrays with a BYTE index use STA arr,Y (cheaper than a running pointer)
-                        if self._indexed_array_base(arr_sym) is not None and self._is_byte_index(lhs.index):
-                            return None
-                        elem_w = self._calculate_element_width(arr_sym)
-                        if elem_w != 1:
-                            return None
-                        # Must have a const base label (not a pointer, not fixed-address)
-                        if arr_sym.type.is_pointer and not arr_sym.is_array:
-                            return None
-                        if arr_sym.address is not None:
-                            return None
-                        arr_asm = arr_sym.asm_name()
-                        if found_arr is not None and found_arr != arr_asm:
-                            return None  # multiple different arrays
-                        found_arr = arr_asm
-                        # RHS must not use TMP0
-                        if _has_tmp0_usage(rhs):
-                            return None
-                        continue
-                    else:
-                        return None  # LHS subscript but not arr[loop_var]
-                # Non-subscript LHS: check neither side uses TMP0
-                if _has_tmp0_usage(lhs) or _has_tmp0_usage(rhs):
-                    return None
-            elif isinstance(s, CallStmt):
-                return None  # function calls may clobber TMP0
-            elif isinstance(s, (IfStmt, WhileStmt)):
-                return None  # nested control flow too complex
-            else:
-                # Other statement types — check conservatively
-                if hasattr(s, 'expr') and _has_tmp0_usage(s.expr):
-                    return None
-
-        if found_arr is None:
-            return None
-        return (found_arr, loop_var_upper)
-
     def gen_proc(self, proc: AnalyzedProc) -> None:
         """Generate assembly for a procedure body.
         Emits prologue, body, and epilogue code.
         """
-        self._routine_addr_taken = address_taken_names(proc.ast.body, proc.locals)
+        self.writes.enter(proc)
         # switch to local symbol table + typechecker
         prev_symtab: SymbolTable = self.current_symtab
         prev_tc_symtab: Any | None = getattr(self.tc, "symtab", None)
@@ -8388,89 +8144,13 @@ class CodeGen:
             return
 
         if isinstance(stmt, WhileStmt):
-            lbl_start: str = self.new_label("while")
-            lbl_end: str   = self.new_label("endwhile")
-            lbl_body: str  = self.new_label("while_body")
-
-            # PUSH
-            self.loop_stack.append((lbl_start, lbl_end))
-            self.break_stack.append(lbl_end)
-
-            cond: Expr = subst_const(stmt.cond, cast(SymbolTable, self.current_symtab))
-            cond: Expr = fold_expr(cond)
-
-            self.emit(f"{lbl_start}:")
-
-            if isinstance(cond, IntLiteral):
-                if not const_is_true(cond):
-                    self.emit(f"{lbl_end}:")
-                    self.loop_stack.pop()
-                    self.break_stack.pop()
-                    return
-                self.emit(f"{lbl_body}:")
-                for s in stmt.body:
-                    self.gen_stmt(s)
-                self.emit(f"\tJMP {lbl_start}")
-                self.emit(f"{lbl_end}:")
-                self.loop_stack.pop()
-                self.break_stack.pop()
-                return
-
-            # Jump code: relations, &&, || and ! branch directly (no 0/1 value)
-            self._emit_cond_branch(cond, lbl_true=lbl_body, lbl_false=lbl_end)
-
-            self.emit(f"{lbl_body}:")
-
-            for s in stmt.body:
-                self.gen_stmt(s)
-
-            self.emit(f"\tJMP {lbl_start}")
-            self.emit(f"{lbl_end}:")
-
-            # POP
-            self.loop_stack.pop()
-            self.break_stack.pop()
+            self.loops.gen_while(stmt)
             return
 
         if isinstance(stmt, RepeatUntilStmt):
-            lbl_start: str = self.new_label("repeat")
-            lbl_cond: str = self.new_label("repeat_cond")
-            lbl_end: str = self.new_label("endrepeat")
-
-            # PUSH: continue should jump to condition check
-            self.loop_stack.append((lbl_cond, lbl_end))
-            self.break_stack.append(lbl_end)
-
-            self.emit(f"{lbl_start}:")
-            for s in stmt.body:
-                self.gen_stmt(s)
-
-            self.emit(f"{lbl_cond}:")
-            cond: Expr = subst_const(stmt.cond, cast(SymbolTable, self.current_symtab))
-            cond: Expr = fold_expr(cond)
-
-            if isinstance(cond, IntLiteral):
-                if const_is_true(cond):
-                    self.emit(f"{lbl_end}:")
-                    self.loop_stack.pop()
-                    self.break_stack.pop()
-                    return
-                self.emit(f"\tJMP {lbl_start}")
-                self.emit(f"{lbl_end}:")
-                self.loop_stack.pop()
-                self.break_stack.pop()
-                return
-
-            # Jump code: exit when the condition holds, otherwise loop again
-            self._emit_cond_branch(cond, lbl_true=lbl_end, lbl_false=lbl_start)
-
-            self.emit(f"{lbl_end}:")
-
-            # POP
-            self.loop_stack.pop()
-            self.break_stack.pop()
+            self.loops.gen_repeat(stmt)
             return
-        
+
         if isinstance(stmt, BreakStmt):
             if not self.break_stack:
                 self._raise_error("BREAK outside of loop or switch")
@@ -8488,7 +8168,7 @@ class CodeGen:
         # (Duplicate IfStmt handler removed; handled earlier with const folding)
         
         if isinstance(stmt, ForStmt):
-            self._gen_for(stmt)
+            self.loops.gen_for(stmt)
             return
 
 
@@ -8498,7 +8178,7 @@ class CodeGen:
         """Generate assembly for a function body.
         Emits prologue, body, and return handling.
         """
-        self._routine_addr_taken = address_taken_names(func.ast.body, func.locals)
+        self.writes.enter(func)
         prev_symtab: SymbolTable = self.current_symtab
         prev_tc_symtab: Any | None = getattr(self.tc, "symtab", None)
         prev_func_return_type: str | None = self.current_func_return_type
@@ -9526,19 +9206,15 @@ class CodeGen:
                     self.emit(f"\tLDX {self._sym_operand(sym, low_byte=False)}")
                     self.emit(f"\tCPX {cmp_hi}")
                     self.emit(f"\tBCC {lbl_true}")
-                    if const_lo == 0:
-                        # high == const_hi AND low <= 0 → always true; just BEQ true
-                        self.emit(f"\tBEQ {lbl_true}")
-                        self.emit(f"\tJMP {lbl_false}")
-                    else:
-                        lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                        self.emit(f"\tBNE {lbl_else_tmp}")
-                        self.emit(f"\tLDA {self._sym_operand(sym, low_byte=True)}")
+                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
+                    self.emit(f"\tBNE {lbl_else_tmp}")
+                    self.emit(f"\tLDA {self._sym_operand(sym, low_byte=True)}")
+                    if const_lo:
                         self.emit(f"\tCMP {cmp_lo}")
                         self.emit(f"\tBCC {lbl_true}")
-                        self.emit(f"\tBEQ {lbl_true}")
-                        self.emit(f"{lbl_else_tmp}:")
-                        self.emit(f"\tJMP {lbl_false}")
+                    self.emit(f"\tBEQ {lbl_true}")
+                    self.emit(f"{lbl_else_tmp}:")
+                    self.emit(f"\tJMP {lbl_false}")
                     return
                 if cond.op == BinOp.GT:
                     lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")

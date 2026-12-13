@@ -65,15 +65,8 @@ _MAIN$I                 = __LVSLOT_1
 	STA _R+4
 	STX _R+5
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 30:     r[3] = cp.in.b[i]           ; 2
-	LDA #$01
-	CLC
-	ADC #<__ARRAY_DATA_1
-	STA __TMP0
-	TXA
-	ADC #>__ARRAY_DATA_1
-	STA __TMP0+1
-	LDY #$07
-	LDA (__TMP0),Y
+	LDY #$01
+	LDA __ARRAY_DATA_1+7,Y
 	STA _R+6
 	STX _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 31:     r[4] = cp.p                 ; 4660
@@ -82,7 +75,7 @@ _MAIN$I                 = __LVSLOT_1
 	STA _R+8
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/287-const-data-layout/const-data-layout.zap 32:     r[5] = LOWW(ca[i].z)        ; 14464
-	LDA #$01
+	TYA
 	STA __TMP3
 	STZ __TMP4
 	ASL A
@@ -105,7 +98,6 @@ __ZAP_NO_CARRY_2:
 	LDA __TMP4
 	ADC #>__ARRAY_DATA_2
 	STA __TMP0+1
-	LDY #$01
 	LDA (__TMP0),Y
 	STA __MATH0
 	INY

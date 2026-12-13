@@ -449,17 +449,16 @@ _BY_ELEMENT$I           = __LVSLOT_2
 	STA _ARR+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 104:     for i = 0 to 5
 	LDA #$00
-	STA _BY_ELEMENT$I
 	TAY
+	TAX
 __ZAP_for_body_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 105:         p^ = arr[2] + arr[2]
 	LDA _ARR+2
 	CLC
 	ADC _ARR+2
 	STA (_BY_ELEMENT$P),Y
-	INC _BY_ELEMENT$I
-	LDA _BY_ELEMENT$I
-	CMP #$05
+	INX
+	CPX #$05
 	BCC __ZAP_for_body_36
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 107:     r[7] = arr[2]
 	LDA _ARR+2
@@ -485,7 +484,6 @@ _CONSTANTS$FLAG         = __LVSLOT_4
 	STA _CONSTANTS$T+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 116:     for i = 1 to 5
 	LDA #$01
-	STA _CONSTANTS$I
 	LDX #$00
 	TAY
 __ZAP_for_body_40:
@@ -520,8 +518,7 @@ __ZAP_NO_CARRY_47:
 	LDA __TMP4
 	ADC _CONSTANTS$T+1
 	STA _CONSTANTS$T+1
-	INC _CONSTANTS$I
-	LDY _CONSTANTS$I
+	INY
 	CPY #$05
 	BCC __ZAP_for_body_40
 ; /home/dusan/src/ZAP-compiler/tests/pass/335-changes-behind-registers/changes-behind-registers.zap 124:     r[8] = t

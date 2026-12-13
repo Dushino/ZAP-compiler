@@ -140,32 +140,28 @@ _MAIN$LAST              = __LVSLOT_1
 	STA _R+6
 	STX _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 36:     i = 0
-	STZ _MAIN$I
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 37:     repeat
+	LDX #$00
 __ZAP_repeat_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 38:         i = i + 1
-	INC _MAIN$I
+	INX
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 39:         last = i * 3
-	LDA _MAIN$I
+	TXA
 	STA __TMP3
 	ASL A
 	CLC
 	ADC __TMP3
-	STA _MAIN$LAST
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 40:         if i == 2
-	LDA _MAIN$I
-	CMP #$02
+	CPX #$02
 	BEQ __ZAP_repeat_cond_12
 __ZAP_repeat_cond_12:
-	CMP #$05
+	CPX #$05
 	BNE __ZAP_repeat_11
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 44:     r[4] = last
-	LDA _MAIN$LAST
 	LDX #$00
 	STA _R+8
 	STX _R+9
 ; /home/dusan/src/ZAP-compiler/tests/pass/328-initialized-on-all-paths/initialized-on-all-paths.zap 45:     for i = 0 to 4
-	STZ _MAIN$I
 	LDA #$07
 	LDY #$00
 __ZAP_for_body_17:
@@ -178,8 +174,7 @@ __ZAP_for_body_17:
 	STA _R+10
 	STX _R+11
 __ZAP_for_cont_18:
-	INC _MAIN$I
-	LDY _MAIN$I
+	INY
 	CPY #$04
 	BCC __ZAP_for_body_17
 	RTS

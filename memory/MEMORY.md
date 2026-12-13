@@ -289,6 +289,13 @@
 - Tests must record every intermediate result at a fixed address; a write and a read through the same wrong address look correct
 - Matrix harness pitfalls: program growing into the result area ($9C40), `to` of FOR is exclusive, simulator ~85 k cycles/s
 
+## Arrays in loops (2026-12-13) — `codegen_loops.py`, `write_analysis.py`
+- Elements of 1 byte: hidden pointer = base + (high byte of index) * 256, low byte in Y. It changes only with the carry, so every array of the loop costs nothing per pass and one register is counter and index. Wider elements: pointer to `arr[i]`, += size per pass
+- The old "loop strength reduction" looked for statement shapes and forgot cases (index changed in the body, TMP0 / TMP2 used by another expression or routine, nested loops): four kinds of wrong code for a year. A new optimisation needs a question that is answered for ANY statement (`WriteAnalysis.may_write`), not a list of allowed shapes
+- Both variants with and without -O1 use the pointers, so comparing the variants proves nothing: `loopfuzz.py` generates the same program in ZAP and in Python
+- A register that a routine "keeps" is a contract for the whole run of regopt (`Routines` is computed once). Taking such a register (`LoopPass._counter_in_free_register`) needs `register_liveness()`, must not be combined with another change that relies on it, and the summaries must be computed again (`breaks_contract`); asmfuzz found 4 wrong programs in 100 000 without that, the test suite none
+- `w <= 256`: a high byte that is equal does not decide `<=`; test comparisons with multiples of 256 (`cmpcombo.py`)
+
 ## Known fixed bugs
 - `codegen_expr.py` (was ~5168): `val & 0xFFFF` mask before LONG init was removed — it truncated bytes 2-3 for values > 65535
 - `compiler_pipeline.py:_predeclare_for_loop_temps`: `declare_temp` now takes `type_base: str` (was `is_word: bool`); end/step temps declared as LONG when loop var or bound is LONG; `RepeatUntilStmt` added to `scan_stmts` recursion

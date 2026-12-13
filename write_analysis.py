@@ -1,0 +1,147 @@
+
+# The author of this software stands in solidarity with 🇺🇦 Ukraine. 
+# We believe in a world where international borders are respected and human rights are upheld. 
+# We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
+
+
+"""write_analysis.py — which variables can statements change?
+
+A loop may keep a value (the end of a FOR loop, the base of an address) only when nothing in the
+loop changes it.  A variable is changed
+
+  * by an assignment or as the variable of a FOR loop;
+  * in a called routine: a global variable when the routine, or a routine that it calls, assigns
+    it; a local variable only when the routine can call itself;
+  * through a pointer or by POKE: only when the program uses the address of the variable (@name);
+  * in an ASM block: every variable when the block is among the statements, the variables that it
+    mentions when it is in a called routine;
+  * by an interrupt handler (a routine that ends with RTI or jumps to the operating system, and
+    what it calls): such a global variable is never considered unchanged.
+"""
+
+import re
+
+from ast_nodes import AsmBlock, AssignStmt, FieldAccess, ForStmt, Identifier, SubscriptExpr
+from ast_walker import (
+    address_taken_names, asm_names, stmt_bodies, stmts_may_write, walk_stmt,
+)
+from symbols import Symbol
+
+_RTI_RE = re.compile(r"^\s*(?:@?\w+:)?\s*RTI\b", re.IGNORECASE | re.MULTILINE)
+_JMP_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JMP\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+
+
+# True when assembler text can be (a part of) an interrupt handler.
+def is_handler(text: str) -> bool:
+    """RTI, or JMP to something that is neither a routine (_NAME) nor a label in the text."""
+    if _RTI_RE.search(text):
+        return True
+    labels = set(re.findall(r"^\s*(@?\w+):", text.upper(), re.MULTILINE))
+    return any(t.upper()[0] != '_' and t.upper() not in labels for t in _JMP_RE.findall(text))
+
+
+class WriteAnalysis:
+    """The whole program; enter() selects the routine whose statements are asked about."""
+
+    def __init__(self, routines: list = [], global_symbols: list[Symbol] = []) -> None:
+        self.recursive: set[str] = set()            # routines that may call themselves
+        self.taken: set[str] = address_taken_names([], global_symbols)      # global variables
+        self.unstable: set[str] = set()             # global variables changed by interrupt handlers
+        self.writes: dict[str, set[str]] = {}       # routine → global variables it may change
+        self.routine = ''
+        self.taken_locals: set[str] = set()
+        calls: dict[str, set[str]] = {}
+        handlers: list[str] = []
+        for r in routines:
+            name = r.ast.name.upper()
+            body = self._statements(r)
+            local = {sym.name.upper() for sym in [*r.locals, *(getattr(r.symtab, "local", None) or [])]}
+            self.taken |= address_taken_names(body, r.locals) - local
+            self.writes[name] = self._direct_writes(body) - local
+            calls[name] = self._calls(body)
+            mentioned: set[str] = set()
+            for text in self._asm_texts(body):
+                mentioned |= asm_names(text)
+                if is_handler(text):
+                    handlers.append(name)
+            self.taken |= mentioned
+            self.writes[name] |= mentioned
+        for name in calls:
+            reached: set[str] = set()
+            work = list(calls[name])
+            while work:
+                callee = work.pop()
+                if callee in calls and callee not in reached:
+                    reached.add(callee)
+                    work += calls[callee]
+            if name in reached:
+                self.recursive.add(name)
+            calls[name] = reached
+        direct = {name: set(names) for name, names in self.writes.items()}
+        for name, reached in calls.items():
+            for callee in reached:
+                self.writes[name] |= direct[callee]
+        for name in handlers:
+            self.unstable |= self.writes[name]
+
+    # Statements of a routine; one written completely in assembler is an ASM block.
+    @staticmethod
+    def _statements(routine) -> list:
+        """The same for procedures and functions."""
+        ast = routine.ast
+        return ast.body + [AsmBlock(ast.asm_body)] if getattr(ast, "pure_asm", False) else ast.body
+
+    # Names of the routines called in statements, also from ASM blocks.
+    @staticmethod
+    def _calls(stmts: list) -> set[str]:
+        """Upper case; other names from ASM blocks do no harm."""
+        names: set[str] = set()
+        for st in stmts:
+            walk_stmt(st, on_call_stmt=lambda n: names.add(n.name.upper()), on_asm=names.update,
+                      on_call_expr=lambda n: names.add(n.name.upper()))
+        return names
+
+    # Texts of the ASM blocks in statements.
+    def _asm_texts(self, stmts: list) -> list[str]:
+        """Nested statements, too."""
+        texts = [st.text for st in stmts if isinstance(st, AsmBlock)]
+        for st in stmts:
+            for body in stmt_bodies(st):
+                texts += self._asm_texts(body)
+        return texts
+
+    # Variables assigned in statements.
+    def _direct_writes(self, stmts: list) -> set[str]:
+        """Including elements and fields of static objects."""
+        names: set[str] = set()
+        for st in stmts:
+            target = st.lhs if isinstance(st, AssignStmt) else st.var if isinstance(st, ForStmt) else None
+            while isinstance(target, (SubscriptExpr, FieldAccess)):
+                target = target.array if isinstance(target, SubscriptExpr) else target.object
+            if isinstance(target, Identifier):
+                names.add(target.name.upper().lstrip(':'))
+            for body in stmt_bodies(st):
+                names |= self._direct_writes(body)
+        return names
+
+    # Select the routine that the next questions are about.
+    def enter(self, routine) -> None:
+        """Its local variables whose address is used are reachable through pointers."""
+        self.routine = routine.ast.name.upper()
+        self.taken_locals = address_taken_names(routine.ast.body, routine.locals)
+
+    # True when the statements may change a variable.
+    def may_write(self, name: str, sym: Symbol, stmts: list, direct: bool = True, parts: bool = False) -> bool:
+        """direct=False: not counting the assignments `name = …`.
+        parts: elements of an array or fields of a struct, whose address is used without @."""
+        key = name.upper()
+        if sym.proc_name:
+            taken = parts or key in self.taken_locals
+            in_calls = taken or self.routine in self.recursive
+            return stmts_may_write(name, stmts, taken, lambda _callee: in_calls, direct)
+        if key in self.unstable:
+            return True
+        taken = parts or key in self.taken
+        return stmts_may_write(name, stmts, taken,
+                               lambda callee: taken or callee.upper() not in self.writes or key in self.writes[callee.upper()],
+                               direct)

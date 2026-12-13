@@ -196,7 +196,7 @@ __ZAP_else_9:
 	STA _MAIN$LPTR
 	STX _MAIN$LPTR+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 54:     for j = 0 to 4
-	STZ _MAIN$J
+	LDX #$00
 __ZAP_for_body_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 55:         sum = sum + lptr^
 	LDY #$00
@@ -236,9 +236,9 @@ __ZAP_for_body_13:
 	BCC __ZAP_CARRY_ADD_PTR_17
 	INC _MAIN$LPTR+1
 __ZAP_CARRY_ADD_PTR_17:
-	INC _MAIN$J
-	LDA _MAIN$J
-	CMP #$04
+	INX
+	STX _MAIN$J
+	CPX #$04
 	BCC __ZAP_for_body_13
 ; /home/dusan/src/ZAP-compiler/tests/pass/224-long-ptr-advanced/224-long-ptr-advanced.zap 59:     if sum == $AAAAAAAA
 	LDA _MAIN$SUM+3

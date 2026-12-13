@@ -97,6 +97,14 @@ CASES = [
     ('call that changes registers, deeper', 'for i = 0 to 40\n kills_deep()\n a[i] = 7\nend', '6502', r'LDA #\$07', 1),
     ('ASM block that changes A', 'for i = 0 to 40\n asm\n lda #1\n sta _N\n end\n a[i] = 7\nend', '6502', r'LDA #\$07', 1),
     ('ASM block (it may need the registers)', 'for i = 0 to 40\n asm\n inc _N\n end\n a[i] = 7\nend', '6502', r'LDA #\$07', 1),
+    ('WORD index: low byte only in Y', 'for w = 0 to 300\n b[w] = 7\nend', '6502', r'(LD|ST|IN|DE). _MAIN\$W', 0),
+    ('WORD index: constant in A', 'for w = 0 to 300\n b[w] = 7\nend', '65c02', r'LDA #\$07', 0),
+    ('WORD index: no addition', 'for w = 0 to 300\n b[w] = b[w + 1]\nend', '6502', r'CLC|ADC.*', 0),
+    ('WORD index: end is a multiple of 256', 'for w = 0 to 256\n b[w] = 7\nend', '6502', r'C(MP|PX|PY).*', 0),
+    ('WORD index: high byte is constant', 'for w = 0 to 200\n b[w] = 7\nend', '6502', r'.*_MAIN\$.*', 0),
+    ('WORD index, changed in the body', 'w = 0\nwhile w < 290\n b[w] = 7\n w += 3\nend', '6502', r'ADC.*', 1),
+    ('WORD counter in X and Y', 'for w = 0 to 1000\n n = n + 1\nend', '65c02', r'.*_MAIN\$W.*', 0),
+    ('WORD index, the base changes', 'for w = 0 to 280\n p[w] = 7\n p += 1\nend', '6502', r'ADC.*', 2),
     ('sequence of calls', 'for i = 0 to 40\n a[1] = 7\n saves()\n a[2] = 7\n saves()\n a[3] = 7\nend', '6502', r'LDA #\$07', 0),
 ]
 

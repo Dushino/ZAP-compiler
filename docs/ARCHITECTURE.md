@@ -53,6 +53,8 @@ Source file (.zap)
      │
      ▼
 7. Code Generation      codegen_expr.py     Translates annotated AST to 6502/65C02 assembly
+                        codegen_loops.py    Loops and the hidden pointers of arrays in them
+                        write_analysis.py   Which variables can statements and calls change
      │
      ▼
 8. Post-processing
@@ -94,10 +96,12 @@ Output assembly (.s)    ca65 format
 | `jump_threading.py` | ~110 | Jump chain threading |
 | `label_cleanup.py` | ~90 | Unused label removal |
 | `regopt.py` | ~850 | Register / flag / memory value tracking pass (-O1) |
-| `asm_flow.py` | ~1150 | Control flow graph of the assembly, summaries of routines, facts across labels, loops (-O1) |
+| `asm_flow.py` | ~1350 | Control flow graph of the assembly, summaries of routines, facts across labels, loops (-O1) |
 | `asm_model.py` | ~280 | Model of one 6502/65C02 instruction: operand, registers, flags and memory it uses |
 | `asm_blocks.py` | ~60 | Hides user ASM blocks from the text passes |
-| `codegen_expr.py` | ~9850 | Code generation + control-flow passes |
+| `codegen_expr.py` | ~9450 | Code generation + control-flow passes |
+| `codegen_loops.py` | ~940 | FOR / WHILE / REPEAT, hidden pointers of arrays in loops |
+| `write_analysis.py` | ~150 | What can change a variable: assignments, calls, pointers, interrupt handlers |
 | `errors.py` | ~80 | `SemanticError` with file/line/col context |
 | `ast_walker.py` | ~420 | Traversal of the AST used by all analyses |
 | `sema_shared.py` | ~720 | Checks shared by procedures and functions: statements, definite assignment, argument widths, CASE labels |
@@ -404,7 +408,12 @@ finds something, and the analysis starts again:
 3. `LDA i / CMP #n … TAY` → `LDY i / CPY #n`;
 4. a variable loaded at the beginning of a loop is kept in the register by the end of the
    loop (`LDA i / CMP #n` → `LDY i / CPY #n`, `INC i` → `INY / STY i`); the load then remains
-   only in front of the loop. If nothing reads `i`, the `STY` is removed as a dead store;
+   only in front of the loop. If nothing reads `i`, the `STY` is removed as a dead store.
+   `INC i` is also done in the register when `i` is loaded into it again behind it (the carry of
+   a WORD variable is between them), and a variable that the loop only counts and compares is
+   kept in a register that the loop does not use. The last one may take a register that the
+   routine has kept so far (`register_liveness()` finds out whether a caller needs it); the
+   summaries of the routines are then computed again;
 5. `LDA #n / STA v` in a loop that does not use X or Y → `LDY #n` in front of it, `STY v`.
 
 Conditions: the register and N/Z are dead where the new load is inserted; the number of inserted
@@ -413,7 +422,35 @@ by an interrupt handler (code that ends with `RTI` or jumps to an unknown addres
 considered. Two changes that could influence each other are never made after one analysis.
 
 Tests: `generated_tests/flow/asmfuzz.py` (random assembly, both versions run in an emulator),
-`fuzz.py` (random ZAP programs in four variants), `check_loops.py` (what stays in a loop).
+`fuzz.py` (random ZAP programs in four variants), `check_loops.py` (what stays in a loop),
+`loopfuzz.py` (random loops over arrays, the results are computed in Python).
+
+### Arrays in loops (`codegen_loops.py`)
+
+`LoopCodegen.plan()` runs before the variables get their addresses. For every loop it collects the
+accesses (`CodeGen._analyse_location` takes an address apart: label or pointer + offset + Σ index ×
+scale), takes the index variable out of them (`_without_index`) and groups them by the rest, the
+*base*. A group gets a `LoopPointer`, i.e. a hidden local pointer `FOR_PTR_n`, when
+
+- the loop does not change the base (`_stable_base`) and every write of the index variable is an
+  assignment that the compiler sees (`_writes`); both questions are answered by
+  `WriteAnalysis.may_write()`;
+- the estimated number of cycles saved is positive (`_GAIN_…`, `_COST_…`).
+
+| Element size | Value of the pointer | Access | When the index changes |
+|---|---|---|---|
+| 1 byte | base + high byte of the index × 256 | `LDY i / LDA (p),Y` | only together with `i+1`: `INC i / BNE / INC i+1 / INC p+1` |
+| more | base + index × size | `LDY #offset / LDA (p),Y` | `p += step × size` |
+
+In the code, `_gen_location()` asks `LoopCodegen.location()` first, so loads, stores, compound
+assignments, fields and addresses all use the pointers; `PEEK` and `POKE` use `raw_location()`.
+`gen_index_assign()` is called for every assignment to a plain variable and moves the pointers that
+follow it. The pointers are ordinary locals for the liveness analysis (set in front of the loop,
+needed until its end); `assign_zeropage()` places them last, and a pointer without a place in zero
+page is not used.
+
+A byte whose index has a constant high byte (a BYTE variable, or a WORD variable of a FOR loop
+with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_location`).
 
 ---
 

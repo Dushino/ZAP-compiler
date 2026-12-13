@@ -125,24 +125,20 @@ __ZAP_endif_6:
 	LDA _A,Y
 	STA _R+6
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 44:     k = 0
-	STZ _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 45:     for j = 0 to 4
-	STZ _MAIN$J
+	LDX #$00
+	TXA
 __ZAP_for_body_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 46:         k = k + a[i]        ; i constant inside loop, Y re-used? must still be right
-	LDA _MAIN$K
 	CLC
 	ADC _A,Y
-	STA _MAIN$K
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 47:         i = i + 1
 	INY
 	STY _MAIN$I
-	INC _MAIN$J
-	LDA _MAIN$J
-	CMP #$04
+	INX
+	CPX #$04
 	BCC __ZAP_for_body_8
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 49:     r[7] = k                ; 7+8+9+10 = 34 = 22h
-	LDA _MAIN$K
 	STA _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/257-index-register-cache/257-index-register-cache.zap 50:     r[8] = a[i]             ; 0B
 	LDA _A,Y

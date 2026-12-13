@@ -179,6 +179,8 @@ class Symbol:
     in_zeropage: bool = False
     # True for compiler-generated symbols (temps, shared slots, etc.)
     is_generated: bool = False
+    # Hidden pointer of an array in a loop (codegen_loops.py): useful only in zero page
+    is_loop_pointer: bool = False
 
     def asm_name(self) -> str:
         """Return assembly name: _NAME for globals, _PROC$NAME for locals.

@@ -57,18 +57,17 @@ _WALK_PTR$N             = __LVSLOT_3
 _WALK_PTR$I             = __LVSLOT_4
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 15:     for i = 0 to n
 	LDA #$00
-	STA _WALK_PTR$I
 	CMP _WALK_PTR$N
 	BCS __ZAP_endfor_4
+	TAY
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 16:         ptr += 1       ; this MODIFIES the local param 'ptr' (and its __LVSLOT)
 	INC _WALK_PTR$PTR
 	BNE __ZAP_INC_WORD_5
 	INC _WALK_PTR$PTR+1
 __ZAP_INC_WORD_5:
-	INC _WALK_PTR$I
-	LDA _WALK_PTR$I
-	CMP _WALK_PTR$N
+	INY
+	CPY _WALK_PTR$N
 	BCC __ZAP_for_body_1
 __ZAP_endfor_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/201-nested-call-args/201-nested-call-args.zap 18:     return ptr^

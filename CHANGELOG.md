@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Loops**: a register that has the same value in every pass is loaded in front of the loop,
   and a `byte` loop variable used as an index stays in `X` or `Y`. `for i = 0 to 40 / a[i] = 7`
   takes 4 instructions per pass instead of 7.
+- **Loops with a `word` counter** (the pointers and the short test also without `-O1`): arrays are accessed
+  through hidden pointers that move with the index, in `for`, `while` and `repeat` loops and
+  also for elements wider than a byte, structs, pointers, `PEEK` and `POKE`. The end of a `for`
+  loop is tested with one compare in most passes. The low byte of the counter, or the whole
+  counter, stays in `X` / `Y`. `for i = 0 to 2000 / flags[i] = 1` takes 16 cycles per pass
+  instead of 31.
 - **Calls**: the compiler knows which registers and variables every routine changes (also
   `#asm` routines that save and restore registers), so values survive a call.
 - Values of registers and variables are followed across branches and labels. A variable
@@ -46,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed — wrong code in all versions so far
 
+- **`w <= 256`** (a `word` variable compared with any multiple of 256; also `!(w > 256)`,
+  `256 >= w`, `until w <= 256` and loops counting down to 256) was true for 257 – 511, too.
+- **`arr[i]` in a `for` loop from 0 with an array longer than 256 bytes**: wrong elements were
+  used when the body changed `i`, when it called a procedure with a similar loop, when another
+  such loop was inside, or when a value was computed at the same time.
 - **Local variables sharing memory**: a variable needed after a `switch` without a matching
   branch, in the next branch (fall-through), or after a loop that was not executed could be
   overwritten by another local or by a called procedure.

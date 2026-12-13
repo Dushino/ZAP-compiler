@@ -44,13 +44,14 @@ _MAIN$SUM               = __LVSLOT_2
 	STZ _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/049-control-flow-while/049-control-flow-while.zap 7:     while count > 0
 __ZAP_while_1:
-	LDA _MAIN$COUNT
+	LDX _MAIN$COUNT
 	BEQ __ZAP_endwhile_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/049-control-flow-while/049-control-flow-while.zap 8:         sum = sum + 2
 	INC _MAIN$SUM
 	INC _MAIN$SUM
 ; /home/dusan/src/ZAP-compiler/tests/pass/049-control-flow-while/049-control-flow-while.zap 9:         count = count - 1
-	DEC _MAIN$COUNT
+	DEX
+	STX _MAIN$COUNT
 	JMP __ZAP_while_1
 __ZAP_endwhile_2:
 ; /home/dusan/src/ZAP-compiler/tests/pass/049-control-flow-while/049-control-flow-while.zap 12:     result = sum

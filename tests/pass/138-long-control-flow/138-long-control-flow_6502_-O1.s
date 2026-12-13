@@ -42,34 +42,31 @@ _MAIN$END_VAL           = __LVSLOT_2
 _MAIN$FOR_COUNT         = __LVSLOT_4
 _MAIN$SWITCH_VAL        = __LVSLOT_3
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 4:     long my_long = 65536
-	LDA #$00
-	STA _MAIN$MY_LONG
-	STA _MAIN$MY_LONG+1
-	STA _MAIN$MY_LONG+3
-	LDA #$01
-	STA _MAIN$MY_LONG+2
+	LDX #$00
+	STX _MAIN$MY_LONG
+	STX _MAIN$MY_LONG+1
+	STX _MAIN$MY_LONG+3
+	LDY #$01
+	STY _MAIN$MY_LONG+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 5:     long end_val = 65540
 	LDA #$04
 	STA _MAIN$END_VAL
-	LDA #$00
-	STA _MAIN$END_VAL+1
-	STA _MAIN$END_VAL+3
-	LDA #$01
-	STA _MAIN$END_VAL+2
+	STX _MAIN$END_VAL+1
+	STX _MAIN$END_VAL+3
+	STY _MAIN$END_VAL+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 6:     byte for_count = 0
-	LDA #$00
-	STA _MAIN$FOR_COUNT
+	STX _MAIN$FOR_COUNT
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 7:     long switch_val = 131072
-	STA _MAIN$SWITCH_VAL
-	STA _MAIN$SWITCH_VAL+1
-	STA _MAIN$SWITCH_VAL+3
+	STX _MAIN$SWITCH_VAL
+	STX _MAIN$SWITCH_VAL+1
+	STX _MAIN$SWITCH_VAL+3
 	LDA #$02
 	STA _MAIN$SWITCH_VAL+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 10:     if my_long
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 11:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 17:     while my_long
-	LDA #$00
+	TXA
 __ZAP_while_4:
 	ORA _MAIN$MY_LONG+1
 	ORA _MAIN$MY_LONG+2
@@ -78,25 +75,27 @@ __ZAP_while_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 18:         result = result + 1
 	INC _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 19:         my_long = 0
-	LDA #$00
-	STA _MAIN$MY_LONG+2
+	TXA
+	STX _MAIN$MY_LONG+2
 	JMP __ZAP_while_4
 __ZAP_endwhile_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 23:     my_long = 65536
-	LDA #$00
-	STA _MAIN$MY_LONG
-	STA _MAIN$MY_LONG+1
-	STA _MAIN$MY_LONG+3
+	STX _MAIN$MY_LONG
+	STX _MAIN$MY_LONG+1
+	STX _MAIN$MY_LONG+3
 	LDA #$01
 	STA _MAIN$MY_LONG+2
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 24:     for my_long = my_long to end_val step 1
+	LDY #$00
 	JMP __ZAP_for_next_9
 __ZAP_for_body_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 25:         for_count = for_count + 1
 	INC _MAIN$FOR_COUNT
-	INC _MAIN$MY_LONG
+	INX
+	STX _MAIN$MY_LONG
 	BNE __ZAP_SKIP_INC32_11
-	INC _MAIN$MY_LONG+1
+	INY
+	STY _MAIN$MY_LONG+1
 	BNE __ZAP_SKIP_INC32_11
 	INC _MAIN$MY_LONG+2
 	BNE __ZAP_SKIP_INC32_11
@@ -109,11 +108,9 @@ __ZAP_for_next_9:
 	LDA _MAIN$MY_LONG+2
 	CMP _MAIN$END_VAL+2
 	BNE __ZAP_CMP32_DECIDE_12
-	LDA _MAIN$MY_LONG+1
-	CMP _MAIN$END_VAL+1
+	CPY _MAIN$END_VAL+1
 	BNE __ZAP_CMP32_DECIDE_12
-	LDA _MAIN$MY_LONG
-	CMP _MAIN$END_VAL
+	CPX _MAIN$END_VAL
 __ZAP_CMP32_DECIDE_12:
 	BCC __ZAP_for_body_7
 ; /home/dusan/src/ZAP-compiler/tests/pass/138-long-control-flow/138-long-control-flow.zap 27:     if for_count == 4

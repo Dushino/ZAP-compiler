@@ -99,11 +99,8 @@ _MAIN:
 	LDA #$32
 	STA $1234
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 25:     result = PEEK(baddr)
-	LDA _BADDR
-	LDX #$00
-	STA __TMP0
-	STX __TMP0+1
-	LDA (__TMP0)	; volatile access
+	LDY _BADDR
+	LDA $0000,Y
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 26:     res[0] = result
 	LDA _RESULT
@@ -134,16 +131,8 @@ _MAIN:
 	LDA _RESULT
 	STA _RES+4
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 41:     result = PEEK(baddr + 2)
-	LDA _BADDR
-	LDX #$00
-	CLC
-	ADC #$02
-	BCC __ZAP_NO_CARRY_1
-	INX
-__ZAP_NO_CARRY_1:
-	STA __TMP0
-	STX __TMP0+1
-	LDA (__TMP0)	; volatile access
+	LDY _BADDR
+	LDA $0002,Y
 	STA _RESULT
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 42:     res[5] = result
 	LDA _RESULT
@@ -194,18 +183,11 @@ __ZAP_NO_CARRY_1:
 	LDA (_ADDR)	; volatile access
 	STA _RES+11
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 59:     POKE(baddr, val)
-	LDA _BADDR
-	LDX #$00
-	STA __TMP0
-	STX __TMP0+1
+	LDY _BADDR
 	LDA _VAL
-	STA (__TMP0)	; volatile access
+	STA $0000,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 60:     res[12] = PEEK(baddr)
-	LDA _BADDR
-	LDX #$00
-	STA __TMP0
-	STX __TMP0+1
-	LDA (__TMP0)	; volatile access
+	LDA $0000,Y
 	STA _RES+12
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 63:     POKE(addr + 1, val)
 	LDA _VAL
@@ -216,28 +198,11 @@ __ZAP_NO_CARRY_1:
 	LDA (_ADDR),Y	; volatile access
 	STA _RES+13
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 65:     POKE(baddr + 2, val)
-	LDA _BADDR
-	LDX #$00
-	CLC
-	ADC #$02
-	BCC __ZAP_NO_CARRY_2
-	INX
-__ZAP_NO_CARRY_2:
-	STA __TMP0
-	STX __TMP0+1
+	LDY _BADDR
 	LDA _VAL
-	STA (__TMP0)	; volatile access
+	STA $0002,Y
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 66:     res[14] = PEEK(baddr + 2)
-	LDA _BADDR
-	LDX #$00
-	CLC
-	ADC #$02
-	BCC __ZAP_NO_CARRY_3
-	INX
-__ZAP_NO_CARRY_3:
-	STA __TMP0
-	STX __TMP0+1
-	LDA (__TMP0)	; volatile access
+	LDA $0002,Y
 	STA _RES+14
 ; /home/dusan/src/ZAP-compiler/tests/pass/205-peek-poke/205-peek-poke.zap 67:     POKE($D400 + 3, $FF)
 	LDA #$FF

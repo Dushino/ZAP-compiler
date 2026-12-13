@@ -262,10 +262,11 @@ class Flow:
         return seen
 
     # Where the routines return to.
-    def returns(self, routines: 'Routines', procedures: set[str], asm_calls: bool
+    def returns(self, routines: 'Routines', procedures: set[str], asm_calls: bool, contract: bool = True
                 ) -> tuple[dict[int, frozenset[str]], dict[int, set[int]], dict[int, set[int]]]:
         """(registers needed at each RTS apart from those of the known calls, RTS → its JSR nodes,
-        JSR → RTS nodes of the routine).  A routine must keep the registers of its summary.
+        JSR → RTS nodes of the routine).  contract: a routine must keep the registers of its
+        summary, because something may already rely on it.
         Unknown callers of a function need the registers, and the flags if an ASM block calls
         something; a procedure returns nothing."""
         needed: dict[int, frozenset[str]] = {}
@@ -281,7 +282,7 @@ class Flow:
             needs = NONE
             if unknown and not (kind == 'label' and val in procedures):
                 needs = AXY | (FLAGS if asm_calls else NONE)
-            if kind == 'label' and val in routines.by_name:
+            if contract and kind == 'label' and val in routines.by_name:
                 needs = needs | routines.by_name[str(val)].keeps
             ends = {j for j in self.reach([i]) if _is_op(self.nodes[j], 'RTS')}
             for j in ends:
@@ -707,6 +708,45 @@ class Facts:
         return next((f[1] for f in facts if f[0] == 'imm'), None)
 
 
+# Registers and flags needed behind every node, computed without the contract of Flow.returns().
+def register_liveness(flow: Flow, routines: Routines, procedures: set[str], asm_calls: bool) -> list[frozenset[str]]:
+    """Value at the entry of the node.  The result is valid until a routine stops keeping a register."""
+    needed, returns_to, ends_of = flow.returns(routines, procedures, asm_calls, contract=False)
+    n = len(flow.nodes)
+    live_in: list[frozenset[str]] = [NONE] * n
+    live_out: list[frozenset[str]] = [NONE] * n
+    work = list(range(n))
+    waiting = [True] * n
+    while work:
+        i = work.pop()
+        waiting[i] = False
+        node = flow.nodes[i]
+        out = ALL if flow.exit_all[i] else NONE
+        if flow.exit_all[i] and node[0] == 'ins' and node[1].op in _JUMPS and node[1].target == '*':
+            out = NONE                  # endless loop: end of the program
+        if _is_op(node, 'RTS'):
+            out = needed.get(i, ALL).union(*(live_out[c] for c in returns_to.get(i, ())))
+        out = out.union(*(live_in[j] for j in flow.succ[i]))
+        again = list(ends_of.get(i, ())) if out != live_out[i] else []
+        live_out[i] = out
+        routine: Routine | None = node[1].routine if _is_op(node, 'JSR') else None
+        if routine is not None:
+            before = routine.uses | out & routine.through | (routine.nz_from if NZ & out else NONE)
+        elif node[0] == 'barrier':
+            before = ALL
+        else:
+            use, d = effects(node)
+            before = frozenset((out - d) | use)
+        if before != live_in[i]:
+            live_in[i] = before
+            again += flow.preds[i]
+        for j in again:
+            if not waiting[j]:
+                waiting[j] = True
+                work.append(j)
+    return live_in
+
+
 class Loop:
     """A strongly connected part of the control flow graph, so it may be entered anywhere."""
     __slots__ = ('nodes', 'heads', 'entries', 'closed', 'inner')
@@ -725,11 +765,17 @@ class LoopPass:
       1. loads and transfers of a value that the register already has are removed;
       2. a register with the same value in the whole loop is loaded in front of the loop;
       3. LDA i / CMP n … TAY → LDY i / CPY n: the index is compared where it is needed;
-      4. a variable loaded at the beginning of a loop stays in the register until the next pass;
+      4. a variable loaded at the beginning of a loop stays in the register until the next pass,
+         and INC i is done in the register when i is needed in it again; a counter that is
+         only compared is kept in a register that the loop does not use;
       5. a constant stored in the loop waits in X or Y when the loop does not use it."""
 
-    def __init__(self, code: Code, flow: Flow, facts: Facts, live_in: list[frozenset[str]]) -> None:
+    def __init__(self, code: Code, flow: Flow, facts: Facts, live_in: list[frozenset[str]],
+                 routines: Routines, procedures: set[str]) -> None:
         self.code, self.flow, self.facts, self.live_in = code, flow, facts, live_in
+        self.routines, self.procedures = routines, procedures
+        self.breaks_contract = False
+        self._calls: dict[int, set[int]] = {}       # part of the code → parts with the called routines
         self.nodes = flow.nodes
         self.delete: set[int] = set()               # lines to delete
         self.replace: dict[int, str] = {}           # line → new instruction
@@ -752,6 +798,9 @@ class LoopPass:
                 self._parts = self._connected_parts()
                 self._compare_in_index()
                 self._keep_in_register(loops)
+                self._step_in_register()
+                if not self._changed():
+                    self._counter_in_free_register(loops)
                 if not self._changed():
                     self._constant_in_free_register(loops)
         return self._changed()
@@ -933,21 +982,27 @@ class LoopPass:
     # X or Y when it can be used instead of A in LDA i / CMP n, else ''.
     def _register_for_test(self, i: int, loop: Loop) -> str:
         """Neither A nor the other register may be needed behind the test.  A register that
-        could leave the loop itself is not taken."""
+        could leave the loop itself is not taken.  The best one is loaded with the same variable
+        in the loop anyway, then one that the loop does not use."""
         test = self._test(i)
-        if test is not None:
-            live = self.nodes[test][1].live_out
-            for r in 'YX':
-                if not {'A', r} & live and r not in self._moved and not self._one_value(loop, r):
-                    return r
-        return ''
+        if test is None or 'A' in self.nodes[test][1].live_out:
+            return ''
+        live = self.nodes[test][1].live_out
+        free = [r for r in 'YX' if r not in live and r not in self._moved and not self._one_value(loop, r)]
+        value = self.facts.loaded_value(self.nodes[i][1])
+        loads = {r: [self.nodes[k] for k in loop.nodes if r in self.written[k]] for r in free}
+        free.sort(key=lambda r: (not any(_is_op(n, f'LD{r}') and self.facts.loaded_value(n[1]) == value for n in loads[r]),
+                                 bool(loads[r])))
+        return free[0] if free else ''
 
-    # True when all writes of a register in the loop load the same value.
+    # True when all writes of a register in the loop load the same value, which the loop keeps.
     def _one_value(self, loop: Loop, r: str) -> bool:
         """False when the register is not written at all."""
         loads = [self.nodes[i] for i in loop.nodes if r in self.written[i]]
         values = {self.facts.loaded_value(val) if kind == 'ins' else None for kind, val in loads}
-        return len(values) == 1 and None not in values
+        value = values.pop() if len(values) == 1 else None
+        return value is not None and not (value[0] == 'cell' and any(
+            self.facts.writes_cell(self.nodes[i], value[1]) for i in loop.nodes))
 
     # Step 5 for the loops, the outermost ones first.
     def _constant_in_free_register(self, loops: list[Loop]) -> None:
@@ -1008,20 +1063,20 @@ class LoopPass:
                     self.insert.setdefault(line, []).append(f'TA{r}')
 
     # Last node of a test LDA variable [/ CMP number or variable] that begins at node i, or None.
-    def _test(self, i: int) -> int | None:
-        """Only the modes that LDX / LDY and CPX / CPY have as well."""
-        if not _is_op(self.nodes[i], 'LDA') or self.nodes[i][1].mode != 'abs':
+    def _test(self, i: int, r: str = 'A') -> int | None:
+        """Only the modes that LDX / LDY and CPX / CPY have as well.  r: the register used."""
+        if not _is_op(self.nodes[i], f'LD{r}') or self.nodes[i][1].mode != 'abs':
             return None
-        if i + 1 < len(self.nodes) and _is_op(self.nodes[i + 1], 'CMP'):
+        if i + 1 < len(self.nodes) and _is_op(self.nodes[i + 1], 'CMP' if r == 'A' else f'CP{r}'):
             return i + 1 if self.nodes[i + 1][1].mode in ('imm', 'abs') else None
         return i
 
-    # LDA i / CMP n → LDr i / CPr n.
+    # LDA i / CMP n → LDr i / CPr n, or back to A.
     def _compare_with(self, i: int, r: str) -> None:
-        """i is the node of LDA."""
-        for k in range(i, cast(int, self._test(i)) + 1):
+        """i is the node of the load."""
+        for k in range(i, cast(int, self._test(i, self.nodes[i][1].op[2])) + 1):
             ins: Ins = self.nodes[k][1]
-            self.replace[ins.idx] = f'{ins.op[:2] if k == i else "CP"}{r} {ins.operand}'
+            self.replace[ins.idx] = f'{"LD" if k == i else "CM" if r == "A" else "CP"}{r if k == i or r != "A" else "P"} {ins.operand}'
 
     # Where the value in A goes after node i, when it is only copied to X or only to Y.
     def _transfers_of_a(self, i: int) -> tuple[str, list[int], list[tuple[int, int]]] | None:
@@ -1129,6 +1184,140 @@ class LoopPass:
             self.insert.setdefault(line, []).append(f'LD{r} {self.nodes[load][1].operand}')
         self.delete.add(self.nodes[load][1].idx)
 
+    # INC i → INY / STY i when Y = i in front of it and i is loaded into Y again behind it.
+    def _step_in_register(self) -> None:
+        """The load, often behind the label of a carry, is then redundant."""
+        for k, (kind, val) in enumerate(self.nodes):
+            if kind != 'ins' or val.op not in ('INC', 'DEC') or val.mode != 'abs' or val.key is None or val.volatile:
+                continue
+            value = ('cell', val.key)
+            for r in 'YX':
+                if (value in self.facts.before[k][_REG_INDEX[r]] and r not in val.live_out
+                        and self._unused(k, r) and val.idx not in self.replace and self._loaded_again(k, r, value)):
+                    self._used.add((self._parts[k], r))
+                    self.insert.setdefault(val.idx, []).append(f'{val.op[:2]}{r}')
+                    self.replace[val.idx] = f'ST{r} {val.operand}'
+                    break
+
+    # True when a variable is loaded into a register behind node k before either of them changes.
+    def _loaded_again(self, k: int, r: str, value: tuple) -> bool:
+        """Only a short way is searched."""
+        seen: set[int] = set()
+        work = list(self.flow.succ[k])
+        while work and len(seen) < 30:
+            j = work.pop(0)
+            if j in seen:
+                continue
+            seen.add(j)
+            if _is_op(self.nodes[j], f'LD{r}') and self.facts.loaded_value(self.nodes[j][1]) == value:
+                return True
+            use, d = effects(self.nodes[j])
+            if r not in use and r not in d and not self.facts.writes_cell(self.nodes[j], value[1]):
+                work += self.flow.succ[j]
+        return False
+
+    # INC i … LDA i / CMP n in a loop that does not use X or Y → LDX i in front of it and INX … CPX n.
+    def _counter_in_free_register(self, loops: list[Loop]) -> None:
+        """The innermost loops first.  i stays up to date in memory (STX i behind INX).  Registers
+        that the callers do not need are free, too: the routine then does not keep them any more
+        (`breaks_contract`: the summaries of the routines have to be computed again), so a loop
+        that calls a changed routine has to wait for the next analysis."""
+        live: list[frozenset[str]] = []
+        changed: set[tuple[int, str]] = set()       # (part of the code, register)
+        relied: set[tuple[int, str]] = set()
+
+        def visit(loop: Loop) -> None:
+            """One loop and those inside."""
+            for inner in loop.inner:
+                visit(inner)
+            counter = self._find_counter(loop)
+            if counter is None:
+                return
+            if not live:
+                live.extend(register_liveness(self.flow, self.routines, self.procedures, self.code.asm_calls))
+            key, steps, tests = counter
+            places = [self._place(p, i) for p, i in loop.entries]
+            if not loop.closed or None in places or len(places) > 2 or any(NZ & live[i] for i in loop.heads):
+                return
+            part = self._parts[min(loop.nodes)]
+            called = self._called_parts(loop)
+            for r in 'XY':
+                other = self._only_tests(loop, r, live)
+                if (other is None or any(r in live[i] for i in loop.heads) or (part, r) in changed | relied
+                        or any((c, r) in changed for c in called)):
+                    continue
+                self.breaks_contract = True
+                changed.add((part, r))
+                relied.update((c, r) for c in called)
+                operand = self.nodes[steps[0]][1].operand
+                for line in places:
+                    self.insert.setdefault(cast(int, line), []).append(f'LD{r} {operand}')
+                for i in steps:
+                    ins: Ins = self.nodes[i][1]
+                    self.insert.setdefault(ins.idx, []).append(f'{ins.op[:2]}{r}')
+                    self.replace[ins.idx] = f'ST{r} {ins.operand}'
+                for i in tests:
+                    self._compare_with(i, r)
+                for i in other:
+                    self._compare_with(i, 'A')
+                return
+
+        for loop in loops:
+            visit(loop)
+
+    # A variable that a loop changes only by INC / DEC and compares in A: (key, steps, tests).
+    def _find_counter(self, loop: Loop) -> tuple[tuple, list[int], list[int]] | None:
+        """The steps and the LDA of the tests are nodes."""
+        steps: dict[tuple, list[int]] = {}
+        tests: dict[tuple, list[int]] = {}
+        for i in sorted(loop.nodes):
+            kind, val = self.nodes[i]
+            if (kind != 'ins' or val.mode != 'abs' or val.key is None or val.volatile
+                    or val.base in self.facts.hidden):
+                continue
+            if val.op in ('INC', 'DEC'):
+                steps.setdefault(val.key, []).append(i)
+            test = self._test(i)
+            if test is not None and 'A' not in self.nodes[test][1].live_out:
+                tests.setdefault(val.key, []).append(i)
+        for key, at in steps.items():
+            if key in tests and not any(self.facts.writes_cell(self.nodes[i], key) for i in loop.nodes if i not in at):
+                return key, at, tests[key]
+        return None
+
+    # Tests LDX m / CPX n in a loop that uses X for nothing else and where A can do the same; else None.
+    def _only_tests(self, loop: Loop, r: str, live: list[frozenset[str]]) -> list[int] | None:
+        """An empty list: the loop does not use the register at all."""
+        tests: list[int] = []
+        covered: set[int] = set()
+        for i in sorted(loop.nodes):
+            if i in covered or not any(r in part for part in effects(self.nodes[i])):
+                continue
+            last = self._test(i, r)
+            if last is None or any({'A', r} & live[j] for j in self.flow.succ[last]):
+                return None
+            tests.append(i)
+            covered.update(range(i, last + 1))
+        return tests
+
+    # Parts of the code with the routines that a loop can call.
+    def _called_parts(self, loop: Loop) -> set[int]:
+        """Also from the called routines."""
+        if not self._calls:
+            for i, (kind, val) in enumerate(self.nodes):
+                entry = self.flow.label_at.get(val.target) if kind == 'ins' and val.op == 'JSR' else None
+                if entry is not None:
+                    self._calls.setdefault(self._parts[i], set()).add(self._parts[entry])
+        work = [self._parts[self.flow.label_at[self.nodes[i][1].target]] for i in loop.nodes
+                if _is_op(self.nodes[i], 'JSR') and self.nodes[i][1].target in self.flow.label_at]
+        parts: set[int] = set()
+        while work:
+            part = work.pop()
+            if part not in parts:
+                parts.add(part)
+                work += self._calls.get(part, ())
+        return parts
+
     # How the code in front of the jump p → head can leave the variable in X or Y.
     def _make_available(self, p: int, head: int, r: str, value: tuple) -> tuple[str, int] | None:
         """('test', node): LDA i [/ CMP n] → LDY i [/ CPY n]; ('step', node): INC i → INY / STY i
@@ -1147,6 +1336,10 @@ class LoopPass:
             kind, val = self.nodes[k]
             if kind != 'ins' or k < p and not self.flow.falls[k]:
                 return None
+            test = self._test(k)
+            if (test is not None and self.facts.loaded_value(val) == value
+                    and not {'A', r} & self.nodes[test][1].live_out):
+                return 'test', k        # (an earlier way to the same label ends with this test)
             if val.op in ('INC', 'DEC') and val.mode == 'abs' and val.key == value[1]:
                 if value in self.facts.before[k][_REG_INDEX[r]] and r not in val.live_out:
                     return 'step', k

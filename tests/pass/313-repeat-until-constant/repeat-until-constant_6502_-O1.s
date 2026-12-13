@@ -138,8 +138,8 @@ __ZAP_NO_CARRY_32:
 	STA _R+6
 	STX _R+7
 ; /home/dusan/src/ZAP-compiler/tests/pass/313-repeat-until-constant/repeat-until-constant.zap 37:             if i == 1
-	LDA _MAIN$I
-	CMP #$01
+	LDY _MAIN$I
+	CPY #$01
 	BEQ __ZAP_endrepeat_31
 ; /home/dusan/src/ZAP-compiler/tests/pass/313-repeat-until-constant/repeat-until-constant.zap 40:             r[3] = r[3] + 10
 	LDA _R+6
@@ -152,9 +152,9 @@ __ZAP_NO_CARRY_36:
 	STA _R+6
 	STX _R+7
 __ZAP_endrepeat_31:
-	INC _MAIN$I
-	LDA _MAIN$I
-	CMP #$03
+	INY
+	STY _MAIN$I
+	CPY #$03
 	BCC __ZAP_for_body_25
 ; /home/dusan/src/ZAP-compiler/tests/pass/313-repeat-until-constant/repeat-until-constant.zap 43:     r[4] = 0
 	LDA #$00

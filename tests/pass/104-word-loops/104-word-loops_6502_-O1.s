@@ -45,39 +45,37 @@ _MAIN$ENDV              = __LVSLOT_2
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 9:     for i = 0 to endv
 	STX _MAIN$I
 	STX _MAIN$I+1
-	JMP __ZAP_for_next_3
+	LDY #$00
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 10:         result = result + 1
 	INC _MAIN$RESULT
 	BNE __ZAP_INC_WORD_5
 	INC _MAIN$RESULT+1
 __ZAP_INC_WORD_5:
-	INC _MAIN$I
+	INX
+	STX _MAIN$I
 	BNE __ZAP_INC_WORD_6
-	INC _MAIN$I+1
+	INY
+	STY _MAIN$I+1
 __ZAP_INC_WORD_6:
-__ZAP_for_next_3:
-	LDX _MAIN$I+1
-	CPX _MAIN$ENDV+1
-	BCC __ZAP_for_body_1
-	BNE __ZAP_endfor_4
-	LDA _MAIN$I
-	CMP _MAIN$ENDV
-	BCC __ZAP_for_body_1
-__ZAP_endfor_4:
+	CPX _MAIN$ENDV
+	BNE __ZAP_for_body_1
+	CPY _MAIN$ENDV+1
+	BNE __ZAP_for_body_1
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 16:     i = 0
 	LDA #$00
 	STA _MAIN$I
 	STA _MAIN$I+1
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 17:     while i <= endv
+	TAY
+	TAX
 __ZAP_while_9:
-	LDX _MAIN$I+1
 	CPX _MAIN$ENDV+1
 	BCC __ZAP_while_body_11
 	BEQ __ZAP_LE_CHK_HI_13
 	BNE __ZAP_endwhile_10
 __ZAP_LE_CHK_HI_13:
-	CMP _MAIN$ENDV
+	CPY _MAIN$ENDV
 	BCC __ZAP_while_body_11
 	BNE __ZAP_endwhile_10
 __ZAP_while_body_11:
@@ -87,13 +85,14 @@ __ZAP_while_body_11:
 	INC _MAIN$RESULT+1
 __ZAP_INC_WORD_14:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 19:         i = i + 1
-	INC _MAIN$I
+	INY
+	STY _MAIN$I
 	BNE __ZAP_INC_WORD_15
-	INC _MAIN$I+1
+	INX
+	STX _MAIN$I+1
 __ZAP_INC_WORD_15:
 ; /home/dusan/src/ZAP-compiler/tests/pass/104-word-loops/104-word-loops.zap 20:         if i == 100
-	LDA _MAIN$I
-	CMP #$64
+	CPY #$64
 	BNE __ZAP_while_9
 	LDX _MAIN$I+1
 	BNE __ZAP_while_9

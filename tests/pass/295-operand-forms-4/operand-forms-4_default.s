@@ -190,20 +190,8 @@ __ZAP_NO_CARRY_1:
 	JSR __DIV16_8_A
 	PHA
 	PHX
-	LDA _FBX$K
-	LDX #$00
-	CLC
-	ADC #$01
-	BCC __ZAP_NO_CARRY_2
-	INX
-__ZAP_NO_CARRY_2:
-	CLC
-	ADC #<_GBA
-	STA __TMP0
-	TXA
-	ADC #>_GBA
-	STA __TMP0+1
-	LDA (__TMP0)
+	LDY _FBX$K
+	LDA _GBA+1,Y
 	LDX #$00
 	STA __MATH0
 	LDA #$07
@@ -529,9 +517,9 @@ _MAIN$TL                = __LVSLOT_5
 	LDX #$00
 	SEC
 	SBC #$01
-	BCS __ZAP_NO_CARRY_3
+	BCS __ZAP_NO_CARRY_2
 	DEX
-__ZAP_NO_CARRY_3:
+__ZAP_NO_CARRY_2:
 	STX __TMP4
 	ASL A
 	ROL __TMP4
@@ -647,27 +635,27 @@ __ZAP_NO_CARRY_3:
 	LDA __MATH_STACK+0
 	LDX __MATH_STACK+1
 	CMP __TMP0
-	BNE __ZAP_REL_ELSE_TMP_7
+	BNE __ZAP_REL_ELSE_TMP_6
 	CPX __TMP0+1
-	BEQ __ZAP_then_6
-__ZAP_REL_ELSE_TMP_7:
-	JMP __ZAP_else_4
-__ZAP_then_6:
+	BEQ __ZAP_then_5
+__ZAP_REL_ELSE_TMP_6:
+	JMP __ZAP_else_3
+__ZAP_then_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 142:         res[3] = 1
 	LDA #$01
 	STA _RES+12
 	STZ _RES+13
 	STZ _RES+14
 	STZ _RES+15
-	JMP __ZAP_endif_5
-__ZAP_else_4:
+	JMP __ZAP_endif_4
+__ZAP_else_3:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 144:         res[3] = 2
 	LDA #$02
 	STA _RES+12
 	STZ _RES+13
 	STZ _RES+14
 	STZ _RES+15
-__ZAP_endif_5:
+__ZAP_endif_4:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 146:     if kw[0] == ((b1 * w2) + (plx + 1)^)
 	LDA _B1
 	LDX #$00
@@ -718,34 +706,34 @@ __ZAP_endif_5:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_11
+	BNE __ZAP_REL_ELSE_TMP_10
 	LDA __MATH0+2
 	CMP #$00
-	BNE __ZAP_REL_ELSE_TMP_11
+	BNE __ZAP_REL_ELSE_TMP_10
 	LDA __MATH0+1
 	CMP _KW+1
-	BNE __ZAP_REL_ELSE_TMP_11
+	BNE __ZAP_REL_ELSE_TMP_10
 	LDA __MATH0
 	CMP _KW
-	BEQ __ZAP_then_10
-__ZAP_REL_ELSE_TMP_11:
-	JMP __ZAP_else_8
-__ZAP_then_10:
+	BEQ __ZAP_then_9
+__ZAP_REL_ELSE_TMP_10:
+	JMP __ZAP_else_7
+__ZAP_then_9:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 147:         res[4] = 1
 	LDA #$01
 	STA _RES+16
 	STZ _RES+17
 	STZ _RES+18
 	STZ _RES+19
-	JMP __ZAP_endif_9
-__ZAP_else_8:
+	JMP __ZAP_endif_8
+__ZAP_else_7:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 149:         res[4] = 2
 	LDA #$02
 	STA _RES+16
 	STZ _RES+17
 	STZ _RES+18
 	STZ _RES+19
-__ZAP_endif_9:
+__ZAP_endif_8:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 151:     if ((pbx[0] - w2) & l2) == kl[0]
 	LDA (_PBX)
 	LDX #$00
@@ -786,34 +774,34 @@ __ZAP_endif_9:
 	LDX __MATH0+1
 	LDA __MATH0+3
 	CMP _KL+3
-	BNE __ZAP_REL_ELSE_TMP_15
+	BNE __ZAP_REL_ELSE_TMP_14
 	LDA __MATH0+2
 	CMP _KL+2
-	BNE __ZAP_REL_ELSE_TMP_15
+	BNE __ZAP_REL_ELSE_TMP_14
 	LDA __MATH0+1
 	CMP _KL+1
-	BNE __ZAP_REL_ELSE_TMP_15
+	BNE __ZAP_REL_ELSE_TMP_14
 	LDA __MATH0
 	CMP _KL
-	BEQ __ZAP_then_14
-__ZAP_REL_ELSE_TMP_15:
-	JMP __ZAP_else_12
-__ZAP_then_14:
+	BEQ __ZAP_then_13
+__ZAP_REL_ELSE_TMP_14:
+	JMP __ZAP_else_11
+__ZAP_then_13:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 152:         res[5] = 1
 	LDA #$01
 	STA _RES+20
 	STZ _RES+21
 	STZ _RES+22
 	STZ _RES+23
-	JMP __ZAP_endif_13
-__ZAP_else_12:
+	JMP __ZAP_endif_12
+__ZAP_else_11:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 154:         res[5] = 2
 	LDA #$02
 	STA _RES+20
 	STZ _RES+21
 	STZ _RES+22
 	STZ _RES+23
-__ZAP_endif_13:
+__ZAP_endif_12:
 ; /home/dusan/src/ZAP-compiler/tests/pass/295-operand-forms-4/operand-forms-4.zap 156:     iv = 6
 	LDA #$06
 	STA _IV
@@ -826,9 +814,9 @@ __ZAP_endif_13:
 	JSR _FBX
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_16
+	BCC __ZAP_NO_CARRY_15
 	INX
-__ZAP_NO_CARRY_16:
+__ZAP_NO_CARRY_15:
 	CLC
 	ADC #<_GWA
 	STA __TMP0
@@ -861,9 +849,9 @@ __ZAP_NO_CARRY_16:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_17
+	BCC __ZAP_NO_CARRY_16
 	INX
-__ZAP_NO_CARRY_17:
+__ZAP_NO_CARRY_16:
 	CLC
 	ADC #<_BW
 	STA __TMP0
@@ -881,9 +869,9 @@ __ZAP_NO_CARRY_17:
 	LDX #$00
 	LDX #$00
 	ASL A
-	BCC __ZAP_NO_CARRY_18
+	BCC __ZAP_NO_CARRY_17
 	INX
-__ZAP_NO_CARRY_18:
+__ZAP_NO_CARRY_17:
 	CLC
 	ADC #<_BW
 	STA __TMP0

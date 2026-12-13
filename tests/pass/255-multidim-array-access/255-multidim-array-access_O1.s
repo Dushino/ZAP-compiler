@@ -73,6 +73,7 @@ _MAIN$S                 = __LVSLOT_4
 __ZAP_for_body_1:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 23:         for j = 0 to COLS
 	STZ _MAIN$J
+	LDX #$00
 __ZAP_for_body_5:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 24:             m[i][j] = i * 10 + j            ; computed value, two variable indices
 	LDA _MAIN$I
@@ -93,9 +94,9 @@ __ZAP_for_body_5:
 	TAY
 	PLA
 	STA _M,Y
-	INC _MAIN$J
-	LDA _MAIN$J
-	CMP #$04
+	INX
+	STX _MAIN$J
+	CPX #$04
 	BCC __ZAP_for_body_5
 	INC _MAIN$I
 	LDA _MAIN$I
@@ -182,6 +183,7 @@ __ZAP_for_body_18:
 __ZAP_for_body_22:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 40:             for k = 0 to 4
 	STZ _MAIN$K
+	LDX #$00
 __ZAP_for_body_26:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 41:                 cube[i][j][k] = i + j + k
 	LDA _MAIN$I
@@ -208,9 +210,9 @@ __ZAP_for_body_26:
 	TAY
 	PLA
 	STA _CUBE,Y
-	INC _MAIN$K
-	LDA _MAIN$K
-	CMP #$04
+	INX
+	STX _MAIN$K
+	CPX #$04
 	BCC __ZAP_for_body_26
 	INC _MAIN$J
 	LDA _MAIN$J
@@ -399,6 +401,7 @@ __ZAP_NO_CARRY_31:
 __ZAP_for_body_32:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 71:         for j = 0 to COLS
 	STZ _MAIN$J
+	LDX #$00
 __ZAP_for_body_36:
 ; /home/dusan/src/ZAP-compiler/tests/pass/255-multidim-array-access/255-multidim-array-access.zap 72:             s = s + m[i][j]
 	LDA _MAIN$I
@@ -411,9 +414,9 @@ __ZAP_for_body_36:
 	CLC
 	ADC _MAIN$S
 	STA _MAIN$S
-	INC _MAIN$J
-	LDA _MAIN$J
-	CMP #$04
+	INX
+	STX _MAIN$J
+	CPX #$04
 	BCC __ZAP_for_body_36
 	INC _MAIN$I
 	LDA _MAIN$I

@@ -1,5 +1,65 @@
 # Progress Tracker
 
+## Loops with a WORD counter (2026-12-13)
+
+`arr[i]` with a WORD index cost a 16-bit addition per access; the counter was incremented and
+compared in memory.
+
+### What changed
+
+- **`codegen_loops.py`** (new): FOR / WHILE / REPEAT moved out of `codegen_expr.py`; hidden pointers
+  of arrays in loops (`LoopPointer`, `plan()`, `location()`, `gen_index_assign()`). Elements of
+  1 byte: the pointer holds the high byte of the index, the low byte is in Y. Wider elements: the
+  pointer holds the address of `arr[i]`. All forms of access go through `_gen_location`, so
+  fields, compound assignments, `p[i]`, `(p + i)^`, `row[k][i]`, `PEEK` and `POKE` use them as well.
+  See docs/ARCHITECTURE.md, "Arrays in loops".
+- **`write_analysis.py`** (new): one answer to "can these statements change this variable?" for
+  the end and step of FOR, the index variables and the bases. Calls change only what the called
+  routine (and what it calls) assigns; pointers and POKE only variables whose address is used.
+- **FOR with a WORD variable**: equality test, low byte first; only at the end of a page when the
+  end is a multiple of 256; no high byte at all when it cannot change; `n != 0` as the entry test.
+- **`label,Y`** for a BYTE index (or a WORD index with a constant high byte) into arrays of any size,
+  also `PEEK($hhhh + b)`.
+- **`asm_flow.LoopPass`**: the register for a compare is chosen so that the index stays in Y; `INC i`
+  in the register across the carry of a WORD; a counter that is only compared goes to a free
+  register (`_counter_in_free_register`, `register_liveness`).
+- Removed: both detectors of the old loop strength reduction (about 350 lines).
+
+### Errors found
+
+| Error | Since |
+|---|---|
+| `for i = 0 to n` over an array longer than 256 bytes used wrong elements when the body changed `i`, called a procedure with a similar loop, contained another such loop, or kept a value in TMP2 | loop strength reduction, without -O1 too |
+| `w <= 256` (any multiple of 256) was true for 257 – 511; also `!(w > 256)`, `256 >= w` and loops counting down to 256 | always, without -O1 too |
+| `#<LABEL-n` was emitted without parentheses: wrong high byte, or `Range error` in ca65, for `(@arr - 3 + w)^` | always |
+
+### Verification
+
+- `make tests`: 305 pass + 178 fail, 0 errors (new: 338, 339).
+- `generated_tests/flow/loopfuzz.py` (new): random loops as ZAP and as Python; 3 000 programs with
+  the final version, 4 variants each, 0 differences; earlier runs found the `<=` error above.
+  13 errors put into the compiler on purpose were all found (after the generator had been
+  extended several times).
+- `asmfuzz.py`: 200 000 random assembly programs, 0 differences, 19 % fewer instructions
+  executed. It found the only error of the new optimizer step that the test suite did not show
+  (the summaries of the routines were not computed again, 4 programs of 100 000).
+- `generated_tests/combo/cmpcombo.py` (new): 12 960 comparisons × 4 variants, 0 wrong; the previous
+  compiler had 100 wrong ones for WORD variables only.
+- `check_loops.py` 31 cases, `far.py` with FOR loops; a nearly full zero page (the pointers are then
+  not used).
+- Matrices on the final version, 0 wrong: combo 23 484, leaves 5 × 29 880, storecombo 38 376,
+  ptrcombo 28 256, const 19 064, truth 7 380, argcombo 179 136 parameters; `fuzz.py` 1 485
+  programs; examples 132 builds. Not repeated: `--const` in all contexts, `mathcheck.py`.
+- Tests with -O1 against the previous version: size −0.9 %, cycles −2 % (delay loops dominate);
+  without -O1 −0.9 % / −1.7 %. Compile time of benchmarks.zap with -O1: 0.38 → 0.47 s.
+
+| Loop (6502, -O1) | Before | Now |
+|---|---|---|
+| `for i = 0 to 8192 / flags[i] = 1` | 221 555 cycles | 82 512 (−63 %) |
+| the whole sieve of `test_e()` | 1 350 132 | 1 053 809 (−22 %) |
+| `test_c()`: `for I = 1 to 3001 / X = X + 1` | 64 829 | 45 166 (−30 %) |
+| length of a text (`for i = 0 to max / if ptr^ == 0 … ptr += 1`) | 32 341 | 18 658 (−42 %) |
+
 ## Registers in loops and across calls (2026-12-12)
 
 Proposed by the user: load a register in front of a loop when the loop does not change it, and
