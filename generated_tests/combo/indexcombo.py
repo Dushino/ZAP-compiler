@@ -4,7 +4,8 @@
 The index is a BYTE, WORD or LONG value (variable, constant part, arithmetic that needs the whole
 width, call, element, field, data behind a pointer).  All forms have the same value, so the model is
 simple: the element with this number must be read or changed, its neighbours must not change.
-Only the low 16 bits of a LONG index count (language reference, "Index type").
+An index must be BYTE or WORD (language reference, "Index type"): LONG values are written with LOWW(),
+and only as the offset of a pointer without it.
 usage: indexcombo.py [filter-substring]      (filter on "n|place|use|index")
 """
 import collections, concurrent.futures as cf, os, re, subprocess, sys
@@ -39,6 +40,13 @@ def forms(n):
     else:
         f += ['b200 + b100 - 1']
     return f
+
+
+# An index for [ ]
+def subscript(form):
+    """LONG forms have a LONG variable (l..), element, field or function in them."""
+    is_long = re.search(r'\b(l\w*|cl|fl|pl)\b', form) and not re.match(r'loww?\(', form)
+    return f'loww({form})' if is_long else form
 
 
 VALUE = {'b': lambda i: i * 7 + 3 & 0xFF, 'w': lambda i: i * 321 + 7 & 0xFFFF, 'l': lambda i: i * 70001 + 9}
@@ -114,7 +122,7 @@ def program(cs):
         t, plain = P[place]
         q = lambda k: plain.replace('{k}', str(k))
         text = USES[use][0]
-        for a, b in (('{p}', place), ('+ {i}', f'+ ({index})'), ('({i} +', f'(({index}) +'), ('{i}', index), ('{t}', t), ('{v}', str(VALUE[t](n)))):
+        for a, b in (('{p}', place), ('+ {i}', f'+ ({index})'), ('({i} +', f'(({index}) +'), ('{i}', subscript(index)), ('{t}', t), ('{v}', str(VALUE[t](n)))):
             text = text.replace(a, b)
         L += [f'proc t{c}()', '    long r = 0', f'    {text}']
         lmap[len(L)] = c

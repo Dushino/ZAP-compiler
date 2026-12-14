@@ -801,7 +801,7 @@ proc main()
     w1 = 60000
     w = 30000
     for i = 4294922595 to 4294922601
-        big[(w1 + w) / 2 + i] = 77
+        big[loww((w1 + w) / 2 + i)] = 77
     end
     r[250] = big[299]
     r[251] = big[304]
@@ -815,35 +815,35 @@ proc main()
     r[254] = sum
     r[255] = w
     for i = 0 to 400
-        big[i] = i
+        big[loww(i)] = i
     end
     sum = 0
     for i = 0 to 399
-        sum += big[i + 1]
+        sum += big[loww(i + 1)]
     end
     r[256] = sum
     r[257] = big[299]
     for i = 65536 to 65536 + 300
-        wa[i] = i + 1
+        wa[loww(i)] = i + 1
     end
     r[258] = wa[0]
     r[259] = wa[299]
     r[260] = i
     for i = 299 to 0 step -1
-        wa[i] = wa[i - 1]
+        wa[loww(i)] = wa[loww(i - 1)]
     end
     r[261] = wa[299]
     r[262] = wa[1]
     for i = 0 to 300 step 2
-        la[i] = i * 1000
+        la[loww(i)] = i * 1000
     end
     r[263] = la[298]
     r[264] = la[297]
     r[265] = i
     i = 0
     while i < 300
-        la[i] += 1
-        if la[i] & 1
+        la[loww(i)] += 1
+        if la[loww(i)] & 1
             i += 2
         else
             i += 1

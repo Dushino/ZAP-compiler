@@ -6,8 +6,8 @@
 
 """codegen_loops.py — FOR / WHILE / REPEAT loops and the hidden pointers of arrays in them.
 
-Hidden pointers ("loop pointers").  The address of big[i] with a WORD or LONG index (only its low
-16 bits count) needs a 16-bit addition.  In a loop it is enough to do it once and to keep the address in step with i:
+Hidden pointers ("loop pointers").  The address of big[i] with a WORD index (or LOWW() of a LONG
+counter) needs a 16-bit addition.  In a loop it is enough to do it once and to keep the address in step with i:
 
     elements of 1 byte:  p = address of big[0] + (high byte of i) * 256.  The access is
                          LDY i / LDA (p),Y and p changes only together with the high byte of i.
@@ -30,7 +30,7 @@ pointer or ASM block that could reach it.
 
 import re
 from dataclasses import dataclass, is_dataclass, replace
-from typing import TYPE_CHECKING, Callable, Iterator, cast
+from typing import TYPE_CHECKING, Callable, Iterator, TypeGuard, cast
 
 from ast_nodes import (
     AsmBlock, AssignStmt, BinaryExpr, BinOp, CallExpr, CallStmt, DerefExpr, Expr, FieldAccess,
@@ -65,6 +65,12 @@ _COST_INIT = 20
 _COST_OFFSET = 10       # step of an offset in memory
 _PASSES = 8             # of a loop with unknown bounds
 _MAX_POINTERS = 4       # in one loop
+
+
+# True for LOWW(x).
+def _is_loww(e: Expr) -> TypeGuard[CallExpr]:
+    """The way to use a LONG value as an index."""
+    return isinstance(e, CallExpr) and e.name.upper() == 'LOWW'
 
 
 @dataclass(eq=False)
@@ -483,6 +489,8 @@ class LoopCodegen:
                 e = work.pop(0)
                 if isinstance(e, BinaryExpr) and e.op in (BinOp.ADD, BinOp.SUB):
                     work += [e.left, e.right]
+                elif _is_loww(e):
+                    work.append(e.args[0])
                 elif isinstance(e, Identifier):
                     sym: Symbol = self.cg.current_symtab.lookup(e.name)
                     if self._is_counter(sym):
@@ -576,7 +584,8 @@ class LoopCodegen:
 
     # Take an expression apart: count * variable + constant + sum of the rest.
     def _split(self, e: Expr, var: str, width: int = 2) -> tuple[int, int, list[Expr]]:
-        """width: of the arithmetic; a sum with a pointer to something wider than a byte is not touched."""
+        """width: of the arithmetic; a sum with a pointer to something wider than a byte is not touched.
+        In 16 bits LOWW(x) is the same as x."""
         cg = self.cg
         try:
             lit = const_literal(e, cg.current_symtab, cg.struct_registry)
@@ -585,6 +594,8 @@ class LoopCodegen:
             pass
         if isinstance(e, Identifier) and cg.current_symtab.lookup(e.name).asm_name() == var:
             return 1, 0, []
+        if width == 2 and _is_loww(e):
+            return self._split(e.args[0], var, width)
         if isinstance(e, BinaryExpr) and e.op in (BinOp.ADD, BinOp.SUB):
             types = [cg.tc_check(x).sem_type for x in (e.left, e.right)]
             if all(not t.is_pointer or t.pointee_size == 1 for t in types):
@@ -597,7 +608,9 @@ class LoopCodegen:
 
     # Bytes in which a sum, or a part of it, is computed.
     def _sum_width(self, e: Expr) -> int:
-        """Parts of an address with a LONG index are in LONG context."""
+        """Parts of LOWW(sum) and of an address with a LONG offset are in LONG context."""
+        if _is_loww(e):
+            return self._sum_width(e.args[0])
         t = self.cg.tc_check(e).sem_type
         parts = [e.left, e.right] if isinstance(e, BinaryExpr) and e.op in (BinOp.ADD, BinOp.SUB) else []
         return max(2, 0 if t.is_pointer else t.width, *map(self._sum_width, parts))

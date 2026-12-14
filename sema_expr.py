@@ -4,9 +4,10 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
-from typing import Literal
-from symbols import FuncSymbol, SemType, Symbol, StructInfo, SymbolLookup, FuncTable
-from constfold import const_width
+from typing import Literal, cast
+from symbols import FuncSymbol, SemType, Symbol, StructInfo, SymbolLookup, SymbolTable, FuncTable
+from constfold import const_width, fold_expr
+from constsubst import subst_const
 from errors import warn_once
 from sema import SemanticError
 from sema_types import ExprKind, ExprType
@@ -113,16 +114,17 @@ class ExprTypeChecker:
         if isinstance(expr, SubscriptExpr):
             arr_t: ExprType = self.check(expr.array, read_check_enabled=read_check_enabled)
             if arr_t.kind == ExprKind.LVALUE and arr_t.sem_type.is_pointer:
+                self._check_index_type(expr.index, read_check_enabled)
                 return self.check(pointer_subscript(expr), read_check_enabled=read_check_enabled)
             if arr_t.kind != ExprKind.ADDR:
                 raise SemanticError("Subscript requires array address", node=expr)
             
             # Check if index is a constant and validate bounds
             # Fold the index first so that e.g. -1 (UnaryExpr NEG of 1) is recognized
-            from constfold import fold_expr as _fold
-            _folded_index = _fold(expr.index)
+            _folded_index = fold_expr(expr.index)
             if isinstance(_folded_index, IntLiteral):
                 self._check_array_bounds(expr, _folded_index.value)
+            self._check_index_type(expr.index, read_check_enabled)
             
             # Check if this is a multi-dimensional array
             # For multi-dimensional arrays, partial subscripting returns ADDR (pointer to next dimension)
@@ -522,6 +524,24 @@ class ExprTypeChecker:
         # chyba
         raise SemanticError(f"Unsupported expression type: {type(expr).__name__}", node=expr)
 
+    # An array index is BYTE or WORD; the address space has 16 bits.
+    def _check_index_type(self, index: Expr, read_check_enabled: bool) -> None:
+        """The value of a constant decides, not the type it was declared with."""
+        def type_of(e: Expr) -> SemType:
+            """Reading the index is an access like any other."""
+            return self.check(e, read_check_enabled=read_check_enabled).sem_type
+
+        t: SemType = type_of(index)
+        if t.is_pointer or t.is_struct:
+            raise SemanticError(f"Array index must be BYTE or WORD, not a {'pointer' if t.is_pointer else 'struct'}", node=index)
+        if t.base != "LONG":
+            return
+        folded: Expr = fold_expr(subst_const(index, cast(SymbolTable, self.symtab)))
+        if type_of(folded).base == "LONG":
+            hint: str = f"{folded.value} is too large" if isinstance(folded, IntLiteral) else "use LOWW() for a LONG value"
+            raise SemanticError(f"Array index must be BYTE or WORD, {hint}", node=index)
+
+    # Constant index within the dimension it belongs to.
     def _check_array_bounds(self, subscript_expr: SubscriptExpr, index_value: int) -> None:
         """Check if a constant array index is within bounds.
         

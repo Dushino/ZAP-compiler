@@ -289,6 +289,18 @@ error: Array index 10 is out of bounds for array dimension 1 with size 10
 **Cause**: A constant array index exceeds the array size (indices are 0-based).
 **Fix**: For `byte arr[10]`, valid indices are 0 through 9.
 
+### Array index must be BYTE or WORD
+
+```
+error: Array index must be BYTE or WORD, use LOWW() for a LONG value
+error: Array index must be BYTE or WORD, 70000 is too large
+error: Array index must be BYTE or WORD, not a pointer
+error: Array index must be BYTE or WORD, not a struct
+```
+
+**Cause**: The index of an array or a pointer (`arr[i]`, `p[i]`) has another type. An address has only 16 bits.
+**Fix**: Use `arr[loww(l)]` for a `long` value. For a pointer, use its distance from the beginning: `arr[p - @arr]`.
+
 ### Array index cannot be negative
 
 ```

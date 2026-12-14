@@ -66,6 +66,10 @@
 [ ] Byte offsets `arr[i + 1]`, `arr[i - 1]` (small arrays, outside of FOR loops): `LDA i / CLC / ADC #1 / TAY`; `LDY i / INY` is shorter and leaves A alone (no `PHA / PLA` for a computed value)
 [ ] 8-bit product with a constant that has more than 3 ones (`x * 15`, stride 15 of `m[5][15]`): calls `__MUL8_A` (about 200 cycles); shifts with one subtraction take 13
 [ ] The low byte of a WORD expression stored into a BYTE (`b = (w + 1) & 3`): operands are loaded with the high byte, products are computed in 16 bits
+[x] (DONE 2026-12-14: `PART_BUILTINS`) `LOWW()`, `LOW()` … in an index count as a call (`_expr_has_calls`): `big[loww(i)] = l` goes through `__MATH0`, values wait on the stack
+[x] (DONE 2026-12-14, tests fail/188, 189) Found with it: a struct, a pointer, an array or a string as an index (`arr[one]`, `arr[p]`, `arr["x"]`) is accepted, its address is the index: the same error as for LONG
+[ ] The bounds of an array are checked only for numbers, not for named constants (`const byte N = 10` … `arr[N]` with `byte arr[10]`)
+[x] (DONE 2026-12-14: `_check_index_type`, `LOWW()` instead of it; tests pass/350, 351, 361, fail/185–187, 190) LONG as an array index is an error (decision of the user, 2026-12-14: it makes no sense on this CPU; an index is either BYTE or WORD): sema, tests 350 / 351 and others, matrices, docs, examples, IDE_Integration
 [ ] `make.bat` has its own copy of the test runner (about 400 lines); it could call `tests/run_tests.py` (has to be tested on Windows)
 [x] (DONE 2026-12-13, test pass/355) `-O1`: the other arithmetic with known values is not folded either: `i = 0 / while i < 300 / wa[i] = …` computes the first offset by `LDA #$00 / STZ __TMP4 / ASL A / ROL __TMP4 / LDA __TMP4 / CLC / ADC p+1 / STA p+1` (A, TMP4 and p+1 are known)
 [x] (DONE 2026-12-13: `regopt._known_result`, test pass/355) `-O1`: `LDA #known / SEC / SBC #k / STA v / BCS l` is not folded when A, the carry and the operand are known (`regopt.py` follows the values, but not the arithmetic with a known carry). Test 259: `w = 256 / w -= 2` was computed at compile time as long as it was two `DEC`

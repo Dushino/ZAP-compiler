@@ -235,12 +235,12 @@ class Gen:
             f = self.pick('x', 'y', 'z')
             off, w = QFIELDS[f]
             z, p = self.index(QUADS[name])
-            return f'{name}[{z}].{f}', f"'{name}', {p} * 4 + {off}, {w}"
+            return f'{name}[{self.argument(z)}].{f}', f"'{name}', {p} * 4 + {off}, {w}"
         if k < 9:
             name = self.pick('ba', 'ba', 'ba', 'bb', 'bs', 'wa', 'wa', 'ws', 'la')
             w, count = ARRAYS[name]
             z, p = self.index(count)
-            return f'{name}[{z}]', f"'{name}', {p} * {w}, {w}"
+            return f'{name}[{self.argument(z)}]', f"'{name}', {p} * {w}, {w}"
         if k < 12:
             name = self.pick('sa', 'sa', 'ss')
             f = self.pick('x', 'y', 'l')
@@ -248,33 +248,34 @@ class Gen:
             z, p = self.index(STRUCTS[name])
             if self.chance(0.25):
                 q = self.r.randrange(3)
-                return f'{name}[{z}].z[{q}]', f"'{name}', {p} * 10 + {3 + q}, 1"
-            return f'{name}[{z}].{f}', f"'{name}', {p} * 10 + {off}, {w}"
+                return f'{name}[{self.argument(z)}].z[{q}]', f"'{name}', {p} * 10 + {3 + q}, 1"
+            return f'{name}[{self.argument(z)}].{f}', f"'{name}', {p} * 10 + {off}, {w}"
         if k == 12:
             z, p = self.index(130)
             q = self.pick('2', 'gb')
-            return f'm[{q}][{z}]', f"'m', {q if q == '2' else chr(118) + '[' + repr(q) + ']'} * 130 + {p}, 1"
+            return f'm[{q}][{self.argument(z)}]', f"'m', {q if q == '2' else chr(118) + '[' + repr(q) + ']'} * 130 + {p}, 1"
         if k == 13:
             z, p = self.index(5)
-            return f'm[{z}][7]', f"'m', {p} * 130 + 7, 1"
+            return f'm[{self.argument(z)}][7]', f"'m', {p} * 130 + 7, 1"
         if k == 14:
             z, p = self.index(700)
-            form = self.pick(f'pb[{z}]', f'(pb + ({z}))^', f'pb[{z}]')
+            form = self.pick(f'pb[{self.argument(z)}]', f'(pb + ({z}))^', f'pb[{self.argument(z)}]')
             return form, f"'ba', {p}, 1"
         if k == 15:
             z, p = self.index(250)
-            return f'pg[{z}]', f"'bb', v['pg'] + {p}, 1"
+            return f'pg[{self.argument(z)}]', f"'bb', v['pg'] + {p}, 1"
         if k == 16:
             z, p = self.index(400)
-            return self.pick(f'pw[{z}]', f'(pw + ({z}))^'), f"'wa', {p} * 2, 2"
+            return self.pick(f'pw[{self.argument(z)}]', f'(pw + ({z}))^'), f"'wa', {p} * 2, 2"
         z, p = self.index(90)
-        return f'ps[{z}].y', f"'sa', {p} * 10 + 1, 2"
+        return f'ps[{self.argument(z)}].y', f"'sa', {p} * 10 + 1, 2"
 
-    # An address for PEEK / POKE and an argument for a WORD parameter: not LONG.
+    # An address for PEEK / POKE: not LONG.
     def raw(self, z):
         is_long = self.long & set(re.findall(r'\w+', z))
         return f'loww(base + ({z}))' if is_long and self.chance(0.4) else f'@ba + ({z})' if is_long else f'base + ({z})'
 
+    # An index or an argument for a WORD parameter.
     def argument(self, z):
         return f'loww({z})' if self.long & set(re.findall(r'\w+', z)) else z
 
@@ -506,9 +507,9 @@ class Gen:
         name = self.pick('wa', 'wa', 'ba', 'la')
         w, c = ARRAYS[name][0], self.r.randrange(1, 250)
         p = f'({p} & 65535)'
-        self.out(f'{name}[{z}] = {c}', f"st('{name}', {p} * {w}, {w}, {c})")
+        self.out(f'{name}[{self.argument(z)}] = {c}', f"st('{name}', {p} * {w}, {w}, {c})")
         self.change(x)
-        self.out(f'{name}[{z}] ^= {c}', f"st('{name}', {p} * {w}, {w}, ld('{name}', {p} * {w}, {w}) ^ {c})")
+        self.out(f'{name}[{self.argument(z)}] ^= {c}', f"st('{name}', {p} * {w}, {w}, ld('{name}', {p} * {w}, {w}) ^ {c})")
 
     # A BYTE counter that passes 255 or 0.
     def wrapping(self, x):
@@ -527,8 +528,8 @@ class Gen:
             w = ARRAYS[name][0]
             c = self.pick('', '', ' + 3')
             (vz, vp), place = self.value(0), f"'{name}', ({p}{c}) * {w}, {w}"
-            self.out(f'{name}[{z}{c}] = {vz}', f'st({place}, {vp})')
-            self.out(f'gs ^= {name}[{z}]', f"v['gs'] = v['gs'] ^ ld('{name}', {p} * {w}, {w})")
+            self.out(f'{name}[{self.argument(z + c)}] = {vz}', f'st({place}, {vp})')
+            self.out(f'gs ^= {name}[{self.argument(z)}]', f"v['gs'] = v['gs'] ^ ld('{name}', {p} * {w}, {w})")
         step = -1 if down else 1
         self.assign(x, f'{z} {"-" if down else "+"} 1', f'{p} + {step}')
         self.out(None, f'tick()')
@@ -562,11 +563,11 @@ class Gen:
             size = 4 if name[0] == 't' else 10
             f = self.pick('x', 'y', 'y')
             off, w = QFIELDS[f]
-            return f'{name}[{z}].{f}', f"'{name}', {p} * {size} + {off}, {w}", w
+            return f'{name}[{self.argument(z)}].{f}', f"'{name}', {p} * {size} + {off}, {w}", w
         if name == 'pw':
-            return self.pick(f'pw[{z}]', f'(pw + ({z}))^'), f"'wa', {p} * 2, 2", 2
+            return self.pick(f'pw[{self.argument(z)}]', f'(pw + ({z}))^'), f"'wa', {p} * 2, 2", 2
         w = ARRAYS[name][0]
-        return f'{name}[{z}]', f"'{name}', {p} * {w}, {w}", w
+        return f'{name}[{self.argument(z)}]', f"'{name}', {p} * {w}, {w}", w
 
     # One statement of a directed loop.
     def walk(self, x, far, uses):

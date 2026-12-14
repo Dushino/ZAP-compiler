@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (as procedures and types already could not).
 - A default parameter value that is wider than the parameter, and an omitted argument
   without a default value.
+- **A `long` value, a pointer or a struct as an index** (`arr[l]`, `p[l]`): an index is `byte` or `word`. Write
+  `arr[loww(l)]`; loops with a `long` counter are as fast with it as with a `word` counter.
 
 ### Zero page
 
@@ -56,7 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`word` loops over elements that stay in one page** (`for i = 0 to 100 / wa[i] = 0`) take 19 cycles per pass instead of 27.
 - **Loops with a `long` counter, start or end** are as fast as with `word` (also without `-O1`): only the bytes
   that can change are counted and compared, and arrays use the same hidden pointers.
-  `for i = 0 to 1000 / big[i] = 7` with `long i` takes 14 cycles per pass instead of 69.
+  `for i = 0 to 1000 / big[loww(i)] = 7` with `long i` takes 14 cycles per pass instead of 69.
 - **`l += 5`, `l -= b`, `w += 3`** (a `long` or `word` variable and one byte) take 13 cycles in most cases; `long` used to
   call a routine (over 100), `word` took up to 24 (also without `-O1`).
 - **`long` values compared with small constants or `word` values** need up to 10 cycles less (also without `-O1`).
@@ -103,8 +105,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`if f(a) + 1 < g(b) + 1`** (both sides computed, `byte` or `word`): the left value was lost when the function on
   the right side contained such a comparison itself, or `long` arithmetic.
-- **A `long` value as an index** (`arr[l]`, `p[l]`, `(p + l)^`, `@arr[l]`, also in fields and dimensions) read or wrote
-  a wrong element in nearly all cases.
+- **A `long` value as the offset of a pointer** (`(p + l)^`) read or wrote a wrong element in nearly all cases.
+  (The same was true for `arr[l]`, which is an error now.)
 - **`p += 3`** (1 to 3, also `-=`) with a pointer to a struct was refused by the assembler when the distance was
   longer than 255 bytes.
 - **ZAP procedures called from an interrupt handler** shared local variables, temporaries and

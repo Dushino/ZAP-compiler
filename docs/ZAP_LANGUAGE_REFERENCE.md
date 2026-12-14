@@ -2446,7 +2446,24 @@ proc array_example()
 end
 ```
 
-**Index type**: Any integer type (`byte`, `word`, `long`) may be used as an array index. The type decides how the address is computed: a `byte` index of an array with at most 256 bytes is an 8-bit offset in an index register, a `word` index always counts with all 16 bits, also for a small array. For `long` indices, only the low 16 bits are used; values ≥ 65536 wrap silently. No runtime bounds check is performed.
+**Index type**: An index is a `byte` or a `word`. The type decides how the address is computed:
+
+- `byte`: an 8-bit offset in an index register when the whole array has at most 256 bytes;
+- `word`: always counts with all 16 bits, also for a small array. `arr[low(w)]` gives the faster 8-bit offset.
+
+Anything else is an error: a `long` value (the address space has 16 bits, use `loww()`), a pointer, a struct.
+The value of a constant decides, not the type it was declared with: with `const long N = 5`, `arr[N]` is correct.
+The same holds for the subscript of a pointer, `p[i]`. No runtime bounds check is performed.
+
+```zap
+byte arr[10]
+
+proc index_types()
+    long l = 3
+    byte b
+    b = arr[loww(l)]            ; not arr[l]
+end
+```
 
 ### Array Address-Of Operator
 

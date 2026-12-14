@@ -292,7 +292,8 @@ def walk_initializer(
 
 
 # Built-in functions that neither write memory nor call user code.
-_PURE_BUILTINS: frozenset[str] = frozenset({'LOW', 'HIGH', 'LOWW', 'HIGHW', 'SIZEOF', 'PEEK'})
+PART_BUILTINS: frozenset[str] = frozenset({'LOW', 'HIGH', 'LOWW', 'HIGHW', 'SIZEOF'})   # a part of a value, or a constant
+_PURE_BUILTINS: frozenset[str] = PART_BUILTINS | {'PEEK'}
 BUILTIN_CALLS: frozenset[str] = _PURE_BUILTINS | {'POKE'}       # no routine is called for them
 
 

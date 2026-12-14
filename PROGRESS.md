@@ -1,5 +1,18 @@
 # Progress Tracker
 
+## An index is BYTE or WORD (2026-12-14)
+
+- **Decision of the user**: a LONG index makes no sense on this CPU; BYTE and WORD indices are handled differently (a WORD index
+  always counts with 16 bits, also for a small array; the shortcut with its low byte was rejected).
+- **`ExprTypeChecker._check_index_type()`**: a LONG value, a pointer or a struct in `[ ]` is an error, also for `p[i]`, `h.p[i]` and
+  every dimension. The last two used to be accepted and indexed with an address. Constants are judged by their value
+  (`const long N = 5`, `arr[N]`). The offset of a pointer, `(p + l)^`, can still be LONG.
+- **`arr[loww(l)]`** is the replacement. `codegen_loops._split()` looks into `LOWW()` (in 16 bits it is the same value), so loops with a
+  LONG counter have the same code as before with `arr[l]` (test 351: equal in all 4 variants).
+- **`_expr_has_calls()`**: `LOW`, `HIGH`, `LOWW`, `HIGHW`, `SIZEOF` (`ast_walker.PART_BUILTINS`) are not calls; values went through `MATH0` or the stack.
+- `tests/run_tests.py` works on Windows (not tried there yet): its own interpreter instead of `python3`, end of line, UTF-8.
+- `indexcombo.py` and `loopfuzz.py` write LONG values with `loww()`. Tests pass/361, fail/185–190.
+
 ## Parallel tests, word counters and ten more items of ToDo.md (2026-12-13)
 
 - **`tests/run_tests.py`** replaces the shell loops in the `Makefile`: as many tests at the same time as there are CPUs (`JOBS=n`),

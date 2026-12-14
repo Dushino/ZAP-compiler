@@ -628,7 +628,7 @@ __ZAP_endwhile_N:
 
 ##### Arrays in Loops
 
-The address of `big[i]` with a `word` or `long` index is a 16-bit sum. In a loop (`for`, `while`,
+The address of `big[i]` with a `word` index (or `big[loww(i)]` with a `long` counter) is a 16-bit sum. In a loop (`for`, `while`,
 `repeat`) the compiler computes it once and keeps it in a hidden pointer in zero page
 (`_PROC$FOR_PTR_N`), which moves together with the index:
 

@@ -1,4 +1,4 @@
-; A LONG value as an index, as an offset of a pointer and in an address: only its low 16 bits count.
+; A LONG value as an index (with LOWW), as an offset of a pointer and in an address: only its low 16 bits count.
 struct P
     byte x
     word y
@@ -30,11 +30,11 @@ P ^s = @pa
 long ^pl = @one
 
 func byte get(long i)
-    return big[i]
+    return big[loww(i)]
 end
 
 proc set(long i, byte v)
-    big[i] = v
+    big[loww(i)] = v
 end
 
 func long same(long x)
@@ -71,65 +71,65 @@ proc main()
     long i
     init()
     i = 299
-    r[0] = big[i]
-    r[1] = big[i + 1]
-    r[2] = big[i - 1]
-    r[3] = big[1 + i]
-    r[4] = wb[i]
-    r[5] = wb[i - one]
-    r[6] = lb[i]
-    r[7] = lb[i / 2]
-    r[8] = lb[i >> 1]
-    r[9] = big[i * 2]
-    r[10] = big[i % 100]
-    r[11] = big[i & $F0]
-    r[12] = p[i]
+    r[0] = big[loww(i)]
+    r[1] = big[loww(i + 1)]
+    r[2] = big[loww(i - 1)]
+    r[3] = big[loww(1 + i)]
+    r[4] = wb[loww(i)]
+    r[5] = wb[loww(i - one)]
+    r[6] = lb[loww(i)]
+    r[7] = lb[loww(i / 2)]
+    r[8] = lb[loww(i >> 1)]
+    r[9] = big[loww(i * 2)]
+    r[10] = big[loww(i % 100)]
+    r[11] = big[loww(i & $F0)]
+    r[12] = p[loww(i)]
     r[13] = (p + i)^
     r[14] = (i + p)^
-    r[15] = q[i]
+    r[15] = q[loww(i)]
     r[16] = (q + i)^
     r[17] = (@wb + i)^
-    r[18] = pa[i].y
-    r[19] = pa[i].l
+    r[18] = pa[loww(i)].y
+    r[19] = pa[loww(i)].l
     r[20] = (s + i)^.y
     r[21] = peek(@big + i)
     r[22] = get(i)
-    r[23] = big[same(i)]
-    r[24] = big[la[1]]
-    r[25] = big[la[k1]]
-    r[26] = big[m.l]
-    r[27] = big[pl^]
+    r[23] = big[loww(same(i))]
+    r[24] = big[loww(la[1])]
+    r[25] = big[loww(la[k1])]
+    r[26] = big[loww(m.l)]
+    r[27] = big[loww(pl^)]
     i = $12340000 + 299
-    r[28] = big[i]
-    r[29] = wb[i + 1]
-    r[30] = lb[i]
-    r[31] = p[i]
-    r[32] = pa[i].y
+    r[28] = big[loww(i)]
+    r[29] = wb[loww(i + 1)]
+    r[30] = lb[loww(i)]
+    r[31] = p[loww(i)]
+    r[32] = pa[loww(i)].y
     r[33] = big[loww(i)]
     ; computed in 32 bits: the sum of the two words does not fit into 16 bits
     w1 = 60000
     w2 = 30000
     i = 299 - 45000
-    r[34] = big[(w1 + w2) / 2 + i]
+    r[34] = big[loww((w1 + w2) / 2 + i)]
     i = 7
-    r[35] = small[i]
-    r[36] = small[i + 1]
-    r[37] = ws[i]
-    r[38] = ls[i]
-    r[39] = ls[-(-i)]
-    r[40] = ps[i].y
-    r[41] = m.a[i]
-    r[42] = grid[3][i]
-    r[43] = grid[i - 4][7]
-    r[44] = wide[i]
+    r[35] = small[loww(i)]
+    r[36] = small[loww(i + 1)]
+    r[37] = ws[loww(i)]
+    r[38] = ls[loww(i)]
+    r[39] = ls[loww(-(-i))]
+    r[40] = ps[loww(i)].y
+    r[41] = m.a[loww(i)]
+    r[42] = grid[3][loww(i)]
+    r[43] = grid[loww(i - 4)][7]
+    r[44] = wide[loww(i)]
     ; writing
     i = 299
-    big[i] = 99
-    wb[i] += 5
-    lb[i] = i
-    p[i + 1] = 98
+    big[loww(i)] = 99
+    wb[loww(i)] += 5
+    lb[loww(i)] = i
+    p[loww(i + 1)] = 98
     (q + i + 1)^ = 4660
-    pa[i].l -= 1
+    pa[loww(i)].l -= 1
     poke(@big + i + 2, 97)
     set(i + 3, 96)
     r[45] = big[299]
@@ -142,8 +142,8 @@ proc main()
     r[52] = big[302]
     r[53] = big[298]
     r[54] = big[303]
-    q = @wb[i]
-    s = @pa[i]
+    q = @wb[loww(i)]
+    s = @pa[loww(i)]
     p = p + i
     r[55] = q^
     r[56] = s^.y

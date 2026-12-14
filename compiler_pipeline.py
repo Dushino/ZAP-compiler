@@ -25,17 +25,13 @@ from codegen_loops import LoopPointer
 from dce import dce_block
 from asm_blocks import hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError, warn_once
-from ast_walker import (BUILTIN_CALLS, walk_expr, walk_stmt, walk_initializer, address_taken_names, asm_names, map_identifiers,
+from ast_walker import (BUILTIN_CALLS, PART_BUILTINS, walk_expr, walk_stmt, walk_initializer, address_taken_names, asm_names, map_identifiers,
                         stmt_bodies, stmt_exprs)
 from interrupts import TEMPS, InterruptContexts, save_fewer_registers
 from write_analysis import WriteAnalysis
 from collections import deque
 from dataclasses import fields, is_dataclass, replace
 from typing import Any, Callable, cast
-
-# Pseudo-function names handled in codegen that are excluded from call-graph
-# tracking (they take no real JSR and appear in no proc/func table).
-_BUILTIN_CALLS: frozenset = frozenset({"LOW", "HIGH", "SIZEOF", "LOWW", "HIGHW"})
 
 
 def _make_global_callbacks(ctx, global_symtab):
@@ -53,7 +49,7 @@ def _make_global_callbacks(ctx, global_symtab):
             ctx["used_globals"].add(key)
 
     def on_call(node):
-        if node.name.upper() not in _BUILTIN_CALLS:
+        if node.name.upper() not in PART_BUILTINS:
             ctx["func_calls"].add(node.name)
 
     return on_ident, on_call
@@ -1288,7 +1284,7 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
         if expr is None:
             return names
         walk_expr(expr, on_call_expr=lambda node: names.add(node.name))
-        return names - _BUILTIN_CALLS
+        return names - PART_BUILTINS
 
     def _add_sibling_edges_for_call(callee_name: str, args: list) -> None:
         """For a call foo(a0, ..., an), add interference edges for the

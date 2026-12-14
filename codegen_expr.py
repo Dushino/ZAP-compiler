@@ -33,7 +33,7 @@ from interrupts import TEMPS, InterruptContexts, changed_registers, context_name
 from asm_model import KNOWN_OPS
 from regopt import VOLATILE_MARK
 from write_analysis import WriteAnalysis
-from ast_walker import expr_key
+from ast_walker import PART_BUILTINS, expr_key
 from sema import const_literal
 from sema_shared import case_label_value
 from sema_expr import ExprTypeChecker, pointer_subscript
@@ -719,11 +719,13 @@ class CodeGen:
             return False
         return walk(expr)
 
+    # True when evaluating an expression has side effects or runs code that can use every temporary.
     def _expr_has_calls(self, expr) -> bool:
-        """Return True if expr contains any CallExpr nodes (has side effects)."""
+        """True when a routine is called, or for PEEK, which can read a hardware register.  LOW(x) …
+        LOWW(x) are only a way to write a part of x."""
         from ast_nodes import CallExpr, BinaryExpr, UnaryExpr, SubscriptExpr, DerefExpr, FieldAccess
         if isinstance(expr, CallExpr):
-            return True
+            return expr.name.upper() not in PART_BUILTINS or any(self._expr_has_calls(a) for a in expr.args)
         if isinstance(expr, BinaryExpr):
             return self._expr_has_calls(expr.left) or self._expr_has_calls(expr.right)
         if isinstance(expr, UnaryExpr):
@@ -4199,10 +4201,7 @@ class CodeGen:
         self.suppress_byte_return_x = True
         self.force_word_result = False
         try:
-            if self.tc_check(index).sem_type.is_long:
-                self._gen_operand(index, False)
-            else:
-                self.gen_expr(index)
+            self.gen_expr(index)
         finally:
             self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
         if scale & (scale - 1) == 0:
