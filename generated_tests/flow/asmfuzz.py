@@ -69,9 +69,16 @@ class Gen:
         elif k == 12:
             self.op(r.choice(['INX', 'INY', 'DEX', 'DEY'] + ['INA', 'DEA'] * self.c02))
         elif k == 13:
-            self.op(f'{r.choice(["INC", "DEC", "ASL", "LSR", "ROL"])} {r.choice(BYTES)}')
+            self.op(f'{r.choice(["INC", "DEC", "ASL", "LSR", "ROL", "ROR"])} {r.choice(BYTES)}')
         elif k == 14:
             self.op(r.choice(['CLC', 'SEC']), f'{r.choice(["ADC", "SBC"])} {r.choice([self.imm(), self.src()])}')
+            if r.random() < 0.15:
+                skip = self.new('NO_V')
+                self.op(f'{r.choice(["BVC", "BVS"])} {skip}', f'INC {r.choice(BYTES)}')
+                self.code.append(skip + ':')
+            elif r.random() < 0.3:              # the next byte of the same sum
+                self.op(f'STA {r.choice(BYTES)}', f'LD{r.choice("AAX")} {r.choice([self.imm(), self.src()])}',
+                        f'{r.choice(["ADC", "SBC"])} {r.choice([self.imm(), self.src()])}')
         elif k == 15:
             self.op(f'{r.choice(["AND", "ORA", "EOR"])} {r.choice([self.imm(), self.src()])}')
         elif k == 16:
@@ -99,7 +106,8 @@ class Gen:
             self.straight()
             self.op(f'PL{y}')
         elif k == 23:
-            self.op(r.choice(['LSR A', 'ASL A', 'ROL A']))
+            self.op(*[f'LDA {self.imm()}'] * r.randrange(2), *([f'ST{r.choice("AXY")} {r.choice(BYTES)}'] * r.randrange(2)),
+                    r.choice(['LSR A', 'ASL A', 'ROL A', 'ROR A']), *([f'{r.choice(["ROL", "ROR"])} {r.choice(BYTES)}'] * r.randrange(2)))
         elif self.routines:
             self.op(f'JSR {r.choice(self.routines)}')
         elif r.random() < 0.5:
@@ -324,7 +332,8 @@ def assemble(lines):
     return result
 
 
-BRANCH = {'BEQ': ('z', 1), 'BNE': ('z', 0), 'BCC': ('c', 0), 'BCS': ('c', 1), 'BMI': ('n', 1), 'BPL': ('n', 0)}
+BRANCH = {'BEQ': ('z', 1), 'BNE': ('z', 0), 'BCC': ('c', 0), 'BCS': ('c', 1), 'BMI': ('n', 1), 'BPL': ('n', 0),
+          'BVC': ('v', 0), 'BVS': ('v', 1)}
 
 
 # Run; returns (final memory, accesses to _VOL) or None when the limit is exceeded.
@@ -334,7 +343,7 @@ def run(lines, seed):
     mem = {a: rnd.choice([0, 1, 2, 5, 0x80, 0xFF, rnd.randrange(256)]) for a in [*range(0x80, 0xA0), *range(0x2000, 0x2100), *range(0x3000, 0x3100)]}
     mem[0x88], mem[0x89], mem[0x8C], mem[0x8D] = 0, 0x30, 0x80, 0x30
     reg = {'A': 0x5A, 'X': 0x3C, 'Y': 0xC3}
-    f = {'n': 0, 'z': 0, 'c': 0}
+    f = {'n': 0, 'z': 0, 'c': 0, 'v': 0}
     stack, trace, pc, steps = [], [], 0, 0
     vol = ADDR['_VOL']
 
@@ -404,8 +413,9 @@ def run(lines, seed):
             else:
                 mem[addr] = v
         elif op in ('ADC', 'SBC'):
-            v = reg['A'] + (val if op == 'ADC' else 255 - val) + f['c']
-            f['c'] = v >> 8
+            other = val if op == 'ADC' else 255 - val
+            v = reg['A'] + other + f['c']
+            f['c'], f['v'] = v >> 8, (reg['A'] ^ v) & (other ^ v) & 0x80 and 1
             reg['A'] = nz(v & 255)
         elif op == 'AND':
             reg['A'] = nz(reg['A'] & val)

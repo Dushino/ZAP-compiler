@@ -293,6 +293,7 @@ def walk_initializer(
 
 # Built-in functions that neither write memory nor call user code.
 _PURE_BUILTINS: frozenset[str] = frozenset({'LOW', 'HIGH', 'LOWW', 'HIGHW', 'SIZEOF', 'PEEK'})
+BUILTIN_CALLS: frozenset[str] = _PURE_BUILTINS | {'POKE'}       # no routine is called for them
 
 
 # Names (upper-case) of variables used as the root of an @ operand in a routine.

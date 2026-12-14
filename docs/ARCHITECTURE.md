@@ -196,14 +196,14 @@ Reference.
 | `+ - & \| ^`, 8/16 bits | `_gen_inline_alu` — inline code, no runtime routine |
 | `<< >>`, 8/16 bits | `_gen_shift` |
 | `* / %` up to 16 bits | `_gen_mul_div_const` (constants: shifts, additions, masks), `_gen_mul_div_16` (runtime routine) |
-| any operation in 32 bits | `_gen_math_binop` — `MATH0 op MATH1` |
+| any operation in 32 bits | `_gen_math_binop` — `MATH0 op MATH1`; shifts by a constant and `* / %` by a power of two are inline (`_emit_shifted_bytes()`: whole bytes are moved, only the remaining bits are shifted) |
 
 `_gen_inline_alu` decides how the first operand survives the evaluation of the second one:
 
 1. The right operand is addressable (`_direct_operand`): compute the left one, then
    `ADC m` / `SBC m` / `AND m` directly from memory.
 2. The left operand is addressable and nothing in the right one can change it
-   (`_can_read_late`): compute the right one first. Subtraction uses `EOR #$FF / SEC / ADC m`.
+   (`_can_read_late`; for a call it asks `WriteAnalysis.may_write()`): compute the right one first. Subtraction uses `EOR #$FF / SEC / ADC m`.
 3. Otherwise the left value waits in `TMP1` or on the CPU stack. `_gen_with_saved_left()`
    generates the code of the right operand and then looks at it. `TMP1` is used only if that
    code neither mentions `TMP1` nor contains a `JSR`.
@@ -217,8 +217,21 @@ Where only the low bytes of a LONG value are needed (an index, an offset of a po
 leaves them in A / X (`_gen_low_bytes()`): `+ - & | ^` are computed in 8 or 16 bits, anything that depends on the
 high bytes (`/ % >>`) in 32.
 
+8/16-bit comparisons have one path, `_emit_narrow_compare()`. A constant is always on the right side and `x <= 5`,
+`x > 5` become `x < 6`, `x >= 6`. Two addressable operands are compared in memory (`_emit_direct_compare()`: `LDA a / CMP b /
+LDA a+1 / SBC b+1 / BCC`; with a constant the high byte is tested first). Otherwise one operand is computed into A / X and
+the other one is compared from memory or from the place where `_gen_with_saved_left()` kept it. `_gen_bool_value()` shifts
+the carry into A when it is the result.
+
 Comparisons of multi-byte values (`_emit_wide_compare_ops()`) begin with the highest byte. High bytes that are 0 on one
 side (`l < 500`, `l < w`) are tested together: `LDA l+3 / ORA l+2 / BNE`.
+
+**Byte by byte.** `_try_wide_assign()` stores `a = b`, `a = b op c` and shifts of WORD and LONG values without `MATH0`.
+`_prepare_operands()` finds the bytes of all operands: variables, fields, elements of small arrays, elements that a loop
+pointer follows, values behind a pointer in zero page (`_pointed_bytes()`), and at most one element whose address is
+computed into `TMP0`. A byte of the destination is stored before the next byte of the sources is read. Therefore
+`_bytes_can_be_moved()` refuses what could overlap: a pointer that may point to a part of the destination, the pointer
+itself as the destination (`p = p^.next`), and a local variable that shares its place with the pointer.
 
 ### Memory Locations
 
@@ -266,7 +279,6 @@ Complex operations are delegated to generated subroutines appended to the output
 | `MOD8`, `MOD16_8`, `MOD16`, `MOD32` | modulo |
 | `ADD32`, `SUB32`, `NEG32` | 32-bit addition, subtraction, negation |
 | `LSHIFT32` / `RSHIFT32` | 32-bit shifts |
-| `COPY_BYTES` | Byte copy; X = count (1–255), TMP0=src, TMP2=dst |
 | `COPY_BYTES16` | Byte copy; TMP4/TMP4+1 = 16-bit count, for blocks > 255 bytes |
 
 **LONG-target widening:** When the target is `long`, arithmetic and bitwise sub-expressions
@@ -283,18 +295,21 @@ Arrays with `ListInit` or `StringInit` initializers are stored as ROM data and c
 
 | Array size (bytes) | Strategy |
 |---|---|
-| ≤ 8 | Inline indexed stores (`LDA rom_label+n; STA ram_label+n`) |
-| 9 – 255 | `COPY_BYTES` subroutine (8-bit count in X) |
-| ≥ 256 | `COPY_BYTES16` subroutine (16-bit count in TMP4/TMP4+1) |
+| ≤ 4, or ≤ 2 elements | Constants are stored directly |
+| more | `_emit_block_copy()`, see below |
+
+`_emit_block_copy()` is the only code that copies a block (initial values, strings, arrays, structs, parameters):
+
+| Size (bytes) | Code |
+|---|---|
+| ≤ 4, both addresses constant | `LDA src+n / STA dst+n` |
+| ≤ 128 | a loop down: `LDX #n-1 / L: LDA src,X / STA dst,X / DEX / BPL L`, with a pointer `(p),Y` and Y |
+| ≤ 256, and volatile objects | a loop up |
+| more | `COPY_BYTES16` subroutine (16-bit count in TMP4/TMP4+1) |
 
 ### Array Assignment (Runtime Copy)
 
-`dst_arr = src_arr` (where both are array identifiers of the same type and dimensions) is dispatched by `gen_assign()` to `_gen_string_copy()`. This loads TMP0=src address, TMP2=dst address, then:
-
-| Total bytes | Runtime call |
-|---|---|
-| 1 – 255 | `LDX #count; JSR COPY_BYTES` |
-| ≥ 256 | `LDA/STA TMP4/TMP4+1 = count; JSR COPY_BYTES16` |
+`dst_arr = src_arr` (where both are array identifiers of the same type and dimensions) is dispatched by `gen_assign()` to `_gen_string_copy()`. It copies the whole array with `_emit_block_copy()`.
 
 Supported element types: BYTE, WORD, LONG, and multi-dimensional arrays of any of the above. Assignment between arrays-of-structs is rejected at compile time with an error.
 
@@ -302,10 +317,10 @@ Supported element types: BYTE, WORD, LONG, and multi-dimensional arrays of any o
 
 `_gen_struct_copy(dst, src)` copies a struct value from any location to any location: a
 variable, an array element, a field, `p^`, a const struct (ROM) or the return buffer of a
-function (`__RETBUF_FUNCNAME`). `_gen_two_addresses()` puts the source address into `TMP0`
-and the destination into `TMP2`, then `COPY_BYTES` is called. Initializers and struct
-parameters use the same function; the comparison of structs uses `_gen_two_addresses()`
-with `MEMCMP`.
+function (`__RETBUF_FUNCNAME`). `_block_place()` finds the places that need no computation (a constant address, a pointer
+in zero page); one computed address goes to `TMP0`, two of them to `TMP0` and `TMP2` (`_gen_two_addresses()`). Then
+`_emit_block_copy()` copies the bytes. Initializers and struct parameters use the same function; the comparison of
+structs uses `_gen_two_addresses()` with `MEMCMP`.
 
 ### Constant Data
 
@@ -338,6 +353,8 @@ For struct-returning functions, the compiler generates a global BSS buffer `__RE
 - `peephole_optimize()` works only with control flow: tail calls (`JSR f / RTS` → `JMP f`),
   jumps to the next label, branch threading, code after `JMP` / `RTS`, unreferenced labels,
   branch inversion.
+
+The last pass of all, also without `-O1`, is `CodeGen.short_jumps()`: `JMP` to a near label → `BRA` (65C02).
 
 The older text rules (dead `LDX #0`, `LDA`/`STA` pairs, `CMP #0`, 16-bit stores through
 registers, repeated immediates) were removed on 2026-12-12. They compared instruction text
@@ -379,6 +396,9 @@ only where it can differ):
 - store of the value a cell already holds, or store overwritten before it is read, removed;
 - zero stored with `STZ` (65C02) or a register holding zero (6502);
 - `(p),Y` with Y = 0 → `(p)` (65C02);
+- arithmetic with known values: the result of `ADC`, `SBC`, `AND`, shifts, `INX` … is loaded instead (`_known_result()`), also
+  over a carry that is known; `+ 0` is removed. Not for `ADC` and `SBC` in a program that contains `SED`;
+- `CMP n` → `CPX n` / `CPY n` when X or Y holds the same value and A is not needed behind it;
 - `INC m / LDY m` with Y = m → `INY / STY m`; `LDA m` → `LDA #n` when m has a known value;
 - `LDA #n / STA a … LDA #n / STA b` → `LDX #n / STX a … STX b` when X (or Y) is free.
 
@@ -424,7 +444,8 @@ finds something, and the analysis starts again:
    `TYA` when Y = o. A longer step becomes `… / ADC #8 / TAY / STY o` when `o` is loaded into Y again;
    `INC i` is also done in the register when `i` is loaded into it again behind it (the carry of
    a WORD variable is between them), and a variable that the loop only counts and compares is
-   kept in a register that the loop does not use. The last one may take a register that the
+   kept in a register that the loop does not use (`_counter_in_free_register()`; when A = i is needed at the
+   beginning of every pass, `TXA` is put there, so that A is free for the test of the high byte). The last one may take a register that the
    routine has kept so far (`register_liveness()` finds out whether a caller needs it); the
    summaries of the routines are then computed again;
 5. `LDA #n / STA v` in a loop that does not use X or Y → `LDY #n` in front of it, `STY v`;
@@ -436,7 +457,7 @@ finds something, and the analysis starts again:
 Conditions: the register and N/Z are dead where the new load is inserted; the number of inserted
 loads is not higher than the number of removed ones; volatile variables and variables written
 by an interrupt handler (`#INTERRUPT`, code that ends with `RTI` or jumps to an unknown address) are not
-considered. Two changes that could influence each other are never made after one analysis.
+considered, unless only this handler uses them (`InterruptContexts.private_labels()`). Two changes that could influence each other are never made after one analysis.
 
 Tests: `generated_tests/flow/asmfuzz.py` (random assembly, both versions run in an emulator),
 `fuzz.py` (random ZAP programs in four variants), `check_loops.py` (what stays in a loop),
@@ -465,6 +486,9 @@ jumps to the operating system and that nobody calls.
 - A LONG result is in `__MATH0` of the context of the *function*; `_long_results()` copies it behind the
   `JSR` when the caller belongs to another context.
 - A routine called from two contexts belongs to the handler; `_warn_shared_with_interrupt()` reports it.
+- A variable that only one context mentions cannot be changed by an interrupt while its code runs: global ones are in
+  `WriteAnalysis.one_context`, `private_labels()` adds local variables and temporaries for `regopt.py`. So loops in
+  handlers are optimised like those of the main program. `RTI` restores the flags, and local variables are dead there.
 
 Test: `generated_tests/flow/irqfuzz.py` runs programs in an emulator and interrupts them at random
 instructions; the results of the main program and of the handlers must be as without the other one,
@@ -521,8 +545,9 @@ value as inside of the whole index, where arithmetic is done in 32 bits (`_sum_w
 
 `_gen_countdown()`: when the code of the body (after it has been generated) does not mention the
 variable of a FOR loop, the variable counts the remaining passes, every byte the rounds of the one below.
-`_is_free()` checks that nobody
-can read it: local, not static, its address not used, no jump to the end of the loop.
+`_is_free()` checks that nobody can read it: no jump to the end of the loop, and `WriteAnalysis.is_private()`: a
+local variable whose address is not used, or a global one when the body calls nothing, has no `return` and no ASM block,
+and neither a pointer nor an interrupt handler can reach it.
 
 A byte whose index has a constant high byte (a BYTE variable, or a WORD or LONG variable of a FOR loop
 with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_location`).

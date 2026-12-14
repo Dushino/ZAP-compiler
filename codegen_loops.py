@@ -37,7 +37,7 @@ from ast_nodes import (
     ForStmt, Identifier, IfStmt, IntLiteral, RepeatUntilStmt, ReturnStmt, SubscriptExpr,
     SwitchStmt, UnaryExpr, UnOp, WhileStmt,
 )
-from ast_walker import expr_key, stmt_bodies, walk_stmt
+from ast_walker import BUILTIN_CALLS, expr_key, stmt_bodies, walk_stmt
 from constfold import const_is_true, const_value, fold_expr
 from constsubst import subst_const
 from errors import SemanticError
@@ -302,7 +302,7 @@ class LoopCodegen:
         def visit(node) -> None:
             """Statements and expressions."""
             if isinstance(node, (CallStmt, CallExpr)):
-                found.append(node.name.upper() not in ('PEEK', 'POKE', 'LOW', 'HIGH', 'LOWW', 'HIGHW', 'SIZEOF'))
+                found.append(node.name.upper() not in BUILTIN_CALLS)
             elif isinstance(node, BinaryExpr) and node.op in (BinOp.MUL, BinOp.DIV, BinOp.MOD):
                 n = self.cg._try_eval_const(node.right)
                 found.append(n is None or n & n - 1 != 0)
@@ -707,6 +707,11 @@ class LoopCodegen:
         """Only with -O1 the offset stays in a register."""
         return (self.cg.optimize and scale == 1 and isinstance(index, Identifier)
                 and any(lp.offset is not None for lp in self._active))
+
+    # True inside of a loop with any hidden pointer.
+    def has_pointers(self) -> bool:
+        """location() may know an element without computing its address."""
+        return bool(self._active)
 
     # True inside of a loop with an offset.
     def has_offsets(self) -> bool:
@@ -1167,7 +1172,7 @@ class LoopCodegen:
         next_value = (BinaryExpr(st.var, BinOp.ADD, step_expr) if up
                       else BinaryExpr(st.var, BinOp.SUB, IntLiteral(-cast(int, step))))
         followers = [lp for lp in self._active if lp.var == sym.asm_name()]
-        if passes is not None and self._is_free(sym, followers, rng, body, lbl_end):
+        if passes is not None and self._is_free(st, sym, followers, rng, body, lbl_end):
             self._move_scaled(followers, rng.step)
             self._gen_countdown(st.var, passes, end_var, rng, (before, assigned, body), lbl_body)
         elif exact and step == 1 and rng.end is not None and not rng.end & 0xFF and rng.span < 3:
@@ -1188,12 +1193,13 @@ class LoopCodegen:
         self._leave(pointers)
 
     # True when the code of a body does not need the variable of its FOR loop.
-    def _is_free(self, sym: Symbol, followers: list[LoopPointer], rng: ForRange, body: int, lbl_end: str) -> bool:
-        """Nobody else can read it either: a local variable whose address is not used.  There is no
-        BREAK, because the value would be needed behind the loop."""
+    def _is_free(self, st: ForStmt, sym: Symbol, followers: list[LoopPointer], rng: ForRange, body: int,
+                 lbl_end: str) -> bool:
+        """Nobody else can read it either, see WriteAnalysis.is_private().  There is no BREAK, because the
+        value would be needed behind the loop."""
         cg = self.cg
-        if (not self._is_counter(sym) or not sym.proc_name or sym.is_static or not rng.untouched or rng.step is None
-                or sym.name.upper() in cg.writes.taken_locals
+        if (not self._is_counter(sym) or not rng.untouched or rng.step is None
+                or not cg.writes.is_private(st.var.name, sym, st.body)
                 or any(lp.scale == 1 or lp.offset is not None and abs(rng.step) * lp.scale > 255 for lp in followers)):
             return False
         wanted = re.compile(rf"(?<![\w$])(?:{re.escape(sym.asm_name())}|{re.escape(lbl_end)})(?![\w$])")

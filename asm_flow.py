@@ -738,6 +738,18 @@ class Facts:
         return next((f[1] for f in facts if f[0] == 'imm'), None)
 
 
+# Registers and flags that are needed in front of a node when `out` are needed behind it.
+def needed_before(node: Node, out: frozenset[str]) -> frozenset[str]:
+    """A called routine can let the value of a register through."""
+    routine: Routine | None = node[1].routine if _is_op(node, 'JSR') else None
+    if routine is not None:
+        return routine.uses | out & routine.through | (routine.nz_from if NZ & out else NONE)
+    if node[0] == 'barrier':
+        return ALL
+    use, d = effects(node)
+    return frozenset((out - d) | use)
+
+
 # Registers and flags needed behind every node, computed without the contract of Flow.returns().
 def register_liveness(flow: Flow, routines: Routines, procedures: set[str], asm_calls: bool) -> list[frozenset[str]]:
     """Value at the entry of the node.  The result is valid until a routine stops keeping a register."""
@@ -759,14 +771,7 @@ def register_liveness(flow: Flow, routines: Routines, procedures: set[str], asm_
         out = out.union(*(live_in[j] for j in flow.succ[i]))
         again = list(ends_of.get(i, ())) if out != live_out[i] else []
         live_out[i] = out
-        routine: Routine | None = node[1].routine if _is_op(node, 'JSR') else None
-        if routine is not None:
-            before = routine.uses | out & routine.through | (routine.nz_from if NZ & out else NONE)
-        elif node[0] == 'barrier':
-            before = ALL
-        else:
-            use, d = effects(node)
-            before = frozenset((out - d) | use)
+        before = needed_before(node, out)
         if before != live_in[i]:
             live_in[i] = before
             again += flow.preds[i]
@@ -842,6 +847,8 @@ class LoopPass:
                     self._constant_in_free_register(loops)
                 if not self._changed():
                     self._load_by_step()
+                if not self._changed():
+                    self._counter_in_free_register(loops, loads=True)
                 if not self._changed():
                     self._known_tests()
         return self._changed()
@@ -1458,8 +1465,9 @@ class LoopPass:
         return False
 
     # INC i … LDA i / CMP n in a loop that does not use X or Y → LDX i in front of it and INX … CPX n.
-    def _counter_in_free_register(self, loops: list[Loop]) -> None:
-        """The innermost loops first.  i stays up to date in memory (STX i behind INX).  Registers
+    def _counter_in_free_register(self, loops: list[Loop], loads: bool = False) -> None:
+        """loads: also when the loop loads i but does not compare it (LDA i → TXA, one cycle).
+        The innermost loops first.  i stays up to date in memory (STX i behind INX).  Registers
         that the callers do not need are free, too: the routine then does not keep them any more
         (`breaks_contract`: the summaries of the routines have to be computed again), so a loop
         that calls a changed routine has to wait for the next analysis."""
@@ -1471,19 +1479,21 @@ class LoopPass:
             """One loop and those inside."""
             for inner in loop.inner:
                 visit(inner)
-            counter = self._find_counter(loop)
-            if counter is None:
+            counters = self._counters(loop)
+            if not counters:
                 return
             if not live:
                 live.extend(register_liveness(self.flow, self.routines, self.procedures, self.code.asm_calls))
-            key, steps, tests = counter
+            counter = self._find_counter(loop, counters, live, loads)
             places = [self._place(p, i) for p, i in loop.entries]
-            if not loop.closed or None in places or len(places) > 2 or any(NZ & live[i] for i in loop.heads):
+            if (counter is None or not loop.closed or None in places or len(places) > 2
+                    or any(NZ & live[i] for i in loop.heads)):
                 return
+            key, steps, tests, again, needed = counter
             part = self._parts[min(loop.nodes)]
             called = self._called_parts(loop)
             for r in 'XY':
-                other = self._only_tests(loop, r, live)
+                other = self._only_tests(loop, r, needed)
                 if (other is None or any(r in live[i] for i in loop.heads) or (part, r) in changed | relied
                         or any((c, r) in changed for c in called)):
                     continue
@@ -1501,16 +1511,18 @@ class LoopPass:
                     self._compare_with(i, r)
                 for i in other:
                     self._compare_with(i, 'A')
+                for i in again:
+                    self.insert.setdefault(self.code.line[i] + 1, []).append(f'T{r}A')
                 return
 
         for loop in loops:
             visit(loop)
 
-    # A variable that a loop changes only by INC / DEC and compares in A: (key, steps, tests).
-    def _find_counter(self, loop: Loop) -> tuple[tuple, list[int], list[int]] | None:
-        """The steps and the LDA of the tests are nodes."""
+    # Variables that a loop changes only by INC / DEC: {key: steps}; those that it compares first.
+    def _counters(self, loop: Loop) -> dict[tuple, list[int]]:
+        """The steps are nodes."""
         steps: dict[tuple, list[int]] = {}
-        tests: dict[tuple, list[int]] = {}
+        tested: set[tuple] = set()
         for i in sorted(loop.nodes):
             kind, val = self.nodes[i]
             if (kind != 'ins' or val.mode != 'abs' or val.key is None or val.volatile
@@ -1518,29 +1530,57 @@ class LoopPass:
                 continue
             if val.op in ('INC', 'DEC'):
                 steps.setdefault(val.key, []).append(i)
-                if val.op == 'DEC' and NZ & val.live_out:
-                    tests.setdefault(val.key, [])       # DEC i / BNE: the step is the test
-            test = self._test(i)
-            if test is not None and 'A' not in self.nodes[test][1].live_out:
-                tests.setdefault(val.key, []).append(i)
-        for key, at in sorted(steps.items(), key=lambda step: not tests.get(step[0])):
-            if key not in tests or any(self.facts.writes_cell(self.nodes[i], key) for i in loop.nodes if i not in at):
-                continue
-            if tests[key] or not any(self.nodes[i][0] == 'ins' and self.nodes[i][1].key == key
-                                     for i in loop.nodes if i not in at):
-                return key, at, tests[key]
+            if self._test(i) is not None or val.op == 'DEC' and NZ & val.live_out:
+                tested.add(val.key)         # (DEC i / BNE: the step is the test)
+        return {key: steps[key] for key in sorted(steps, key=lambda key: key not in tested)
+                if key in tested and not any(self.facts.writes_cell(self.nodes[i], key)
+                                             for i in loop.nodes if i not in steps[key])}
+
+    # The counter to be kept in X or Y: (key, steps, tests LDA i / CMP n, heads where A = i is
+    # needed, what is needed in front of every node when it is loaded again there), or None.
+    def _find_counter(self, loop: Loop, counters: dict[tuple, list[int]], live: list[frozenset[str]], loads: bool
+                      ) -> tuple[tuple, list[int], list[int], list[int], dict[int, frozenset[str]]] | None:
+        """counters: see _counters(); loads: see _counter_in_free_register()."""
+        for key, steps in counters.items():
+            again = [i for i in loop.heads if 'A' in live[i] and ('cell', key) in self.facts.before[i][0]]
+            needed = self._needed_in(loop, live, again)
+            tests = [i for i in sorted(loop.nodes) if self.nodes[i][0] == 'ins' and self.nodes[i][1].key == key
+                     and (last := self._test(i)) is not None and not any('A' in needed[j] for j in self.flow.succ[last])]
+            uses = {self.nodes[i][1].op for i in loop.nodes if i not in steps
+                    and self.nodes[i][0] == 'ins' and self.nodes[i][1].key == key}
+            if tests or not uses or loads and 'LDA' in uses:
+                return key, steps, tests, again if tests else [], needed if tests else self._needed_in(loop, live, [])
         return None
 
+    # What is needed in front of the nodes of a loop, and of those where it ends, when A is loaded behind some labels.
+    def _needed_in(self, loop: Loop, live: list[frozenset[str]], loaded: list[int]) -> dict[int, frozenset[str]]:
+        """live: what is needed without these loads."""
+        needed = {j: live[j] for i in loop.nodes for j in self.flow.succ[i]} | {i: live[i] for i in loop.nodes}
+        if not loaded:
+            return needed
+        needed.update({i: NONE for i in loop.nodes})
+        work = sorted(loop.nodes)
+        while work:
+            i = work.pop()
+            out = ALL if self.flow.exit_all[i] else NONE
+            before = needed_before(self.nodes[i], out.union(*(needed[j] for j in self.flow.succ[i])))
+            if i in loaded:
+                before -= {'A'}
+            if before != needed[i]:
+                needed[i] = before
+                work += [p for p in self.flow.preds[i] if p in loop.nodes]
+        return needed
+
     # Tests LDX m / CPX n in a loop that uses X for nothing else and where A can do the same; else None.
-    def _only_tests(self, loop: Loop, r: str, live: list[frozenset[str]]) -> list[int] | None:
-        """An empty list: the loop does not use the register at all."""
+    def _only_tests(self, loop: Loop, r: str, needed: dict[int, frozenset[str]]) -> list[int] | None:
+        """An empty list: the loop does not use the register at all.  needed: see _needed_in()."""
         tests: list[int] = []
         covered: set[int] = set()
         for i in sorted(loop.nodes):
             if i in covered or not any(r in part for part in effects(self.nodes[i])):
                 continue
             last = self._test(i, r)
-            if last is None or any({'A', r} & live[j] for j in self.flow.succ[last]):
+            if last is None or any({'A', r} & needed[j] for j in self.flow.succ[last]):
                 return None
             tests.append(i)
             covered.update(range(i, last + 1))

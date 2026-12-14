@@ -14,7 +14,7 @@ usage: combo.py [filter-substring]
 """
 import itertools, os, re, subprocess, sys, concurrent.futures as cf
 
-ROOT = '/home/dusan/src/ZAP-compiler'
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'generated_tests/combo/out')
 WID = {'B': 1, 'W': 2, 'L': 4}
 TN = {'B': 'byte', 'W': 'word', 'L': 'long'}

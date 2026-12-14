@@ -22,10 +22,11 @@ and applies, one at a time and re-analysing after every change, until nothing ch
   * load of a value another register holds → transfer (TAX/TAY/TXA/TYA);
   * redundant transfer → removed;
   * LDA m / … / TAY → LDY m, when A is not needed otherwise (_load_where_needed);
-  * operand with a known value (CMP m, ADC m, AND m …) → immediate;
+  * operand with a known value (CMP m, ADC m, AND m …) → immediate; known result → load of it;
   * dead register-only instruction (no live result, no side effect) → removed;
   * load that only re-creates N/Z already valid → removed;
   * CMP/CPX/CPY #0 whose N/Z already reflect the register → removed;
+  * CMP n → CPX n / CPY n when X or Y holds the same value and A is not needed behind it;
   * redundant CLC/SEC → removed;
   * store of the value the cell already holds, or store overwritten before any read
     → removed (any non-volatile variable; memory is live at JSR / RTS / indirect access);
@@ -44,12 +45,18 @@ Usage (compiler_pipeline.py, -O1 only):
 from __future__ import annotations
 
 import bisect
+import re
 from typing import cast
 
 from asm_flow import Code, Facts, Flow, LoopPass, Routine, Routines, effects, stores_only
 from asm_model import (ALL, BRANCH_FLAG, FLAGS, NZ, STORE_OPS, VOLATILE_MARK, Ins, Resolver, imm_value, is_imm, mem_rw,
                        use_def)
 
+# The only way into the decimal mode (an ASM block), for which ADC and SBC are not computed here
+_SED_RE = re.compile(r'\s*(?:@?\w+:)?\s*SED\b', re.IGNORECASE)
+# Instructions that compute a new value of A, X or Y from the old one
+_CHANGES: frozenset[str] = frozenset({'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'INA', 'DEA', 'INX', 'DEX', 'INY', 'DEY'})
+_ON_A: frozenset[str] = frozenset({'ASL', 'LSR', 'ROL', 'ROR', 'INC', 'DEC'})      # ... when they have no operand
 # Instructions that read a value, apart from the loads
 _VALUE_OPS: frozenset[str] = frozenset({'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY'})
 # 65C02 instructions with the (zp) addressing mode
@@ -82,8 +89,9 @@ class _State:
 class _Segment:
     """Instructions of one segment plus forward/backward analysis results."""
 
-    def __init__(self, ins: list[Ins], first: int, taken: frozenset[str]) -> None:
+    def __init__(self, ins: list[Ins], first: int, taken: frozenset[str], decimal: bool) -> None:
         self.ins = ins
+        self.decimal = decimal             # the program uses the decimal mode of ADC and SBC
         self.taken = taken                 # variables that can be reached through a pointer
         self.first = first                 # node index of the first instruction
         self.entry = _State()              # what is known at the beginning
@@ -132,7 +140,7 @@ class _Segment:
 
     # Apply one instruction to a copy of the state.
     def _transfer(self, ins: Ins, st_in: _State) -> _State:
-        """Value numbering with simple constant folding (no ADC/SBC folding: D flag)."""
+        """Value numbering with simple constant folding."""
         st = st_in.copy()
         op, mode = ins.op, ins.mode
 
@@ -195,42 +203,35 @@ class _Segment:
             nv = None
             if op in ('INC', 'DEC') and is_imm(cur):
                 nv = ('imm', (cur[1] + (1 if op == 'INC' else -1)) & 0xFF)
+            if op in ('ASL', 'LSR', 'ROL', 'ROR'):
+                nv, st.c = self._shift(op, cur, st.c)
             nv = nv or fresh()
             store(nv)
             st.nz = nv if op not in ('TRB', 'TSB') else fresh('z')
-            if op in ('ASL', 'LSR', 'ROL', 'ROR'):
-                st.c = None
         elif op in ('ASL', 'LSR', 'ROL', 'ROR'):
-            cur = st.reg.get('A')
-            nv = nc = None
-            if is_imm(cur):
-                x = cur[1]
-                if op == 'ASL':
-                    nv, nc = (x << 1) & 0xFF, x >> 7
-                elif op == 'LSR':
-                    nv, nc = x >> 1, x & 1
-                elif op == 'ROL' and st.c is not None:
-                    nv, nc = ((x << 1) | st.c) & 0xFF, x >> 7
-                elif op == 'ROR' and st.c is not None:
-                    nv, nc = (x >> 1) | (st.c << 7), x & 1
-            v = ('imm', nv) if nv is not None else fresh()
-            st.reg['A'] = v
-            st.nz = v
-            st.c = nc
+            nv, st.c = self._shift(op, st.reg.get('A'), st.c)
+            st.reg['A'] = st.nz = nv or fresh()
         elif op in ('AND', 'ORA', 'EOR'):
             a = st.reg.get('A')
             b = self._src_value(ins, st, fresh)
             v = None
+            zero = ('imm', 0)
             if is_imm(a) and is_imm(b):
                 x, y = a[1], b[1]
                 v = ('imm', (x & y) if op == 'AND' else (x | y) if op == 'ORA' else (x ^ y))
+            elif op == 'AND' and zero in (a, b):
+                v = zero
+            elif b == (zero if op != 'AND' else ('imm', 0xFF)):
+                v = a
+            elif a == zero:
+                v = b
             st.reg['A'] = v or fresh()
             st.nz = st.reg['A']
         elif op in ('ADC', 'SBC'):
-            self._src_value(ins, st, fresh)
-            st.reg['A'] = fresh()
-            st.nz = st.reg['A']
-            st.c = None
+            a = st.reg.get('A')
+            b = self._src_value(ins, st, fresh)
+            nv, st.c = (None, None) if self.decimal else self._sum(op, a, b, st.c)
+            st.reg['A'] = st.nz = nv or fresh()
         elif op in ('CMP', 'CPX', 'CPY'):
             r = {'CMP': 'A', 'CPX': 'X', 'CPY': 'Y'}[op]
             a = st.reg.get(r)
@@ -280,6 +281,36 @@ class _Segment:
             st = _State()   # JMP / BRA / RTS / RTI / BRK / unknown: nothing known afterwards
         return st
 
+    # Result of a shift: (value or None, carry or None).
+    @staticmethod
+    def _shift(op: str, value: tuple | None, carry: int | None) -> tuple[tuple | None, int | None]:
+        """carry: before the shift, None when it is not known."""
+        if value is None or not is_imm(value):
+            return None, None
+        x, left = value[1], op in ('ASL', 'ROL')
+        out = x >> 7 if left else x & 1
+        if op in ('ASL', 'LSR'):
+            carry = 0
+        elif carry is None:
+            return None, out
+        return ('imm', (x << 1 | carry) & 0xFF if left else x >> 1 | carry << 7), out
+
+    # Result of A + value or A - value with a known carry: (value or None, carry or None).
+    @staticmethod
+    def _sum(op: str, a: tuple | None, b: tuple, carry: int | None) -> tuple[tuple | None, int | None]:
+        """+ 0 and - 0 keep every value, not only a number.  0 + 0 ends the carry, also an unknown one."""
+        if a is not None and is_imm(a) and is_imm(b):
+            total = a[1] + (b[1] if op == 'ADC' else b[1] ^ 0xFF) + (carry or 0)
+            if carry is None:
+                return None, total >> 8 if total != 0xFF else None
+            return ('imm', total & 0xFF), total >> 8
+        if carry == (op == 'SBC'):
+            if b == ('imm', 0):
+                return a, carry
+            if a == ('imm', 0) and op == 'ADC':
+                return b, 0
+        return None, None
+
     # Forward value numbering from the state at the segment start, computed on demand.
     def state(self, i: int) -> _State:
         """State before instruction i."""
@@ -314,12 +345,14 @@ class _Optimizer:
     """Owns the line list and rewrites one segment at a time."""
 
     def __init__(self, lines: list[str], is_65c02: bool, volatile_labels: set[str], procedures: set[str],
-                 handlers: set[str]) -> None:
+                 handlers: set[str], private: set[str], scratch: set[str]) -> None:
         self.lines: list[str | None] = list(lines)
         self.procedures = {p.upper() for p in procedures}
         self.handlers = {h.upper() for h in handlers}
+        self.private, self.scratch = ({label.upper() for label in labels} for labels in (private, scratch))
         self.is_65c02 = is_65c02
         self.resolver = Resolver(lines, volatile_labels)
+        self.decimal = any(_SED_RE.match(line) for line in lines)
         self.touched: list[int] = []        # line numbers changed by the last rewrite
         self.routines: Routines | None = None
         self.taken: frozenset[str] = frozenset()
@@ -339,6 +372,9 @@ class _Optimizer:
         self.flow = Flow(self.code.nodes, self.code.opaque)
         if self.routines is None:
             self.routines = Routines(self.code, self.handlers)
+            private, scratch = ({str(self.resolver.resolve(label, 0)[0]) for label in labels} for labels in (self.private, self.scratch))
+            self.routines.interrupt_writes -= private
+            self.routines.interrupt_uses -= scratch
         self.routines.attach(self.code)
         segs: list[_Segment] = []
         cur: list[Ins] = []
@@ -349,7 +385,7 @@ class _Optimizer:
                     first = i
                 cur.append(cast(Ins, val))
             elif cur:
-                segs.append(_Segment(cur, first, self.taken))
+                segs.append(_Segment(cur, first, self.taken, self.decimal))
                 cur = []
         return segs
 
@@ -424,6 +460,8 @@ class _Optimizer:
                 proc_keys.setdefault(val.proc, set()).add(val.key)
         rts_mem: dict[str, tuple[bool, frozenset]] = {
             p: (True, frozenset(k - scratch_keys | tmp_keys - math_keys)) for p, k in proc_keys.items()}
+        # ... and those of an interrupt handler at its RTI, where the temporaries of others are in use
+        rti_mem: dict[str, tuple[bool, frozenset]] = {p: (True, frozenset(k - scratch_keys)) for p, k in proc_keys.items()}
         rts_default: tuple[bool, frozenset] = (True, frozenset(tmp_keys - math_keys))
         # variable → procedures that lose it at their RTS ('' = every routine)
         self.lost: dict[tuple, set[str]] = {k: {''} for k in tmp_keys}
@@ -449,6 +487,8 @@ class _Optimizer:
             if kind == 'ins' and val.op == 'RTS':
                 lo = rts_regs.get(i, ALL).union(*(live_out[c] for c in returns_to.get(i, ())))
                 mo = rts_mem.get(val.proc, rts_default)
+            elif kind == 'ins' and val.op == 'RTI':
+                mo = rti_mem.get(val.proc, all_mem)
             elif kind == 'ins' and val.op in ('JMP', 'BRA') and (val.operand or '').strip() == '*':
                 lo = frozenset()                                   # endless loop: end of the program
             for j in succ[i]:
@@ -637,6 +677,35 @@ class _Optimizer:
                 return True
         return False
 
+    # LDA #5 / … / CLC / ADC #3 → … / LDA #8 when the carry is not needed.
+    def _known_result(self, seg: _Segment, i: int) -> bool:
+        """An instruction without an operand is replaced only when the load of the old value then
+        disappears.  + 0, & $FF … that change nothing are removed."""
+        ins = seg.ins[i]
+        st, after, lo = seg.state(i), seg._transfer(ins, seg.state(i)), ins.live_out
+        r = ins.op[2] if ins.op[2] in 'XY' and ins.op[:2] in ('IN', 'DE') else 'A'
+        value = after.reg.get(r)
+        if 'V' in lo and 'V' in use_def(ins)[1] or 'C' in lo and (after.c is None or after.c != st.c):
+            return False
+        if value is not None and value == st.reg.get(r) and (not NZ & lo or st.nz == value):
+            self._delete(ins)
+            return True
+        if value is None or not is_imm(value):
+            return False
+        if ins.mode in ('imp', 'acc'):
+            for k in range(i - 1, -1, -1):
+                use, d = use_def(seg.ins[k])
+                if r in d:
+                    if seg.ins[k].op != f'LD{r}':
+                        return False
+                    break
+                if r in use or seg.ins[k].op in BRANCH_FLAG or seg.ins[k].op == 'JSR':
+                    return False
+            else:
+                return False
+        self._replace(ins, f'LD{r} #${value[1]:02X}')
+        return True
+
     # Find and apply the first applicable rewrite in a segment; True if something changed.
     def rewrite_once(self, seg: _Segment) -> bool:
         """Every rule is justified by the current analysis of the segment.  The scan starts at
@@ -709,6 +778,30 @@ class _Optimizer:
                     self._delete(nxt)
                     return True
 
+            # --- result that is known → load of the result, or nothing ---
+            if (op in _CHANGES or op in _ON_A and mode in ('imp', 'acc')) and not ins.volatile and self._known_result(seg, i):
+                return True
+            # --- change of a variable that nobody reads any more ---
+            if (mode == 'abs' and all(mem_rw(ins)) and ins.key is not None and not ins.volatile and not use_def(ins)[1] & lo
+                    and not _mem_live(ins.mem_out, ins.key) and ins.base not in cast(Routines, self.routines).interrupt_uses):
+                self._delete(ins)
+                return True
+            # --- change of a variable to a known value that is already in a register, or 0 ---
+            if mode == 'abs' and all(mem_rw(ins)) and ins.key is not None and not ins.volatile and not use_def(ins)[1] & lo:
+                value = seg._transfer(ins, st).mem.get(ins.key)
+                source = next((x for x in 'AXY' if is_imm(value) and st.reg.get(x) == value),
+                              'Z' if value == ('imm', 0) and self.is_65c02 else None)
+                if source:
+                    self._replace(ins, f'ST{source} {ins.operand}')
+                    return True
+            # --- shift in memory that changes nothing (0) ---
+            if op in ('ASL', 'LSR', 'ROL', 'ROR') and mode == 'abs' and ins.key is not None and not ins.volatile:
+                after = seg._transfer(ins, st)
+                if (st.mem.get(ins.key) is not None and after.mem.get(ins.key) == st.mem[ins.key]
+                        and nz_ok(after.nz) and ('C' not in lo or after.c is not None and st.c == after.c)):
+                    self._delete(ins)
+                    return True
+
             # --- operand with a known value → immediate ---
             if op in _VALUE_OPS and mode == 'abs' and ins.key is not None and not ins.volatile and is_imm(st.mem.get(ins.key)):
                 self._replace(ins, f'{op} #${cast(tuple, st.mem[ins.key])[1]:02X}')
@@ -720,6 +813,13 @@ class _Optimizer:
                 rv = st.reg.get(r)
                 if rv is not None and st.nz == rv and ('C' not in lo or st.c == 1):
                     self._delete(ins)
+                    return True
+
+            # --- CMP n → CPX n when X holds the same value and A is not needed any more ---
+            if op == 'CMP' and mode in ('imm', 'abs') and 'A' not in lo and st.reg.get('A') is not None:
+                other = next((x for x in 'XY' if st.reg.get(x) == st.reg['A']), None)
+                if other:
+                    self._replace(ins, f'CP{other} {ins.operand}')
                     return True
 
             # --- conditional branch with a known flag ---
@@ -887,10 +987,14 @@ class _Optimizer:
 
 # Entry point: optimise generated assembly lines.
 def optimize_registers(code: list[str], *, is_65c02: bool, volatile_labels: set[str] | None = None,
-                       procedures: set[str] | None = None, handlers: set[str] | None = None) -> list[str]:
+                       procedures: set[str] | None = None, handlers: set[str] | None = None,
+                       private: set[str] | None = None, scratch: set[str] | None = None) -> list[str]:
     """See module docstring.  procedures: labels of the routines that return no value; handlers: of
-    those declared as interrupt handlers."""
+    those declared as interrupt handlers; private: variables used only by the main program or only by
+    one handler, so that no interrupt changes them; scratch: those of them that lose their value at
+    the end of a routine (the others can be initialized by the main program)."""
     lines: list[str] = []
     for element in code:
         lines.extend(element.split('\n'))
-    return _Optimizer(lines, is_65c02, volatile_labels or set(), procedures or set(), handlers or set()).run()
+    return _Optimizer(lines, is_65c02, volatile_labels or set(), procedures or set(), handlers or set(),
+                      private or set(), scratch or set()).run()

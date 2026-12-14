@@ -17,7 +17,9 @@
     - (done) `arr[i + 1]` with a BYTE counter of a FOR loop with known bounds is computed (`LDA i / CLC / ADC #1 / TAY`), `arr + 1,Y` would be enough; also for elements of 1 byte
     - (done) `-O1`: the entry of a WHILE loop stays at the test (`JMP while`) when the body uses the register that the test loads (`LDA i / CMP #n / BCC body`, A = i in the body), although the result is known
     - (done) two small arrays with different element sizes in one loop (`bs[i] = ws[i]`) compete for Y, X stays free
-[ ] A WORD counter whose high byte is compared in X cannot use X for the low byte when A holds a constant during the loop (`for i = 0 to 300 / wa[i] = i`: INC i in memory)
+[x] (DONE 2026-12-13: `_find_counter`, `WriteAnalysis.is_private`, test pass/354) A WORD counter whose high byte is compared in X cannot use X for the low byte when A holds a constant during the loop (`for i = 0 to 300 / wa[i] = i`: INC i in memory)
+    - `wa[i] = i`: A = i at the beginning of the pass, X is needed only to compare the high byte. Better: i in X, `TXA` at the beginning of the pass, the high byte is compared in A (38 → 34 cycles per pass)
+    - `wa[i] = $0707`: with a local `i` the loop counts down (`_gen_countdown`, 27 cycles per pass), with a **global** `i` it does not (41): nobody can read `i` during the loop when the body calls nothing, does not leave the loop, and neither a pointer nor an interrupt handler can reach it
 
 ## Found during the work, to be solved one by one (rule of the user, 2026-12-13: write it down first)
 
@@ -46,7 +48,7 @@
 [x] (DONE 2026-12-13: 254) Test fail/storage-zp-overflow-forced says `-ZPSTART 254` in its comment but uses 205, where its 4 bytes fit
 [x] (DONE 2026-12-13: not a bug, no code uses `TMP5`; all temporaries are reserved now) `assign_zeropage()` does not reserve room for `TMP5` (2 bytes): suspicion that a program that uses it and fits exactly ends with "Zero page overflow" instead of moving a variable to BSS
 [x] (DONE 2026-12-13: `interrupts.TEMPS`) Sizes of the temporaries are written in five places (`_temp_size`, two tables in `gen_vars_block`, `sys_temp_names`, `share_locals_liveness`), with `TMP6`–`TMP15`, which do not exist: one table
-[ ] `-O1` optimises the code of interrupt handlers less than the rest: `asm_flow._interrupt_variables` (and `WriteAnalysis.unstable`) take every variable that a handler writes as "can change at any time", also its own local variables and temporaries (`__IRQn_…`), which nobody else uses. Loops in handlers keep `LDY ofs / … / LDA ofs / CLC / ADC #2 / STA ofs` instead of `INY`. A variable used only by one context is as safe as in the main program
+[x] (DONE 2026-12-13: `private_labels()`, `one_context`, test pass/359) `-O1` optimises the code of interrupt handlers less than the rest: `asm_flow._interrupt_variables` (and `WriteAnalysis.unstable`) take every variable that a handler writes as "can change at any time", also its own local variables and temporaries (`__IRQn_…`), which nobody else uses. Loops in handlers keep `LDY ofs / … / LDA ofs / CLC / ADC #2 / STA ofs` instead of `INY`. A variable used only by one context is as safe as in the main program
 [x] (DONE 2026-12-13: `ProcAnalyzer.check_calls`, tests fail/176, 179, 180) Calls of procedures **inside functions** are not checked: an unknown procedure (`nosuch(3)` → `JSR _NOSUCH`, found only by ca65), too many arguments, `#NOEXPORT` procedures of another module. `ProcAnalyzer.analyze_call` is called only for the bodies of procedures
 [x] (DONE 2026-12-13: test fail/181) `return 5` in a procedure: "Unknown type: None" at 1:1 instead of a message at the statement
 [x] (DONE 2026-12-13: an unknown mnemonic is out of range of any branch, test 346) A **macro in an ASM block** counts as 3 bytes (`CodeGen._instr_byte_size`), so a branch over the block can be out of range ("Range error" of ca65, all variants): `switch` / `if` whose body is an ASM block with a longer macro. The same for `label: instruction` on one line
@@ -55,8 +57,17 @@
     - Proposal of the user (2026-12-13): command line parameters with the number of CPU cycles after which IRQ and NMI are requested; the CPU accepts the request as soon as a real one would. No peripheral circuits needed for the tests of the compiler
     - Agreed by the user (2026-12-13), to be implemented: the same in the `.json`, several times per run; IRQ stays requested until it is accepted (nobody else could cancel it); `JMP *` and `WAI` must not end the program while requests are waiting; a request that was never accepted is an error; vectors from `$FFFE` / `$FFFA`; 7 cycles, B = 0, I = 1, D = 0 only on the 65C02; one more instruction after `CLI`; number of accepted interrupts in the output
 [x] (DONE 2026-12-13: `.gitignore`; the files still have to be removed from the index by the user) `generated_tests/combo/out` (865 files) is tracked in git, but every run of the matrices overwrites it: 250 000 changed lines without any meaning. Ignore it (question for the user)
-[ ] `-O1`: `LDA #known / SEC / SBC #k / STA v / BCS l` is not folded when A, the carry and the operand are known (`regopt.py` follows the values, but not the arithmetic with a known carry). Test 259: `w = 256 / w -= 2` was computed at compile time as long as it was two `DEC`
+[x] (DONE 2026-12-13: `_emit_narrow_compare`, 760 lines less, test pass/358) **Wrong code: `if f(a) + b < g(c) + d`** (8 and 16 bits, all variants): the value of the left side waits in `MATH_STACK` at a fixed place while `g` is called; when `g` itself compares two computed values (or uses LONG arithmetic), it overwrites it. `_gen_with_saved_left()` would use the CPU stack. Found while reading `_emit_relational_branch_impl`, which contains every comparison three to five times (700 lines): one shared path
+[ ] Elements of 2, 4 or 8 bytes in **large arrays** outside of loops (`wa[b]`, `wa[w]`): the low byte of `index * 2` could stay in Y instead of being added to the address (`LDA b / ASL A / TAY / LDA #>wa / ADC #0 / STA TMP0+1 / LDA #<wa / STA TMP0 / LDA (TMP0),Y`): 5 to 7 cycles less per access; what `TMP0` holds is remembered for the next access and needs Y as well then
+[ ] Structs in **small arrays** (`ps[k] = s`, `s = ps[k]`, at most 256 bytes): the copy computes a 16-bit address, `ps,Y` would be enough
+[ ] `while i <= n` with two `word` variables: `LDA / CMP / LDA / SBC` takes 15 cycles always, the old form (high bytes first) 9 or 19. In a loop over more than 2 pages the old one is better (test 104, 12 %)
+[x] (DONE 2026-12-13: `_move_equates_up()`) Parameters of a procedure that is **defined later** are stored with 3-byte instructions although they are in zero page (warning of ca65 in benchmarks.zap: "Didn't use zeropage addressing for '_CIO$AUX2'"): the equate `_CIO$AUX2 = __LVSLOT_15` stands behind the call
+[ ] `make.bat` has its own copy of the test runner (about 400 lines); it could call `tests/run_tests.py` (has to be tested on Windows)
+[x] (DONE 2026-12-13, test pass/355) `-O1`: the other arithmetic with known values is not folded either: `i = 0 / while i < 300 / wa[i] = …` computes the first offset by `LDA #$00 / STZ __TMP4 / ASL A / ROL __TMP4 / LDA __TMP4 / CLC / ADC p+1 / STA p+1` (A, TMP4 and p+1 are known)
+[x] (DONE 2026-12-13: `regopt._known_result`, test pass/355) `-O1`: `LDA #known / SEC / SBC #k / STA v / BCS l` is not folded when A, the carry and the operand are known (`regopt.py` follows the values, but not the arithmetic with a known carry). Test 259: `w = 256 / w -= 2` was computed at compile time as long as it was two `DEC`
 [x] (DONE 2026-12-13: both tables are built once, 31 times faster; to be committed and installed by the user) Simulator (other repo): `execute_instruction()` builds the table of all instructions again for every instruction; built once (in `__init__`), the same program runs several times faster (question for the user)
+[x] (DONE 2026-12-13: `tests/run_tests.py`, 8 min 41 s → 1 min 37 s; `make.bat` see below) `make tests` runs one test after the other (7 minutes on a machine with 16 cores): run them in parallel, same output and the same report (decision of the user, 2026-12-13)
+    - found with it: `make test fail/NNN` runs a fail test as a pass test; `make test` with a wrong name runs nothing and says "All tests behaved as expected"; error messages of ca65 and ld65 are not in the report; the message of a fail test is compared only in the first of the 4 variants
 [ ] Simulator with interrupts (other repo): its working copy was 9 commits behind `origin/main`. Commit, rebase, build (`prepare_env.sh` first, the old `python_venv` is for Python 3.12) and install it, otherwise test 347 fails. The CI installs the simulator from GitHub, so the simulator has to be published before the compiler
 [x] (DONE 2026-12-13: ADVANCED_TOPICS "Procedures Called by an Interrupt Handler") Documentation: a handler cannot interrupt itself (an NMI during the NMI handler), its variables have fixed addresses
 [x] (DONE 2026-12-13: ADVANCED_TOPICS "Values Longer Than One Byte", language reference "volatile") Documentation: values shared with an interrupt handler that are **longer than 1 byte** (`word`, `long`, pointers, structs, strings, several variables that belong together) are read and written byte by byte, an interrupt can come between the bytes; `volatile` does not prevent it (`SEI` / `CLI`, or read it twice until both values agree). The same holds for a change of a single byte that takes more instructions (`x = x * 2`)
@@ -86,8 +97,8 @@
 ## Follow-ups of optimisation C2 — conditions as jump code (2026-12-10)
 
 [x] Boolean values assigned to a LONG target (`l = a && b`, `l = a < b`) and booleans nested inside arithmetic (`x = (a<b) + 1`) still go through the RPN / `_gen_logical` LAND/LOR code; route them through `_gen_bool_value` (+ zero-extension into MATH0) and remove the duplicate logic — DONE 2026-12-12: all booleans go through `_gen_bool_value`
-[ ] `_emit_relational_branch_impl` emits `CPX #$00` / `BCC` for constants with a zero high byte; fixed only by the -O1 peephole `_drop_never_taken_bcc` — emit the short form directly (also helps the default variant)
-[ ] Single relation as a value could be branchless (e.g. `a < b` → `LDA a / CMP b / LDA #0 / ROL / EOR #1`)
+[x] (DONE 2026-12-13: `_emit_direct_compare`) `_emit_relational_branch_impl` emits `CPX #$00` / `BCC` for constants with a zero high byte; fixed only by the -O1 peephole `_drop_never_taken_bcc` — emit the short form directly (also helps the default variant)
+[x] (DONE 2026-12-13: `_gen_bool_value`, when the carry decides) Single relation as a value could be branchless (e.g. `a < b` → `LDA a / CMP b / LDA #0 / ROL / EOR #1`)
 
 ## Follow-ups of optimisation step 3 — register value tracking `regopt.py` (2026-12-11)
 
@@ -95,31 +106,32 @@
 [ ] Values are not carried across labels: reloads after a merge point (e.g. `else:` reached only by branches with the same A) remain — needs predecessor-aware merging, safe only together with `volatile`
 [x] Peephole rules overlapping with regopt removed by measurement (2026-12-11, `generated_tests/opt_audit/rule_ablation.py`, see PROGRESS "Peephole consolidation")
 [x] Remaining peephole rules with a small measured benefit that regopt could absorb: Rule A (STA/STZ same address, +4 B), 8-instruction AND/ORA/EOR temp shuffle (+2 B), OPT-10 `LDA addr / TAX` → `LDX addr` (+2 B), OPT-7 CMP #0 incl. carry use (+340 B — regopt handles only the N/Z case); re-run rule_ablation.py after every regopt extension — DONE 2026-12-12: all value-dependent rules moved to regopt.py
-[ ] Indirect WORD load into a variable is emitted as `LDA (p),Y / TAX / DEY / LDA (p),Y / STA d / STX d+1`; emit `STA d+1` directly in codegen (the peephole pass that did it was removed — it hurt more than it helped, and after regopt it is unsafe)
+[x] (DONE 2026-12-13: `_pointed_bytes`, test pass/357) Indirect WORD load into a variable is emitted as `LDA (p),Y / TAX / DEY / LDA (p),Y / STA d / STX d+1`; emit `STA d+1` directly in codegen (the peephole pass that did it was removed — it hurt more than it helped, and after regopt it is unsafe)
 [ ] Remaining audit findings are codegen-level: copies through `__MATH0` (LONG, ~170), PHA/PLA of constants for 3 register arguments (~130) — see plan C3/C5
 
 ## Follow-ups of optimisation C3 — register arguments, 8-bit memory operands (2026-12-11)
 
-[ ] `global + f()` (left operand a global that the call might change) still keeps the left value on the stack (`LDA g / PHA / JSR f / STA TMP0 / PLA / CLC / ADC TMP0`); evaluating f() first and using `ADC g` needs per-function side-effect information (which globals a function may write)
+[x] (DONE 2026-12-13: `_can_read_late` asks `WriteAnalysis.may_write`) `global + f()` (left operand a global that the call might change) still keeps the left value on the stack (`LDA g / PHA / JSR f / STA TMP0 / PLA / CLC / ADC TMP0`); evaluating f() first and using `ADC g` needs per-function side-effect information (which globals a function may write)
 [x] 16-bit `+ - & | ^` with an addressable operand still goes through ADD16/SUB16 or TMP spills in some paths (`LDA lo / CLC / ADC m / TAY / TXA / ADC m+1 / TAX / TYA` would avoid MATH0) — DONE 2026-12-12: `_gen_inline_alu`; ADD16/SUB16 no longer exist
 [x] SUB with a computed right operand and an addressable left (`3 - f(x)`) needs a temporary; `EOR #$FF / SEC / ADC m` (negate-and-add) would avoid it — DONE 2026-12-12
 [ ] Several variable indices of a multi-dim array with an odd stride build the offset via `__MUL8_A` (expression MUL); use `_gen_index_multiply` per term
 
 ## Follow-ups of optimisation C5 — WORD/LONG without MATH0 copies (2026-12-11)
 
-[ ] Remaining copies through `__MATH0` (~100 in tests): elements of LARGE arrays (TMP0 pointer path), dereferences (`l + p^` — could use `(zp),Y` with Y = 0..3), `l *= 2` (shift chain `ASL / ROL ×3`), LONG function results
+[x] (DONE 2026-12-13: `_pointed_bytes`, `_prepare_operands`, `_emit_shifted_bytes`, tests pass/357, 360) Remaining copies through `__MATH0` (~100 in tests): elements of LARGE arrays (TMP0 pointer path), dereferences (`l + p^` — could use `(zp),Y` with Y = 0..3), `l *= 2` (shift chain `ASL / ROL ×3`)
+[ ] Copies through `__MATH0`: LONG function results and arguments; shifts of elements in their place (`la[2] <<= 2`, `la[b] = la[b] << 1`: `ASL la+8` is possible, with an index only in X)
 [x] BYTE arithmetic semantics are asymmetric — resolved 2026-12-10: ADD/SUB promotion is symmetric in every wider context (WORD/LONG target, element, field, argument, return, pointer offset, array index, WORD-typed operand); see PROGRESS "Symmetric ADD/SUB promotion"
 [x] A comparison is evaluated in the width of its wider side (C-like) — user decision 2026-12-11, implemented (`_promote_compare_operands`)
-[ ] Promoted BYTE index/argument arithmetic: `LDA i / ASL / LDA #0 / ROL` would be shorter than the generic 16-bit `STA TMP0 / STZ TMP0+1 / ASL TMP0 / ROL TMP0+1` for byte × 2^k
+[x] (checked 2026-12-13: the code is already `LDX #0 / ASL A / BCC / INX` for × 2 and `STZ TMP4 / ASL A / ROL TMP4 …` for more) Promoted BYTE index/argument arithmetic: `LDA i / ASL / LDA #0 / ROL` would be shorter than the generic 16-bit `STA TMP0 / STZ TMP0+1 / ASL TMP0 / ROL TMP0+1` for byte × 2^k
 [x] Tests 200/206/207 dump a fixed zero-page window, so any change of temporary allocation shifts their expected output; dump the variables by label instead (simulator config) to make them layout-independent — DONE 2026-12-12: tests 200, 205, 206, 207 record their results at fixed addresses
 
 ## Requested by the user (2026-12-11)
 
-[ ] Short branches (Bxx) vs JMP: check that a short branch is used wherever the target is in range. It depends on code size; typically loops and SWITCH, possibly other constructs. Goal: a short branch wherever possible (today codegen emits "Bxx skip / JMP target" and relies on `_branch_inversion`, which uses conservative size estimates — audit the cases where the JMP stays)
+[x] (DONE 2026-12-13: 13 of some thousand places in the tests are left, the sizes are only estimated; `BRA` for near jumps on the 65C02, `short_jumps()`) Short branches (Bxx) vs JMP: check that a short branch is used wherever the target is in range. It depends on code size; typically loops and SWITCH, possibly other constructs. Goal: a short branch wherever possible (today codegen emits "Bxx skip / JMP target" and relies on `_branch_inversion`, which uses conservative size estimates — audit the cases where the JMP stays)
 [x] The Action! compiler gets slightly better results for `test_f()` in benchmarks/benchmarks.zap: find out why and whether ZAP can do a similar optimisation — DONE 2026-12-12: the inner loop built the address of `POKE(scr + j, 255)` in TMP0 with a 16-bit addition; now `LDY j / LDA #$FF / STA (scr),Y` (15 → 7 instructions in the loop). Confirmed by the user's measurement on 2026-12-12: Action! 0.52 s, ZAP! 0.16 s
 [x] Fix the broken VS Code plugin zap-language: no icon, no name "ZAP! Language", no Details and no Features in the extension view. First findings (2026-12-11): package.json has `displayName` "Zap language support" (not "ZAP! Language") and `icon` icons/icon.png (present in the .vsix); the .vsix was repackaged at 11:28 by IDE_Integration/create_vsix.sh (modified in the working tree) — check the generated extension.vsixmanifest / [Content_Types].xml, the README/CHANGELOG pickup (Details, Features) and the packaging script — DONE 2026-12-11: after rebuilding the .vsix (vsce installed) the user confirmed icon, name, Details and Features are shown
 [x] Raise the language version to 0.9.6 — DONE 2026-12-11: version.py was already 0.9.6; README badge, plugin package.json (zap-language-0.9.6.vsix) and CHANGELOG ([0.9.6], [0.9.5] recovered from the old [Unreleased]) updated
-[ ] Loops generally run better from N down to 0: a counting loop such as the array-copy loop
+[x] (DONE 2026-12-13: `_gen_countdown`, `_emit_block_copy`) Loops generally run better from N down to 0: a counting loop such as the array-copy loop
     `LDX #$00 / L: … / INX / CPX #4 / BNE L` becomes `LDX #$03 / L: … / DEX / BNE L` (no CPX
     in every pass). Agreed form (user, 2026-12-11): `LDX #n-1 / L: … / DEX / BPL L` — `DEX / BNE`
     would stop before X = 0. BPL needs n ≤ 128; for 129..256 iterations use `LDX #n` with
@@ -165,7 +177,7 @@ Checked with `python3 generated_tests/exprpos/exprpos.py` (49 expression shapes 
 
 Still open:
 
-[ ] Direct `gen_expr()` calls outside the shared functions remain in `_emit_relational_branch_impl`, `_emit_call_args`, `_gen_byte_op_with_mem_operand`, `_emit_index_to_reg_uncached`; the matrices find no wrong value there
+[ ] Direct `gen_expr()` calls outside the shared functions remain in `_emit_call_args`, `_gen_byte_op_with_mem_operand`, `_emit_index_to_reg_uncached`; the matrices find no wrong value there
 
 Intended differences (documented, no change): LONG passed to a WORD parameter, WORD to POKE / a BYTE parameter and LONG to PEEK need LOW() / LOWW(); a constant must fit into its type in const, enum, return, case
 
@@ -190,7 +202,7 @@ Intended differences (documented, no change): LONG passed to a WORD parameter, W
 [x] `word_array[k] = pointer` is rejected ("Cannot assign address to lvalue") while `word_var = pointer` is allowed — DONE 2026-12-12: allowed for every target
 [ ] `a[f()] op= e` evaluates `f()` twice (documented: exactly `a[f()] = a[f()] op e`); evaluating the target once like C would need a temporary address
 [x] `@` of complex operands (`@arr[i + 1]`, `@p^.f`, `@m[i][j]`) — DONE 2026-12-12 (`_gen_address_of` uses `_gen_location`, test 324)
-[ ] Small struct copies (≤ 4 bytes) could be inline instead of COPY_BYTES
+[x] (DONE 2026-12-13: `_emit_block_copy`, test pass/356; loops instead of COPY_BYTES, which is gone) Small struct copies (≤ 4 bytes) could be inline instead of COPY_BYTES
 [ ] BIOS (other repo): rebuild with the new compiler and test on the hardware; interrupt-shared data must be `volatile` first (see below)
 
 
@@ -219,8 +231,8 @@ Intended differences (documented, no change): LONG passed to a WORD parameter, W
 ## Follow-ups of the mixed-width expression audit (2026-12-11)
 
 [ ] Full matrix check: `python3 generated_tests/combo/combo.py [context-filter]` (205 expressions × 30 contexts × 4 variants, ~1 min on 16 cores); run it after every change to expression codegen. `--suite` regenerates tests/pass/267–276 (do not edit those by hand)
-[ ] BYTE operands promoted to LONG use the ADD32 / SUB32 routines (`l = b1 + b2`); the C5 inline ALU could handle zero-extended byte operands too (`CLC / LDA b1 / ADC b2 / STA d / LDA #0 / ADC #0 / STA d+1 …`)
-[ ] 8/16-bit compare with a computed right operand and a plain left one stores the right one in TMP0; swapping the operands (mirrored relation) would CMP the plain one directly
+[x] (DONE 2026-12-13: `_emit_wide_alu`) BYTE operands promoted to LONG use the ADD32 / SUB32 routines (`l = b1 + b2`); the C5 inline ALU could handle zero-extended byte operands too (`CLC / LDA b1 / ADC b2 / STA d / LDA #0 / ADC #0 / STA d+1 …`)
+[x] (DONE 2026-12-13) 8/16-bit compare with a computed right operand and a plain left one stores the right one in TMP0; swapping the operands (mirrored relation) would CMP the plain one directly
 [x] `MUL16_8` is documented as "16x8=24 multiply" but shifts the multiplicand only within 16 bits (bits beyond 16 are lost); it is used only where the low 16 bits matter — fix the routine or the comment — DONE 2026-12-12: comment corrected; LONG products use MUL16
 [x] gen_assign still has many store paths for array elements / derefs (Case 1, 2a, 2b, ZP pointer, pointer arrays, small arrays); all now evaluate the RHS through `_gen_store_value`, the address part could be unified as well — DONE 2026-12-12: `_analyse_location` / `_gen_location` / `_gen_memory_store`
 [x] Peephole rules compare instruction text; check the remaining rules for whole-line comparisons like the `"JSR DIV32" in {"JSR", …}` bug — DONE 2026-12-12: audit: 12 rules were unsound; they were removed and replaced in regopt.py
@@ -230,7 +242,7 @@ Intended differences (documented, no change): LONG passed to a WORD parameter, W
 [x] `continue` in a `for` performs the step, then the test (C-like) — user decision 2026-12-11, implemented (`for_cont` label)
 [x] Variable step uses the same rotated loop (`_gen_for`; `_gen_for_general` removed); a variable step is treated as positive (documented)
 [x] BYTE loops counting up to a constant could count a hidden register (`LDX #n / … / DEX / BNE`) when the variable is not used after the loop; this needs liveness of the loop variable — DONE 2026-12-13 (`_gen_countdown`): BYTE and WORD, when the body does not use the variable
-[ ] (`LDA i` → `LDA #0` after `STZ i`: DONE 2026-12-12); `0 < n` could be `LDA n / BEQ`
+[x] (`LDA i` → `LDA #0` after `STZ i`: DONE 2026-12-12, `0 < n` 2026-12-13); `0 < n` could be `LDA n / BEQ`
 [x] `high(big[299])` with a constant index into a large array builds the pointer at run time (`LDA #$56 / LDX #$02 / ADC #<_BIG …`); a constant index should give `LDA _BIG+599` — DONE 2026-12-12
 
 Here is the full audit report with implementation plan.

@@ -8,7 +8,7 @@ usage: check_volatile.py   (exit status 1 on a failed expectation)
 """
 import os, re, subprocess, sys
 
-ROOT = '/home/dusan/src/ZAP-compiler'
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'generated_tests/volatile/out')
 
 PROBE = '''volatile byte flag

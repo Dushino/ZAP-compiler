@@ -10,7 +10,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 The test suite provides comprehensive validation of the ZAP! compiler across multiple optimization levels and CPU targets. Every positive test compiles in **four variants** (default 65C02, `-6502`, `-O1`, and `-6502 -O1`) to catch regressions across the full matrix of supported targets.
 
-As of the current release, the suite contains roughly **175 positive tests** (in `tests/pass/`) and **139 negative tests** (in `tests/fail/`). The CI workflow runs the full suite on every push and pull request.
+As of the current release, the suite contains roughly **330 positive tests** (in `tests/pass/`) and **190 negative tests** (in `tests/fail/`). The CI workflow runs the full suite on every push and pull request.
 
 ## Directory Structure
 
@@ -53,20 +53,24 @@ Without the simulator, all positive tests will fail with `[SIM_ERROR]` because t
 
 ### Linux/Unix
 ```bash
-make tests
+make tests              # as many tests at the same time as there are CPUs
+make tests JOBS=4       # at most 4 at the same time
 ```
+
+`make tests` removes the files of the last run and starts `tests/run_tests.py`. The results are printed in the order of the directories, and `tests/tests_report.txt` contains every command with its output in the same order, so a command can be copied from there and run again.
 
 ### Windows
 ```batch
 make.bat tests
 ```
 
-### Running a single directory
+### Running single directories
 
-On Linux/Unix you can target a single test subdirectory:
+On Linux/Unix you can select the tests by their directories, also with a pattern:
 
 ```bash
 make test pass/015-for-loop
+make test "pass/35*" fail/181-procedure-returns-value
 ```
 
 ## Test Execution Flow
@@ -91,7 +95,7 @@ For each positive test (in `tests/pass/NNN-name/`), the test harness:
 For negative tests (in `tests/fail/`):
 
 - Compiles with each of the 4 variants; every variant must **fail**
-- If an `.err` file is present, the compiler's error output is compared against it (line:column must match the expected error)
+- The compiler's error output is compared against the `.err` file (line:column must match the expected error)
 - Test passes if all 4 variants correctly reject the source and the error message matches
 
 ## Test Results Output
@@ -104,9 +108,11 @@ Each test shows one of these results:
 | ✅ **PASS (correctly rejected, error message verified)** | Negative test: compiler rejected all 4 variants with the expected error |
 | ❌ **FAIL (X/4 variants failed)** | Positive test: one or more variants broke. Error codes indicate which stage |
 | ❌ **FAIL (X/4 variants passed)** | Negative test: compiler incorrectly accepted code that should fail |
-| ❌ **FAIL (wrong error message)** | Negative test: rejected but with the wrong error message |
+| ❌ **FAIL (wrong error message)** | Negative test: rejected but with the wrong error message (all 4 variants are compared) |
 
 Error codes in FAIL lines indicate the failing stage:
+
+The output of the stage that failed is printed below the line.
 
 - `[ZAP_ERROR]` — ZAP! compiler crashed or rejected a positive test
 - `[CA65_ERROR]` — ca65 assembler failed
@@ -114,6 +120,7 @@ Error codes in FAIL lines indicate the failing stage:
 - `[DA65_ERROR]` — da65 disassembler failed (non-fatal, treated as a warning)
 - `[SIM_ERROR]` — 6502 simulator couldn't run the binary
 - `[OUTPUT_MISMATCH]` — memory dump didn't match the `.ref` file
+- `[NO_REF_FILE]`, `[NO_ERR_FILE]` — the required reference file is missing
 - `[UNEXPECTED_PASS]` — negative test compiled without error (should have failed)
 - `[MSG_MISMATCH]` — negative test rejected with the wrong error message
 

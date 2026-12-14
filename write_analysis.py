@@ -22,9 +22,9 @@ loop changes it.  A variable is changed
 
 import re
 
-from ast_nodes import AsmBlock, AssignStmt, FieldAccess, ForStmt, Identifier, SubscriptExpr
+from ast_nodes import AsmBlock, AssignStmt, FieldAccess, ForStmt, Identifier, ReturnStmt, SubscriptExpr
 from ast_walker import (
-    address_taken_names, asm_names, stmt_bodies, stmts_may_write, walk_stmt,
+    BUILTIN_CALLS, address_taken_names, asm_names, stmt_bodies, stmts_may_write, walk_stmt,
 )
 from symbols import Symbol
 
@@ -74,6 +74,12 @@ def is_handler(text: str) -> bool:
     return any(t.upper()[0] != '_' and t.upper() not in labels for t in _JMP_RE.findall(text))
 
 
+# Local variables of a routine, also those added by the compiler (hidden loop pointers).
+def all_locals(routine) -> list[Symbol]:
+    """routine: an analyzed procedure or function; some symbols are there twice."""
+    return [*routine.locals, *(getattr(routine.symtab, "local", None) or [])]
+
+
 class WriteAnalysis:
     """The whole program; enter() selects the routine whose statements are asked about."""
 
@@ -81,6 +87,9 @@ class WriteAnalysis:
         self.recursive: set[str] = set()            # routines that may call themselves
         self.taken: set[str] = address_taken_names([], global_symbols)      # global variables
         self.unstable: set[str] = set()             # global variables changed by interrupt handlers
+        self.seen_by_handlers: set[str] = set()     # names that interrupt handlers mention
+        self.names: dict[str, set[str]] = {}        # routine → global names that it mentions (with handlers)
+        self.one_context: set[str] = set()          # global variables of one context, see interrupts.py
         self.writes: dict[str, set[str]] = {}       # routine → global variables it may change
         self.routine = ''
         self.taken_locals: set[str] = set()
@@ -94,7 +103,7 @@ class WriteAnalysis:
         for r in routines:
             name = r.ast.name.upper()
             body = self._statements(r)
-            local = {sym.name.upper() for sym in [*r.locals, *(getattr(r.symtab, "local", None) or [])]}
+            local = {sym.name.upper() for sym in all_locals(r)}
             self.taken |= address_taken_names(body, r.locals) - local
             self.writes[name] = self._direct_writes(body) - local
             calls[name] = self._calls(body)
@@ -130,8 +139,14 @@ class WriteAnalysis:
         for name, reached in calls.items():
             for callee in reached:
                 self.writes[name] |= direct[callee]
-        for name in handlers:
-            self.unstable |= self.writes[name]
+        in_handlers = {callee for name in handlers for callee in {name} | calls[name]}
+        for r in routines if handlers else ():
+            name = r.ast.name.upper()
+            local = {sym.name.upper() for sym in all_locals(r)}
+            self.names[name] = self._names(self._statements(r)) - local
+            if name in in_handlers:
+                self.unstable |= self.writes[name]
+                self.seen_by_handlers |= self.names[name]
 
     # Statements of a routine; one written completely in assembler is an ASM block.
     @staticmethod
@@ -149,6 +164,20 @@ class WriteAnalysis:
             walk_stmt(st, on_call_stmt=lambda n: names.add(n.name.upper()), on_asm=names.update,
                       on_call_expr=lambda n: names.add(n.name.upper()))
         return names
+
+    # Names of variables in statements, also in their ASM blocks.
+    @staticmethod
+    def _names(stmts: list) -> set[str]:
+        """Upper case, read and written ones."""
+        names: set[str] = set()
+        for st in stmts:
+            walk_stmt(st, on_asm=names.update, on_identifier=lambda e: names.add(e.name.upper().lstrip(':')))
+        return names
+
+    # True when a RETURN is among the statements.
+    def _has_return(self, stmts: list) -> bool:
+        """Nested statements, too."""
+        return any(isinstance(st, ReturnStmt) or any(map(self._has_return, stmt_bodies(st))) for st in stmts)
 
     # Texts of the ASM blocks in statements.
     def _asm_texts(self, stmts: list) -> list[str]:
@@ -188,9 +217,24 @@ class WriteAnalysis:
             taken = parts or key in self.taken_locals
             in_calls = taken or self.routine in self.recursive
             return stmts_may_write(name, stmts, taken, lambda _callee: in_calls, direct)
-        if key in self.unstable:
+        if key in self.unstable and key not in self.one_context:
             return True
         taken = parts or key in self.taken
         return stmts_may_write(name, stmts, taken,
                                lambda callee: taken or callee.upper() not in self.writes or key in self.writes[callee.upper()],
                                direct)
+
+    # True when nobody except the statements themselves can read a variable before they are finished.
+    def is_private(self, name: str, sym: Symbol, stmts: list) -> bool:
+        """A global variable (or a static one) can be read by every routine that is called, by an
+        interrupt handler and by the caller after RETURN."""
+        key = name.upper().lstrip(':')
+        if sym.proc_name and not sym.is_static:
+            return key not in self.taken_locals
+        if sym.proc_name or key in self.taken or key in self.seen_by_handlers - self.one_context:
+            return False
+        others: list = []                           # RETURN, ASM blocks and called routines
+        for st in stmts:
+            walk_stmt(st, on_call_stmt=others.append, on_call_expr=others.append, on_asm=others.append)
+        others = [n for n in others if not (hasattr(n, 'name') and n.name.upper() in BUILTIN_CALLS)]
+        return not others and not self._has_return(stmts)

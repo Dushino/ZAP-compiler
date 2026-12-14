@@ -26,11 +26,12 @@ python3 compiler.py source.zap -o out.s
 # Compile for 6502 with peephole optimisation
 python3 compiler.py -6502 -O1 source.zap -o out.s
 
-# Run all tests (pass + fail)
+# Run all tests (pass + fail), in parallel (JOBS=n limits the number of processes)
 make tests
 
-# Run only one test directory
+# Run only some test directories
 make test tests/pass/245-math
+make test "pass/35*" fail/181-procedure-returns-value
 
 # Clean all generated artefacts
 make clean
@@ -72,7 +73,7 @@ Every test is compiled four ways; all four must pass:
 | `_O1` | `-O1` |
 | `_6502_-O1` | `-6502 -O1` |
 
-The runner: compile → assemble (ca65) → link (ld65, `cfg/my_atari.cfg`) → simulate (6502_simulator) → compare output against `.ref`. For fail tests it verifies the compiler rejects the file and the error message matches `.err`.
+The runner (`tests/run_tests.py`): compile → assemble (ca65) → link (ld65, `cfg/my_atari.cfg`) → simulate (6502_simulator) → compare output against `.ref`. For fail tests it verifies the compiler rejects the file and the error message matches `.err`.
 
 ### Matrices checked against a model
 Run the matching one after changing code generation (all 4 variants, results computed in Python):
@@ -104,6 +105,8 @@ loops over arrays against a model in Python, ~3/s), `loopmix.py` (every combinat
 elements in one statement, ~8 min) and `check_loops.py`.
 Run after changing temporaries, slots, runtime routines or `interrupts.py`: `irqfuzz.py [seed] [count]`
 (programs interrupted at random instructions, ~1/s).
+`generated_tests/opt_audit/compare_metrics.py old_report new_report` compares size and cycles of all tests (copy
+`tests/tests_report.txt` of the old version first).
 Run after changing what is placed in zero page: `smallzp.py` (all pass tests with zero pages of
 different sizes, ~5 min).
 
@@ -167,6 +170,12 @@ This is the largest and most complex file. Key concepts:
 - **Loop pointers** (`codegen_loops.py`): `plan()` runs before the variables get addresses, `location()` is asked by `_gen_location` first, `gen_index_assign()` moves the pointers at every assignment to their index variable. Ask `cg.writes.may_write()` whether a loop changes a variable; never guess it from the statements.
 - **`_gen_store_value(lhs_t, rhs, rhs_t)`**: the single RHS evaluation path — assignments, array elements, struct fields, `ptr^ =`, return values (`ReturnStmt`) and arguments (`_gen_arg_value`, used by `_emit_call_args` for register, stacked and memory parameters). Result: BYTE → A, WORD/pointer → A/X, LONG → MATH0. An expression is evaluated in max(target width, widest operand); narrowing to the target is used only when it cannot change the low bytes (no LONG operand, no `/ % >>`).
 - **`_gen_math_binop(expr, lt, rt, width)`**: 32-bit operations in MATH0/MATH1 (and the entry for `* / %`). The left value waits in MATH_STACK, or on the CPU stack when the right operand contains a call (MATH_STACK has fixed offsets that a callee would overwrite).
+- **Byte-wise code for WORD / LONG** (`_try_wide_assign` → `_prepare_operands`): copies, `+ - & | ^` and constant shifts without
+  MATH0, also behind pointers (`_pointed_bytes`). A byte is stored before the next one is read: ask `_bytes_can_be_moved()`
+  (pointer to the destination, `p = p^.next`, locals that share a place: compare `Symbol.shared_slot`, not names).
+- **8/16-bit comparisons**: only `_emit_narrow_compare()` / `_emit_direct_compare()`. Never park a value in `MATH_STACK` while code
+  that may call something runs; `_gen_with_saved_left()` decides.
+- **Copies of blocks** (structs, arrays, initial values): only `_emit_block_copy()`.
 - **Constants**: `sema.eval_const_expr()` is the only evaluator for places that need a constant (const, enum, array size, address, case); `constfold.eval_binary` shares the operators. `IntLiteral.complement` marks the result of `~`: take its value with `const_value(lit, width)`. A negative literal has ones in all higher bits — never zero-extend it from its type.
 - **`_init_slots`** / `_emit_init_value`: the only assignment of initializer values to memory.
 - **Default arguments** are filled into the AST by `compiler_pipeline._fill_default_args`; codegen never sees a missing argument.

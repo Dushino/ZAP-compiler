@@ -80,11 +80,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Comparisons of `word` and `long` array elements** go byte by byte without temporaries (also
   without `-O1`); an index used by both sides is loaded once.
 - The test programs are 5.8 % (65C02) and 7.0 % (6502) shorter, array loops up to 28 % faster.
+- **Arithmetic with values that the compiler knows** is done at compile time, also over several bytes (`w = 256 / w -= 2`).
+- **Structs, arrays and strings** are copied by a short loop in place instead of a call with two addresses, up to 4 bytes
+  directly; `p^ = s` and `s = p^` use the pointer itself (also without `-O1`).
+- **Values behind pointers and elements of large arrays** (`word`, `long`) are copied, computed and compared byte by byte
+  without temporaries: `l = l + p^`, `la[i] = la[i] + 1`, `if p^.l == l` (also without `-O1`).
+- **Shifts of `long` by a constant and `* / %` by a power of two** are inline, whole bytes are only moved: `l >> 8` takes
+  about 25 cycles instead of more than 250 (also without `-O1`).
+- **Comparisons** of `word` values are shorter, `x < f()` needs no temporary, and `b = x < y` needs no jump (also without `-O1`).
+- **`for` loops with a global variable** count down like those with a local one when nobody can read the variable during
+  the loop (also without `-O1`). `for i = 0 to 300 / wa[i] = $0707` with a global `word i` takes 24 cycles per pass
+  instead of 41, `wa[i] = i` 34 instead of 38.
+- **Loops in interrupt handlers** are optimised like those of the main program (`buf[w] = w` 34 instead of 52 cycles per pass): variables that only the
+  handler uses cannot be changed by anybody else.
+- **65C02**: near jumps use `BRA`, one byte less (also without `-O1`).
+- Together the test programs are 6.5 % shorter and on average 8 % faster than before these eight changes
+  (3.5 % and 4 % without `-O1`).
 - **An interrupt handler written in assembler must save every register it changes**, `X` and `Y`
   included: the program now keeps values in them during whole loops. (See also `#INTERRUPT`.)
 
 ### Fixed — wrong code in all versions so far
 
+- **`if f(a) + 1 < g(b) + 1`** (both sides computed, `byte` or `word`): the left value was lost when the function on
+  the right side contained such a comparison itself, or `long` arithmetic.
 - **A `long` value as an index** (`arr[l]`, `p[l]`, `(p + l)^`, `@arr[l]`, also in fields and dimensions) read or wrote
   a wrong element in nearly all cases.
 - **`p += 3`** (1 to 3, also `-=`) with a pointer to a struct was refused by the assembler when the distance was

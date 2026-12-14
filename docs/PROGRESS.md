@@ -98,7 +98,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 | Liveness-based variable slot sharing (reduces BSS/ZP usage) | Done |
 | Jump threading | Done |
 | Unused label removal | Done |
-| `COPY_BYTES` (≤ 255 bytes) and `COPY_BYTES16` (> 255 bytes) runtime routines | Done |
+| Block copies: inline loops up to 256 bytes, `COPY_BYTES16` for more | Done |
 | Math runtime routines for 8, 16 and 32 bits | Done |
 | 65C02 vs NMOS 6502 code paths (target-specific instruction selection) | Done |
 | Source-level debug comments in generated assembly | Done |

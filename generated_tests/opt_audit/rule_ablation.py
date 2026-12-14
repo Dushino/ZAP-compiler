@@ -13,7 +13,7 @@ output: <work-dir>/ablation.json  {rule: {"bytes":…, "cycles":…, "bad_ref":[
 import ast, glob, json, os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
-ROOT = '/home/dusan/src/ZAP-compiler'
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, 'codegen_expr.py')
 VARS = {'O1': ['-O1'], '6502_-O1': ['-6502', '-O1']}
 

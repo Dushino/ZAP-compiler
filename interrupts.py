@@ -23,10 +23,11 @@ that nobody calls.
 """
 
 import re
+from typing import Iterable
 
 from asm_flow import Code, Routines
 from asm_model import Resolver, use_def
-from write_analysis import WriteAnalysis
+from write_analysis import WriteAnalysis, all_locals
 
 # Temporaries of the generated code: name → bytes.  A program gets only those that it uses, and only as
 # much of MATH_STACK as it needs (CodeGen._detect_temp_usage).
@@ -132,6 +133,32 @@ class InterruptContexts:
             others = [0] * (name in main) + [m for m, names in enumerate(reach, 1) if m != n and name in names]
             if others:
                 self.shared[name] = others[0]
+        # global variables that only one context mentions: for its code they are like any other variable
+        users: dict[str, set[int]] = {}
+        for routine, names in writes.names.items():
+            for name in names:
+                users.setdefault(name, set()).update({self.number(routine), self.shared.get(routine, self.number(routine))})
+        writes.one_context = {name for name, contexts in users.items() if len(contexts) == 1}
+
+    # Labels of the variables that only one context uses: global ones, local ones and temporaries.
+    def private_labels(self, writes: WriteAnalysis, routines: list, global_symbols: Iterable) -> tuple[set[str], set[str]]:
+        """(all of them, those that lose their value at the end of the routine).  routines: analyzed
+        procedures and functions.  A local variable can share its place with others."""
+        mentioned: set[str] = set().union(*writes.names.values())
+        own, common = [], set()
+        for r in routines:
+            name = r.ast.name.upper()
+            for sym in all_locals(r):
+                if name in self.shared or f"{name}${sym.name.upper()}" in mentioned:
+                    common.add(sym.shared_slot)
+                else:
+                    own.append(sym)
+        own = [sym for sym in own if sym.shared_slot is None or sym.shared_slot not in common]
+        kept = {sym.asm_name() for sym in own if sym.is_static}
+        kept |= {sym.asm_name() for sym in global_symbols if sym.name.upper() in writes.one_context}
+        alone = set(self.numbers()) - {self.of[name] for name in self.shared}
+        lost = {sym.asm_name() for sym in own if not sym.is_static} | {context_name(n, name) for n in alone for name in TEMPS}
+        return kept | lost, lost
 
     # Context of a routine.
     def number(self, routine: str) -> int:

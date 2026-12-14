@@ -33,6 +33,7 @@ from interrupts import TEMPS, InterruptContexts, changed_registers, context_name
 from asm_model import KNOWN_OPS
 from regopt import VOLATILE_MARK
 from write_analysis import WriteAnalysis
+from ast_walker import expr_key
 from sema import const_literal
 from sema_shared import case_label_value
 from sema_expr import ExprTypeChecker, pointer_subscript
@@ -80,11 +81,11 @@ class CodeGen:
         self._promoted_operands: dict[int, ExprType] = {}
         # True while code of an access to volatile data through a pointer is emitted
         self._volatile_access: bool = False
+        self._constant_indices: dict[int, IntLiteral] = {}      # the same object for the same offset
         self.string_literals = {}  # Maps string content to label name
         self.string_id = 0
         self.array_literals = {}   # Maps array data tuple to label name
         self.array_id = 0
-        self.copy_bytes_needed = False
         self.copy_bytes16_needed = False
         self.memcmp_needed: bool = False
         self.math_routines_needed: set[str] = set()
@@ -356,7 +357,6 @@ class CodeGen:
         """
         sys_names = set(TEMPS)
         runtime_names = {
-            "COPY_BYTES",
             "MEMCMP",
             "MUL8_A",
             "MUL8",
@@ -1206,6 +1206,28 @@ class CodeGen:
         return result
 
 
+    # JMP label → BRA label when the label is near (65C02): one byte less, equally fast.
+    def short_jumps(self, code: list[str]) -> list[str]:
+        """The last pass, the others know only JMP.  ASM blocks are hidden (asm_blocks.py).  The sizes are
+        upper bounds, and every replacement makes the distances shorter."""
+        if not self.is_65c02:
+            return code
+        position: dict[str, int] = {}
+        starts: list[int] = []
+        total = 0
+        for line in code:
+            starts.append(total)
+            label = re.match(r"(\w+):", line)
+            if label:
+                position[label[1]] = total
+            total += self._instr_byte_size(line)
+        result: list[str] = []
+        for line, start in zip(code, starts):
+            jump = re.match(r"(\s*)JMP (\w+)", line)
+            near = jump is not None and jump[2] in position and -128 <= position[jump[2]] - (start + 2) <= 127
+            result.append(f"{jump[1]}BRA {jump[2]}{line[jump.end():]}" if jump is not None and near else line)
+        return result
+
     def _branch_inversion(self, code: list[str]) -> list[str]:
         """Fifth-pass peephole: invert short-branch-over-JMP patterns.
 
@@ -1463,7 +1485,6 @@ class CodeGen:
         for n in [0, *self.contexts.numbers()]:
             previous: int = self.use_context(n)
             start: int = len(self.code)
-            self._gen_copy_bytes_routine()
             self._gen_copy_bytes16_routine()
             self._gen_memcmp_routine()
             self._gen_math_routines()
@@ -1472,32 +1493,6 @@ class CodeGen:
         self._gen_string_data()
         self.emit("\n; End of file")
 
-    def _gen_copy_bytes_routine(self) -> None:
-        """Shared byte copy routine to shrink init code for large const data"""
-        if not self.copy_bytes_needed:
-            return
-
-        self.used_temps.update({"TMP0", "TMP1", "TMP2", "TMP3"})
-
-        self.emit("; __ZAPC_FOOTER_BLOCK__")
-        self.emit("; ------------------------------")
-        self.emit("; Shared byte copy routine")
-        self.emit("; Inputs: TMP0/TMP0+1=src, TMP2/TMP2+1=dst, X=len (1..255), Y=0")
-        self.emit("; Clobbers: A, X, Y")
-        self.emit("; Note: length must fit in one page; longer copies stay inline")
-        self.emit("COPY_BYTES:")
-        self.emit("\tLDY #$00")
-        self.emit("\tCPX #$00")        
-        self.emit("\tBEQ COPY_BYTES_DONE")
-        self.emit("COPY_BYTES_LOOP:")
-        self.emit("\tLDA (TMP0),Y")
-        self.emit("\tSTA (TMP2),Y")
-        self.emit("\tINY")
-        self.emit("\tDEX")
-        self.emit("\tBNE COPY_BYTES_LOOP")
-        self.emit("COPY_BYTES_DONE:")
-        self.emit("\tRTS\n")
-    
     def _gen_copy_bytes16_routine(self) -> None:
         """16-bit length byte copy routine for arrays larger than 255 bytes."""
         if not self.copy_bytes16_needed:
@@ -1602,8 +1597,6 @@ class CodeGen:
     def _gen_string_copy(self, dst_sym, src_sym) -> None:
         """Generate code to copy a source array into a destination array.
 
-        Uses COPY_BYTES (≤255 bytes) or COPY_BYTES16 (>255 bytes).
-        Sets TMP0/TMP2 to src/dst addresses; count in X (8-bit) or TMP4/TMP4+1 (16-bit).
         Supports BYTE, WORD, and LONG arrays.
         """
         total_bytes: int = dst_sym.get_total_array_size()
@@ -1703,39 +1696,63 @@ class CodeGen:
             self._raise_error("Initializer of constant data must be a constant expression")
         return n
 
-    # Copy `size` bytes; src / dst are labels, None: the address is already in TMP0 / TMP2.
-    def _emit_block_copy(self, src: str | None, dst: str | None, size: int) -> None:
-        """COPY_BYTES takes the length in X, COPY_BYTES16 in TMP4/TMP4+1."""
-        for label, tmp in ((src, "TMP0"), (dst, "TMP2")):
-            if label is not None:
-                self.emit(f"\tLDA #<{label}")
+    # Copy `size` bytes; src and dst are labels or "(pointer)" with a pointer in zero page.
+    def _emit_block_copy(self, src: str, dst: str, size: int) -> None:
+        """Up to 4 bytes are copied one by one, up to 256 in a loop, which is shorter than a call with
+        its arguments: up to 128 bytes it counts down (without a comparison), except for volatile
+        objects.  COPY_BYTES16 takes the length in TMP4/TMP4+1."""
+        hardware = self.volatile_labels | self.port_labels | self.fixed_address_labels
+        ordered: bool = self._volatile_access or any(
+            place[0] == "$" or re.split(r"[+\-]", place)[0] in hardware for place in (src, dst))
+        static: bool = "(" not in (src[0], dst[0])
+        if static and size <= 4:
+            for k in range(size):
+                self.emit(f"\tLDA {self._label_plus(src, k)}")
+                self.emit(f"\tSTA {self._label_plus(dst, k)}")
+            return
+        if size <= 256:
+            r, down = "X" if static else "Y", size <= 128 and not ordered
+            loop: str = self.new_label("COPY")
+            self.emit(f"\tLD{r} #${size - 1 if down else 0:02X}")
+            self.emit(f"{loop}:")
+            self.emit(f"\tLDA {src},{r}")
+            self.emit(f"\tSTA {dst},{r}")
+            self.emit(f"\t{'DE' if down else 'IN'}{r}")
+            if not down and size < 256:
+                self.emit(f"\tCP{r} #${size:02X}")
+            self.emit(f"\t{'BPL' if down else 'BNE'} {loop}")
+            return
+        for place, tmp in ((dst, "TMP2"), (src, "TMP0")):       # (dst can be in TMP0)
+            name: str = place.strip("()")
+            if name != tmp:
+                self.emit(f"\tLDA {name if place[0] == '(' else f'#<{name}'}")
                 self.emit(f"\tSTA {tmp}")
-                self.emit(f"\tLDA #>{label}")
+                self.emit(f"\tLDA {f'{name}+1' if place[0] == '(' else f'#>{name}'}")
                 self.emit(f"\tSTA {tmp}+1")
-        if size > 255:
-            self.copy_bytes16_needed = True
-            self.emit(f"\tLDA #${size & 0xFF:02X}")
-            self.emit("\tSTA TMP4")
-            self.emit(f"\tLDA #${(size >> 8) & 0xFF:02X}")
-            self.emit("\tSTA TMP4+1")
-            self.emit("\tJSR COPY_BYTES16")
-        else:
-            self.copy_bytes_needed = True
-            self.emit(f"\tLDX #${size:02X}")
-            self.emit("\tJSR COPY_BYTES")
+        self.copy_bytes16_needed = True
+        self.emit(f"\tLDA #${size & 0xFF:02X}")
+        self.emit("\tSTA TMP4")
+        self.emit(f"\tLDA #${size >> 8:02X}")
+        self.emit("\tSTA TMP4+1")
+        self.emit("\tJSR COPY_BYTES16")
+
+    # Place of a struct for _emit_block_copy(), or None when its address has to be computed.
+    def _block_place(self, e: Expr | str) -> str | None:
+        """A string is a label already."""
+        if isinstance(e, str):
+            return e
+        label, pointer, off, terms = self._analyse_location(e)
+        if terms or label is None and off:
+            return None
+        name: str | None = self._zp_pointer(pointer) if label is None else None
+        return self._label_plus(label, off) if label is not None else f"({name})" if name else None
 
     # Addresses of two objects → TMP0 (first) and TMP2 (second).
     def _gen_two_addresses(self, first: Expr, second: Expr | str) -> None:
         """second may be a label.  An address that has to be computed is computed before the
         constant ones are loaded, because index expressions may use both temporaries."""
-        def static_label(e: Expr | str) -> str | None:
-            """Label + offset of an object with a constant address."""
-            if isinstance(e, str):
-                return e
-            label, _ptr, off, terms = self._analyse_location(e)
-            return self._label_plus(label, off) if label is not None and not terms else None
-
-        labels: list[str | None] = [static_label(first), static_label(second)]
+        places = [self._block_place(first), self._block_place(second)]
+        labels: list[str | None] = [None if place is None or place[0] == "(" else place for place in places]
         if labels[0] is None:
             self._gen_address_value(first)
             if labels[1] is None and self._gen_with_saved_left(True, lambda: self._gen_address_value(cast(Expr, second))):
@@ -1763,10 +1780,26 @@ class CodeGen:
     # Copy a struct value (variable, element, field, p^, function result) to a destination.
     def _gen_struct_copy(self, dst: Expr | str, src: Expr, struct_info: StructInfo) -> None:
         """dst: an lvalue or the label of the destination."""
-        self._gen_two_addresses(src, dst)
-        self._emit_block_copy(None, None, struct_info.size)
+        places: list[str | None] = [self._block_place(src), self._block_place(dst)]
+        if places[1] is None and places[0] is not None and places[0][0] == "(" and self._expr_has_calls(dst):
+            places[0] = None                # (the call can change the pointer)
+        if places[0] is None and places[1] is None:
+            self._gen_two_addresses(src, dst)
+            places = ["(TMP0)", "(TMP2)"]
+        elif None in places:
+            k: int = places.index(None)
+            mode, name, off = self._gen_location(cast(Expr, (src, dst)[k]), 2, address=True)
+            places[k] = self._label_plus(name, off) if mode == "abs" else f"({name})"
+            if mode != "abs" and off:
+                self._emit_address_ax(mode, name, off)
+                self.emit("\tSTA TMP0")
+                self.emit("\tSTX TMP0+1")
+                places[k] = "(TMP0)"
+        prev: bool = self._volatile_access
+        self._volatile_access = prev or self._is_volatile_data_access(src)
+        self._emit_block_copy(cast(str, places[0]), cast(str, places[1]), struct_info.size)
+        self._volatile_access = prev
 
-    
     def _gen_math_routines(self) -> None:
         """Generate runtime math routines for *, /, %"""
         if not self.math_routines_needed:
@@ -2533,10 +2566,10 @@ class CodeGen:
         """0: main program, n: n-th interrupt handler (interrupts.py)."""
         previous: int = self._context
         if n != previous:
-            self._context_state[previous] = (self.used_temps, self.math_routines_needed, self.copy_bytes_needed,
+            self._context_state[previous] = (self.used_temps, self.math_routines_needed,
                                              self.copy_bytes16_needed, self.memcmp_needed)
-            (self.used_temps, self.math_routines_needed, self.copy_bytes_needed, self.copy_bytes16_needed,
-             self.memcmp_needed) = self._context_state.pop(n, (set(), set(), False, False, False))
+            (self.used_temps, self.math_routines_needed, self.copy_bytes16_needed,
+             self.memcmp_needed) = self._context_state.pop(n, (set(), set(), False, False))
             self._context = n
         return previous
 
@@ -2616,7 +2649,7 @@ class CodeGen:
         """The state of the generator is the same afterwards."""
         mark: int = len(self.code)
         label_id: int = self.label_id
-        main: tuple = (set(self.used_temps), set(self.math_routines_needed), self.copy_bytes_needed,
+        main: tuple = (set(self.used_temps), set(self.math_routines_needed),
                        self.copy_bytes16_needed, self.memcmp_needed)
         self._on_trial = True
         for routine in routines:
@@ -2630,7 +2663,7 @@ class CodeGen:
             self.use_context(previous)
         del self.code[mark:]
         self.label_id = label_id
-        self.used_temps, self.math_routines_needed, self.copy_bytes_needed, self.copy_bytes16_needed, self.memcmp_needed = main
+        self.used_temps, self.math_routines_needed, self.copy_bytes16_needed, self.memcmp_needed = main
         self._context_state.clear()
         self.touches_memory.clear()
         self._forget_cached_positions(0)
@@ -2641,8 +2674,6 @@ class CodeGen:
         """Scan generated code for temp usage and combine with flagged temps."""
         temps: set[str] = set(self.used_temps)
         code = self.code if code is None else code
-        if self.copy_bytes_needed:
-            temps |= {"TMP0", "TMP1", "TMP2", "TMP3"}
         if self.copy_bytes16_needed:
             temps |= {"TMP0", "TMP1", "TMP2", "TMP3", "TMP4"}
 
@@ -3349,11 +3380,9 @@ class CodeGen:
             str_len: int = len(content) + 1  # Include null terminator
             dest_var: str = sym.asm_name()
             is_word: bool = sym.type.base == "WORD"
-            COPY_THRESHOLD = 8  # bytes; above this, call shared copy to save space
-            
             # Optimized string copy using loop
-            # For very short strings (1-2 chars), inline is better
-            if str_len <= 3:
+            # For very short strings (1-3 chars), inline is better
+            if str_len <= 4:
                 # Inline for very short strings (no string data needed)
                 for i, ch in enumerate(self._str_to_bytes(content)):
                     elem_offset: int = i * 2 if is_word else i
@@ -3378,32 +3407,7 @@ class CodeGen:
 
                 copy_len: int = str_len * (2 if is_word else 1)
 
-                # Set source and destination pointers (common to all paths below)
-                def _emit_str_ptrs() -> None:
-                    self.emit(f"\tLDA #<{str_label}")
-                    self.emit(f"\tLDX #>{str_label}")
-                    self.emit("\tSTA TMP0")
-                    self.emit("\tSTX TMP0+1")
-                    self.emit(f"\tLDA #<{dest_var}")
-                    self.emit(f"\tLDX #>{dest_var}")
-                    self.emit("\tSTA TMP2")
-                    self.emit("\tSTX TMP2+1")
-
-                if copy_len <= 255:
-                    # Fits in 8-bit count: use COPY_BYTES
-                    self.copy_bytes_needed = True
-                    _emit_str_ptrs()
-                    self.emit(f"\tLDX #{copy_len}")
-                    self.emit("\tJSR COPY_BYTES")
-                else:
-                    # Longer than 255 bytes: use 16-bit copy routine
-                    self.copy_bytes16_needed = True
-                    _emit_str_ptrs()
-                    self.emit(f"\tLDA #${copy_len & 0xFF:02X}")
-                    self.emit("\tSTA TMP4")
-                    self.emit(f"\tLDA #${(copy_len >> 8) & 0xFF:02X}")
-                    self.emit("\tSTA TMP4+1")
-                    self.emit("\tJSR COPY_BYTES16")
+                self._emit_block_copy(str_label, dest_var, copy_len)
             return
 
         if isinstance(sym.init, ListInit):
@@ -3454,14 +3458,13 @@ class CodeGen:
             is_long: bool = sym.type.is_long
             is_word: bool = (sym.type.base == "WORD" or sym.type.is_pointer) and not is_long
             dest_var: str = sym.asm_name()
-            COPY_THRESHOLD = 8  # bytes; above this, call shared copy to save space
+            elem_size: int = 4 if is_long else (2 if is_word else 1)
+            total_bytes: int = array_len * elem_size
 
-            # For very short arrays (1-2 elements), inline is better
-            if array_len <= 2:
-                # Inline for very short arrays
-                elem_w2: int = 4 if is_long else (2 if is_word else 1)
+            # For very short arrays (1-2 elements, up to 4 bytes), inline is better
+            if array_len <= 2 or total_bytes <= 4:
                 for i, v in enumerate(values):
-                    self._emit_const_bytes_to_addr(self._label_plus(dest_var, i * elem_w2), v, elem_w2)
+                    self._emit_const_bytes_to_addr(self._label_plus(dest_var, i * elem_size), v, elem_size)
             else:
                 # Use loop for longer arrays
                 # Create unique key for this array data
@@ -3472,55 +3475,8 @@ class CodeGen:
                     self.array_literals[data_key] = f"__ARRAY_DATA_{self.array_id}"
 
                 arr_label = self.array_literals[data_key]
-                elem_size: int = 4 if is_long else (2 if is_word else 1)
-                total_bytes: int = array_len * elem_size
-
-                if total_bytes > 255:
-                    # Large array: use 16-bit copy routine
-                    self.copy_bytes16_needed = True
-                    self.emit(f"\t; Copy array [{', '.join(str(v) for v in values[:5])}{'...' if len(values) > 5 else ''}] ({array_len} elements, {total_bytes} bytes)")
-                    self.emit(f"\tLDA #<{arr_label}")
-                    self.emit(f"\tLDX #>{arr_label}")
-                    self.emit("\tSTA TMP0")
-                    self.emit("\tSTX TMP0+1")
-                    self.emit(f"\tLDA #<{dest_var}")
-                    self.emit(f"\tLDX #>{dest_var}")
-                    self.emit("\tSTA TMP2")
-                    self.emit("\tSTX TMP2+1")
-                    self.emit(f"\tLDA #${total_bytes & 0xFF:02X}")
-                    self.emit("\tSTA TMP4")
-                    self.emit(f"\tLDA #${(total_bytes >> 8) & 0xFF:02X}")
-                    self.emit("\tSTA TMP4+1")
-                    self.emit("\tJSR COPY_BYTES16")
-                elif total_bytes > COPY_THRESHOLD:
-                    # Medium array (9-255 bytes): use shared 8-bit copy routine
-                    self.copy_bytes_needed = True
-                    self.emit(f"\t; Copy array [{', '.join(str(v) for v in values[:5])}{'...' if len(values) > 5 else ''}] ({array_len} elements, {total_bytes} bytes)")
-                    self.emit(f"\tLDA #<{arr_label}")
-                    self.emit(f"\tLDX #>{arr_label}")
-                    self.emit("\tSTA TMP0")
-                    self.emit("\tSTX TMP0+1")
-                    self.emit(f"\tLDA #<{dest_var}")
-                    self.emit(f"\tLDX #>{dest_var}")
-                    self.emit("\tSTA TMP2")
-                    self.emit("\tSTX TMP2+1")
-                    self.emit(f"\tLDX #{total_bytes}")
-                    self.emit("\tJSR COPY_BYTES")
-                else:
-                    # Small array (3-8 bytes, BYTE/WORD only — LONG arrays with 3+ elems always > 8 bytes)
-                    self.emit(f"\t; Copy array [{', '.join(str(v) for v in values[:5])}{'...' if len(values) > 5 else ''}] ({array_len} elements)")
-                    self.emit(f"\tLDX #$00")
-                    copy_loop: str = self.new_label("ARR_COPY")
-                    self.emit(f"{copy_loop}:")
-                    self.emit(f"\tLDA {arr_label},X")
-                    self.emit(f"\tSTA {dest_var},X")
-                    if is_word:
-                        self.emit(f"\tLDA {arr_label}+1,X")
-                        self.emit(f"\tSTA {dest_var}+1,X")
-                        self.emit(f"\tINX")
-                    self.emit(f"\tINX")
-                    self.emit(f"\tCPX #{total_bytes}")
-                    self.emit(f"\tBNE {copy_loop}")
+                self.emit(f"\t; Copy array [{', '.join(str(v) for v in values[:5])}{'...' if len(values) > 5 else ''}] ({array_len} elements, {total_bytes} bytes)")
+                self._emit_block_copy(arr_label, dest_var, total_bytes)
             return
 
         self._raise_error("Complex initializer pattern not supported")
@@ -3688,55 +3644,6 @@ class CodeGen:
                 # BYTE variable has no high byte — logical value is 0
                 return "#$00"
             return f"{sym.asm_name()}" + ("" if low_byte else "+1")
-
-    # True when loading expr into A (/X) emits only loads (no TMP0, no math routine).
-    def _is_plain_load(self, expr: Expr) -> bool:
-        """Constants, scalar variables and addressable elements / fields (index in Y/X)."""
-        if self._try_eval_const(expr) is not None:
-            return True
-        if isinstance(expr, Identifier):
-            try:
-                sym: Symbol = self.current_symtab.lookup(expr.name)
-            except KeyError:
-                return False
-            return not sym.is_array and not (sym.type.is_struct and not sym.type.is_pointer)
-        try:
-            t: SemType = self.tc_check(expr).sem_type
-        except SemanticError:
-            return False
-        if t.is_struct and not t.is_pointer:
-            return False
-        if t.width == 1 and not t.is_pointer:
-            return self._byte_mem_operand(expr) is not None
-        return self._wide_operand_bytes(expr, 2 if t.is_pointer else t.width) is not None
-
-    def _simple_byte_operand(self, rhs: 'Expr', is_16bit: bool) -> 'str | None':
-        """Return a CMP-ready operand string if rhs is a trivial 8-bit source.
-
-        Returns an immediate string (``#value`` or ``#_SYMNAME``) or a memory
-        address string (``_SYMNAME``) when rhs is:
-          * an IntLiteral in 8-bit context, or
-          * a non-array, non-pointer, non-volatile BYTE Identifier.
-
-        Returns None when is_16bit is True or rhs is any other expression form.
-        Used by _gen_relational and _emit_relational_branch_impl to avoid
-        spilling the right operand to TMP0 for simple byte comparisons.
-        """
-        if is_16bit:
-            return None
-        if isinstance(rhs, IntLiteral):
-            return f"#{rhs.value & 0xFF}"
-        if isinstance(rhs, Identifier):
-            sym: Symbol = self.current_symtab.lookup(rhs.name)
-            if sym.is_array or sym.address is not None:
-                return None
-            if sym.type.is_pointer or sym.type.base != "BYTE":
-                return None
-            if sym.is_volatile:
-                return None
-            # Use immediate for const scalars, memory operand for variables.
-            return self._sym_operand(sym, low_byte=True)
-        return None
 
     # Constant → A, A/X or MATH0.
     def _gen_literal(self, expr: IntLiteral) -> None:
@@ -4283,6 +4190,10 @@ class CodeGen:
             isym: Symbol = self.current_symtab.lookup(cast(Identifier, index).name)
             self.emit(f"\tLD{reg} {self._sym_operand(isym, low_byte=True)}")
             return
+        number: int | None = self._try_eval_const(index)
+        if number is not None:
+            self.emit(f"\tLD{reg} #${number * scale & 0xFF:02X}")
+            return
         saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
         self.assign_target_type = None
         self.suppress_byte_return_x = True
@@ -4486,7 +4397,7 @@ class CodeGen:
         if isinstance(expr, (SubscriptExpr, FieldAccess)):
             acc = self._small_element_access(expr)
             if acc is None:
-                return self._loop_element_bytes(expr, width, walking)
+                return self._loop_element_bytes(expr, width, walking) or self._pointed_bytes(expr, width, walking)
             label, ew, eoff, var, scale, asym = acc
             if not allow_volatile and (asym.is_volatile or asym.address is not None):
                 return None
@@ -4494,8 +4405,60 @@ class CodeGen:
             ops = [self._label_plus(label, eoff + k) + sfx if k < ew else "#$00" for k in range(width)]
             return ops, (None if var is None else (var, scale))
         if isinstance(expr, DerefExpr):
-            return self._loop_element_bytes(expr, width, walking)
+            return self._loop_element_bytes(expr, width, walking) or self._pointed_bytes(expr, width, walking)
         return None
+
+    # The same for p^, p^.field and p[constant] with a pointer variable in zero page.
+    def _pointed_bytes(self, expr: Expr, width: int, walking: bool) -> tuple[list[str], tuple[Expr, int] | None] | None:
+        """The index is the constant offset of the value.  Volatile data is read and written elsewhere."""
+        if not walking or self._is_volatile_data_access(expr):
+            return None
+        t: ExprType = self.tc_check(expr, read_check_enabled=False)
+        if t.kind == ExprKind.ADDR or t.sem_type.is_struct and not t.sem_type.is_pointer:
+            return None
+        label, pointer, off, terms = self._analyse_location(expr)
+        name: str | None = self._zp_pointer(pointer) if label is None and not terms else None
+        size: int = 2 if t.sem_type.is_pointer else t.sem_type.width
+        if name is None or not 0 <= off <= 256 - size:
+            return None
+        ops = [f"({name})@={name}+{off + k}" if k < size else "#$00" for k in range(width)]
+        return ops, (self._constant_indices.setdefault(off, IntLiteral(off)), 1)
+
+    # True when no byte of a source can be changed by the bytes of the destination stored before it is read.
+    def _bytes_can_be_moved(self, dst: Expr, sources: list[Expr], operands: list[list[str]]) -> bool:
+        """operands: of all of them; only those of _pointed_bytes() matter.  A pointer can point to a part of the destination, or the destination is the pointer itself
+        (p = p^.next).  The same place on both sides is no problem: byte k is read before it is stored."""
+        def place(e: Expr) -> tuple[Expr | None, int]:
+            """The pointer and the offset for p^, p^.field, p[n]."""
+            if not isinstance(e, (DerefExpr, SubscriptExpr, FieldAccess)):
+                return None, 0
+            label, pointer, off, _terms = self._analyse_location(e)
+            return (pointer, off) if label is None else (None, 0)
+
+        def is_private(e: Expr, pointer: Expr) -> bool:
+            """A variable that no pointer can reach, and that is not the pointer or in its place (a
+            local variable can share it when the pointer is not needed any more)."""
+            if not self._is_out_of_reach(e, True):
+                return False
+            if not isinstance(e, Identifier) or not isinstance(pointer, Identifier):
+                return isinstance(pointer, Identifier)      # a constant or a field
+            sym: Symbol = self.current_symtab.lookup(e.name)
+            through: Symbol = self.current_symtab.lookup(pointer.name)
+            return sym is not through and (sym.shared_slot is None or sym.shared_slot != through.shared_slot)
+
+        if not any("@=" in ops[0] for ops in operands):
+            return True
+        to, to_off = place(dst)
+        for e in sources:
+            source, off = place(e)
+            if source is None and to is None:
+                continue
+            if source is not None and to is not None:
+                if expr_key(source) != expr_key(to) or off != to_off:
+                    return False
+            elif not (is_private(dst, source) if source is not None else is_private(e, cast(Expr, to))):
+                return False
+        return True
 
     # The same for an element followed by a loop pointer with an offset (codegen_loops.py).
     def _loop_element_bytes(self, expr: Expr, width: int, walking: bool) -> tuple[list[str], tuple[Expr, int] | None] | None:
@@ -4547,6 +4510,10 @@ class CodeGen:
         """at: the byte that Y points to (0 at the beginning).  The carry is not changed."""
         if not walking or not any(o.endswith(",Y") for o in operands):
             return at
+        start = re.fullmatch(r"\tLDY #\$([0-9A-F]{2})", self.code[-1])
+        if start:                           # a constant index whose first byte is not needed first
+            self.code[-1] = f"\tLDY #${int(start[1], 16) + k - at & 0xFF:02X}"
+            return k
         for _ in range(abs(k - at)):
             self.emit("\tINY" if k > at else "\tDEY")
         return k
@@ -4601,16 +4568,15 @@ class CodeGen:
     # WORD/LONG assignment without MATH0: byte copy, or inline + - & | ^ of addressable operands.
     def _try_wide_assign(self, lhs: Expr, lhs_t: ExprType, rhs: Expr) -> bool:
         """Inline arithmetic only for WORD/LONG-typed results (BYTE-result expressions keep
-        their existing width rules) and never for pointer arithmetic (element scaling)."""
+        their existing width rules) and never for pointer arithmetic (element scaling).  A BYTE target:
+        only a byte of a shifted LONG value."""
         t: SemType = lhs_t.sem_type
         if t.is_struct and not t.is_pointer:
             return False
         width: int = 2 if t.is_pointer else t.width
-        if width not in (2, 4):
-            return False
-        if self._emit_wide_copy(lhs, rhs, width):
+        if width != 1 and self._emit_wide_copy(lhs, rhs, width):
             return True
-        if t.is_pointer or not isinstance(rhs, BinaryExpr) or rhs.op not in self._WIDE_ALU:
+        if t.is_pointer or not isinstance(rhs, BinaryExpr) or rhs.op not in self._WIDE_OPS:
             return False
         try:
             types = [self.tc_check(x) for x in (rhs, rhs.left, rhs.right)]
@@ -4618,9 +4584,135 @@ class CodeGen:
             return False
         if any(x.sem_type.is_pointer or x.sem_type.is_struct or x.kind == ExprKind.ADDR for x in types):
             return False
-        if types[0].sem_type.width < 2:
+        if types[0].sem_type.width < 2 and width < 4:
+            return False                    # (a LONG target: BYTE operands are computed in 32 bits)
+        rhs = self._power_of_two_as_shift(rhs)
+        if rhs.op in (BinOp.LSHIFT, BinOp.RSHIFT):
+            return self._emit_wide_shift_assign(lhs, rhs, width)
+        return width > 1 and self._emit_wide_alu(lhs, rhs, width)
+
+    # x * 8 → x << 3, x / 8 → x >> 3, x % 8 → x & 7.
+    def _power_of_two_as_shift(self, expr: BinaryExpr) -> BinaryExpr:
+        """Other expressions are returned as they are."""
+        n: int | None = self._try_eval_const(expr.right) if expr.op in (BinOp.MUL, BinOp.DIV, BinOp.MOD) else None
+        if n is None or n <= 0 or n & n - 1:
+            return expr
+        op, right = {BinOp.MUL: (BinOp.LSHIFT, n.bit_length() - 1), BinOp.DIV: (BinOp.RSHIFT, n.bit_length() - 1),
+                     BinOp.MOD: (BinOp.BAND, n - 1)}[expr.op]
+        return BinaryExpr(expr.left, op, IntLiteral(right), line=expr.line, col=expr.col, filename=expr.filename)
+
+    # dst = x << n or x >> n with a constant n, when the routine is not better.
+    def _emit_wide_shift_assign(self, dst_expr: Expr, rhs: BinaryExpr, width: int) -> bool:
+        """WORD: only a variable shifted in its place, also a volatile one or one with a fixed address."""
+        count: int | None = self._try_eval_const(rhs.right)
+        source: int = max(width, self.tc_check(rhs.left).sem_type.width)
+        if count is None or not 0 <= count < 8 * source:
             return False
-        return self._emit_wide_alu(lhs, rhs, width)
+        dst, src = (self._wide_operand_bytes(e, n, allow_volatile=True) for e, n in ((dst_expr, width), (rhs.left, source)))
+        if src != dst or dst is not None and re.split(r"[+,]", dst[0][0])[0] in self.port_labels:
+            dst, src = self._wide_operand_bytes(dst_expr, width), self._wide_operand_bytes(rhs.left, source)
+        if dst is None or src is None or dst[0][0].startswith("#") or src[0][0].startswith("#"):
+            return False
+        left: bool = rhs.op == BinOp.LSHIFT
+        if (source == 2 and src != dst or width == 1 and source < 4
+                or not self._can_shift_bytes(src[0], dst[0], count, left, 3 if width == 2 else 4)
+                or src != dst and self._wide_overlap_conflict(dst[0] if not left else dst[0][::-1], [src[0] if not left else src[0][::-1]])):
+            return False
+        regs = self._setup_wide_indices([src[1], dst[1]])
+        if regs is None:
+            return False
+        texts = [[o.replace("{R}", reg) for o in ops] for (ops, _), reg in zip((src, dst), regs)]
+        self._emit_shifted_bytes(texts[0], texts[1], count, left)
+        return True
+
+    # True when _emit_shifted_bytes() can do it and is not much longer than a call.
+    @staticmethod
+    def _can_shift_bytes(src: list[str], dst: list[str], count: int, left: bool, limit: int) -> bool:
+        """Whole bytes are moved; every further bit (up to `limit`) needs a shift of all bytes in memory, the
+        first one is done while they are copied."""
+        moved, bits = divmod(count, 8)
+        if not left and bits and len(src) - moved > len(dst):
+            return False                    # a bit comes from above
+        in_place: int = bits if src == dst or moved else max(bits - 1, 0)
+        return in_place <= limit and (not in_place or "{R}" not in dst[0] and not dst[0].endswith(",Y"))
+
+    # dst = src << count or src >> count; the operands are bytes, low byte first.
+    def _emit_shifted_bytes(self, src: list[str], dst: list[str], count: int, left: bool) -> None:
+        """src == dst is possible.  Uses A."""
+        width: int = len(dst)
+        moved, bits = divmod(count, 8)
+        shifted = ["#$00"] * moved + src if left else src[moved:] + ["#$00"] * moved
+        first, others = ("ASL", "ROL") if left else ("LSR", "ROR")
+        order = list(range(width)) if left else list(range(width - 1, -1, -1))     # of the carry
+        if src != dst and bits and not moved:
+            for n, k in enumerate(order):
+                self.emit(f"\tLDA {shifted[k]}")
+                self.emit(f"\t{others if n else first} A")
+                self.emit(f"\tSTA {dst[k]}")
+            bits -= 1
+        elif moved or src != dst:
+            for k in reversed(order):       # a byte is read before it is written
+                if shifted[k] == "#$00" and self.is_65c02 and not dst[k].endswith(",Y"):
+                    self.emit(f"\tSTZ {dst[k]}")
+                    continue
+                self.emit(f"\tLDA {shifted[k]}")
+                self.emit(f"\tSTA {dst[k]}")
+        order = [k for k in order if (k >= moved if left else k < len(src) - moved)]       # without the new zeros
+        for _ in range(bits):
+            for n, k in enumerate(order):
+                self.emit(f"\t{others if n else first} {dst[k]}")
+
+    # Byte operands of several values (the destination is the last one); emits the address of one of them.
+    def _prepare_operands(self, exprs: list[Expr], width: int, allow_volatile: bool = False
+                          ) -> list[tuple[list[str], tuple[Expr, int] | None]] | None:
+        """None when it is not possible to store byte after byte.  The address of one element or field can
+        be computed into TMP0 when all the others are plain variables, constants or fields, which neither
+        need a register nor overlap with it, or the same element (a[i] = a[i] + 1)."""
+        found = [self._wide_operand_bytes(e, width, allow_volatile=allow_volatile, walking=True) for e in exprs]
+        operands = [o for o in found if o is not None]
+        if not operands and len(exprs) == 2 or found[-1] is not None and found[-1][0][0][0] == "#":
+            return None
+        if len(operands) == len(exprs):
+            texts = [ops for ops, _ in operands]
+            fits = not self._wide_overlap_conflict(texts[-1], texts[:-1]) and self._bytes_can_be_moved(exprs[-1], exprs[:-1], texts)
+            return operands if fits else None
+        at: int = found.index(None)
+        e: Expr = exprs[at]
+        same: list[bool] = [o is None for o in found]
+        if (not isinstance(e, (SubscriptExpr, FieldAccess, DerefExpr)) or self._expr_has_calls(e)
+                or any(missing and expr_key(x) != expr_key(e) for x, missing in zip(exprs, same))
+                or self._is_volatile_data_access(e) or self.loops.has_pointers()
+                or any(index is not None for _, index in operands)):
+            return None
+        t: ExprType = self.tc_check(e, read_check_enabled=False)
+        if t.kind == ExprKind.ADDR or t.sem_type.is_struct and not t.sem_type.is_pointer:
+            return None
+        label, _pointer, _off, terms = self._analyse_location(e)
+        size: int = 2 if t.sem_type.is_pointer else t.sem_type.width
+        others = [x for n, x in enumerate(exprs) if not same[n] and (n == len(exprs) - 1 or same[-1])]
+        if (not terms or size < 2 or label is not None and label in self.port_labels | self.volatile_labels
+                or not all(self._is_out_of_reach(x, label is None) for x in others)):
+            return None
+        mode, name, off = self._gen_location(e, size, address=True)
+        if mode != "ptr" or not 0 <= off <= 256 - size:
+            self._raise_error("Unexpected address of an element")
+        ops = [f"({name})@={name}+{off + k}" if k < size else "#$00" for k in range(width)]
+        index = self._constant_indices.setdefault(off, IntLiteral(off))
+        return [o or (ops, (index, 1)) for o in found]
+
+    # True for a constant and for a variable that neither an element of an array nor (pointer) p^ can overlap with.
+    def _is_out_of_reach(self, e: Expr, pointer: bool) -> bool:
+        """Also for a field of a struct variable."""
+        if self._try_eval_const(e) is not None:
+            return True
+        root: Expr = e
+        while isinstance(root, FieldAccess) and not root.is_deref:
+            root = root.object
+        if not isinstance(root, Identifier) or ":" in root.name:
+            return False
+        sym: Symbol = self.current_symtab.lookup(root.name)
+        taken = self.writes.taken_locals if sym.proc_name else self.writes.taken
+        return sym.address is None and not sym.is_array and not (pointer and root.name.upper() in taken)
 
     # True when a source byte would be read after the same cell was written as an earlier
     # destination byte (partially overlapping union fields) — byte-wise code would be wrong.
@@ -4638,26 +4730,25 @@ class CodeGen:
     def _emit_wide_copy(self, dst_expr: Expr, src_expr: Expr, width: int) -> bool:
         """dst = src for width 2 or 4 (zero-extension of narrower sources).  False when
         one side is not addressable."""
-        dst = self._wide_operand_bytes(dst_expr, width, allow_volatile=True, walking=True)
-        if dst is None or dst[0][0].startswith("#"):
-            return False
-        return self._emit_wide_store(dst, src_expr, width)
+        operands = self._prepare_operands([src_expr, dst_expr], width, allow_volatile=True)
+        return operands is not None and self._store_operand(*operands)
 
     # Store an addressable source into destination operands (see _wide_operand_bytes).
     def _emit_wide_store(self, dst: tuple[list[str], tuple[Expr, int] | None], src_expr: Expr, width: int) -> bool:
-        """Shared by assignments and memory parameters of calls."""
+        """For memory parameters of calls."""
         src = self._wide_operand_bytes(src_expr, width, allow_volatile=True, walking=True)
-        if src is None:
-            return False
-        if self._wide_overlap_conflict(dst[0], [src[0]]):
-            return False
+        return src is not None and not self._wide_overlap_conflict(dst[0], [src[0]]) and self._store_operand(src, dst)
+
+    # Copy bytes; False when both operands need the same register.
+    def _store_operand(self, src: tuple[list[str], tuple[Expr, int] | None], dst: tuple[list[str], tuple[Expr, int] | None]) -> bool:
+        """Shared by assignments and arguments."""
         placed = self._place_operands([src, dst])
         if placed is None:
             return False
         (s_ops, d_ops), walking = placed
         last: str | None = None
         at: int = 0
-        for k in range(width):
+        for k in range(len(s_ops)):
             at = self._walk(walking, at, k, s_ops[k], d_ops[k])
             if (s_ops[k] == "#$00" and self.is_65c02
                     and not d_ops[k].endswith(",Y")):
@@ -4672,19 +4763,15 @@ class CodeGen:
     _WIDE_ALU: dict = {BinOp.ADD: ("CLC", "ADC"), BinOp.SUB: ("SEC", "SBC"),
                        BinOp.BAND: (None, "AND"), BinOp.BOR: (None, "ORA"), BinOp.BXOR: (None, "EOR")}
 
+    _WIDE_OPS: frozenset = frozenset(_WIDE_ALU) | {BinOp.MUL, BinOp.DIV, BinOp.MOD, BinOp.LSHIFT, BinOp.RSHIFT}
+
     # dst = a op b inline for width 2/4 when all three are addressable (no ADD32 / MATH0).
     def _emit_wide_alu(self, dst_expr: Expr, rhs: BinaryExpr, width: int) -> bool:
         """CLC / LDA a+k / ADC b+k / STA d+k for k = 0..width-1 (carry chains through)."""
         if rhs.op not in self._WIDE_ALU:
             return False
-        dst = self._wide_operand_bytes(dst_expr, width, walking=True)
-        a = self._wide_operand_bytes(rhs.left, width, walking=True)
-        b = self._wide_operand_bytes(rhs.right, width, walking=True)
-        if dst is None or a is None or b is None or dst[0][0].startswith("#"):
-            return False
-        if self._wide_overlap_conflict(dst[0], [a[0], b[0]]):
-            return False
-        placed = self._place_operands([a, b, dst])
+        operands = self._prepare_operands([rhs.left, rhs.right, dst_expr], width)
+        placed = self._place_operands(operands) if operands is not None else None
         if placed is None:
             return False
         (a_ops, b_ops, d_ops), walking = placed
@@ -4692,10 +4779,24 @@ class CodeGen:
         if carry_op:
             self.emit(f"\t{carry_op}")
         at: int = 0
+        zero_in_a = False
         for k in range(width):
             at = self._walk(walking, at, k, a_ops[k], b_ops[k], d_ops[k])
-            self.emit(f"\tLDA {a_ops[k]}")
-            self.emit(f"\t{alu} {b_ops[k]}")
+            zeros: int = [a_ops[k], b_ops[k]].count("#$00")
+            value: str | None = None                # when nothing has to be computed
+            if carry_op and k and zeros == 2 and a_ops[k - 1] == b_ops[k - 1] == "#$00":
+                value = "#$00" if rhs.op == BinOp.ADD else "A"      # the carry ended in the byte below, a borrow goes on
+            elif not carry_op and zeros:
+                value = "#$00" if rhs.op == BinOp.BAND else b_ops[k] if a_ops[k] == "#$00" else a_ops[k]
+            if value == "#$00" and self.is_65c02 and not d_ops[k].endswith(",Y"):
+                self.emit(f"\tSTZ {d_ops[k]}")
+                continue
+            if value is None:
+                self.emit(f"\tLDA {a_ops[k]}")
+                self.emit(f"\t{alu} {b_ops[k]}")
+            elif value != "A" and not (value == "#$00" and zero_in_a):
+                self.emit(f"\tLDA {value}")
+            zero_in_a = value == "#$00"
             self.emit(f"\tSTA {d_ops[k]}")
         return True
 
@@ -5460,14 +5561,19 @@ class CodeGen:
 
     # True when `expr` (a directly addressable left operand) may be read after `right` is evaluated.
     def _can_read_late(self, expr: Expr, right: Expr) -> bool:
-        """Only a call in `right` can change it: constants and locals whose address is not
-        taken are out of its reach."""
+        """Only a routine that `right` calls can change it: a constant and a static object that the
+        routine does not write are out of its reach."""
         if not self._expr_has_calls(right) or self._try_eval_const(expr) is not None:
             return True
-        if not isinstance(expr, Identifier) or expr.name in self.writes.taken_locals:
+        root: Expr = expr
+        while isinstance(root, (SubscriptExpr, FieldAccess)):
+            root = root.array if isinstance(root, SubscriptExpr) else root.object
+        if not isinstance(root, Identifier) or ":" in root.name:
             return False
-        sym: Symbol = self.current_symtab.lookup(expr.name)
-        return bool(sym.proc_name) and not sym.is_static and not sym.is_volatile
+        label, _pointer, _off, terms = self._analyse_location(expr)
+        sym: Symbol = self.current_symtab.lookup(root.name)
+        return (label is not None and not terms and not sym.is_volatile and not sym.is_port and sym.address is None
+                and not self.writes.may_write(root.name, sym, [ReturnStmt(right)], parts=root is not expr))
 
     # A (/X) = A (/X) op operand, inline.
     def _emit_alu_ax(self, op: BinOp, ops: list[str], wide: bool) -> None:
@@ -5801,6 +5907,16 @@ class CodeGen:
             self._stz("MATH0+2")
             self._stz("MATH0+3")
 
+    # A (/X) → MATH0 in 32 bits; a LONG value is there already.
+    def _extend_math0(self, width: int) -> None:
+        """width: of the value."""
+        if width <= 2:
+            self.emit("\tSTA MATH0")
+            if width == 2:
+                self.emit("\tSTX MATH0+1")
+            for k in range(width, 4):
+                self._stz(f"MATH0+{k}")
+
     # Operation on MATH0 / MATH1 (32 bits; * / % of narrower operands: _gen_mul_div_16).
     def _gen_math_binop(self, expr: BinaryExpr, left_t: ExprType, right_t: ExprType, width: int) -> None:
         """`width` (1, 2, 4) is the width the expression is computed in.  A plain operand keeps its
@@ -5817,6 +5933,27 @@ class CodeGen:
         if op in (BinOp.MUL, BinOp.DIV, BinOp.MOD) and max(lw, rw) <= 2:
             self._gen_mul_div_16(op, left, right, lw, rw, width)
             return
+        expr = self._power_of_two_as_shift(expr)
+        if expr.op != op:
+            op, right, right_t = expr.op, expr.right, self.tc_check(expr.right)
+            rw = right_t.width
+        count: int | None = self._try_eval_const(right) if op in (BinOp.LSHIFT, BinOp.RSHIFT) else None
+        if count is not None and 0 <= count < 32:
+            self._gen_math_operand(left, left_t, lw)
+            self._extend_math0(lw)
+            value = [self._label_plus("MATH0", k) for k in range(4)]
+            if not self._can_shift_bytes(value, value, count, op == BinOp.LSHIFT, 2):
+                self._emit_shifted_bytes(value, value, count & ~7, op == BinOp.LSHIFT)
+                count &= 7
+                routine = "LSHIFT32" if op == BinOp.LSHIFT else "RSHIFT32"
+                self.math_routines_needed.add(routine)
+                self.emit(f"\tLDA #${count:02X}")
+                self.emit(f"\tJSR {routine}")
+            else:
+                self._emit_shifted_bytes(value, value, count, op == BinOp.LSHIFT)
+            self.emit("\tLDA MATH0")
+            self.emit("\tLDX MATH0+1")
+            return
         if (op not in (BinOp.SUB, BinOp.DIV, BinOp.MOD, BinOp.LSHIFT, BinOp.RSHIFT)
                 and self._direct_operand(left) and not self._direct_operand(right)
                 and self._can_read_late(left, right)):
@@ -5827,12 +5964,7 @@ class CodeGen:
         self._gen_math_operand(left, left_t, lw)
         if right_ops is not None and right_ops[1] is None:
             # Addressable right operand: copied to MATH1 directly, nothing to save
-            if lw <= 2:
-                self.emit("\tSTA MATH0")
-                if lw == 2:
-                    self.emit("\tSTX MATH0+1")
-                for k in range(lw, 4):
-                    self._stz(f"MATH0+{k}")
+            self._extend_math0(lw)
             last: str | None = None
             for k in range(4):
                 o: str = right_ops[0][k]
@@ -6766,118 +6898,12 @@ class CodeGen:
                     if other is not None and self._gen_step_assign(sym_lhs, cast(SemType, lhs_t.sem_type), other, rhs.op == BinOp.SUB):
                         return
 
-                # var = var * (power of 2) or var = var / (power of 2)
-                if rhs.op in {BinOp.MUL, BinOp.DIV} and is_self(rhs.left) and isinstance(rhs.right, IntLiteral):
-                    const_val = rhs.right.value
-                    if const_val > 0 and (const_val & (const_val - 1)) == 0:
-                        shift_amount = const_val.bit_length() - 1
-                        if shift_amount > 0:
-                            width = 4 if lhs_t.sem_type.is_long else (2 if is_word else 1)
-                            
-                            # Load value into A/X/MATH0 depending on size
-                            if width == 1:
-                                self.emit(f"\tLDA {asm}")
-                                if rhs.op == BinOp.MUL:
-                                    self._gen_lshift(False, "A", shift_amount)
-                                else:
-                                    self._gen_rshift(False, "A", shift_amount)
-                                self.emit(f"\tSTA {asm}")
-                            elif width == 2:
-                                # Direct in-place shift on memory (avoids TMP0 copy)
-                                for _ in range(shift_amount):
-                                    if rhs.op == BinOp.MUL:
-                                        self.emit(f"\tASL {asm}")
-                                        self.emit(f"\tROL {asm}+1")
-                                    else:
-                                        self.emit(f"\tLSR {asm}+1")
-                                        self.emit(f"\tROR {asm}")
-                            elif width == 4:
-                                self.emit(f"\tLDA {asm}")
-                                self.emit(f"\tSTA MATH0")
-                                self.emit(f"\tLDA {asm}+1")
-                                self.emit(f"\tSTA MATH0+1")
-                                self.emit(f"\tLDA {asm}+2")
-                                self.emit(f"\tSTA MATH0+2")
-                                self.emit(f"\tLDA {asm}+3")
-                                self.emit(f"\tSTA MATH0+3")
-                                self.emit(f"\tLDA #{shift_amount}")
-                                if rhs.op == BinOp.MUL:
-                                    self.math_routines_needed.add("LSHIFT32")
-                                    self.emit("\tJSR LSHIFT32")
-                                else:
-                                    self.math_routines_needed.add("RSHIFT32")
-                                    self.emit("\tJSR RSHIFT32")
-                                self.emit(f"\tLDA MATH0")
-                                self.emit(f"\tSTA {asm}")
-                                self.emit(f"\tLDA MATH0+1")
-                                self.emit(f"\tSTA {asm}+1")
-                                self.emit(f"\tLDA MATH0+2")
-                                self.emit(f"\tSTA {asm}+2")
-                                self.emit(f"\tLDA MATH0+3")
-                                self.emit(f"\tSTA {asm}+3")
-                            return
-
-                # var = var << N / var = var >> N (constant-count in-place shift)
-                if rhs.op in {BinOp.LSHIFT, BinOp.RSHIFT} and is_self(rhs.left) and isinstance(rhs.right, IntLiteral):
-                    shift_n = rhs.right.value
-                    if shift_n > 0 and not sym_lhs.is_port:
-                        width = 4 if lhs_t.sem_type.is_long else (2 if is_word else 1)
-                        is_left = rhs.op == BinOp.LSHIFT
-                        if width == 1 and shift_n == 1:
-                            # BYTE N=1: single read-modify-write instruction
-                            self.emit(f"\t{'ASL' if is_left else 'LSR'} {asm}")
-                            return
-                        elif width == 2:
-                            # WORD: N × (ASL lo; ROL hi) or N × (LSR hi; ROR lo)
-                            for _ in range(shift_n):
-                                if is_left:
-                                    self.emit(f"\tASL {asm}")
-                                    self.emit(f"\tROL {asm}+1")
-                                else:
-                                    self.emit(f"\tLSR {asm}+1")
-                                    self.emit(f"\tROR {asm}")
-                            return
-                        elif width == 4 and shift_n <= 4:
-                            # LONG small N: inline unroll directly on memory
-                            for _ in range(shift_n):
-                                if is_left:
-                                    self.emit(f"\tASL {asm}")
-                                    self.emit(f"\tROL {asm}+1")
-                                    self.emit(f"\tROL {asm}+2")
-                                    self.emit(f"\tROL {asm}+3")
-                                else:
-                                    self.emit(f"\tLSR {asm}+3")
-                                    self.emit(f"\tROR {asm}+2")
-                                    self.emit(f"\tROR {asm}+1")
-                                    self.emit(f"\tROR {asm}")
-                            return
-                        elif width == 4:
-                            # LONG large N: load MATH0, JSR, writeback (no MATH1 overhead)
-                            self.emit(f"\tLDA {asm}")
-                            self.emit(f"\tSTA MATH0")
-                            self.emit(f"\tLDA {asm}+1")
-                            self.emit(f"\tSTA MATH0+1")
-                            self.emit(f"\tLDA {asm}+2")
-                            self.emit(f"\tSTA MATH0+2")
-                            self.emit(f"\tLDA {asm}+3")
-                            self.emit(f"\tSTA MATH0+3")
-                            self.emit(f"\tLDA #{shift_n}")
-                            if is_left:
-                                self.math_routines_needed.add("LSHIFT32")
-                                self.emit("\tJSR LSHIFT32")
-                            else:
-                                self.math_routines_needed.add("RSHIFT32")
-                                self.emit("\tJSR RSHIFT32")
-                            self.emit(f"\tLDA MATH0")
-                            self.emit(f"\tSTA {asm}")
-                            self.emit(f"\tLDA MATH0+1")
-                            self.emit(f"\tSTA {asm}+1")
-                            self.emit(f"\tLDA MATH0+2")
-                            self.emit(f"\tSTA {asm}+2")
-                            self.emit(f"\tLDA MATH0+3")
-                            self.emit(f"\tSTA {asm}+3")
-                            return
-                        # BYTE N>1: fall through to generic path (LDA; N×ASL/LSR; STA)
+                # BYTE var = var << 1, var * 2, var >> 1, var / 2: a single instruction
+                shift: BinaryExpr = self._power_of_two_as_shift(rhs)
+                if (shift.op in (BinOp.LSHIFT, BinOp.RSHIFT) and is_self(shift.left) and self._try_eval_const(shift.right) == 1
+                        and lhs_t.sem_type.width == 1 and not is_word and not sym_lhs.is_port):
+                    self.emit(f"\t{'ASL' if shift.op == BinOp.LSHIFT else 'LSR'} {asm}")
+                    return
 
                 # var = var & expr / var = var | expr / var = var ^ expr (bitwise in-place)
                 if rhs.op in {BinOp.BAND, BinOp.BOR, BinOp.BXOR} and not sym_lhs.is_port:
@@ -7438,7 +7464,7 @@ class CodeGen:
                 # Skip register-passed args (already use hardware stack)
                 if idx == reg_a_index or idx == reg_x_index or idx == reg_y_index:
                     continue
-                # Skip struct args (use COPY_BYTES into separate BSS storage)
+                # Skip struct args (copied into separate BSS storage)
                 if sem.is_struct and not sem.is_pointer:
                     continue
                 # Memory param needs deferral if any LATER arg contains a call
@@ -8112,7 +8138,8 @@ class CodeGen:
     # Boolean value (0/1 in A; X cleared for 16-bit consumers) of a condition via jump code.
     def _gen_bool_value(self, cond: Expr) -> None:
         """cond(T, F)  T: LDA #1 / JMP E  F: LDA #0  E:  — Z reflects the result unless
-        X must be cleared for a 16-bit consumer.  LONG context: zero-extended into MATH0."""
+        X must be cleared for a 16-bit consumer.  LONG context: zero-extended into MATH0.
+        When the carry alone decides, it is shifted into A: LDA #0 / ROL A [/ EOR #1]."""
         lbl_t: str = self.new_label("bool_true")
         lbl_f: str = self.new_label("bool_false")
         lbl_e: str = self.new_label("bool_end")
@@ -8121,16 +8148,26 @@ class CodeGen:
         self.assign_target_type = None
         self.suppress_byte_return_x = False
         self.force_word_result = False
+        mark: int = len(self.code)
         try:
             self._emit_cond_branch(cond, lbl_true=lbl_t, lbl_false=lbl_f)
         finally:
             self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
-        self.emit(f"{lbl_t}:")
-        self.emit("\tLDA #$01")
-        self.emit(f"\tJMP {lbl_e}")
-        self.emit(f"{lbl_f}:")
-        self.emit("\tLDA #$00")
-        self.emit(f"{lbl_e}:")
+        last: list[str] = self.code[-2:]
+        if (last in ([f"\t{branch} {lbl_t}", f"\tJMP {lbl_f}"] for branch in ("BCC", "BCS"))
+                and not any(line.endswith((f" {lbl_t}", f" {lbl_f}")) for line in self.code[mark:-2])):
+            del self.code[-2:]
+            self.emit("\tLDA #$00")
+            self.emit("\tROL A")
+            if last[0].startswith("\tBCC"):
+                self.emit("\tEOR #$01")
+        else:
+            self.emit(f"{lbl_t}:")
+            self.emit("\tLDA #$01")
+            self.emit(f"\tJMP {lbl_e}")
+            self.emit(f"{lbl_f}:")
+            self.emit("\tLDA #$00")
+            self.emit(f"{lbl_e}:")
         if self._long_target_ctx():
             self.emit("\tSTA MATH0")
             for k in range(1, 4):
@@ -8278,19 +8315,28 @@ class CodeGen:
             return cond
         less: bool = cond.op in (BinOp.LT, BinOp.LE)
         if cond.op in (BinOp.LE, BinOp.GT):
-            if k == 0 or k + 1 >= 1 << 8 * width or width == 2 and not k & 0xFF:
-                return cond             # a test for zero (of the low byte), or always the same result
-            return BinaryExpr(cond.left, BinOp.LT if less else BinOp.GE, IntLiteral(k + 1))
+            if k + 1 >= 1 << 8 * width:
+                return cond             # always the same result
+            k += 1
         if k == 1:
             return BinaryExpr(cond.left, BinOp.EQ if less else BinOp.NE, IntLiteral(0))
-        return cond
+        return BinaryExpr(cond.left, BinOp.LT if less else BinOp.GE, IntLiteral(k))
 
     # Relational branch with operand types as seen by tc_check (promotions already applied).
     def _emit_relational_branch_body(self, cond: BinaryExpr, *, lbl_true: str, lbl_false: str) -> None:
         """8-bit compares suppress the LDX #$00 of BYTE loads.  A constant on the left side is
         moved to the right one, where it is an immediate operand."""
-        if isinstance(cond.left, IntLiteral) and not isinstance(cond.right, IntLiteral):
-            cond = BinaryExpr(cond.right, self._REL_SWAPPED[cond.op], cond.left)
+        sides: list[Expr] = [cond.left, cond.right]
+        for n, e in enumerate(sides):
+            folded: Expr = fold_expr(subst_const(e, cast(SymbolTable, self.current_symtab)))
+            if isinstance(folded, IntLiteral):
+                sides[n] = folded
+        op: BinOp = cond.op
+        if isinstance(sides[0], IntLiteral) and not isinstance(sides[1], IntLiteral):
+            op = self._REL_SWAPPED[op]
+            sides.reverse()
+        if [op, *sides] != [cond.op, cond.left, cond.right]:
+            cond = BinaryExpr(sides[0], op, sides[1], line=cond.line, col=cond.col, filename=cond.filename)
         cond = self._simpler_relation(cond)
         # For 8-bit comparisons, suppress LDX #$00 — only A matters for CMP.
         left_t_br: ExprType = self.tc_check(cond.left)
@@ -8328,34 +8374,7 @@ class CodeGen:
         right_width: int = right_t.sem_type.width
 
         is_32bit: bool = left_width > 2 or right_width > 2
-        is_16bit: bool = not is_32bit and (left_t.sem_type.base == "WORD" or right_t.sem_type.base == "WORD" or left_t.sem_type.is_pointer or right_t.sem_type.is_pointer)
-
-        # Fast path: WORD == 0 / WORD != 0  →  LDA lo; ORA hi; BEQ/BNE
-        if is_16bit and not is_32bit and cond.op in (BinOp.EQ, BinOp.NE):
-            _zb_word_expr: Expr | None = None
-            if isinstance(cond.right, IntLiteral) and cond.right.value == 0:
-                _zb_word_expr = cond.left
-            elif isinstance(cond.left, IntLiteral) and cond.left.value == 0:
-                _zb_word_expr = cond.right
-            if _zb_word_expr is not None:
-                if isinstance(_zb_word_expr, Identifier):
-                    _zb_sym: Symbol = self.current_symtab.lookup(_zb_word_expr.name)
-                    _zb_asm: str = _zb_sym.asm_name()
-                    self.emit(f"\tLDA {_zb_asm}")
-                    self.emit(f"\tORA {_zb_asm}+1")
-                elif not self._emit_wide_or_test(_zb_word_expr, 2):
-                    self.gen_expr(_zb_word_expr)
-                    self.emit("\tSTX TMP0")
-                    self.emit("\tORA TMP0")
-                # lbl_false may be out of the range of a branch
-                self.emit(f"\t{'BNE' if cond.op == BinOp.NE else 'BEQ'} {lbl_true}")
-                self.emit(f"\tJMP {lbl_false}")
-                return
-
-        # WORD elements with an index: byte by byte, no registers or TMP0
-        if (is_16bit and not is_32bit and any(isinstance(e, (SubscriptExpr, FieldAccess, DerefExpr)) for e in (cond.left, cond.right))
-                and self._emit_wide_relational_branch(cond, 2, lbl_true=lbl_true, lbl_false=lbl_false, indexed=True)):
-            return
+        is_16bit: bool = not is_32bit and max(left_width, right_width) == 2
 
         if is_32bit:
             # --- Fast path: compare addressable operands byte by byte (no MATH0/MATH1) ---
@@ -8395,800 +8414,111 @@ class CodeGen:
             self._emit_wide_compare_ops(cond.op, l_ops, r_ops, lbl_true=lbl_true, lbl_false=lbl_false)
             return
 
+        self._emit_narrow_compare(cond, is_16bit, lbl_true=lbl_true, lbl_false=lbl_false)
 
-        # Fast path: compare-to-zero simplification (unsigned)
-        if isinstance(cond.right, IntLiteral) and (cond.right.value & 0xFFFF) == 0:
-            if is_16bit and cond.op in {BinOp.EQ, BinOp.LE, BinOp.NE, BinOp.GT}:
-                # OPT-13: Use ORA to test WORD == 0 / != 0 in 3 instructions.
-                # For simple identifiers: LDA var; ORA var+1; BEQ/BNE
-                # For complex: gen_expr -> A=lo, X=hi; STA TMP4; TXA; ORA TMP4; BEQ/BNE
-                branch_if_zero = cond.op in {BinOp.EQ, BinOp.LE}
-                if isinstance(cond.left, Identifier):
-                    _sym13 = self.current_symtab.lookup(cond.left.name)
-                    if (not _sym13.is_array and _sym13.address is None
-                            and not _sym13.is_volatile and not _sym13.is_port):
-                        _asm13 = _sym13.asm_name()
-                        self.emit(f"\tLDA {_asm13}")
-                        self.emit(f"\tORA {_asm13}+1")
-                        if branch_if_zero:
-                            self.emit(f"\tBEQ {lbl_true}")
-                        else:
-                            self.emit(f"\tBNE {lbl_true}")
-                        self.emit(f"\tJMP {lbl_false}")
-                        return
-                # General case: evaluate expression, result in A (lo) / X (hi)
-                prev_suppress: bool = self.suppress_byte_return_x
-                try:
-                    self.gen_expr(cond.left)
-                finally:
-                    self.suppress_byte_return_x = prev_suppress
-                if left_t.sem_type.base != "WORD" and not left_t.sem_type.is_pointer:
-                    self.emit("\tLDX #$00")
-                self.used_temps.add("TMP4")
-                self.emit("\tSTA TMP4")
-                self.emit("\tTXA")
-                self.emit("\tORA TMP4")
-                if branch_if_zero:
-                    self.emit(f"\tBEQ {lbl_true}")
-                else:
-                    self.emit(f"\tBNE {lbl_true}")
-                self.emit(f"\tJMP {lbl_false}")
+    # 8/16-bit comparison and branch.
+    def _emit_narrow_compare(self, cond: BinaryExpr, wide: bool, *, lbl_true: str, lbl_false: str) -> None:
+        """Two operands that are directly addressable are compared in memory, else one is computed into
+        A (/X) and the other one stays in memory or waits in a temporary.  A constant is on the right
+        side (_emit_relational_branch_body) and x > y becomes y < x when possible: the carry decides."""
+        op, left, right = cond.op, cond.left, cond.right
+        lbl_else: str = self.new_label("REL_ELSE_TMP")
+        mark: int = len(self.code)
+
+        def finish(branch: str) -> None:
+            """Last branch; lbl_false may be out of the range of one, lbl_else is in front of its JMP."""
+            self.emit(f"\t{branch} {lbl_true}")
+            if any(line.endswith(f" {lbl_else}") for line in self.code[mark:]):
+                self.emit(f"{lbl_else}:")
+            self.emit(f"\tJMP {lbl_false}")
+
+        k: int | None = self._try_eval_const(right)
+        if k is not None:
+            k &= 0xFFFF if wide else 0xFF
+            if k == 0 and op in (BinOp.EQ, BinOp.NE):
+                if not wide:
+                    self._gen_operand(left, False)
+                    self._set_flags_from_a()
+                elif not self._emit_wide_or_test(left, 2):
+                    self._gen_operand(left, True)
+                    self.emit("\tSTX TMP0")
+                    self.emit("\tORA TMP0")
+                finish("BEQ" if op == BinOp.EQ else "BNE")
                 return
-            prev_suppress = self.suppress_byte_return_x
-            if not is_16bit:
-                self.suppress_byte_return_x = True
-            try:
-                self.gen_expr(cond.left)
-            finally:
-                self.suppress_byte_return_x = prev_suppress
-            if is_16bit:
-                if left_t.sem_type.base != "WORD" and not left_t.sem_type.is_pointer:
-                    self.emit("\tLDX #$00")
-                if cond.op == BinOp.GE:
-                    self.emit(f"\tJMP {lbl_true}")
-                    return
-                if cond.op == BinOp.LT:
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
+            if k == (0 if op in (BinOp.LT, BinOp.GE) else 0xFFFF if wide else 0xFF) and op not in (BinOp.EQ, BinOp.NE):
+                if self._wide_operand_bytes(left, 2) is None:
+                    self._gen_operand(left, wide)       # only what it calls matters
+                self.emit(f"\tJMP {lbl_true if op in (BinOp.GE, BinOp.LE) else lbl_false}")
+                return
+
+        l_ops, r_ops = self._direct_operand(left), self._direct_operand(right)
+        # elements with an index: byte by byte
+        if ((wide or l_ops is r_ops is None) and any(isinstance(e, (SubscriptExpr, FieldAccess, DerefExpr)) for e in (left, right))
+                and self._emit_wide_relational_branch(cond, 2 if wide else 1, lbl_true=lbl_true, lbl_false=lbl_false, indexed=True)):
+            return
+        if l_ops is not None and (op in (BinOp.GT, BinOp.LE) if r_ops is not None else self._can_read_late(left, right)):
+            op, left, right, l_ops, r_ops = self._REL_SWAPPED[op], right, left, r_ops, l_ops
+        if l_ops is not None and r_ops is not None:
+            finish(self._emit_direct_compare(op, l_ops, r_ops, wide, lbl_true, lbl_else))
+            return
+        self._gen_operand(left, wide)
+        if r_ops is None:
+            if self._gen_with_saved_left(wide, lambda: self._gen_operand(right, wide)):
+                op, r_ops = self._REL_SWAPPED[op], ["TMP1", "TMP1+1"]
             else:
-                self._set_flags_from_a()
-                if cond.op in {BinOp.EQ, BinOp.LE}:
-                    self.emit(f"\tBEQ {lbl_true}")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op in {BinOp.NE, BinOp.GT}:
-                    self.emit(f"\tBNE {lbl_true}")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.GE:
-                    self.emit(f"\tJMP {lbl_true}")
-                    return
-                if cond.op == BinOp.LT:
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
+                r_ops = ["TMP0", "TMP0+1"]
+        low, high = r_ops
+        if op in (BinOp.GT, BinOp.LE):          # x > y ⇔ x - y - 1 >= 0
+            self.emit("\tCLC")
+            self.emit(f"\tSBC {low}")
+        elif not wide or low != "#$00" or op in (BinOp.EQ, BinOp.NE):
+            self.emit(f"\tCMP {low}")
+        if wide and op in (BinOp.EQ, BinOp.NE):
+            self.emit(f"\tBNE {lbl_else if op == BinOp.EQ else lbl_true}")
+            self.emit(f"\tCPX {high}")
+        elif wide and low == "#$00" and op in (BinOp.LT, BinOp.GE):
+            self.emit(f"\tCPX {high}")
+        elif wide:
+            self.emit("\tTXA")
+            self.emit(f"\tSBC {high}")
+        finish(self._REL_BRANCH[op])
 
-        cmp_lo = "TMP0"
-        cmp_hi = "TMP0+1"
+    _REL_BRANCH: dict = {BinOp.EQ: "BEQ", BinOp.NE: "BNE", BinOp.LT: "BCC", BinOp.LE: "BCC", BinOp.GE: "BCS", BinOp.GT: "BCS"}
 
-        # Fast path: 16-bit compare against a simple right identifier without TMP0
-        if is_16bit and isinstance(cond.right, Identifier):
-            right_sym: Symbol = self.current_symtab.lookup(cond.right.name)
-            if (not right_sym.is_array and right_sym.address is None and
-                not right_sym.is_volatile and not right_sym.is_port):
-                cmp_lo = right_sym.asm_name()
-                cmp_hi = f"{cmp_lo}+1"
-                if right_sym.type.base != "WORD" and not right_sym.type.is_pointer:
-                    cmp_hi = "#$00"
-
-                # If left is a simple identifier, load high byte first and only load low on demand.
-                if isinstance(cond.left, Identifier):
-                    left_sym: Symbol = self.current_symtab.lookup(cond.left.name)
-                    if (not left_sym.is_array and left_sym.address is None and
-                        not left_sym.is_volatile and not left_sym.is_port):
-                        left_lo = left_sym.asm_name()
-                        left_hi = f"{left_lo}+1"
-                        left_hi_immediate = False
-                        if left_sym.type.base != "WORD" and not left_sym.type.is_pointer:
-                            left_hi = "#$00"
-                            left_hi_immediate = True
-
-                        def load_left_high() -> None:
-                            """Load left high.
-                            Internal helper used during code generation.
-                            """
-                            if left_hi_immediate:
-                                self.emit("\tLDX #$00")
-                            else:
-                                self.emit(f"\tLDX {left_hi}")
-
-                        def load_left_low() -> None:
-                            """Load left low.
-                            Internal helper used during code generation.
-                            """
-                            self.emit(f"\tLDA {left_lo}")
-
-                        # If right high byte is zero, we can simplify LT/LE/GT/GE.
-                        if cmp_hi == "#$00" and cond.op in {BinOp.LT, BinOp.LE, BinOp.GT, BinOp.GE}:
-                            load_left_high()
-                            if cond.op == BinOp.LT:
-                                lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                                self.emit("\tCPX #$00")
-                                self.emit(f"\tBNE {lbl_else_tmp}")
-                                load_left_low()
-                                self.emit(f"\tCMP {cmp_lo}")
-                                self.emit(f"\tBCC {lbl_true}")
-                                self.emit(f"{lbl_else_tmp}:")
-                                self.emit(f"\tJMP {lbl_false}")
-                                return
-                            if cond.op == BinOp.LE:
-                                lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                                self.emit("\tCPX #$00")
-                                self.emit(f"\tBNE {lbl_else_tmp}")
-                                load_left_low()
-                                self.emit(f"\tCMP {cmp_lo}")
-                                self.emit(f"\tBCC {lbl_true}")
-                                self.emit(f"\tBEQ {lbl_true}")
-                                self.emit(f"{lbl_else_tmp}:")
-                                self.emit(f"\tJMP {lbl_false}")
-                                return
-                            if cond.op == BinOp.GT:
-                                self.emit("\tCPX #$00")
-                                self.emit(f"\tBNE {lbl_true}")
-                                load_left_low()
-                                self.emit(f"\tCMP {cmp_lo}")
-                                lbl_else_tmp = self.new_label("REL_ELSE_TMP")
-                                self.emit(f"\tBEQ {lbl_else_tmp}")     # lbl_false may be too far
-                                self.emit(f"\tBCS {lbl_true}")
-                                self.emit(f"{lbl_else_tmp}:")
-                                self.emit(f"\tJMP {lbl_false}")
-                                return
-                            if cond.op == BinOp.GE:
-                                self.emit("\tCPX #$00")
-                                self.emit(f"\tBNE {lbl_true}")
-                                load_left_low()
-                                self.emit(f"\tCMP {cmp_lo}")
-                                self.emit(f"\tBCS {lbl_true}")
-                                self.emit(f"\tJMP {lbl_false}")
-                                return
-
-                        if cond.op == BinOp.EQ:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            load_left_high()
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBNE {lbl_else_tmp}")
-                            load_left_low()
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBEQ {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-                        if cond.op == BinOp.NE:
-                            load_left_high()
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBNE {lbl_true}")
-                            load_left_low()
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBNE {lbl_true}")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-                        if cond.op == BinOp.LT:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            load_left_high()
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBCC {lbl_true}")
-                            self.emit(f"\tBNE {lbl_else_tmp}")
-                            load_left_low()
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBCC {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-                        if cond.op == BinOp.LE:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            lbl_chk_hi: str = self.new_label("LE_CHK_HI")
-                            load_left_high()
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBCC {lbl_true}")
-                            self.emit(f"\tBEQ {lbl_chk_hi}")
-                            self.emit(f"\tBNE {lbl_else_tmp}")
-                            self.emit(f"{lbl_chk_hi}:")
-                            load_left_low()
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBCC {lbl_true}")
-                            self.emit(f"\tBEQ {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-                        if cond.op == BinOp.GT:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            lbl_gt_check_low: str = self.new_label("GT_CHECK_LOW")
-                            load_left_high()
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBCC {lbl_else_tmp}")
-                            self.emit(f"\tBEQ {lbl_gt_check_low}")
-                            self.emit(f"\tJMP {lbl_true}")
-                            self.emit(f"{lbl_gt_check_low}:")
-                            load_left_low()
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBEQ {lbl_else_tmp}")
-                            self.emit(f"\tBCS {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-                        if cond.op == BinOp.GE:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            lbl_ge_check_low: str = self.new_label("GE_CHECK_LOW")
-                            load_left_high()
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBCC {lbl_else_tmp}")
-                            self.emit(f"\tBEQ {lbl_ge_check_low}")
-                            self.emit(f"\tJMP {lbl_true}")
-                            self.emit(f"{lbl_ge_check_low}:")
-                            load_left_low()
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBCS {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-
-                # Load left side into A/X
-                self.gen_expr(cond.left)
-                if left_t.sem_type.base != "WORD" and not left_t.sem_type.is_pointer:
-                    self.emit("\tLDX #$00")
-
-                if cond.op == BinOp.EQ:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    self.emit(f"\tCPX {cmp_hi}")
-                    self.emit(f"\tBNE {lbl_else_tmp}")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBEQ {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.NE:
-                    self.emit(f"\tCPX {cmp_hi}")
-                    self.emit(f"\tBNE {lbl_true}")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBNE {lbl_true}")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.LT:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    self.emit(f"\tCPX {cmp_hi}")
-                    self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"\tBNE {lbl_else_tmp}")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.LE:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    lbl_chk_hi: str = self.new_label("LE_CHK_HI")
-                    self.emit(f"\tCPX {cmp_hi}")
-                    self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"\tBEQ {lbl_chk_hi}")
-                    self.emit(f"\tBNE {lbl_else_tmp}")
-                    self.emit(f"{lbl_chk_hi}:")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"\tBEQ {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.GT:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    lbl_gt_check_low: str = self.new_label("GT_CHECK_LOW")
-                    self.emit(f"\tCPX {cmp_hi}")
-                    self.emit(f"\tBCC {lbl_else_tmp}")
-                    self.emit(f"\tBEQ {lbl_gt_check_low}")
-                    self.emit(f"\tJMP {lbl_true}")
-                    self.emit(f"{lbl_gt_check_low}:")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBEQ {lbl_else_tmp}")
-                    self.emit(f"\tBCS {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.GE:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    lbl_ge_check_low: str = self.new_label("GE_CHECK_LOW")
-                    self.emit(f"\tCPX {cmp_hi}")
-                    self.emit(f"\tBCC {lbl_else_tmp}")
-                    self.emit(f"\tBEQ {lbl_ge_check_low}")
-                    self.emit(f"\tJMP {lbl_true}")
-                    self.emit(f"{lbl_ge_check_low}:")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBCS {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-
-        # Fast path: both operands are simple WORD identifiers → evaluate right into TMP0 and compare
-        if is_16bit and isinstance(cond.left, Identifier) and isinstance(cond.right, Identifier):
-            left_sym: Symbol = self.current_symtab.lookup(cond.left.name)
-            right_sym: Symbol = self.current_symtab.lookup(cond.right.name)
-            # Only handle simple variables (not arrays, not fixed addresses, not volatile/ports)
-            if (not left_sym.is_array and left_sym.address is None and not left_sym.is_volatile and
-                not right_sym.is_array and right_sym.address is None and not right_sym.is_volatile):
-                # Evaluate right into TMP0/TMP0+1
-                self.gen_expr(cond.right)
-                if right_sym.type.base != "WORD" and not right_sym.type.is_pointer:
-                    # Ensure high byte defined
-                    self.emit("\tLDX #$00     ; fast 16-bit compare setup")
-                self.emit("\tSTA TMP0")
-                self.emit("\tSTX TMP0+1")
-
-                # Load left into A/X for comparison
-                self.gen_expr(cond.left)
-                if left_sym.type.base != "WORD" and not left_sym.type.is_pointer:
-                    self.emit("\tLDX #$00     ; fast 16-bit compare setup")
-
-                # Now do op-specific branching using TMP0 as right value
-                if cond.op == BinOp.EQ:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    self.emit(f"\tCPX TMP0+1")
-                    self.emit(f"\tBNE {lbl_else_tmp}")
-                    self.emit(f"\tCMP TMP0")
-                    self.emit(f"\tBEQ {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.NE:
-                    self.emit(f"\tCPX TMP0+1")
-                    self.emit(f"\tBNE {lbl_true}")
-                    self.emit(f"\tCMP TMP0")
-                    self.emit(f"\tBNE {lbl_true}")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.LT:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    # Compare high byte first
-                    self.emit(f"\tCPX TMP0+1")
-                    self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"\tBNE {lbl_else_tmp}")
-                    # High bytes equal, compare low byte
-                    self.emit(f"\tCMP TMP0")
-                    self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.LE:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    lbl_chk_hi: str = self.new_label("LE_CHK_HI")
-                    # Compare high byte first
-                    self.emit(f"\tCPX TMP0+1")
-                    self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"\tBEQ {lbl_chk_hi}")
-                    self.emit(f"\tBNE {lbl_else_tmp}")
-                    # High bytes equal, compare low byte
-                    self.emit(f"{lbl_chk_hi}:")
-                    self.emit(f"\tCMP TMP0")
-                    self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"\tBEQ {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.GT:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    lbl_gt_check_low: str = self.new_label("GT_CHECK_LOW")
-                    # Compare high byte first
-                    self.emit(f"\tCPX TMP0+1")
-                    self.emit(f"\tBCC {lbl_else_tmp}")
-                    self.emit(f"\tBEQ {lbl_gt_check_low}")
-                    self.emit(f"\tJMP {lbl_true}")
-                    self.emit(f"{lbl_gt_check_low}:")
-                    # High bytes equal, compare low byte
-                    self.emit(f"\tCMP TMP0")
-                    self.emit(f"\tBEQ {lbl_else_tmp}")
-                    self.emit(f"\tBCS {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.GE:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    lbl_ge_check_low: str = self.new_label("GE_CHECK_LOW")
-                    # Compare high byte first
-                    self.emit(f"\tCPX TMP0+1")
-                    self.emit(f"\tBCC {lbl_else_tmp}")
-                    self.emit(f"\tBEQ {lbl_ge_check_low}")
-                    self.emit(f"\tJMP {lbl_true}")
-                    self.emit(f"{lbl_ge_check_low}:")
-                    # High bytes equal, compare low byte
-                    self.emit(f"\tCMP TMP0")
-                    self.emit(f"\tBCS {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-
-        # Optimize: if right side is a constant, use immediate addressing
-        use_immediate: bool = isinstance(cond.right, IntLiteral)
-        
-        if use_immediate:
-            right_literal: IntLiteral = cast(IntLiteral, cond.right)
-            const_val: int = right_literal.value & 0xFFFF
-            const_lo: int = const_val & 0xFF
-            const_hi: int = (const_val >> 8) & 0xFF
-            cmp_lo: str = f"#${const_lo:02X}"
-            cmp_hi: str = f"#${const_hi:02X}"
-
-            # Fast path: word identifier vs constant → defer loading X until low byte matches
-            if is_16bit and isinstance(cond.left, Identifier):
-                sym: Symbol = self.current_symtab.lookup(cond.left.name)
-                if cond.op == BinOp.EQ:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    self.emit(f"\tLDA {self._sym_operand(sym, low_byte=True)}")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBNE {lbl_else_tmp}")
-                    self.emit(f"\tLDX {self._sym_operand(sym, low_byte=False)}")
-                    self.emit(f"\tCPX {cmp_hi}")
-                    self.emit(f"\tBEQ {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-
-                # Optimize: 16-bit compare against a simple right identifier without TMP0
-                if is_16bit and isinstance(cond.right, Identifier) and isinstance(cond.left, (Identifier, IntLiteral)):
-                    right_sym: Symbol = self.current_symtab.lookup(cond.right.name)
-                    if (not right_sym.is_array and right_sym.address is None and
-                        not right_sym.is_volatile and not right_sym.is_port):
-                        right_asm: str = right_sym.asm_name()
-                        cmp_lo = right_asm
-                        cmp_hi = f"{right_asm}+1"
-                        if right_sym.type.base != "WORD" and not right_sym.type.is_pointer:
-                            cmp_hi = "#$00"
-
-                        # Load left side into A/X
-                        self.gen_expr(cond.left)
-                        if is_16bit and left_t.sem_type.base != "WORD" and not left_t.sem_type.is_pointer:
-                            self.emit("\tLDX #$00")
-
-                        if cond.op == BinOp.EQ:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBNE {lbl_else_tmp}")
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBEQ {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-                        if cond.op == BinOp.NE:
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBNE {lbl_true}")
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBNE {lbl_true}")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-                        if cond.op == BinOp.LT:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBCC {lbl_true}")
-                            self.emit(f"\tBNE {lbl_else_tmp}")
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBCC {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-                        if cond.op == BinOp.LE:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            lbl_chk_hi: str = self.new_label("LE_CHK_HI")
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBCC {lbl_true}")
-                            self.emit(f"\tBEQ {lbl_chk_hi}")
-                            self.emit(f"\tBNE {lbl_else_tmp}")
-                            self.emit(f"{lbl_chk_hi}:")
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBCC {lbl_true}")
-                            self.emit(f"\tBEQ {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-                        if cond.op == BinOp.GT:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            lbl_gt_check_low: str = self.new_label("GT_CHECK_LOW")
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBCC {lbl_else_tmp}")
-                            self.emit(f"\tBEQ {lbl_gt_check_low}")
-                            self.emit(f"\tJMP {lbl_true}")
-                            self.emit(f"{lbl_gt_check_low}:")
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBEQ {lbl_else_tmp}")
-                            self.emit(f"\tBCS {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-                        if cond.op == BinOp.GE:
-                            lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                            lbl_ge_check_low: str = self.new_label("GE_CHECK_LOW")
-                            self.emit(f"\tCPX {cmp_hi}")
-                            self.emit(f"\tBCC {lbl_else_tmp}")
-                            self.emit(f"\tBEQ {lbl_ge_check_low}")
-                            self.emit(f"\tJMP {lbl_true}")
-                            self.emit(f"{lbl_ge_check_low}:")
-                            self.emit(f"\tCMP {cmp_lo}")
-                            self.emit(f"\tBCS {lbl_true}")
-                            self.emit(f"{lbl_else_tmp}:")
-                            self.emit(f"\tJMP {lbl_false}")
-                            return
-                if cond.op == BinOp.NE:
-                    self.emit(f"\tLDA {self._sym_operand(sym, low_byte=True)}")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBNE {lbl_true}")
-                    self.emit(f"\tLDX {self._sym_operand(sym, low_byte=False)}")
-                    self.emit(f"\tCPX {cmp_hi}")
-                    self.emit(f"\tBNE {lbl_true}")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.LT:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    self.emit(f"\tLDX {self._sym_operand(sym, low_byte=False)}")
-                    self.emit(f"\tCPX {cmp_hi}")
-                    self.emit(f"\tBCC {lbl_true}")
-                    if const_lo == 0:
-                        # low < 0 is always false — high byte check is sufficient
-                        pass
-                    else:
-                        self.emit(f"\tBNE {lbl_else_tmp}")
-                        self.emit(f"\tLDA {self._sym_operand(sym, low_byte=True)}")
-                        self.emit(f"\tCMP {cmp_lo}")
-                        self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.LE:
-                    self.emit(f"\tLDX {self._sym_operand(sym, low_byte=False)}")
-                    self.emit(f"\tCPX {cmp_hi}")
-                    self.emit(f"\tBCC {lbl_true}")
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    self.emit(f"\tBNE {lbl_else_tmp}")
-                    self.emit(f"\tLDA {self._sym_operand(sym, low_byte=True)}")
-                    if const_lo:
-                        self.emit(f"\tCMP {cmp_lo}")
-                        self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"\tBEQ {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.GT:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    self.emit(f"\tLDX {self._sym_operand(sym, low_byte=False)}")
-                    self.emit(f"\tCPX {cmp_hi}")
-                    self.emit(f"\tBCC {lbl_else_tmp}")
-                    if const_lo == 0:
-                        # high > const_hi → true; high == const_hi → check low != 0
-                        self.emit(f"\tBNE {lbl_true}")
-                        self.emit(f"\tLDA {self._sym_operand(sym, low_byte=True)}")
-                        self.emit(f"\tBNE {lbl_true}")
-                    else:
-                        lbl_gt_check_low: str = self.new_label("GT_CHECK_LOW")
-                        self.emit(f"\tBEQ {lbl_gt_check_low}")
-                        self.emit(f"\tJMP {lbl_true}")
-                        self.emit(f"{lbl_gt_check_low}:")
-                        self.emit(f"\tLDA {self._sym_operand(sym, low_byte=True)}")
-                        self.emit(f"\tCMP {cmp_lo}")
-                        self.emit(f"\tBEQ {lbl_else_tmp}")
-                        self.emit(f"\tBCS {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.GE:
-                    self.emit(f"\tLDX {self._sym_operand(sym, low_byte=False)}")
-                    self.emit(f"\tCPX {cmp_hi}")
-                    if const_lo == 0:
-                        # high >= const_hi is sufficient (low >= 0 always true)
-                        self.emit(f"\tBCS {lbl_true}")
-                        self.emit(f"\tJMP {lbl_false}")
-                    else:
-                        lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                        lbl_ge_check_low: str = self.new_label("GE_CHECK_LOW")
-                        self.emit(f"\tBCC {lbl_else_tmp}")
-                        self.emit(f"\tBEQ {lbl_ge_check_low}")
-                        self.emit(f"\tJMP {lbl_true}")
-                        self.emit(f"{lbl_ge_check_low}:")
-                        self.emit(f"\tLDA {self._sym_operand(sym, low_byte=True)}")
-                        self.emit(f"\tCMP {cmp_lo}")
-                        self.emit(f"\tBCS {lbl_true}")
-                        self.emit(f"{lbl_else_tmp}:")
-                        self.emit(f"\tJMP {lbl_false}")
-                    return
-
-            # Fast path: byte identifier vs constant → simple CMP without LDX
-            if not is_16bit and isinstance(cond.left, Identifier) and left_t.sem_type.base == "BYTE":
-                sym: Symbol = self.current_symtab.lookup(cond.left.name)
-                asm: str = sym.asm_name()
-                if cond.op == BinOp.EQ:
-                    self.emit(f"\tLDA {asm}")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBEQ {lbl_true}")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.NE:
-                    self.emit(f"\tLDA {asm}")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBNE {lbl_true}")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.LT:
-                    self.emit(f"\tLDA {asm}")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.LE:
-                    self.emit(f"\tLDA {asm}")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBCC {lbl_true}")
-                    self.emit(f"\tBEQ {lbl_true}")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.GT:
-                    lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                    self.emit(f"\tLDA {asm}")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBEQ {lbl_else_tmp}")
-                    self.emit(f"\tBCS {lbl_true}")
-                    self.emit(f"{lbl_else_tmp}:")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-                if cond.op == BinOp.GE:
-                    self.emit(f"\tLDA {asm}")
-                    self.emit(f"\tCMP {cmp_lo}")
-                    self.emit(f"\tBCS {lbl_true}")
-                    self.emit(f"\tJMP {lbl_false}")
-                    return
-
-            # Evaluate left into A/X
-            self.gen_expr(cond.left)
-            if is_16bit and left_t.sem_type.base != "WORD" and not left_t.sem_type.is_pointer:
-                self.emit("\tLDX #$00")
+    # Compare operands in memory, also constants: == != < >=; returns the last branch (true).
+    def _emit_direct_compare(self, op: BinOp, left: list[str], right: list[str], wide: bool, lbl_true: str, lbl_else: str) -> str:
+        """lbl_else: for branches with the result false.  High bytes: in X, because A can hold a value
+        that a loop needs."""
+        (l0, l1), (r0, r1) = left, right
+        less: bool = op == BinOp.LT
+        if wide and op in (BinOp.EQ, BinOp.NE):
+            self.emit(f"\tLDA {l0}")
+            self.emit(f"\tCMP {r0}")
+            if l1 != r1 or l1[0] != "#":
+                self.emit(f"\tBNE {lbl_else if op == BinOp.EQ else lbl_true}")
+                value, other = (l1, r1) if l1[0] != "#" else (r1, l1)
+                self.emit(f"\tLDX {value}")
+                if other != "#$00":
+                    self.emit(f"\tCPX {other}")
+        elif wide and r0 == "#$00":
+            self.emit(f"\tLDX {l1}")
+            self.emit(f"\tCPX {r1}")
+        elif wide and (l1 != r1 or l1[0] != "#") and r1[0] != "#" != l1[0]:
+            self.emit(f"\tLDA {l0}")
+            self.emit(f"\tCMP {r0}")
+            self.emit(f"\tLDA {l1}")
+            self.emit(f"\tSBC {r1}")
         else:
-            # Try simple byte operand optimization for 8-bit compares
-            cmp_operand: str | None = self._simple_byte_operand(cond.right, is_16bit)
-
-            if cmp_operand is not None:
-                # Left operand only; right is accessed directly in CMP
-                # Optimize: if left is also simple BYTE, load it directly without gen_expr to avoid unnecessary LDX #$00
-                # This avoids the unneeded "LDX #$00" that would normally follow "LDA byte_var" (optimization at 6321)
-                left_operand: str | None = self._simple_byte_operand(cond.left, is_16bit)
-                if left_operand is not None:
-                    self.emit(f"\tLDA {left_operand}")
+            if wide and (l1 != r1 or l1[0] != "#"):
+                # a constant high byte decides mostly alone (a loop up to a constant)
+                if "#$00" in (l1, r1):
+                    self.emit(f"\tLDX {l1 if r1 == '#$00' else r1}")
+                    self.emit(f"\tBNE {lbl_true if less == (l1 == '#$00') else lbl_else}")
                 else:
-                    self.gen_expr(cond.left)
-                cmp_lo: str = cmp_operand
-                # cmp_hi stays as "TMP0+1" but won't be used for 8-bit
-            elif self._is_plain_load(cond.left):
-                # Evaluate right into TMP0/(TMP0+1); loading a plain left keeps TMP0
-                self.gen_expr(cond.right)
-                if is_16bit and right_t.sem_type.base != "WORD" and not right_t.sem_type.is_pointer:
-                    self.emit("\tLDX #$00")
-                self.emit("\tSTA TMP0")
-                if is_16bit:
-                    self.emit("\tSTX TMP0+1")
-                self.gen_expr(cond.left)
-                if is_16bit and left_t.sem_type.base != "WORD" and not left_t.sem_type.is_pointer:
-                    self.emit("\tLDX #$00")
-                
-                cmp_operand = "TMP0"
-                cmp_lo = "TMP0"
-                cmp_hi = "TMP0+1"
-            else:
-                # Both computed (the left one may use TMP0 / math routines): left first,
-                # parked on MATH_STACK; right into TMP0; left reloaded (plain loads only)
-                self.gen_expr(cond.left)
-                if is_16bit and left_t.sem_type.base != "WORD" and not left_t.sem_type.is_pointer:
-                    self.emit("\tLDX #$00")
-                _park: int = self._math_stack_reserve(2)
-                self.emit(f"\tSTA MATH_STACK+{_park}")
-                if is_16bit:
-                    self.emit(f"\tSTX MATH_STACK+{_park + 1}")
-                self.gen_expr(cond.right)
-                if is_16bit and right_t.sem_type.base != "WORD" and not right_t.sem_type.is_pointer:
-                    self.emit("\tLDX #$00")
-                self.emit("\tSTA TMP0")
-                if is_16bit:
-                    self.emit("\tSTX TMP0+1")
-                self.emit(f"\tLDA MATH_STACK+{_park}")
-                if is_16bit:
-                    self.emit(f"\tLDX MATH_STACK+{_park + 1}")
-                self._ms_top -= 2
-
-                cmp_operand = "TMP0"
-                cmp_lo = "TMP0"
-                cmp_hi = "TMP0+1"
-
-        if is_16bit:
-            if cond.op == BinOp.EQ:
-                lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                # Compare low byte first (faster for early mismatch)
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBNE {lbl_else_tmp}")
-                self.emit(f"\tCPX {cmp_hi}")
-                self.emit(f"\tBEQ {lbl_true}")
-                self.emit(f"{lbl_else_tmp}:")
-                self.emit(f"\tJMP {lbl_false}")
-            elif cond.op == BinOp.NE:
-                # Compare low byte first
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBNE {lbl_true}")
-                self.emit(f"\tCPX {cmp_hi}")
-                self.emit(f"\tBNE {lbl_true}")
-                self.emit(f"\tJMP {lbl_false}")
-            elif cond.op == BinOp.LT:
-                lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                # Compare high byte first
-                self.emit(f"\tCPX {cmp_hi}")
-                self.emit(f"\tBCC {lbl_true}")
-                self.emit(f"\tBNE {lbl_else_tmp}")
-                # High bytes equal, check low byte
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBCC {lbl_true}")
-                self.emit(f"{lbl_else_tmp}:")
-                self.emit(f"\tJMP {lbl_false}")
-            elif cond.op == BinOp.LE:
-                lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                lbl_chk_hi: str = self.new_label("LE_CHK_HI")
-                # Compare high byte first
-                self.emit(f"\tCPX {cmp_hi}")
-                self.emit(f"\tBCC {lbl_true}")
-                self.emit(f"\tBEQ {lbl_chk_hi}")
-                self.emit(f"\tBNE {lbl_else_tmp}")
-                # High bytes equal, check low byte
-                self.emit(f"{lbl_chk_hi}:")
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBCC {lbl_true}")
-                self.emit(f"\tBEQ {lbl_true}")
-                self.emit(f"{lbl_else_tmp}:")
-                self.emit(f"\tJMP {lbl_false}")
-            elif cond.op == BinOp.GT:
-                lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                # Compare high byte first
-                self.emit(f"\tCPX {cmp_hi}")
-                self.emit(f"\tBCC {lbl_else_tmp}")
-                self.emit(f"\tBNE {lbl_true}")
-                # High bytes equal, check low byte
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBEQ {lbl_else_tmp}")
-                self.emit(f"\tBCS {lbl_true}")
-                self.emit(f"{lbl_else_tmp}:")
-                self.emit(f"\tJMP {lbl_false}")
-            elif cond.op == BinOp.GE:
-                lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                # Compare high byte first
-                self.emit(f"\tCPX {cmp_hi}")
-                self.emit(f"\tBCC {lbl_else_tmp}")
-                self.emit(f"\tBNE {lbl_true}")
-                # High bytes equal, check low byte
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBCS {lbl_true}")
-                self.emit(f"{lbl_else_tmp}:")
-                self.emit(f"\tJMP {lbl_false}")
-        else:
-            # 8-bit patterns
-            if cond.op == BinOp.EQ:
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBEQ {lbl_true}")
-                self.emit(f"\tJMP {lbl_false}")
-            elif cond.op == BinOp.NE:
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBNE {lbl_true}")
-                self.emit(f"\tJMP {lbl_false}")
-            elif cond.op == BinOp.LT:
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBCC {lbl_true}")
-                self.emit(f"\tJMP {lbl_false}")
-            elif cond.op == BinOp.LE:
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBCC {lbl_true}")
-                self.emit(f"\tBEQ {lbl_true}")
-                self.emit(f"\tJMP {lbl_false}")
-            elif cond.op == BinOp.GT:
-                lbl_else_tmp: str = self.new_label("REL_ELSE_TMP")
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBEQ {lbl_else_tmp}")
-                self.emit(f"\tBCS {lbl_true}")
-                self.emit(f"{lbl_else_tmp}:")
-                self.emit(f"\tJMP {lbl_false}")
-            elif cond.op == BinOp.GE:
-                self.emit(f"\tCMP {cmp_lo}")
-                self.emit(f"\tBCS {lbl_true}")
-                self.emit(f"\tJMP {lbl_false}")
+                    self.emit(f"\tLDX {l1}")
+                    self.emit(f"\tCPX {r1}")
+                    self.emit(f"\tBCC {lbl_true if less else lbl_else}")
+                    self.emit(f"\tBNE {lbl_else if less else lbl_true}")
+            self.emit(f"\tLDA {l0}")
+            self.emit(f"\tCMP {r0}")
+        return self._REL_BRANCH[op]

@@ -4,7 +4,7 @@ write JSON {test: {variant: [com_bytes, cycles, dump]}}.  Runs in a scratch work
 usage: bench.py <compiler.py> <out.json> <workdir> [test-glob-filter]"""
 import glob, json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-ROOT = '/home/dusan/src/ZAP-compiler'
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 comp, out_json, work = sys.argv[1], sys.argv[2], sys.argv[3]
 flt = sys.argv[4] if len(sys.argv) > 4 else ''
 os.makedirs(work, exist_ok=True)

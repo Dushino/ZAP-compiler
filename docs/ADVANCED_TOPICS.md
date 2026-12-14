@@ -529,8 +529,7 @@ __LSHIFT32, __RSHIFT32                    ; 32-bit shifts
 
 **Memory operations:**
 ```
-__COPY_BYTES    ; copy up to 255 bytes (TMP0=source, TMP2=destination, X=count)
-__COPY_BYTES16  ; copy more bytes (count in TMP4)
+__COPY_BYTES16  ; copy more than 256 bytes (TMP0=source, TMP2=destination, TMP4=count)
 __MEMCMP        ; compare two structs
 ```
 

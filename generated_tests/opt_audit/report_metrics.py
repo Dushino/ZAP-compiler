@@ -7,7 +7,7 @@ def parse(path):
     data = collections.defaultdict(dict)
     cur = None
     for line in open(path, encoding='utf-8', errors='replace'):
-        m = re.match(r'6502_simulator .* --dump-file "([^"]+)_(default|6502|O1|6502_-O1)\.txt"', line)
+        m = re.match(r'.* --dump-file "([^"]+)_(default|6502|O1|6502_-O1)\.txt"', line)
         if m:
             cur = (m.group(1).split('/')[-1], m.group(2)); size = cyc = None; continue
         if cur:

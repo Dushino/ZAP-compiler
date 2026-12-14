@@ -264,8 +264,10 @@ def use_def(ins: Ins) -> tuple[set[str], set[str]]:
         use.add('A'); d.add('Z')
     elif op in ('NOP', 'CLD', 'SED', 'CLI', 'SEI', 'JMP', 'BRA', 'RTS'):
         pass            # (what the target / caller needs is known from the successors)
+    elif op == 'RTI':
+        use |= {'A', 'X', 'Y'}; d |= FLAGS     # (the flags come back from the stack)
     else:
-        use |= ALL     # JSR of an unknown routine, RTI, BRK, unknown: everything is used
+        use |= ALL     # JSR of an unknown routine, BRK, unknown: everything is used
     return use, d
 
 

@@ -11,6 +11,7 @@ dead-code elimination, local-variable liveness sharing, code generation,
 and post-processing (peephole, jump threading, label cleanup).
 """
 
+import re
 from ast_nodes import (Program, ProcDecl, FuncDecl, IncbinDirective, StructDef, EnumDecl, AsmBlock, Declaration, ExprInit,
                        ForStmt, Identifier, RepeatUntilStmt, WhileStmt)
 from constsubst import subst_const
@@ -24,7 +25,7 @@ from codegen_loops import LoopPointer
 from dce import dce_block
 from asm_blocks import hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError, warn_once
-from ast_walker import (walk_expr, walk_stmt, walk_initializer, address_taken_names, asm_names, map_identifiers,
+from ast_walker import (BUILTIN_CALLS, walk_expr, walk_stmt, walk_initializer, address_taken_names, asm_names, map_identifiers,
                         stmt_bodies, stmt_exprs)
 from interrupts import TEMPS, InterruptContexts, save_fewer_registers
 from write_analysis import WriteAnalysis
@@ -295,14 +296,32 @@ def prune_unused(program, analyzed_procs, analyzed_funcs, global_symtab):
     return pruned_procs, pruned_funcs, referenced_globals, removed_procs
 
 
-import re as _re
-_SOURCE_COMMENT_RE: _re.Pattern[str] = _re.compile(r'^;\s+\S+\.zap\s+\d+:')
+_SOURCE_COMMENT_RE: re.Pattern[str] = re.compile(r'^;\s+\S+\.zap\s+\d+:')
 _STRIP_MARKERS: frozenset[str] = frozenset({"; __ZAPC_FOOTER_BLOCK__"})
 
 
 def _is_source_comment(ln: str) -> bool:
     """Return True if ln is a source-path comment emitted by gen_proc()."""
     return bool(_SOURCE_COMMENT_RE.match(ln))
+
+
+# Places of local variables that are used above their routine → in front of the code.
+def _move_equates_up(lines: list[str], seg_code: str) -> list[str]:
+    """Arguments of a procedure that is defined later: ca65 has to know that the variable is in zero
+    page when it reads the instruction, otherwise it takes the longer one."""
+    start: int = next((i for i, ln in enumerate(lines) if ln.strip().startswith(f'.segment "{seg_code}"')), len(lines))
+    names: dict[str, int] = {}
+    for i, line in enumerate(lines):
+        equate = re.match(r"(\w+\$\w+)\s*= __LVSLOT_\d+\s*$", line)
+        if equate and i > start:
+            names[equate[1]] = i
+    early: set[int] = set()
+    for i, line in enumerate(lines[start:], start):
+        for name in re.findall(r"\w+\$\w+", line.split(";", 1)[0]) if "$" in line else ():
+            if names.get(name, -1) > i:
+                early.add(names[name])
+    moved = [lines[i] for i in sorted(early)]
+    return lines[:start] + moved + [ln for i, ln in enumerate(lines[start:], start) if i not in early]
 
 
 def _format_assembly(lines: list[str], *, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS") -> list[str]:
@@ -379,7 +398,7 @@ def _format_assembly(lines: list[str], *, seg_zp: str = "ZEROPAGE", seg_bss: str
         out.append(ln)
 
     # Normalize bare #0 immediate to #$00 for consistent hex formatting
-    out = [_re.sub(r'#0\b', '#$00', ln) for ln in out]
+    out = [re.sub(r'#0\b', '#$00', ln) for ln in out]
     return out
 
 
@@ -1564,7 +1583,7 @@ def prioritize_for_zeropage(routines: list) -> None:
                 count(st.start, depth, symtab)
             elif isinstance(st, AsmBlock):
                 # (_PROC$P),Y in assembler is possible only with a zero-page pointer: first of all
-                indirect = {name for part in _re.findall(r"\((\w[\w$]*)", st.text) for name in asm_names(part)}
+                indirect = {name for part in re.findall(r"\((\w[\w$]*)", st.text) for name in asm_names(part)}
                 for name in asm_names(st.text):
                     count(Identifier(name.split("$")[-1]), 7 if name in indirect else depth, symtab)
             elif bodies:
@@ -1753,9 +1772,8 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
             decl_an.check_initializers(d)
 
     # Check for collision with built-in keywords (POKE, PEEK, LOW, HIGH, etc.)
-    _BUILTIN_NAMES = {"LOW", "HIGH", "LOWW", "HIGHW", "SIZEOF", "POKE", "PEEK"}
     for p in program.procs:
-        if isinstance(p, (ProcDecl, FuncDecl)) and p.name.upper() in _BUILTIN_NAMES:
+        if isinstance(p, (ProcDecl, FuncDecl)) and p.name.upper() in BUILTIN_CALLS:
             raise SemanticError(f"'{p.name}' is a built-in keyword and cannot be used as a procedure or function name", node=p)
 
     # Ensure main() procedure exists (required for initialization code).
@@ -2020,11 +2038,12 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         volatile_labels = cg.volatile_labels | cg.port_labels | cg.fixed_address_labels
         procedures = {cg.asm_symbol_name(ap.ast.name) for ap in analyzed_procs}
         handlers = {cg.asm_symbol_name(ap.ast.name) for ap in analyzed_procs if ap.ast.interrupt}
+        private, scratch = cg.contexts.private_labels(cg.writes, list(analyzed_procs) + list(analyzed_funcs), list(global_symtab))
         seen: set[tuple[str, ...]] = set()
         while (state := tuple(ln.strip() for ln in cg.code)) not in seen:
             seen.add(state)
             cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02, volatile_labels=volatile_labels,
-                                         procedures=procedures, handlers=handlers)
+                                         procedures=procedures, handlers=handlers, private=private, scratch=scratch)
             cg.code, asm_blocks = hide_asm_blocks(cg.code, cg._instr_byte_size)
             cg.peephole_optimize()
             cg.code = restore_asm_blocks(cg.code, asm_blocks)
@@ -2038,8 +2057,8 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     # labels that became unreferenced as a result.
     from jump_threading import jump_threading
     from label_cleanup import cleanup_labels
-    cg.code = restore_asm_blocks(jump_threading(cg.code), asm_blocks)
-    cg.code = cleanup_labels(cg.code)
+    cg.code = restore_asm_blocks(cg.short_jumps(jump_threading(cg.code)), asm_blocks)
+    cg.code = _move_equates_up(cleanup_labels(cg.code), seg_code)
     cg.code = _format_assembly(cg.code, seg_zp=seg_zp, seg_bss=seg_bss)
     return "\n".join(cg.code)
 

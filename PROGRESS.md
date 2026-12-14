@@ -1,5 +1,40 @@
 # Progress Tracker
 
+## Parallel tests, word counters and ten more items of ToDo.md (2026-12-13)
+
+- **`tests/run_tests.py`** replaces the shell loops in the `Makefile`: as many tests at the same time as there are CPUs (`JOBS=n`),
+  8 min 41 s → 1 min 37 s. Same output and report; compared with the old runner: 509 results and the size and cycles of 1 276
+  programs are equal. New: `make test` accepts several directories, patterns and fail tests, a wrong name is an error, the
+  message of a fail test is compared in all 4 variants, the output of the failed stage is printed.
+- **WORD counter in X** (`asm_flow._find_counter()`): when A = i is needed at the beginning of every pass, `TXA` goes there, and
+  the high byte is compared in A. A counter that is only loaded goes to X as well (`loads=True`, the last choice).
+- **Global FOR variables count down** (`WriteAnalysis.is_private()`).
+- **`regopt.py`** computes with known values (`_sum()`, `_shift()`, `_known_result()`), `CMP` → `CPX` when X holds the same value.
+  Not in programs with `SED`: in the decimal mode ADC and SBC have other results.
+- **One path for comparisons** of 8 and 16 bits (`_emit_narrow_compare()`, 760 lines less). **Found first: wrong code.** The left side of
+  `f(a) + 1 < g(b) + 1` waited in `MATH_STACK` while `g` was called, and `g` can use the same place. It was found by reading
+  the code; no matrix had a function with such a comparison as an operand.
+- **One path for copies of blocks** (`_emit_block_copy()`), the routine `COPY_BYTES` is gone.
+- **Byte by byte**: values behind pointers (`_pointed_bytes()`), elements of large arrays (`_prepare_operands()`), constant shifts and powers
+  of two (`_emit_shifted_bytes()`), BYTE operands with a LONG target. Two traps on the way: a local variable can have the same place
+  in memory as the pointer that is read for the last time (test 103), and the shift of a narrowed value (test 360).
+- **Interrupt handlers**: `InterruptContexts.private_labels()`, `WriteAnalysis.one_context`; `RTI` restores the flags.
+- `_can_read_late()` asks `may_write()`: `global + f()` needs no stack when `f` does not change the variable.
+- **Short branches** (question of the user): only 13 of some thousand branches over a `JMP` could be short ones, because the sizes are estimated;
+  new is `BRA` for near jumps on the 65C02.
+
+Measured on the 319 tests that existed before (size / cycles of all / mean of the tests): 65C02 -3.5 / -1.1 / -3.8 %, `-O1` -6.5 / -1.9 / -8.2 %, 6502
+-2.8 / -1.1 / -3.7 %, `-O1` -6.1 / -1.7 / -8.1 %. Slower: 104 (`while i <= n` with two `word` variables, 12 %: the new comparison takes 15
+cycles always, the old one 9 or 19; it is 4 bytes shorter), 3 others by at most 4 %.
+
+Tests: pass/354–360; `asmfuzz.py` with the flag V, `ROR`, known sums and shifts. 12 deliberate errors in the new rules: 10 are found, the other
+two do not change results.
+
+Verification, 0 differences at the end: `make tests` 330 pass + 190 fail, `ptrcombo.py` 27 520, `storecombo.py` 38 376, `cmpcombo.py` 12 960,
+`argcombo.py` 18 288 calls, `combo.py` 23 484 + 298 800 (`--leaves`) + 7 380 + 250 312 (`--const`), `mathcheck.py` 325 620, `indexcombo.py` 89 424,
+`loopfuzz.py` 1 200 programs, `loopmix.py` 936, `asmfuzz.py` 220 000, `fuzz.py` 700, `irqfuzz.py` 260 programs with 426 002 interrupts,
+`smallzp.py` 3 290 runs. The tools find the repository from their own place now (four of them had a fixed path).
+
 ## Small arrays with a BYTE index in loops (2026-12-13)
 
 - **`codegen_loops.py`**: `_plan_small()` gives arrays up to 256 bytes a hidden offset `i * size` (a `LoopOffset` without a
