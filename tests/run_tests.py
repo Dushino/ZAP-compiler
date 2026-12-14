@@ -24,6 +24,7 @@ REPORT = Path("tests/tests_report.txt")
 VARIANTS = ("", "-6502", "-O1", "-6502 -O1")
 TIMEOUT = 300           # seconds for one program; nothing in the suite needs more than a few
 SEPARATOR = "\n\n" + "-" * 63 + "\n"
+ENVIRONMENT = {**os.environ, "PYTHONUTF8": "1"}        # the compiler prints UTF-8 on Windows, too
 
 
 @dataclass(frozen=True)
@@ -69,12 +70,12 @@ def extra_flags(source):
     return shlex.split(lines[0]) if lines else []
 
 
-# Run one program; returns its exit code and everything that it printed
+# Run one program; returns its exit code and everything that it printed, with "\n" as end of line
 def execute(command):
     try:
         done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              stdin=subprocess.DEVNULL, timeout=TIMEOUT)
-        return done.returncode, done.stdout.decode("utf-8", "replace")
+                              stdin=subprocess.DEVNULL, timeout=TIMEOUT, env=ENVIRONMENT)
+        return done.returncode, done.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
     except subprocess.TimeoutExpired:
         return 1, f"{command[0]}: not finished after {TIMEOUT} seconds\n"
     except OSError as err:
@@ -123,7 +124,7 @@ def run_pass_variant(tools, source, flags):
     if not ref.is_file():
         result.error = "[NO_REF_FILE]"
         result.report += "Reference file not found"
-    elif not dump.is_file() or ref.read_bytes() != dump.read_bytes():
+    elif not dump.is_file() or read_text(ref) != read_text(dump):
         result.error = f"[OUTPUT_MISMATCH:{name}]"
         result.report += "Output does not match reference file"
     return result
@@ -216,10 +217,10 @@ def parse_arguments():
     parser.add_argument("directory", nargs="*", help="pass, fail or one of their directories")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1,
                         help="programs that run at the same time (default: number of CPUs)")
-    for name, default in (("zc", "python3 compiler.py"), ("ca65", "ca65"), ("ld65", "ld65"),
-                          ("da65", "da65"), ("sim", "6502_simulator")):
-        parser.add_argument(f"--{name}", type=shlex.split, default=shlex.split(default),
-                            help=f"default: {default}")
+    for name, default in (("zc", [sys.executable, "compiler.py"]), ("ca65", ["ca65"]), ("ld65", ["ld65"]),
+                          ("da65", ["da65"]), ("sim", ["6502_simulator"])):
+        parser.add_argument(f"--{name}", type=shlex.split, default=default,
+                            help=f"default: {' '.join(default)}")
     return parser.parse_args()
 
 

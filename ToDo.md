@@ -62,6 +62,10 @@
 [ ] Structs in **small arrays** (`ps[k] = s`, `s = ps[k]`, at most 256 bytes): the copy computes a 16-bit address, `ps,Y` would be enough
 [ ] `while i <= n` with two `word` variables: `LDA / CMP / LDA / SBC` takes 15 cycles always, the old form (high bytes first) 9 or 19. In a loop over more than 2 pages the old one is better (test 104, 12 %)
 [x] (DONE 2026-12-13: `_move_equates_up()`) Parameters of a procedure that is **defined later** are stored with 3-byte instructions although they are in zero page (warning of ca65 in benchmarks.zap: "Didn't use zeropage addressing for '_CIO$AUX2'"): the equate `_CIO$AUX2 = __LVSLOT_15` stands behind the call
+[x] (DONE 2026-12-14: the interpreter of the runner itself, end of line, UTF-8) `tests/run_tests.py` on Windows: calls `python3`, which is usually not there; compares the dumps byte by byte (`\r\n`); the messages of the compiler are in the code page of the console
+[ ] Byte offsets `arr[i + 1]`, `arr[i - 1]` (small arrays, outside of FOR loops): `LDA i / CLC / ADC #1 / TAY`; `LDY i / INY` is shorter and leaves A alone (no `PHA / PLA` for a computed value)
+[ ] 8-bit product with a constant that has more than 3 ones (`x * 15`, stride 15 of `m[5][15]`): calls `__MUL8_A` (about 200 cycles); shifts with one subtraction take 13
+[ ] The low byte of a WORD expression stored into a BYTE (`b = (w + 1) & 3`): operands are loaded with the high byte, products are computed in 16 bits
 [ ] `make.bat` has its own copy of the test runner (about 400 lines); it could call `tests/run_tests.py` (has to be tested on Windows)
 [x] (DONE 2026-12-13, test pass/355) `-O1`: the other arithmetic with known values is not folded either: `i = 0 / while i < 300 / wa[i] = …` computes the first offset by `LDA #$00 / STZ __TMP4 / ASL A / ROL __TMP4 / LDA __TMP4 / CLC / ADC p+1 / STA p+1` (A, TMP4 and p+1 are known)
 [x] (DONE 2026-12-13: `regopt._known_result`, test pass/355) `-O1`: `LDA #known / SEC / SBC #k / STA v / BCS l` is not folded when A, the carry and the operand are known (`regopt.py` follows the values, but not the arithmetic with a known carry). Test 259: `w = 256 / w -= 2` was computed at compile time as long as it was two `DEC`
@@ -84,7 +88,7 @@
 
 ## Follow-ups of optimisation C1 — indexed addressing of small arrays (2026-12-10)
 
-[ ] WORD index into a small array (<= 256 B) still uses the TMP0 pointer path; could use the low byte in Y (changes only out-of-bounds behaviour)
+[x] (REJECTED by the user 2026-12-14: an index is either BYTE or WORD and the two types are handled differently; a WORD index always counts with all 16 bits, also for a small array) WORD index into a small array (<= 256 B) still uses the TMP0 pointer path; could use the low byte in Y (changes only out-of-bounds behaviour)
 [x] Pointer-variable subscripts `p[i]` (p in zero page, byte element, BYTE index) → `LDY i / LDA (p),Y` instead of TMP0 arithmetic (rare in current code: 6 uses) — DONE 2026-12-12
 [ ] PORT arrays keep the TMP0 path (deliberately; revisit if indexed port access is needed)
 [x] Multiplication by a constant is inefficient: `i * $100` → 8× ASL/ROL instead of a byte move; `i * 10` goes through TMP3/TMP4 in 16 bit; several variable indices of a multi-dim array with an odd stride call `__MUL8_A` — DONE 2026-12-12: Horner scheme in `_gen_index_multiply`, byte moves for multiples of 256

@@ -2446,7 +2446,7 @@ proc array_example()
 end
 ```
 
-**Index type**: Any integer type (`byte`, `word`, `long`) may be used as an array index. Only the low bytes needed for address calculation are used — no runtime bounds check is performed (same as `word`-to-`byte` truncation). For `long` indices, only the low 16 bits are used; values ≥ 65536 wrap silently. This matches how WORD indices work with BYTE-sized arrays.
+**Index type**: Any integer type (`byte`, `word`, `long`) may be used as an array index. The type decides how the address is computed: a `byte` index of an array with at most 256 bytes is an 8-bit offset in an index register, a `word` index always counts with all 16 bits, also for a small array. For `long` indices, only the low 16 bits are used; values ≥ 65536 wrap silently. No runtime bounds check is performed.
 
 ### Array Address-Of Operator
 
