@@ -105,7 +105,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/d.act
 ; Action!: 167 = 3.34s; 
-; Zap! $0030 =  48 / 50 = 0.96s
+; Zap! $000D =  13 / 50 = 0.26s
 proc test_d()
     word A,B,X,C 
 
@@ -159,7 +159,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/f.act
 ; Action!: 26 = 0.52s
-; Zap! $0005 =   5 / 50 = 0.10s
+; Zap! $0006 =   6 / 50 = 0.12s
 proc test_f()
     byte i,j
     word scrstart @88
