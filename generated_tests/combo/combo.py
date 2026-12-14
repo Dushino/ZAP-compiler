@@ -7,10 +7,11 @@ result with a Python model of the documented rule:
   all its operands); the result is truncated to the target width.  A comparison is
   evaluated in the width of its wider side.
 usage: combo.py [filter-substring]
+       combo.py --parts [--leaves] [filter]   LOW(e), HIGH(e), LOWW(e), HIGHW(e) into every type and in a sum
        combo.py --truth [--leaves] [filter]   truth-value contexts (also with COMBO_VARS=1, 2)
        combo.py --leaves [filter-substring]   operands that are calls, elements, dereferences, fields
        combo.py --const [filter-substring]    operands that are numbers and named constants
-       combo.py --suite [--const]             regenerate tests/pass/267-276 (318-...)
+       combo.py --suite [--const | --parts]   regenerate tests/pass/267-276 (318-..., 362)
 """
 import itertools, os, re, subprocess, sys, concurrent.futures as cf
 
@@ -237,10 +238,18 @@ for _t in 'BWL':
 # truth value: if e / if !e / while e / if f() with f returning e / e && x / return of a relation
 TRUTH = ['if_X', 'ifn_X', 'ifz_X', 'ifnz_X', 'and_X', 'ifret_B', 'ifret_W', 'ifret_L', 'ifrel_X']
 
+# a part of the value: tb / tw / tl = low(e), and tw = w2 + low(e) (X)
+PARTS = {'low': (0, 1), 'high': (1, 1), 'loww': (0, 2), 'highw': (2, 2)}        # first byte, number of bytes
+PART_CONTEXTS = [f'{_p}_{_t}' for _p in PARTS for _t in 'BWLX']
+
 
 def expected(ctx, e):
     """Expected result of entry (ctx, e) as stored in the LONG result array."""
     kind, t = ctx.split('_')
+    if kind in PARTS:
+        at, n = PARTS[kind]
+        part = ev(e, leafw(e)) >> (8 * at) & ((1 << (8 * n)) - 1)       # in the width of the operands: no target
+        return (part + VARS['w2'][1] & 0xFFFF if t == 'X' else part & ((1 << (8 * WID[t])) - 1)), None
     if kind in ('if', 'ifn', 'ifz', 'ifnz', 'and', 'ifrel', 'ifret'):
         w = leafw(e) if t == 'X' else max(WID[t], leafw(e))
         v = ev(e, w) & ((1 << (8 * (w if t == 'X' else WID[t]))) - 1)
@@ -259,6 +268,8 @@ def valid(ctx, e):
     """A wider value cannot be passed to a narrower parameter (compile error by design)."""
     if ctx.startswith(('ret_', 'ifret_')) and const_exact(e) is not None:
         return False        # RETURN of a constant has a range check
+    if ctx.split('_')[0] in PARTS:      # LOWW / HIGHW need a LONG; a constant counts by its value
+        return const_exact(e) is None and (leafw(e) == 4 or not ctx.startswith(('loww', 'highw')))
     return not (ctx.startswith('arg_') and leafw(e) > WID[ctx[-1]])
 
 
@@ -312,6 +323,9 @@ def program(entries, title):
             ty, ret = (TN[t], src) if kind == 'ifret' else ('byte', f"({src}) != 0")
             funcs.append(f"func {ty} f{k}()\n    return {ret}\nend")
             body += [f"    if f{k}()", f"        res[{k}] = 1", "    else", f"        res[{k}] = 2", "    end"]
+        elif kind in PARTS:
+            var = 'w' if t == 'X' else t.lower()
+            body += [f"    t{var} = {'w2 + ' if t == 'X' else ''}{kind}({src})", f"    res[{k}] = t{var}"]
         elif kind == 'scalar':
             body += [f"    t{t.lower()} = {src}", f"    res[{k}] = t{t.lower()}"]
         elif kind == 'elem':
@@ -417,9 +431,9 @@ REGRESSION = ['(b1 - b2) >> 1', '(w1 + b2) >> 1', '(b1 * b2) + l2', '(w1 * w2) +
               'b1 << s', 'w1 << s', 'b1 >> 1', 'b1 ^ w2', 'b1 * b2', 'b2 - b1', 'l1 + b2', 'b1 ^ l2']
 
 
-def suite(const=False):
+def suite(const=False, parts=False):
     """Write the permanent regression tests tests/pass/267.. (model-generated .ref); with const
-    tests/pass/318.. with constant operands.
+    tests/pass/318.. with constant operands, with parts 362 with LOW / HIGH / LOWW / HIGHW.
 
     Subset: the REGRESSION expressions plus every 16th one, in every context; at most
     CHUNK results per test so that each program fits below the result area ($9C40)."""
@@ -437,6 +451,9 @@ def suite(const=False):
         num, pick = 318, const_exprs()[::40]
         groups = [('constant-operands-targets', ['scalar_B', 'scalar_W', 'scalar_L', 'field_W', 'arg_L', 'ret_W']),
                   ('constant-operands-compare', ['cmp_B', 'cmp_W', 'cmp_L', 'cmpr_W', 'if_X', 'ifn_X'])]
+    if parts:
+        num, pick = 362, [e for e in ex if leafw(e) == 4][::16] + [e for e in ex if leafw(e) == 2][::24]
+        groups = [('parts-of-expressions', ['low_B', 'low_X', 'high_W', 'loww_B', 'loww_W', 'loww_X', 'highw_W', 'highw_L'])]
     for gname, ctxs in groups:
         entries = [(c, e) for c in ctxs for e in pick if valid(c, e)]
         chunks = [entries[i:i + CHUNK] for i in range(0, len(entries), CHUNK)]
@@ -459,7 +476,7 @@ def suite(const=False):
 
 def main():
     if sys.argv[1:2] == ['--suite']:
-        suite('--const' in sys.argv)
+        suite('--const' in sys.argv, '--parts' in sys.argv)
         return
     leaves = '--leaves' in sys.argv
     flt = next((a for a in sys.argv[1:] if not a.startswith('--')), '')
@@ -468,7 +485,7 @@ def main():
     ex = leaf_exprs() if leaves else const_exprs() if const else exprs()
     CH = 40 if leaves else 45
     files = []
-    for ctx in (TRUTH if '--truth' in sys.argv else LEAF_CONTEXTS if leaves else CONTEXTS):
+    for ctx in (TRUTH if '--truth' in sys.argv else PART_CONTEXTS if '--parts' in sys.argv else LEAF_CONTEXTS if leaves else CONTEXTS):
         if flt and flt not in ctx:
             continue
         cex = [e for e in ex if valid(ctx, e)]

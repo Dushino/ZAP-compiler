@@ -323,6 +323,7 @@ end
 - Every read and every write in the source is performed, exactly once and in source order.
 - The value is never kept in a register for a later read.
 - A store is never removed, even when it is overwritten before the program reads it.
+- `low(v)`, `high(v)`, `loww(v)` and `highw(v)` read only the bytes that they return.
 - An array index or loop variable that is `volatile` is reloaded for every access, and a
   `volatile` `for` bound is read once into a hidden temporary (like an expression).
 
@@ -952,8 +953,8 @@ is then truncated to the target.
   another expression have no target. There W is just the width of the widest operand.
 - **Comparisons.** `==`, `!=`, `<`, `<=`, `>`, `>=` compare in the width of their wider
   side. The narrower side is evaluated in that width.
-- **Pointers.** Pointer arithmetic is always 16-bit. The offset is scaled by the element
-  size.
+- **Pointers.** Pointer arithmetic is always 16-bit. The offset is a `byte` or a `word` and
+  is scaled by the element size.
 
 **Summary table:**
 
@@ -2453,7 +2454,7 @@ end
 
 Anything else is an error: a `long` value (the address space has 16 bits, use `loww()`), a pointer, a struct.
 The value of a constant decides, not the type it was declared with: with `const long N = 5`, `arr[N]` is correct.
-The same holds for the subscript of a pointer, `p[i]`. No runtime bounds check is performed.
+The same holds for the subscript of a pointer, `p[i]`, and for the offset in `p + i`. No runtime bounds check is performed.
 
 ```zap
 byte arr[10]
@@ -3168,6 +3169,8 @@ end
 - **`PTR + INT`** / **`INT + PTR`**: Moves the pointer forward by `INT` elements (scaled by `sizeof(type)`).
 - **`PTR - INT`**: Moves the pointer backward by `INT` elements (scaled by `sizeof(type)`).
 - **`PTR - PTR`**: Computes the difference between two pointers in elements. Both pointers must be of the same type. Returns a `WORD`.
+
+`INT` is a `byte` or a `word`. A `long` offset is an error: write `ptr + loww(l)`.
 
 **Unsupported Math Operations**:
 - `PTR + PTR`, multiplying pointers, dividing pointers, and all bitwise operations (`&`, `|`, `^`, `<<`, `>>`) on pointers are compilation errors.

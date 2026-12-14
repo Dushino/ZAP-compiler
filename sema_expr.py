@@ -8,8 +8,8 @@ from typing import Literal, cast
 from symbols import FuncSymbol, SemType, Symbol, StructInfo, SymbolLookup, SymbolTable, FuncTable
 from constfold import const_width, fold_expr
 from constsubst import subst_const
-from errors import warn_once
-from sema import SemanticError
+from errors import NotConstantError, SemanticError, warn_once
+from sema import const_literal
 from sema_types import ExprKind, ExprType
 from ast_nodes import (
     Expr, IntLiteral, StringLiteral, Identifier, DerefExpr, CallExpr,
@@ -57,6 +57,14 @@ class ExprTypeChecker:
         except (KeyError, SemanticError):
             return isinstance(expr, FieldAccess)    # EnumName.Member
         return False
+
+    # Value of a constant expression.
+    def _constant(self, expr: Expr) -> int | None:
+        """Numbers, named constants, enum members, SIZEOF() … and arithmetic with them; None for anything else."""
+        try:
+            return const_literal(expr, self.symtab, self.struct_registry).value
+        except NotConstantError:
+            return None
 
     def check(self, expr, read_check_enabled: bool = True) -> ExprType:
         """Type-check an expression and return its semantic type info."""
@@ -119,11 +127,9 @@ class ExprTypeChecker:
             if arr_t.kind != ExprKind.ADDR:
                 raise SemanticError("Subscript requires array address", node=expr)
             
-            # Check if index is a constant and validate bounds
-            # Fold the index first so that e.g. -1 (UnaryExpr NEG of 1) is recognized
-            _folded_index = fold_expr(expr.index)
-            if isinstance(_folded_index, IntLiteral):
-                self._check_array_bounds(expr, _folded_index.value)
+            index: int | None = self._constant(expr.index)
+            if index is not None:
+                self._check_array_bounds(expr, index)
             self._check_index_type(expr.index, read_check_enabled)
             
             # Check if this is a multi-dimensional array
@@ -273,12 +279,13 @@ class ExprTypeChecker:
             if op in {
                 BinOp.ADD, BinOp.SUB, BinOp.MUL, BinOp.DIV, BinOp.MOD
             }:
-                # Check for division/modulo by zero
-                if op in {BinOp.DIV, BinOp.MOD} and isinstance(expr.right, IntLiteral):
-                    if expr.right.value == 0:
-                        raise SemanticError("Division by zero", node=expr.right)
+                if op in {BinOp.DIV, BinOp.MOD} and self._constant(expr.right) == 0:
+                    raise SemanticError("Division by zero", node=expr.right)
                 
                 if lt.kind == ExprKind.ADDR or rt.kind == ExprKind.ADDR:
+                    for side, t in ((expr.left, lt), (expr.right, rt)):
+                        if t.kind == ExprKind.VALUE and op in {BinOp.ADD, BinOp.SUB}:
+                            self._check_not_long(side, t.sem_type, "Offset of a pointer")
                     if op == BinOp.ADD:
                         if lt.kind == ExprKind.ADDR and rt.kind == ExprKind.VALUE:
                             return ExprType(lt.sem_type, ExprKind.ADDR)
@@ -524,22 +531,23 @@ class ExprTypeChecker:
         # chyba
         raise SemanticError(f"Unsupported expression type: {type(expr).__name__}", node=expr)
 
-    # An array index is BYTE or WORD; the address space has 16 bits.
+    # An index is a BYTE or a WORD.
     def _check_index_type(self, index: Expr, read_check_enabled: bool) -> None:
-        """The value of a constant decides, not the type it was declared with."""
-        def type_of(e: Expr) -> SemType:
-            """Reading the index is an access like any other."""
-            return self.check(e, read_check_enabled=read_check_enabled).sem_type
-
-        t: SemType = type_of(index)
+        """A pointer or a struct would be used as its address."""
+        t: SemType = self.check(index, read_check_enabled=read_check_enabled).sem_type
         if t.is_pointer or t.is_struct:
             raise SemanticError(f"Array index must be BYTE or WORD, not a {'pointer' if t.is_pointer else 'struct'}", node=index)
+        self._check_not_long(index, t, "Array index")
+
+    # An address has 16 bits: a distance in memory (index, offset of a pointer) is never LONG.
+    def _check_not_long(self, distance: Expr, t: SemType, what: str) -> None:
+        """t: its type.  The value of a constant decides, not the type it was declared with."""
         if t.base != "LONG":
             return
-        folded: Expr = fold_expr(subst_const(index, cast(SymbolTable, self.symtab)))
-        if type_of(folded).base == "LONG":
+        folded: Expr = fold_expr(subst_const(distance, cast(SymbolTable, self.symtab)))
+        if self.check(folded, read_check_enabled=False).sem_type.base == "LONG":
             hint: str = f"{folded.value} is too large" if isinstance(folded, IntLiteral) else "use LOWW() for a LONG value"
-            raise SemanticError(f"Array index must be BYTE or WORD, {hint}", node=index)
+            raise SemanticError(f"{what} must be BYTE or WORD, {hint}", node=distance)
 
     # Constant index within the dimension it belongs to.
     def _check_array_bounds(self, subscript_expr: SubscriptExpr, index_value: int) -> None:
@@ -580,11 +588,11 @@ class ExprTypeChecker:
                     if arr_sym.array_dims and dim_index < len(arr_sym.array_dims):
                         max_size: int = arr_sym.array_dims[dim_index]
                         if max_size is not None and index_value >= max_size:
-                            raise SemanticError(f"Array index {index_value} is out of bounds for array dimension {dim_index + 1} with size {max_size}", node=subscript_expr.index)
+                            raise SemanticError(f"Array index {index_value} is out of bounds for array dimension {dim_index} with size {max_size}", node=subscript_expr.index)
                     elif arr_sym.array_len and dim_index == 0:
                         # Old 1D array format with array_len
                         if index_value >= arr_sym.array_len:
-                            raise SemanticError(f"Array index {index_value} is out of bounds for array dimension 1 with size {arr_sym.array_len}", node=subscript_expr.index)
+                            raise SemanticError(f"Array index {index_value} is out of bounds for array dimension 0 with size {arr_sym.array_len}", node=subscript_expr.index)
             except (KeyError, AttributeError):
                 # Symbol not found, skip bounds check (error will be caught elsewhere)
                 pass

@@ -284,10 +284,11 @@ error: Division by zero in constant expression
 
 ### Array index out of bounds
 ```
-error: Array index 10 is out of bounds for array dimension 1 with size 10
+error: Array index 10 is out of bounds for array dimension 0 with size 10
 ```
-**Cause**: A constant array index exceeds the array size (indices are 0-based).
-**Fix**: For `byte arr[10]`, valid indices are 0 through 9.
+**Cause**: A constant array index exceeds the array size. Indices and dimensions are counted from 0: in `m[4][5]`, dimension 0 has size 4 and dimension 1 size 5. The same is checked for named constants,
+enum members and arithmetic with them (`arr[N]` with `const byte N = 10`), and for arrays in structs.
+**Fix**: For `byte arr[10]`, valid indices are 0 through 9. The address behind the last element is `@arr + 10`, not `@arr[10]`.
 
 ### Array index must be BYTE or WORD
 
@@ -300,6 +301,16 @@ error: Array index must be BYTE or WORD, not a struct
 
 **Cause**: The index of an array or a pointer (`arr[i]`, `p[i]`) has another type. An address has only 16 bits.
 **Fix**: Use `arr[loww(l)]` for a `long` value. For a pointer, use its distance from the beginning: `arr[p - @arr]`.
+
+### Offset of a pointer must be BYTE or WORD
+
+```
+error: Offset of a pointer must be BYTE or WORD, use LOWW() for a LONG value
+error: Offset of a pointer must be BYTE or WORD, 70000 is too large
+```
+
+**Cause**: A `long` value is added to a pointer or subtracted from it (`p + l`, `p += l`, `@arr - l`). An address has only 16 bits.
+**Fix**: Use `p + loww(l)`.
 
 ### Array index cannot be negative
 

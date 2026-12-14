@@ -259,21 +259,21 @@ class Gen:
             return f'm[{self.argument(z)}][7]', f"'m', {p} * 130 + 7, 1"
         if k == 14:
             z, p = self.index(700)
-            form = self.pick(f'pb[{self.argument(z)}]', f'(pb + ({z}))^', f'pb[{self.argument(z)}]')
+            form = self.pick(f'pb[{self.argument(z)}]', f'(pb + ({self.argument(z)}))^', f'pb[{self.argument(z)}]')
             return form, f"'ba', {p}, 1"
         if k == 15:
             z, p = self.index(250)
             return f'pg[{self.argument(z)}]', f"'bb', v['pg'] + {p}, 1"
         if k == 16:
             z, p = self.index(400)
-            return self.pick(f'pw[{self.argument(z)}]', f'(pw + ({z}))^'), f"'wa', {p} * 2, 2"
+            return self.pick(f'pw[{self.argument(z)}]', f'(pw + ({self.argument(z)}))^'), f"'wa', {p} * 2, 2"
         z, p = self.index(90)
         return f'ps[{self.argument(z)}].y', f"'sa', {p} * 10 + 1, 2"
 
-    # An address for PEEK / POKE: not LONG.
+    # An address for PEEK / POKE: not LONG, and no LONG offset of an address.
     def raw(self, z):
         is_long = self.long & set(re.findall(r'\w+', z))
-        return f'loww(base + ({z}))' if is_long and self.chance(0.4) else f'@ba + ({z})' if is_long else f'base + ({z})'
+        return f'loww(base + ({z}))' if is_long and self.chance(0.4) else f'@ba + loww({z})' if is_long else f'base + ({z})'
 
     # An index or an argument for a WORD parameter.
     def argument(self, z):
@@ -565,7 +565,7 @@ class Gen:
             off, w = QFIELDS[f]
             return f'{name}[{self.argument(z)}].{f}', f"'{name}', {p} * {size} + {off}, {w}", w
         if name == 'pw':
-            return self.pick(f'pw[{self.argument(z)}]', f'(pw + ({z}))^'), f"'wa', {p} * 2, 2", 2
+            return self.pick(f'pw[{self.argument(z)}]', f'(pw + ({self.argument(z)}))^'), f"'wa', {p} * 2, 2", 2
         w = ARRAYS[name][0]
         return f'{name}[{self.argument(z)}]', f"'{name}', {p} * {w}, {w}", w
 

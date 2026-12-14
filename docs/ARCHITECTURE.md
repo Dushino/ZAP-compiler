@@ -157,7 +157,7 @@ All lookups are case-insensitive. Local variables shadow globals; `ScopedSymbolT
 Handled in `sema_expr.py` by `ExprTypeChecker`:
 
 - **Promotion**: `promote(a, b)` → LONG if either is LONG; WORD if either is WORD/pointer; otherwise BYTE.
-- **Pointer arithmetic**: Only `pointer + value` and `pointer - value` are allowed; result is same pointer type.
+- **Pointer arithmetic**: Only `pointer + value` and `pointer - value` are allowed; result is same pointer type. The value must be BYTE or WORD like an index (`_check_not_long()`).
 - **Struct restrictions**: Structs cannot appear in arithmetic or bitwise expressions; only assignment and address-of are valid.
 - **Compound assignment** (`+=`, `-=`, etc.): Desugared at parse time in `parser.py:parse_assign()` to `lhs = lhs op rhs`. No sema/codegen changes needed.
 - **Array subscript chains**: Intermediate subscripts yield `ADDR`; final subscript yields `LVALUE`.
@@ -213,9 +213,13 @@ from the code that was actually generated, not from a guess about the expression
 `MATH_STACK` has fixed offsets and is used only when the other operand contains no call;
 with a call the value goes to the CPU stack.
 
-Where only the low bytes of a LONG value are needed (an offset of a pointer, an address), `_gen_operand()`
-leaves them in A / X (`_gen_low_bytes()`): `+ - & | ^` are computed in 8 or 16 bits, anything that depends on the
-high bytes (`/ % >>`) in 32.
+Where only the low bytes of a WORD or LONG value are needed (a narrower target, `LOW()`, `LOWW()`),
+`_gen_low_bytes()` leaves them in A / X: `+ - * & | ^ <<` and unary `- ~` are computed in 8 or 16 bits, anything that
+depends on the high bytes (`/ % >>`) in the full width. `_gen_memory_part()` reads one byte or word of an element, a
+field or data behind a pointer. A volatile value is read completely, except for `LOW()` … `HIGHW()`.
+
+Products with a constant are shifts, additions and subtractions (`_multiply_steps()`: 15 x = 16 x - x). With an 8-bit
+result always, with 16 bits as long as they are short enough (`_multiplies_inline()`).
 
 8/16-bit comparisons have one path, `_emit_narrow_compare()`. A constant is always on the right side and `x <= 5`,
 `x > 5` become `x < 6`, `x >= 6`. Two addressable operands are compared in memory (`_emit_direct_compare()`: `LDA a / CMP b /

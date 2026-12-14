@@ -64,6 +64,7 @@ PTR_DECL = '''struct DEV
 end
 volatile byte ^vp
 volatile word ^wp
+volatile long ^lp
 volatile DEV ^vd
 volatile byte ^va[2]
 byte ^pp
@@ -78,6 +79,8 @@ PTR_CASES = {
     'stf': ('vd^.data = 5|vd^.data = 5', 0, 2), 'sts': ('vp[i] = 1|vp[i] = 1', 0, 2), 'dead': ('i = vp^', 1, 0),
     'rmw': ('vp^ += 1', 1, 1), 'pk': ('if PEEK(addr) == 1 || PEEK(addr) == 2', 2, 0),
     'pko': ('POKE(addr, 1)|POKE(addr, 1)', 0, 2), 'pkx': ('r = PEEK(addr + i) + PEEK(addr + i)', 2, 0),
+    'hi': ('if HIGH(wp^) == 1 || HIGH(wp^) == 2', 2, 0), 'lo': ('if LOW(wp^) == 1 || LOW(lp^) == 2', 2, 0),
+    'hw': ('if HIGHW(lp^) == 1 || HIGHW(lp^) == 2', 4, 0), 'nar': ('r = wp^|r = lp^', 6, 0),
 }
 
 

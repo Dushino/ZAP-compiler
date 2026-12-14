@@ -8,7 +8,7 @@
 
 Eliminates redundant branches and trivial jump chains in the generated assembly:
 
-  * ``JMP L`` where ``L`` is the very next line → remove the jump
+  * ``JMP L`` or ``Bcc L`` where nothing but labels and comments is in front of ``L`` → remove it
   * ``JMP L1`` where ``L1:`` is immediately followed by ``JMP L2`` → rewrite
     as ``JMP L2`` (one-level threading)
   * ``BEQ L ; JMP L`` → collapse to ``JMP L``
@@ -27,6 +27,19 @@ import re
 
 JMP_RE: re.Pattern[str] = re.compile(r'^\s*JMP\s+(\w+)', re.IGNORECASE)
 LABEL_RE: re.Pattern[str] = re.compile(r'^(\w+):')
+BRANCH_RE: re.Pattern[str] = re.compile(r'^\s*(?:BCC|BCS|BEQ|BNE|BMI|BPL|BVC|BVS|BRA)\s+(\w+)\s*(?:;.*)?$', re.IGNORECASE)
+
+
+# True when only labels, comments and empty lines are between line i and the label.
+def _is_next(lines: list[str], i: int, label: str) -> bool:
+    """A jump or a branch in line i to this label does nothing."""
+    for line in lines[i + 1:]:
+        text: str = line.split(";")[0].strip()
+        if text == f"{label}:":
+            return True
+        if text and not re.fullmatch(r"\w+:", text):
+            return False
+    return False
 
 
 def jump_threading(lines: list[str]) -> list[str]:
@@ -66,6 +79,12 @@ def jump_threading(lines: list[str]) -> list[str]:
                         i += 2
                         continue
 
+        # Bcc L where L follows (what it jumped over was removed)
+        branch: re.Match[str] | None = BRANCH_RE.match(line)
+        if branch and _is_next(lines, i, branch.group(1)):
+            i += 1
+            continue
+
         # JMP L1 where L1 is immediately next, or L1 immediately jumps to L2.
         m: re.Match[str] | None = JMP_RE.match(line)
         if m:
@@ -75,7 +94,7 @@ def jump_threading(lines: list[str]) -> list[str]:
                 tgt_idx = label_pos[target]
 
                 # Jump to the very next line → redundant; drop it.
-                if tgt_idx == i + 1:
+                if _is_next(lines, i, target):
                     i += 1
                     continue
 

@@ -45,9 +45,9 @@ Before running the test suite locally you need:
   ```bash
   ln -sf "$(command -v 6502-simulator)" ~/.local/bin/6502_simulator
   ```
-  On Windows, `make.bat` locates `6502_simulator.exe` in `PATH` — build a standalone binary with PyInstaller if you need that name exactly.
+  On Windows, `make.bat tests` starts the same runner, which locates `6502_simulator.exe` in `PATH` — build a standalone binary with PyInstaller if you need that name exactly.
 
-Without the simulator, all positive tests will fail with `[SIM_ERROR]` because there's nothing to produce the memory dump the test harness compares against. Negative tests (in `tests/fail/`) don't need the simulator — they only require the ZAP! compiler.
+Without the simulator, all positive tests will fail with `[SIM_ERROR]` because there's nothing to produce the memory dump the test harness compares against. A simulator without the options `--irq` and `--nmi` is too old for the tests with interrupts; the runner says so. Negative tests (in `tests/fail/`) don't need the simulator — they only require the ZAP! compiler.
 
 ## Running Tests
 
@@ -66,7 +66,7 @@ make.bat tests
 
 ### Running single directories
 
-On Linux/Unix you can select the tests by their directories, also with a pattern:
+You can select the tests by their directories, also with a pattern (on Windows `make.bat test` with the same arguments):
 
 ```bash
 make test pass/015-for-loop

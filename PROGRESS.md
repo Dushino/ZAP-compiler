@@ -6,12 +6,29 @@
   always counts with 16 bits, also for a small array; the shortcut with its low byte was rejected).
 - **`ExprTypeChecker._check_index_type()`**: a LONG value, a pointer or a struct in `[ ]` is an error, also for `p[i]`, `h.p[i]` and
   every dimension. The last two used to be accepted and indexed with an address. Constants are judged by their value
-  (`const long N = 5`, `arr[N]`). The offset of a pointer, `(p + l)^`, can still be LONG.
+  (`const long N = 5`, `arr[N]`). The offset of a pointer (`p + l`, `p += l`) follows the same rule (second decision, `_check_not_long()`).
 - **`arr[loww(l)]`** is the replacement. `codegen_loops._split()` looks into `LOWW()` (in 16 bits it is the same value), so loops with a
   LONG counter have the same code as before with `arr[l]` (test 351: equal in all 4 variants).
 - **`_expr_has_calls()`**: `LOW`, `HIGH`, `LOWW`, `HIGHW`, `SIZEOF` (`ast_walker.PART_BUILTINS`) are not calls; values went through `MATH0` or the stack.
-- `tests/run_tests.py` works on Windows (not tried there yet): its own interpreter instead of `python3`, end of line, UTF-8.
-- `indexcombo.py` and `loopfuzz.py` write LONG values with `loww()`. Tests pass/361, fail/185–190.
+- **Bounds of arrays**: `ExprTypeChecker._constant()` evaluates the index with `const_literal()`, so named constants, enum members and
+  `SIZEOF()` are checked like numbers. The messages count the dimensions from 0 (decision of the user). Tests fail/194–196.
+- **`_gen_low_bytes()`** is the only place where a value is narrowed (WORD and LONG): `LOW(l + w)`, `b = (w + 1) & 3`, `b = w * 5` compute
+  only the bytes that are needed (it existed for LONG indices). **`_gen_memory_part()`** reads one byte or word of a value in memory for
+  `LOW` / `HIGH` / `LOWW` / `HIGHW`. Found with it: `LOW(arr)` gave the content instead of the address. New matrix
+  `combo.py --parts` (`LOW` / `HIGH` / `LOWW` / `HIGHW` of 205 expressions), tests pass/362, 364.
+- **`_multiply_steps()`**: cheapest sequence of shifts, additions and subtractions for a product with a constant, one rule for "no
+  routine needed" (`_multiplies_inline()`), constants on the left side (`constant_factor_right()`). New matrix `mulcombo.py`.
+- **`_gen_short_struct_copy()`**: structs of up to 6 bytes in small arrays, test pass/365. `jump_threading`: branches to the next
+  instruction are removed in all variants.
+- `make.bat tests` calls `tests/run_tests.py` (its own copy of the runner, 485 lines, is gone; not tried on Windows yet).
+- Measured on the 331 tests that existed before (size / cycles of all): 65C02 -3.0 / -3.4 %, `-O1` -2.3 / -3.2 %, 6502 -3.3 / -3.4 %, `-O1`
+  -2.2 / -3.2 %; no test is slower.
+- **`_stepped_index()`**: `arr[i + 1]` … `arr[i - 3]` in small arrays is `LDY i / INY` and leaves A alone (no `PHA / PLA`); the same for
+  `arr[low(w)]` and an index that is a fixed element or a field (`_index_operand()`). Test pass/363, more forms in `indexcombo.py`.
+- **GitHub Actions**: tests 347 and 359 failed there because the published simulator knew no interrupts; the user published the new one, the
+  workflow passes. `run_tests.py` says now when the simulator is too old.
+- `tests/run_tests.py` works on Windows (confirmed by the user 2026-12-14): its own interpreter instead of `python3`, end of line, UTF-8.
+- `indexcombo.py` and `loopfuzz.py` write LONG values with `loww()`. Tests pass/361, fail/185–193.
 
 ## Parallel tests, word counters and ten more items of ToDo.md (2026-12-13)
 

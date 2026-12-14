@@ -310,7 +310,7 @@ class LoopCodegen:
             if isinstance(node, (CallStmt, CallExpr)):
                 found.append(node.name.upper() not in BUILTIN_CALLS)
             elif isinstance(node, BinaryExpr) and node.op in (BinOp.MUL, BinOp.DIV, BinOp.MOD):
-                n = self.cg._try_eval_const(node.right)
+                n = self.cg._try_eval_const(self.cg.constant_factor_right(node).right)
                 found.append(n is None or n & n - 1 != 0)
             for child in vars(node).values():
                 for part in child if isinstance(child, (list, tuple)) else (child,):
@@ -608,7 +608,7 @@ class LoopCodegen:
 
     # Bytes in which a sum, or a part of it, is computed.
     def _sum_width(self, e: Expr) -> int:
-        """Parts of LOWW(sum) and of an address with a LONG offset are in LONG context."""
+        """Parts of LOWW(sum) are in LONG context."""
         if _is_loww(e):
             return self._sum_width(e.args[0])
         t = self.cg.tc_check(e).sem_type

@@ -83,16 +83,18 @@ Run the matching one after changing code generation (all 4 variants, results com
 | `combo.py [context]` | 205 BYTE/WORD/LONG expressions in 30 contexts |
 | `combo.py --truth [--leaves]` | truth values (`if e`, `!e`, `e == 0`, `if f()`); run it also with `COMBO_VARS=1` and `2` |
 | `combo.py --leaves [context]` | the same expressions with calls, elements, dereferences and fields as operands |
+| `combo.py --parts [--leaves / --const] [context]` | `LOW` / `HIGH` / `LOWW` / `HIGHW` of the same expressions (`--leaves`: ~10 min) |
 | `combo.py --const [context]` | the same expressions with numbers, named constants, `-k` and `~k` as operands (all contexts: ~20 min) |
 | `mathcheck.py [BWL_div]` | every operator × operand widths × target with limit values |
 | `storecombo.py [filter]` | every kind of assignment target × operator, neighbours unchanged |
 | `cmpcombo.py [filter]` | every kind of operand × comparison × limit constants (multiples of 256) × use |
 | `argcombo.py [filter]` | every argument in every kind of call, with garbage in X and Y (~4 min) |
+| `mulcombo.py` | products with constants from 1 to 600 and special values (~1 min) |
 | `ptrcombo.py [filter]` | every pointer source × sink for byte^ / word^ / long^ / struct^ |
 | `indexcombo.py [filter]` | every form of an index (BYTE, WORD, LOWW of a LONG) × every place with an index × use (~6 min) |
 
 `generated_tests/exprpos/exprpos.py` compiles 43 expression shapes in every place where the grammar allows an expression and lists what is rejected or has a different value there.
-`combo.py --suite` regenerates tests/pass/267–276, `combo.py --suite --const` 318–323, `suite2.py` 292–307.
+`combo.py --suite` regenerates tests/pass/267–276, `combo.py --suite --const` 318–323, `combo.py --suite --parts` 362, `suite2.py` 292–307.
 `generated_tests/docs/check_docs.py [file.md]` compiles every ```` ```zap ```` block of the documentation and checks command lines; `check_messages.py` compares docs/ERROR_MESSAGES.md with the sources. Run both after changing the language or the documentation.
 `generated_tests/volatile/check_volatile.py` checks that volatile accesses stay in the code.
 

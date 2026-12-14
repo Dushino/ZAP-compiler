@@ -82,6 +82,14 @@ def execute(command):
         return 1, f"{command[0]}: {err}\n"
 
 
+# An older simulator ignores "irq" and "nmi" in the .json; the program then waits until its cycles are used up
+def old_simulator(tools, config):
+    if not any(key in read_text(config) for key in ('"irq"', '"nmi"')) or "--irq" in execute([*tools.sim, "--help"])[1]:
+        return ""
+    return (f"The installed simulator ({' '.join(tools.sim)}) knows no interrupts (--irq, --nmi) and this test needs them: "
+            "install its current version\n")
+
+
 # Compile, assemble, link and simulate one variant of a pass test and compare the memory dump
 def run_pass_variant(tools, source, flags):
     name = variant_name(flags)
@@ -115,6 +123,8 @@ def run_pass_variant(tools, source, flags):
         status, text = execute(command)
         result.report += quote(command) + "\n" + text
         if status != 0:
+            if code == "SIM_ERROR:":
+                text = old_simulator(tools, Path(f"{base}.json")) or text
             result.error, result.detail = f"[{code}{name}]", text
             result.report += message
             return result

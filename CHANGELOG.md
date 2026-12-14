@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without a default value.
 - **A `long` value, a pointer or a struct as an index** (`arr[l]`, `p[l]`): an index is `byte` or `word`. Write
   `arr[loww(l)]`; loops with a `long` counter are as fast with it as with a `word` counter.
+- **A constant index outside of an array** is found for named constants and enum members, too (`arr[N]` with
+  `const byte N = 10` and `byte arr[10]`; only numbers were checked). The message counts the dimensions from 0.
+- **A `long` value as the offset of a pointer** (`p + l`, `p += l`, `@arr + l`): write `p + loww(l)`.
 
 ### Zero page
 
@@ -95,6 +98,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of 41, `wa[i] = i` 34 instead of 38.
 - **Loops in interrupt handlers** are optimised like those of the main program (`buf[w] = w` 34 instead of 52 cycles per pass): variables that only the
   handler uses cannot be changed by anybody else.
+- **Parts of values** (also without `-O1`): `b = (w + 1) & 3`, `b = w * 5`, `low(l + w)`, `loww(l * 3)` compute only the bytes
+  that are needed; `low()`, `high()`, `loww()` and `highw()` of an element, a field or `p^` read only their bytes.
+- **Products with constants** (also without `-O1`): `x * 15` is `16 * x - x`; a `byte` result never calls the multiplication
+  routine (35 instead of 200 cycles at most). `15 * x` is treated like `x * 15`.
+- **Neighbours in small arrays** (also without `-O1`): `arr[i + 1]`, `arr[i - 2]` use `INY` / `DEY` (up to 3 steps), so a
+  computed value need not wait on the stack; `arr[low(w)]` is `LDY w`.
+- **Structs of up to 6 bytes in small arrays** (`s = ps[i]`, `ps[i] = ps[j]`, also without `-O1`) are copied with index
+  registers, without computing an address.
 - **65C02**: near jumps use `BRA`, one byte less (also without `-O1`).
 - Together the test programs are 6.5 % shorter and on average 8 % faster than before these eight changes
   (3.5 % and 4 % without `-O1`).
@@ -105,8 +116,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`if f(a) + 1 < g(b) + 1`** (both sides computed, `byte` or `word`): the left value was lost when the function on
   the right side contained such a comparison itself, or `long` arithmetic.
-- **A `long` value as the offset of a pointer** (`(p + l)^`) read or wrote a wrong element in nearly all cases.
-  (The same was true for `arr[l]`, which is an error now.)
+- **`low(arr)` and `high(arr)`** with the name of an array gave its first two bytes instead of its address.
+- **A `long` value as an index or as the offset of a pointer** (`arr[l]`, `(p + l)^`) read or wrote a wrong
+  element in nearly all cases. Both are an error now.
 - **`p += 3`** (1 to 3, also `-=`) with a pointer to a struct was refused by the assembler when the distance was
   longer than 255 bytes.
 - **ZAP procedures called from an interrupt handler** shared local variables, temporaries and

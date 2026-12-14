@@ -84,15 +84,15 @@ proc main()
     r[10] = big[loww(i % 100)]
     r[11] = big[loww(i & $F0)]
     r[12] = p[loww(i)]
-    r[13] = (p + i)^
-    r[14] = (i + p)^
+    r[13] = (p + loww(i))^
+    r[14] = (loww(i) + p)^
     r[15] = q[loww(i)]
-    r[16] = (q + i)^
-    r[17] = (@wb + i)^
+    r[16] = (q + loww(i))^
+    r[17] = (@wb + loww(i))^
     r[18] = pa[loww(i)].y
     r[19] = pa[loww(i)].l
-    r[20] = (s + i)^.y
-    r[21] = peek(@big + i)
+    r[20] = (s + loww(i))^.y
+    r[21] = peek(@big + loww(i))
     r[22] = get(i)
     r[23] = big[loww(same(i))]
     r[24] = big[loww(la[1])]
@@ -128,9 +128,9 @@ proc main()
     wb[loww(i)] += 5
     lb[loww(i)] = i
     p[loww(i + 1)] = 98
-    (q + i + 1)^ = 4660
+    (q + loww(i) + 1)^ = 4660
     pa[loww(i)].l -= 1
-    poke(@big + i + 2, 97)
+    poke(@big + loww(i) + 2, 97)
     set(i + 3, 96)
     r[45] = big[299]
     r[46] = wb[299]
@@ -144,7 +144,7 @@ proc main()
     r[54] = big[303]
     q = @wb[loww(i)]
     s = @pa[loww(i)]
-    p = p + i
+    p = p + loww(i)
     r[55] = q^
     r[56] = s^.y
     r[57] = p^

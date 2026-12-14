@@ -4,8 +4,8 @@
 The index is a BYTE, WORD or LONG value (variable, constant part, arithmetic that needs the whole
 width, call, element, field, data behind a pointer).  All forms have the same value, so the model is
 simple: the element with this number must be read or changed, its neighbours must not change.
-An index must be BYTE or WORD (language reference, "Index type"): LONG values are written with LOWW(),
-and only as the offset of a pointer without it.
+An index and the offset of a pointer must be BYTE or WORD (language reference, "Index type"): LONG
+values are written with LOWW().
 usage: indexcombo.py [filter-substring]      (filter on "n|place|use|index")
 """
 import collections, concurrent.futures as cf, os, re, subprocess, sys
@@ -36,13 +36,14 @@ def forms(n):
          'cl[1]', 'cl[k1]', 'cl[k1] + 0', 'fl(li)', 'fl(lm) + 1', 'b1 + fl(lm)', 'pl^', 'pl^ + l1 - 1', 'rec.l', 'rec.l + b1 - 1', 'rp^.l',
          '(wa + wb) / 2 + lk', 'lk + (wa + wb) / w2', 'lg + (b200 + b100)', 'lg + b200 + b100', 'lm + (b200 + b100) / b200']
     if n < 256:
-        f += ['bi', 'bm + 1', 'bx - b1', 'fb(bi)', 'low(lh)', 'bm + l1', 'cb[k1]']
+        f += ['bi', 'bm + 1', 'bx - b1', 'fb(bi)', 'low(lh)', 'bm + l1', 'cb[k1]',
+              'bx - 1', '4 + bm - 3', 'bm - 1 + 5 - 3', 'low(wi)', 'low(wx) - 1', 'cb[1]', '1 + cb[2] - 1']
     else:
         f += ['b200 + b100 - 1']
     return f
 
 
-# An index for [ ]
+# An index for [ ] and the offset of a pointer.
 def subscript(form):
     """LONG forms have a LONG variable (l..), element, field or function in them."""
     is_long = re.search(r'\b(l\w*|cl|fl|pl)\b', form) and not re.match(r'loww?\(', form)
@@ -116,13 +117,13 @@ def program(cs):
             L += [f"    {x.replace('{k}', str(k))} = {VALUE[t](k)}" for x in arrays]
     L += ['    pp[%d] = @gb[%d]' % (n, n)] if n < 20 else []
     L += ['    qb = @gb', '    qw = @gw', '    ql = @gl', '    rq = @gr', '    rp = @rec', '    h[1].pb = @gb', '    h[1].pw = @gw', '    h[1].pl = @gl',
-          '    pl = @li', '    rec.l = li', '    cw[1] = wi', '    cl[1] = li', f'    cb[1] = {n & 0xFF}', 'end']
+          '    pl = @li', '    rec.l = li', '    cw[1] = wi', '    cl[1] = li', f'    cb[1] = {n & 0xFF}', f'    cb[2] = {n & 0xFF}', 'end']
     lmap, main = {}, []
     for c, (_, place, use, index) in enumerate(cs):
         t, plain = P[place]
         q = lambda k: plain.replace('{k}', str(k))
         text = USES[use][0]
-        for a, b in (('{p}', place), ('+ {i}', f'+ ({index})'), ('({i} +', f'(({index}) +'), ('{i}', subscript(index)), ('{t}', t), ('{v}', str(VALUE[t](n)))):
+        for a, b in (('{p}', place), ('+ {i}', f'+ ({subscript(index)})'), ('({i} +', f'(({subscript(index)}) +'), ('{i}', subscript(index)), ('{t}', t), ('{v}', str(VALUE[t](n)))):
             text = text.replace(a, b)
         L += [f'proc t{c}()', '    long r = 0', f'    {text}']
         lmap[len(L)] = c
