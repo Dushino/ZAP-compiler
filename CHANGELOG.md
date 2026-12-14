@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Structs, unions and enums of an included file without `.module` are visible like everything
   else in it; `#EXPORT` is not needed any more.
+- **`target op= value` evaluates the target once**, like C: `a[f()] += 1` calls `f()` once (it was called twice), a `volatile`
+  variable or `peek()` in an index is read once.
 - The difference of two pointers stored in fields or array elements is the distance in
   elements, as for pointer variables.
 
@@ -116,6 +118,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`if f(a) + 1 < g(b) + 1`** (both sides computed, `byte` or `word`): the left value was lost when the function on
   the right side contained such a comparison itself, or `long` arithmetic.
+- **`a[i] += g()`** when `g()` changes the global variable `i` (also `p^ += g()` with the pointer `p`): one element was read
+  and another one written.
 - **`low(arr)` and `high(arr)`** with the name of an array gave its first two bytes instead of its address.
 - **A `long` value as an index or as the offset of a pointer** (`arr[l]`, `(p + l)^`) read or wrote a wrong
   element in nearly all cases. Both are an error now.

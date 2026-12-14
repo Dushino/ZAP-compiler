@@ -70,6 +70,23 @@ func byte fi(byte x)
     junk = (junk / 3) * (gb[k] + 1) + (junk << k)
     return x
 end
+byte m1, m3, mx[2]
+volatile byte mv
+word mw
+byte ^pmb
+word ^pmw
+long ^pml
+func byte fx(byte x)
+    m1 = 0
+    m3 = 5
+    mx[1] = 0
+    mw += 2
+    mv = 1
+    pmb -= 1
+    pmw += 1
+    pml = @junk
+    return x
+end
 proc init()
     pb = @sb[3]
     qb = @sb
@@ -183,7 +200,7 @@ proc t3()
     calls = 0
     (sq + fi(1))^.fb |= w
     res[3] = ss[1].fb
-    if ss[1].x1 == 111 && ss[1].x2 == 222 && calls == 2
+    if ss[1].x1 == 111 && ss[1].x2 == 222 && calls == 1
         ok[3] = 1
     else
         ok[3] = 2 + calls
@@ -291,7 +308,7 @@ proc t12()
     calls = 0
     st.ab[fi(1)] += b
     res[12] = st.ab[1]
-    if st.ab[0] == 33 && st.ab[2] == 44 && calls == 2
+    if st.ab[0] == 33 && st.ab[2] == 44 && calls == 1
         ok[12] = 1
     else
         ok[12] = 2 + calls
@@ -303,7 +320,7 @@ proc t13()
     calls = 0
     st.aw[fi(1)] -= fb(b)
     res[13] = st.aw[1]
-    if st.aw[0] == 33 && st.aw[2] == 44 && calls == 2
+    if st.aw[0] == 33 && st.aw[2] == 44 && calls == 1
         ok[13] = 1
     else
         ok[13] = 2 + calls
@@ -315,7 +332,7 @@ proc t14()
     calls = 0
     st.al[fi(1)] |= w
     res[14] = st.al[1]
-    if st.al[0] == 33 && st.al[2] == 44 && calls == 2
+    if st.al[0] == 33 && st.al[2] == 44 && calls == 1
         ok[14] = 1
     else
         ok[14] = 2 + calls
@@ -363,7 +380,7 @@ proc t18()
     calls = 0
     sp^.al[fi(1)] -= fb(b)
     res[18] = st.al[1]
-    if st.al[0] == 33 && st.al[2] == 44 && calls == 2
+    if st.al[0] == 33 && st.al[2] == 44 && calls == 1
         ok[18] = 1
     else
         ok[18] = 2 + calls
@@ -375,7 +392,7 @@ proc t19()
     calls = 0
     sp^.ab[fi(1)] |= w
     res[19] = st.ab[1]
-    if st.ab[0] == 33 && st.ab[2] == 44 && calls == 2
+    if st.ab[0] == 33 && st.ab[2] == 44 && calls == 1
         ok[19] = 1
     else
         ok[19] = 2 + calls

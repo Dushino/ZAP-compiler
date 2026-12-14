@@ -29,6 +29,7 @@ from ast_walker import (BUILTIN_CALLS, PART_BUILTINS, walk_expr, walk_stmt, walk
                         stmt_bodies, stmt_exprs)
 from interrupts import TEMPS, InterruptContexts, save_fewer_registers
 from write_analysis import WriteAnalysis
+from compound_assign import evaluate_targets_once
 from collections import deque
 from dataclasses import fields, is_dataclass, replace
 from typing import Any, Callable, cast
@@ -971,6 +972,7 @@ def _warn_recursion(calls: _CallLiveness, transitive_calls: dict[str, set[str]],
             by_statement.setdefault(id(node), (node, []))[1].append(local_id.split("::", 1)[1])
         for node, names in by_statement.values():
             names = [n for n in names if not n.startswith("FOR_")] or names
+            names = list({"a stored index or pointer" if n.startswith("_ONCE_") else n for n in names})     # (compound_assign.py)
             warn_once(node, f"Recursive call of '{callee}' overwrites {', '.join(sorted(names))} of '{caller}', "
                             "which is needed after the call (local variables are not stored on a stack)")
 
@@ -1966,8 +1968,12 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
             if af:
                 af.ast = replace(af.ast, body=dce_block(af.ast.body, _dce_stmt_src))
 
-    # Predeclare for-loop temps so liveness can track them safely
+    # The target of `a[f()] += 1` is evaluated once; hidden variables of loops are declared below, so
+    # that the liveness analysis can track all of them
     cg.writes = WriteAnalysis(list(analyzed_procs) + list(analyzed_funcs), list(global_symtab))
+    cg.continued_stmts = evaluate_targets_once(
+        list(analyzed_procs) + list(analyzed_funcs), lambda r: ExprTypeChecker(r.symtab, func_table, struct_registry),
+        cg.writes, cg.stmt_src)
     roots: set[str] = {"MAIN"} | {str(c).upper() for c in getattr(program, 'constructors', None) or []}
     for sym in list(global_symtab) + [s for r in list(analyzed_procs) + list(analyzed_funcs) for s in r.locals if s.is_static]:
         roots |= {name.upper() for name in _init_call_names(sym.init)}

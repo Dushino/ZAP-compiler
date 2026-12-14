@@ -41,7 +41,7 @@ def main():
     # assignment targets
     ops = [('=', 'fw(w)'), ('+=', 'b'), ('=', '300000'), ('-=', 'fb(b)'), ('=', 'l'), ('|=', 'w'), ('<<=', '1')]
     cases = []
-    for k, lhs in enumerate(storecombo.LHS):
+    for k, lhs in enumerate(x for x in storecombo.LHS if x not in storecombo.MOVING):     # (those: test 366)
         for j in range(3):
             op, r = ops[(k + 2 * j) % len(ops)]
             cases.append(('bwl'[(k + j) % 3], lhs, op, r))

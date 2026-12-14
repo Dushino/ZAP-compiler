@@ -70,6 +70,23 @@ func byte fi(byte x)
     junk = (junk / 3) * (gb[k] + 1) + (junk << k)
     return x
 end
+byte m1, m3, mx[2]
+volatile byte mv
+word mw
+byte ^pmb
+word ^pmw
+long ^pml
+func byte fx(byte x)
+    m1 = 0
+    m3 = 5
+    mx[1] = 0
+    mw += 2
+    mv = 1
+    pmb -= 1
+    pmw += 1
+    pml = @junk
+    return x
+end
 proc init()
     pb = @sb[3]
     qb = @sb
@@ -219,7 +236,7 @@ proc t6()
     calls = 0
     gw[fi(3)] -= fb(b)
     res[6] = gw[3]
-    if gw[2] == 22 && gw[4] == 44 && calls == 2
+    if gw[2] == 22 && gw[4] == 44 && calls == 1
         ok[6] = 1
     else
         ok[6] = 2 + calls
@@ -231,7 +248,7 @@ proc t7()
     calls = 0
     gl[fi(3)] |= w
     res[7] = gl[3]
-    if gl[2] == 22 && gl[4] == 44 && calls == 2
+    if gl[2] == 22 && gl[4] == 44 && calls == 1
         ok[7] = 1
     else
         ok[7] = 2 + calls

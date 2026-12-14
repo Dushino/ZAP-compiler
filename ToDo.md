@@ -39,6 +39,7 @@
     - no parameters, no result, a call from the program is an error, `#KEEP` is implied; recognition by `RTI` stays
     - Decision of the user (2026-12-13): do it. `rti` in an `asm` block of such a procedure is an error (it would skip the restoring of the registers)
 [ ] `@vbi`, the address of a procedure, is not possible ("Undefined variable"); interrupt vectors have to be set in assembler (`lda #<_VBI`)
+    - wish of the user (2026-12-14): general, `@` gives the address (a `word`) of any object: variable, pointer, element, field, procedure, function. Everything constant (also procedures and elements with constant indices) is only an expression for the assembler / linker; code only for a computed index
 [x] (DONE 2026-12-13: `write_analysis.find_exits`, test fail/182) Procedure with `#INTERRUPT`: an `asm` block that leaves it with `rts` or with `jmp` to the operating system is wrong for the same reason as `rti` (the saved registers stay on the stack), but the compiler says nothing. `rts` can also belong to a local subroutine of the block, so only a warning is possible (decision of the user, 2026-12-13: add the warning)
 [x] (DONE 2026-12-13: `_math_stack_size()`, tests pass/348, fail/183, 184) `__MATH_STACK` always takes 32 bytes of zero page, once for every context that uses it (main program, every interrupt handler): a program with LONG arithmetic in the main program and in one handler loses 64 bytes of it. The trial in `place_in_zeropage()` could measure the depth that is really used (mostly 4 or 8 bytes)
 [x] (DONE 2026-12-13, test pass/349) `#ZP` variables are refused although there is room: `byte a #zp / byte b[6] #zp` with `-ZPSTART 225` (31 bytes free, 7 needed) → "'#ZP' variable 'A' (1 bytes) cannot fit — only -19 bytes free". `assign_zeropage()` raises the error while room for all temporaries is still reserved, before `place_in_zeropage()` measures which ones are needed
@@ -83,6 +84,11 @@
     - the user published the simulator (`3c79e98`) and started the Actions again; no change in this repository was needed
     - (done) `tests/run_tests.py` says that the installed simulator is too old instead of "Maximum cycles reached"
 [x] (DONE 2026-12-14: 485 lines less; takes `python3` when it works, else `python`) `make.bat` has its own copy of the test runner (about 400 lines); it could call `tests/run_tests.py` (`test_parc.bat`, which calls it, works on Windows: user, 2026-12-14)
+[ ] `-O1`, peephole (user, 2026-12-14; `ascii_to_screen()` in lib/atari/atari_stdio.zap, seen in benchmarks.s): a load right behind an ASM block that ends with the store of the same variable is not needed:
+    `sta _ASCII_TO_SCREEN$CH / ; ASM_BLOCK_END / .segment "CODE" / LDA _ASCII_TO_SCREEN$CH` → without the `LDA`. The block itself stays as it is, only the code behind it changes
+    - conditions: the last instruction of the block is the store (no label, macro or directive behind it, not inside of `.if`), the variable is not volatile and has no fixed address, N and Z of the `LDA` are not needed; the same for `stx` / `LDX`, `sty` / `LDY`
+    - more general: the registers and variables known at the end of the block (`lda #5 / sta v`), `regopt.py` forgets everything at a block today
+[ ] Found 2026-12-14: the result of a function that returns a pointer cannot be used directly: `f()^`, `(f() + 1)^`, `f()^.field` → "Cannot dereference non-pointer" (`ExprTypeChecker`: the call is a VALUE, not an address). It has to be assigned to a pointer variable first
 [ ] Install the current simulator on Windows, too (tests 347 and 359 need it). Try the new `make.bat tests` and `make.bat test pass/015-for-loop` on Windows (user); then `test_parc.bat` is not needed any more
 [x] (DONE 2026-12-13, test pass/355) `-O1`: the other arithmetic with known values is not folded either: `i = 0 / while i < 300 / wa[i] = …` computes the first offset by `LDA #$00 / STZ __TMP4 / ASL A / ROL __TMP4 / LDA __TMP4 / CLC / ADC p+1 / STA p+1` (A, TMP4 and p+1 are known)
 [x] (DONE 2026-12-13: `regopt._known_result`, test pass/355) `-O1`: `LDA #known / SEC / SBC #k / STA v / BCS l` is not folded when A, the carry and the operand are known (`regopt.py` follows the values, but not the arithmetic with a known carry). Test 259: `w = 256 / w -= 2` was computed at compile time as long as it was two `DEC`
@@ -221,7 +227,8 @@ Intended differences (documented, no change): LONG passed to a WORD parameter, W
 [x] regopt: liveness of the registers at RTS from the actual callers (as is done for the flags) — DONE 2026-12-12 (`Flow.returns`)
 [x] `h.ptr[i]`, `pa[k][i]` and `(h.ptr + i)^` (pointer in a field or array element) — DONE 2026-12-12 (`pointer_subscript`, test 331)
 [x] `word_array[k] = pointer` is rejected ("Cannot assign address to lvalue") while `word_var = pointer` is allowed — DONE 2026-12-12: allowed for every target
-[ ] `a[f()] op= e` evaluates `f()` twice (documented: exactly `a[f()] = a[f()] op e`); evaluating the target once like C would need a temporary address
+[x] (DONE 2026-12-14: `compound_assign.py`, test pass/366, `storecombo.py`) `a[f()] op= e` evaluates `f()` twice (documented: exactly `a[f()] = a[f()] op e`); evaluating the target once like C would need a temporary address — decision of the user (2026-12-14): once, like in C
+    - found with it, the same cause: `a[i] += g()`, when `g()` changes the global `i`, reads one element and writes another one; `a[peek(x)] += 1` and `a[v] += 1` with a volatile `v` may read it twice
 [x] `@` of complex operands (`@arr[i + 1]`, `@p^.f`, `@m[i][j]`) — DONE 2026-12-12 (`_gen_address_of` uses `_gen_location`, test 324)
 [x] (DONE 2026-12-13: `_emit_block_copy`, test pass/356; loops instead of COPY_BYTES, which is gone) Small struct copies (≤ 4 bytes) could be inline instead of COPY_BYTES
 [ ] BIOS (other repo): rebuild with the new compiler and test on the hardware; interrupt-shared data must be `volatile` first (see below)

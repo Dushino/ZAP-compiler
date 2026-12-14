@@ -159,7 +159,7 @@ Handled in `sema_expr.py` by `ExprTypeChecker`:
 - **Promotion**: `promote(a, b)` → LONG if either is LONG; WORD if either is WORD/pointer; otherwise BYTE.
 - **Pointer arithmetic**: Only `pointer + value` and `pointer - value` are allowed; result is same pointer type. The value must be BYTE or WORD like an index (`_check_not_long()`).
 - **Struct restrictions**: Structs cannot appear in arithmetic or bitwise expressions; only assignment and address-of are valid.
-- **Compound assignment** (`+=`, `-=`, etc.): Desugared at parse time in `parser.py:parse_assign()` to `lhs = lhs op rhs`. No sema/codegen changes needed.
+- **Compound assignment** (`+=`, `-=`, etc.): Desugared at parse time in `parser.py:parse_assign()` to `lhs = lhs op rhs` with the same object on both sides. `compound_assign.py` recognises it by this identity and stores what must not be evaluated twice (calls, volatile values, variables that `rhs` can change) in hidden local variables `_ONCE_n`: `a[f()] += 1` → `T = f()`, `a[T] = a[T] + 1`.
 - **Array subscript chains**: Intermediate subscripts yield `ADDR`; final subscript yields `LVALUE`.
 - **Port access checks**: `#RD`-only variables cannot appear in write contexts; `#WR`-only variables cannot appear in read contexts.
 

@@ -70,6 +70,23 @@ func byte fi(byte x)
     junk = (junk / 3) * (gb[k] + 1) + (junk << k)
     return x
 end
+byte m1, m3, mx[2]
+volatile byte mv
+word mw
+byte ^pmb
+word ^pmw
+long ^pml
+func byte fx(byte x)
+    m1 = 0
+    m3 = 5
+    mx[1] = 0
+    mw += 2
+    mv = 1
+    pmb -= 1
+    pmw += 1
+    pml = @junk
+    return x
+end
 proc init()
     pb = @sb[3]
     qb = @sb
@@ -147,7 +164,7 @@ proc t0()
     calls = 0
     ppb[fi(1)]^ -= fb(b)
     res[0] = sb[3]
-    if sb[2] == 22 && sb[4] == 44 && calls == 2
+    if sb[2] == 22 && sb[4] == 44 && calls == 1
         ok[0] = 1
     else
         ok[0] = 2 + calls
@@ -159,7 +176,7 @@ proc t1()
     calls = 0
     ppw[fi(1)]^ |= w
     res[1] = sw[3]
-    if sw[2] == 22 && sw[4] == 44 && calls == 2
+    if sw[2] == 22 && sw[4] == 44 && calls == 1
         ok[1] = 1
     else
         ok[1] = 2 + calls
@@ -327,7 +344,7 @@ proc t15()
     calls = 0
     ss[fi(1)].fl += b
     res[15] = ss[1].fl
-    if ss[1].x1 == 111 && ss[1].x2 == 222 && calls == 2
+    if ss[1].x1 == 111 && ss[1].x2 == 222 && calls == 1
         ok[15] = 1
     else
         ok[15] = 2 + calls
@@ -339,7 +356,7 @@ proc t16()
     calls = 0
     ss[fi(1)].fb -= fb(b)
     res[16] = ss[1].fb
-    if ss[1].x1 == 111 && ss[1].x2 == 222 && calls == 2
+    if ss[1].x1 == 111 && ss[1].x2 == 222 && calls == 1
         ok[16] = 1
     else
         ok[16] = 2 + calls
@@ -351,7 +368,7 @@ proc t17()
     calls = 0
     ss[fi(1)].fw |= w
     res[17] = ss[1].fw
-    if ss[1].x1 == 111 && ss[1].x2 == 222 && calls == 2
+    if ss[1].x1 == 111 && ss[1].x2 == 222 && calls == 1
         ok[17] = 1
     else
         ok[17] = 2 + calls
@@ -399,7 +416,7 @@ proc t21()
     calls = 0
     bs[fi(1)].fw -= fb(b)
     res[21] = bs[1].fw
-    if bs[1].x1 == 111 && bs[1].x2 == 222 && calls == 2
+    if bs[1].x1 == 111 && bs[1].x2 == 222 && calls == 1
         ok[21] = 1
     else
         ok[21] = 2 + calls
@@ -411,7 +428,7 @@ proc t22()
     calls = 0
     bs[fi(1)].fl |= w
     res[22] = bs[1].fl
-    if bs[1].x1 == 111 && bs[1].x2 == 222 && calls == 2
+    if bs[1].x1 == 111 && bs[1].x2 == 222 && calls == 1
         ok[22] = 1
     else
         ok[22] = 2 + calls

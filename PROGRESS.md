@@ -1,5 +1,15 @@
 # Progress Tracker
 
+## Compound assignment evaluates its target once (2026-12-14)
+
+- **Decision of the user**: `a[f()] += 1` calls `f()` once, like in C (it was documented as two calls).
+- **`compound_assign.py`**: a pass over the AST in front of the liveness analysis. It recognises `lhs op= e` by the identity of `lhs` on both
+  sides and stores values that could differ the second time in hidden local variables (`_ONCE_n`): calls, `PEEK`, volatile variables, and
+  variables, elements and pointers that a routine called by `e` may change (`WriteAnalysis.may_write()`). Ordinary targets get the same code as before.
+- **Found with it, wrong code**: `a[i] += g()`, when `g()` changes the global `i`, read one element and wrote another one.
+- Not a whole index is stored but the values in it: `T = f() + 40` would be computed in 8 bits, `wa[T + 40]` in 16.
+- `storecombo.py` checks one call and has 17 targets whose index or pointer the right side moves; test pass/366; 296–301 regenerated.
+
 ## An index is BYTE or WORD (2026-12-14)
 
 - **Decision of the user**: a LONG index makes no sense on this CPU; BYTE and WORD indices are handled differently (a WORD index

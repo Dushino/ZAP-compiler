@@ -68,6 +68,7 @@ class CodeGen:
         self.for_temp_map: dict[int, set[str]] | None = None
         # What can change a variable; set by compiler_pipeline
         self.writes: WriteAnalysis = WriteAnalysis()
+        self.continued_stmts: set[int] = set()      # id() of statements made from the one before (compound_assign.py)
         # Code that runs in interrupts (interrupts.py); set by compiler_pipeline
         self.contexts: InterruptContexts = InterruptContexts(self.writes, set())
         self._interrupt_exit: str | None = None     # end of the procedure with #INTERRUPT that is generated
@@ -3567,6 +3568,8 @@ class CodeGen:
             else:
                 fname, line, col, text = info
                 self.current_stmt_info = (fname, line, col, text)
+            if id(stmt) in self.continued_stmts:
+                return
             display_line = self._map_clean_line_to_orig(fname, line)
             self.emit(f"\n; {fname} {display_line if display_line is not None else line}: {text}")
 

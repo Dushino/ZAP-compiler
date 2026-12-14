@@ -1376,9 +1376,13 @@ end
 
 ### Compound Assignment Operators
 
-ZAP supports C-style compound assignment as syntax sugar. `lhs op= expr` is exactly
-equivalent to `lhs = lhs op expr`, including a function call in `lhs`, which is then
-performed twice (`a[f()] += 1`).
+ZAP supports C-style compound assignment. `lhs op= expr` has the value of `lhs = lhs op expr`, but
+the target `lhs` is evaluated only once and before `expr`, like in C:
+
+- `a[f()] += 1` calls `f()` once; `a[f()] = a[f()] + 1` calls it twice.
+- `a[i] += g()` reads and writes the same element, also when `g()` changes `i`. The same holds for pointers
+  (`p^ += g()`).
+- A `volatile` variable or `peek()` in an index is read once.
 
 | Operator | Equivalent to | Types |
 |----------|--------------|-------|

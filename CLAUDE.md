@@ -142,6 +142,7 @@ Source text
   ├─ constsubst.py      Replace const references with literals
   ├─ constfold.py       Fold compile-time arithmetic
   │
+  ├─ compound_assign.py The target of `a[f()] += 1` is evaluated once (hidden variables _ONCE_n)
   ├─ codegen_expr.py    Code generation (~10 k lines — see below)
   ├─ codegen_loops.py   FOR / WHILE / REPEAT, hidden pointers of arrays in loops
   ├─ interrupts.py      Own temporaries and slots for code that runs in interrupts

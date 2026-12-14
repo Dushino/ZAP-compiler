@@ -5,7 +5,8 @@ Targets: scalars, small / large array elements, pointer dereferences and subscri
 arrays, struct fields (direct, via pointer, in arrays, array fields) with plain, computed and
 function-call indices.  The stored value is compared with a model (evaluated unsigned in
 max(target width, operand widths), truncated), the neighbours of the target must not change
-and a function used in the target must be called once (twice for op=, see the reference).
+and a function used in the target must be called once.  MOVING targets: fx() on the right side changes
+their index or pointer; the element that is read must be written.
 usage: storecombo.py [filter-substring]      (filter on "T|lhs|op|rhs")
 """
 import collections, concurrent.futures as cf, os, re, subprocess, sys
@@ -31,6 +32,11 @@ LHS = {'v{t}': ('v{t}', ['n1', 'n2']), 'lv{t}': ('lv{t}', ['n1', 'n2']),
        'st.a{t}[1]': A, 'st.a{t}[i]': A, 'st.a{t}[fi(1)]': A, 'sp^.a{t}[i]': A, 'sp^.a{t}[fi(1)]': A,
        'ss[i].a{t}[i]': ('ss[1].a{t}[1]', ['ss[1].a{t}[0]', 'ss[1].a{t}[2]']),
        'ss[fi(1)].a{t}[fi(1)]': ('ss[1].a{t}[1]', ['ss[1].a{t}[0]', 'ss[1].a{t}[2]'])}
+# targets that depend on variables which fx() changes; all other right sides are used, too
+MOVING = {'s{t}[m3]': T3, 'g{t}[m3]': G3, 'g{t}[mw + 1]': G3, '(q{t} + m3)^': T3, 'q{t}[m3]': T3, 'pm{t}^': T3, 'pp{t}[m1]^': T3, 's{t}[mx[1]]': T3,
+          'st.a{t}[m1]': A, 'sp^.a{t}[m1]': A, 'ss[m1].f{t}': E, 'bs[m1].f{t}': B, '(sq + m1)^.f{t}': E, 'g{t}[fi(m1) + 2]': G3,
+          'ss[m1].a{t}[fi(m1)]': ('ss[1].a{t}[1]', ['ss[1].a{t}[0]', 'ss[1].a{t}[2]']), 'g{t}[peek(@m3)]': G3, 's{t}[mv]': T3}
+LHS.update(MOVING)
 # right-hand side -> (value, width)
 RHS = {'5': (5, 1), '0': (0, 1), '1000': (1000, 2), '300000': (300000, 4), 'b': (200, 1), 'w': (40000, 2), 'l': (0x12345678, 4),
        'fb(b)': (200, 1), 'fw(w)': (40000, 2), 'fl(l)': (0x12345678, 4), 'cb[i + 1]': (77, 1), 'cw[i + 1]': (5000, 2), 'cl[i + 1]': (900000, 4),
@@ -47,14 +53,15 @@ def cases(flt):
             for r in RHS:
                 out.append((t, lhs, '=', r))
             for op in OPS:
-                for r in (['1', '3', 'sh', 'fb(sh)'] if op in ('<<=', '>>=') else ['1', '5', 'b', 'w', 'l', 'fb(b)', 'fw(w)']):
+                for r in (['1', '3', 'sh', 'fb(sh)'] if op in ('<<=', '>>=') else ['1', '5', 'b', 'w', 'l', 'fb(b)', 'fw(w)']) + (
+                        ['fx(sh)', 'fx(sh) + sh'] if lhs in MOVING else []):
                     out.append((t, lhs, op, r))
     return [c for c in out if flt in '|'.join(c)]
 
 
 def model(t, op, r):
     """Expected value of the target."""
-    val, w = RHS[r] if r in RHS else {'1': (1, 1), '3': (3, 1), 'sh': (2, 1), 'fb(sh)': (2, 1)}[r]
+    val, w = RHS[r] if r in RHS else {'1': (1, 1), '3': (3, 1), 'sh': (2, 1), 'fb(sh)': (2, 1), 'fx(sh)': (2, 1), 'fx(sh) + sh': (4, 1)}[r]
     if op == '=':
         return val & ((1 << 8 * WID[t]) - 1)
     m = (1 << 8 * max(WID[t], w)) - 1
@@ -73,6 +80,8 @@ def program(cs):
               "word wi = 3", "byte i = 1", "byte i3 = 3", "byte ix[3] = {9, 3, 9}", "word ^pcw"]
     L += ["SS st", "SS ss[3]", "SS bs[20]", "SS ^sp, ^sq", f"long res[{n}] @40000", f"byte ok[{n}] @{40000 + 4 * n}",
           "func byte fi(byte x)", "    byte k = 2", "    calls += 1", "    junk = (junk / 3) * (gb[k] + 1) + (junk << k)", "    return x", "end"]
+    L += ["byte m1, m3, mx[2]", "volatile byte mv", "word mw", "byte ^pmb", "word ^pmw", "long ^pml", "func byte fx(byte x)", "    m1 = 0", "    m3 = 5", "    mx[1] = 0", "    mw += 2",
+          "    mv = 1", "    pmb -= 1", "    pmw += 1", "    pml = @junk", "    return x", "end"]
     L += ["proc init()"]
     for t in 'bwl':
         L += [f"    p{t} = @s{t}[3]", f"    q{t} = @s{t}", f"    pp{t}[1] = @s{t}[3]", f"    v{t} = iv{t}"]
@@ -89,6 +98,8 @@ def program(cs):
         L += [f"proc t{k}()", f"    {TN[t]} lv{t}"]
         if lhs == 'lv{t}':
             L += [f"    lv{t} = iv{t}"]
+        if lhs in MOVING:
+            L += ["    m1 = 1", "    m3 = 3", "    mx[1] = 3", "    mw = 2", "    mv = 3", f"    pm{t} = @s{t}[3]"]
         L += ["    calls = 0", f"    {f(lhs)} {op} {r}"]
         lmap[len(L)] = k
         good = {'n1': 111, 'n2': 222}
@@ -96,8 +107,7 @@ def program(cs):
         for j, x in enumerate(nb):
             v = good.get(x) or (111 * int(x[-1]) if '.x' in x else (33 if '[0]' in x.split('.')[-1] else 44) if '.a' in x else 11 * int(re.search(r'\[(\d)\]$', x).group(1)))
             conds.append(f"{f(x)} == {v}")
-        # `lhs op= e` is `lhs = lhs op e`: the target expression is evaluated twice
-        conds.append(f"calls == {lhs.count('fi(') * (1 if op == '=' else 2)}")
+        conds.append(f"calls == {lhs.count('fi(')}")        # the target is evaluated once, also by op=
         L += [f"    res[{k}] = {f(plain)}", f"    if {' && '.join(conds)}", f"        ok[{k}] = 1", "    else", f"        ok[{k}] = 2 + calls", "    end"]
         if lhs != 'lv{t}':
             L += [f"    {f(plain)} = iv{t}"]
