@@ -14,7 +14,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 **ZAP!** is a modern high-level language that compiles to **6502 / 65C02 assembly**, targeting **Atari 8-bit** computers. It combines high-level constructs (structs, enums, functions, loops) with low-level control (pointers, hardware registers, inline assembly) and produces tight, optimized 6502 code.
 
-In benchmark comparisons, ZAP! generates code that runs **about 2x as fast as Action!** on the Atari 8-bit platform (1.55x to 12.85x per test) — see [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md).
+In benchmark comparisons, ZAP! generates code that runs **about 2x as fast as Action!** on the Atari 8-bit platform (1.74x to 12.85x per test) — see [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md).
 
 ## A Note from the Author
 

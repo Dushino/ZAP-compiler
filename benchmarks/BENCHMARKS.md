@@ -10,16 +10,17 @@ in its comments.
 
 | Test | What | Action! | ZAP! | ZAP! is faster |
 | --- | --- | ---: | ---: | ---: |
-| A | `puts` 500× | 10.44 s (522) | 6.72 s (336) | 1.55x |
+| A | `puts` 500× | 10.44 s (522) | 6.00 s (300) | 1.74x |
 | B | assignment | 0.10 s (5) | 0.02 s (1) | 5.00x * |
 | C | increment | 0.10 s (5) | 0.02 s (1) | 5.00x * |
 | D | arithmetic | 3.34 s (167) | 0.26 s (13) | 12.85x |
 | E | sieve of Eratosthenes | 1.52 s (76) | 0.68 s (34) | 2.24x |
 | F | screen fill | 0.52 s (26) | 0.12 s (6) | 4.33x |
-| **Total** | | **16.02 s (801)** | **7.82 s (391)** | **2.05x** |
+| **Total** | | **16.02 s (801)** | **7.10 s (355)** | **2.26x** |
 
-In parentheses: jiffies. "2.05x" means that the Action! program needs 2.05 times as long as the
-ZAP! program (time of Action! divided by time of ZAP!).
+In parentheses: jiffies. "2.26x" means that the Action! program needs 2.26 times as long as the
+ZAP! program (time of Action! divided by time of ZAP!). Test A writes 500 lines and scrolls the screen
+for almost every one of them; it became faster with `memcpy` / `memset` of lib/string.zap (6.72 s → 6.00 s).
 
 \* Tests B and C take only a few jiffies, below what the measurement can resolve: 1 jiffy can be
 anything up to 2. Their factor is only a rough value.

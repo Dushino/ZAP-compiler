@@ -38,7 +38,7 @@ The resulting `hello.xex` runs on any Atari 8-bit emulator (Altirra, Atari800) o
 
 ## Performance
 
-In benchmark comparisons, ZAP! generates code that runs **about 2x as fast as Action!** on the Atari 8-bit platform (1.55x to 12.85x per test).
+In benchmark comparisons, ZAP! generates code that runs **about 2x as fast as Action!** on the Atari 8-bit platform (1.74x to 12.85x per test).
 
 ## Documentation
 
