@@ -384,8 +384,13 @@ and missed aliases, branch targets, changed index registers and ASM blocks.
 
 User `asm … end` blocks are emitted verbatim. The text passes never see them:
 `asm_blocks.hide_asm_blocks()` replaces every block by one opaque line with its size, and
-`restore_asm_blocks()` puts it back. For `regopt.py` a block is a barrier where everything is
-live; its instructions are only read, to find the registers and variables that it changes.
+`restore_asm_blocks()` puts it back. For `regopt.py` a block is one node that no rewrite touches; its
+instructions are only read. A *known* block (`AsmBlock.known`: only known instructions, labels of its own `@x`,
+branches to them, no exit, no `TSX` / `TXS`, balanced pushes without labels) has a summary: `reads` (registers and
+flags read before they are set), `writes` (what it may change), `sets` (what it sets for sure, for liveness).
+`effects()`, `needed_before()`, `Flow.exit_all`, `Facts.writes_cell()`, `Facts._step()`, `update_uses()` and the
+routine summaries use it; any other block reads and changes everything. Decision of the user: what a block reads
+keeps the value that the generated code gives it, with `-O1` as without.
 
 ### Register value tracking (`regopt.py`)
 
@@ -403,7 +408,8 @@ Liveness of registers, flags and memory is computed over the whole program:
   keeps. If it can be called from an unknown place (ASM block, table, `#KEEP`, `#EXPORT`), a
   function needs all registers and a procedure none; slot-shared locals and `__TMPn` are dead.
 
-An ASM block changes everything that it can reach. What its last instructions do, behind the last label of the block,
+An unknown ASM block changes everything that it can reach, a known one what its summary says; a known block
+without labels is stepped through like instructions. What the last instructions of a block do, behind its last label,
 is known afterwards (`AsmBlock.tail`), unless the block contains something else than instructions (macro, data, `.if`).
 
 Rewrites, applied to a segment until nothing changes (after each one the state is updated

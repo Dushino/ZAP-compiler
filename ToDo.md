@@ -196,7 +196,8 @@ Follow-ups:
 [x] A constant that is stored in a loop where A is busy: use a free X or Y, outside of loops, too — DONE 2026-12-12 (`LoopPass._constant_in_free_register`, `regopt._constant_in_free_register`)
 [x] WORD loop variable used only for a running pointer: compare the pointer with its end address and drop `INC i` — DONE 2026-12-13 differently: for elements of 1 byte the low byte of `i` is the index in Y, so one register serves both
 [x] Loops with a WORD counter: keep the low byte in X / Y like a BYTE counter — DONE 2026-12-13: `codegen_loops.py` and `LoopPass`; `for i = 0 to 2000 / flags[i] = 1`: 31 → 16 cycles per pass
-[ ] ASM blocks in a loop make all registers live; a block whose instructions are all known could be analysed like a #asm routine (needs a decision: may a block rely on registers set by the code before it?)
+[x] (DONE 2026-12-15: the inner instructions of the blocks count, too) Found 2026-12-15: `Routines._interrupt_variables()` (variables that interrupt handlers write, for regopt) took only the instructions of the handlers, not those of their ASM blocks; a variable that only an ASM block of a handler writes counted as unchanged by interrupts (when it is not `volatile`)
+[x] (DONE 2026-12-15, user decision B: what a block reads keeps the value that the generated code gives it, as without -O1, but the language does not promise which one; a known block (only known instructions, labels @x of its own, branches to them, balanced pushes, no exit) has a summary: what it reads, what it may change, what it sets for sure) ASM blocks in a loop make all registers live; a block whose instructions are all known could be analysed like a #asm routine (needs a decision: may a block rely on registers set by the code before it?)
 
 ## One treatment of <expression> in every place (requested by the user, 2026-12-12)
 

@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `memcpy` and `memset` (lib/string.zap) are faster for blocks of 256 bytes and more (scrolling a text screen: 8 %).
 - Calls with computed register arguments (`p(a + 1, b + 2)`) need no stack when the arguments have no side
   effects.
+- `-O1` reads `asm` blocks: a register that a block does not touch keeps its value across it (e.g. a loop counter
+  in Y). What a block reads keeps the value that the code in front of it gives it, as without `-O1`.
 - `-O1`: saving a register on the stack is left out when it holds the same value again; a number on the stack is
   loaded again (`LDA #n` instead of `PHA … PLA`).
 - `while` / `repeat` with two `word` variables (`while i < n`) compare the high bytes first: faster for loops over

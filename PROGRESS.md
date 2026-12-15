@@ -1,5 +1,25 @@
 # Progress Tracker
 
+## ASM blocks in the analyses of -O1 (2026-12-15)
+
+- **Decision of the user (B)**: what an ASM block reads before it sets it keeps the value that the generated code gives
+  it, with -O1 as without; the language does not promise which value that is.
+- **Known blocks** (`AsmBlock.known`): only known instructions, labels of their own (`@x`), branches to them, no exit
+  (`RTS`, `RTI`, `BRK`, indirect `JMP`), no `TSX` / `TXS`, balanced pushes and pulls in a block without labels. Their
+  summary: `reads` (registers and flags read before they are set; behind a label nothing counts as set), `writes` (what
+  they may change), `sets` (what they set for sure: the first and the last straight run; a `JSR` sets nothing for sure).
+  The block stays a node that no rewrite touches; `effects()`, `needed_before()`, `Flow.exit_all`, `writes_cell()`,
+  `Facts._step()` (a block without labels is stepped through), `update_uses()`, the routine summaries and the liveness
+  of regopt use the summary. Example: a loop counter stays in Y across a block that does not use Y.
+- Found on the way by `asmfuzz.py`: "may change" must not count as "set" for liveness (an empty block made the `CLC` in
+  front of it dead); `_transfers_of_a()` looked only at instructions. `_interrupt_variables()` did not count the ASM
+  blocks of handlers.
+- Tests with -O1: -0.02 % code, -0.07 % cycles. Test pass/381 (blocks in loops, a block that reads A, one with its
+  own loop, one with JSR, an empty one).
+- `check_loops.py`: a block that touches no register lets the constant leave the loop (was: stays in it); new cases
+  for a block that reads A and one with an unknown line. `smallzp.py` looks for `(_P),y` in the generated code, so a
+  pointer of an included library without a place in a small zero page counts as "too small" (test 379).
+
 ## #COPY: own copies of routines for interrupt handlers (2026-12-15)
 
 - **Decision of the user**: copies only on request. A `proc` or `func` with `#COPY` that an interrupt handler calls

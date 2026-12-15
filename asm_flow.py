@@ -46,8 +46,12 @@ _JUMPS: frozenset[str] = frozenset({'JMP', 'BRA'})
 
 
 class AsmBlock:
-    """An ASM block: opaque, but the registers it can change are known."""
-    __slots__ = ('first', 'last', 'writes', 'falls', 'tail')
+    """An ASM block: never changed, but what it reads and changes is known.  A known block has only known
+    instructions, labels of its own (@name), branches to them, balanced pushes and pulls and goes on behind
+    itself: then the analyses see the registers and flags it reads (before it sets them) and the variables
+    it writes; the registers it does not change keep their values (decision of the user, 2026-12-15: what
+    a block reads keeps the value that the generated code gives it, as without -O1)."""
+    __slots__ = ('first', 'last', 'writes', 'falls', 'tail', 'known', 'labels', 'inside', 'reads', 'sets')
 
     def __init__(self, first: int) -> None:
         self.first = first                  # range of its nodes in Code.full
@@ -56,6 +60,11 @@ class AsmBlock:
         self.falls = True                   # the code behind the block can follow
         # its last instructions, behind the last label: always executed in front of the code that follows
         self.tail: list[Node] = []
+        self.known = False                  # see the class
+        self.labels = False                 # it has labels (a loop): its instructions are not one straight run
+        self.inside: list[Node] = []        # its nodes
+        self.reads: frozenset[str] = ALL    # registers and flags it can read before it sets them
+        self.sets: frozenset[str] = NONE    # registers and flags it sets for sure (for liveness)
 
 
 class Code:
@@ -158,6 +167,9 @@ class Code:
                     if all(kind != 'barrier' for kind, _ in inside):    # (a macro or .segment could do anything)
                         start = max((i + 1 for i, (kind, _) in enumerate(inside) if kind == 'label'), default=0)
                         block.tail = inside[start:]
+                        block.inside = inside
+                        block.labels = start > 0
+                        block.known = block.falls and _plain_block(inside)
                     block = None
                 elif stripped.startswith('; ZAP_EXPORTS'):
                     self._mention(stripped)
@@ -222,11 +234,11 @@ class Flow:
         n = len(nodes)
         for i, (kind, val) in enumerate(nodes):
             falls, t = i + 1 < n, None
-            leaves = kind == 'barrier' or not falls
+            leaves = kind == 'barrier' and not (isinstance(val, AsmBlock) and val.known) or not falls
             if kind == 'ins':
-                op = val.op
+                op = cast(Ins, val).op
                 if op in BRANCH_FLAG or op in _JUMPS:
-                    t = self.label_at.get(val.target)
+                    t = self.label_at.get(cast(Ins, val).target)
                     # SEC / BCS and CLC / BCC always jump
                     always = op in _JUMPS or i > 0 and _is_op(nodes[i - 1], {'BCS': 'SEC', 'BCC': 'CLC'}.get(op, '?'))
                     falls = falls and not always
@@ -373,14 +385,47 @@ class Routines:
         # values of A, X, Y, the stack and the value that N and Z were set from
         states: dict[int, tuple] = {entry: (*(frozenset(r) for r in 'AXY'), (), _UNKNOWN)}
         work = [entry]
+
+        def step(ins: Ins, state: tuple) -> tuple | None:
+            """An instruction that goes on behind itself (also one of a known ASM block); None: odd."""
+            nonlocal wild, writes, looks_at, odd, reads
+            regs = dict(zip('AXY', state))
+            if ins.op == 'JSR':
+                callee = self.by_name.get(ins.target)
+                if callee is None:
+                    # e.g. the operating system: it knows only the addresses it was given
+                    writes |= self.code.taken
+                    looks_at |= self.code.taken
+                    reads |= AXY
+                    return (_UNKNOWN, _UNKNOWN, _UNKNOWN, state[3], _UNKNOWN)
+                wild |= callee.wild
+                writes |= callee.writes
+                looks_at |= callee.looks_at
+                odd = odd or callee.odd
+                reads = reads.union(*(regs[r] for r in callee.reads))
+                return (*(regs[r] if r in callee.keeps else regs[r] | _UNKNOWN for r in 'AXY'), state[3],
+                        state[4].union(_UNKNOWN, *(regs[r] for r in callee.nz_from)))
+            seen, changed = used_bases(ins, self.code)
+            wild |= seen is None or changed is None
+            looks_at |= seen or NONE
+            writes |= changed or NONE
+            if ins.op not in _MOVES:
+                use = use_def(ins)[0]
+                reads = reads.union(state[4] if NZ & use else NONE, *(regs[r] for r in use & AXY))
+            return self._registers_after(ins, state)
+
         while work and not odd:
             i = work.pop()
             kind, val = flow.nodes[i]
             state: tuple | None = states[i]
-            if kind == 'barrier':
+            if isinstance(val, AsmBlock) and val.known and not val.labels:
+                for kind_in, inner in val.inside:           # one straight run
+                    state = step(cast(Ins, inner), state) if state is not None else None
+                odd = odd or state is None
+            elif kind == 'barrier':
                 odd = True
             elif kind == 'ins':
-                ins: Ins = val
+                ins: Ins = cast(Ins, val)
                 regs = dict(zip('AXY', state))
                 if ins.op == 'RTS':
                     odd = state[3] != ()
@@ -391,32 +436,9 @@ class Routines:
                     nz_from |= state[4] & AXY
                 elif flow.exit_all[i] and ins.target != '*':
                     odd = True
-                elif ins.op == 'JSR':
-                    callee = self.by_name.get(ins.target)
-                    if callee is None:
-                        # e.g. the operating system: it knows only the addresses it was given
-                        writes |= self.code.taken
-                        looks_at |= self.code.taken
-                        state = (_UNKNOWN, _UNKNOWN, _UNKNOWN, state[3], _UNKNOWN)
-                        reads |= AXY
-                    else:
-                        wild |= callee.wild
-                        writes |= callee.writes
-                        looks_at |= callee.looks_at
-                        odd = callee.odd
-                        reads = reads.union(*(regs[r] for r in callee.reads))
-                        state = (*(regs[r] if r in callee.keeps else regs[r] | _UNKNOWN for r in 'AXY'), state[3],
-                                 state[4].union(_UNKNOWN, *(regs[r] for r in callee.nz_from)))
                 else:
-                    seen, changed = used_bases(ins, self.code)
-                    wild |= seen is None or changed is None
-                    looks_at |= seen or NONE
-                    writes |= changed or NONE
-                    if ins.op not in _MOVES:
-                        use = use_def(ins)[0]
-                        reads = reads.union(state[4] if NZ & use else NONE, *(regs[r] for r in use & AXY))
-                    state = self._registers_after(ins, state)
-                    odd = state is None
+                    state = step(ins, state)
+                    odd = odd or state is None
             if state is None:
                 break
             for j in flow.succ[i]:
@@ -488,6 +510,10 @@ class Routines:
             work = [i for i in flow.reach(list(called)) if i not in nodes] if called else []
             nodes.update(work)
         instructions = [flow.nodes[i][1] for i in nodes if flow.nodes[i][0] == 'ins']
+        for i in nodes:                     # the instructions of ASM blocks, too
+            block = flow.nodes[i][1]
+            if isinstance(block, AsmBlock):
+                instructions += [val for kind, val in self.code.full[block.first:block.last] if kind == 'ins']
         return (NONE.union(*(used_bases(ins, self.code)[1] or NONE for ins in instructions)),
                 frozenset(ins.base for ins in instructions if ins.base is not None))
 
@@ -527,6 +553,8 @@ class Routines:
                 else:
                     use, d = use_def(ins)
                     u, t = (u - d) | use, t - d
+            elif isinstance(val, AsmBlock) and val.known:
+                u, t = (u - val.sets) | val.reads, t - val.writes - FLAGS
             elif flow.exit_all[i]:
                 u = t = ALL
             if u != uses[i] or t != through[i]:
@@ -551,6 +579,59 @@ class Routines:
             if isinstance(val, AsmBlock):
                 val.writes = frozenset().union(*(
                     written_registers(node) for node in code.full[val.first:val.last]))
+                if val.known:
+                    val.reads, val.sets = _block_reads(val.inside), _block_sets(val)
+
+
+# True for the instructions of a known ASM block (see AsmBlock); labels and other kinds were checked before.
+def _plain_block(inside: list[Node]) -> bool:
+    """Only labels of its own, branches to them, no exit, balanced pushes and pulls (without labels)."""
+    labels = {val for kind, val in inside if kind == 'label'}
+    if any('@' not in name for name in labels):
+        return False                        # another block or the program could jump there
+    depth = 0
+    for kind, ins in inside:
+        if kind != 'ins':
+            continue
+        op = ins.op
+        if op in ('RTS', 'RTI', 'BRK', 'TSX', 'TXS') or (op in _JUMPS or op in BRANCH_FLAG) and ins.target not in labels:
+            return False
+        if op in ('PHA', 'PHX', 'PHY', 'PHP', 'PLA', 'PLX', 'PLY', 'PLP'):
+            depth += 1 if op.startswith('PH') else -1
+            if depth < 0 or labels:
+                return False
+    return depth == 0
+
+
+# Registers and flags that a node sets for sure: an instruction its results, a call nothing.
+def _sure_sets(node: Node) -> frozenset[str]:
+    """What a called routine may change counts as changed elsewhere, but not as set here."""
+    if node[0] != 'ins' or node[1].op == 'JSR':
+        return NONE
+    return frozenset(use_def(node[1])[1])
+
+
+# Registers and flags that the nodes of a known block can read before they set them.
+def _block_reads(inside: list[Node]) -> frozenset[str]:
+    """Behind a label nothing counts as set (a branch can come from anywhere in the block)."""
+    reads: set[str] = set()
+    defined: set[str] = set()
+    for node in inside:
+        if node[0] == 'label':
+            defined = set()
+            continue
+        use, d = effects(node)
+        reads |= set(use) - defined
+        defined |= _sure_sets(node)
+    return frozenset(reads)
+
+
+# Registers and flags that a known block sets for sure: its first and its last straight run are always executed.
+def _block_sets(block: 'AsmBlock') -> frozenset[str]:
+    """Without labels all of it."""
+    labels = [i for i, (kind, _) in enumerate(block.inside) if kind == 'label']
+    runs = block.inside if not labels else block.inside[:labels[0]] + block.inside[labels[-1] + 1:]
+    return NONE.union(*(_sure_sets(node) for node in runs))
 
 
 # Registers A/X/Y that a node can change.
@@ -575,6 +656,8 @@ def effects(node: Node) -> tuple[frozenset[str] | set[str], frozenset[str] | set
         return use_def(val)
     if kind in ('label', 'mark'):
         return NONE, NONE
+    if isinstance(val, AsmBlock):
+        return (val.reads if val.known else ALL), written_registers(node) | FLAGS
     return (val.routine.uses if kind == 'ins' and val.routine else ALL), written_registers(node) | FLAGS
 
 
@@ -644,11 +727,13 @@ class Facts:
     def writes_cell(self, node: Node, key: tuple) -> bool:
         """key is the canonical memory key of one byte."""
         kind, val = node
+        if isinstance(val, AsmBlock) and val.known:
+            return any(self.writes_cell(inner, key) for inner in val.inside)
         if kind == 'barrier':
             return True
         if kind != 'ins':
             return False
-        ins: Ins = val
+        ins: Ins = cast(Ins, val)
         if ins.op == 'JSR':
             return ins.routine is None or ins.routine.wild or key[0] in ins.routine.writes
         if not mem_rw(ins)[1]:
@@ -686,7 +771,12 @@ class Facts:
         if kind in ('label', 'mark'):
             return state
         if isinstance(val, AsmBlock):
-            state = _NO_FACTS               # the block itself stays as it is; what it does at its end is known
+            if val.known and not val.labels:            # one straight run: step through it
+                for inner in val.inside:
+                    state = self._step(inner, state)
+                return state
+            # known: what it does not change keeps its value; else nothing; what it does at its end is known
+            state = self._forget(node, state) if val.known else _NO_FACTS
             for inner in val.tail:
                 state = self._step(inner, state)
             return state
@@ -722,13 +812,8 @@ class Facts:
                 regs = [self._moved(facts, ins.key, -by) for facts in regs]
                 known = frozenset((key, value + by & 0xFF if key == ins.key else value) for key, value in known)
                 return (regs[0], regs[1], regs[2], known)
-        for r in written_registers(node):
-            regs[_REG_INDEX[r]] = NONE
-        changed = {f[1] for facts in regs for f in facts if f[0] in ('cell', 'off')} | {key for key, _ in known}
-        changed = {key for key in changed if self.writes_cell(node, key)}
-        if changed:
-            regs = [frozenset(f for f in facts if f[0] not in ('cell', 'off') or f[1] not in changed) for facts in regs]
-            known = frozenset(c for c in known if c[0] not in changed)
+        after = self._forget(node, (regs[0], regs[1], regs[2], known))
+        regs, known = list(after[:3]), after[3]
         if kind == 'ins':
             ins = val
             if (ins.op in STORE_OPS and ins.mode == 'abs' and ins.key is not None
@@ -740,6 +825,19 @@ class Facts:
                     regs = [facts | {cell} if ('imm', n) in facts else facts for facts in regs]
                 else:
                     regs[_REG_INDEX[ins.op[2]]] |= {cell}
+        return (regs[0], regs[1], regs[2], known)
+
+    # Facts without what a node can change: its registers and the variables it can write.
+    def _forget(self, node: Node, state: KnownFacts) -> KnownFacts:
+        """Shared by instructions, calls and known ASM blocks."""
+        regs, known = list(state[:3]), state[3]
+        for r in written_registers(node):
+            regs[_REG_INDEX[r]] = NONE
+        changed = {f[1] for facts in regs for f in facts if f[0] in ('cell', 'off')} | {key for key, _ in known}
+        changed = {key for key in changed if self.writes_cell(node, key)}
+        if changed:
+            regs = [frozenset(f for f in facts if f[0] not in ('cell', 'off') or f[1] not in changed) for facts in regs]
+            known = frozenset(c for c in known if c[0] not in changed)
         return (regs[0], regs[1], regs[2], known)
 
     # The constant in a register, or None.
@@ -755,6 +853,8 @@ def needed_before(node: Node, out: frozenset[str]) -> frozenset[str]:
     routine: Routine | None = node[1].routine if _is_op(node, 'JSR') else None
     if routine is not None:
         return routine.uses | out & routine.through | (routine.nz_from if NZ & out else NONE)
+    if isinstance(node[1], AsmBlock):
+        return (out - node[1].sets) | node[1].reads if node[1].known else ALL
     if node[0] == 'barrier':
         return ALL
     use, d = effects(node)
@@ -1254,13 +1354,13 @@ class LoopPass:
             kind, val = self.nodes[j]
             if len(region) > 60 or self.flow.exit_all[j] or self.flow.entered_from_outside(j):
                 return None
-            if kind == 'ins':
-                if val.op in ('TAX', 'TAY'):
-                    if r and r != val.op[2] or 'A' in val.live_out or NZ & val.live_out:
-                        return None
-                    r = val.op[2]
-                    transfers.append(j)
-                    continue
+            if kind == 'ins' and val.op in ('TAX', 'TAY'):
+                if r and r != val.op[2] or 'A' in val.live_out or NZ & val.live_out:
+                    return None
+                r = val.op[2]
+                transfers.append(j)
+                continue
+            if kind not in ('label', 'mark'):           # an instruction or a known ASM block
                 use, d = effects(self.nodes[j])
                 if 'A' in use or 'A' in d:
                     return None

@@ -928,6 +928,26 @@ end
 ca65 rejects instructions like `STZ` or `BRA` also in `asm` blocks. Use
 `.ifdef 6502` ... `.else` ... `.endif` for code that depends on the processor.
 
+**Registers at the start of a block:** a block can find in A, X and Y what the code in front of it left
+there, with `-O1` as without it. Which value that is depends on the generated code and is not promised:
+load what the block needs.
+
+```zap
+byte x
+proc main()
+    x = 5
+    asm
+        lda _X          ; not: count on A = 5 from the statement above
+        sta $D01A
+    end
+end
+```
+
+**With `-O1`** the compiler never changes a block, but it reads it. When it knows all instructions of a
+block (no macros or data, only labels of its own like `@loop`, no `RTS` / `RTI` / `JMP` out of it), it sees
+which registers and variables the block reads and changes: a register that the block does not touch keeps its
+value across it, for example a loop counter in Y. Otherwise the block counts as "reads and changes everything".
+
 ---
 
 ## Hardware Access

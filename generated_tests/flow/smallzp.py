@@ -27,8 +27,8 @@ def check(job):
                 ['ld65', '-C', 'cfg/my_atari.cfg', base + '_h.o', base + '.o', '-o', base + '.com']):
         c = sh(*cmd)
         if c.returncode:
-            # (_P),y in an ASM block of the test needs a pointer for which there is no place
-            full = 'Range error' in c.stderr and re.search(r'\(_\w+(\$\w+)?\),\s*y', open(zap).read(), re.I)
+            # (_P),y in an ASM block (of the test or of an included library) needs a pointer for which there is no place
+            full = 'Range error' in c.stderr and re.search(r'\(_\w+(\$\w+)?\),\s*y', open(base + '.s').read(), re.I)
             return zap, start, options, 'full' if full else c.stderr[-200:]
     sh('6502_simulator', '--cpu', cpu, '--config', zap[:-4] + '.json', '--dump-file', base + '.txt', base + '.com')
     try:

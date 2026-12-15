@@ -48,7 +48,7 @@ import bisect
 import re
 from typing import cast
 
-from asm_flow import Code, Facts, Flow, LoopPass, Routine, Routines, effects, stores_only
+from asm_flow import AsmBlock, Code, Facts, Flow, LoopPass, Routine, Routines, effects, needed_before, stores_only
 from asm_model import (ALL, BRANCH_FLAG, FLAGS, NZ, STORE_OPS, VOLATILE_MARK, Ins, Resolver, imm_value, is_imm, mem_rw,
                        use_def)
 
@@ -511,7 +511,9 @@ class _Optimizer:
             live_out[i] = lo
             mem_out[i] = mo
             if kind == 'barrier':
-                li, mi = ALL, all_mem
+                # a known ASM block reads only what it reads; it may read any variable
+                li = needed_before(nodes[i], lo) if isinstance(val, AsmBlock) and val.known else ALL
+                mi = all_mem
             elif kind != 'ins':
                 li, mi = lo, mo
             else:
