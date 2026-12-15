@@ -516,8 +516,8 @@ error: Cannot write through pointer to const 'TABLE'
 ```
 error: Left side of assignment is not assignable
 ```
-**Cause**: The left side of `=` is not a valid target (not a variable, array element, struct field, or pointer dereference).
-**Fix**: Ensure the left side is a writable l-value.
+**Cause**: The left side of `=` is not a valid target (not a variable, array element, struct field, or pointer dereference), for example a function call.
+**Fix**: Ensure the left side is a writable l-value. A pointer returned by a function is written through with `f()^ = …` or `f()[i] = …`.
 
 ---
 

@@ -18,14 +18,15 @@ SOURCES = {'@a': 0, '@a[2]': 2, '@a[i]': 3, 'gp': 2, 'lp': 2, 'vp': 2, 'pw': 2, 
            'hs[i].f': 3, 'hp^.f': 2, 'nn.inn.f': 2, 'pa[1]': 2, 'pa[i]': 3, 'h.fa[1]': 2, 'h.fa[i]': 3,
            'hp^.fa[1]': 2, 'hp^.fa[i]': 3, 'gp + 1': 3, 'gp + i': 5, 'gp - 1': 1, 'lp + i': 5, 'fn()': 4,
            'h.f + 1': 3, 'pa[i] + 1': 4, '(gp)': 2, 'bigpa[i]': 3, 'bighs[i].f': 3, 'gp + i + 1': 6, 'gp + 1 + i': 6, 'gp - i + 2': 1, 'gp + wi': 5, 'gp + one()': 3, 'gp + one() + i': 6, 'gp + mul(i) + 1': 9, 'a': 0, 'a + 2': 2, 'a + i': 3, 'a + i + 1': 4,
-           'np^.inn.f': 2, 'np^.inn.fa[i]': 3, 'ns[1].inn.f': 2, 'ns[i].inn.fa[1]': 2, 'ns[i].inn.fa[i]': 3, 'nn.inn.fa[i]': 3}
+           'np^.inn.f': 2, 'np^.inn.fa[i]': 3, 'ns[1].inn.f': 2, 'ns[i].inn.fa[1]': 2, 'ns[i].inn.fa[i]': 3, 'nn.inn.fa[i]': 3,
+           'fn() + 1': 5, 'fn() + i': 7, 'inner(np)^.f': 2, 'inner(@ns[i])^.fa[i]': 3}
 SINKS = ['gq', 'lq', 'vq', 'qw', 'ql', 'k.f', 'ks[1].f', 'ks[i].f', 'kp^.f', 'kp1^.f', 'mm.inn.f', 'mm.inn.fa[i]', 'mp^.inn.f', 'mp^.inn.fa[i]', 'ms[i].inn.f', 'ms[i].inn.fa[i]', 'qa[1]', 'qa[i]',
          'k.fa[1]', 'k.fa[i]', 'kp^.fa[1]', 'kp^.fa[i]', 'bigqa[i]', 'bigks[i].f', 'ARG1', 'ARG2', 'ARGL', 'RET', 'RETW',
-         'INIT', 'INITW', 'CMP', 'CMPR', 'NE', 'DEREF', 'DEREFW', 'SUBS', 'SWITCH', 'COND']
+         'INIT', 'INITW', 'CMP', 'CMPR', 'NE', 'DEREF', 'DEREFW', 'SUBS', 'SWITCH', 'COND', 'inner(mp)^.f', 'inner(@ms[i])^.fa[i]']
 
 
 # sink prefix -> guard expression that must be 0 after the store
-GUARDS = [('kp1', 'gbad(@ks[2])'), ('kp', 'gbad(@k)'), ('k.', 'gbad(@k)'), ('ks[1]', 'gbad(@ks[1])'), ('ks[i]', 'gbad(@ks[3])'),
+GUARDS = [('inner(mp)', 'gbad(inner(@ms[1]))'), ('inner(@ms[i])', 'gbad(inner(@ms[3]))'), ('kp1', 'gbad(@ks[2])'), ('kp', 'gbad(@k)'), ('k.', 'gbad(@k)'), ('ks[1]', 'gbad(@ks[1])'), ('ks[i]', 'gbad(@ks[3])'),
           ('mm', 'gbad(@mm.inn)'), ('mp', 'gbad(inner(@ms[1]))'), ('ms', 'gbad(inner(@ms[3]))'), ('bigks', 'gbad(@bigks[3])')]
 
 

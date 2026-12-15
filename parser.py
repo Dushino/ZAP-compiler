@@ -1000,7 +1000,28 @@ class Parser:
         )
 
 
-    def parse_lvalue(self) -> Identifier | SubscriptExpr | FieldAccess | DerefExpr:
+    # Arguments of a call, the current token is '('; an empty argument is None (default value).
+    def _parse_call_args(self) -> list:
+        """Consumes the parentheses."""
+        self.advance()
+        args = []
+        if self.cur.type != TOK_RBRACE:
+            # Allow empty first argument (skipped)
+            if self.cur.type == TOK_DELIM and self.cur.value == ',':
+                args.append(None)
+            else:
+                args.append(self.parse_expr())
+            while self.cur.type == TOK_DELIM and self.cur.value == ',':
+                self.advance()
+                # Check for empty argument (skipped parameter)
+                if self.cur.type == TOK_RBRACE or (self.cur.type == TOK_DELIM and self.cur.value == ','):
+                    args.append(None)
+                else:
+                    args.append(self.parse_expr())
+        self.expect(TOK_RBRACE)
+        return args
+
+    def parse_lvalue(self) -> Identifier | SubscriptExpr | FieldAccess | DerefExpr | CallExpr:
         """Parse an assignable expression (identifier, subscript, field, deref).
 
         Supports:
@@ -1044,6 +1065,10 @@ class Parser:
         self.advance()
 
         while True:
+            # name(...): a call statement, or f()^ = …, f()[i] = …, f()^.field = …
+            if self.cur.type == TOK_LBRACE and isinstance(node, Identifier):
+                node = CallExpr(node.name, self._parse_call_args(), line=name_line, col=name_col, filename=self.filename)
+                continue
             if self.cur.type in (TOK_SQB, TOK_OP) and self.cur.value == "[":
                 br_line: int = self.cur.line
                 br_col: int = self.cur.col
@@ -1110,30 +1135,18 @@ class Parser:
         """Parse an assignment or call statement starting with an lvalue."""
         start_line: int = self.cur.line
         start_col: int = self.cur.col
-        lhs: Identifier | SubscriptExpr | FieldAccess | DerefExpr = self.parse_lvalue()
+        lhs = self.parse_lvalue()
 
-        # defensive: if after lvalue we see '(', treat as a call statement
+        # name(...) without ^ or [ behind it is a call statement
+        if isinstance(lhs, CallExpr):
+            if self.cur.type in (TOK_EQU, TOK_COMPOUNDASSIGN):
+                raise SyntaxError("Left side of assignment is not assignable", line=start_line, col=start_col)
+            call = CallStmt(lhs.name, lhs.args, line=start_line, col=start_col, filename=self.filename)
+            line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
+            self.stmt_src[id(call)] = (self.filename, start_line, start_col, line_text)
+            return call
         if self.cur.type == TOK_LBRACE:
-            if not isinstance(lhs, Identifier):
-                self.error("Call target must be identifier")
-            # parse args
-            self.advance()
-            args = []
-            if self.cur.type != TOK_RBRACE:
-                # Allow empty first argument (skipped)
-                if self.cur.type == TOK_DELIM and self.cur.value == ',':
-                    args.append(None)
-                else:
-                    args.append(self.parse_expr())
-                while self.cur.type == TOK_DELIM and self.cur.value == ',':
-                    self.advance()
-                    # Check for empty argument (skipped parameter)
-                    if self.cur.type == TOK_RBRACE or (self.cur.type == TOK_DELIM and self.cur.value == ','):
-                        args.append(None)
-                    else:
-                        args.append(self.parse_expr())
-            self.expect(TOK_RBRACE)
-            return CallStmt(lhs.name, args, line=start_line, col=start_col, filename=self.filename)
+            self.error("Call target must be identifier")
 
         if self.cur.type == TOK_COMPOUNDASSIGN:
             op_str: str = self.cur.value   # "+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"
@@ -1338,24 +1351,7 @@ class Parser:
                 # '(' must be on the same line as the identifier to avoid
                 # consuming a '(' that starts a new statement (e.g. (ptr+1)^ = val)
                 if self.cur.type == TOK_LBRACE and self.cur.line == name_line:
-                    # parse argument list
-                    self.advance()
-                    args = []
-                    if self.cur.type != TOK_RBRACE:
-                        # Allow empty first argument (skipped)
-                        if self.cur.type == TOK_DELIM and self.cur.value == ',':
-                            args.append(None)
-                        else:
-                            args.append(self.parse_expr())
-                        while self.cur.type == TOK_DELIM and self.cur.value == ',':
-                            self.advance()
-                            # Check for empty argument (skipped parameter)
-                            if self.cur.type == TOK_RBRACE or (self.cur.type == TOK_DELIM and self.cur.value == ','):
-                                args.append(None)
-                            else:
-                                args.append(self.parse_expr())
-                    self.expect(TOK_RBRACE)
-                    node = CallExpr(name, args, line=name_line, col=name_col, filename=self.filename)
+                    node = CallExpr(name, self._parse_call_args(), line=name_line, col=name_col, filename=self.filename)
                     continue  # allow postfix .field / [idx] on call result
                 if self.cur.type in (TOK_SQB, TOK_OP) and self.cur.value == "[":
                     br_line: int = self.cur.line
@@ -1777,35 +1773,5 @@ class Parser:
                 self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
                 return node
 
-        # Call statement: IDENT(...)
-        if self.cur.type == TOK_IDENT:
-            # peek next token
-            nxt: Token | None = self.tokens[self.pos+1] if self.pos+1 < len(self.tokens) else None
-            if nxt is not None and nxt.type == TOK_LBRACE:
-                start_line: int = self.cur.line
-                start_col: int = self.cur.col
-                name: str = self.cur.value
-                self.advance()
-                # parse arg list
-                self.expect(TOK_LBRACE)
-                args = []
-                if self.cur.type != TOK_RBRACE:
-                    # Allow empty first argument (skipped)
-                    if self.cur.type == TOK_DELIM and self.cur.value == ',':
-                        args.append(None)
-                    else:
-                        args.append(self.parse_expr())
-                    while self.cur.type == TOK_DELIM and self.cur.value == ',':
-                        self.advance()
-                        # Check for empty argument (skipped parameter)
-                        if self.cur.type == TOK_RBRACE or (self.cur.type == TOK_DELIM and self.cur.value == ','):
-                            args.append(None)
-                        else:
-                            args.append(self.parse_expr())
-                self.expect(TOK_RBRACE)
-                node = CallStmt(name, args, line=start_line, col=start_col, filename=self.filename)
-                line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-                self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
-                return node
-
+        # Call statement IDENT(...), assignment, or both: f()^ = 1
         return self.parse_assign()

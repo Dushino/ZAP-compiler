@@ -16,6 +16,3 @@ These messages was captured during Claude sessions. Shows complexity of the comp
 
 - Staré chyby, které jsem cestou opravil
 
-- Mutace odhalily čtyři slepá místa testeru, která doplním.
-- ...
-- Tři ze šesti už tester odhalí.

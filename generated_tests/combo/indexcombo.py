@@ -12,7 +12,7 @@ import collections, concurrent.futures as cf, os, re, subprocess, sys
 from combo import ROOT, OUT, run
 
 M = 0xFFFFFFFF
-SMALL, LARGE = 13, 299          # the two values of the index
+SMALL, MID, LARGE = 13, 201, 299    # values of the index; MID: a BYTE index whose offset has a high byte
 
 
 def variables(n):
@@ -85,7 +85,7 @@ USES = {'load': ('r = {p}', None), 'add': ('r = {p} + 1', None), 'equal': ('if {
 def cases(flt):
     """(n, place, use, index)"""
     out = []
-    for n in (SMALL, LARGE):
+    for n in (SMALL, MID, LARGE):
         for place, (t, _) in places(n).items():
             for use in USES:
                 if use in ('peek', 'poke') and place != 'gb[{i}]':
@@ -196,7 +196,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     cs = cases(flt)
     jobs = []
-    for n in (SMALL, LARGE):
+    for n in (SMALL, MID, LARGE):
         same = [c for c in cs if c[0] == n]
         jobs += [(f'ix_{n}_{k // 36}', same[k:k + 36]) for k in range(0, len(same), 36)]
     fails, rej, ok = [], [], 0

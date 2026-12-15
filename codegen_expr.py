@@ -6,6 +6,7 @@
 
 import re
 import sys
+from collections import Counter
 from contextlib import contextmanager
 from functools import lru_cache
 from typing import Any, Callable, Iterable, Iterator, Literal, NoReturn, Sequence, cast
@@ -33,6 +34,7 @@ from ast_nodes import (
 from codegen_loops import Location, LoopCodegen
 from interrupts import TEMPS, InterruptContexts, changed_registers, context_name, rename, rename_runtime, save_and_restore
 from asm_model import KNOWN_OPS
+from label_cleanup import label_references
 from regopt import VOLATILE_MARK
 from write_analysis import WriteAnalysis
 from ast_walker import PART_BUILTINS, expr_key
@@ -88,6 +90,7 @@ class CodeGen:
         self.string_literals = {}  # Maps string content to label name
         self.string_id = 0
         self.array_literals = {}   # Maps array data tuple to label name
+        self.jump_tables: list[tuple[str, list[str]]] = []      # SWITCH: label of the table, targets
         self.array_id = 0
         self.copy_bytes16_needed = False
         self.memcmp_needed: bool = False
@@ -1067,24 +1070,7 @@ class CodeGen:
         (user symbols, math routines, ASM block labels) are kept unconditionally.
         Labels inside ASM blocks are never touched.
         """
-        JUMP_OPS = {"BCC", "BCS", "BEQ", "BNE", "BMI", "BPL", "BVS", "BVC", "BRA", "JMP", "JSR"}
-
-        # Count references to each label from branches/jumps/equates
-        refs: dict[str, int] = {}
-        for ln in code:
-            stripped = ln.strip().split(";")[0].strip()
-            parts = stripped.split(None, 1)
-            if len(parts) == 2:
-                mn = parts[0].upper()
-                if mn in JUMP_OPS:
-                    tgt = parts[1].strip()
-                    if not tgt.startswith("("):
-                        refs[tgt] = refs.get(tgt, 0) + 1
-            # Also count references in equates (e.g., _VAR = __LVSLOT_1)
-            if "=" in stripped and not stripped.endswith(":"):
-                rhs = stripped.split("=", 1)[1].strip()
-                if rhs:
-                    refs[rhs] = refs.get(rhs, 0) + 1
+        refs: Counter[str] = label_references(code)
 
         # Remove only unreferenced __ZAP_* labels; skip ASM blocks entirely
         result: list[str] = []
@@ -1270,8 +1256,6 @@ class CodeGen:
             "BVS": "BVC", "BVC": "BVS",
         }
         BRANCH_MNEMONICS = set(BRANCH_NEGATE.keys())
-        ALL_BRANCHES = BRANCH_MNEMONICS | {"BRA"}
-        JUMP_OPS = ALL_BRANCHES | {"JMP", "JSR"}
 
         def _label_name(s: str) -> str | None:
             """Extract label name from a label definition line, or None."""
@@ -1279,21 +1263,6 @@ class CodeGen:
             code_p = stripped.split(";")[0].strip()
             if code_p.endswith(":") and " " not in code_p.split(":")[0]:
                 return code_p[:-1]
-            return None
-
-        def _branch_target(s: str) -> str | None:
-            """Extract target label from a branch/jump line, or None."""
-            stripped = s.strip().split(";")[0].strip()
-            parts = stripped.split(None, 1)
-            if len(parts) < 2:
-                return None
-            mn = parts[0].upper()
-            if mn in JUMP_OPS:
-                tgt = parts[1].strip()
-                # Ignore indirect JMP like JMP (addr)
-                if tgt.startswith("("):
-                    return None
-                return tgt
             return None
 
         def _is_transparent(s: str) -> bool:
@@ -1319,11 +1288,7 @@ class CodeGen:
                 tot += self._instr_byte_size(ln)
 
             # Recount label refs in current result
-            cur_refs: dict[str, int] = {}
-            for ln in result:
-                tgt = _branch_target(ln)
-                if tgt is not None:
-                    cur_refs[tgt] = cur_refs.get(tgt, 0) + 1
+            cur_refs: Counter[str] = label_references(result)
 
             i = 0
             while i < len(result):
@@ -1574,7 +1539,7 @@ class CodeGen:
 
     def _gen_string_data(self) -> None:
         """Generate string literal data in code segment"""
-        if not self.string_literals and not self.array_literals:
+        if not self.string_literals and not self.array_literals and not self.jump_tables:
             return
         
         self.emit("")
@@ -1588,6 +1553,11 @@ class CodeGen:
             # Emit string as .byte with readable mixed ASCII-string/hex format
             self.emit(self._str_to_asm_directive(content))
         
+        for label, targets in self.jump_tables:
+            self.emit(f"{label}:")
+            for k in range(0, len(targets), 8):
+                self.emit("\t.word " + ", ".join(targets[k:k + 8]))
+
         # Generate array data
         for (data_tuple, data_type), label in self.array_literals.items():
             self.emit(f"{label}:")
@@ -4306,6 +4276,18 @@ class CodeGen:
         if cache_key is not None:
             self._idx_reg_cache[reg] = (cache_key, len(self.code), self.code[-1] if self.code else None)
 
+    # Low byte of an index → A, X is not set.
+    def _gen_byte_index(self, index: Expr) -> None:
+        """Without the width of the statement around it."""
+        saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
+        self.assign_target_type = None
+        self.suppress_byte_return_x = True
+        self.force_word_result = False
+        try:
+            self.gen_expr(index)
+        finally:
+            self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
+
     # Emit the index computation (no cache lookup).
     def _emit_index_to_reg_uncached(self, index: Expr, scale: int, reg: str) -> None:
         """See _emit_index_to_reg.  In a loop the product can wait in a hidden variable."""
@@ -4326,14 +4308,7 @@ class CodeGen:
         if number is not None:
             self.emit(f"\tLD{reg} #${number * scale & 0xFF:02X}")
             return
-        saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
-        self.assign_target_type = None
-        self.suppress_byte_return_x = True
-        self.force_word_result = False
-        try:
-            self.gen_expr(index)
-        finally:
-            self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
+        self._gen_byte_index(index)
         if scale & (scale - 1) == 0:
             for _ in range(scale.bit_length() - 1):
                 self.emit("\tASL A")
@@ -4626,7 +4601,7 @@ class CodeGen:
             return None
         if others:
             self._emit_index_to_reg(others[0][0], others[0][1], "X")
-        self._emit_index_to_reg(walker[0], 1, "Y")
+        self._emit_index_to_reg(*walker, "Y")
         texts: list[list[str]] = []
         for ops, index in operands:
             if index is None or index[0] is not walker[0]:
@@ -4835,7 +4810,12 @@ class CodeGen:
         if (not terms or size < 2 or label is not None and label in self.port_labels | self.volatile_labels
                 or not all(self._is_out_of_reach(x, label is None) for x in others)):
             return None
-        mode, name, off = self._gen_location(e, size, address=True)
+        # a large array with an index variable: Y keeps the low byte of index * size (_gen_split_index())
+        split: bool = label is not None and len(terms) == 1 and self._index_cache_key(*terms[0]) is not None
+        mode, name, off = self._gen_location(e, size, address=not split)
+        if mode == "yind":
+            ops = [f"({name})@={name}+{k}" if k < size else "#$00" for k in range(width)]
+            return [o or (ops, terms[0]) for o in found]
         if mode != "ptr" or not 0 <= off <= 256 - size:
             self._raise_error("Unexpected address of an element")
         ops = [f"({name})@={name}+{off + k}" if k < size else "#$00" for k in range(width)]
@@ -5279,11 +5259,11 @@ class CodeGen:
 
     # A pointer stored in a struct field or in an array element (h.ptr, pa[i]).
     def _is_pointer_element(self, expr: Expr) -> bool:
-        """Its subscript h.ptr[i] means (h.ptr + i)^."""
-        if not isinstance(expr, (SubscriptExpr, FieldAccess)):
+        """Its subscript h.ptr[i] or f()[i] means (h.ptr + i)^."""
+        if not isinstance(expr, (SubscriptExpr, FieldAccess, CallExpr)):
             return False
         t: ExprType = self.tc_check(expr, read_check_enabled=False)
-        return t.kind == ExprKind.LVALUE and t.sem_type.is_pointer
+        return t.sem_type.is_pointer and (t.kind == ExprKind.LVALUE or isinstance(expr, CallExpr))
 
     # Address given by a pointer-valued expression, in the form of _analyse_location.
     def _analyse_pointer(self, expr: Expr) -> Location:
@@ -5395,12 +5375,12 @@ class CodeGen:
         address: only 'abs' and 'ptr' are wanted."""
         where: Location = self._analyse_location(expr)
         found = None if self._volatile_access else self.loops.location(where, width, address)
-        return found if found is not None else self._gen_location_at(where, width)
+        return found if found is not None else self._gen_location_at(where, width, address=address)
 
     # The same for an address that is already taken apart.
-    def _gen_location_at(self, where: Location, width: int, whole: bool = False) -> tuple[str, str, int]:
+    def _gen_location_at(self, where: Location, width: int, whole: bool = False, address: bool = False) -> tuple[str, str, int]:
         """Pointers that are not zero-page variables are copied to TMP0.  whole: a computed
-        address includes the constant offset."""
+        address includes the constant offset; address: only 'abs' and 'ptr' are wanted."""
         label, pointer, off, terms = where
         if isinstance(pointer, CallExpr) and not terms and pointer.name in self.func_return_buffers:
             specs = self.func_param_specs.get(pointer.name)
@@ -5443,6 +5423,10 @@ class CodeGen:
                 cache_key = (var_key[0], f"{label}+{off - y_off}*{terms[0][1]}")    # type: ignore[assignment]
                 if self._index_reg_holds("TMP0", cache_key):                        # type: ignore[arg-type]
                     return "ptr", "TMP0", y_off
+        if label is not None and len(terms) == 1 and not whole and not address:
+            found = self._gen_split_index(label, off, *terms[0], width)
+            if found is not None:
+                return found
         self._gen_index_terms(terms)
         if label is not None:
             base: list[str] = [f"#<{self._label_plus(label, off - y_off)}", f"#>{self._label_plus(label, off - y_off)}"]
@@ -5462,6 +5446,61 @@ class CodeGen:
         if cache_key is not None:
             self._idx_reg_cache["TMP0"] = (cache_key, len(self.code), self.code[-1])     # type: ignore[assignment]
         return "ptr", "TMP0", y_off
+
+    # label + off + index * scale with the low byte of index * scale in Y, or None.
+    def _gen_split_index(self, label: str, off: int, index: Expr, scale: int, width: int) -> tuple[str, str, int] | None:
+        """Large arrays outside of loops: the low byte is not added to the address, so TMP0 holds label + off plus
+        only the high byte ('yind'), or Y is the whole offset ('absy': BYTE index, elements of one byte).
+        Elements of 1, 2, 4 or 8 bytes: the low byte is a multiple of the size, so Y + k does not overflow.
+        A WORD index only with elements of 2 bytes and an element of 4 or 8 bytes only with an index in memory,
+        otherwise the sum is shorter."""
+        if (scale not in (1, 2, 4, 8) or width > scale or self._volatile_access
+                or label in self.port_labels | self.volatile_labels):
+            return None
+        shifts: int = scale.bit_length() - 1
+        byte_index: bool = self._is_byte_index(index) and not self._expr_may_overflow(index)
+        if byte_index and scale == 1:
+            self._emit_index_to_reg(index, 1, "Y")
+            return "absy", label, off
+        low: str | None = self._index_operand(index, 1)
+        high: str | None = None
+        if not byte_index:
+            direct: list[str] | None = self._direct_operand(index)
+            if direct is None or self.tc_check(index).sem_type.width != 2 or scale != 2:
+                return None
+            low, high = direct
+        elif scale > 2 and low is None:
+            return None
+        base: str = self._label_plus(label, off)
+        if low is None:
+            self._gen_byte_index(index)                     # BYTE * 2: the carry is the high byte
+        elif scale > 1 or high is None:
+            self.emit(f"\tLDA {low}")
+        for _ in range(shifts):
+            self.emit("\tASL A")
+        self.emit("\tTAY" if scale > 1 or high is None else f"\tLDY {low}")
+        y_at: int = len(self.code)
+        if high is not None:                                # WORD index: its high byte (* 2)
+            self.emit(f"\tLDA {high}")
+            if scale == 2:
+                self.emit("\tROL A")
+            self.emit("\tCLC")
+        elif scale == 2:
+            self.emit("\tLDA #$00")
+        else:                                               # index >> (8 - shifts): rotated through the carry
+            self.emit(f"\tLDA {low}")
+            for _ in range(shifts + 1):
+                self.emit("\tROL A")
+            self.emit(f"\tAND #${scale - 1:02X}")
+            self.emit("\tCLC")
+        self.emit(f"\tADC #>{base}")
+        self.emit("\tSTA TMP0+1")
+        self.emit(f"\tLDA #<{base}")
+        self.emit("\tSTA TMP0")
+        key = self._index_cache_key(index, scale)
+        if key is not None:
+            self._idx_reg_cache["Y"] = (key, y_at, self.code[y_at - 1])
+        return "yind", "TMP0", 0
 
     # Operand of byte k of a location; Y is set or moved when the access needs it.
     def _location_byte(self, loc: tuple[str, str, int], k: int, at: int | None = None) -> tuple[str, int | None]:
@@ -7358,9 +7397,12 @@ class CodeGen:
             for label_expr in case.labels:
                 values.append((case_label_value(label_expr, sel_t, symtab), lbl))
 
-        def _match_chain(items: list[tuple[int, str]], miss: str | None) -> None:
+        def _match_chain(items: list[tuple[int, str]], miss: str | None, after: str | None = None) -> None:
             """A holds the low byte: CMP #lo / BNE skip / JMP case / skip: … [/ JMP miss].
-            Without miss the code falls into the next group (its first test fails)."""
+            Without miss the code falls into the next group (its first test fails), which starts with the
+            label `after`.  Many close values: a jump table."""
+            if self._gen_jump_table(items, cast(str, miss or after)):
+                return
             for lo, lbl in items:
                 skip: str = self.new_label("switch_skip")
                 self.emit(f"\tCMP #${lo & 0xFF:02X}")
@@ -7399,7 +7441,7 @@ class CodeGen:
                 nxt: str = self.new_label("switch_next")
                 self.emit(f"\tCPX #${hi:02X}")
                 self.emit(f"\tBNE {nxt}")
-                _match_chain(items, None)
+                _match_chain(items, None, nxt)
                 self.emit(f"{nxt}:")
             self.emit(f"\tJMP {nomatch}")
         else:
@@ -7415,7 +7457,7 @@ class CodeGen:
                     self.emit(f"\tCMP #${(upper >> (8 * (k - 1))) & 0xFF:02X}")
                     self.emit(f"\tBNE {nxt}")
                 self.emit(f"\tLDA {mem_ops[0]}")
-                _match_chain(items, None)
+                _match_chain(items, None, nxt)
                 self.emit(f"{nxt}:")
             self.emit(f"\tJMP {nomatch}")
 
@@ -7426,6 +7468,44 @@ class CodeGen:
                 self.gen_stmt(st)
         self.emit(f"{end_label}:")
         self.break_stack.pop()
+
+    # values of a SWITCH from which a jump table is faster on average (a chain: 2 cycles per value), bytes of its code
+    _TABLE_MIN = {True: 8, False: 14}
+    _TABLE_CODE = {True: 15, False: 25}
+
+    # Jump to the case of the low byte in A through a table, when the values are close enough; else False.
+    def _gen_jump_table(self, items: list[tuple[int, str]], miss: str) -> bool:
+        """items: (low byte, label of the case).  The table (2 bytes per value from the lowest to the highest)
+        and its code are not longer than the shortest chain (CMP / BEQ: 4 bytes per value); it takes about 18 cycles
+        on the 65C02 (JMP (table,X)), 31 on the 6502 (through TMP0), a chain 4 per value tested before: 8 values
+        on the 65C02, 14 on the 6502."""
+        lows: list[int] = [lo & 0xFF for lo, _ in items]
+        if len(lows) < self._TABLE_MIN[self.is_65c02]:
+            return False
+        first, span = min(lows), max(lows) - min(lows) + 1
+        if span > 128 or 2 * span + self._TABLE_CODE[self.is_65c02] > 4 * len(lows) + 3:
+            return False
+        targets: dict[int, str] = {lo & 0xFF: lbl for lo, lbl in items}
+        table: str = self.new_label("jumptable")
+        self.jump_tables.append((table, [targets.get(first + k, miss) for k in range(span)]))
+        inside: str = self.new_label("switch_table")
+        if first:
+            self.emit("\tSEC")
+            self.emit(f"\tSBC #${first:02X}")
+        self.emit(f"\tCMP #${span:02X}")
+        self.emit(f"\tBCC {inside}")
+        self.emit(f"\tJMP {miss}")
+        self.emit(f"{inside}:")
+        self.emit("\tASL A")
+        self.emit("\tTAX")
+        if self.is_65c02:
+            self.emit(f"\tJMP ({table},X)")
+            return True
+        for k in range(2):
+            self.emit(f"\tLDA {self._label_plus(table, k)},X")
+            self.emit(f"\tSTA {self._label_plus('TMP0', k)}")
+        self.emit("\tJMP (TMP0)")
+        return True
 
     def gen_proc(self, proc: AnalyzedProc) -> None:
         """Generate assembly for a procedure body.

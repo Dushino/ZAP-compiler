@@ -6,8 +6,8 @@
 
 """label_cleanup.py — Unused compiler-internal label removal pass for ZAP compiler output.
 
-Scans the generated assembly for ``__ZAP_*`` labels that are never the target
-of any branch, jump, or immediate-address reference and removes them.
+Scans the generated assembly for ``__ZAP_*`` labels that are never mentioned
+(``label_references()``: jumps, branches, ``#<label``, ``.word label`` …) and removes them.
 
 Only ``__ZAP_*`` prefixed labels are compiler-generated internal labels (loop
 boundaries, if/else branch targets, etc.).  All other labels — procedure/function
@@ -25,16 +25,24 @@ Usage in the pipeline (compiler_pipeline.py)
 
 import re
 
+from collections import Counter
+
 LABEL_RE: re.Pattern[str] = re.compile(r'^(\w+):')
-# All 6502/65C02 branch and jump mnemonics, case-insensitive so that labels
-# referenced from inline ASM blocks (which use lowercase) are preserved.
-JUMP_RE: re.Pattern[str] = re.compile(
-    r'\b(JMP|JSR|BEQ|BNE|BCC|BCS|BRA|BPL|BMI|BVC|BVS)\s+(\w+)\b',
-    re.IGNORECASE,
-)
-# References to labels in immediates: LDA #<LABEL  or  LDX #>LABEL
-IMM_LO_RE: re.Pattern[str] = re.compile(r'#<\s*(\w+)')
-IMM_HI_RE: re.Pattern[str] = re.compile(r'#>\s*(\w+)')
+NAME_RE: re.Pattern[str] = re.compile(r'[A-Za-z_@.]\w*')
+
+
+# How often every name is used in the lines: jumps, branches, JMP (table,X), #<label, .word label, equates.
+def label_references(lines: list[str]) -> Counter[str]:
+    """Every name outside of comments and of label definitions counts (also mnemonics, which do no harm);
+    the only rule for the passes that remove unreferenced labels."""
+    refs: Counter[str] = Counter()
+    for line in lines:
+        code: str = line.split(';', 1)[0].strip()
+        m: re.Match[str] | None = LABEL_RE.match(code)
+        if m:
+            code = code[m.end():]
+        refs.update(NAME_RE.findall(code))
+    return refs
 
 
 def cleanup_labels(lines: list[str]) -> list[str]:
@@ -50,18 +58,8 @@ def cleanup_labels(lines: list[str]) -> list[str]:
                whose name is not in ``used``.  Labels inside ASM blocks are
                never dropped.
     """
-    # Pass 1: collect all referenced __ZAP_* labels.
-    used: set[str] = set()
-    for line in lines:
-        m: re.Match[str] | None = JUMP_RE.search(line)
-        if m:
-            used.add(m.group(2))
-        m2: re.Match[str] | None = IMM_LO_RE.search(line)
-        if m2:
-            used.add(m2.group(1))
-        m3: re.Match[str] | None = IMM_HI_RE.search(line)
-        if m3:
-            used.add(m3.group(1))
+    # Pass 1: collect all referenced labels.
+    used: Counter[str] = label_references(lines)
 
     # Pass 2: emit lines, dropping unreferenced __ZAP_* label-only lines.
     out: list[str] = []

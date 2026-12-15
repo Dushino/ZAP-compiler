@@ -883,7 +883,7 @@ class LoopCodegen:
         if not add_high:
             self._store_address(name, (label, pointer, off, terms))
             return
-        mode, place, rest = cg._gen_location_at((label, pointer, off, terms), 2)
+        mode, place, rest = cg._gen_location_at((label, pointer, off, terms), 2, address=True)
         high = "X"
         if mode == "abs":
             address = cg._label_plus(place, rest)

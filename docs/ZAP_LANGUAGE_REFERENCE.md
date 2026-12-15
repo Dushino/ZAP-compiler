@@ -3289,6 +3289,41 @@ Point ^sptr = @pts
   ```
 - Port (`port`) write-permission checks do not apply to `(expr)^` writes, since the base variable cannot be statically determined from a computed pointer expression. Use `ptr^` (simple identifier) for port access where `#WR` checking is needed.
 
+### Pointers Returned by Functions
+
+The result of a function that returns a pointer is used like a pointer variable: it can be
+dereferenced, indexed, moved by an offset and compared, also on the left side of an assignment.
+The function is called once for every use:
+
+```zap
+struct Point
+    byte x
+    word y
+end
+
+byte buf[8]
+Point pts[4]
+
+func byte ^slot(byte k)
+    return @buf[k]
+end
+
+func Point ^point(byte k)
+    return @pts[k]
+end
+
+proc main()
+    slot(2)^ = 5            ; buf[2] = 5
+    slot(2)[1] = 6          ; buf[3] = 6
+    (slot(2) + 2)^ = 7      ; buf[4] = 7
+    point(1)^.y = $1234     ; pts[1].y = $1234
+    point(1)^.x += 1        ; point() is called once
+    if slot(4)^ == 7 && slot(0) == @buf
+        buf[0] = point(1)^.x
+    end
+end
+```
+
 ### Pointer Comparisons
 
 Pointers can be compared using relational operators (`==`, `!=`, `<`, `>`, `<=`, `>=`).
@@ -3905,6 +3940,9 @@ end
   small constants
 - `byte` arithmetic is the fastest, `long` the slowest
 - Arrays up to 256 bytes are indexed directly; larger ones need a computed address
+- A `switch` compares its cases one after the other (4 cycles per case tested). From 8 values close to
+  each other (with the same high bytes; 14 on the 6502) it jumps through a table: about 18 cycles on the
+  65C02, 31 on the 6502, whichever case is selected
 
 ### Optimization Levels
 

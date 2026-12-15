@@ -91,7 +91,8 @@ Run the matching one after changing code generation (all 4 variants, results com
 | `argcombo.py [filter]` | every argument in every kind of call, with garbage in X and Y (~4 min) |
 | `mulcombo.py` | products with constants from 1 to 600 and special values (~1 min) |
 | `ptrcombo.py [filter]` | every pointer source × sink for byte^ / word^ / long^ / struct^ |
-| `indexcombo.py [filter]` | every form of an index (BYTE, WORD, LOWW of a LONG) × every place with an index × use (~6 min) |
+| `indexcombo.py [filter]` | every form of an index (BYTE, WORD, LOWW of a LONG) × every place with an index × use, index values 13, 201, 299 (~9 min) |
+| `switchcombo.py [seed] [count]` | random `switch` statements (jump tables, groups, default, fall-through, every selector) against a model |
 
 `generated_tests/exprpos/exprpos.py` compiles 43 expression shapes in every place where the grammar allows an expression and lists what is rejected or has a different value there.
 `combo.py --suite` regenerates tests/pass/267–276, `combo.py --suite --const` 318–323, `combo.py --suite --parts` 362, `suite2.py` 292–307.

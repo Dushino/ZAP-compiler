@@ -12,9 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`@` gives the address of any object**: procedures and functions (`vector = @on_irq`, `const word jobs[2] = {@draw, @sound}`),
   data behind pointers (`@p^`), addresses in constant arrays and structs. Addresses that the linker knows (`@arr + 5`,
   `low(@wa[3])`, `@wa[5] - @wa[2]`) need no code.
+- **The pointer returned by a function is used directly**: `f()^`, `f()[i]`, `(f() + 1)^`, `f()^.field`, also as the
+  target of an assignment (`slot(k)^ = 5`). It had to be copied to a pointer variable first.
 
 ### Changed
 
+- **`switch` with 8 or more close values (14 on the 6502) jumps through a table**: about 18 cycles on the 65C02,
+  31 on the 6502, instead of 4 cycles per case tested before the right one.
+- Elements of large arrays outside of loops (1, 2, 4 or 8 bytes, a `byte` index or a `word` index
+  into an array of words) need a shorter address computation: the low byte of the offset stays in Y.
+  Tests with `-O1`: 0.5 % less code.
 - Structs, unions and enums of an included file without `.module` are visible like everything
   else in it; `#EXPORT` is not needed any more.
 - **`target op= value` evaluates the target once**, like C: `a[f()] += 1` calls `f()` once (it was called twice), a `volatile`

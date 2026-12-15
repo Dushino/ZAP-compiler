@@ -255,7 +255,10 @@ reading and writing:
 waits in `TMP2` (LONG: `MATH0`), or on the stack when the address code uses that place.
 
 Arrays up to 256 bytes do not need a pointer: `_small_element_access()` describes them as
-`label + offset, Y` (see `_gen_indexed_array_store`, `_emit_small_array_load`). An address or
+`label + offset, Y` (see `_gen_indexed_array_store`, `_emit_small_array_load`). In a larger array
+with elements of 1, 2, 4 or 8 bytes, `_gen_split_index()` leaves the low byte of index × size in Y
+and puts only the high byte into the address in `TMP0` (`yind`); a `byte` index into an array
+of bytes is `label,Y` (`absy`). An address or
 index that is still in `TMP0`, X or Y is reused only when `_index_reg_holds()` proves from
 the code emitted since then that it is unchanged.
 
@@ -272,6 +275,10 @@ the code emitted since then that it is unchanged.
 | `var = var << N` (word) | N × `ASL addr; ROL addr+1` |
 | `var = var & imm` | `LDA; AND #imm; STA` per byte |
 | `if byte_var == imm` | `LDA; CMP #imm; BEQ/BNE` (no temp) |
+| `switch` | `CMP #lo; BEQ case` per value; 8 or more close values (6502: 14): `SEC; SBC #first; CMP #n; BCS miss; ASL A; TAX; JMP (table,X)` (6502: through `TMP0`), the table behind the constant data (`_gen_jump_table`) |
+
+Every pass that removes unreferenced `__ZAP_` labels asks `label_cleanup.label_references()`: every name in an
+operand counts, also in `.word` tables and in `JMP (table,X)`.
 
 ### Math Runtime Routines
 

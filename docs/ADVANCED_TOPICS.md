@@ -190,6 +190,9 @@ byte v = ptr^      ; Works via TMP0 (slower), no ZP-only optimizations
   address calculation.
 - A `for` loop that walks through a large array with its loop variable uses a running
   pointer (with `-O1`).
+- Outside of loops, an element of a large array (more than 256 bytes) with 1, 2, 4 or 8 bytes is
+  reached with the low byte of its offset in Y: `LDA b / ASL A / TAY / LDA #0 / ADC #>wa /
+  STA TMP0+1 / LDA #<wa / STA TMP0 / LDA (TMP0),Y`. Elements of other sizes need the whole sum.
 - With `-O1` a value read through a pointer is not read again as long as nothing can change
   it. Use `volatile` for memory that changes by itself.
 

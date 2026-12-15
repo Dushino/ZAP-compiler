@@ -1,5 +1,45 @@
 # Progress Tracker
 
+## Jump tables for SWITCH (2026-12-15)
+
+- **`_gen_jump_table()`**: from 8 values whose low bytes are close, 14 on the 6502 (a chain costs about 2 cycles per
+  value on average, the table 18 or 31); at most 128 entries, not longer than the shortest chain (2 bytes per entry +
+  15 or 25 ≤ 4 per value + 3); BYTE selectors and every group of a WORD / LONG
+  selector with the same high bytes. `SEC / SBC #first / CMP #n / BCS miss / ASL A / TAX / JMP (table,X)`, on the
+  6502 `LDA table,X / STA TMP0 / LDA table+1,X / STA TMP0+1 / JMP (TMP0)`. Gaps go to `default` (or behind the switch,
+  or to the next group). The tables are written behind the constant data.
+- **Found with it**: three passes removed `__ZAP_` labels that only a table mentions, each with its own idea of a
+  reference. `label_cleanup.label_references()` is the only rule now: every name in an operand. The code of all
+  other tests is unchanged. For regopt a case label is entered from anywhere (it is in `.word`), `JMP (table,X)`
+  leaves to an unknown place: everything is live in front of it, and the callers of the routine know nothing about
+  what it keeps (it is `odd` in its summary).
+- `switchcombo.py`: random switches (close, far apart, across a high byte, default in the middle, fall-through,
+  every selector type and form) against a model. Test pass/373.
+
+## Large arrays outside of loops (2026-12-15)
+
+- **`_gen_split_index()`**: label + index × size with elements of 1, 2, 4 or 8 bytes. Y keeps the low byte of
+  index × size (a multiple of the size, so Y + k does not overflow), TMP0 = label + offset + the high byte (`yind`).
+  `byte` index × 2: `ASL A / TAY / LDA #0 / ADC #>a`; × 4, × 8 with the index in memory: the high byte by `ROL A` through
+  the carry; `word` index × 2 in memory: `ASL A / TAY / LDA i+1 / ROL A`; `byte` index into bytes: `label,Y`.
+  Not for a `word` index into bytes (one cycle slower: `STA (TMP0),Y` takes 6), nor for 4 and 8 bytes with an index
+  that has to be computed.
+- Byte-wise code (`_prepare_operands()`): only with an index variable, whose Y is known to `_index_reg_holds()`; the
+  walker of `_place_operands()` uses its scale. `_init_pointer()` of loops asks for a whole address.
+- Tests with `-O1`: -0.47 % size, -0.03 % cycles; the largest increase 10 cycles (an index known only to regopt,
+  which does not fold `ASL A`). `indexcombo.py`: a third index value, 201 (a `byte` index whose offset has a high
+  byte). Test pass/372.
+
+## Pointers returned by functions (2026-12-15)
+
+- `f()^`, `f()[i]`, `(f() + n)^`, `f()^.field` read and write: a call that returns a pointer is an address (`ExprKind.ADDR`) like a
+  pointer variable; `f()[i]` means `(f() + i)^` (`pointer_subscript()`, `_is_pointer_element()`). The code was there already
+  (`_analyse_pointer()` evaluates any pointer expression, indices first); compound assignment calls the function once.
+- Parser: an assignment target may start with a call (`parse_lvalue()`); the three copies of the argument list are one
+  (`_parse_call_args()`). `f() = x` → "Left side of assignment is not assignable".
+- The code of all other tests, examples and benchmarks is unchanged. `ptrcombo.py`: 4 sources and 2 targets with calls.
+- Tests pass/371, fail/203, 204.
+
 ## Addresses of everything (2026-12-14)
 
 - **Decisions of the user**: `@` gives the address of any object. The address of data keeps the type of the element (`@wa + 1` is the next

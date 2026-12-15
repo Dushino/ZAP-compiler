@@ -131,7 +131,7 @@ class ExprTypeChecker:
 
         if isinstance(expr, SubscriptExpr):
             arr_t: ExprType = self.check(expr.array, read_check_enabled=read_check_enabled)
-            if arr_t.kind == ExprKind.LVALUE and arr_t.sem_type.is_pointer:
+            if arr_t.sem_type.is_pointer and (arr_t.kind == ExprKind.LVALUE or isinstance(expr.array, CallExpr)):
                 self._check_index_type(expr.index, read_check_enabled)
                 return self.check(pointer_subscript(expr), read_check_enabled=read_check_enabled)
             if arr_t.kind != ExprKind.ADDR:
@@ -453,7 +453,8 @@ class ExprTypeChecker:
             if fs.param_types:
                 from sema_shared import validate_call_arg_widths
                 validate_call_arg_widths(self, expr, fs.param_types, fs.name)
-            return ExprType(fs.ret_type, ExprKind.VALUE)
+            # A returned pointer is an address like a pointer variable: f()^, f() + 1, f()^.field
+            return ExprType(fs.ret_type, ExprKind.ADDR if fs.ret_type.is_pointer else ExprKind.VALUE)
 
         # struct field access: obj.field or ptr^.field
         if isinstance(expr, FieldAccess):
