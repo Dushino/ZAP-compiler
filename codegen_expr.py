@@ -102,6 +102,7 @@ class CodeGen:
         self.string_id = 0
         self.array_literals = {}   # Maps array data tuple to label name
         self.jump_tables: list[tuple[str, list[str]]] = []      # SWITCH: label of the table, targets
+        self._in_loop_test = False      # the condition of a loop: WORD variables are compared high bytes first
         self.array_id = 0
         self.copy_bytes16_needed = False
         self.memcmp_needed: bool = False
@@ -1260,12 +1261,7 @@ class CodeGen:
         Byte distance is computed using _instr_byte_size() with conservative
         upper bounds — if estimated distance <= 127, actual distance is also <= 127.
         """
-        BRANCH_NEGATE = {
-            "BEQ": "BNE", "BNE": "BEQ",
-            "BCC": "BCS", "BCS": "BCC",
-            "BMI": "BPL", "BPL": "BMI",
-            "BVS": "BVC", "BVC": "BVS",
-        }
+        BRANCH_NEGATE = self._BRANCH_NEGATED
         BRANCH_MNEMONICS = set(BRANCH_NEGATE.keys())
 
         def _label_name(s: str) -> str | None:
@@ -7418,15 +7414,28 @@ class CodeGen:
             for label_expr in case.labels:
                 values.append((case_label_value(label_expr, sel_t, symtab), lbl))
 
-        def _match_chain(items: list[tuple[int, str]], miss: str | None, after: str | None = None) -> None:
+        def _match_chain(items: list[tuple[int, str]], miss: str | None, after: str | None = None,
+                         movable: frozenset[str] = frozenset()) -> str | None:
             """A holds the low byte: CMP #lo / BNE skip / JMP case / skip: … [/ JMP miss].
             Without miss the code falls into the next group (its first test fails), which starts with the
-            label `after`.  Many close values: a jump table."""
+            label `after`.  Many close values: a jump table.  movable: cases whose body can follow the chain;
+            when the last test is one of them, its label is returned and the body must come next (no JMP)."""
             if self._gen_jump_table(items, cast(str, miss or after)):
-                return
+                return None
             shift: int = 0                  # A = low byte - shift after the ranges
             carry: bool = False             # set: behind the test of a range (BCS)
-            for lo, count, lbl in self._case_ranges(items):
+            tests: list[tuple[int, int, str]] = self._case_ranges(items)
+            for n, (lo, count, lbl) in enumerate(tests):
+                if lbl in movable and n == len(tests) - 1 and miss is not None:
+                    # CMP / BEQ case / JMP miss / case: becomes CMP / BNE miss (branch inversion)
+                    if count > 1 and lo != shift:
+                        if not carry:
+                            self.emit("\tSEC")
+                        self.emit(f"\tSBC #${lo - shift & 0xFF:02X}")
+                    self.emit(f"\tCMP #${(count if count > 1 else lo - shift) & 0xFF:02X}")
+                    self.emit(f"\t{'BCC' if count > 1 else 'BEQ'} {lbl}")
+                    self.emit(f"\tJMP {miss}")
+                    return lbl
                 skip: str = self.new_label("switch_skip")
                 if count == 1:
                     self.emit(f"\tCMP #${lo - shift & 0xFF:02X}")
@@ -7444,6 +7453,7 @@ class CodeGen:
                 self.emit(f"{skip}:")
             if miss is not None:
                 self.emit(f"\tJMP {miss}")
+            return None
 
         nomatch: str = default_label if default_label is not None else end_label
         sel_ctx = ExprType(SemType("LONG" if width == 4 else ("WORD" if width == 2 else "BYTE"), False),
@@ -7463,17 +7473,18 @@ class CodeGen:
                 if regs is not None:
                     mem_ops = [o.replace("{R}", regs[0]) for o in ops_spec[0]]
 
+        moved: str | None = None            # the case behind the chain
         if width == 1:
             # BYTE: selector in A
             self._gen_store_value(sel_ctx, expr, self.tc_check(expr))
-            _match_chain(values, nomatch)
+            moved = _match_chain(values, nomatch, movable=self._movable_cases(stmt, case_labels))
         elif width == 2 and mem_ops is None:
             # WORD / pointer: selector in A (low) / X (high); one CPX per distinct high byte
             self._gen_store_value(sel_ctx, expr, self.tc_check(expr))
             for hi, items in groups.items():
                 nxt: str = self.new_label("switch_next")
                 self.emit(f"\tCPX #${hi:02X}")
-                self.emit(f"\tBNE {nxt}")
+                self._emit_far_branch("BNE", nxt)
                 _match_chain(items, None, nxt)
                 self.emit(f"{nxt}:")
             self.emit(f"\tJMP {nomatch}")
@@ -7488,19 +7499,41 @@ class CodeGen:
                 for k in range(width - 1, 0, -1):
                     self.emit(f"\tLDA {mem_ops[k]}")
                     self.emit(f"\tCMP #${(upper >> (8 * (k - 1))) & 0xFF:02X}")
-                    self.emit(f"\tBNE {nxt}")
+                    self._emit_far_branch("BNE", nxt)
                 self.emit(f"\tLDA {mem_ops[0]}")
                 _match_chain(items, None, nxt)
                 self.emit(f"{nxt}:")
             self.emit(f"\tJMP {nomatch}")
 
         self.break_stack.append(end_label)
-        for case, lbl in zip(stmt.cases, case_labels):
+        order = sorted(zip(stmt.cases, case_labels), key=lambda c: c[1] != moved)    # (a stable sort)
+        for case, lbl in order:
             self.emit(f"{lbl}:")
             for st in case.body:
                 self.gen_stmt(st)
         self.emit(f"{end_label}:")
         self.break_stack.pop()
+
+    _BRANCH_NEGATED: dict[str, str] = {"BEQ": "BNE", "BNE": "BEQ", "BCC": "BCS", "BCS": "BCC",
+                                       "BMI": "BPL", "BPL": "BMI", "BVS": "BVC", "BVC": "BVS"}
+
+    # A conditional branch to a label whose distance is not known: Bxx → B~xx near / JMP label / near:.
+    def _emit_far_branch(self, branch: str, label: str) -> None:
+        """Branch inversion makes it one branch again when the label is near."""
+        near: str = self.new_label("near")
+        self.emit(f"\t{self._BRANCH_NEGATED[branch]} {near}")
+        self.emit(f"\tJMP {label}")
+        self.emit(f"{near}:")
+
+    # Labels of the cases of a SWITCH whose body can be placed anywhere: nothing falls into it or out of it.
+    @staticmethod
+    def _movable_cases(stmt, labels: list[str]) -> frozenset[str]:
+        """Its body and the one in front of it end with break, return or continue."""
+        def leaves(k: int) -> bool:
+            """The body of case k does not go on into the next one."""
+            body = stmt.cases[k].body
+            return bool(body) and isinstance(body[-1], (BreakStmt, ReturnStmt, ContinueStmt))
+        return frozenset(lbl for k, lbl in enumerate(labels) if leaves(k) and (k == 0 or leaves(k - 1)))
 
     _RANGE_MIN = 3      # consecutive values of one case tested as a range: 7 bytes instead of 4 per value
 
@@ -8364,6 +8397,17 @@ class CodeGen:
                           BinOp.GT: BinOp.LT, BinOp.LE: BinOp.GE, BinOp.GE: BinOp.LE}
 
     # Branch on a condition as jump code (no 0/1 value for &&, ||, ! and relations).
+    # The condition of a loop: two WORD variables are compared high bytes first (see _emit_direct_compare).
+    def _emit_loop_test(self, cond: Expr, *, lbl_true: str, lbl_false: str) -> None:
+        """A loop over WORD values mostly runs over more than one page: 9 cycles instead of 15 while the high
+        bytes differ, 19 on the last page."""
+        previous: bool = self._in_loop_test
+        self._in_loop_test = True
+        try:
+            self._emit_cond_branch(cond, lbl_true=lbl_true, lbl_false=lbl_false)
+        finally:
+            self._in_loop_test = previous
+
     def _emit_cond_branch(self, cond: Expr, *, lbl_true: str, lbl_false: str) -> None:
         """Emit code that continues at lbl_true or lbl_false.
 
@@ -8843,7 +8887,9 @@ class CodeGen:
         if l_ops is not None and (op in (BinOp.GT, BinOp.LE) if r_ops is not None else self._can_read_late(left, right)):
             op, left, right, l_ops, r_ops = self._REL_SWAPPED[op], right, left, r_ops, l_ops
         if l_ops is not None and r_ops is not None:
-            finish(self._emit_direct_compare(op, l_ops, r_ops, wide, lbl_true, lbl_else))
+            # pointers of a loop mostly stay in one page: then the subtraction is faster
+            high_first: bool = self._in_loop_test and not any(self.tc_check(e).sem_type.is_pointer for e in (left, right))
+            finish(self._emit_direct_compare(op, l_ops, r_ops, wide, lbl_true, lbl_else, high_first))
             return
         self._gen_operand(left, wide)
         if r_ops is None:
@@ -8870,9 +8916,10 @@ class CodeGen:
     _REL_BRANCH: dict = {BinOp.EQ: "BEQ", BinOp.NE: "BNE", BinOp.LT: "BCC", BinOp.LE: "BCC", BinOp.GE: "BCS", BinOp.GT: "BCS"}
 
     # Compare operands in memory, also constants: == != < >=; returns the last branch (true).
-    def _emit_direct_compare(self, op: BinOp, left: list[str], right: list[str], wide: bool, lbl_true: str, lbl_else: str) -> str:
+    def _emit_direct_compare(self, op: BinOp, left: list[str], right: list[str], wide: bool, lbl_true: str, lbl_else: str,
+                             high_first: bool = False) -> str:
         """lbl_else: for branches with the result false.  High bytes: in X, because A can hold a value
-        that a loop needs."""
+        that a loop needs.  high_first: two WORD variables in the condition of a loop."""
         (l0, l1), (r0, r1) = left, right
         less: bool = op == BinOp.LT
         if wide and op in (BinOp.EQ, BinOp.NE):
@@ -8887,7 +8934,8 @@ class CodeGen:
         elif wide and r0 == "#$00":
             self.emit(f"\tLDX {l1}")
             self.emit(f"\tCPX {r1}")
-        elif wide and (l1 != r1 or l1[0] != "#") and r1[0] != "#" != l1[0]:
+        elif wide and (l1 != r1 or l1[0] != "#") and r1[0] != "#" != l1[0] and not high_first:
+            # 15 cycles; in a loop the high bytes first: 9 while they differ, 19 on the last page
             self.emit(f"\tLDA {l0}")
             self.emit(f"\tCMP {r0}")
             self.emit(f"\tLDA {l1}")

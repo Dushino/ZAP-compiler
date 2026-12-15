@@ -1,5 +1,24 @@
 # Progress Tracker
 
+## Flags behind branches, WORD loop tests, SWITCH bodies (2026-12-15)
+
+- **regopt `_transfer()`**: the next instruction of a segment follows a branch that was not taken: behind `BCC` the
+  carry is 1, behind `BCS` 0, behind `BNE` the value that N and Z come from is 0, in every register and variable that
+  holds it (not with the decimal mode: Z of the NMOS 6502 is not valid there). -0.06 % code (65C02), -0.17 % (6502)
+  with -O1. `asmfuzz.py` finds a swapped carry and BEQ instead of BNE at once. COPY_BYTES16 now leaves X to its
+  callers (a heuristic of LoopPass); its loop for the rest is 3 cycles slower per byte (`block-copies` +160 cycles).
+- **`_emit_loop_test()`**: in the condition of WHILE, REPEAT and FOR with a step two WORD variables are compared high
+  bytes first: 9 cycles while the high bytes differ, 19 on the last page, instead of 15 always; from 256 passes it is
+  always faster. Not for pointers, which mostly stay in one page (`136-pointer-math` was 44 cycles slower). With -O1
+  the bound often stays in a register: `CPX n+1 / BCC body`. Test 104 -312 cycles; pass/377.
+- **`_movable_cases()`**: the body of the case tested last follows the chain when nothing falls into it and it does
+  not fall into the next one (break, return, continue); the order of the tests stays. A first version tested the
+  first case last instead, which would have made the first (often the most frequent) case the slowest one.
+- **Found by `switchcombo.py`** (older than the jump tables): `BNE` over the tests of a group of a WORD / LONG selector
+  was more than 127 bytes long with about 20 values; `_emit_far_branch()`. Test pass/374 has both cases.
+- Benchmark `test_e()` (1899 primes): correct, the sieve counts the odd primes up to 16385, the calculator the primes
+  up to 8192 (1028).
+
 ## LONG values without MATH0 as a temporary (2026-12-15)
 
 - **`BytePlace`** (codegen_expr.py): bytes that no expression names, as the destination of `_try_wide_assign()`:

@@ -278,7 +278,8 @@ the code emitted since then that it is unchanged.
 | `var = var << N` (word) | N × `ASL addr; ROL addr+1` |
 | `var = var & imm` | `LDA; AND #imm; STA` per byte |
 | `if byte_var == imm` | `LDA; CMP #imm; BEQ/BNE` (no temp) |
-| `switch` | `CMP #lo; BEQ case` per value, 3 or more consecutive values of one case `SBC #first; CMP #n; BCC case` (`_case_ranges`); 8 or more close values (6502: 14): `SEC; SBC #first; CMP #n; BCS miss; ASL A; TAX; JMP (table,X)` (6502: through `TMP0`), the table behind the constant data (`_gen_jump_table`) |
+| `word_a < word_b` | `LDA a; CMP b; LDA a+1; SBC b+1` (15 cycles); in the condition of a loop the high bytes first (`_emit_loop_test`: 9 cycles while they differ) |
+| `switch` | `CMP #lo; BEQ case` per value, 3 or more consecutive values of one case `SBC #first; CMP #n; BCC case` (`_case_ranges`), the body of the last test behind the chain when nothing falls into it (`_movable_cases`); 8 or more close values (6502: 14): `SEC; SBC #first; CMP #n; BCS miss; ASL A; TAX; JMP (table,X)` (6502: through `TMP0`), the table behind the constant data (`_gen_jump_table`) |
 
 Every pass that removes unreferenced `__ZAP_` labels asks `label_cleanup.label_references()`: every name in an
 operand counts, also in `.word` tables and in `JMP (table,X)`.

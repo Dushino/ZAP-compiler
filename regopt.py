@@ -266,6 +266,15 @@ class _Segment:
             st.stack = st.stack[:-1] if st.stack else ()
             st.nz = None
             st.c = None
+        elif op in ('BCC', 'BCS'):
+            st.c = int(op == 'BCC')         # the next instruction of a segment: the branch was not taken
+        elif op == 'BNE' and st.nz is not None and not is_imm(st.nz) and not self.decimal:
+            # Z = 1: the value that N and Z come from is 0, wherever it is (NMOS decimal mode: Z is not valid)
+            v, zero = st.nz, ('imm', 0)
+            st.reg = {r: zero if x == v else x for r, x in st.reg.items()}
+            st.mem = {k: zero if x == v else x for k, x in st.mem.items()}
+            st.stack = tuple(zero if x == v else x for x in st.stack)
+            st.nz = zero
         elif op in BRANCH_FLAG or op in ('NOP', 'CLD', 'SED', 'CLI', 'SEI', 'CLV'):
             pass
         elif op == 'JSR':

@@ -15,10 +15,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The pointer returned by a function is used directly**: `f()^`, `f()[i]`, `(f() + 1)^`, `f()^.field`, also as the
   target of an assignment (`slot(k)^ = 5`). It had to be copied to a pointer variable first.
 
+### Fixed — programs that could not be assembled
+
+- A `switch` over a `word` or `long` value with about 20 values in a group could not be assembled
+  ("Range error").
+- With a small zero page, or with a jump table in an interrupt handler, a program with a `switch` jump table
+  could not be assembled.
+
 ### Changed
 
 - `long` values without a detour through the math routines: `return x + y`, arguments like `f(a + b)` and `la[2] += 1`
   are computed byte after byte, `la[k] <<= 1` is shifted in its place. With `-O1` 0.8 % less code.
+- `while` / `repeat` with two `word` variables (`while i < n`) compare the high bytes first: faster for loops over
+  more than one page.
+- `switch`: the body of the case tested last follows the tests directly (one jump less).
 - `switch`: three or more consecutive values of one case are tested together (`case '0'` … `case '9'`).
 - **`switch` with 8 or more close values (14 on the 6502) jumps through a table**: about 18 cycles on the 65C02,
   31 on the 6502, instead of 4 cycles per case tested before the right one.

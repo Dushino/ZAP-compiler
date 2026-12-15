@@ -1199,7 +1199,7 @@ class LoopCodegen:
             if exact:
                 self._gen_exact_test(sym, last_value, rng.span, lbl_body)
             else:
-                cg._emit_cond_branch(exit_cond, lbl_true=lbl_end, lbl_false=lbl_body)
+                cg._emit_loop_test(exit_cond, lbl_true=lbl_end, lbl_false=lbl_body)
         cg.emit(f"{lbl_end}:")
         cg.break_stack.pop()
         cg.loop_stack.pop()
@@ -1384,7 +1384,7 @@ class LoopCodegen:
         if isinstance(cond, IntLiteral):
             cg.emit(f"\tJMP {lbl_body}")
         else:
-            cg._emit_cond_branch(UnaryExpr(UnOp.NOT, cond), lbl_true=lbl_end, lbl_false=lbl_body)
+            cg._emit_loop_test(UnaryExpr(UnOp.NOT, cond), lbl_true=lbl_end, lbl_false=lbl_body)
         cg.emit(f"{lbl_end}:")
         cg.loop_stack.pop()
         cg.break_stack.pop()
@@ -1406,7 +1406,7 @@ class LoopCodegen:
         cg.emit(f"{lbl_cond}:")
         cond: Expr = self._folded(st.cond)
         if not isinstance(cond, IntLiteral):
-            cg._emit_cond_branch(cond, lbl_true=lbl_end, lbl_false=lbl_start)
+            cg._emit_loop_test(cond, lbl_true=lbl_end, lbl_false=lbl_start)
         elif not const_is_true(cond):
             cg.emit(f"\tJMP {lbl_start}")
         cg.emit(f"{lbl_end}:")
