@@ -686,6 +686,24 @@ class _Optimizer:
                 return True
         return False
 
+    # The push that a pull at i takes back, in the same straight code; None when something else uses the stack.
+    @staticmethod
+    def _matching_push(seg: _Segment, i: int) -> int | None:
+        """Pushes and pulls in between must balance; a call, a jump, a branch (the other path would find the
+        byte on the stack) or TSX / TXS end the search."""
+        depth = 0
+        for k in range(i - 1, -1, -1):
+            op = seg.ins[k].op
+            if op in ('PLA', 'PLX', 'PLY', 'PLP'):
+                depth += 1
+            elif op in ('PHA', 'PHX', 'PHY', 'PHP'):
+                if not depth:
+                    return k
+                depth -= 1
+            elif op in ('JSR', 'JMP', 'BRA', 'RTS', 'RTI', 'BRK', 'TSX', 'TXS') or op in BRANCH_FLAG:
+                return None
+        return None
+
     # LDA #5 / … / CLC / ADC #3 → … / LDA #8 when the carry is not needed; LDA #0 / CLC / ADC #>label → LDA #>label.
     def _known_result(self, seg: _Segment, i: int) -> bool:
         """An instruction without an operand is replaced only when the load of the old value then
@@ -836,6 +854,20 @@ class _Optimizer:
                 if other:
                     self._replace(ins, f'CP{other} {ins.operand}')
                     return True
+
+            # --- PHr … PLr around a register that holds the same value again: both go; a number: LDr #n ---
+            if op in ('PLA', 'PLX', 'PLY'):
+                r = 'A' if op == 'PLA' else op[2]
+                k = self._matching_push(seg, i)
+                if k is not None and seg.ins[k].op == f'PH{r}' and st.stack:
+                    if st.reg.get(r) is not None and st.stack[-1] == st.reg.get(r) and nz_ok(st.reg.get(r)):
+                        self._delete(seg.ins[k])
+                        self._delete(ins)
+                        return True
+                    if is_imm(st.stack[-1]):
+                        self._delete(seg.ins[k])
+                        self._replace(ins, f'LD{r} #${st.stack[-1][1]:02X}')
+                        return True
 
             # --- conditional branch with a known flag ---
             if op in BRANCH_FLAG:

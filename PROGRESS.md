@@ -1,5 +1,19 @@
 # Progress Tracker
 
+## Push and pull, COPY_BYTES16, flags across labels (2026-12-15)
+
+- **regopt**: `PLr` together with its `PHr` goes when the register holds the same value again (value numbers) and
+  N/Z of the pull are not needed; a pull of a number becomes `LDr #n`. `_matching_push()` looks for the push in the
+  same straight code: pushes and pulls in between balance, a call, a jump, a branch (the other path finds the byte on
+  the stack), `TSX` or `TXS` end the search. -0.20 % code (65C02), -0.09 % (6502) with -O1; `block-copies` -1541 cycles.
+  `asmfuzz.py` generates a branch between a push and its pull (both paths pull); without the stop at branches 90 of
+  3000 programs are wrong.
+- **COPY_BYTES16** counts the rest in X itself (18 cycles per byte), whatever LoopPass decides about X.
+- **Flags across labels**, tried and dropped: the carry behind labels that only BCC / BCS reach. Another segment of the
+  same round can delete or replace the branch and the CMP / SEC in front of it (18 of 30 000 `asmfuzz.py` programs
+  wrong); with the carry live at such labels it costs as much as it gains. Values in registers and variables are
+  carried across labels by `asm_flow.Facts` already.
+
 ## Flags behind branches, WORD loop tests, SWITCH bodies (2026-12-15)
 
 - **regopt `_transfer()`**: the next instruction of a segment follows a branch that was not taken: behind `BCC` the

@@ -102,6 +102,14 @@ class Gen:
             self.op('LDY #$00', f'{r.choice(["LDA", "STA"])} (_Q),Y')
         elif k == 20 and self.c02:
             self.op(f'STZ {r.choice(BYTES)}')
+        elif k == 21 and r.random() < 0.3:      # a branch between the push and its pull: both paths pull
+            skip, join = self.new('PUSHED'), self.new('JOIN')
+            self.op('PHA', f'LD{r.choice("AXY")} {self.imm()}')
+            self.op(f'{r.choice(["BEQ", "BNE", "BCC", "BCS", "BMI"])} {skip}')
+            self.op(f'LDA {self.src()}', 'PLA', f'STA {r.choice(BYTES)}', f'JMP {join}')
+            self.code.append(skip + ':')
+            self.op('PLA', f'STA {r.choice(BYTES)}')
+            self.code.append(join + ':')
         elif k == 21:
             self.op('PHA')
             self.straight()
