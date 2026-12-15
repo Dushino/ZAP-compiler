@@ -7912,6 +7912,15 @@ class CodeGen:
         keep_last_in_reg: bool = (last_eval is not None and not needs_defer
                                   and not any(j > last_eval for j in mem_param_indices))
 
+        # only register parameters, computed values without side effects: X / Y first, A last (no stack)
+        if (not mem_param_indices and len(evaluated_regs) > 1 and reg_of[evaluated_regs[0]] == "A"
+                and all(self._order_free(arg_at[i]) for i in evaluated_regs)
+                and self._gen_reg_args_a_last(evaluated_regs, reg_of, arg_at, {i: s for i, _, _, s, _ in resolved})):
+            for i in sorted(deferred_regs):
+                for line in self._reg_arg_simple_load(arg_at[i], reg_of[i]) or []:
+                    self.emit(line)
+            return
+
         for index, pname, width, sem_type, arg in resolved:
             asm: str = f"_{callee_name}${pname}"
 
@@ -8109,6 +8118,47 @@ class CodeGen:
         for i in sorted(deferred_regs):
             for line in self._reg_arg_simple_load(arg_at[i], reg_of[i]) or []:
                 self.emit(line)
+
+    # True when the value does not depend on the order of evaluation and has no side effects.
+    def _order_free(self, expr: Expr) -> bool:
+        """Constants and ordinary scalar variables (not volatile, no port, no fixed address) with operators."""
+        if self._try_eval_const(expr) is not None:
+            return True
+        if isinstance(expr, Identifier):
+            try:
+                sym: Symbol = self.current_symtab.lookup(expr.name)
+            except (KeyError, SemanticError):
+                return False
+            return not (sym.is_volatile or sym.is_port or sym.address is not None or sym.is_array or sym.type.is_struct)
+        if isinstance(expr, BinaryExpr):
+            return self._order_free(expr.left) and self._order_free(expr.right)
+        if isinstance(expr, UnaryExpr) and expr.op != UnOp.ADDROF:
+            return self._order_free(expr.expr)
+        return False
+
+    _WRITES_REG: dict[str, tuple[str, ...]] = {"X": ("LDX", "TAX", "INX", "DEX", "PLX", "TSX", "JSR"),
+                                               "Y": ("LDY", "TAY", "INY", "DEY", "PLY", "JSR")}
+
+    # Register arguments computed X / Y first and A last; False (nothing emitted) when a value needs a filled register.
+    def _gen_reg_args_a_last(self, order: list[int], reg_of: dict[int, str], arg_at: dict[int, Expr],
+                             sem_of: dict[int, SemType]) -> bool:
+        """Instead of PHA / … / PLA around the later arguments.  The code of every value is checked for
+        instructions that change a register filled before it."""
+        mark, label_id = len(self.code), self.label_id
+        filled: list[str] = []
+        for i in order[1:] + order[:1]:
+            start: int = len(self.code)
+            self._gen_reg_arg_value(arg_at[i], sem_of[i])
+            ops = {line.split()[0].upper() for line in self.code[start:] if line.strip() and not line.strip().startswith(';')
+                   and not line.rstrip().endswith(':')}
+            if any(op in self._WRITES_REG[r] for r in filled for op in ops):
+                del self.code[mark:]
+                self.label_id = label_id
+                return False
+            if reg_of[i] in ("X", "Y"):
+                self.emit(f"\tTA{reg_of[i]}")
+                filled.append(reg_of[i])
+        return True
 
     # Struct literal → memory at the label base_asm.
     def _emit_struct_literal_store(self, base_asm: str, struct_info: StructInfo, values: Sequence[Expr | InitValue], *,

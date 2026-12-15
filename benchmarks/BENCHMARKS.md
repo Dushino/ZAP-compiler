@@ -1,27 +1,41 @@
----
-name: Atari 8-bit benchmark reference
-description: Sieve of Eratosthenes benchmark results for Atari 8-bit languages, with link to comprehensive benchmark repo
-type: reference
----
+# Benchmarks: ZAP! and Action!
 
-Atari 8-bit language benchmarks (Sieve of Eratosthenes, TEST E):
-- Source: https://github.com/pedromagician/Atari800-benchmarks
-- Action!: 1.52s (with SDMCTL=0)
-- ZAP! before peephole opts: 1.88s (with DMA enabled, PAL)
-- ZAP! after peephole opts: 1.204s (with SDMCTL=0, PAL, 2026-03-25)
-- ZAP! after LSR Step 3: **0.830s** (with SDMCTL=0, PAL, -6502 -O1, 2026-03-30)
-- ZAP! is ~45.4% FASTER than Action! on sieve (both SDMCTL=0)
-- **Broke the 1-second barrier (0.992s), then reached 0.830s!**
+The six tests of [pedromagician/Atari800-benchmarks](https://github.com/pedromagician/Atari800-benchmarks)
+(`a.act` … `f.act`), written in ZAP! in [benchmarks.zap](benchmarks.zap). The values are those noted
+in its comments.
 
-Full benchmark suite (pedromagician/Atari800-benchmarks, PAL, -6502 -O1):
-| Test | What | Action! | ZAP! | Winner |
-|------|------|---------|------|--------|
-| A | puts 500x | 10.44s | 6.76s | ZAP! +35% |
-| B | assign | 0.10s | 0.08s | ZAP! +20% |
-| C | increment | 0.10s | 0.06s | ZAP! +40% |
-| D | arithmetic | 3.34s | 0.68s | ZAP! +80% |
-| E | sieve | 1.52s | 0.82s | ZAP! +46% |
-| F | screen fill | 0.52s | 0.58s | Action! +11% |
-| **Total** | | **16.02s** | **8.98s** | **ZAP! +44%** |
+- Built with `go.sh` / `go.bat`: `-6502 -O1`
+- PAL Atari; the programs measure the time themselves in jiffies (1/50 s)
+- Test E runs with the screen switched off (`SDMCTL = 0`) in both languages
 
-**How to apply:** Use this benchmark as the performance baseline when evaluating codegen optimizations. The sieve is a good real-world test covering loops, array access with word index, word comparisons, and arithmetic. Both tests must use SDMCTL=0 for fair comparison.
+| Test | What | Action! | ZAP! | ZAP! is faster |
+| --- | --- | ---: | ---: | ---: |
+| A | `puts` 500× | 10.44 s (522) | 6.72 s (336) | 1.55x |
+| B | assignment | 0.10 s (5) | 0.02 s (1) | 5.00x * |
+| C | increment | 0.10 s (5) | 0.02 s (1) | 5.00x * |
+| D | arithmetic | 3.34 s (167) | 0.26 s (13) | 12.85x |
+| E | sieve of Eratosthenes | 1.52 s (76) | 0.68 s (34) | 2.24x |
+| F | screen fill | 0.52 s (26) | 0.12 s (6) | 4.33x |
+| **Total** | | **16.02 s (801)** | **7.82 s (391)** | **2.05x** |
+
+In parentheses: jiffies. "2.05x" means that the Action! program needs 2.05 times as long as the
+ZAP! program (time of Action! divided by time of ZAP!).
+
+\* Tests B and C take only a few jiffies, below what the measurement can resolve: 1 jiffy can be
+anything up to 2. Their factor is only a rough value.
+
+## Test E: sieve of Eratosthenes
+
+Both programs calculate 1899 primes. The sieve of BYTE magazine keeps only odd numbers: the flag
+`i` stands for 2·i + 3, so 8192 flags are the odd numbers from 3 to 16385, and there are 1899 primes
+among them (1900 with the 2). A calculator that counts the primes up to 8192 gives 1028; that is
+another range, not an error.
+
+The time of ZAP! over the development of the compiler:
+
+| Version | Time |
+| --- | ---: |
+| before the peephole optimisations (screen on) | 1.88 s |
+| peephole optimisations, 2026-03-25 | 1.204 s |
+| 2026-03-30 | 0.830 s |
+| 2026-12 | 0.68 s |

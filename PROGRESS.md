@@ -1,5 +1,17 @@
 # Progress Tracker
 
+## Register arguments without the stack, BENCHMARKS.md (2026-12-15)
+
+- **`_gen_reg_args_a_last()`**: when all parameters are in registers and the computed values have no side effects
+  (`_order_free()`: constants and ordinary scalar variables with operators; no call, no volatile, no port, no fixed
+  address), the X / Y values come first (`… / TAX`) and the A value last: no `PHA … PLA`. The code of every value is
+  checked for instructions that change a register filled before it; then it is removed and generated the old way.
+- **regopt**: a symbolic value on the stack (`LDA #<v / PHA … PLA`) is loaded again with the spelling of an immediate
+  of the segment (`_immediate_spelling()`). -0.11 % code (65C02), -0.27 % (6502) with -O1; `asmfuzz.py` finds a
+  wrong spelling at once. Test pass/378.
+- **benchmarks/BENCHMARKS.md**: values from the comments of benchmarks.zap, the factor is the time of Action! divided by
+  the time of ZAP! (total 2.05x, 1.55x to 12.85x per test); README.md and docs/index.md said "~44% faster".
+
 ## Push and pull, COPY_BYTES16, flags across labels (2026-12-15)
 
 - **regopt**: `PLr` together with its `PHr` goes when the register holds the same value again (value numbers) and

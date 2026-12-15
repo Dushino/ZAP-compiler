@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `long` values without a detour through the math routines: `return x + y`, arguments like `f(a + b)` and `la[2] += 1`
   are computed byte after byte, `la[k] <<= 1` is shifted in its place. With `-O1` 0.8 % less code.
+- Calls with computed register arguments (`p(a + 1, b + 2)`) need no stack when the arguments have no side
+  effects.
 - `-O1`: saving a register on the stack is left out when it holds the same value again; a number on the stack is
   loaded again (`LDA #n` instead of `PHA … PLA`).
 - `while` / `repeat` with two `word` variables (`while i < n`) compare the high bytes first: faster for loops over

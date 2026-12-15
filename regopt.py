@@ -686,6 +686,16 @@ class _Optimizer:
                 return True
         return False
 
+    # The operand of an immediate in front of instruction i whose value is `value` (#<label as it is written).
+    @staticmethod
+    def _immediate_spelling(seg: _Segment, i: int, value: tuple) -> str | None:
+        """The value numbers of symbols are normalised (upper case, no spaces)."""
+        for k in range(i - 1, -1, -1):
+            ins = seg.ins[k]
+            if ins.mode == 'imm' and imm_value(ins.operand or '') == value:
+                return ins.operand
+        return None
+
     # The push that a pull at i takes back, in the same straight code; None when something else uses the stack.
     @staticmethod
     def _matching_push(seg: _Segment, i: int) -> int | None:
@@ -864,9 +874,11 @@ class _Optimizer:
                         self._delete(seg.ins[k])
                         self._delete(ins)
                         return True
-                    if is_imm(st.stack[-1]):
+                    operand: str | None = (f'#${st.stack[-1][1]:02X}' if is_imm(st.stack[-1])
+                                           else self._immediate_spelling(seg, i, st.stack[-1]))
+                    if operand is not None:
                         self._delete(seg.ins[k])
-                        self._replace(ins, f'LD{r} #${st.stack[-1][1]:02X}')
+                        self._replace(ins, f'LD{r} {operand}')
                         return True
 
             # --- conditional branch with a known flag ---
