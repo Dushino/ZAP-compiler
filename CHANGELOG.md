@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-15
+
+**The first stable release.** It contains all changes since 0.9.5: version 0.9.6 was not released on its own,
+its changes are listed in the next section. Highlights:
+
+- interrupt handlers written in ZAP! (`#interrupt`), own copies of routines for them (`#copy`), `volatile` and `port`
+  for data shared with interrupts and hardware;
+- `switch` with jump tables and `case` with any constant expression, unions, comparison of structs;
+- `@` of any object, the pointer returned by a function used directly, constant pointers at known addresses;
+- loops over arrays with hidden pointers, also with `word` and `long` counters;
+- an optimizer (`-O1`) that follows the values of registers, flags and memory, also across calls, branches and
+  `asm` blocks;
+- the whole documentation checked against the compiler; the website colours ZAP! code and 65C02 assembly.
+
+Programs run about 2x as fast as the same programs in Action! (1.74x to 12.85x per test, see
+[benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md)).
+
+Some programs need changes: see "Changed — what used to be ignored is now an error" below and "Changed — language
+semantics" in 0.9.6.
+
 ### Added
 
 - **`#copy`**: a routine that interrupt handlers call as well as the main program gets its own copy for every
@@ -16,50 +36,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `low(@wa[3])`, `@wa[5] - @wa[2]`) need no code.
 - **The pointer returned by a function is used directly**: `f()^`, `f()[i]`, `(f() + 1)^`, `f()^.field`, also as the
   target of an assignment (`slot(k)^ = 5`). It had to be copied to a pointer variable first.
-
-### Documentation
-
-- The website colours `volatile`, `port`, `union`, all attributes (`#ASM`, `#INTERRUPT`, `#COPY`, `#ZP`, `#BSS`) and
-  assembly with 65C02 instructions; syntax forms (```` ```zap-syntax ````) are coloured, too, but not compiled by the
-  documentation check. Words that the language does not have (`exit`, `procx`, `funcx`, `TRUE`, `FALSE`, `NULL`) are
-  no longer coloured, also in the VS Code extension.
-- Examples in numbered lists lost 3 spaces of their indentation on the website; the two sections on `switch` are one,
-  the rules and uses of `static` stand with `static`, which also explains its difference from `volatile` and `-O1`.
-  Complete tables of contents, two links that led nowhere.
-
-### Tests
-
-- A pass test can have a `.expect` file with expectations about the generated code, checked in every variant; the
-  `volatile` checks run in `make tests` (test 382).
-
-### Fixed — wrong data
-
-- `memcpy` (lib/string.zap) with the destination above the source copied the last up to 255 bytes from a wrong
-  place.
-
-### Fixed — writes to constants that were accepted
-
-- An assignment to a constant was checked only in routines that are called: `K = 2`, `table[0] = 1`, `c.x = 1` and
-  `(@table + 1)^ = 0` in a routine that nothing calls compiled.
-- Nested targets were not checked at all: `c.inner.x = 1`, `c.list[1] = 1`, `cs[1].x = 1` and `t[1][0] = 1` changed
-  constant data.
-
-### Fixed — wrong errors
-
-- Reading through a constant pointer (`x = SCREEN^`, `x = (SCREEN + 3)^`) was rejected with "Cannot dereference
-  non-pointer"; writing and `SCREEN[3]` worked.
-
-- `@c` of a `const` struct was rejected ("A constant has no address"); constant structs are in memory like constant
-  arrays.
-- `SCREEN[3] = 1` with a constant pointer (`const byte ^SCREEN = $BC40`) was rejected as an element of a constant
-  array; like `SCREEN^ = 1` it writes to the memory behind the pointer.
-
-### Fixed — programs that could not be assembled
-
-- A `switch` over a `word` or `long` value with about 20 values in a group could not be assembled
-  ("Range error").
-- With a small zero page, or with a jump table in an interrupt handler, a program with a `switch` jump table
-  could not be assembled.
+- **Interrupt handlers in ZAP**: `proc on_irq() #interrupt`. The compiler saves the registers that the
+  procedure changes, restores them at its end and adds `RTI`. The handler cannot be called and has no
+  parameters; `rti` in an `asm` block of its body is an error, `rts` and `jmp` out of it give a warning. `#interrupt #asm` marks a handler that is
+  written completely in assembler, also one that ends with `rts` because the operating system calls it.
+- **`case` accepts every constant expression** (`case 1 << 3`, `case SIZEOF(Point)`,
+  `case MAX - 1`), and `switch` accepts pointers.
+- **Constant expressions** with all operators everywhere: `const`, `enum` values, array sizes
+  (also in structs), addresses. Constants, enums and structs may be declared in any order.
+- Negative constants in `const`, `enum`, `return` and `case` (`const byte A = -1`).
+- `@` of any element or field: `@arr[i + 1]`, `@p^.field`, `@m[i][j]`.
+- Function calls in initializers of global variables; initialized arrays of struct pointers.
+- Pointers and addresses can be assigned to `word` fields and through `word ^` pointers.
+- Procedures, functions and local variables used only in `asm` blocks are kept without
+  `#KEEP`.
+- `.SETCPU` in the generated file: `ca65` needs no `--cpu` option and rejects instructions
+  that the target processor does not have.
+- Directives in upper case and with comments, `end ; comment` after an `asm` block.
+- Tools `generated_tests/docs/check_docs.py` and `check_messages.py` (documentation against
+  the compiler), `combo.py --const`, `mathcheck.py`. New tests 310–331 and fail/149–172.
+- `h.ptr[i]`, `table[k][i]` and `(h.ptr + i)^`: pointers stored in struct fields and arrays
+  can be indexed and used in pointer arithmetic directly.
+- **Warnings**: a FOR loop whose constant bounds can never be reached (`for i = 0 to 256` with
+  a `byte`) and a recursive call that overwrites a local variable still needed after it.
+- Conditional directives of ca65 (`.if` ... `.endif`) can be used in `asm` blocks.
+- A `volatile` pointer also protects the data behind it; `PEEK` and `POKE` are always
+  performed.
+- Struct values can be assigned, passed and compared at any location (`arr[i] = p^`,
+  `f(arr[i])`, `arr[i] == s.field`).
+- Array fields through a pointer (`p^.arr[i]`) and in nested structs.
+- `a ^ (b + 1)` and `a ^ ~b` are accepted as XOR.
+- Warning for `HIGH()` of a BYTE expression.
+- Test matrices checked against a model: operands with calls, elements and dereferences
+  (`combo.py --leaves`), assignment targets (`storecombo.py`), pointers (`ptrcombo.py`).
+  New tests 283–309.
 
 ### Changed
 
@@ -110,12 +120,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A constant index outside of an array** is found for named constants and enum members, too (`arr[N]` with
   `const byte N = 10` and `byte arr[10]`; only numbers were checked). The message counts the dimensions from 0.
 - **A `long` value as the offset of a pointer** (`p + l`, `p += l`, `@arr + l`): write `p + loww(l)`.
-
-### Zero page
-
-- `__MATH_STACK` takes only as many bytes as the program needs (mostly 4 instead of 32), separately for the
-  main program and for every interrupt handler.
-- `#ZP` variables are accepted whenever they fit next to the temporaries that the program really uses.
 
 ### Improved optimizer (`-O1`)
 
@@ -191,7 +195,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An interrupt handler written in assembler must save every register it changes**, `X` and `Y`
   included: the program now keeps values in them during whole loops. (See also `#INTERRUPT`.)
 
-### Fixed — wrong code in all versions so far
+### Zero page
+
+- `__MATH_STACK` takes only as many bytes as the program needs (mostly 4 instead of 32), separately for the
+  main program and for every interrupt handler.
+- `#ZP` variables are accepted whenever they fit next to the temporaries that the program really uses.
+
+### Changed — code generation
+
+- The RPN evaluator was replaced by direct code for `+ - & | ^` and shifts. The test suite
+  is about 11 % smaller and 15 % faster.
+- Multiplication by a constant uses shifts and additions for every constant where it pays
+  off; shifts by 8 or more are byte moves; `p[i]`
+  and `POKE(address + i, v)` are `LDY i / … (p),Y`.
+- Text-based peephole rules were replaced by value and liveness analysis in `regopt.py`.
+
+### Fixed — wrong code in all earlier versions
 
 - **`if f(a) + 1 < g(b) + 1`** (both sides computed, `byte` or `word`): the left value was lost when the function on
   the right side contained such a comparison itself, or `long` arithmetic.
@@ -285,59 +304,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - -O1: several optimizer rules ignored later uses of X, changed index registers, aliases
   and branch targets.
 
-### Added
+### Fixed — wrong data
 
-- **Interrupt handlers in ZAP**: `proc on_irq() #interrupt`. The compiler saves the registers that the
-  procedure changes, restores them at its end and adds `RTI`. The handler cannot be called and has no
-  parameters; `rti` in an `asm` block of its body is an error, `rts` and `jmp` out of it give a warning. `#interrupt #asm` marks a handler that is
-  written completely in assembler, also one that ends with `rts` because the operating system calls it.
-- **`case` accepts every constant expression** (`case 1 << 3`, `case SIZEOF(Point)`,
-  `case MAX - 1`), and `switch` accepts pointers.
-- **Constant expressions** with all operators everywhere: `const`, `enum` values, array sizes
-  (also in structs), addresses. Constants, enums and structs may be declared in any order.
-- Negative constants in `const`, `enum`, `return` and `case` (`const byte A = -1`).
-- `@` of any element or field: `@arr[i + 1]`, `@p^.field`, `@m[i][j]`.
-- Function calls in initializers of global variables; initialized arrays of struct pointers.
-- Pointers and addresses can be assigned to `word` fields and through `word ^` pointers.
-- Procedures, functions and local variables used only in `asm` blocks are kept without
-  `#KEEP`.
-- `.SETCPU` in the generated file: `ca65` needs no `--cpu` option and rejects instructions
-  that the target processor does not have.
-- Directives in upper case and with comments, `end ; comment` after an `asm` block.
-- Tools `generated_tests/docs/check_docs.py` and `check_messages.py` (documentation against
-  the compiler), `combo.py --const`, `mathcheck.py`. New tests 310–331 and fail/149–172.
-- `h.ptr[i]`, `table[k][i]` and `(h.ptr + i)^`: pointers stored in struct fields and arrays
-  can be indexed and used in pointer arithmetic directly.
-- **Warnings**: a FOR loop whose constant bounds can never be reached (`for i = 0 to 256` with
-  a `byte`) and a recursive call that overwrites a local variable still needed after it.
-- Conditional directives of ca65 (`.if` ... `.endif`) can be used in `asm` blocks.
-- A `volatile` pointer also protects the data behind it; `PEEK` and `POKE` are always
-  performed.
-- Struct values can be assigned, passed and compared at any location (`arr[i] = p^`,
-  `f(arr[i])`, `arr[i] == s.field`).
-- Array fields through a pointer (`p^.arr[i]`) and in nested structs.
-- `a ^ (b + 1)` and `a ^ ~b` are accepted as XOR.
-- Warning for `HIGH()` of a BYTE expression.
-- Test matrices checked against a model: operands with calls, elements and dereferences
-  (`combo.py --leaves`), assignment targets (`storecombo.py`), pointers (`ptrcombo.py`).
-  New tests 283–309.
+- `memcpy` (lib/string.zap) with the destination above the source copied the last up to 255 bytes from a wrong
+  place.
 
-### Changed — code generation
+### Fixed — writes to constants that were accepted
 
-- The RPN evaluator was replaced by direct code for `+ - & | ^` and shifts. The test suite
-  is about 11 % smaller and 15 % faster.
-- Multiplication by a constant uses shifts and additions for every constant where it pays
-  off; shifts by 8 or more are byte moves; `p[i]`
-  and `POKE(address + i, v)` are `LDY i / … (p),Y`.
-- Text-based peephole rules were replaced by value and liveness analysis in `regopt.py`.
+- An assignment to a constant was checked only in routines that are called: `K = 2`, `table[0] = 1`, `c.x = 1` and
+  `(@table + 1)^ = 0` in a routine that nothing calls compiled.
+- Nested targets were not checked at all: `c.inner.x = 1`, `c.list[1] = 1`, `cs[1].x = 1` and `t[1][0] = 1` changed
+  constant data.
+
+### Fixed — wrong errors
+
+- Reading through a constant pointer (`x = SCREEN^`, `x = (SCREEN + 3)^`) was rejected with "Cannot dereference
+  non-pointer"; writing and `SCREEN[3]` worked.
+
+- `@c` of a `const` struct was rejected ("A constant has no address"); constant structs are in memory like constant
+  arrays.
+- `SCREEN[3] = 1` with a constant pointer (`const byte ^SCREEN = $BC40`) was rejected as an element of a constant
+  array; like `SCREEN^ = 1` it writes to the memory behind the pointer.
+
+### Fixed — programs that could not be assembled
+
+- A `switch` over a `word` or `long` value with about 20 values in a group could not be assembled
+  ("Range error").
+- With a small zero page, or with a jump table in an interrupt handler, a program with a `switch` jump table
+  could not be assembled.
 
 ### Documentation
 
+- The website colours `volatile`, `port`, `union`, all attributes (`#ASM`, `#INTERRUPT`, `#COPY`, `#ZP`, `#BSS`) and
+  assembly with 65C02 instructions; syntax forms (```` ```zap-syntax ````) are coloured, too, but not compiled by the
+  documentation check. Words that the language does not have (`exit`, `procx`, `funcx`, `TRUE`, `FALSE`, `NULL`) are
+  no longer coloured, also in the VS Code extension.
+- Examples in numbered lists lost 3 spaces of their indentation on the website; the two sections on `switch` are one,
+  the rules and uses of `static` stand with `static`, which also explains its difference from `volatile` and `-O1`.
+  Complete tables of contents, two links that led nowhere.
 - The whole documentation was checked against the compiler: every example compiles, every
   listed error message exists. Corrected among others: operator precedence, memory is not
   cleared at program start, locals do not keep their values, linking for the Atari.
 
-## [0.9.6] - 2026-12
+### Tests
+
+- A pass test can have a `.expect` file with expectations about the generated code, checked in every variant; the
+  `volatile` checks run in `make tests` (test 382).
+
+## 0.9.6 - 2026-12 (not released on its own, part of 1.0.0)
 
 ### Changed — language semantics (may require source changes)
 
@@ -374,7 +388,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `generated_tests/combo/combo.py`: BYTE/WORD/LONG expression matrix checked against
     a model;
   - `generated_tests/opt_audit/rule_ablation.py`: measures every peephole rule;
-  - `generated_tests/volatile/check_volatile.py`.
+  - `generated_tests/volatile/check_volatile.py` (in 1.0.0 the test pass/382).
 - Many new regression tests (tests 250–281).
 
 ### Changed — code generation (-O1 and default)
@@ -490,8 +504,8 @@ Many code-generation bugs found by the new matrix and regression tests. Among th
 - `-ZPSTART` and `-cfg` CLI flags for zero-page budget control
 - ZP overflow detection at compile time
 
-[Unreleased]: https://github.com/Dushino/ZAP-compiler/compare/v0.9.6...HEAD
-[0.9.6]: https://github.com/Dushino/ZAP-compiler/compare/v0.9.5...v0.9.6
+[Unreleased]: https://github.com/Dushino/ZAP-compiler/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Dushino/ZAP-compiler/compare/v0.9.5...v1.0.0
 [0.9.5]: https://github.com/Dushino/ZAP-compiler/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/Dushino/ZAP-compiler/releases/tag/v0.9.4
 [0.9.0]: https://github.com/Dushino/ZAP-compiler/releases/tag/v0.9.0

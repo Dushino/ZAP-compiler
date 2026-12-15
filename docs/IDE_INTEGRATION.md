@@ -10,8 +10,8 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 **VS Code Extension for the ZAP Programming Language**
 
-**Version**: 1.1
-**Date**: March 2026
+**Version**: 1.0.0  
+**Date**: December 2026  
 
 ---
 
@@ -50,16 +50,19 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 ### Install the Extension
 
-**From a local build:**
+The extension is the file `zap-language-1.0.0.vsix` (the number is its version). It is attached to every
+[release](https://github.com/Dushino/ZAP-compiler/releases) and lies in `IDE_Integration/dushino.zap-language/`
+of the repository. Install it from the command line:
 
 ```bash
-cd IDE_Integration
-./install_vscode_extension.sh       # Linux / macOS
-install_vscode_extension.bat        # Windows (CMD)
-install_vscode_extension.ps1        # Windows (PowerShell)
+code --install-extension zap-language-1.0.0.vsix
 ```
 
-After running the script, **reload VS Code** (`Ctrl+Shift+P` → *Reload Window*).
+or in the editor: *Extensions* view → `…` menu → *Install from VSIX…*. This also works in editors based on VS Code.
+
+To build the file yourself (Node.js is needed): `cd IDE_Integration && ./create_vsix.sh`.
+
+After the installation, **reload VS Code** (`Ctrl+Shift+P` → *Reload Window*).
 
 **Verify installation:**
 Open any `.zap` file — you should see syntax colors and the ZAP icon in the file tab.

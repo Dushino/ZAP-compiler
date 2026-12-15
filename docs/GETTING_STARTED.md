@@ -11,8 +11,8 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 **Beginner's Guide to Programming in ZAP!**
 
-**Version**: 1.0  
-**Date**: December 2026
+**Version**: 1.0.0  
+**Date**: December 2026  
 
 ---
 
@@ -119,15 +119,17 @@ This creates a standalone `zapc` executable in the `dist/` directory. Copy it to
 
 Syntax highlighting and snippets are available for VS Code / Antigravity.
 
-**Windows:**
-```batch
-IDE_Integration\install_vscode_extension.bat
+The extension is the file `zap-language-1.0.0.vsix` (the number is its version). It is attached to every
+[release](https://github.com/Dushino/ZAP-compiler/releases) and lies in `IDE_Integration/dushino.zap-language/`
+of the repository. Install it from the command line:
+
+```bash
+code --install-extension zap-language-1.0.0.vsix
 ```
 
-**Linux/macOS:**
-```bash
-./IDE_Integration/install_vscode_extension.sh
-```
+or in the editor: *Extensions* view → `…` menu → *Install from VSIX…*. This also works in editors based on VS Code.
+
+To build the file yourself (Node.js is needed): `cd IDE_Integration && ./create_vsix.sh`.
 
 **Note:** After installation, you must reload the editor for the changes to take effect.
 

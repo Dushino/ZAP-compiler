@@ -5,9 +5,10 @@ We believe in a world where international borders are respected and human rights
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
-**Current version**: 0.9.6
-**Test suite**: 297 pass-tests · 178 fail-tests · all passing
-**Benchmark**: Sieve of Eratosthenes — ZAP! **0.830s** vs Action! 1.52s (PAL, SDMCTL=0, 45.4% faster)
+**Current version**: 1.0.0 (2026-12-15)
+**Test suite**: 353 pass-tests · 218 fail-tests · all passing in 4 variants (65C02, 6502, each with and without `-O1`)
+**Benchmark**: 6 tests against Action! — ZAP! 7.10 s vs Action! 16.02 s, **2.26x** as fast in total (1.74x to 12.85x per
+test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 
 ---
 
@@ -170,7 +171,7 @@ Each pass-test directory contains:
 |---|---|
 | Add GitHub Linguist entry for ZAP! syntax highlighting on GitHub | Low |
 | VS Code: "Build: ZAP: Compile current file" command palette hotkey review | Low |
-| Auto short-branch generation (replace `JMP` with `BRA`/`Bxx` where range allows) | Medium |
+| Auto short-branch generation (replace `JMP` with `BRA`/`Bxx` where range allows) | Done |
 | Unify cosmetics in generated code (mixed `#$00` vs `#0`, extra blank lines) | Low |
 | Tutorial examples and expanded language reference | Low |
 | VS Code extension: `loww`/`highw` keywords, `LONG` type, comparison operators updated | Done |

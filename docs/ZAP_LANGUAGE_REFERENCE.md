@@ -13,7 +13,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 **Complete Guide to the ZAP! Programming Language**
 
-**Version**: 1.1  
+**Version**: 1.0.0  
 **Date**: December 2026  
 **Target Platforms**: Atari 8-bit, 6502-based systems
 
@@ -4064,10 +4064,10 @@ end
 
 ## Revision History
 
-| Date | Version | Changes |
-|------|---------|---------|
-| Jan 2026 | 1.0 | Initial comprehensive reference |
-| Dec 2026 | 1.1 | Checked against the compiler: every example compiles |
+| Date | Compiler | Changes |
+|------|----------|---------|
+| Jan 2026 | 0.9 | Initial comprehensive reference |
+| Dec 2026 | 1.0.0 | Checked against the compiler: every example compiles; describes the release 1.0.0 |
 
 ---
 

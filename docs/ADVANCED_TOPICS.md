@@ -11,8 +11,8 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 **Advanced Concepts and Techniques for Expert ZAP! Programmers**
 
-**Version**: 1.0  
-**Date**: January 2026
+**Version**: 1.0.0  
+**Date**: December 2026  
 
 ---
 

@@ -4,4 +4,4 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
-__version__ = "0.9.6"
+__version__ = "1.0.0"

@@ -1,6 +1,16 @@
 # Progress Tracker
 
-## Constant pointers: known addresses (2026-12-16)
+## Release 1.0.0 (2026-12-15)
+
+- Version 1.0.0 in `version.py` (`zapc --version`, header of the generated file), the VS Code extension
+  (`package.json`), the README badge, SECURITY.md and the headers of the documents (which had numbers of their own).
+- CHANGELOG: `[1.0.0] - 2026-12-15` with a summary; it contains everything since 0.9.5, because 0.9.6 was never tagged
+  (its section stays, without a link). The duplicate headings of the old `[Unreleased]` are merged, no item lost.
+- The documentation told to run `install_vscode_extension.*`, removed with the `.vsix` packaging: it describes the
+  `.vsix` now (`code --install-extension`, *Install from VSIX…*, `create_vsix.sh`). docs/PROGRESS.md has the
+  numbers of 1.0.0.
+
+## Constant pointers: known addresses (2026-12-15)
 
 - `_analyse_pointer()`: a pointer whose value is a constant number gives the label `$hhhh` (no pointer value), so
   `S[3]`, `S^`, `(S + 3)^`, `S^.f` are `abs` locations (`STA $0303`), with an index `$hhhh,Y` or a hidden loop

@@ -2,12 +2,12 @@
 
 ## Supported Versions
 
-The ZAP! compiler is currently in pre-1.0 development. Only the latest released version is supported with security updates.
+Only the latest released version is supported with security updates.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.9.x   | :white_check_mark: |
-| < 0.9   | :x:                |
+| 1.0.x   | :white_check_mark: |
+| < 1.0   | :x:                |
 
 ## Reporting a Vulnerability
 
