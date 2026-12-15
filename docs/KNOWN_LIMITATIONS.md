@@ -426,14 +426,16 @@ Bitwise operators (`&`, `|`, `^`, `~`, `<<`, `>>`) cannot be applied to pointer 
 
 ### Address-Of (@) Needs an Object in Memory
 
-The `@` operator works with variables, array elements and struct fields, also with computed
-indices and through pointers. A value that has no address is rejected:
+The `@` operator works with variables, array elements, struct fields, data behind pointers, procedures and
+functions, also with computed indices. A value that has no address is rejected:
 
 ```zap
 byte arr[10]
 byte i = 5
 word addr = @arr[i + 1]     ; OK
 ; word bad = @(i + 1)       ; ERROR: Cannot take address of this expression
+const byte K = 5
+; word bad2 = @K            ; ERROR: A constant has no address
 ```
 
 ### LOW/HIGH: Not for Structs

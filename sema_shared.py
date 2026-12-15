@@ -39,6 +39,20 @@ from symbols import Symbol, SymbolTable, SemType, StructFieldInfo
 from errors import SemanticError, NotConstantError
 
 
+# Name of the procedure or function in `@name`; None for anything else.
+def routine_operand(operand, symtab) -> str | None:
+    """A variable or constant of this name has priority (a local one can hide the routine)."""
+    from ast_nodes import Identifier
+    tables = getattr(getattr(symtab, "parent", symtab), "routines", None)
+    if not isinstance(operand, Identifier) or tables is None or not any(t.defines(operand.name) for t in tables):
+        return None
+    try:
+        symtab.lookup(operand.name)
+    except SemanticError:
+        return operand.name
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Debug / source-location helpers
 # ---------------------------------------------------------------------------

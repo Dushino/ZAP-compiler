@@ -16,7 +16,11 @@ sys.path.insert(0, ROOT)
 from regopt import optimize_registers  # noqa: E402
 
 BLOCKS = [['\tinc _v0'], ['\tldx #$01', '\tstx _v1'], ['\tsta _v2'], ['\tlda #$00', '\tsta _v3'], ['\tldy _v0', '\tsty _v1'],
-          ['\tpha', '\tlda #9', '\tsta _w0', '\tpla'], ['\tldy #$00', '@l:', '\tiny', '\tcpy #3', '\tbne @l']]
+          ['\tpha', '\tlda #9', '\tsta _w0', '\tpla'], ['\tldy #$00', '@l:', '\tiny', '\tcpy #3', '\tbne @l'],
+          # what is known behind the block: only what its last instructions, behind the last label, do
+          ['\tlda _v0', '\tbeq @z', '\tlsr a', '@z:', '\tsta _v1'], ['\tsta _v0', '\tinc _v0'], ['\tlda _v2', '\tsta _v0', '\tstx _v1'],
+          ['\tsta _v0', '\tlda #1'], ['\tsta _v1', '\tldy #2', '\tsta _arr,y'], ['\tlda #5', '\tsta _v0', '\tbit _v1', '\tbne @x', '\tsta _v3', '\tlda #0', '@x:'],
+          ['\tsta _v0', '\tstx _v0'], ['\tldx _v1', '\tstx _vol', '\tstx _v2'], ['\tsta _w0', '\tldy #1', '\tsta (_p),y'], ['\tlda #7', '\tsta _v3', '\ttax', '\tsty _w1']]
 BYTES = ['_V0', '_V1', '_V2', '_V3', '_W0', '_W0+1', '_W1', '_W1+1']
 COUNTERS = [f'_C{i}' for i in range(12)]
 ADDR = {'_V0': 0x80, '_V1': 0x81, '_V2': 0x82, '_V3': 0x83, '_W0': 0x84, '_W1': 0x86, '_P': 0x88, '_VOL': 0x8A, '_Q': 0x8C,
@@ -111,7 +115,11 @@ class Gen:
         elif self.routines:
             self.op(f'JSR {r.choice(self.routines)}')
         elif r.random() < 0.5:
-            self.code += ['; ASM_BLOCK_BEGIN', *r.choice(BLOCKS), '; ASM_BLOCK_END']
+            block = r.choice(BLOCKS)
+            self.code += ['; ASM_BLOCK_BEGIN', *block, '; ASM_BLOCK_END'] + ['\t.segment "CODE"'] * (r.random() < 0.5)
+            stored = [ln.split()[1].upper() for ln in block if ln.split()[0] in ('sta', 'stx', 'sty') and ',' not in ln and '(' not in ln]
+            if stored and r.random() < 0.7:
+                self.op(f'LD{r.choice("AAXY")} {r.choice(stored)}', f'ST{r.choice("AXY")} {r.choice(BYTES)}')
 
     # An offset that walks through an element in a register and then moves in memory.
     def offset(self):

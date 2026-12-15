@@ -32,7 +32,7 @@ GUARDS = [('kp1', 'gbad(@ks[2])'), ('kp', 'gbad(@k)'), ('k.', 'gbad(@k)'), ('ks[
 def case(n, t, src, sink):
     """Return the ZAP procedure testing one case (result offset in res[n], guards in gok[n])."""
     el = SOURCES[src]
-    dv = f"({src})^" if any(c in src for c in '+- ') else f"{src}^"
+    dv = f"({src})^" if any(c in src for c in '+- @') else f"{src}^"       # (@a^ is the address of a^)
     body, loc, extra = [], [], []
     rd = None
     if sink == 'ARG1':

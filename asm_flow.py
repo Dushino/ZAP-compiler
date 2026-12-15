@@ -47,13 +47,15 @@ _JUMPS: frozenset[str] = frozenset({'JMP', 'BRA'})
 
 class AsmBlock:
     """An ASM block: opaque, but the registers it can change are known."""
-    __slots__ = ('first', 'last', 'writes', 'falls')
+    __slots__ = ('first', 'last', 'writes', 'falls', 'tail')
 
     def __init__(self, first: int) -> None:
         self.first = first                  # range of its nodes in Code.full
         self.last = first
         self.writes: frozenset[str] = AXY
         self.falls = True                   # the code behind the block can follow
+        # its last instructions, behind the last label: always executed in front of the code that follows
+        self.tail: list[Node] = []
 
 
 class Code:
@@ -152,6 +154,10 @@ class Code:
                     block.last = len(self.full)
                     block.falls = not (block.last > block.first and self.full[-1][0] == 'ins'
                                        and self.full[-1][1].op in ('RTS', 'RTI', 'JMP', 'BRA'))
+                    inside = self.full[block.first:]
+                    if all(kind != 'barrier' for kind, _ in inside):    # (a macro or .segment could do anything)
+                        start = max((i + 1 for i, (kind, _) in enumerate(inside) if kind == 'label'), default=0)
+                        block.tail = inside[start:]
                     block = None
                 elif stripped.startswith('; ZAP_EXPORTS'):
                     self._mention(stripped)
@@ -678,6 +684,11 @@ class Facts:
         """Registers first, then the variables that no longer have the same value."""
         kind, val = node
         if kind in ('label', 'mark'):
+            return state
+        if isinstance(val, AsmBlock):
+            state = _NO_FACTS               # the block itself stays as it is; what it does at its end is known
+            for inner in val.tail:
+                state = self._step(inner, state)
             return state
         regs, known = list(state[:3]), state[3]
         if kind == 'ins':

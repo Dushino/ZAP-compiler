@@ -624,13 +624,14 @@ proc on_irq() #interrupt
     frames += 1
 end
 
+word irq_vector @$FFFE
+
 proc install()
     asm
         sei
-        lda #<_ON_IRQ           ; the vector is set in assembler
-        sta $FFFE
-        lda #>_ON_IRQ
-        sta $FFFF
+    end
+    irq_vector = @on_irq
+    asm
         cli
     end
 end
@@ -679,6 +680,8 @@ Rules and notes (general modifiers):
 
   - from a `.module` file: everything except the names marked `#NOEXPORT`;
   - from a plain file: everything. `#EXPORT` and `#NOEXPORT` have no effect there.
+- Code outside of the program (a program loaded later, a separate assembler file) may call only routines with `#KEEP` or
+  `#EXPORT`. `-O1` assumes that it sees all calls of the others.
 - `#KEEP` does **not** imply exporting; use `#EXPORT` if you want the symbol to be visible to includes.
 - `#RD` and `#WR` are only valid on port declarations (`port` prefix; see "Port Variables"), on port struct definitions and on their fields.
 - Modifiers may be combined (e.g., `#KEEP #NOEXPORT`) and are parsed in any order.
@@ -1107,7 +1110,7 @@ ZAP! represents boolean results as **byte** values. The compiler emits `0` for f
 | `-` | `-x` | Arithmetic negation | Same as operand (byte/word/long) |
 | `!` | `!flag` | Logical NOT (0→1, non-zero→0) | byte |
 | `~` | `~mask` | Bitwise NOT | Same as operand (byte/word/long) |
-| `@` | `@arr[i]` | Address-of | word pointer |
+| `@` | `@arr[i]`, `@proc` | Address-of | pointer to the element type; `word` for a routine |
 
 The result type is the type of a standalone expression; with a wider target the operation is
 computed in the width of the target (see [Expression Width and Promotion](#expression-width-and-promotion)).
@@ -1172,16 +1175,74 @@ end
 
 ### Address-Of Operator (@)
 
-The `@` operator (when used in expressions) retrieves the address of a variable, array element, or struct field. This is distinct from the `@` address specifier used in declarations.
+The `@` operator (when used in expressions) gives the 16-bit address of any object in memory. This is distinct from the `@` address specifier used in declarations.
 
-| Operator | Example | Returns | Notes |
-|----------|---------|---------|-------|
-| `@` | `@var` | `word` | Address of variable |
-| `@` | `@arr[i]` | `word` | Address of array element |
-| `@` | `@struct.field` | `word` | Address of struct field |
+| Example | Address of | Arithmetic |
+|---------|------------|------------|
+| `@var`, `@p` | a variable, also a pointer variable itself | in elements |
+| `@arr`, `@arr[i]`, `@m[1]` | an array, an element, a row | in elements |
+| `@s.field`, `@sp^.field` | a field | in elements |
+| `@p^`, `@pa[i]^` | data behind a pointer: the value of the pointer | in elements |
+| `@routine` | a procedure or a function | in bytes |
 
 Indices may be computed (`@arr[i + 1]`, `@points[f(x)].y`) and the object may be reached
-through a pointer (`@p[i]`, `@sp^.field`).
+through a pointer (`@p[i]`, `@sp^.field`). A named constant or an enum member has no address;
+constant arrays and structs have one. `@` is applied after `^`, `[ ]` and `.`: `@p^` is the address of `p^`, the value
+behind an address is `(@x)^`.
+
+**Type.** The address can be assigned to a `word` and to a pointer. The address of data remembers the type
+of the element: with `word wa[10]`, `@wa + 1` is the address of `wa[1]` (2 bytes further), `(@wa + 1)^` is its
+value and `@wa[5] - @wa[2]` is 3. The address of a routine is a plain `word`.
+
+**No code for constant addresses.** An address without a computed index, also with constants added or subtracted, is
+an expression for the assembler: `@arr + 5`, `low(@wa[3])`, `@vbi - 1`. It can be used in the data of constant arrays
+and structs:
+
+```zap
+byte title[20]
+byte score[6]
+
+proc draw()
+end
+
+proc sound()
+end
+
+const word jobs[2] = {@draw, @sound}
+const word screens[2] = {@title, @score + 1}
+const byte jobs_low[2] = {low(@draw), low(@sound)}
+```
+
+The value is known only to the linker, so it cannot be the value of a scalar `const`, an array size or a `case`.
+
+**Routines.** `@on_irq` is used for interrupt vectors and for tables of routines. ZAP has no call through a variable;
+an `asm` block can do it:
+
+```zap
+word vector
+
+proc blink()
+end
+
+proc call_vector()
+    asm
+        jsr go
+        jmp done
+    go:
+        jmp (_VECTOR)
+    done:
+    end
+end
+
+proc main()
+    vector = @blink
+    call_vector()
+end
+```
+
+A routine whose address is used can be called from anywhere: it stays in the program, and its variables, and those of
+the routines that it calls, share no memory with others. An interrupt handler needs `#interrupt` in any case.
+A local variable with the name of a routine hides the routine.
 
 ```zap
 byte data = 42

@@ -6,8 +6,9 @@
 
 import re
 import sys
+from contextlib import contextmanager
 from functools import lru_cache
-from typing import Any, Callable, Iterable, Literal, NoReturn, Sequence, cast
+from typing import Any, Callable, Iterable, Iterator, Literal, NoReturn, Sequence, cast
 from version import __version__
 from constfold import const_is_true, const_value, const_width, fold_expr
 from constsubst import subst_const
@@ -36,7 +37,7 @@ from regopt import VOLATILE_MARK
 from write_analysis import WriteAnalysis
 from ast_walker import PART_BUILTINS, expr_key
 from sema import const_literal
-from sema_shared import case_label_value
+from sema_shared import case_label_value, routine_operand
 from sema_expr import ExprTypeChecker, pointer_subscript
 from sema_proc import AnalyzedProc
 from sema_func import AnalyzedFunc
@@ -156,6 +157,17 @@ class CodeGen:
         self._internal_name_map: dict[str, str] = self._build_internal_name_map()
         self._internal_name_re = self._build_internal_name_regex(self._internal_name_map)
         
+
+    # Names in the block belong to this scope: the global one or that of a routine.
+    @contextmanager
+    def scope(self, symtab) -> Iterator[None]:
+        """For symbols, types and constants; the old scope comes back at the end."""
+        saved = self.current_symtab, self.tc.symtab
+        self.current_symtab = self.tc.symtab = symtab
+        try:
+            yield
+        finally:
+            self.current_symtab, self.tc.symtab = saved
 
     def tc_check(self, expr, read_check_enabled: bool = False) -> ExprType:
         """Type-check an expression with codegen context.
@@ -1449,10 +1461,8 @@ class CodeGen:
             self.emit(f"; Optimized out unused procedures (definitions and calls removed): {removed}")
         self.emit("; ==============================")
         self.emit("")
-        # Emit exports (if any) as an assembler comment so the compiler's
-        # label-cleanup step can see them, but do NOT emit .export directives
-        # into assembly (the compiler emits a single .s file and .export isn't
-        # meaningful here). Downstream `label_cleanup` recognizes this comment.
+        # Names that code outside of this program can use: a comment for the optimizer (asm_flow.py), which
+        # assumes nothing about their callers.  It is removed from the final output.
         exports: Any | None = getattr(self, 'exports', None)
         if exports:
             exports_list: str = ", ".join(sorted(self.asm_symbol_name(name) for name in exports))
@@ -1583,21 +1593,20 @@ class CodeGen:
             self.emit(f"{label}:")
             if data_type == "WORD":
                 # WORD array - emit as .word directives
-                self.emit(f"\t.word " + ", ".join(f"${val & 0xFFFF:04X}" for val in data_tuple))
+                self.emit("\t.word " + ", ".join(f"${v & 0xFFFF:04X}" if isinstance(v, int) else v for v in data_tuple))
             elif data_type == "LONG":
                 # LONG array - emit each element as 4 bytes in little-endian order
-                byte_values: list[int] = []
-                for val in data_tuple:
-                    for j in range(4):
-                        byte_values.append((val >> (8 * j)) & 0xFF)
-                self.emit(f"\t.byte " + ", ".join(f"${v:02X}" for v in byte_values))
+                self._emit_data_bytes([b for v in data_tuple for b in self._data_bytes(v, 4)])
             else:
-                # BYTE array - emit as .byte directives
-                byte_values = [val & 0xFF for val in data_tuple]
-                self.emit(f"\t.byte " + ", ".join(f"${val:02X}" for val in byte_values))
+                self._emit_data_bytes([v & 0xFF if isinstance(v, int) else v for v in data_tuple])
         
         self.emit("")
     
+    # .byte directive.
+    def _emit_data_bytes(self, values: list[int | str]) -> None:
+        """Numbers and assembler expressions."""
+        self.emit("\t.byte " + ", ".join(f"${v:02X}" if isinstance(v, int) else v for v in values))
+
     def _gen_string_copy(self, dst_sym, src_sym) -> None:
         """Generate code to copy a source array into a destination array.
 
@@ -1650,19 +1659,26 @@ class CodeGen:
             self._emit_init_value(self._label_plus(dest, offset), t, expr)
 
     # Byte image of constant initializer values.
-    def _slots_image(self, slots: list[tuple[int, SemType, Expr]], size: int) -> list[int]:
+    def _slots_image(self, slots: list[tuple[int, SemType, Expr]], size: int) -> list[int | str]:
         """Bytes without an initializer are 0."""
-        image: list[int] = [0] * size
+        image: list[int | str] = [0] * size
         for offset, t, expr in slots:
-            n: int = self._init_scalar(expr)
             width: int = t.width
-            image[offset:offset + width] = [(n >> (8 * k)) & 0xFF for k in range(width)]
+            image[offset:offset + width] = self._data_bytes(self._init_scalar(expr, t), width)
         return image
 
+    # Bytes of one value of initialized data.
+    @staticmethod
+    def _data_bytes(value: int | str, width: int) -> list[int | str]:
+        """A string is an address for the linker, or one byte of it (then width is 1)."""
+        if isinstance(value, int):
+            return [(value >> (8 * k)) & 0xFF for k in range(width)]
+        return [value] if width == 1 else [f"<{value}", f">{value}", 0, 0][:width]
+
     # Label of initialized data in ROM (equal data are stored once).
-    def _data_label(self, values: list[int], dtype: str) -> str:
+    def _data_label(self, values: Sequence[int | str], dtype: str) -> str:
         """dtype: element size of the directive (BYTE / WORD / LONG)."""
-        key: tuple[tuple[int, ...], str] = (tuple(values), dtype)
+        key: tuple[tuple[int | str, ...], str] = (tuple(values), dtype)
         if key not in self.array_literals:
             self.array_id += 1
             self.array_literals[key] = f"__ARRAY_DATA_{self.array_id}"
@@ -1670,6 +1686,13 @@ class CodeGen:
 
     # ROM data label of a const array or const struct.
     def _const_data_label(self, sym: Symbol) -> str:
+        """The names in the initializer belong to the scope of the declaration: a constant or a variable
+        of the routine that uses a global array must not hide them."""
+        with self.scope(self.current_symtab if sym.proc_name else getattr(self.current_symtab, "parent", self.current_symtab)):
+            return self._initialized_data(sym)
+
+    # Data of a const array or const struct in the current scope.
+    def _initialized_data(self, sym: Symbol) -> str:
         """Elements are laid out by their declared types; missing initializers are 0."""
         t: SemType = sym.type
         if isinstance(sym.init, StringInit):
@@ -1686,19 +1709,35 @@ class CodeGen:
             for d in dims:
                 size *= d or 1
             return self._data_label(self._slots_image(slots, size), "BYTE")
-        values: list[int] = [self._init_scalar(expr) for _off, _t, expr in slots]
+        values: list[int | str] = [self._init_scalar(expr, st) for _off, st, expr in slots]
         total: int = 1
         for d in dims:
             total *= d or len(values)
         return self._data_label(values + [0] * (total - len(values)), "WORD" if t.is_pointer else t.base.upper())
 
     # Value of one constant initializer.
-    def _init_scalar(self, value: Any) -> int:
-        """Literals, constants, enum members and expressions of them."""
-        n: int | None = None if isinstance(value, ListInit) else self._try_eval_const(value)
+    def _init_scalar(self, value: Any, t: SemType) -> int | str:
+        """Literals, constants, enum members and expressions of them; a string for the address of a variable
+        or routine (or LOW() / HIGH() of it), which only the linker knows."""
+        n: int | str | None = None if isinstance(value, ListInit) else self._linker_constant(value)
         if n is None:
-            self._raise_error("Initializer of constant data must be a constant expression")
+            self._raise_error("Initializer of constant data must be a constant expression", value)
+        if isinstance(n, str) and t.width == 1 and n[0] not in "<>":
+            self._raise_error("An address does not fit into a BYTE, use LOW() or HIGH()", value)
         return n
+
+    # Value that is known without running the program: a number or an assembler expression, else None.
+    def _linker_constant(self, expr: Expr) -> int | str | None:
+        """See _static_address()."""
+        n: int | None = self._try_eval_const(expr)
+        if n is not None:
+            return n
+        static: list[str] | None = self._static_operand(expr)
+        if static is None:
+            return None
+        if static[0][1] == "$":
+            return sum(int(o[2:], 16) << 8 * k for k, o in enumerate(static))
+        return static[0][1:] if len(static) == 1 else static[0][2:]
 
     # Copy `size` bytes; src and dst are labels or "(pointer)" with a pointer in zero page.
     def _emit_block_copy(self, src: str, dst: str, size: int) -> None:
@@ -3459,7 +3498,7 @@ class CodeGen:
                 dims: list[int | None] = list(sym.array_dims or [sym.array_len]) if sym.is_array else []
                 slots = self._init_slots(sym.init, sym.type, dims)
                 size: int = max(off + t.width for off, t, _expr in slots)
-                if size > 8 and all(self._try_eval_const(expr) is not None for _off, _t, expr in slots):
+                if size > 8 and all(self._linker_constant(expr) is not None for _off, _t, expr in slots):
                     self._emit_block_copy(self._data_label(self._slots_image(slots, size), "BYTE"), sym.asm_name(), size)
                 else:
                     self._emit_init_slots(sym.asm_name(), slots)
@@ -3480,9 +3519,9 @@ class CodeGen:
 
             init_values: list[Expr] = [fold_expr(subst_const(ex, _symtab_li))
                                        for ex in _flatten_values(sym.init.values)]
-            is_const_array: bool = all(isinstance(ex, IntLiteral) for ex in init_values)
-            
-            if not is_const_array:
+            # numbers and addresses; a few addresses are stored one by one
+            values: list[int | str | None] = [self._linker_constant(ex) for ex in init_values]
+            if None in values or len(values) <= 2 and not all(isinstance(v, int) for v in values):
                 # Non-constant values - evaluate each element (shared evaluation) and store
                 elem_w: int = 4 if sym.type.is_long else (
                     2 if (sym.type.base == "WORD" or sym.type.is_pointer) else 1)
@@ -3492,8 +3531,6 @@ class CodeGen:
                 return
 
             # Constant array - optimize with loop copy
-            # Type narrowing: we've verified all elements are IntLiteral above
-            values: list[int] = [ex.value for ex in init_values if isinstance(ex, IntLiteral)]
             array_len: int = len(values)
             is_long: bool = sym.type.is_long
             is_word: bool = (sym.type.base == "WORD" or sym.type.is_pointer) and not is_long
@@ -3504,17 +3541,12 @@ class CodeGen:
             # For very short arrays (1-2 elements, up to 4 bytes), inline is better
             if array_len <= 2 or total_bytes <= 4:
                 for i, v in enumerate(values):
-                    self._emit_const_bytes_to_addr(self._label_plus(dest_var, i * elem_size), v, elem_size)
+                    self._emit_const_bytes_to_addr(self._label_plus(dest_var, i * elem_size), cast(int, v), elem_size)
             else:
                 # Use loop for longer arrays
-                # Create unique key for this array data
-                data_type_key: str = "LONG" if is_long else ("WORD" if is_word else "BYTE")
-                data_key: tuple[tuple[int, ...], str] = (tuple(values), data_type_key)
-                if data_key not in self.array_literals:
-                    self.array_id += 1
-                    self.array_literals[data_key] = f"__ARRAY_DATA_{self.array_id}"
-
-                arr_label = self.array_literals[data_key]
+                element = SemType(sym.type.base, sym.type.is_pointer)
+                arr_label = self._data_label([self._init_scalar(ex, element) for ex in init_values],
+                                             "LONG" if is_long else "WORD" if is_word else "BYTE")
                 self.emit(f"\t; Copy array [{', '.join(str(v) for v in values[:5])}{'...' if len(values) > 5 else ''}] ({array_len} elements, {total_bytes} bytes)")
                 self._emit_block_copy(arr_label, dest_var, total_bytes)
             return
@@ -3621,14 +3653,14 @@ class CodeGen:
             return cleaned_src
         return self.source_lines if self.source_lines else None
 
-    def _raise_error(self, msg: str) -> NoReturn:
-        """Helper for raise error.
-        Internal helper used during code generation.
-        """
+    def _raise_error(self, msg: str, node: Any = None) -> NoReturn:
+        """The position is that of the node, or of the current statement."""
         # Attach line/col and source text for better error output
         from errors import SemanticError
-        if self.current_stmt_info:
-            fname, line, col, _ = self.current_stmt_info
+        place = ((node.filename, node.line, node.col) if getattr(node, "line", 0) and getattr(node, "filename", "")
+                 else self.current_stmt_info[:3] if self.current_stmt_info else None)
+        if place:
+            fname, line, col = place
             mapped_line = self._map_clean_line_to_orig(fname, line)
             e = SemanticError(msg, line=mapped_line if mapped_line is not None else line, col=col)
             e._line_mapped = True
@@ -4462,6 +4494,10 @@ class CodeGen:
         c: int | None = self._try_eval_const(expr)
         if c is not None:
             return [f"#${(c >> (8 * k)) & 0xFF:02X}" for k in range(width)], None
+        if isinstance(expr, (UnaryExpr, BinaryExpr, CallExpr, Identifier)):
+            static = self._static_operand(expr)
+            if static is not None:
+                return (static + ["#$00"] * 4)[:width], None
         if isinstance(expr, Identifier):
             try:
                 sym: Symbol = self.current_symtab.lookup(expr.name)
@@ -4852,6 +4888,12 @@ class CodeGen:
         if placed is None:
             return False
         (s_ops, d_ops), walking = placed
+        if s_ops[0].startswith("#<") and len(s_ops) == 2 and not any("," in o for o in d_ops):
+            # an address goes through A / X, where the next statement can find it (like a WORD constant)
+            for op, operands in (("LD", s_ops), ("ST", d_ops)):
+                self.emit(f"\t{op}A {operands[0]}")
+                self.emit(f"\t{op}X {operands[1]}")
+            return True
         last: str | None = None
         at: int = 0
         for k in range(len(s_ops)):
@@ -4948,7 +4990,7 @@ class CodeGen:
         when the other side is not 0 there, the result is known (lbl_known)."""
         if op in (BinOp.GT, BinOp.LE) and not r_ops[0].startswith("#"):
             op, l_ops, r_ops = self._REL_SWAPPED[op], r_ops, l_ops      # a > b ⇔ b < a: the carry alone decides
-        elif op in (BinOp.GT, BinOp.LE) and any(o != "#$FF" for o in r_ops):
+        elif op in (BinOp.GT, BinOp.LE) and all(o.startswith("#$") for o in r_ops) and any(o != "#$FF" for o in r_ops):
             # a > c ⇔ a >= c + 1
             c: int = sum(int(o[2:], 16) << 8 * k for k, o in enumerate(r_ops)) + 1
             op = BinOp.GE if op == BinOp.GT else BinOp.LT
@@ -5262,6 +5304,66 @@ class CodeGen:
                     return label, pointer, off + (n if expr.op == BinOp.ADD else -n) * ptr_t.pointee_size, terms
                 return label, pointer, off, terms + [(index, ptr_t.pointee_size)]
         return None, expr, 0, []
+
+    # Address that the linker computes: (assembler expression, offset), or None when code is needed.
+    def _static_address(self, expr: Expr) -> tuple[str, int] | None:
+        """@variable, @arr[3], @routine and the name of an array, with constant offsets; the distance of two
+        such addresses.  An empty expression: the offset is the value."""
+        if isinstance(expr, UnaryExpr) and expr.op == UnOp.ADDROF:
+            routine: str | None = routine_operand(expr.expr, self.current_symtab)
+            if routine is not None:
+                return self.asm_symbol_name(routine), 0
+        elif isinstance(expr, BinaryExpr) and expr.op in (BinOp.ADD, BinOp.SUB):
+            left_t, right_t = self.tc_check(expr.left).sem_type, self.tc_check(expr.right).sem_type
+            if left_t.is_pointer == right_t.is_pointer:     # words, or the distance of two pointers
+                return None if left_t.is_long or right_t.is_long else self._static_sum(expr, left_t.pointee_size if left_t.is_pointer else 1)
+        elif not isinstance(expr, Identifier) or not self.current_symtab.lookup(expr.name).is_array:
+            return None
+        label, _pointer, off, terms = self._analyse_pointer(expr)
+        return (label, off) if label is not None and not terms else None
+
+    # Sum or difference of constants and addresses that are known to the linker.
+    def _static_sum(self, expr: BinaryExpr, scale: int) -> tuple[str, int] | None:
+        """scale: size of the elements when both sides are pointers; the distance is counted in elements."""
+        left, right = expr.left, expr.right
+        if expr.op == BinOp.ADD and self._try_eval_const(left) is not None:
+            left, right = right, left
+        n, base = self._try_eval_const(right), self._static_address(left)
+        if base is None:
+            return None
+        if n is not None:
+            return base[0], base[1] + (n if expr.op == BinOp.ADD else -n)
+        other = self._static_address(right) if expr.op == BinOp.SUB else None
+        if other is None or base[0] != other[0] and scale > 1:
+            return None
+        distance: int = base[1] - other[1]
+        return ("", distance // scale) if base[0] == other[0] else (f"{base[0]}-{other[0]}", distance)
+
+    # Byte operands (low, high) of such an address, or the only one of LOW() / HIGH() of it.
+    def _static_operand(self, expr: Expr) -> list[str] | None:
+        """Immediate operands: '#<(label+3)', or '#$xx' when the compiler knows the value."""
+        part: int | None = None
+        if isinstance(expr, CallExpr):
+            part = {"LOW": 0, "HIGH": 1}.get(expr.name.upper())
+            if part is None or len(expr.args) != 1 or expr.args[0] is None:
+                return None
+            expr = cast(Expr, expr.args[0])
+        address = self._static_address(expr)
+        if address is None:
+            return None
+        text: str = self._address_text(address)
+        ops: list[str] = ([f"#${int(text[1:], 16) >> 8 * k & 0xFF:02X}" for k in range(2)] if re.fullmatch(r"\$[0-9A-F]{4}", text)
+                          else [f"#<{text}", f"#>{text}"])
+        return ops if part is None else [ops[part]]
+
+    # Assembler expression of a static address.
+    def _address_text(self, address: tuple[str, int]) -> str:
+        """A number when the label is one (a variable at a fixed address)."""
+        label, off = address
+        if not label or label[0] == "$":
+            return f"${(int(label[1:] or '0', 16) if label else 0) + off & 0xFFFF:04X}"
+        text: str = self._label_plus(label, off)
+        return f"({text})" if re.search(r"[+\-]", text) else text
 
     # Zero-page pointer variable usable in (p),Y without copying, or None.
     def _zp_pointer(self, pointer: Expr | None) -> str | None:
@@ -6585,6 +6687,12 @@ class CodeGen:
             return True
         if name_upper == "SIZEOF":
             const_literal(expr, self.current_symtab, self.struct_registry)      # raises the error
+        static: list[str] | None = self._static_operand(expr)
+        if static is not None:
+            self.emit(f"\tLDA {static[0]}")
+            if self.force_word_result:
+                self.emit("\tLDX #$00")
+            return True
 
         arg_t: ExprType = self.tc_check(arg)
         if arg_t.sem_type.is_struct and not arg_t.sem_type.is_pointer:
@@ -6689,6 +6797,10 @@ class CodeGen:
             self._gen_string_literal(expr)
         elif isinstance(expr, Identifier):
             self._gen_identifier(expr)
+        elif isinstance(expr, (UnaryExpr, BinaryExpr)) and (static := self._static_operand(expr)) is not None and (
+                not self._long_target_ctx() or self.tc_check(expr).sem_type.is_pointer):
+            self.emit(f"\tLDA {static[0]}")
+            self.emit(f"\tLDX {static[1]}")
         elif isinstance(expr, (DerefExpr, SubscriptExpr, FieldAccess)):
             self._gen_memory_load(expr)
         elif isinstance(expr, CallExpr):

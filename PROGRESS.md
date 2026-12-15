@@ -1,5 +1,29 @@
 # Progress Tracker
 
+## Addresses of everything (2026-12-14)
+
+- **Decisions of the user**: `@` gives the address of any object. The address of data keeps the type of the element (`@wa + 1` is the next
+  element), `@proc` and `@func` are plain words; a routine whose address is used can be called from anywhere.
+- **`_static_address()`**: all addresses that the linker can compute, with constant sums and distances. They are immediate operands
+  (`_wide_operand_bytes()`) and data (`_linker_constant()`: `const word t[2] = {@arr, @vbi}`, also in structs and initialized arrays).
+- **Routines**: not pruned (`on_unary` in `_make_global_callbacks()`), own storage for their locals and for what they call
+  (`WriteAnalysis.called_from_anywhere`), their writes count for every routine with an ASM block. `asm_flow` already knew labels whose address is used.
+- **Found with it, wrong data**: initializers of global constant arrays were evaluated in the scope of the routine that used them first, those of
+  static locals in the global scope. `CodeGen.scope()`.
+- Errors in constant data are reported at the wrong value, not at the statement that uses the data.
+- Tests pass/367 (vectors, tables and calls through them, with interrupts), 368, 369, fail/197–202.
+
+
+## -O1 behind ASM blocks (2026-12-14)
+
+- **Proposal of the user**: `sta _ASCII_TO_SCREEN$CH / ; ASM_BLOCK_END / LDA _ASCII_TO_SCREEN$CH`: the load is not needed. `AsmBlock.tail` are the
+  instructions behind the last label of a block; `Facts._step()` follows them, so registers and variables are known behind the block. A block with a
+  macro, data or a directive: nothing is known. The block itself is not changed.
+- **`; ZAP_EXPORTS`** lists only what can be called from outside: `#KEEP`, `#EXPORT`, and everything exported when a module is checked alone.
+  All exported names of modules used to count, although the output is one file without `.export`; their flags and registers
+  had to be kept for unknown callers. Tests with `-O1`: -0.5 % size, -1.5 % cycles; BIOS 609 → 573 lines.
+- `asmfuzz.py`: ten more blocks, a load of what the block stored behind them; two errors put in on purpose are found.
+
 ## Compound assignment evaluates its target once (2026-12-14)
 
 - **Decision of the user**: `a[f()] += 1` calls `f()` once, like in C (it was documented as two calls).

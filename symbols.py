@@ -238,6 +238,8 @@ class SymbolTable:
         self._enums: dict[str, dict] = {}
         # Struct definitions; set only in the global table (SIZEOF in constant expressions)
         self.struct_registry: StructRegistry | None = None
+        # Procedures and functions, for @name; set only in the global table
+        self.routines: tuple[ProcTable, FuncTable] | None = None
         # Name of the owning procedure for local symbol tables (empty for globals)
         self._proc_name: str = ""
 
@@ -369,6 +371,11 @@ class FuncTable:
         if f.name in self._funcs:
             raise SemanticError(f"Function '{f.name}' already defined", node=node)
         self._funcs[f.name] = f
+
+    # Counterpart of ProcTable.defines().
+    def defines(self, name: str) -> bool:
+        """True when a function of this name exists."""
+        return name in self._funcs
 
     def lookup(self, name: str, node=None) -> FuncSymbol:
         """Look up a function symbol by name."""

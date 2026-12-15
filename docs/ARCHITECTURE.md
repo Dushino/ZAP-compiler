@@ -158,6 +158,7 @@ Handled in `sema_expr.py` by `ExprTypeChecker`:
 
 - **Promotion**: `promote(a, b)` → LONG if either is LONG; WORD if either is WORD/pointer; otherwise BYTE.
 - **Pointer arithmetic**: Only `pointer + value` and `pointer - value` are allowed; result is same pointer type. The value must be BYTE or WORD like an index (`_check_not_long()`).
+- **Addresses**: `@x` is a pointer to the type of `x` (kind `ADDR`), `@routine` a WORD value (`sema_shared.routine_operand()`, tables in `SymbolTable.routines`). `CodeGen._static_address()` recognises every address that the linker can compute; `_wide_operand_bytes()` returns it as immediate operands and `_linker_constant()` as data. Routines whose address is used are in `WriteAnalysis.called_from_anywhere`: own storage for their locals, and every ASM block may call them.
 - **Struct restrictions**: Structs cannot appear in arithmetic or bitwise expressions; only assignment and address-of are valid.
 - **Compound assignment** (`+=`, `-=`, etc.): Desugared at parse time in `parser.py:parse_assign()` to `lhs = lhs op rhs` with the same object on both sides. `compound_assign.py` recognises it by this identity and stores what must not be evaluated twice (calls, volatile values, variables that `rhs` can change) in hidden local variables `_ONCE_n`: `a[f()] += 1` → `T = f()`, `a[T] = a[T] + 1`.
 - **Array subscript chains**: Intermediate subscripts yield `ADDR`; final subscript yields `LVALUE`.
@@ -385,8 +386,11 @@ Liveness of registers, flags and memory is computed over the whole program:
 - `JSR f`: what `f` reads, and what is live after the call and can pass through `f`; the math
   routines read only `__MATH0/1` and `__TMPn`;
 - `RTS`: what is live after the calls that can return there, and the registers that the routine
-  keeps. If it can be called from an unknown place (ASM block, table, module export), a
+  keeps. If it can be called from an unknown place (ASM block, table, `#KEEP`, `#EXPORT`), a
   function needs all registers and a procedure none; slot-shared locals and `__TMPn` are dead.
+
+An ASM block changes everything that it can reach. What its last instructions do, behind the last label of the block,
+is known afterwards (`AsmBlock.tail`), unless the block contains something else than instructions (macro, data, `.if`).
 
 Rewrites, applied to a segment until nothing changes (after each one the state is updated
 only where it can differ):

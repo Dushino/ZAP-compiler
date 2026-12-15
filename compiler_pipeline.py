@@ -13,7 +13,7 @@ and post-processing (peephole, jump threading, label cleanup).
 
 import re
 from ast_nodes import (Program, ProcDecl, FuncDecl, IncbinDirective, StructDef, EnumDecl, AsmBlock, Declaration, ExprInit,
-                       ForStmt, Identifier, RepeatUntilStmt, WhileStmt)
+                       ForStmt, Identifier, RepeatUntilStmt, UnOp, WhileStmt)
 from constsubst import subst_const
 from symbols import GLOBAL_SCOPE, SymbolTable, ProcTable, FuncTable, StructRegistry, Symbol, SemType, StructInfo
 from sema import DeclarationAnalyzer, StructAnalyzer, UnionAnalyzer, EnumAnalyzer
@@ -36,11 +36,12 @@ from typing import Any, Callable, cast
 
 
 def _make_global_callbacks(ctx, global_symtab):
-    """Return (on_identifier, on_call_expr) callbacks for the global-analysis pass.
+    """Return (on_identifier, on_call_expr, on_unary_expr) callbacks for the global-analysis pass.
 
-    Both callbacks populate the mutable ctx dict:
+    The callbacks populate the mutable ctx dict:
         ctx['used_globals'] — symbol keys of referenced global variables
         ctx['func_calls']   — names of functions called in expressions
+        ctx['proc_calls']   — with func_calls: routines whose address is used (@name)
     """
     def on_ident(node):
         # Mark global usage (locals shadow automatically via scope lookup).
@@ -53,7 +54,12 @@ def _make_global_callbacks(ctx, global_symtab):
         if node.name.upper() not in PART_BUILTINS:
             ctx["func_calls"].add(node.name)
 
-    return on_ident, on_call
+    def on_unary(node):
+        if node.op == UnOp.ADDROF and isinstance(node.expr, Identifier) and any(t.defines(node.expr.name) for t in global_symtab.routines or ()):
+            ctx["proc_calls"].add(node.expr.name)
+            ctx["func_calls"].add(node.expr.name)
+
+    return on_ident, on_call, on_unary
 
 
 def _walk_expr(expr, ctx, global_symtab):
@@ -63,8 +69,8 @@ def _walk_expr(expr, ctx, global_symtab):
     Traversal is handled by walk_expr() in ast_walker.py; this wrapper
     supplies the Identifier and CallExpr callbacks for the global-analysis pass.
     """
-    on_ident, on_call = _make_global_callbacks(ctx, global_symtab)
-    walk_expr(expr, on_identifier=on_ident, on_call_expr=on_call)
+    on_ident, on_call, on_unary = _make_global_callbacks(ctx, global_symtab)
+    walk_expr(expr, on_identifier=on_ident, on_call_expr=on_call, on_unary_expr=on_unary)
 
 
 def _walk_stmt(stmt, ctx, global_symtab):
@@ -78,7 +84,7 @@ def _walk_stmt(stmt, ctx, global_symtab):
     Names in ASM blocks count as used globals and called routines, so that what is
     used only from inline assembly is not pruned.
     """
-    on_ident, on_call_e = _make_global_callbacks(ctx, global_symtab)
+    on_ident, on_call_e, on_unary = _make_global_callbacks(ctx, global_symtab)
 
     def on_call_s(node):
         # Parser emits CallStmt for both proc calls and func calls used as
@@ -92,7 +98,7 @@ def _walk_stmt(stmt, ctx, global_symtab):
         ctx["proc_calls"].update(names)
         ctx["func_calls"].update(names)
 
-    walk_stmt(stmt, on_call_stmt=on_call_s, on_identifier=on_ident, on_call_expr=on_call_e, on_asm=on_asm)
+    walk_stmt(stmt, on_call_stmt=on_call_s, on_identifier=on_ident, on_call_expr=on_call_e, on_unary_expr=on_unary, on_asm=on_asm)
 
 
 # Statements of a routine; the body of an #ASM routine is one ASM block.
@@ -108,8 +114,8 @@ def _walk_initializer(init, ctx, global_symtab):
     Traversal is handled by walk_initializer() in ast_walker.py; this wrapper
     supplies the Identifier and CallExpr callbacks for the global-analysis pass.
     """
-    on_ident, on_call = _make_global_callbacks(ctx, global_symtab)
-    walk_initializer(init, on_identifier=on_ident, on_call_expr=on_call)
+    on_ident, on_call, on_unary = _make_global_callbacks(ctx, global_symtab)
+    walk_initializer(init, on_identifier=on_ident, on_call_expr=on_call, on_unary_expr=on_unary)
 
 
 # Put the default parameter values into all calls that omit arguments.
@@ -1001,10 +1007,11 @@ def _warn_shared_with_interrupt(contexts: InterruptContexts, touched: set[str], 
 
 
 def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int, set[str]] | None = None,
-                          contexts: InterruptContexts | None = None) -> dict[str, str]:
+                          contexts: InterruptContexts | None = None, own_storage: set[str] = set()) -> dict[str, str]:
     """
     Perform liveness-based variable slot sharing.
     Returns a dict mapping system temp names to their assigned shared slots.
+    own_storage: routines whose variables are never shared (upper case).
     """
     from symbols import Symbol
 
@@ -1068,7 +1075,7 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
         """Register an eligible local symbol for liveness analysis."""
         if not is_eligible(sym):
             return
-        if sym.name.upper() in addr_taken.get(routine_name, set()):
+        if routine_name.upper() in own_storage or sym.name.upper() in addr_taken.get(routine_name, set()):
             return
         key = class_for(sym)
         if key is None:
@@ -1764,7 +1771,8 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
                     raise e
                 raise SemanticError(f"Function '{p.name}' conflicts with .define symbol", node=p)
     
-    # Initializers of globals (they may call functions, which are known now)
+    global_symtab.routines = (proc_table, func_table)
+    # Initializers of globals (they may call functions and use addresses of routines, which are known now)
     for d in program.decls:
         if isinstance(d, Declaration):
             decl_an.check_initializers(d)
@@ -1902,12 +1910,15 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         zp_start=zp_start,
     )
     cg.pure_asm_funcs = {cg.asm_symbol_name(af.ast.name).upper() for af in analyzed_funcs if getattr(af.ast, 'pure_asm', False)}
-    # Recompute exports to reflect pruned (removed) procs/funcs and globals
-    original_exports = set(getattr(program, 'exports', set()) or set())
-    final_proc_names = set(ap.ast.name for ap in analyzed_procs)
-    final_func_names = set(af.ast.name for af in analyzed_funcs)
-    final_global_names = set(sym.name for sym in global_symtab)
-    cg.exports = {name for name in original_exports if (name in final_proc_names or name in final_func_names or name in final_global_names)}
+    # What code outside of this program can use.  The output is one assembler file without .export, so only
+    # #KEEP and #EXPORT say that somebody unknown may call a routine or read a variable; a module that is
+    # checked alone has unknown callers for all its exported names.
+    outside = {r.ast.name for r in list(analyzed_procs) + list(analyzed_funcs) if r.ast.keep or r.ast.export}
+    outside |= {sym.name for sym in global_symtab if sym.is_keep or sym.export}
+    if module_mode:
+        outside |= (getattr(program, 'exports', None) or set()) & (
+            {r.ast.name for r in list(analyzed_procs) + list(analyzed_funcs)} | {sym.name for sym in global_symtab})
+    cg.exports = outside
 
     # Populate fixed-address labels EARLY (before code generation) to protect hardware variables
     # from peephole optimization. Fixed-address variables may have side effects on read/write.
@@ -1933,19 +1944,12 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         cg.gen_init(sym)
     
     # Collect and initialize static local variables (initialized once at program start)
-    static_locals = []
-    for proc in analyzed_procs:
-        for sym in proc.locals:
-            if sym.is_static:
-                static_locals.append(sym)
-    for func in analyzed_funcs:
-        for sym in func.locals:
-            if sym.is_static:
-                static_locals.append(sym)
-    
-    for sym in static_locals:
-        cg.gen_init(sym, is_global_init=True)
-    
+    for routine in list(analyzed_procs) + list(analyzed_funcs):
+        with cg.scope(routine.symtab):          # (names in the initializer)
+            for sym in routine.locals:
+                if sym.is_static:
+                    cg.gen_init(sym, is_global_init=True)
+
     # Emit module constructor calls (after all global/static inits), in dependency order
     for ctor in getattr(program, 'constructors', []) or []:
         cg.emit(f"\tJSR {cg.asm_symbol_name(ctor)}")
@@ -1987,7 +1991,8 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     cg.for_temp_map = for_temp_map
 
     # Liveness-based local sharing (after DCE updates)
-    system_temp_slots = share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map=for_temp_map, contexts=cg.contexts)
+    system_temp_slots = share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map=for_temp_map, contexts=cg.contexts,
+                                                own_storage=cg.writes.called_from_anywhere)
     
     # Update CodeGen with system temp slot assignments
     cg.system_temp_slots = system_temp_slots

@@ -13,8 +13,9 @@ loop changes it.  A variable is changed
   * in a called routine: a global variable when the routine, or a routine that it calls, assigns
     it; a local variable only when the routine can call itself;
   * through a pointer or by POKE: only when the program uses the address of the variable (@name);
-  * in an ASM block: every variable when the block is among the statements, the variables that it
-    mentions when it is in a called routine;
+  * in an ASM block: every variable when the block is among the statements; in a called routine the
+    variables that it mentions, and what a routine changes whose address the program uses (@name):
+    an ASM block can call it (JMP (vector));
   * by an interrupt handler (a procedure with #INTERRUPT, or a routine that ends with RTI or jumps
     to the operating system, and what it calls): such a global variable is never considered
     unchanged.
@@ -99,12 +100,15 @@ class WriteAnalysis:
         self.declared: set[str] = set()             # those with #INTERRUPT
         self.jsr: dict[str, set[str]] = {}          # routine → what its ASM blocks call with JSR
         self.called: set[str] = set()               # called by a statement or by JSR, not only mentioned
+        self.called_from_anywhere: set[str] = set()     # routines whose address is used, and what they call
         calls, handlers = self.calls, self.handlers
+        addressed: set[str] = set(self.taken)
+        with_asm: set[str] = set()
         for r in routines:
             name = r.ast.name.upper()
             body = self._statements(r)
             local = {sym.name.upper() for sym in all_locals(r)}
-            self.taken |= address_taken_names(body, r.locals) - local
+            addressed |= address_taken_names(body, r.locals) - local
             self.writes[name] = self._direct_writes(body) - local
             calls[name] = self._calls(body)
             if getattr(r.ast, 'interrupt', False):
@@ -116,6 +120,7 @@ class WriteAnalysis:
                 walk_stmt(st, on_call_stmt=lambda n: self.called.add(n.name.upper()),
                           on_call_expr=lambda n: self.called.add(n.name.upper()))
             for text in self._asm_texts(body):
+                with_asm.add(name)
                 mentioned |= asm_names(text)
                 self.jsr[name].update(m.upper() for m in _JSR_RE.findall(text))
                 if is_handler(text) and name not in handlers:
@@ -123,6 +128,7 @@ class WriteAnalysis:
             self.called |= self.jsr[name]
             self.taken |= mentioned
             self.writes[name] |= mentioned
+        self.taken |= addressed
         self.direct_calls = {name: {c for c in called if c in calls} for name, called in calls.items()}
         for name in calls:
             reached: set[str] = set()
@@ -139,6 +145,12 @@ class WriteAnalysis:
         for name, reached in calls.items():
             for callee in reached:
                 self.writes[name] |= direct[callee]
+        # (a handler with #INTERRUPT has its own context)
+        self.called_from_anywhere = {c for name in addressed & set(calls) - self.declared for c in {name} | calls[name]}
+        anywhere: set[str] = set().union(*(direct[name] for name in self.called_from_anywhere))
+        for name, reached in calls.items():
+            if not with_asm.isdisjoint({name} | reached):
+                self.writes[name] |= anywhere
         in_handlers = {callee for name in handlers for callee in {name} | calls[name]}
         for r in routines if handlers else ():
             name = r.ast.name.upper()

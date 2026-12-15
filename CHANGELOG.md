@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`@` gives the address of any object**: procedures and functions (`vector = @on_irq`, `const word jobs[2] = {@draw, @sound}`),
+  data behind pointers (`@p^`), addresses in constant arrays and structs. Addresses that the linker knows (`@arr + 5`,
+  `low(@wa[3])`, `@wa[5] - @wa[2]`) need no code.
+
 ### Changed
 
 - Structs, unions and enums of an included file without `.module` are visible like everything
@@ -108,6 +114,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   computed value need not wait on the stack; `arr[low(w)]` is `LDY w`.
 - **Structs of up to 6 bytes in small arrays** (`s = ps[i]`, `ps[i] = ps[j]`, also without `-O1`) are copied with index
   registers, without computing an address.
+- **Behind an `asm` block** that ends with a store (`sta _F$X`) the value is not loaded again.
+- **Routines of modules** are optimised like all others: the compiler knows all their calls. Only those with `#KEEP` or
+  `#EXPORT` can be called from outside of the program (1.5 % fewer cycles in the tests).
 - **65C02**: near jumps use `BRA`, one byte less (also without `-O1`).
 - Together the test programs are 6.5 % shorter and on average 8 % faster than before these eight changes
   (3.5 % and 4 % without `-O1`).
@@ -120,6 +129,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the right side contained such a comparison itself, or `long` arithmetic.
 - **`a[i] += g()`** when `g()` changes the global variable `i` (also `p^ += g()` with the pointer `p`): one element was read
   and another one written.
+- **Constant arrays and structs** (`const byte t[2] = {N, 1}`) used in a routine with its own constant `N` got the value of
+  the local one.
+- **`static` variables** can be initialized with constants of their routine (these were unknown, or the global ones
+  with the same name were used).
 - **`low(arr)` and `high(arr)`** with the name of an array gave its first two bytes instead of its address.
 - **A `long` value as an index or as the offset of a pointer** (`arr[l]`, `(p + l)^`) read or wrote a wrong
   element in nearly all cases. Both are an error now.

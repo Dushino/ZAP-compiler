@@ -1223,7 +1223,8 @@ Constant expressions, dead code, unused names and shared memory of locals are ha
 `-O1` adds an optimizer that follows the values of registers, flags and variables through the
 whole program: it removes repeated loads, stores that nobody reads and superfluous compares,
 uses registers for parameters and shortens branches. The contents of `asm` blocks are never
-changed.
+changed, but the code behind them is: after a block that ends with `sta _F$X`, the value of `x` is still in `A`
+and need not be loaded again.
 
 In loops the optimizer
 

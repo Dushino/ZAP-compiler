@@ -11,6 +11,7 @@ from constsubst import subst_const
 from errors import NotConstantError, SemanticError, warn_once
 from sema import const_literal
 from sema_types import ExprKind, ExprType
+from sema_shared import routine_operand
 from ast_nodes import (
     Expr, IntLiteral, StringLiteral, Identifier, DerefExpr, CallExpr,
     BinaryExpr, UnaryExpr, BinOp, UnOp, SubscriptExpr, FieldAccess, StructLiteral
@@ -57,6 +58,15 @@ class ExprTypeChecker:
         except (KeyError, SemanticError):
             return isinstance(expr, FieldAccess)    # EnumName.Member
         return False
+
+    # Error for a routine hidden in its module (#NOEXPORT).
+    def _check_routine_visible(self, name: str, node: Expr) -> None:
+        """The same rules as for a call."""
+        procs, funcs = cast(tuple, getattr(getattr(self.symtab, "parent", self.symtab), "routines"))
+        if procs.defines(name):
+            procs.lookup(name, getattr(node, "filename", "") or None, node=node)
+        else:
+            funcs.lookup(name, node=node)
 
     # Value of a constant expression.
     def _constant(self, expr: Expr) -> int | None:
@@ -348,20 +358,15 @@ class ExprTypeChecker:
         if isinstance(expr, UnaryExpr):
             # Handle address-of operator (@)
             if expr.op == UnOp.ADDROF:
-                # @ can only be applied to lvalues (variables, array elements, struct fields)
+                routine: str | None = routine_operand(expr.expr, self.symtab)
+                if routine is not None:
+                    self._check_routine_visible(routine, expr)
+                    return ExprType(SemType("WORD", False), ExprKind.VALUE)     # code has no element type
+                # everything else that can be addressed is in memory: variables, elements, fields, p^
                 operand_t: ExprType = self.check(expr.expr)
-                
-                # Check that operand is addressable
-                if isinstance(expr.expr, Identifier):
-                    # Variable address - always valid
-                    pass
-                elif isinstance(expr.expr, SubscriptExpr):
-                    # Array element address - valid
-                    pass
-                elif isinstance(expr.expr, FieldAccess):
-                    # Struct field address - valid
-                    pass
-                else:
+                if self._is_constant(expr.expr) and operand_t.kind == ExprKind.VALUE and not isinstance(expr.expr, IntLiteral):
+                    raise SemanticError("A constant has no address (only constant arrays and structs are in memory)", node=expr)
+                if not isinstance(expr.expr, (Identifier, SubscriptExpr, FieldAccess, DerefExpr)):
                     raise SemanticError("Cannot take address of this expression", node=expr)
                 
                 # Address-of always returns WORD pointer to the operand's type

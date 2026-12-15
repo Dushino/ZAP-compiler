@@ -350,7 +350,21 @@ error: Invalid pointer comparison
 error: Cannot take address of this expression
 ```
 **Cause**: `@` is used with a value that is not stored in memory, such as `@(i + 1)`.
-**Fix**: Use `@` with a variable, an array element or a struct field.
+**Fix**: Use `@` with a variable, an array element, a struct field, `p^`, a procedure or a function.
+
+### A constant has no address
+```
+error: A constant has no address (only constant arrays and structs are in memory)
+```
+**Cause**: `@` is used with a named constant or an enum member. The compiler writes its value into the instructions.
+**Fix**: Use a variable or a constant array (`const byte table[1] = {5}`, `@table`).
+
+### An address does not fit into a BYTE, use LOW() or HIGH()
+```
+error: An address does not fit into a BYTE, use LOW() or HIGH()
+```
+**Cause**: The address of a variable or a routine is in the initializer of constant `byte` data.
+**Fix**: Use `low(@name)` and `high(@name)` in two tables, or a table of `word`.
 
 ### SWITCH errors
 ```
