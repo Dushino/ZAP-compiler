@@ -24,9 +24,13 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-makefile.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-batch.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-asm6502.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-c.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-rust.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-<!-- Custom ZAP! language definition -->
+<!-- Custom ZAP! language definition (```zap and ```zap-syntax) and ca65 assembly with 65C02 instructions (```asm) -->
 <script src="{{ '/assets/prism/prism-zap.js' | relative_url }}" defer></script>
+<script src="{{ '/assets/prism/prism-asm.js' | relative_url }}" defer></script>
 
 <!-- Fix up code blocks: kramdown+Rouge wraps fenced blocks with
      <div class="language-xxx highlighter-rouge"> but Prism needs

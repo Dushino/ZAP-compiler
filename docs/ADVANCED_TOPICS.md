@@ -28,9 +28,11 @@ We encourage all users of this software to contribute to humanitarian efforts in
 8. [Advanced Patterns](#advanced-patterns)
 9. [Debugging Assembly Output](#debugging-assembly-output)
 10. [Compiler Internals](#compiler-internals)
-11. [Memory Allocation Details](#memory-allocation-details)
-12. [Safety Features](#safety-features)
-13. [Debugger Symbol Support](#debugger-symbol-support)
+11. [Best Practices](#best-practices)
+12. [Troubleshooting Advanced Issues](#troubleshooting-advanced-issues)
+13. [Memory Allocation Details](#memory-allocation-details)
+14. [Safety Features](#safety-features)
+15. [Debugger Symbol Support](#debugger-symbol-support)
 
 ---
 
@@ -332,53 +334,56 @@ end
 **Use Cases:**
 
 1. **Call counters:**
-```zap
-func byte get_object_id()
-    static byte next_id = 1
-    byte id = next_id
-    next_id = next_id + 1
-    return id
-end
-```
+
+   ```zap
+   func byte get_object_id()
+       static byte next_id = 1
+       byte id = next_id
+       next_id = next_id + 1
+       return id
+   end
+   ```
 
 2. **State machines:**
-```zap
-proc game_state()
-    static byte state = 0  ; 0=menu, 1=playing, 2=paused
-    
-    if state == 0
-        ; Handle menu
-        state = 1
-    elseif state == 1
-        ; Handle game
-        if player_pressed_pause
-            state = 2
-        end
-    elseif state == 2
-        ; Handle pause
-        if player_pressed_resume
-            state = 1
-        end
-    end
-end
-```
-See also ENUM and SWITCH for state machines implementation.
 
+   ```zap
+   proc game_state()
+       static byte state = 0  ; 0=menu, 1=playing, 2=paused
+
+       if state == 0
+           ; Handle menu
+           state = 1
+       elseif state == 1
+           ; Handle game
+           if player_pressed_pause
+               state = 2
+           end
+       elseif state == 2
+           ; Handle pause
+           if player_pressed_resume
+               state = 1
+           end
+       end
+   end
+   ```
+
+   `enum` and `switch` make such a state machine easier to read.
 
 3. **Resource pools:**
-```zap
-const byte MAX_SPRITES = 10
 
-func byte allocate_sprite()
-    static byte sprite_count = 0
+   ```zap
+   const byte MAX_SPRITES = 10
 
-    if sprite_count == MAX_SPRITES
-        return 255  ; no sprite is free
-    end
-    sprite_count = sprite_count + 1
-    return sprite_count - 1
-end
-```
+   func byte allocate_sprite()
+       static byte sprite_count = 0
+
+       if sprite_count == MAX_SPRITES
+           return 255  ; no sprite is free
+       end
+       sprite_count = sprite_count + 1
+       return sprite_count - 1
+   end
+   ```
 
 **Memory Considerations:**
 
@@ -504,7 +509,7 @@ The compiler generates many internal labels and helpers that use `__` prefix. Yo
 
 Core 6502 working registers in zero page:
 
-```
+```asm
 __TMP0, __TMP1, __TMP2, __TMP3, __TMP4, __TMP5  ; Temporaries (2 bytes each)
 __MATH_STACK    ; Intermediate results (as many bytes as the program needs, at most 32)
 __MATH0         ; Math operand 0 and result (4 bytes)
@@ -520,7 +525,7 @@ The compiler generates helper routines for complex operations:
 
 **Arithmetic** (the name gives the width of the operands; `_A` / `_AX`: the right operand is
 in registers):
-```
+```asm
 __MUL8, __MUL16_8, __MUL16, __MUL32       ; multiplication
 __DIV8, __DIV16_8, __DIV16, __DIV32       ; division
 __MOD8, __MOD16_8, __MOD16, __MOD32       ; modulo
@@ -531,7 +536,7 @@ __LSHIFT32, __RSHIFT32                    ; 32-bit shifts
 8- and 16-bit addition, subtraction, bit operations and comparisons are inline code.
 
 **Memory operations:**
-```
+```asm
 __COPY_BYTES16  ; copy more than 256 bytes (TMP0=source, TMP2=destination, TMP4=count)
 __MEMCMP        ; compare two structs
 ```
@@ -554,7 +559,7 @@ end
 ```
 
 The labels describe the structure (the numbers are unique in the whole program):
-```
+```asm
 __ZAP_while_*, __ZAP_while_body_*, __ZAP_endwhile_*   ; WHILE
 __ZAP_repeat_*, __ZAP_repeat_cond_*, __ZAP_endrepeat_*  ; REPEAT
 __ZAP_for_body_*, __ZAP_for_cont_*, __ZAP_endfor_*    ; FOR
@@ -595,7 +600,7 @@ counts as changed by every call.
 The test sits at the bottom of the loop, so each iteration runs one backward branch and
 no `JMP`:
 
-```
+```asm
         LDA #0 / STA i          ; i = start
         [entry test]            ; omitted when start < end is known at compile time;
                                 ; a BYTE or LONG test is duplicated here; for i = 0 to n
@@ -619,7 +624,7 @@ with a `long` as with a `word` variable.
 
 A `while` loop has the same shape. It is entered at the test, and `continue` goes there, too:
 
-```
+```asm
         JMP __ZAP_while_N       ; -O1: omitted when the result of the first test is known
 __ZAP_while_body_N:
         ...                     ; body
@@ -718,7 +723,7 @@ The selector is evaluated once. A `byte` selector stays in A, a `word` selector 
 all share one high byte, is compared straight from the variable, or from `__MATH0` when it
 is an expression. Case values are compared as immediates, grouped by their high bytes:
 
-```
+```asm
         LDA sel / LDX sel+1     ; word selector, cases $0010, $0120, $0121
         CPX #$00
         BNE __ZAP_switch_next_1
@@ -748,7 +753,7 @@ byte data[] = {1, 2, 3, 4, 5}
 ```
 
 Generates:
-```
+```asm
 __STR_DATA_1:    .byte "Hello", $00
 __ARRAY_DATA_1:  .byte $01, $02, $03, $04, $05
 ```
@@ -757,7 +762,7 @@ __ARRAY_DATA_1:  .byte $01, $02, $03, $04, $05
 
 When the compiler optimizes locals by sharing memory slots:
 
-```
+```asm
 __LVSLOT_1:  .res 2
 __LVSLOT_2:  .res 1
 ```
@@ -1549,7 +1554,7 @@ end
 ```
 
 `#NOEXPORT` hides a procedure or a type of a module, see
-[Declaration Modifiers](ZAP_LANGUAGE_REFERENCE.md#declaration-modifiers-keep-noexport-export-rd-wr-asm-).
+[Declaration Modifiers](ZAP_LANGUAGE_REFERENCE.md#declaration-modifiers-keep-noexport-export-rd-wr-asm-interrupt-copy-).
 
 ### Include Organization
 
@@ -1664,7 +1669,7 @@ end
 
 The generated file contains the usage of the zero-page, for example:
 
-```
+```asm
 ; ZP usage: 35 of 126 bytes ($82-$A4), 91 free
 ```
 

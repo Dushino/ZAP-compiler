@@ -313,6 +313,86 @@ def check_port_write(lhs, symtab, debug: dict, stmt) -> None:
         raise err
 
 
+def _const_storage(node, symtab, type_of) -> tuple[Symbol, bool] | None:
+    """(constant, through a pointer) when a write to the lvalue node changes a constant.
+
+    Follows elements and fields to the variable.  A step through a pointer (p^, p^.f,
+    p[i] of a pointer) leaves the variable: only a pointer made of the address of a
+    constant (@c, @c[i], @c + n) still writes into it.
+    """
+    from ast_nodes import Identifier, SubscriptExpr, FieldAccess, DerefExpr, BinaryExpr
+    from sema_types import ExprKind
+    pointer = None
+    while pointer is None:
+        if isinstance(node, Identifier):
+            try:
+                sym = symtab.lookup(node.name)
+            except KeyError:
+                return None
+            return (sym, False) if sym.is_const else None
+        if isinstance(node, FieldAccess) and not node.is_deref:
+            node = node.object
+        elif isinstance(node, FieldAccess):
+            pointer = node.object.pointer if isinstance(node.object, DerefExpr) else node.object
+        elif isinstance(node, DerefExpr):
+            pointer = node.pointer
+        elif isinstance(node, SubscriptExpr):
+            if isinstance(node.array, Identifier):
+                try:
+                    base_sym = symtab.lookup(node.array.name)
+                except KeyError:
+                    return None
+                through = base_sym.type.is_pointer and not base_sym.is_array
+            else:
+                try:
+                    base = type_of(node.array)
+                except SemanticError:
+                    base = None                 # a row of an array with several dimensions
+                through = base is not None and base.sem_type.is_pointer and base.kind != ExprKind.ADDR
+            if through:
+                pointer = node.array            # the value of a pointer, not an array
+            else:
+                node = node.array
+        else:
+            return None
+    while isinstance(pointer, BinaryExpr):      # @c + n, n + @c
+        left = _const_storage_of_address(pointer.left, symtab, type_of)
+        if left:
+            return left
+        pointer = pointer.right
+    return _const_storage_of_address(pointer, symtab, type_of)
+
+
+def _const_storage_of_address(expr, symtab, type_of) -> tuple[Symbol, bool] | None:
+    """(constant, True) when expr is the address of (a part of) a constant."""
+    from ast_nodes import UnaryExpr, UnOp
+    if isinstance(expr, UnaryExpr) and expr.op == UnOp.ADDROF:
+        found = _const_storage(expr.expr, symtab, type_of)
+        return (found[0], True) if found else None
+    return None
+
+
+def check_const_write(lhs, symtab, type_of) -> None:
+    """Raise SemanticError if an assignment to lhs changes constant data.
+
+    Every routine is checked here, also one that is never called.  type_of(expr) gives
+    the ExprType of a part of lhs.  The error has no position: the caller attaches the
+    position of the statement.
+    """
+    from ast_nodes import Identifier
+    found = _const_storage(lhs, symtab, type_of)
+    if not found:
+        return
+    sym, through_pointer = found
+    if through_pointer:
+        raise SemanticError(f"Cannot write through pointer to const '{sym.name}'")
+    if isinstance(lhs, Identifier):
+        raise SemanticError(f"Cannot assign to const variable '{sym.name}'")
+    if sym.is_array:
+        raise SemanticError(f"Cannot assign to element of const array '{sym.name}'")
+    raise SemanticError(f"Cannot assign to field of const struct '{sym.name}'")
+
+
 # ---------------------------------------------------------------------------
 # Local symbol table construction
 # ---------------------------------------------------------------------------
@@ -648,13 +728,13 @@ def validate_body_exprs(
 
     Statement types handled
     -----------------------
-    AssignStmt      LHS (write context) then RHS; port-write check; init tracking
+    AssignStmt      LHS (write context) then RHS; port-write and const-write checks; init tracking
     CallStmt        delegated to on_call_stmt if provided; skipped if None
     ReturnStmt      delegated to on_return_stmt if provided; skipped if None
     IfStmt          cond checked; then/else recursed; init set intersected
     WhileStmt       cond checked; body recursed
     RepeatUntilStmt body recursed; cond checked after; init propagated from body
-    ForStmt         start/end/step checked; loop var marked initialized; body recursed
+    ForStmt         loop var not const; start/end/step checked; loop var marked initialized; body recursed
     SwitchStmt      expr checked; case labels validated (constant, in-range, unique);
                     case bodies recursed; init set intersected across all cases
     """
@@ -673,6 +753,13 @@ def validate_body_exprs(
             on_call_stmt=on_call_stmt, on_return_stmt=on_return_stmt, exits=body_exits,
         )
 
+    def _check_const_write(lhs, stmt) -> None:
+        """check_const_write with the position of the statement."""
+        try:
+            check_const_write(lhs, symtab, lambda e: validate_expr_fn(e, stmt, read_check_enabled=False))
+        except SemanticError as e:
+            _raise_with_stmt_info(e, debug, stmt)
+
     def _check_uninit(expr, stmt) -> None:
         """check_uninitialized with stmt source-location attached on error."""
         try:
@@ -690,6 +777,7 @@ def validate_body_exprs(
             if not isinstance(st.lhs, Identifier):
                 _check_uninit(st.lhs, st)       # indices and pointers of the target are read
             check_port_write(st.lhs, symtab, debug, st)
+            _check_const_write(st.lhs, st)
             mark_initialized_from_lhs(st.lhs, symtab, routine_name, initialized)
 
         elif on_call_stmt is not None and isinstance(st, CallStmt):
@@ -723,6 +811,7 @@ def validate_body_exprs(
             initialized = initialized.intersection(*loop.breaks)
 
         elif isinstance(st, ForStmt):
+            _check_const_write(st.var, st)
             validate_expr_fn(st.start, st)
             _check_uninit(st.start, st)
             validate_expr_fn(st.end, st)

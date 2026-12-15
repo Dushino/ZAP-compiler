@@ -1,6 +1,6 @@
 ; The warning is printed before the error
 word r
-const word R0 = 1
+; (the error must come later than the analysis of the calls)
 func word fac(word n)
     if n < 2
         return 1
@@ -9,5 +9,5 @@ func word fac(word n)
 end
 proc main()
     r = fac(5)
-    R0 = 2
+    r = { 1, 2 }    ; an error of the code generation, after the warning
 end

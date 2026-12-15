@@ -26,8 +26,11 @@ We encourage all users of this software to contribute to humanitarian efforts in
 6. [Making Decisions](#making-decisions)
 7. [Loops](#loops)
 8. [Functions and Procedures](#functions-and-procedures)
-9. [Troubleshooting](#troubleshooting)
-10. [Next Steps](#next-steps)
+9. [Arrays](#arrays)
+10. [Troubleshooting](#troubleshooting)
+11. [Next Steps](#next-steps)
+12. [Key Takeaways](#key-takeaways)
+13. [Appendix: Cheat Sheet](#appendix-cheat-sheet)
 
 ---
 
@@ -1022,7 +1025,7 @@ const byte MAX = 10    ; Constant
 ```
 
 ### Control Flow
-```text
+```zap-syntax
 if x == 5 ... elseif x == 3 ... else ... end
 while x < 10 ... end
 for i = 0 to 9 ... end              (i = 0 ... 8)
@@ -1034,7 +1037,7 @@ return [value]
 ```
 
 ### Functions & Procedures
-```text
+```zap-syntax
 proc name(params) ... end
 func type name(params) ... return value end
 name(args)

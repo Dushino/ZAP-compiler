@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The pointer returned by a function is used directly**: `f()^`, `f()[i]`, `(f() + 1)^`, `f()^.field`, also as the
   target of an assignment (`slot(k)^ = 5`). It had to be copied to a pointer variable first.
 
+### Documentation
+
+- The website colours `volatile`, `port`, `union`, all attributes (`#ASM`, `#INTERRUPT`, `#COPY`, `#ZP`, `#BSS`) and
+  assembly with 65C02 instructions; syntax forms (```` ```zap-syntax ````) are coloured, too, but not compiled by the
+  documentation check. Words that the language does not have (`exit`, `procx`, `funcx`, `TRUE`, `FALSE`, `NULL`) are
+  no longer coloured, also in the VS Code extension.
+- Examples in numbered lists lost 3 spaces of their indentation on the website; the two sections on `switch` are one,
+  the rules and uses of `static` stand with `static`, which also explains its difference from `volatile` and `-O1`.
+  Complete tables of contents, two links that led nowhere.
+
 ### Tests
 
 - A pass test can have a `.expect` file with expectations about the generated code, checked in every variant; the
@@ -26,6 +36,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `memcpy` (lib/string.zap) with the destination above the source copied the last up to 255 bytes from a wrong
   place.
+
+### Fixed — writes to constants that were accepted
+
+- An assignment to a constant was checked only in routines that are called: `K = 2`, `table[0] = 1`, `c.x = 1` and
+  `(@table + 1)^ = 0` in a routine that nothing calls compiled.
+- Nested targets were not checked at all: `c.inner.x = 1`, `c.list[1] = 1`, `cs[1].x = 1` and `t[1][0] = 1` changed
+  constant data.
+
+### Fixed — wrong errors
+
+- `@c` of a `const` struct was rejected ("A constant has no address"); constant structs are in memory like constant
+  arrays.
+- `SCREEN[3] = 1` with a constant pointer (`const byte ^SCREEN = $BC40`) was rejected as an element of a constant
+  array; like `SCREEN^ = 1` it writes to the memory behind the pointer.
 
 ### Fixed — programs that could not be assembled
 

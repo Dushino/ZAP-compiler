@@ -6991,65 +6991,14 @@ class CodeGen:
         if not isinstance(lhs, (Identifier, DerefExpr, SubscriptExpr, FieldAccess)):
             self._raise_error("Left side of assignment is not assignable")
         
-        # Check for const violation: can't assign to const variables, const array elements, or const struct fields
-        if isinstance(lhs, Identifier):
-            try:
-                sym: Symbol = self.current_symtab.lookup(lhs.name)
-            except KeyError:
-                raise SemanticError(f"Variable '{lhs.name}' is not defined", node=lhs)
-            if sym.is_const:
-                self._raise_error(f"Cannot assign to const variable '{lhs.name}'")
-        elif isinstance(lhs, DerefExpr):
-            # Check if writing through a pointer to a const variable
-            # Catches patterns like (@const_arr + 1)^ = val
-            def _find_const_addr_target(expr) -> str | None:
-                """Walk expression tree looking for @const_variable."""
-                from ast_nodes import UnaryExpr, BinaryExpr, Identifier
-                from ast_nodes import UnOp
-                if isinstance(expr, UnaryExpr) and expr.op == UnOp.ADDROF:
-                    if isinstance(expr.expr, Identifier):
-                        try:
-                            s = self.current_symtab.lookup(expr.expr.name)
-                            if s.is_const:
-                                return expr.expr.name
-                        except KeyError:
-                            pass
-                    elif isinstance(expr.expr, SubscriptExpr):
-                        if isinstance(expr.expr.array, Identifier):
-                            try:
-                                s = self.current_symtab.lookup(expr.expr.array.name)
-                                if s.is_const:
-                                    return expr.expr.array.name
-                            except KeyError:
-                                pass
-                elif isinstance(expr, BinaryExpr):
-                    return _find_const_addr_target(expr.left) or _find_const_addr_target(expr.right)
-                return None
-
-            const_name = _find_const_addr_target(lhs.pointer)
-            if const_name:
-                self._raise_error(f"Cannot write through pointer to const '{const_name}'")
-        elif isinstance(lhs, SubscriptExpr):
-            # Check if modifying an element of a const array
-            if isinstance(lhs.array, Identifier):
-                try:
-                    sym: Symbol = self.current_symtab.lookup(lhs.array.name)
-                except KeyError:
-                    raise SemanticError(f"Variable '{lhs.array.name}' is not defined", node=lhs.array)
-                if sym.is_const:
-                    self._raise_error(f"Cannot assign to element of const array '{lhs.array.name}'")
-                    
+        # Writes to constants are rejected by sema_shared.check_const_write (every routine)
+        if isinstance(lhs, SubscriptExpr):
             # Small arrays (whole storage <= 256 bytes, constant or BYTE indices, any number
             # of dimensions): direct base+offset,X/Y stores without a TMP0 pointer.
             if self._gen_indexed_array_store(lhs, rhs, lhs_t):
                 return
 
         elif isinstance(lhs, FieldAccess):
-            # Check if accessing a field of a const struct
-            if isinstance(lhs.object, Identifier):
-                sym: Symbol = self.current_symtab.lookup(lhs.object.name)
-                if sym.is_const:
-                    self._raise_error(f"Cannot assign to field of const struct '{lhs.object.name}'")
             # Field of an element of a small struct array: arr[i].f = v → STA arr+off,X/Y
             if self._gen_indexed_array_store(lhs, rhs, lhs_t):
                 return
@@ -7339,10 +7288,6 @@ class CodeGen:
         if isinstance(lhs, Identifier):
 
             sym: Symbol = self.current_symtab.lookup(lhs.name)
-
-            if sym.is_const:
-                self._raise_error("Cannot assign to const")
-
             asm: str = sym.asm_name()
             if sym.type.base == "BYTE" and not sym.type.is_pointer:
                 self.emit(f"\tSTA {asm}")

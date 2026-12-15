@@ -35,6 +35,13 @@ We encourage all users of this software to contribute to humanitarian efforts in
 12. [Module System](#module-system)
 13. [Directives](#directives)
 14. [Advanced Topics](#advanced-topics)
+15. [Common Patterns](#common-patterns)
+16. [Compilation and Linking](#compilation-and-linking)
+17. [Error Messages and Debugging](#error-messages-and-debugging)
+18. [Performance Considerations](#performance-considerations)
+19. [Appendix: Complete Example Program](#appendix-complete-example-program)
+20. [Revision History](#revision-history)
+21. [Additional Resources](#additional-resources)
 
 ---
 
@@ -56,7 +63,7 @@ zapc -6502 -O1 program.zap -o program.s
 ```
 
 This generates 6502 assembly code for the ca65 assembler. Without `-6502` the compiler
-generates code for the 65C02. See [Compilation](#compilation-1) for all options and for
+generates code for the 65C02. See [Compilation and Linking](#compilation-and-linking) for all options and for
 assembling and linking.
 
 ---
@@ -250,9 +257,22 @@ The initializer is a [constant expression](#constant-expressions).
 The `const` modifier can be applied to any variable type. Constant values are evaluated at compile-time and cannot be modified at runtime. This includes:
 
 - **Scalars** (byte, word, long)
-- **Pointers** (byte ^, word ^, long ^)
+- **Pointers** (byte ^, word ^, long ^): the pointer cannot change, but the memory it points to
+  can be written: `SCREEN^ = 1` and `SCREEN[3] = 1` are allowed
 - **Arrays** (array elements cannot be modified)
-- **Structs** (struct instances cannot be modified, nor can their fields)
+- **Structs** (struct instances cannot be modified, nor can their fields, also nested ones)
+
+Constant scalars and pointers have no memory: the compiler writes their values into the
+instructions. Constant arrays and structs are in memory, so `@arr` and `@p` give their address;
+writing through such an address (`(@arr + 1)^ = 0`) is an error as well. Every routine is
+checked, also one that is never called.
+
+As in C, the check covers only a write in which the constant itself appears. Once its address
+is in a pointer variable or a parameter, or is given to `poke()`, the compiler does not follow
+where the pointer points: `byte ^p = @arr` / `p[1] = 0` is accepted and changes the constant
+array. A constant can therefore give the address of a hardware register that the program writes
+to (`const word AUDC1 = $D201`, `poke(AUDC1 + 5, 0)`), but the constant itself never changes
+(`AUDC1 = $D202` is an error).
 
 Attempting to modify a const variable results in a compile-time error:
 
@@ -291,6 +311,98 @@ proc main()
     counter()  ; count becomes 3
 end
 ```
+
+**Rules:**
+
+- Can **only be used on local variables** (inside procedures/functions)
+- Cannot be combined with `const` modifier
+- **Must have an initializer** - static variables require an initial value
+- The initializer is evaluated once at program startup
+- The variable retains its value between calls
+
+**Invalid usage:**
+
+```zap
+static byte global_var = 5      ; ERROR: static only for local variables
+
+proc test()
+    static byte x              ; ERROR: static requires initializer
+end
+
+proc test2()
+    static const byte y = 10   ; ERROR: cannot combine static and const
+end
+```
+
+**`static`, global variables and optimisation**
+
+`static` decides where a local variable lives and for how long, nothing else. Without it a
+local exists only while its routine runs: routines that never run at the same time share the
+memory of their locals, and the initializer is executed at every call (see
+[Lifetime of Local Variables](#lifetime-of-local-variables)). With `static` the local gets
+its own memory like a global variable: its value survives between calls and its initializer
+is executed once. A global variable always has its own memory, so `static` would mean
+nothing for it and is not allowed there.
+
+Optimisation (`-O1`) is a different matter. It treats global, static and other local
+variables alike and never changes a value that the program sees: it only leaves out loads and
+stores that cannot change anything, for example it uses a value that is still in a register
+instead of reading the variable again. That is correct because nothing but the program
+accesses the variable between two of its statements. When something else can (an interrupt
+handler, the hardware), declare the variable
+[`volatile`](#volatile---variables-shared-with-interrupts-or-hardware); that is possible for
+global and local variables, also together with `static`.
+
+| Variable | Memory | Value between calls | Initializer executed | `-O1` may reuse a value it has read or written |
+|----------|--------|---------------------|----------------------|------------------------------------------------|
+| local | only while its routine runs, shared with other routines | lost | at every call | yes |
+| `static` local | its own, the whole time | kept | once, at the start | yes |
+| global | its own, the whole time | kept | once, at the start | yes |
+| `volatile` (any of the above) | as above | as above | as above | no: every access in the source is performed |
+
+**Common use cases:**
+
+1. **Call counters and sequences:**
+
+   ```zap
+   func byte get_next_id()
+       static byte next_id = 1
+       byte result = next_id
+       next_id = next_id + 1
+       return result
+   end
+   ```
+
+2. **State machines:**
+
+   ```zap
+   proc update_game_state()
+       static byte state = 0  ; 0=init, 1=running, 2=paused
+
+       if state == 0
+           initialize_game()
+           state = 1
+       elseif state == 1
+           run_game()
+       elseif state == 2
+           handle_pause()
+       end
+   end
+   ```
+
+3. **Resource tracking:**
+
+   ```zap
+   func byte allocate_handle()
+       static byte handle_count = 0
+
+       if handle_count < 10
+           handle_count = handle_count + 1
+           return handle_count - 1
+       end
+       return 255  ; no handle is free
+   end
+   ```
 
 #### volatile - Variables Shared with Interrupts or Hardware
 
@@ -351,9 +463,6 @@ volatile byte ^vp = @flag      ; every vp^ reads memory
 while vp^ == 0                 ; never reduced to a single read
 end
 ```
-- A multi-byte value (`word`, `long`) is still read and written byte by byte. If an
-  interrupt can change it in the middle, disable interrupts around the access (`SEI` …
-  `CLI` in an `asm` block) or let the handler change only a single byte.
 
 #### port - Hardware Port Variables (port, #RD, #WR) 🔌
 
@@ -400,7 +509,7 @@ Enums provide a concise syntax for defining a set of named integer constants. Th
 
 **Syntax (END-style):**
 
-```text
+```zap-syntax
 enum [byte|word] Name
     ITEM1 [= expr]
     ITEM2
@@ -475,69 +584,6 @@ const word w1 = Big.A
 - Use enums for readable, self-documenting constants and to define sets of related identifiers or flags.
 - Enum members can be used wherever `const` values are allowed: initializers, array dimensions, compile-time expressions, arithmetic expressions (+, -, *, /, %), logical expressions (&&, ||, !), bitwise expressions (&, |, ^, <<, >>) and comparison operations (<, >, ==, <=, >=).
 - Only `.` is supported for qualification (colon `:` is not supported).
-
-#### Rules for static variables
-
-- Can **only be used on local variables** (inside procedures/functions)
-- Cannot be combined with `const` modifier
-- **Must have an initializer** - static variables require an initial value
-- The initializer is evaluated once at program startup
-- The variable retains its value between calls
-
-**Invalid usage:**
-
-```zap
-static byte global_var = 5      ; ERROR: static only for local variables
-
-proc test()
-    static byte x              ; ERROR: static requires initializer
-end
-
-proc test2()
-    static const byte y = 10   ; ERROR: cannot combine static and const
-end
-```
-
-**Common use cases:**
-
-1. **Call counters and sequences:**
-```zap
-func byte get_next_id()
-    static byte next_id = 1
-    byte result = next_id
-    next_id = next_id + 1
-    return result
-end
-```
-
-2. **State machines:**
-```zap
-proc update_game_state()
-    static byte state = 0  ; 0=init, 1=running, 2=paused
-    
-    if state == 0
-        initialize_game()
-        state = 1
-    elseif state == 1
-        run_game()
-    elseif state == 2
-        handle_pause()
-    end
-end
-```
-
-3. **Resource tracking:**
-```zap
-func byte allocate_handle()
-    static byte handle_count = 0
-
-    if handle_count < 10
-        handle_count = handle_count + 1
-        return handle_count - 1
-    end
-    return 255  ; Error: no handles available
-end
-```
 
 #### Declaration Modifiers (#KEEP, #NOEXPORT, #EXPORT, #RD, #WR, #ASM, #INTERRUPT, #COPY) 🔖
 
@@ -753,7 +799,7 @@ See [Pointers](#pointers) section for detailed information.
 ### Variable Declaration
 
 Basic syntax:
-```text
+```zap-syntax
 [const | static | volatile | port] type [^]name [[size]] [@ address] [= initializer] [#modifiers]
 ```
 
@@ -1414,10 +1460,15 @@ Write a byte value to a memory address. Generates inline code — no function ca
 - When `addr` is constant and `value` is variable, generates `STA addr` (absolute store).
 - When `addr` is variable, uses indirect addressing via a ZP temporary (a WORD or pointer variable in zero page is used directly).
 - The write is always performed, as for a `volatile` variable.
+- `poke()` writes to any address and is not checked against constants: a named constant can
+  give the address of a hardware register, and even the address of constant data is accepted.
 
 ```zap
+const word AUDC1 = $D201    ; address of a POKEY register
+
 POKE($D020, 0)              ; write 0 to address $D020
 POKE(screen + offset, 255)  ; computed address
+POKE(AUDC1, $A8)            ; STA $D201
 ```
 
 #### peek(addr)
@@ -1574,31 +1625,32 @@ end
 
 The `elseif` keyword chains multiple conditions without nesting. Any number of `elseif` branches may appear between `if` and the optional `else`. Each condition is tested in order; the first true branch executes and the rest are skipped.
 
-### Switch Statement
+### switch Statement
 
 The `switch` statement selects a code block to execute based on the value of an expression. It supports `case` labels for specific values and an optional `default` label.
 
 **Syntax:**
 
-```text
+```zap-syntax
 switch expression
     case value1
-        statement1
+        statements
         break
     case value2
-        statement2
+    case value3
+        statements          ; for value2 and value3
         break
     default
-        statement3
+        statements
 end
 ```
 
 **Key Features:**
 
-1.  **Expression Type**: The switch expression can be a `byte`, `word`, `long` or pointer value.
-2.  **Case Labels**: Any [constant expression](#constant-expressions): `case 5`, `case MAX - 1`, `case 1 << 3`, `case Color.RED`, `case SIZEOF(Point)`. The value must fit into the type of the switch expression.
+1.  **Expression Type**: The switch expression can be a `byte`, `word`, `long` or pointer value: a variable, an array element, a struct field, a dereference (`p^`) or any other expression. An array name or a whole struct is rejected.
+2.  **Case Labels**: Any [constant expression](#constant-expressions): `case 5`, `case MAX - 1`, `case 1 << 3`, `case Color.RED`, `case SIZEOF(Point)`. The value must fit into the type of the switch expression. Variables and function calls are not allowed, and two labels with the same value are an error. Several labels written one below the other share the body that follows them.
 3.  **Fall-through**: ZAP! `switch` statements have **C-like fall-through behavior**. If a `case` block does not end with `break`, execution continues into the next `case` block.
-4.  **Default**: The `default` block executes if no case matches. It is optional.
+4.  **Default**: The `default` block executes if no case matches. It is optional and can appear only once.
 5.  **Break**: The `break` statement exits the `switch` structure.
 6.  **Continue**: The `continue` statement inside a `switch` is **not** a switch operation — it targets the nearest *enclosing loop* and jumps to its next iteration. This lets you skip the rest of the current loop iteration from inside a switch case.
 7.  **One-time dispatch**: The switch expression is evaluated once before any case body runs. Modifying the switch variable inside a case body does not cause a different case to be selected.
@@ -1637,6 +1689,35 @@ switch x
         y = 0
 end
 ; Result: If x is 1, y becomes 2.
+```
+
+**Example with several labels for one body:**
+
+```zap
+byte PLAYF4 @712
+const byte COLOR_RED1 = $22
+
+proc print_char(byte ch)
+    switch ch
+        case 13
+            putchar(10)   ; CRLF
+            putchar(13)
+            break
+        case 8
+            putchar(8)    ; Backspace
+            putchar(32)   ; Space to clear character
+            putchar(8)    ; Move back again
+            break
+        case 'a'
+        case 'b'
+        case 'c'
+            PLAYF4 = COLOR_RED1 + (ch - 'a') * 2
+            break
+        default
+            putchar(ch)
+            break
+    end
+end
 ```
 
 **Example without `default` (no match → continues normally):**
@@ -1704,8 +1785,8 @@ proc continue_in_switch()
     while i < 5
         i = i + 1
         switch i
-        case 3
-            continue    ; skip cnt++ for i==3; jumps to while condition check
+            case 3
+                continue    ; skip cnt++ for i==3; jumps to while condition check
         end
         cnt = cnt + 1   ; runs for i=1,2,4,5 — skipped when i==3
     end
@@ -1884,64 +1965,6 @@ proc deref_end_example()
         cnt = cnt + 1        ; i = 0, 1, 2, 3, 4, 5
     end
     ; cnt == 6
-end
-```
-
-### switch Statement
-
-The same rules in short: ZAP supports C-style `switch` with `case`, `default`, fallthrough, and `break`.
-
-```text
-switch expr
-    case value1
-        ; statements
-        break
-    case value2
-    case value3
-        ; stacked labels
-        break
-    default
-        ; optional default
-        break
-end
-```
-
-**Rules:**
-- **Selector.** It is evaluated once, before any `case` is tested. It can be a `byte`,
-  `word`, `long` or pointer value: a variable, an array element, a struct field, a
-  dereference (`p^`) or any expression. An array name or a whole struct is rejected.
-- `case` labels are constant expressions. Variables and function calls are not allowed.
-- `default` is optional but can appear only once.
-- Duplicate `case` values are an error.
-- Fallthrough is allowed: if a `case` body does not end with `break`, execution continues into the next case.
-- `break` exits the nearest `switch` or loop.
-
-Example:
-
-```zap
-byte PLAYF4 @712
-const byte COLOR_RED1 = $22
-
-proc print_char(byte ch)
-  switch ch
-    case 13
-        putchar(10)   ; CRLF
-        putchar(13)
-        break
-    case 8
-        putchar(8)    ; Backspace
-        putchar(32)   ; Space to clear character
-        putchar(8)    ; Move back again
-        break
-    case 'a'
-    case 'b'
-    case 'c'
-        PLAYF4 = COLOR_RED1 + (ch - 'a') * 2
-        break
-    default
-        putchar(ch)
-        break
-  end
 end
 ```
 
@@ -3324,7 +3347,9 @@ Point ^sptr = @pts
 **Rules:**
 - The `^` is required immediately after `(expr)` — `(expr) = val` without `^` is not valid.
 - Only `.field` access is allowed after `(expr)^` (for struct pointers).
-- Writing through a pointer derived from a `const` address is a compile error:
+- Writing through a pointer derived from a `const` address in the same expression is a compile
+  error (a pointer variable that holds such an address is not followed, see
+  [const](#const---constant-values)):
   ```zap
   const byte data[3] = {1, 2, 3}
 

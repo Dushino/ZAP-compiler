@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Do the examples in the documentation work?
 
-Every ```zap block of the *.md files is compiled (65C02 and 6502 -O1) and assembled.  Blocks
-that are only a part of a program are completed: statements are put into main(), undefined
+Every ```zap block of the *.md files is compiled (65C02 and 6502 -O1) and assembled; ```zap-syntax
+blocks (forms with placeholders) are not.  Blocks that are only a part of a program are completed: statements are put into main(), undefined
 names get a declaration that fits their use.  Every `zapc` / `compiler.py` command line is
 checked for unknown options and every "file.zap" example block that mentions ERROR must be
-rejected.
+rejected.  Local links must lead to an existing file and heading.
 usage: check_docs.py [-v] [file.md ...]      -v prints the completed source of failing blocks
 """
 import concurrent.futures as cf, glob, os, re, subprocess, sys, tempfile
@@ -112,6 +112,20 @@ def attempts(src):
     yield src
 
 
+def unique_structs(text):
+    """The completed declarations without a second definition of the same struct."""
+    seen = set()
+
+    def first(m):
+        """The definition, or nothing when the struct was defined before."""
+        name = m.group(1).upper()
+        if name in seen:
+            return ''
+        seen.add(name)
+        return m.group(0)
+    return re.sub(r'(?ms)^[ \t]*(?:port\s+)?(?:struct|union)\s+(\w+)\b.*?^[ \t]*end\b[^\n]*\n?', first, text)
+
+
 def check(block):
     """(status, message, source)."""
     src = block[2]
@@ -120,7 +134,7 @@ def check(block):
     for s in attempts(src):
         extra = []
         for _ in range(25):
-            full = '\n'.join(extra) + ('\n' if extra else '') + s
+            full = unique_structs('\n'.join(extra) + ('\n' if extra else '')) + s
             if re.search(r'^\s*\.module', s, re.I | re.M):
                 full = s
             err = compile_src(full, ['--module'] if re.search(r'^\s*\.module', s, re.I | re.M) else [])
@@ -191,7 +205,7 @@ def blocks(path):
     """(path, line, source) of the ```zap blocks."""
     out, cur, start = [], None, 0
     for i, ln in enumerate(open(path, encoding='utf-8').read().split('\n'), 1):
-        if cur is None and re.match(r'^\s*```\s*zap', ln):
+        if cur is None and re.match(r'^\s*```\s*zap\s*$', ln, re.I):       # not ```zap-syntax
             cur, start = [], i + 1
         elif cur is not None and re.match(r'^\s*```', ln):
             out.append((path, start, '\n'.join(cur)))
@@ -212,6 +226,39 @@ def command_lines(path):
                 if a.startswith('-') and a not in OPTIONS:
                     out.append((i, f"unknown option {a}: {ln.strip()[:100]}"))
                 k += 1 + OPTIONS.get(a, 0)
+    return out
+
+
+def anchors(path):
+    """Ids of the headings of a Markdown file, as kramdown's GFM parser (the website) makes them."""
+    ids, count, inb = set(), {}, False
+    for ln in open(path, encoding='utf-8').read().split('\n'):
+        if re.match(r'^\s*```', ln):
+            inb = not inb
+        m = None if inb else re.match(r'^(#{1,6})\s+(.*?)\s*#*\s*$', ln)
+        if m:
+            t = re.sub(r'[ \t]', '-', re.sub(r'[^\w\- \t\ufe0f]', '', m.group(2).lower()))
+            count[t] = count.get(t, 0) + 1
+            ids.add(t if count[t] == 1 else f'{t}-{count[t] - 1}')
+    return ids
+
+
+def broken_links(path):
+    """(line, link) of the local links of a file whose file or heading does not exist."""
+    out, inb = [], False
+    for i, ln in enumerate(open(path, encoding='utf-8').read().split('\n'), 1):
+        if re.match(r'^\s*```', ln):
+            inb = not inb
+            continue
+        for target in [] if inb else re.findall(r'\]\(([^)\s]+)\)', re.sub(r'`[^`]*`', '', ln)):
+            if re.match(r'[a-z]+:', target):
+                continue                        # https:, mailto:
+            file, _, anchor = target.partition('#')
+            dest = os.path.normpath(os.path.join(os.path.dirname(path), file)) if file else path
+            if dest.endswith('.html') and not os.path.exists(dest):
+                dest = dest[:-5] + '.md'        # a link to a page of the website
+            if not os.path.exists(dest) or (anchor and dest.endswith('.md') and anchor not in anchors(dest)):
+                out.append((i, target))
     return out
 
 
@@ -255,6 +302,8 @@ def main():
     for f in files:
         for line, msg in command_lines(f):
             print(f"COMMAND  {os.path.relpath(f, ROOT)}:{line}: {msg}")
+        for line, link in broken_links(f):
+            print(f"LINK     {os.path.relpath(f, ROOT)}:{line}: no such file or heading: {link}")
     print(len(todo), 'blocks:', count)
 
 

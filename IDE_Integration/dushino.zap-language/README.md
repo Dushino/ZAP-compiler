@@ -158,7 +158,9 @@ All IntelliSense features follow `.include` directives recursively. Symbols defi
 ### Keywords
 Control flow: `IF`, `ELSE`, `ELSEIF`, `WHILE`, `FOR`, `TO`, `STEP`, `REPEAT`, `UNTIL`, `SWITCH`, `CASE`, `DEFAULT`, `RETURN`, `BREAK`, `CONTINUE`, `END`
 
-Declarations: `PROC`, `FUNC`, `STRUCT`, `ENUM`, `CONST`
+Declarations: `PROC`, `FUNC`, `STRUCT`, `UNION`, `ENUM`
+
+Built-in functions: `PEEK`, `POKE`, `LOW`, `HIGH`, `LOWW`, `HIGHW`, `SIZEOF`
 
 Type modifiers: `CONST`, `STATIC`, `VOLATILE` (shared with an interrupt handler or hardware — never cached or optimized away), `PORT` (hardware register: `port byte AUDF1 @$D200`, `port struct VIA`)
 
@@ -170,6 +172,7 @@ Inline assembler: `ASM … END` (embedded ca65 syntax highlighting)
 ### Declaration Modifiers
 `#RD`, `#WR` — port access direction (`port byte JOY @$D300 #RD`); `#PORT` suffix is deprecated
 `#KEEP`, `#NOEXPORT`, `#EXPORT` — symbol visibility
+`#ZP`, `#BSS` — place of a variable (zero page or normal RAM)
 `#INTERRUPT` — interrupt handler: the compiler saves the registers and ends the procedure with `RTI`; `#ASM` — body written completely in assembler; `#COPY` — interrupt handlers that call the routine get their own copy
 
 ### Preprocessor

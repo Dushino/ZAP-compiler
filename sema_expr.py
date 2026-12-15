@@ -364,7 +364,8 @@ class ExprTypeChecker:
                     return ExprType(SemType("WORD", False), ExprKind.VALUE)     # code has no element type
                 # everything else that can be addressed is in memory: variables, elements, fields, p^
                 operand_t: ExprType = self.check(expr.expr)
-                if self._is_constant(expr.expr) and operand_t.kind == ExprKind.VALUE and not isinstance(expr.expr, IntLiteral):
+                in_memory = operand_t.sem_type.is_struct and not operand_t.sem_type.is_pointer     # a const struct
+                if self._is_constant(expr.expr) and operand_t.kind == ExprKind.VALUE and not isinstance(expr.expr, IntLiteral) and not in_memory:
                     raise SemanticError("A constant has no address (only constant arrays and structs are in memory)", node=expr)
                 if not isinstance(expr.expr, (Identifier, SubscriptExpr, FieldAccess, DerefExpr)):
                     raise SemanticError("Cannot take address of this expression", node=expr)

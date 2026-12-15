@@ -522,7 +522,12 @@ error: Cannot assign to field of const struct 'CONFIG'
 error: Cannot assign to element of const array 'TABLE'
 error: Cannot write through pointer to const 'TABLE'
 ```
-**Cause**: Attempting to modify a `const` value at runtime.
+**Cause**: Attempting to modify a `const` value at runtime: the constant itself, any element or
+field of it (also nested: `c.inner.x`, `c.list[1]`, `table[1][0]`), or its memory through its
+address (`(@table + 1)^`). The name is the constant that would change. Every routine is checked,
+also one that is never called. A constant pointer (`const byte ^SCREEN = $BC40`) is no
+exception: the pointer cannot change, but `SCREEN^ = 1` and `SCREEN[3] = 1` write to the memory
+it points to and are allowed, and so is `poke()`, which writes to any address.
 **Fix**: Remove the `const` modifier if the value needs to change.
 
 ### Left side not assignable

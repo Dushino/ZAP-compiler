@@ -1,0 +1,1 @@
+10:5: error: Cannot assign to field of const struct 'C'

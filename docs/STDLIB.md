@@ -44,7 +44,7 @@ To use a module in your program:
 
 For Atari-specific I/O, define `ATARI` at compile time:
 
-```
+```bash
 zapc program.zap -D ATARI -6502 -o program.s
 ```
 
@@ -306,7 +306,7 @@ end
 
 Compile for Atari:
 
-```
+```bash
 zapc program.zap -D ATARI -6502 -o program.s
 ```
 
@@ -818,7 +818,7 @@ Defines register layouts for the CTIA/GTIA (Color Television Interface Adapter /
 | `$1F` | `CONSOL` | Sound/speaker control |
 
 Hardware instances:
-```text
+```zap-syntax
 GTIA_RD_struct GTIA_RD @$D000   ; read from this struct
 GTIA_WR_struct GTIA_WR @$D000   ; write to this struct
 ```
@@ -901,7 +901,7 @@ Defines register layouts for the POKEY (Programmable Operator Keyboard Interface
 | `$0E` | `SKCTL` | Serial/keyboard control |
 
 Hardware instances:
-```text
+```zap-syntax
 POKEY_WR_struct POKEY_WR @$D200
 POKEY_RD_struct POKEY_RD @$D200
 ```
@@ -945,7 +945,7 @@ Defines register layout for the PIA (Motorola 6520 Peripheral Interface Adapter)
 | `$03` | `PBCTL` | Port B control register |
 
 Hardware instance:
-```text
+```zap-syntax
 PIA_RD_struct PIA @$D300
 ```
 
@@ -994,7 +994,7 @@ end
 ```
 
 Compile:
-```
+```bash
 zapc hello.zap -D ATARI -6502 -o hello.s
 ```
 

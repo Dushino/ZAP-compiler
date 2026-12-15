@@ -167,12 +167,14 @@ proc valid()
     byte y = 20
     x = x + y            ; then statements
 end
+```
 
-; proc invalid()
-;     byte x = 10
-;     x = x + 1          ; statement
-;     byte y = 20        ; ERROR: declaration after statement
-; end
+```zap
+proc invalid()
+    byte x = 10
+    x = x + 1            ; statement
+    byte y = 20          ; ERROR: declaration after statement
+end
 ```
 
 ### CONST Restrictions

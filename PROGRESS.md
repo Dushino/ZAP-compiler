@@ -1,5 +1,27 @@
 # Progress Tracker
 
+## Writes to constants in the semantic analysis (2026-12-15)
+
+- **`sema_shared.check_const_write()`**, called for every assignment and `for` variable by `validate_body_exprs()`
+  (every routine, also one that is never called). `_const_storage()` follows the target through elements and fields
+  to its variable; a step through a pointer (`p^`, `p^.f`, `p[i]` of a pointer value) leaves it, unless the pointer is
+  made of the address of a constant (`@c`, `@c[i]`, `@c + n`). The four checks in `codegen_expr._gen_assign` (only
+  the outermost name, only in called routines) are removed.
+- `@c` of a const struct is allowed (`sema_expr.py`): its data are in memory like those of a const array.
+- Tests fail/207–212, pass/383.
+
+## Documentation: highlighting, indentation, structure (2026-12-15)
+
+- `docs/assets/prism/prism-zap.js`: the words of `tokenizer.KEYWORDS` and `TYPEMOD`, the built-in functions, all
+  attributes; ```` ```zap-syntax ```` for syntax forms (not compiled by check_docs.py). `prism-asm.js`: Prism's
+  asm6502 with the 65C02 instructions, for ```` ```asm ````; C and Rust loaded as well. The VS Code grammar lost
+  `exit`, `procx`, `funcx`.
+- kramdown takes a fence right below a list item as lazy lines of the item and removes its indentation (3 columns)
+  from every line: such blocks are indented into the item now. Found by comparing every code block of the website
+  with the sources.
+- `check_docs.py`: only ```` ```zap ```` blocks are compiled; local links must lead to an existing file and heading
+  (ids as kramdown makes them); a struct completed from earlier blocks is not defined twice (the known FAIL).
+
 ## One call of gen_expr() with context flags (2026-12-15)
 
 - **`_gen_in_context()`**: sets `assign_target_type`, `suppress_byte_return_x`, `force_word_result` (or leaves them),
