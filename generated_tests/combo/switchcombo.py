@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""SWITCH matrix: random case values (close together for jump tables, far apart, across a high byte), with and
+"""SWITCH matrix: random case values (close together for jump tables, far apart, across a high byte, ranges in a case), with and
 without default (also in the middle), fall-through, BYTE / WORD / LONG / pointer selectors from a variable, an
 expression, an element and a call.  Every switch is run with its case values, their neighbours and the limits;
-the result is compared with a model in Python.  All 4 compiler variants are built and simulated.
+the result is compared with a model in Python.  All 4 compiler variants are built and simulated, and -O1 with a
+small zero page (the code is generated on trial first).
 usage: switchcombo.py [seed] [count]      (count switches, default 400)
 """
 import concurrent.futures as cf, os, random, sys
@@ -38,10 +39,12 @@ def shape(rnd, n):
     """One switch: (type, form, clauses, default position, test values); a clause is (labels, breaks)."""
     t = rnd.choice(list(TYPES))
     vals = case_values(rnd, t)
-    rnd.shuffle(vals)
+    consecutive = rnd.random() < 0.4           # cases with ranges of values
+    if not consecutive:
+        rnd.shuffle(vals)
     clauses = []
     while vals:
-        k = 1 if rnd.random() < 0.75 else min(len(vals), rnd.randint(2, 3))
+        k = 1 if rnd.random() < 0.6 else min(len(vals), rnd.randint(2, 6 if consecutive else 3))
         clauses.append((vals[:k], rnd.random() < 0.75))
         vals = vals[k:]
     default = rnd.choice([None, len(clauses), rnd.randint(0, len(clauses))])
@@ -103,7 +106,8 @@ def build(args):
     with open(base + '.json', 'w') as fh:
         fh.write('{"max_cycles": 9000000, "verbose": false, "dump_memory": ["0x9C40-0x%04X"]}' % (0x9C40 + len(calls)))
     fails, ok = [], 0
-    for variant in ('', '-6502', '-O1', '-6502 -O1'):
+    # with a small zero page the code is generated on trial first (temporaries), then again
+    for variant in ('', '-6502', '-O1', '-6502 -O1', '-O1 -ZPSTART 205'):
         mem = run(name, variant)
         if isinstance(mem, str):
             fails.append(f"{name} {variant or 'def'}: {mem}")

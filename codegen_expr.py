@@ -32,6 +32,7 @@ from ast_nodes import (
     AsmBlock, FieldAccess, StringLiteral
 )
 from codegen_loops import Location, LoopCodegen
+from dataclasses import dataclass
 from interrupts import TEMPS, InterruptContexts, changed_registers, context_name, rename, rename_runtime, save_and_restore
 from asm_model import KNOWN_OPS
 from label_cleanup import label_references
@@ -46,6 +47,16 @@ from sema_func import AnalyzedFunc
 
 from errors import SemanticError
 
+
+
+# Bytes in memory that no expression of the program can name: the destination of byte-wise code.
+@dataclass(frozen=True)
+class BytePlace(Expr):
+    """MATH0 for a LONG return value, the parameter of the called routine for an argument (see _try_wide_assign)."""
+    operands: tuple[str, ...] = ()
+    line: int = 0
+    col: int = 0
+    filename: str = ""
 
 class CodeGen:
     """Code generation engine for ZAP programs.
@@ -2698,6 +2709,7 @@ class CodeGen:
         """The state of the generator is the same afterwards."""
         mark: int = len(self.code)
         label_id: int = self.label_id
+        tables: int = len(self.jump_tables)
         main: tuple = (set(self.used_temps), set(self.math_routines_needed),
                        self.copy_bytes16_needed, self.memcmp_needed)
         self._on_trial = True
@@ -2711,6 +2723,7 @@ class CodeGen:
             found[n] = self._detect_temp_usage()
             self.use_context(previous)
         del self.code[mark:]
+        del self.jump_tables[tables:]                   # (their labels are given out again)
         self.label_id = label_id
         self.used_temps, self.math_routines_needed, self.copy_bytes16_needed, self.memcmp_needed = main
         self._context_state.clear()
@@ -4466,6 +4479,8 @@ class CodeGen:
         small arrays and elements that a loop pointer follows.  None when the value needs
         evaluation.  walking: the caller uses _place_operands(), so '(pointer)@place' is
         possible, too: byte k at (pointer),Y with Y = index + k."""
+        if isinstance(expr, BytePlace):
+            return (list(expr.operands) + ["#$00"] * width)[:width], None
         c: int | None = self._try_eval_const(expr)
         if c is not None:
             return [f"#${(c >> (8 * k)) & 0xFF:02X}" for k in range(width)], None
@@ -4641,9 +4656,10 @@ class CodeGen:
         return index.op in self._WIDE_ALU and self._direct_operand(index.right) is not None and self._is_plain_index_expr(index.left)
 
     # Assign index registers (Y first, then X) to up to two distinct index specs; emit their loads.
-    def _setup_wide_indices(self, specs: list[tuple[Expr, int] | None]) -> list[str] | None:
+    def _setup_wide_indices(self, specs: list[tuple[Expr, int] | None], first: str = "Y") -> list[str] | None:
         """Returns the register name per spec ('' when not indexed) or None if > 2 distinct
-        indices are needed or the second one would destroy the first.  Y is computed first."""
+        indices are needed or the second one would destroy the first.  The first register (Y, or X for a
+        shift in memory: then only one index) is computed first."""
         def same(a: tuple[Expr, int], b: tuple[Expr, int]) -> bool:
             """The same expression, or the same ordinary variable."""
             key = self._index_cache_key(*a)
@@ -4658,11 +4674,11 @@ class CodeGen:
         if len(distinct) == 2 and (not self._is_plain_index_expr(distinct[1][0])
                                    or self.loops.use_x(*distinct[0]) and self.loops.offset_of(*distinct[1]) is not None):
             distinct.reverse()
-        if len(distinct) > 2 or len(distinct) == 2 and not self._is_plain_index_expr(distinct[1][0]):
+        if len(distinct) > 2 or len(distinct) == 2 and (first == "X" or not self._is_plain_index_expr(distinct[1][0])):
             return None
         regs: dict[int, str] = {}
         for n, sp in enumerate(distinct):
-            reg: str = "Y" if n == 0 else "X"
+            reg: str = first if n == 0 else "X"
             self._emit_index_to_reg(sp[0], sp[1], reg)
             regs[id(sp)] = reg
         out: list[str] = []
@@ -4731,11 +4747,14 @@ class CodeGen:
         if dst is None or src is None or dst[0][0].startswith("#") or src[0][0].startswith("#"):
             return False
         left: bool = rhs.op == BinOp.LSHIFT
-        if (source == 2 and src != dst or width == 1 and source < 4
-                or not self._can_shift_bytes(src[0], dst[0], count, left, 3 if width == 2 else 4)
-                or src != dst and self._wide_overlap_conflict(dst[0] if not left else dst[0][::-1], [src[0] if not left else src[0][::-1]])):
+        same: bool = src[0] == dst[0] and (src[1] is None) == (dst[1] is None) and (
+            src[1] is None or src[1][1] == cast(tuple, dst[1])[1] and expr_key(src[1][0]) == expr_key(cast(tuple, dst[1])[0]))
+        in_x: bool = same and dst[1] is not None                # la[k] <<= 1: ASL la,X / ROL la+1,X …
+        if (source == 2 and not same or width == 1 and source < 4
+                or not self._can_shift_bytes(src[0], dst[0], count, left, 3 if width == 2 else 4, in_x)
+                or not same and self._wide_overlap_conflict(dst[0] if not left else dst[0][::-1], [src[0] if not left else src[0][::-1]])):
             return False
-        regs = self._setup_wide_indices([src[1], dst[1]])
+        regs = self._setup_wide_indices([src[1], dst[1]], "X" if in_x else "Y")
         if regs is None:
             return False
         texts = [[o.replace("{R}", reg) for o in ops] for (ops, _), reg in zip((src, dst), regs)]
@@ -4744,14 +4763,14 @@ class CodeGen:
 
     # True when _emit_shifted_bytes() can do it and is not much longer than a call.
     @staticmethod
-    def _can_shift_bytes(src: list[str], dst: list[str], count: int, left: bool, limit: int) -> bool:
+    def _can_shift_bytes(src: list[str], dst: list[str], count: int, left: bool, limit: int, in_x: bool = False) -> bool:
         """Whole bytes are moved; every further bit (up to `limit`) needs a shift of all bytes in memory, the
-        first one is done while they are copied."""
+        first one is done while they are copied.  in_x: the index of the destination will be in X (ASL abs,X)."""
         moved, bits = divmod(count, 8)
         if not left and bits and len(src) - moved > len(dst):
             return False                    # a bit comes from above
         in_place: int = bits if src == dst or moved else max(bits - 1, 0)
-        return in_place <= limit and (not in_place or "{R}" not in dst[0] and not dst[0].endswith(",Y"))
+        return in_place <= limit and (not in_place or ("{R}" not in dst[0] or in_x) and not dst[0].endswith(",Y"))
 
     # dst = src << count or src >> count; the operands are bytes, low byte first.
     def _emit_shifted_bytes(self, src: list[str], dst: list[str], count: int, left: bool) -> None:
@@ -4825,7 +4844,7 @@ class CodeGen:
     # True for a constant and for a variable that neither an element of an array nor (pointer) p^ can overlap with.
     def _is_out_of_reach(self, e: Expr, pointer: bool) -> bool:
         """Also for a field of a struct variable."""
-        if self._try_eval_const(e) is not None:
+        if isinstance(e, BytePlace) or self._try_eval_const(e) is not None:
             return True
         root: Expr = e
         while isinstance(root, FieldAccess) and not root.is_deref:
@@ -5118,6 +5137,8 @@ class CodeGen:
                 return True
             if src is not None and width != 2:
                 emit_byte_copy(src, addr_abs, allow_stz=True)
+                return True
+            if width == 4 and self._try_wide_assign(lhs, lhs_t, rhs):
                 return True
             self._gen_store_value(lhs_t, rhs, rhs_t)
             if width == 1:
@@ -7403,10 +7424,22 @@ class CodeGen:
             label `after`.  Many close values: a jump table."""
             if self._gen_jump_table(items, cast(str, miss or after)):
                 return
-            for lo, lbl in items:
+            shift: int = 0                  # A = low byte - shift after the ranges
+            carry: bool = False             # set: behind the test of a range (BCS)
+            for lo, count, lbl in self._case_ranges(items):
                 skip: str = self.new_label("switch_skip")
-                self.emit(f"\tCMP #${lo & 0xFF:02X}")
-                self.emit(f"\tBNE {skip}")
+                if count == 1:
+                    self.emit(f"\tCMP #${lo - shift & 0xFF:02X}")
+                    self.emit(f"\tBNE {skip}")
+                    carry = False
+                else:
+                    if lo != shift:
+                        if not carry:
+                            self.emit("\tSEC")
+                        self.emit(f"\tSBC #${lo - shift & 0xFF:02X}")
+                    self.emit(f"\tCMP #${count:02X}")
+                    self.emit(f"\tBCS {skip}")
+                    shift, carry = lo, True
                 self.emit(f"\tJMP {lbl}")
                 self.emit(f"{skip}:")
             if miss is not None:
@@ -7468,6 +7501,21 @@ class CodeGen:
                 self.gen_stmt(st)
         self.emit(f"{end_label}:")
         self.break_stack.pop()
+
+    _RANGE_MIN = 3      # consecutive values of one case tested as a range: 7 bytes instead of 4 per value
+
+    # Tests of a SWITCH chain: (lowest low byte, number of values, label); consecutive values of one case are a range.
+    def _case_ranges(self, items: list[tuple[int, str]]) -> list[tuple[int, int, str]]:
+        """The ranges come first, then the single values in their order."""
+        runs: list[list] = []
+        for lo, lbl in sorted(((lo & 0xFF, lbl) for lo, lbl in items)):
+            if runs and runs[-1][2] == lbl and runs[-1][0] + runs[-1][1] == lo:
+                runs[-1][1] += 1
+            else:
+                runs.append([lo, 1, lbl])
+        ranges = [tuple(r) for r in runs if r[1] >= self._RANGE_MIN]
+        covered = {lo + k for lo, n, _ in ranges for k in range(n)}
+        return ranges + [(lo & 0xFF, 1, lbl) for lo, lbl in items if lo & 0xFF not in covered]   # type: ignore[return-value]
 
     # values of a SWITCH from which a jump table is faster on average (a chain: 2 cycles per value), bytes of its code
     _TABLE_MIN = {True: 8, False: 14}
@@ -7941,6 +7989,10 @@ class CodeGen:
                 if isinstance(arg, IntLiteral):
                     self._emit_const_bytes_to_addr(asm, arg.value, 4)
                     continue
+                # + - & | ^ and shifts of addressable values: byte after byte into the parameter
+                if self._try_wide_assign(BytePlace(tuple(self._label_plus(asm, k) for k in range(4))),
+                                         ExprType(sem_type, ExprKind.VALUE), arg):
+                    continue
                 # Non-constant: LONG value in MATH0 (shared argument evaluation)
                 self._gen_arg_value(arg, sem_type)
                 for _k in range(4):
@@ -8161,7 +8213,9 @@ class CodeGen:
                     _ret_t = ExprType(SemType(cast(str, self.current_func_return_type),
                                               self.current_func_return_is_pointer), ExprKind.VALUE)
                     _ret_expr: Expr = fold_expr(subst_const(stmt.expr, cast(SymbolTable, self.current_symtab)))
-                    self._gen_store_value(_ret_t, _ret_expr, self.tc_check(_ret_expr))
+                    math0 = BytePlace(tuple(self._label_plus("MATH0", k) for k in range(4)))
+                    if not (_ret_t.sem_type.is_long and self._try_wide_assign(math0, _ret_t, _ret_expr)):
+                        self._gen_store_value(_ret_t, _ret_expr, self.tc_check(_ret_expr))
                     if _ret_t.sem_type.width == 1:
                         self._set_flags_from_a()
 

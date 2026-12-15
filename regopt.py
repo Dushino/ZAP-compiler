@@ -677,7 +677,7 @@ class _Optimizer:
                 return True
         return False
 
-    # LDA #5 / … / CLC / ADC #3 → … / LDA #8 when the carry is not needed.
+    # LDA #5 / … / CLC / ADC #3 → … / LDA #8 when the carry is not needed; LDA #0 / CLC / ADC #>label → LDA #>label.
     def _known_result(self, seg: _Segment, i: int) -> bool:
         """An instruction without an operand is replaced only when the load of the old value then
         disappears.  + 0, & $FF … that change nothing are removed."""
@@ -690,8 +690,14 @@ class _Optimizer:
         if value is not None and value == st.reg.get(r) and (not NZ & lo or st.nz == value):
             self._delete(ins)
             return True
-        if value is None or not is_imm(value):
+        if value is None:
             return False
+        if not is_imm(value):
+            # 0 + #>label with the carry clear, 0 | #<label …: the operand itself, as it is written
+            if ins.mode != 'imm' or value != imm_value(ins.operand or ''):
+                return False
+            self._replace(ins, f'LD{r} {ins.operand}')
+            return True
         if ins.mode in ('imp', 'acc'):
             for k in range(i - 1, -1, -1):
                 use, d = use_def(seg.ins[k])

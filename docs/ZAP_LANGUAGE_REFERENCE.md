@@ -3940,7 +3940,8 @@ end
   small constants
 - `byte` arithmetic is the fastest, `long` the slowest
 - Arrays up to 256 bytes are indexed directly; larger ones need a computed address
-- A `switch` compares its cases one after the other (4 cycles per case tested). From 8 values close to
+- A `switch` compares its cases one after the other (4 cycles per case tested, 3 or more consecutive values
+  of one case together in 8 cycles). From 8 values close to
   each other (with the same high bytes; 14 on the 6502) it jumps through a table: about 18 cycles on the
   65C02, 31 on the 6502, whichever case is selected
 

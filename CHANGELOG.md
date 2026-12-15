@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `long` values without a detour through the math routines: `return x + y`, arguments like `f(a + b)` and `la[2] += 1`
+  are computed byte after byte, `la[k] <<= 1` is shifted in its place. With `-O1` 0.8 % less code.
+- `switch`: three or more consecutive values of one case are tested together (`case '0'` … `case '9'`).
 - **`switch` with 8 or more close values (14 on the 6502) jumps through a table**: about 18 cycles on the 65C02,
   31 on the 6502, instead of 4 cycles per case tested before the right one.
 - Elements of large arrays outside of loops (1, 2, 4 or 8 bytes, a `byte` index or a `word` index

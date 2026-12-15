@@ -232,6 +232,9 @@ Comparisons of multi-byte values (`_emit_wide_compare_ops()`) begin with the hig
 side (`l < 500`, `l < w`) are tested together: `LDA l+3 / ORA l+2 / BNE`.
 
 **Byte by byte.** `_try_wide_assign()` stores `a = b`, `a = b op c` and shifts of WORD and LONG values without `MATH0`.
+The destination can also be a `BytePlace`: bytes that no expression names, `MATH0` for a LONG return value and the
+parameter of the called routine for a LONG argument. A shift of an element in its place keeps the index in X
+(`ASL la,X / ROL la+1,X …`).
 `_prepare_operands()` finds the bytes of all operands: variables, fields, elements of small arrays, elements that a loop
 pointer follows, values behind a pointer in zero page (`_pointed_bytes()`), and at most one element whose address is
 computed into `TMP0`. A byte of the destination is stored before the next byte of the sources is read. Therefore
@@ -275,7 +278,7 @@ the code emitted since then that it is unchanged.
 | `var = var << N` (word) | N × `ASL addr; ROL addr+1` |
 | `var = var & imm` | `LDA; AND #imm; STA` per byte |
 | `if byte_var == imm` | `LDA; CMP #imm; BEQ/BNE` (no temp) |
-| `switch` | `CMP #lo; BEQ case` per value; 8 or more close values (6502: 14): `SEC; SBC #first; CMP #n; BCS miss; ASL A; TAX; JMP (table,X)` (6502: through `TMP0`), the table behind the constant data (`_gen_jump_table`) |
+| `switch` | `CMP #lo; BEQ case` per value, 3 or more consecutive values of one case `SBC #first; CMP #n; BCC case` (`_case_ranges`); 8 or more close values (6502: 14): `SEC; SBC #first; CMP #n; BCS miss; ASL A; TAX; JMP (table,X)` (6502: through `TMP0`), the table behind the constant data (`_gen_jump_table`) |
 
 Every pass that removes unreferenced `__ZAP_` labels asks `label_cleanup.label_references()`: every name in an
 operand counts, also in `.word` tables and in `JMP (table,X)`.

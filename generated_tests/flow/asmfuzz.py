@@ -54,6 +54,8 @@ class Gen:
         return self.r.choice(BYTES)
 
     def imm(self):
+        if self.r.random() < 0.1:               # a part of an address: regopt does not know its value
+            return self.r.choice(['#<_ARR', '#>_ARR', '#<_V2', '#>_V2', '#>_BIG'])
         return f'#${self.r.choice([0, 0, 0, 1, 1, 2, 5, 0x80, 0xFF]):02X}'
 
     def straight(self):

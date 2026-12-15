@@ -1,5 +1,40 @@
 # Progress Tracker
 
+## LONG values without MATH0 as a temporary (2026-12-15)
+
+- **`BytePlace`** (codegen_expr.py): bytes that no expression names, as the destination of `_try_wide_assign()`:
+  `MATH0` for a LONG return value (`return x + 1` was a copy into MATH0 and MATH1 and `JMP ADD32`), the parameter
+  for a LONG argument (`put(a + b)`: MATH0, `ADD32`, copy). Deferred arguments (a later argument calls something)
+  are handled before, as for copies.
+- **Small arrays with a constant index** (`la[2] += 1`, `la[2] <<= 2`): `_gen_indexed_array_store()` went straight to
+  MATH0; it asks `_try_wide_assign()` first now, as with a variable index.
+- **Shifts in place with an index**: `la[k] = la[k] << 1` → `ASL la,X / ROL la+1,X …` (`ROL abs,Y` does not exist):
+  `_setup_wide_indices(first="X")` for one index; the source and the destination are compared by `expr_key`
+  (the two `la[k]` are different nodes).
+- Tests: without -O1 -1.1 % code, with -O1 -0.8 % code, -0.08 % cycles; no test got worse. Test pass/375.
+- **Found by `smallzp.py`** (error of the jump tables): the trial generation of `_measure_temporaries()` (small zero
+  page, interrupt handlers) left its tables in `jump_tables`; it restores the list now like the other state.
+  Test pass/376 (a table in an interrupt handler: the committed version cannot assemble it); `switchcombo.py` has a
+  fifth variant, `-O1 -ZPSTART 205`, which finds it, too.
+- What stays: the result of a call is copied from MATH0; a nested expression (`x & m | a`) goes through MATH1.
+
+## Ranges in SWITCH (2026-12-15)
+
+- **`_case_ranges()`**: 3 or more consecutive values with the same case label are one test, `SBC #first / CMP #n /
+  BCS next` (7 bytes, 8 cycles instead of 4 per value). A is not restored: the following tests compare with values
+  shifted by the same amount; behind a range the carry is set (no `SEC`), a range from the current shift needs no
+  `SBC`. In a WORD group A is used only up to its end, LONG groups load it again.
+- `switchcombo.py`: cases with consecutive values (40 % of the switches). Test pass/374 (characters, edges 253–255 and
+  0–2 with fall-through, WORD groups); no other test has such a range.
+
+## regopt: results that are a symbolic operand (2026-12-15)
+
+- `LDA #$01 / ASL A / TAY / LDA #$00 / ADC #>_W` stayed: `ASL A` is folded only when its carry is not needed, and the
+  `ADC` gave `#>_W`, which `_known_result()` did not write (only numbers). Now a result equal to the operand of the
+  instruction itself is written with that operand (`LDA #>_W`); then the rest follows: `LDY #$02 / LDA #>_W`.
+- Tests with `-O1`: -0.09 % code. `asmfuzz.py`: immediates are sometimes parts of addresses (`#<_ARR`), whose value
+  regopt does not know; a wrong version of the rule is found at once.
+
 ## Jump tables for SWITCH (2026-12-15)
 
 - **`_gen_jump_table()`**: from 8 values whose low bytes are close, 14 on the 6502 (a chain costs about 2 cycles per
