@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The pointer returned by a function is used directly**: `f()^`, `f()[i]`, `(f() + 1)^`, `f()^.field`, also as the
   target of an assignment (`slot(k)^ = 5`). It had to be copied to a pointer variable first.
 
+### Fixed — wrong data
+
+- `memcpy` (lib/string.zap) with the destination above the source copied the last up to 255 bytes from a wrong
+  place.
+
 ### Fixed — programs that could not be assembled
 
 - A `switch` over a `word` or `long` value with about 20 values in a group could not be assembled
@@ -26,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `long` values without a detour through the math routines: `return x + y`, arguments like `f(a + b)` and `la[2] += 1`
   are computed byte after byte, `la[k] <<= 1` is shifted in its place. With `-O1` 0.8 % less code.
+- `memcpy` and `memset` (lib/string.zap) are faster for blocks of 256 bytes and more (scrolling a text screen: 8 %).
 - Calls with computed register arguments (`p(a + 1, b + 2)`) need no stack when the arguments have no side
   effects.
 - `-O1`: saving a register on the stack is left out when it holds the same value again; a number on the stack is

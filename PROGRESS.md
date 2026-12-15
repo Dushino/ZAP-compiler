@@ -1,5 +1,20 @@
 # Progress Tracker
 
+## memcpy / memset (2026-12-15)
+
+- **Wrong data found**: `memcpy` with dst > src (backward copy) took the rest of the block (length mod 256) from behind
+  the pointers instead of in front of them; copies with dst < src (scrolling up) were right. The pointers now go back
+  by rest + 1 (`CLC / SBC len`) and Y counts rest .. 1 (16 cycles per byte instead of 18).
+- **Two variants for short and long blocks, considered**: the compiler has them already; the library routines test the
+  whole pages first, so a routine for blocks below 256 bytes would save only about 10 cycles per call. Faster loops
+  instead: whole pages forwards unrolled 4x (16 → 13.75 cycles per byte), backward pages without `CPY #$FF`,
+  memset pages unrolled 4x (11 → 8.75) and its rest backwards with `DEY / STA / BNE` (13 → 11). The scroll of
+  atari_stdio (memcpy 920 + memset 40 bytes) -8.4 %; benchmark A scrolls about 477 times.
+- The test of the direction: dst >= src backwards, so dst = src no longer needs its own branch; the forward part is
+  first, otherwise the first branch is too far.
+- `generated_tests/memblock/memcheck.py`: both directions, overlapping, lengths around 0, 255, 256, 512, fills;
+  test pass/379 (the old library fails it).
+
 ## Register arguments without the stack, BENCHMARKS.md (2026-12-15)
 
 - **`_gen_reg_args_a_last()`**: when all parameters are in registers and the computed values have no side effects

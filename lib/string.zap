@@ -82,22 +82,55 @@ end
     Copy memory from source to destination        
 */
 proc memcpy(byte^ dst, byte^ src, const word len)
-    ; Optimized overlap-safe memcpy using Y-indexed page loops.
-    ; If dst > src (and regions overlap), copies backwards (high->low).
-    ; Otherwise copies forwards (low->high). ~17 cycles/byte vs ~45 original.
+    ; Overlap-safe: dst >= src copies backwards (from the end), dst < src forwards.
+    ; Whole pages: 13.75 cycles per byte forwards (unrolled 4x), 16 backwards; the rest 18 and 16.
     asm
-        ; Compare dst vs src to choose direction
         lda _MEMCPY$DST+1
         cmp _MEMCPY$SRC+1
-        bcc memcpy_fwd          ; dst_hi < src_hi -> forward (no overlap risk)
-        bne memcpy_bwd          ; dst_hi > src_hi -> backward
+        bne memcpy_dir          ; the high bytes decide
         lda _MEMCPY$DST
         cmp _MEMCPY$SRC
-        bcc memcpy_fwd          ; dst_lo < src_lo -> forward
-        beq memcpy_done         ; dst == src -> nothing to do
-        ; fall through to backward
+memcpy_dir:
+        bcs memcpy_bwd          ; dst >= src -> backward
 
-        ; === BACKWARD COPY (dst > src): start from end ===
+        ; === FORWARD COPY (dst < src) ===
+        ldy #$00
+        ; Full pages (forward), 4 bytes per pass (256 = 64 * 4)
+        lda _MEMCPY$LEN+1
+        beq memcpy_fwd_rem      ; no full pages
+        tax                     ; X = page counter
+memcpy_fwd_page:
+        lda (_MEMCPY$SRC),y
+        sta (_MEMCPY$DST),y
+        iny
+        lda (_MEMCPY$SRC),y
+        sta (_MEMCPY$DST),y
+        iny
+        lda (_MEMCPY$SRC),y
+        sta (_MEMCPY$DST),y
+        iny
+        lda (_MEMCPY$SRC),y
+        sta (_MEMCPY$DST),y
+        iny
+        bne memcpy_fwd_page
+        inc _MEMCPY$SRC+1
+        inc _MEMCPY$DST+1
+        dex
+        bne memcpy_fwd_page
+memcpy_fwd_rem:
+        ; Remaining bytes (forward), Y = 0
+        ldx _MEMCPY$LEN
+        beq memcpy_fwd_end
+memcpy_fwd_tail:
+        lda (_MEMCPY$SRC),y
+        sta (_MEMCPY$DST),y
+        iny
+        dex
+        bne memcpy_fwd_tail
+memcpy_fwd_end:
+        jmp memcpy_done
+
+        ; === BACKWARD COPY (dst >= src): from the end ===
 memcpy_bwd:
         ; Advance src and dst to point to end: ptr += len
         clc
@@ -115,10 +148,9 @@ memcpy_bwd:
         adc _MEMCPY$LEN+1
         sta _MEMCPY$DST+1
 
-        ; Full pages (backward)
-        lda _MEMCPY$LEN+1
+        ; Full pages (backward), from the end: ptr - 256 + $FF .. ptr - 256 + 0
+        ldx _MEMCPY$LEN+1       ; X = page counter
         beq memcpy_bwd_rem
-        tax                     ; X = page counter
 memcpy_bwd_page:
         dec _MEMCPY$SRC+1
         dec _MEMCPY$DST+1
@@ -127,51 +159,35 @@ memcpy_bwd_ploop:
         lda (_MEMCPY$SRC),y
         sta (_MEMCPY$DST),y
         dey
-        cpy #$FF                ; wrapped from 0 to FF?
         bne memcpy_bwd_ploop
+        lda (_MEMCPY$SRC),y     ; byte 0 of the page
+        sta (_MEMCPY$DST),y
         dex
         bne memcpy_bwd_page
 memcpy_bwd_rem:
-        ; Remaining bytes (backward)
-        lda _MEMCPY$LEN
+        ; The rest lies at the start of the block, in front of the pointers: ptr - rest .. ptr - 1.
+        ; Pointers - (rest + 1) (SBC with the carry clear), then Y = rest .. 1
+        ldy _MEMCPY$LEN
         beq memcpy_done
-        tay                     ; Y = count (starts at len, goes down to 1)
+        clc
+        lda _MEMCPY$SRC
+        sbc _MEMCPY$LEN
+        sta _MEMCPY$SRC
+        lda _MEMCPY$SRC+1
+        sbc #0
+        sta _MEMCPY$SRC+1
+        clc
+        lda _MEMCPY$DST
+        sbc _MEMCPY$LEN
+        sta _MEMCPY$DST
+        lda _MEMCPY$DST+1
+        sbc #0
+        sta _MEMCPY$DST+1
 memcpy_bwd_tail:
+        lda (_MEMCPY$SRC),y
+        sta (_MEMCPY$DST),y
         dey
-        lda (_MEMCPY$SRC),y
-        sta (_MEMCPY$DST),y
-        cpy #$00
         bne memcpy_bwd_tail
-        beq memcpy_done         ; always taken
-
-        ; === FORWARD COPY (dst <= src) ===
-memcpy_fwd:
-        ; Full pages (forward)
-        lda _MEMCPY$LEN+1
-        beq memcpy_fwd_rem      ; no full pages
-        tax                     ; X = page counter
-        ldy #$00
-memcpy_fwd_page:
-        lda (_MEMCPY$SRC),y
-        sta (_MEMCPY$DST),y
-        iny
-        bne memcpy_fwd_page
-        inc _MEMCPY$SRC+1
-        inc _MEMCPY$DST+1
-        dex
-        bne memcpy_fwd_page
-memcpy_fwd_rem:
-        ; Remaining bytes (forward)
-        lda _MEMCPY$LEN
-        beq memcpy_done
-        tax                     ; X = byte counter
-        ldy #$00
-memcpy_fwd_tail:
-        lda (_MEMCPY$SRC),y
-        sta (_MEMCPY$DST),y
-        iny
-        dex
-        bne memcpy_fwd_tail
 memcpy_done:
     end
 end
@@ -181,15 +197,19 @@ end
     Fill memory with byte value
 */
 proc memset(byte^ dst, const byte val, const word len)
-    ; Optimized: Y-indexed page loop for bulk fill, then remainder.
+    ; Whole pages: 8.75 cycles per byte (unrolled 4x); the rest backwards: 11.
     asm
-        ; full pages: len+1 >> 8 = number of complete 256-byte pages
-        lda _MEMSET$LEN+1
-        beq memset_remainder    ; no full pages
-        tax                     ; X = page counter
         lda _MEMSET$VAL
+        ldx _MEMSET$LEN+1       ; X = number of whole pages
+        beq memset_remainder
         ldy #$00
 memset_page:
+        sta (_MEMSET$DST),y
+        iny
+        sta (_MEMSET$DST),y
+        iny
+        sta (_MEMSET$DST),y
+        iny
         sta (_MEMSET$DST),y
         iny
         bne memset_page
@@ -197,16 +217,12 @@ memset_page:
         dex
         bne memset_page
 memset_remainder:
-        ; remaining bytes: len low byte
-        lda _MEMSET$LEN
-        beq memset_done         ; no remainder
-        tax                     ; X = byte counter
-        lda _MEMSET$VAL
-        ldy #$00
+        ; the rest from its end: Y = rest - 1 .. 0 (DEY sets Z for the last one)
+        ldy _MEMSET$LEN
+        beq memset_done
 memset_tail:
+        dey
         sta (_MEMSET$DST),y
-        iny
-        dex
         bne memset_tail
 memset_done:
     end
