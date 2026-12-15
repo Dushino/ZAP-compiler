@@ -1,5 +1,15 @@
 # Progress Tracker
 
+## Constant pointers: known addresses (2026-12-16)
+
+- `_analyse_pointer()`: a pointer whose value is a constant number gives the label `$hhhh` (no pointer value), so
+  `S[3]`, `S^`, `(S + 3)^`, `S^.f` are `abs` locations (`STA $0303`), with an index `$hhhh,Y` or a hidden loop
+  pointer like an array. `_label_plus()` adds the offset to such a number. -O1 treats numeric operands as volatile
+  (asm_model), as for `poke()` with a constant address.
+- `constsubst.subst_const()` leaves the pointer of a dereference as written: replaced by its number it lost the
+  pointer type, and `x = S^` was rejected ("Cannot dereference non-pointer"). `_analyse_location` substitutes it.
+- The code of all other tests, examples and benchmarks is unchanged; test pass/383 got reads, loops and a `.expect`.
+
 ## Writes to constants in the semantic analysis (2026-12-15)
 
 - **`sema_shared.check_const_write()`**, called for every assignment and `for` variable by `validate_body_exprs()`

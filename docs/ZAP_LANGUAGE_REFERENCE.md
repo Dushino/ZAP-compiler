@@ -258,7 +258,9 @@ The `const` modifier can be applied to any variable type. Constant values are ev
 
 - **Scalars** (byte, word, long)
 - **Pointers** (byte ^, word ^, long ^): the pointer cannot change, but the memory it points to
-  can be written: `SCREEN^ = 1` and `SCREEN[3] = 1` are allowed
+  can be read and written: `SCREEN^ = 1`, `SCREEN[3] = 1` and `x = (SCREEN + 3)^` are allowed.
+  The address is known, so `SCREEN[3] = 1` is a single `STA $BC43`. For hardware registers use
+  `poke()` / `peek()` or a `port` variable: only they guarantee that every access is performed
 - **Arrays** (array elements cannot be modified)
 - **Structs** (struct instances cannot be modified, nor can their fields, also nested ones)
 

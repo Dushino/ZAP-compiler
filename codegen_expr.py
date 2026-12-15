@@ -5202,9 +5202,11 @@ class CodeGen:
     # Format "label+off" (omits +0, uses label-n for negative offsets).
     @staticmethod
     def _label_plus(label: str, off: int) -> str:
-        """Return an assembler address expression label+off."""
+        """Return an assembler address expression label+off; a number when the label is one."""
         if off == 0:
             return label
+        if re.fullmatch(r"\$[0-9A-F]{4}", label):        # the value of a constant pointer
+            return f"${int(label[1:], 16) + off & 0xFFFF:04X}"
         return f"{label}+{off}" if off > 0 else f"{label}-{-off}"
 
     # ---- Memory locations: elements, fields, pointed-to data -----------------------------
@@ -5293,6 +5295,9 @@ class CodeGen:
             return self._analyse_location(expr.expr)
         if isinstance(expr, Identifier) and self.current_symtab.lookup(expr.name).is_array:
             return self._analyse_location(expr)
+        n: int | None = self._try_eval_const(expr)
+        if n is not None:                       # a constant pointer: its data are at a known address
+            return f"${n & 0xFFFF:04X}", None, 0, []
         if isinstance(expr, BinaryExpr) and expr.op in (BinOp.ADD, BinOp.SUB):
             ptr, index = expr.left, expr.right
             if expr.op == BinOp.ADD and not self.tc_check(ptr).sem_type.is_pointer:

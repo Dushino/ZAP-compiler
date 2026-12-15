@@ -83,11 +83,10 @@ def subst_const(expr: Expr, symtab: SymbolTable) -> Expr:
             left, right = _array_name_to_address(left, symtab), _array_name_to_address(right, symtab)
         return BinaryExpr(left, expr.op, right)
 
-    # DEREF — constants never have an address
+    # DEREF — the pointer stays as written: a constant pointer replaced by its number would
+    # lose its type (a number cannot be dereferenced); the address code substitutes it itself
     if isinstance(expr, DerefExpr):
-        return DerefExpr(
-            subst_const(expr.pointer, symtab)
-        )
+        return expr
 
     # literal or other node — return as-is
     return expr

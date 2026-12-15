@@ -46,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed — wrong errors
 
+- Reading through a constant pointer (`x = SCREEN^`, `x = (SCREEN + 3)^`) was rejected with "Cannot dereference
+  non-pointer"; writing and `SCREEN[3]` worked.
+
 - `@c` of a `const` struct was rejected ("A constant has no address"); constant structs are in memory like constant
   arrays.
 - `SCREEN[3] = 1` with a constant pointer (`const byte ^SCREEN = $BC40`) was rejected as an element of a constant
@@ -60,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Data behind a constant pointer (`const byte ^SCREEN = $BC40`) are accessed at their known address: `SCREEN[3] = 1`
+  is `STA $BC43` instead of a pointer in TMP0, also in loops (`STA $BC48,Y`).
 - `long` values without a detour through the math routines: `return x + y`, arguments like `f(a + b)` and `la[2] += 1`
   are computed byte after byte, `la[k] <<= 1` is shifted in its place. With `-O1` 0.8 % less code.
 - `memcpy` and `memset` (lib/string.zap) are faster for blocks of 256 bytes and more (scrolling a text screen: 8 %).
