@@ -214,7 +214,7 @@ Checked with `python3 generated_tests/exprpos/exprpos.py` (49 expression shapes 
 
 Still open:
 
-[ ] Direct `gen_expr()` calls outside the shared functions remain in `_emit_call_args`, `_gen_byte_op_with_mem_operand`, `_emit_index_to_reg_uncached`; the matrices find no wrong value there
+[x] (DONE 2026-12-15: `_gen_in_context()` is the only call of `gen_expr()` outside of itself; `_gen_byte_op_with_mem_operand` uses `_gen_byte_value()`, deferred arguments `_gen_arg_value()`, POKE with a constant address `_gen_operand()`; the code of all tests, examples and benchmarks is the same byte for byte) Direct `gen_expr()` calls outside the shared functions remain in `_emit_call_args`, `_gen_byte_op_with_mem_operand`, `_emit_index_to_reg_uncached`; the matrices find no wrong value there
 
 Intended differences (documented, no change): LONG passed to a WORD parameter, WORD to POKE / a BYTE parameter and LONG to PEEK need LOW() / LOWW(); a constant must fit into its type in const, enum, return, case
 
@@ -256,7 +256,7 @@ Intended differences (documented, no change): LONG passed to a WORD parameter, W
 ## Follow-ups of VOLATILE (2026-12-11)
 
 [x] BIOS (other repo): replace the deprecated `#PORT` suffix (src/via.zap, src/acia.zap, lib/atari copies) by the `port` prefix; then remove the deprecated `#PORT` alias from the parser after a transition period
-[ ] The test runner cannot observe volatile behaviour (no interrupts in the simulator); `generated_tests/volatile/check_volatile.py` checks the generated code — consider an "asm expectations" file type for tests/pass so such checks run in `make tests`
+[x] (DONE 2026-12-15: `*.expect` files of pass tests are checked by tests/run_tests.py in every variant; check_volatile.py became test pass/382-volatile-accesses and was removed) The test runner cannot observe volatile behaviour (no interrupts in the simulator); `generated_tests/volatile/check_volatile.py` checks the generated code — consider an "asm expectations" file type for tests/pass so such checks run in `make tests`
 [x] A FOR loop with a plain non-volatile variable as bound compares against the variable in every pass; if the body changes the variable, this differs from the documented "bound evaluated once" (pre-existing) — use a temp when the body assigns the variable or calls a procedure that may change a global bound — DONE 2026-12-11 (`ast_walker.stmts_may_write`, test 282)
 [x] Pointer to volatile data: `p^` reads are value-tracked by regopt (key = pointer); only the pointer variable itself can be volatile today — DONE 2026-12-12: a `volatile` pointer protects the data too; PEEK / POKE always performed
 

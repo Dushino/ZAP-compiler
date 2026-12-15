@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The pointer returned by a function is used directly**: `f()^`, `f()[i]`, `(f() + 1)^`, `f()^.field`, also as the
   target of an assignment (`slot(k)^ = 5`). It had to be copied to a pointer variable first.
 
+### Tests
+
+- A pass test can have a `.expect` file with expectations about the generated code, checked in every variant; the
+  `volatile` checks run in `make tests` (test 382).
+
 ### Fixed — wrong data
 
 - `memcpy` (lib/string.zap) with the destination above the source copied the last up to 255 bytes from a wrong

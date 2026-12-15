@@ -137,7 +137,38 @@ def run_pass_variant(tools, source, flags):
     elif not dump.is_file() or read_text(ref) != read_text(dump):
         result.error = f"[OUTPUT_MISMATCH:{name}]"
         result.report += "Output does not match reference file"
+    elif Path(f"{base}.expect").is_file():
+        failed = check_expectations(Path(f"{base}.expect"), read_text(Path(out[".s"])), name.lstrip("_"))
+        result.report += f'check "{base}.expect" "{out[".s"]}"\n' + "".join(f"{line}\n" for line in failed)
+        if failed:
+            result.error, result.detail = f"[ASM_EXPECTATION:{name}]", "\n".join(failed)
     return result
+
+
+# Expectations about the generated code (*.expect): the lines that are not fulfilled
+def check_expectations(path, code, variant):
+    """A line: [variants] ROUTINE =n regex (also >=n, <=n); ROUTINE * is the whole file.  The regex is searched
+    in every line of the routine without its comment; '#' starts a comment line.  variant: default, 6502, O1 …"""
+    failed = []
+    for line in read_text(path).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        only = re.match(r"\[([^\]]*)\]\s*", line)
+        if only:
+            line = line[only.end():]
+            if variant not in [v.strip() for v in only.group(1).split(",")]:
+                continue
+        routine, count, pattern = line.split(None, 2)
+        compare, number = re.fullmatch(r"(>=|<=|=)(\d+)", count).groups()
+        body = code
+        if routine != "*":
+            parts = code.split(f"\n_{routine}:", 1)
+            body = parts[1].split("\n; -- ", 1)[0] if len(parts) == 2 else ""
+        found = sum(1 for text in body.splitlines() if re.search(pattern, text.split(";", 1)[0].rstrip()))
+        if not {"=": found == int(number), ">=": found >= int(number), "<=": found <= int(number)}[compare]:
+            failed.append(f"{path.name}: {line}  — found {found}")
+    return failed
 
 
 # A command as it can be copied from the report into a shell: paths are quoted

@@ -1,5 +1,26 @@
 # Progress Tracker
 
+## One call of gen_expr() with context flags (2026-12-15)
+
+- **`_gen_in_context()`**: sets `assign_target_type`, `suppress_byte_return_x`, `force_word_result` (or leaves them),
+  calls `gen_expr()` and restores them. Seven places had this pattern of their own (`_gen_index_value`, the byte index,
+  `_gen_operand`, `_gen_low_bytes`, `_gen_own_width`, `_gen_store_value`, the truth test, the own width in
+  `_gen_expr_node`); `_gen_byte_op_with_mem_operand` takes its operand like an index (`_gen_byte_value()`), arguments
+  that are evaluated again behind the others go through `_gen_arg_value()`, POKE with a constant address through
+  `_gen_operand()`.
+- A pure refactoring: the code of all 385 tests, examples and benchmarks is the same byte for byte (without -O1 and with
+  `-6502 -O1`).
+
+## Expectations about the generated code in make tests (2026-12-15)
+
+- **`*.expect`** next to a pass test: lines `[variants] ROUTINE =n regex` (also `>=n`, `<=n`, `*` = the whole file)
+  count the lines of the generated code of a routine, without comments. `tests/run_tests.py`
+  (`check_expectations()`) checks them in every variant after the memory dump; a failure is `[ASM_EXPECTATION:…]` with
+  the line and the count found. Described in tests/README.md.
+- **`generated_tests/volatile/check_volatile.py` became test pass/382-volatile-accesses**: the same probe programs (the
+  routines of the pointer cases with the prefix `p_`, the pointers on a buffer so that the program runs), the same
+  counts in `.expect`. The script was removed; the volatile checks run in `make tests` now.
+
 ## ASM blocks in the analyses of -O1 (2026-12-15)
 
 - **Decision of the user (B)**: what an ASM block reads before it sets it keeps the value that the generated code gives

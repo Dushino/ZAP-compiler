@@ -21,7 +21,8 @@ tests/
 │       ├── NNN-descriptive-name.zap    Test source
 │       ├── NNN-descriptive-name.json   Simulator config (REQUIRED)
 │       ├── NNN-descriptive-name.ref    Reference memory dump (REQUIRED)
-│       └── NNN-descriptive-name.flags  (optional) extra compiler flags
+│       ├── NNN-descriptive-name.flags  (optional) extra compiler flags
+│       └── NNN-descriptive-name.expect (optional) expectations about the generated code
 └── fail/          Tests that SHOULD be rejected by the compiler
     └── descriptive-name/
         ├── descriptive-name.zap        Test source (must fail to compile)
@@ -90,6 +91,7 @@ For each positive test (in `tests/pass/NNN-name/`), the test harness:
    - Links with `ld65` using `cfg/my_atari.cfg`
    - Runs the binary in the **6502 simulator** and dumps memory ranges specified in the `.json`
    - Compares the dump against the `.ref` file byte-for-byte
+   - Checks the generated code against the `.expect` file, when there is one
 4. **Reports results** — pass only if all 4 variants succeed and all memory dumps match
 
 For negative tests (in `tests/fail/`):
@@ -120,6 +122,7 @@ The output of the stage that failed is printed below the line.
 - `[DA65_ERROR]` — da65 disassembler failed (non-fatal, treated as a warning)
 - `[SIM_ERROR]` — 6502 simulator couldn't run the binary
 - `[OUTPUT_MISMATCH]` — memory dump didn't match the `.ref` file
+- `[ASM_EXPECTATION]` — the generated code does not fulfil a line of the `.expect` file (the line and the count found are shown)
 - `[NO_REF_FILE]`, `[NO_ERR_FILE]` — the required reference file is missing
 - `[UNEXPECTED_PASS]` — negative test compiled without error (should have failed)
 - `[MSG_MISMATCH]` — negative test rejected with the wrong error message
@@ -180,6 +183,26 @@ If your test requires extra flags (for example `-ZPSTART 0x80` to reproduce a ze
 ```
 
 The test harness appends these to every variant's invocation.
+
+### Expectations about the generated code (optional)
+
+Some things cannot be seen in a memory dump, for example that every access to a `volatile` variable stays
+in the code. A `.expect` file next to the `.zap` counts lines of the generated assembler code; it is checked
+in every variant after the memory dump matched (see `tests/pass/382-volatile-accesses`):
+
+```
+# comment
+MAIN =2 ^\s*(STA|STZ|STX|STY)\s+_FLAG(,[XY])?$
+P_RD =2 ^\s*(?!STA)[A-Z]{3}\s+\(
+* >=1 JSR\s+_PUTCHAR
+[O1,6502_-O1] MAIN <=3 ^\s*LDA\s+_X$
+```
+
+- `MAIN` is the routine whose code is searched (from its label `_MAIN:` to the next routine); `*` is the
+  whole file.
+- `=n`, `>=n`, `<=n`: how many lines must match the regular expression (Python, searched in every line
+  without its comment).
+- `[…]` at the start limits the line to some variants: `default`, `6502`, `O1`, `6502_-O1`.
 
 ## Naming Convention
 

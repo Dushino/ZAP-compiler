@@ -57,6 +57,7 @@ Each **pass** test has:
 - `*.zap` — source
 - `*.ref` — expected simulator memory dump (e.g. `0200: 28 00 00 00`)
 - `*.json` — simulator config (`max_cycles`, `dump_memory` address ranges, `irq` / `nmi` = cycles at which interrupts are requested)
+- `*.expect` — optional: lines of the generated code that are counted in every variant (`ROUTINE =n regex`, see tests/README.md)
 
 Each **fail** test has:
 - `*.zap` — source that must be rejected
@@ -98,7 +99,7 @@ Run the matching one after changing code generation (all 4 variants, results com
 `generated_tests/exprpos/exprpos.py` compiles 43 expression shapes in every place where the grammar allows an expression and lists what is rejected or has a different value there.
 `combo.py --suite` regenerates tests/pass/267–276, `combo.py --suite --const` 318–323, `combo.py --suite --parts` 362, `suite2.py` 292–307.
 `generated_tests/docs/check_docs.py [file.md]` compiles every ```` ```zap ```` block of the documentation and checks command lines; `check_messages.py` compares docs/ERROR_MESSAGES.md with the sources. Run both after changing the language or the documentation.
-`generated_tests/volatile/check_volatile.py` checks that volatile accesses stay in the code.
+`tests/pass/382-volatile-accesses` (its `.expect` file) checks in `make tests` that volatile accesses stay in the code.
 
 Run after changing `regopt.py`, `asm_flow.py` or `asm_model.py` (in `generated_tests/flow/`):
 `asmfuzz.py [seed] [count]` (random assembly before and after, run in an emulator; ~400 programs/s,
@@ -168,6 +169,8 @@ This is the largest and most complex file. Key concepts:
 - **MATH scratch**: `MATH0`/`MATH1` are 4-byte zeropage slots used by all 32-bit routines. `MATH_STACK` saves/restores them during nested expressions.
 - **`assign_target_type`** (CodeGen field): carries the LHS type into expression codegen. With a LONG target the whole arithmetic tree is computed in 32 bits. ADD/SUB promotion is symmetric: a BYTE `+`/`-` in any wider context (WORD/LONG target, element, field, argument, return value, pointer offset, array index, WORD-typed operand) is computed in that width, so carry and borrow both reach the high bytes.
 - **`force_word_result`**: forces 16-bit evaluation (preserves carry to bit 15) without widening to 32 bits.
+- **`_gen_in_context(expr, target, suppress_x, force_word)`**: sets these flags (and `suppress_byte_return_x`), calls `gen_expr()` and restores them;
+  the only call of `gen_expr()` outside of itself. `_gen_operand()`, `_gen_byte_value()`, `_gen_index_value()`, `_gen_own_width()` use it.
 - **`_gen_binary`** → `_gen_inline_alu` (8/16-bit `+ - & | ^`, inline), `_gen_shift`, `_gen_mul_div_const` / `_gen_mul_div_16`, `_gen_math_binop` (32-bit). Operands are evaluated by `_gen_operand(expr, wide)`.
 - **`_gen_with_saved_left`**: keeps a value while other code runs. It generates that code first and uses TMP1 only when the code neither mentions TMP1 nor calls anything, else the CPU stack. Never assume that a temporary survives an expression: use this function.
 - **`_analyse_location` / `_gen_location`**: the only address computation for elements, fields and `p^` (load and store): label or pointer + offset + Σ index × scale. Indices are evaluated first, so they may contain calls.

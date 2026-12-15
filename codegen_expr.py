@@ -3948,6 +3948,24 @@ class CodeGen:
             return True
         return False
 
+    _KEEP: Any = object()       # a context flag that _gen_in_context() leaves as it is
+
+    # Evaluate an expression with the context flags set, and restore them afterwards.
+    def _gen_in_context(self, expr: Expr, target: Any = _KEEP, suppress_x: Any = _KEEP, force_word: Any = _KEEP) -> None:
+        """target: assign_target_type, suppress_x: suppress_byte_return_x, force_word: force_word_result.  The only
+        call of gen_expr() outside of itself: every evaluation with a context of its own goes through here."""
+        saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
+        if target is not self._KEEP:
+            self.assign_target_type = target
+        if suppress_x is not self._KEEP:
+            self.suppress_byte_return_x = suppress_x
+        if force_word is not self._KEEP:
+            self.force_word_result = force_word
+        try:
+            self.gen_expr(expr)
+        finally:
+            self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
+
     # Evaluate an array index for the pointer (TMP0) paths: A (BYTE) or A/X (WORD).
     def _gen_index_value(self, index: Expr) -> bool:
         """Returns True when A/X hold a 16-bit index.  A BYTE index containing + / - is
@@ -3959,14 +3977,7 @@ class CodeGen:
             return True
         is_word: bool = t.base != "BYTE" or t.is_pointer
         promote: bool = not is_word and self._expr_may_overflow(index)
-        saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
-        self.assign_target_type = None
-        self.suppress_byte_return_x = False
-        self.force_word_result = promote
-        try:
-            self.gen_expr(index)
-        finally:
-            self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
+        self._gen_in_context(index, None, False, promote)
         return is_word or promote
 
     # Cheapest way to multiply by n: (cost, steps), '<' = * 2, '+' / '-' = add / subtract the operand.
@@ -4285,17 +4296,10 @@ class CodeGen:
         if cache_key is not None:
             self._idx_reg_cache[reg] = (cache_key, len(self.code), self.code[-1] if self.code else None)
 
-    # Low byte of an index → A, X is not set.
-    def _gen_byte_index(self, index: Expr) -> None:
+    # A BYTE value (an index, an operand, the low byte of an index) → A, X is not set.
+    def _gen_byte_value(self, expr: Expr) -> None:
         """Without the width of the statement around it."""
-        saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
-        self.assign_target_type = None
-        self.suppress_byte_return_x = True
-        self.force_word_result = False
-        try:
-            self.gen_expr(index)
-        finally:
-            self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
+        self._gen_in_context(expr, None, True, False)
 
     # Emit the index computation (no cache lookup).
     def _emit_index_to_reg_uncached(self, index: Expr, scale: int, reg: str) -> None:
@@ -4317,7 +4321,7 @@ class CodeGen:
         if number is not None:
             self.emit(f"\tLD{reg} #${number * scale & 0xFF:02X}")
             return
-        self._gen_byte_index(index)
+        self._gen_byte_value(index)
         if scale & (scale - 1) == 0:
             for _ in range(scale.bit_length() - 1):
                 self.emit("\tASL A")
@@ -5490,7 +5494,7 @@ class CodeGen:
             return None
         base: str = self._label_plus(label, off)
         if low is None:
-            self._gen_byte_index(index)                     # BYTE * 2: the carry is the high byte
+            self._gen_byte_value(index)                     # BYTE * 2: the carry is the high byte
         elif scale > 1 or high is None:
             self.emit(f"\tLDA {low}")
         for _ in range(shifts):
@@ -5809,14 +5813,7 @@ class CodeGen:
             self._gen_low_bytes(expr, wide)
             return
         extend: bool = wide and t.base == "BYTE" and not t.is_pointer and not self._expr_may_overflow(expr)
-        saved = (self.assign_target_type, self.force_word_result, self.suppress_byte_return_x)
-        self.assign_target_type, self.force_word_result = None, wide and not extend
-        if wide:
-            self.suppress_byte_return_x = extend
-        try:
-            self.gen_expr(expr)
-        finally:
-            self.assign_target_type, self.force_word_result, self.suppress_byte_return_x = saved
+        self._gen_in_context(expr, None, extend if wide else self._KEEP, wide and not extend)
         if extend:
             self.emit("\tLDX #$00")
 
@@ -5846,13 +5843,7 @@ class CodeGen:
             return
         t: SemType = self.tc_check(expr).sem_type
         arithmetic: bool = isinstance(expr, (BinaryExpr, UnaryExpr))
-        saved = (self.assign_target_type, self.force_word_result, self.suppress_byte_return_x)
-        self.assign_target_type = t if arithmetic or t.is_long else SemType("BYTE", False)
-        self.force_word_result, self.suppress_byte_return_x = False, not arithmetic
-        try:
-            self.gen_expr(expr)
-        finally:
-            self.assign_target_type, self.force_word_result, self.suppress_byte_return_x = saved
+        self._gen_in_context(expr, t if arithmetic or t.is_long else SemType("BYTE", False), not arithmetic, False)
         if t.is_long:
             self.emit("\tLDA MATH0")
             if wide:
@@ -6793,12 +6784,7 @@ class CodeGen:
     # Evaluate an expression in its own width: WORD → A/X, LONG → MATH0.
     def _gen_own_width(self, expr: Expr, t: SemType) -> None:
         """The context must not narrow or widen it."""
-        saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
-        self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = t, False, not t.is_long
-        try:
-            self.gen_expr(expr)
-        finally:
-            self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
+        self._gen_in_context(expr, t, False, not t.is_long)
 
     # True when expr accesses data through a pointer declared volatile.
     def _is_volatile_data_access(self, expr: Expr) -> bool:
@@ -6900,18 +6886,10 @@ class CodeGen:
                     and self._expr_may_overflow(expr)):
                 _pt = self.tc_check(expr).sem_type
                 if _pt.is_pointer or (_pt.base == "WORD" and not _pt.is_struct):
-                    self.force_word_result = True
-                    try:
-                        self.gen_expr(expr)
-                    finally:
-                        self.force_word_result = False
+                    self._gen_in_context(expr, force_word=True)
                     return
                 if _pt.is_long:
-                    self.assign_target_type = _pt
-                    try:
-                        self.gen_expr(expr)
-                    finally:
-                        self.assign_target_type = None
+                    self._gen_in_context(expr, target=_pt)
                     return
 
             # Conservative TMP usage check before generating potentially large expressions
@@ -6957,16 +6935,8 @@ class CodeGen:
         rhs_is_arith: bool = isinstance(rhs, BinaryExpr) or (isinstance(rhs, UnaryExpr) and rhs.op in (UnOp.NEG, UnOp.BNOT))
         widen_from_ax: bool = lhs_is_long and not rhs_is_long and (not rhs_is_arith or ptr_arith)
         ctx_type: SemType = cast(SemType, rhs_t.sem_type if widen_from_ax else lhs_t.sem_type)
-        prev_assign_type: SemType | None = self.assign_target_type
-        prev_suppress_return_x: bool = self.suppress_byte_return_x
-        self.assign_target_type = ctx_type
-        # an argument does not inherit the flag from the assignment around the call
-        self.suppress_byte_return_x = ctx_type.base == "BYTE" and not ctx_type.is_pointer
-        try:
-            self.gen_expr(rhs)
-        finally:
-            self.assign_target_type = prev_assign_type
-            self.suppress_byte_return_x = prev_suppress_return_x
+        # an argument does not inherit the flag suppress_byte_return_x from the assignment around the call
+        self._gen_in_context(rhs, ctx_type, ctx_type.base == "BYTE" and not ctx_type.is_pointer)
 
         # Widening: value in A (/X) zero-extended into MATH0
         if widen_from_ax:
@@ -7864,7 +7834,7 @@ class CodeGen:
         # and store to parameter slots after ALL arguments have been evaluated.
         needs_defer: set[int] = set()
         deferred_stores: list[tuple[str, int]] = []   # (asm_name, width) on 6502 stack
-        deferred_literals: list[tuple[str, int, object]] = []  # (asm, width, IntLiteral) late-store
+        deferred_literals: list[tuple[str, int, object, SemType]] = []  # (asm, width, IntLiteral, parameter type) late-store
 
         has_call_at: set[int] = set()
         for idx, _, _, _, arg_expr in resolved:
@@ -7970,7 +7940,7 @@ class CodeGen:
             if index in needs_defer:
                 if isinstance(arg, IntLiteral):
                     # Compile-time constant: just re-emit the store later (no stack)
-                    deferred_literals.append((asm, width, arg))
+                    deferred_literals.append((asm, width, arg, sem_type))
                     continue
                 # Check if arg is a compile-time-constant address that can be
                 # re-evaluated later without side effects or register pressure.
@@ -7979,12 +7949,12 @@ class CodeGen:
                     try:
                         _ds_sym: Symbol = self.current_symtab.lookup(arg.name)
                         if _ds_sym.is_array or _ds_sym.is_const or _ds_sym.address is not None:
-                            deferred_literals.append((asm, width, arg))
+                            deferred_literals.append((asm, width, arg, sem_type))
                             continue
                     except KeyError:
                         pass
                 if isinstance(arg, UnaryExpr) and arg.op == UnOp.ADDROF:
-                    deferred_literals.append((asm, width, arg))
+                    deferred_literals.append((asm, width, arg, sem_type))
                     continue
                 # Evaluate the expression now, push result to 6502 hardware stack
                 self._gen_arg_value(arg, sem_type)
@@ -8075,7 +8045,7 @@ class CodeGen:
         # These are compile-time-constant expressions (IntLiteral, const/array
         # Identifier, address-of) that were NOT pushed to the 6502 stack.
         # We simply re-evaluate them now and store to the parameter slot.
-        for d_asm, d_width, d_arg in deferred_literals:
+        for d_asm, d_width, d_arg, d_sem in deferred_literals:
             if isinstance(d_arg, IntLiteral):
                 if d_width == 1:
                     self.emit(f"\tLDA #${d_arg.value & 0xFF:02X}")
@@ -8083,23 +8053,10 @@ class CodeGen:
                 else:
                     self._emit_const_bytes_to_addr(d_asm, d_arg.value, d_width)
             else:
-                # Identifier, ADDROF, etc. — re-evaluate via gen_expr
-                if d_width == 1:
-                    prev_suppress_dl: bool = self.suppress_byte_return_x
-                    self.suppress_byte_return_x = True
-                    try:
-                        self.gen_expr(d_arg)
-                    finally:
-                        self.suppress_byte_return_x = prev_suppress_dl
-                    self.emit(f"\tSTA {d_asm}")
-                else:
-                    prev_force_dl: bool = self.force_word_result
-                    self.force_word_result = True
-                    try:
-                        self.gen_expr(d_arg)
-                    finally:
-                        self.force_word_result = prev_force_dl
-                    self.emit(f"\tSTA {d_asm}")
+                # Identifier, ADDROF, etc. — evaluated again, like every argument
+                self._gen_arg_value(cast(Expr, d_arg), d_sem)
+                self.emit(f"\tSTA {d_asm}")
+                if d_width == 2:
                     self.emit(f"\tSTX {d_asm}+1")
 
         # Pull parked register values (reverse order; A-carrying entries come last).
@@ -8255,7 +8212,7 @@ class CodeGen:
                 elif _const_addr is not None:
                     # Constant address, variable value: evaluate value, store to abs addr
                     addr = _const_addr & 0xFFFF
-                    self.gen_expr(val_expr)
+                    self._gen_operand(val_expr, False)
                     self.emit(f"\tSTA ${addr:04X}")
                 else:
                     self._gen_poke(addr_expr, val_expr)
@@ -8591,14 +8548,7 @@ class CodeGen:
             return False
         # Same as _gen_binary: the 8-bit decision is taken here, sub-expressions are
         # generated without the outer assignment context (keeps pointer math 16-bit).
-        saved = (self.assign_target_type, self.suppress_byte_return_x, self.force_word_result)
-        self.assign_target_type = None
-        self.suppress_byte_return_x = True
-        self.force_word_result = False
-        try:
-            self.gen_expr(other)
-        finally:
-            self.assign_target_type, self.suppress_byte_return_x, self.force_word_result = saved
+        self._gen_byte_value(other)
         operand, index_var = mem
         if index_var is not None:
             self._emit_index_to_reg(index_var, 1, "Y")   # A untouched
@@ -8705,13 +8655,7 @@ class CodeGen:
             for k in range(1, 4 if is_long_cond else 2):
                 self.emit(f"\tORA {asm}+{k}")
         else:
-            prev_suppress: bool = self.suppress_byte_return_x
-            if not is_word_cond and not is_long_cond:
-                self.suppress_byte_return_x = True
-            try:
-                self.gen_expr(cond)
-            finally:
-                self.suppress_byte_return_x = prev_suppress
+            self._gen_in_context(cond, suppress_x=True if not is_word_cond and not is_long_cond else self._KEEP)
             if is_long_cond:
                 self.emit("\tLDA MATH0")
                 self.emit("\tORA MATH0+1")
