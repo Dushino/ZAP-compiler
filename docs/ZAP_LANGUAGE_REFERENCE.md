@@ -539,7 +539,7 @@ func byte allocate_handle()
 end
 ```
 
-#### Declaration Modifiers (#KEEP, #NOEXPORT, #EXPORT, #RD, #WR, #ASM, #INTERRUPT) 🔖
+#### Declaration Modifiers (#KEEP, #NOEXPORT, #EXPORT, #RD, #WR, #ASM, #INTERRUPT, #COPY) 🔖
 
 ZAP! supports a set of trailing declaration modifiers that influence export behaviour, dead-code elimination, and port access direction. (How a variable behaves — `const`, `static`, `volatile`, `port` — is written as a prefix before the type.) Modifiers are case-insensitive and are written after a declaration header (after the `)` of `proc`/`func`, or after a variable declarator list).
 
@@ -565,6 +565,7 @@ Modifiers:
 - `#PORT` — Deprecated suffix form of the `port` prefix (accepted with a warning).
 - `#ASM` — Marks a `proc` or `func` as a **pure assembly procedure/function**. The entire body between the declaration and `end` is treated as raw ca65 assembly text. The parameter name equates are still emitted before the body so that assembly code can reference them. No automatic `RTS` is emitted. This is intended for hardware access routines and other low-level code that must control its own exit sequence.
 - `#INTERRUPT` — The procedure is an **interrupt handler**. The compiler saves and restores the registers and ends it with `RTI`. See [Interrupt Handlers](#interrupt-handlers-interrupt).
+- `#COPY` — A `proc` or `func` that interrupt handlers call as well as the main program gets its own copy for each handler. See [Routines Called by Interrupt Handlers](#routines-called-by-interrupt-handlers-copy).
 
 #### Pure Assembly Procedures and Functions (#ASM)
 
@@ -603,7 +604,7 @@ Rules and notes for `#asm` procedures and functions:
 - The body may contain any ca65 assembly syntax: instructions, directives, labels, comments.
 - **No automatic `RTS` is appended.** The programmer is responsible for the exit sequence (`rts`, `rti`, `jmp`, etc.).
 - No local variable declarations or ZAP statements are allowed in the body.
-- `#asm` may be combined with `#keep`, `#noexport`, `#export` and `#interrupt`.
+- `#asm` may be combined with `#keep`, `#noexport`, `#export`, `#interrupt` and `#copy`.
 - The body is emitted verbatim into the output assembly surrounded by `; ASM_BLOCK_BEGIN` / `; ASM_BLOCK_END` markers.
 - Optimization passes never change the body. They read it to find out which registers and variables the routine uses and changes; code they do not know (macros, data) counts as "changes everything".
 
@@ -674,6 +675,50 @@ end
 
 The interrupted program can have a value in any register at any time, so a handler in assembler must
 restore `A`, `X` and `Y` if it, or a procedure it calls, changes them.
+
+#### Routines Called by Interrupt Handlers (#COPY)
+
+Parameters, local variables and temporaries of a routine have fixed addresses. When an interrupt comes
+while the main program is in a routine and the handler calls the same routine, it overwrites them; the
+compiler warns about it. With `#copy` the routine gets a copy for every handler that calls it and that
+is not its first user, with its own memory. The handler calls the copy:
+
+```zap
+volatile word total
+word irq_vector @$FFFE
+
+func word scaled(byte a, byte b) #copy
+    word s = 0
+    byte k
+    for k = 0 to b
+        s += a
+    end
+    return s
+end
+
+proc on_irq() #interrupt
+    total += scaled(3, 7)       ; calls the copy SCALED__ON_IRQ
+end
+
+proc main()
+    irq_vector = @on_irq
+    asm
+        cli
+    end
+    total += scaled(10, 20)     ; the original, unchanged by the interrupt
+end
+```
+
+- The copy is called `NAME__HANDLER` (`_SCALED__ON_IRQ` in the assembler code). Only the code that
+  runs for that handler alone calls it: the handler, the routines only it calls, and other copies.
+- A routine that the handler reaches through another routine needs `#copy` on that one, too;
+  otherwise the call goes to the original and the warning stays.
+- Every copy is code of its own: the program grows by the size of the routine for every handler.
+- `static` variables are not shared between the copies either.
+- In `asm` blocks of a copy, `_NAME$x` (the variables of the routine) refers to the variables of the
+  copy. A routine whose `asm` block defines a label or an equate cannot be copied: it would exist
+  twice. That is an error when a copy is needed.
+- An interrupt handler itself cannot have `#copy`.
 
 Rules and notes (general modifiers):
 - What an including file sees:

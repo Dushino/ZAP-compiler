@@ -484,12 +484,25 @@ warning: Recursive call of 'FAC' overwrites N of 'FAC', which is needed after th
 ### Routine used by an interrupt handler and by the main program (warning)
 
 ```
-warning: 'TRIPLE' is called by the interrupt handler 'VBI' and by the main program: an interrupt during the call overwrites its variables (use a copy of the routine, or SEI / CLI around the call)
+warning: 'TRIPLE' is called by the interrupt handler 'VBI' and by the main program: an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
 ```
 
 **Cause**: Local variables, parameters and temporaries of a routine have fixed addresses. When the interrupt comes while the main program is in the routine, the handler calls it again and changes them. Routines that use no such memory are not reported.
-**Fix**: Write a second copy of the routine for the handler, or disable the interrupts around the call. See
-[Procedures Called by an Interrupt Handler](ADVANCED_TOPICS.md#procedures-called-by-an-interrupt-handler).
+**Fix**: Mark the routine `#copy` (the handler gets its own copy), or disable the interrupts around the call. When the handler reaches it through another routine, that one needs `#copy`, too. See
+[Routines Called by Interrupt Handlers](ZAP_LANGUAGE_REFERENCE.md#routines-called-by-interrupt-handlers-copy).
+
+### Copies for interrupt handlers (#COPY)
+
+```
+error: #COPY is not for an interrupt handler: nothing calls it
+error: 'ADVANCE' cannot be copied for the interrupt handler 'ON_IRQ' (#COPY): its ASM block defines 'done'
+```
+
+**Cause**: `#copy` makes copies of a routine for the handlers that call it; a handler is not called. A label or an
+equate in an `asm` block of the routine would exist twice.
+**Fix**: Remove `#copy` from the handler. For the routine: use cheap local labels (`@done`), which belong to the
+routine's own label, or write the code without a label of its own, or disable the interrupts around the call
+instead.
 
 ### FOR loop never ends (warning)
 ```

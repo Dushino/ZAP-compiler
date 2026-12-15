@@ -1,5 +1,20 @@
 # Progress Tracker
 
+## #COPY: own copies of routines for interrupt handlers (2026-12-15)
+
+- **Decision of the user**: copies only on request. A `proc` or `func` with `#COPY` that an interrupt handler calls
+  and the main program (or another handler) as well gets a copy `NAME__HANDLER` for every handler but its first
+  user, with its own parameters, locals and (as code of the handler) temporaries.
+- **`routine_copies.py`**: an AST pass at the start of `compile_program()`. The call graph comes from the AST;
+  `@routine` makes a root of the main program (a handler's address goes into a vector). Only the code that runs for
+  one handler alone is changed (the handler, routines only it reaches, the copies); a path through a shared
+  routine without `#COPY` keeps the original and the warning. Deep copy of the declaration, `_NAME$` in its ASM blocks
+  becomes `_COPY$`; a label or an equate there is an error (cheap local labels are fine). The source lines move.
+- Errors: `#COPY` on an interrupt handler; a routine whose ASM block defines a name. The warning about shared routines
+  suggests `#COPY`. Without `#COPY` in the program the pass does nothing.
+- Test pass/380 (IRQ and NMI, a copy that calls a copy, an ASM block with its variable, `#asm`): without `#copy` the
+  main program gets 10 wrong results; fail/205, 206. IDE grammar and README, grammar.ebnf, docs.
+
 ## memcpy / memset (2026-12-15)
 
 - **Wrong data found**: `memcpy` with dst > src (backward copy) took the rest of the block (length mod 256) from behind

@@ -561,7 +561,11 @@ class Parser:
         interrupt = 'INTERRUPT' in mods
         if interrupt:
             self._check_interrupt_header(name, params, mods['INTERRUPT'])
+            if 'COPY' in mods:
+                raise SyntaxError("#COPY is not for an interrupt handler: nothing calls it",
+                                  line=mods['COPY'].line, col=mods['COPY'].col)
         keep, noexport, export, pure_asm = interrupt or 'KEEP' in mods, 'NOEXPORT' in mods, 'EXPORT' in mods, 'ASM' in mods
+        copy = 'COPY' in mods
 
         # #asm proc: body was consumed by tokenizer as a raw ASM_BLOCK token
         if pure_asm:
@@ -571,7 +575,7 @@ class Parser:
             self.advance()
             self.current_proc_name = None
             return ProcDecl(name, params, [], [], keep=keep, noexport=noexport, export=export, interrupt=interrupt,
-                            pure_asm=True, asm_body=asm_body, line=start_line, col=start_col,
+                            pure_asm=True, asm_body=asm_body, copy=copy, line=start_line, col=start_col,
                             filename=self.filename)
 
         while self._is_declaration_start():
@@ -591,15 +595,16 @@ class Parser:
         self.expect(TOK_KEYWORD, "END")
 
         self.current_proc_name = None
-        return ProcDecl(name, params, locals, body, keep=keep, noexport=noexport, export=export, interrupt=interrupt, line=start_line, col=start_col, filename=self.filename)
+        return ProcDecl(name, params, locals, body, keep=keep, noexport=noexport, export=export, interrupt=interrupt,
+                        copy=copy, line=start_line, col=start_col, filename=self.filename)
 
     # Modifiers behind the parameters of a procedure or function: name → token.
     def _parse_routine_modifiers(self) -> dict[str, Token]:
-        """#KEEP, #NOEXPORT, #EXPORT, #ASM, #INTERRUPT in any order."""
+        """#KEEP, #NOEXPORT, #EXPORT, #ASM, #INTERRUPT, #COPY in any order."""
         found: dict[str, Token] = {}
         while self.cur.type == TOK_DECLMOD:
             name: str = self.cur.value.upper()
-            if name not in ('KEEP', 'NOEXPORT', 'EXPORT', 'ASM', 'INTERRUPT'):
+            if name not in ('KEEP', 'NOEXPORT', 'EXPORT', 'ASM', 'INTERRUPT', 'COPY'):
                 self.error(f"Unsupported declaration modifier '{name}'")
             found[name] = self.cur
             self.advance()
@@ -693,6 +698,7 @@ class Parser:
             token = mods['INTERRUPT']
             raise SyntaxError("#INTERRUPT is only for procedures: an interrupt handler has no result", line=token.line, col=token.col)
         keep, noexport, export, pure_asm = 'KEEP' in mods, 'NOEXPORT' in mods, 'EXPORT' in mods, 'ASM' in mods
+        copy = 'COPY' in mods
 
         # #ASM func: consume raw assembly block token and return without parsing body
         if pure_asm:
@@ -704,7 +710,7 @@ class Parser:
             self.proc_src[name] = (self.filename, start_line, start_col, line_text)
             return FuncDecl(name, TypeNode(ret_type_base, ret_is_pointer), params, [], [],
                             keep=keep, noexport=noexport, export=export,
-                            pure_asm=True, asm_body=asm_body,
+                            pure_asm=True, asm_body=asm_body, copy=copy,
                             line=start_line, col=start_col, filename=self.filename)
 
         while self._is_declaration_start():
@@ -724,7 +730,8 @@ class Parser:
         line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
         self.proc_src[name] = (self.filename, start_line, start_col, line_text)
 
-        return FuncDecl(name, TypeNode(ret_type_base, ret_is_pointer), params, locals, body, keep=keep, noexport=noexport, export=export, line=start_line, col=start_col, filename=self.filename)
+        return FuncDecl(name, TypeNode(ret_type_base, ret_is_pointer), params, locals, body, keep=keep, noexport=noexport,
+                        export=export, copy=copy, line=start_line, col=start_col, filename=self.filename)
 
     def parse_parameter(self) -> Parameter:
         """Parse a single parameter with optional default value."""

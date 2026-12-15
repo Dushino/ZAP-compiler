@@ -31,6 +31,9 @@ Source file (.zap)
 3. Parser              parser.py           Recursive-descent; produces AST (ast_nodes.py)
      │
      ▼
+   Routine copies       routine_copies.py   #COPY: own copies of routines for interrupt handlers
+     │
+     ▼
 4. Semantic Analysis
    ├── EnumAnalyzer     sema.py             ┐ enums, structs / unions and scalar constants in
    ├── StructAnalyzer   sema.py             ┘ any order (_analyze_compile_time_decls)
@@ -505,6 +508,13 @@ jumps to the operating system and that nobody calls.
 - A LONG result is in `__MATH0` of the context of the *function*; `_long_results()` copies it behind the
   `JSR` when the caller belongs to another context.
 - A routine called from two contexts belongs to the handler; `_warn_shared_with_interrupt()` reports it.
+- `routine_copies.py` runs on the merged program before everything else: a routine with `#COPY` that a handler
+  calls directly (from its own code: the handler, routines only it reaches, and copies) gets the copy
+  `NAME__HANDLER` for every context but its first one (the main program, else the first handler), with the call
+  graph of the AST (`@routine` is a root of the main program, except for handlers). The copy is a deep copy of the
+  declaration; in ASM blocks `_NAME$` becomes `_COPY$`, a label or an equate there is an error. Calls in the code
+  of the handler are renamed, the source lines (`stmt_src`, `proc_src`) move with the statements. Everything behind
+  it sees ordinary routines, so the copy gets the context of the handler.
 - A variable that only one context mentions cannot be changed by an interrupt while its code runs: global ones are in
   `WriteAnalysis.one_context`, `private_labels()` adds local variables and temporaries for `regopt.py`. So loops in
   handlers are optimised like those of the main program. `RTI` restores the flags, and local variables are dead there.

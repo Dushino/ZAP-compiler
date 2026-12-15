@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`#copy`**: a routine that interrupt handlers call as well as the main program gets its own copy for every
+  handler, so an interrupt during the call no longer overwrites its variables.
 - **`@` gives the address of any object**: procedures and functions (`vector = @on_irq`, `const word jobs[2] = {@draw, @sound}`),
   data behind pointers (`@p^`), addresses in constant arrays and structs. Addresses that the linker knows (`@arr + 5`,
   `low(@wa[3])`, `@wa[5] - @wa[2]`) need no code.

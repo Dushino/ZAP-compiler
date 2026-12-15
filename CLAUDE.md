@@ -135,6 +135,7 @@ Source text
   ├─ preprocessor.py    .define / .ifdef / .endif
   ├─ parser.py          Recursive-descent → frozen-dataclass AST
   ├─ module_system.py   .include resolution, merged Program AST
+  ├─ routine_copies.py  #COPY: own copies of routines for the interrupt handlers that call them
   │
   ├─ sema.py            Declarations, structs, enums (DeclarationAnalyzer)
   ├─ sema_proc.py       Procedure parameters + local validation

@@ -30,6 +30,7 @@ from ast_walker import (BUILTIN_CALLS, PART_BUILTINS, walk_expr, walk_stmt, walk
 from interrupts import TEMPS, InterruptContexts, save_fewer_registers
 from write_analysis import WriteAnalysis
 from compound_assign import evaluate_targets_once
+from routine_copies import make_routine_copies
 from collections import deque
 from dataclasses import fields, is_dataclass, replace
 from typing import Any, Callable, cast
@@ -1003,7 +1004,7 @@ def _warn_shared_with_interrupt(contexts: InterruptContexts, touched: set[str], 
         handler: str = contexts.handlers[contexts.number(name) - 1]
         caller: str = f"by '{contexts.handlers[other - 1]}'" if other else "by the main program"
         warn_once(r.ast, f"'{name}' is called by the interrupt handler '{handler}' and {caller}: an interrupt during "
-                         "the call overwrites its variables (use a copy of the routine, or SEI / CLI around the call)")
+                         "the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)")
 
 
 def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int, set[str]] | None = None,
@@ -1647,6 +1648,9 @@ def _analyze_compile_time_decls(program, global_symtab, struct_registry, decl_an
 
 def compile_program(program: Program, *, target_6502: bool = False, command_line: str | None = None, defined_symbols: set[str] | None = None, enable_peephole: bool = False, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS", seg_code: str = "CODE", module_mode: bool = False, zp_start: int = 0) -> str:
     """Run the full compile pipeline from AST to assembly output."""
+    # #COPY: own copies of routines for the interrupt handlers that call them
+    make_routine_copies(program)
+
     # --- symbol tables ---
     global_symtab = SymbolTable()
     proc_table = ProcTable()

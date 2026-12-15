@@ -94,6 +94,10 @@ end
 
 Parameters and local variables are stored in fixed memory locations (zero-page or BSS), not on a call stack. A recursive call overwrites the caller's locals. The compiler reports a warning when one of them is still needed after the call; recursion without such a variable (the recursive call is the last thing a procedure does) works.
 
+For the same reason a routine that an interrupt handler calls while the main program is in it loses its
+variables. The compiler warns; mark the routine
+[`#copy`](ZAP_LANGUAGE_REFERENCE.md#routines-called-by-interrupt-handlers-copy) to give the handler its own copy.
+
 **Workaround:** Rewrite recursive algorithms iteratively, using explicit arrays as a manual stack:
 ```zap
 ; Instead of recursive tree traversal:

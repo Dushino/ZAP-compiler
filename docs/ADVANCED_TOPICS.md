@@ -1084,8 +1084,9 @@ end
 ```
 
 - A procedure that is called by a handler **and** by the main program exists only once, so an
-  interrupt during its call overwrites its variables. The compiler gives a warning. Write a
-  second copy of it, or disable the interrupts around the call in the main program (`SEI` / `CLI`).
+  interrupt during its call overwrites its variables. The compiler gives a warning. Mark it
+  [`#copy`](ZAP_LANGUAGE_REFERENCE.md#routines-called-by-interrupt-handlers-copy): the handler then gets its own
+  copy. Or disable the interrupts around the call in the main program (`SEI` / `CLI`).
 - A handler that ends with `RTS`, because the operating system calls it, needs `#interrupt #asm`. Without
   `#interrupt` the compiler cannot know that it runs in an interrupt, and the procedures that it
   calls would use the memory of the main program.

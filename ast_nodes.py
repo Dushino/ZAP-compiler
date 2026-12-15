@@ -426,6 +426,7 @@ class FuncDecl:
     export: bool = False
     pure_asm: bool = False  # #ASM - entire body is raw assembly, no return sequence emitted
     asm_body: str = ""      # raw assembly text for pure_asm funcs
+    copy: bool = False      # #COPY - interrupt handlers that call it get their own copy (routine_copies.py)
     line: int = 0
     col: int = 0
     filename: str = ""
@@ -456,6 +457,7 @@ class ProcDecl:
     interrupt: bool = False  # #INTERRUPT - interrupt handler: saves registers, ends with RTI, cannot be called
     pure_asm: bool = False  # #ASM - entire body is raw assembly, no RTS emitted
     asm_body: str = ""      # raw assembly text for pure_asm procs
+    copy: bool = False      # #COPY - interrupt handlers that call it get their own copy (routine_copies.py)
     line: int = 0
     col: int = 0
     filename: str = ""
