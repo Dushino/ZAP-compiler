@@ -1,0 +1,50 @@
+.module "disk 1"
+enum Mode #noexport
+    Idle = 10
+    Busy = 20
+end
+enum SIZE #noexport
+    Small = 40
+    Large
+end
+struct Item #noexport
+    byte a[5]
+end
+byte state = 50 #noexport
+byte next = 60 #noexport
+Item one #noexport
+
+func byte add(byte v, byte n = next) #noexport
+    static byte calls = 0
+    calls += 1
+    return v + n + calls
+end
+
+proc bump() #asm #noexport
+        inc _STATE
+        lda _STATE
+        sta _ONE+4
+        rts
+end
+
+; parameters and local variables hide the names of the module
+func byte hidden(byte state, byte Mode) #noexport
+    byte next = 3
+    return state + Mode + next
+end
+
+proc disk_run(byte ^r)
+    bump()
+    r[0] = state                        ; 51
+    r[1] = Mode.Busy                    ; 20
+    r[2] = sizeof(Item)                 ; 5
+    r[3] = add(1)                       ; 62
+    r[4] = add(1, 1)                    ; 4
+    r[5] = one.a[4]                    ; 51
+    r[6] = SIZE.Large                   ; 41
+    r[7] = hidden(1, 2)                 ; 6
+end
+
+func byte disk_count()
+    return next
+end

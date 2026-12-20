@@ -144,6 +144,22 @@
 [x] (DONE 2026-12-13: `_place_operands`, test 345; new matrix `generated_tests/flow/loopmix.py`) **Invalid assembly in loops over WORD arrays** (since the loops over WORD/LONG/struct arrays, 2026-12-13; loopfuzz 5200461, 5200527): `wb[c + d] = ta[c].x | wa[c]` in a FOR loop: three elements with three different offsets need three index registers, and the internal operand `(p)@(...)` gets into the code: `STA (_MAIN$FOR_PTR_16)@('_MAIN$C', …)+0`
 [x] `loopfuzz.py`: errors put into the new code on purpose must be found. The first version of the test missed 8 of 12 — DONE 2026-12-13: directed loops; all that make the code wrong are found (one of them by test 342)
 
+## One name = one identifier, private names of modules (found in the BIOS, user decision 2026-12-19)
+
+Rules of the user: in one module a name belongs to one identifier (enum, struct, union, variable, constant, proc, func), also
+for a struct and a variable. A name marked `#NOEXPORT` may be the same as a name in another module; every module sees its own.
+
+[x] (DONE 2026-12-19: `module_names.check_global_names()`, test fail/213) **Two enums with one name are accepted, the second one replaces the first** (`EnumAnalyzer.analyze` does not look). Two modules with a private
+    `enum State`: the first one gets the values of the second, wrong code without a message
+[x] (DONE 2026-12-19: the same check, tests fail/214–217) An enum or a struct / union may have the name of a variable, constant, procedure or function. `A.P` then writes the field and reads the enum member
+[x] (DONE 2026-12-19: `module_names.separate_private_names()`, tests pass/384, fail/220) Names marked `#NOEXPORT` in two modules collide (variables, constants, functions, structs; procedures: "'N' is not exported by …")
+[x] (DONE 2026-12-19: `symbols.type_key()`, test pass/385; only a struct variable hides the enum) A local variable or parameter with the name of an enum is ignored in `E.P`: the global enum wins (`E.P = 3 / x = E.P` gives the member)
+[x] (DONE 2026-12-19: `symbols.type_key()`, tests fail/218, 219) `State.Busy` and `sizeof(Rec)` reach an enum / a struct marked `#NOEXPORT` in another module
+[x] (DONE 2026-12-19: `_expr_reads_port()`, test pass/386) **"Undefined variable 'ICCOM_COMMANDS'" for a program with `fopen()`** (docs/STDLIB.md "Writing a file to disk"), also in 1.0.0. `check_docs.py` hid it: it
+    declared `byte ICCOM_COMMANDS`, which is an error now
+[ ] `suite2.py` writes other sources for tests/pass 302–305 than those in git (also before this change): the generator or the recorded rejects have moved on
+[x] (DONE 2026-12-19, also tests/fail 189, 195) Tests and generators that use one name for a struct and a variable have to be changed (tests/pass 169, 211, 262, 264, 286, 292–305, 324, 331, 350, 356, 361, 368, 371, 382, 383; `combo.py`, `cmpcombo.py`, `indexcombo.py`, `ptrcombo.py`, `storecombo.py`, `exprpos.py`, `loopfuzz.py`)
+
 ## Follow-ups of optimisation C1 — indexed addressing of small arrays (2026-12-10)
 
 [x] (REJECTED by the user 2026-12-14: an index is either BYTE or WORD and the two types are handled differently; a WORD index always counts with all 16 bits, also for a small array) WORD index into a small array (<= 256 B) still uses the TMP0 pointer path; could use the low byte in Y (changes only out-of-bounds behaviour)

@@ -232,7 +232,7 @@ class SymbolTable:
     def __init__(self) -> None:
         """Create a new symbol table with no entries."""
         self._symbols: dict[str, Symbol] = {}
-        # Variables and constants hidden in their module, see check_exported()
+        # Variables, constants and types hidden in their module, see check_exported()
         self.private: dict[str, str] = {}
         # Registry for enum definitions: enum_name -> {'base': 'BYTE'|'WORD', 'members': {NAME: value}}
         self._enums: dict[str, dict] = {}
@@ -267,6 +267,27 @@ class SymbolTable:
     def __iter__(self) -> Iterator[Symbol]:
         """Iterate over symbols stored in this table."""
         return iter(self._symbols.values())
+
+
+# A name in an expression that may be a type: the enum of E.MEMBER, the struct of SIZEOF().
+def type_key(symtab, name: str, node=None) -> str | None:
+    """Key of the global name; None when a parameter or a local variable that is a struct hides it (nothing
+    else has members or a size).  A name that another module marks #NOEXPORT is an error."""
+    key: str = name.removeprefix(GLOBAL_SCOPE).upper()
+    if isinstance(symtab, ScopedSymbolTable):
+        local: Symbol | None = symtab.local._symbols.get(key) if key == name.upper() else None
+        if local is not None and local.type.is_struct and not local.type.is_pointer:
+            return None
+        symtab = symtab.parent
+    check_exported(getattr(symtab, 'private', {}), key, node)
+    return key
+
+
+# The enum that a name in an expression means.
+def find_enum(symtab, name: str, node=None) -> dict | None:
+    """{'base', 'members'} or None."""
+    key: str | None = type_key(symtab, name, node)
+    return getattr(getattr(symtab, 'parent', symtab), '_enums', {}).get(key)
 
 
 class SymbolLookup(Protocol):

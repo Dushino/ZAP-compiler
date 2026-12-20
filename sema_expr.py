@@ -5,7 +5,7 @@
 
 
 from typing import Literal, cast
-from symbols import FuncSymbol, SemType, Symbol, StructInfo, SymbolLookup, SymbolTable, FuncTable
+from symbols import FuncSymbol, SemType, Symbol, StructInfo, SymbolLookup, SymbolTable, FuncTable, find_enum, type_key
 from constfold import const_width, fold_expr
 from constsubst import subst_const
 from errors import NotConstantError, SemanticError, warn_once
@@ -419,7 +419,8 @@ class ExprTypeChecker:
                         raise SemanticError("SIZEOF expects a struct name", node=expr)
                     if not self.struct_registry:
                         raise SemanticError("Struct registry not available", node=expr)
-                    if self.struct_registry.is_defined(arg.name):
+                    key: str | None = type_key(self.symtab, arg.name, arg)
+                    if key and self.struct_registry.is_defined(key):
                         return ExprType(SemType("WORD", False), ExprKind.VALUE)
                     # Allow sizeof on a struct-typed variable as a convenience
                     try:
@@ -461,14 +462,8 @@ class ExprTypeChecker:
         if isinstance(expr, FieldAccess):
             # First, check for qualified enum access: EnumName.Member
             if isinstance(expr.object, Identifier):
-                enums = getattr(self.symtab, '_enums', None)
-                # If symtab is a ScopedSymbolTable, check parent for enums
-                if enums is None:
-                    parent = getattr(self.symtab, 'parent', None)
-                    if parent is not None:
-                        enums = getattr(parent, '_enums', None)
-                if enums and expr.object.name.upper() in enums:
-                    enum_def = enums[expr.object.name.upper()]
+                enum_def = find_enum(self.symtab, expr.object.name, expr.object)
+                if enum_def:
                     if expr.field.upper() not in enum_def['members']:
                         raise SemanticError(f"Enum '{expr.object.name}' has no member '{expr.field}'", node=expr)
                     # Return value with enum base type

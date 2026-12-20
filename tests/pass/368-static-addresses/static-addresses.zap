@@ -1,6 +1,6 @@
 ; The address of any object is a 16-bit value; what the linker knows needs no code: constant tables,
 ; sums with constants, the distance of two addresses.  The results do not depend on the memory layout.
-struct S
+struct S_T
     byte a
     word b
     byte c[4]
@@ -15,9 +15,9 @@ byte arr[10]
 word wa[300]
 byte m[4][5]
 long la[8]
-S s
-S ps[4]
-S ^sp = @ps[1]
+S_T s
+S_T ps[4]
+S_T ^sp = @ps[1]
 byte ^pa[3]
 byte ^p
 word ^q

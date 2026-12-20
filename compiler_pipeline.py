@@ -30,6 +30,7 @@ from ast_walker import (BUILTIN_CALLS, PART_BUILTINS, walk_expr, walk_stmt, walk
 from interrupts import TEMPS, InterruptContexts, save_fewer_registers
 from write_analysis import WriteAnalysis
 from compound_assign import evaluate_targets_once
+from module_names import check_global_names
 from routine_copies import make_routine_copies
 from collections import deque
 from dataclasses import fields, is_dataclass, replace
@@ -1606,14 +1607,15 @@ def prioritize_for_zeropage(routines: list) -> None:
 
 # #NOEXPORT variables, constants and functions of .module files → hidden in other files.
 def _collect_private_names(program, global_symtab, func_table) -> None:
-    """Procedures carry the same information in ProcSymbol, types are hidden from the parser."""
+    """Procedures carry the same information in ProcSymbol; the parser hides types only in declarations."""
     is_module = (getattr(program, "debug", None) or {}).get("file_is_module") or {}
     for d in program.decls:
         if isinstance(d, Declaration) and d.noexport:
             global_symtab.private.update({x.name.upper(): x.filename for x in d.declarators if is_module.get(x.filename)})
-    for p in program.procs:
-        if isinstance(p, FuncDecl) and p.noexport and is_module.get(p.filename):
-            func_table.private[p.name.upper()] = p.filename
+    for p in list(program.decls) + list(program.procs):
+        if isinstance(p, (FuncDecl, EnumDecl, StructDef)) and p.noexport and is_module.get(p.filename):
+            table = func_table if isinstance(p, FuncDecl) else global_symtab
+            table.private[p.name.upper()] = p.filename
 
 
 # Declaration of scalar constants (no storage, only compile-time values).
@@ -1648,6 +1650,7 @@ def _analyze_compile_time_decls(program, global_symtab, struct_registry, decl_an
 
 def compile_program(program: Program, *, target_6502: bool = False, command_line: str | None = None, defined_symbols: set[str] | None = None, enable_peephole: bool = False, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS", seg_code: str = "CODE", module_mode: bool = False, zp_start: int = 0) -> str:
     """Run the full compile pipeline from AST to assembly output."""
+    check_global_names(program)
     # #COPY: own copies of routines for the interrupt handlers that call them
     make_routine_copies(program)
 
@@ -1724,18 +1727,6 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     for p in program.procs:
         if isinstance(p, ProcDecl):
             proc_an.analyze_decl(p)
-            # Check for collision with existing global variables
-            if global_symtab._key(p.name) in global_symtab._symbols:
-                proc_src = debug.get("proc_src") or {}
-                info = proc_src.get(p.name)
-                if info:
-                    fname, line, col, _text = info
-                    mapped_line = _map_debug_line(fname, line)
-                    e = SemanticError(f"Procedure '{p.name}' conflicts with existing variable", line=mapped_line, col=col)
-                    e.filename = fname
-                    _attach_source_text(e, fname)
-                    raise e
-                raise SemanticError(f"Procedure '{p.name}' conflicts with existing variable", node=p)
             # Check for collision with .define symbols
             if defined_symbols and p.name.upper() in defined_symbols:
                 proc_src = debug.get("proc_src") or {}
@@ -1750,18 +1741,6 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
                 raise SemanticError(f"Procedure '{p.name}' conflicts with .define symbol", node=p)
         elif isinstance(p, FuncDecl):
             func_an.analyze_decl(p)
-            # Check for collision with existing global variables
-            if global_symtab._key(p.name) in global_symtab._symbols:
-                proc_src = debug.get("proc_src") or {}
-                info = proc_src.get(p.name)
-                if info:
-                    fname, line, col, _text = info
-                    mapped_line = _map_debug_line(fname, line)
-                    e = SemanticError(f"Function '{p.name}' conflicts with existing variable", line=mapped_line, col=col)
-                    e.filename = fname
-                    _attach_source_text(e, fname)
-                    raise e
-                raise SemanticError(f"Function '{p.name}' conflicts with existing variable", node=p)
             # Check for collision with .define symbols
             if defined_symbols and p.name.upper() in defined_symbols:
                 proc_src = debug.get("proc_src") or {}

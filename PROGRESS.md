@@ -1,5 +1,24 @@
 # Progress Tracker
 
+## One name = one identifier, private names of modules (2026-12-19)
+
+- **`module_names.py`** (new). `check_global_names()`: a global name belongs to one enum, struct, union, variable, constant,
+  procedure or function; the later declaration is the error. It replaces the checks in `module_system.build_program()` and
+  two in `compile_program()`. `separate_private_names()`: a `#NOEXPORT` name of a module that exists in another file, too,
+  becomes `NAME__MODULE` in its file (declarations, expressions, types, calls, ASM blocks, debug maps) before the files are
+  merged; a public name or else the first private one is kept. Programs without such names generate the same code.
+- `errors.internal_names` / `shown_names()`: messages show the name of the source.
+- `symbols.find_enum()` / `type_key()`: the only lookup of a type named in an expression (`E.MEMBER`, `SIZEOF()`): a local
+  struct variable or parameter hides it (not a `byte errno` next to `enum ERRNO` as in lib/atari/atari_stdio.zap), a type marked `#NOEXPORT` in another module is an error. Before: five copies without both rules.
+- `routine_copies._transform` → `ast_walker.transform_tree`, used by both passes.
+- Found in a BIOS with two `enum ECIOStatus`: the second one replaced the first without a message.
+- `codegen_expr._expr_reads_port()` looked up the enum of `E.MEMBER` as a variable (a call whose result is overwritten at once,
+  `fclose()` in lib/atari/atari_stdio.zap). `check_docs.py` had hidden it with a variable of that name.
+- `tests/run_tests.py` removes the path of an included `.zaplib` from a message, too.
+- Tests pass/384–386, fail/213–220; `generated_tests/names/namecombo.py` (new): every pair of kinds, private and public, in two
+  modules with three ways of including and in the same module (1600 programs × 4 variants; values in the simulator or the text of
+  the error). Tests and generators that used one name for a struct and a variable are changed.
+
 ## Release 1.0.0 (2026-12-15)
 
 - Version 1.0.0 in `version.py` (`zapc --version`, header of the generated file), the VS Code extension

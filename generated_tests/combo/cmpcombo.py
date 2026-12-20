@@ -34,7 +34,7 @@ def values(t, c):
 def program(t, kind, use, cases):
     ty = TYPES[t]
     text, setup = KINDS[kind]
-    lines = [f'word r[{len(cases)}] @$9000', 'struct S', f'    {ty} f', 'end', f'{ty} g', f'{ty} a[5]', f'{ty} e[300]', 'S s',
+    lines = [f'word r[{len(cases)}] @$9000', 'struct S_T', f'    {ty} f', 'end', f'{ty} g', f'{ty} a[5]', f'{ty} e[300]', 'S_T s',
              f'{ty} ^p = @g', f'func {ty} fn({ty} q)', '    return q', 'end']
     for n, (op, c, vals) in enumerate(cases):
         lines += [f'const {ty} v{n}[{len(vals)}] = {{{", ".join(map(str, vals))}}}',

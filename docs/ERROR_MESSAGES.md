@@ -184,7 +184,7 @@ error: Undefined function 'CALCULATE'
 ```
 error: 'COUNTER' is not exported by timer.zap (#NOEXPORT)
 ```
-**Cause**: The name is marked `#NOEXPORT` in a module, so only that module can use it. A hidden type is reported as unknown.
+**Cause**: The name is marked `#NOEXPORT` in a module, so only that module can use it. A hidden type in a declaration is reported as unknown.
 **Fix**: Use a procedure or function of the module, or remove `#NOEXPORT`.
 
 ### Use of uninitialized variable
@@ -197,9 +197,17 @@ error: Use of uninitialized variable 'X'
 ### Variable already defined
 ```
 error: Variable 'X' already defined
+error: Enum 'STATE' already defined
 ```
-**Cause**: Declaring a variable with a name that is already in use.
-**Fix**: Use a different name.
+**Cause**: Declaring a variable (constant, enum, procedure, function) with a name that is already in use.
+**Fix**: Use a different name. In a `.module` file you can mark a name that only the module needs with `#NOEXPORT`; other files may use the same name then.
+
+### Name conflicts with an existing one
+```
+error: Variable 'STATE' conflicts with existing enum
+```
+**Cause**: A global name belongs to one identifier: a variable cannot have the name of an enum, struct, union, procedure or function, and so on. Upper and lower case do not matter.
+**Fix**: Rename one of them, or mark it `#NOEXPORT` when the two are in different modules.
 
 ### Program must have main()
 ```

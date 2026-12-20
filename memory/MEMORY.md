@@ -32,6 +32,7 @@
 | label_cleanup.py | Strips unused labels from output asm |
 | preprocessor.py | .ifdef/.define conditional compilation |
 | module_system.py | Multi-file module loading & merging |
+| module_names.py | One global name = one identifier; `#NOEXPORT` names that exist twice become `NAME__MODULE` before merging |
 | errors.py | CompileError/SemanticError/SyntaxError/TokenizerError |
 | ast_walker.py | Generic AST traversal, names in assembler text |
 | sema_shared.py | Statement checks shared by procs and funcs, definite assignment |

@@ -4,7 +4,20 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
+import re
 import sys
+
+# Internal name of a private name of a module → its name in the source, see module_names.py
+internal_names: dict[str, str] = {}
+
+
+# Text of a message with the names of the source.
+def shown_names(message: str) -> str:
+    """STATE__DISK → STATE."""
+    if not internal_names:
+        return message
+    return re.sub(r'(?<![A-Z0-9])[A-Z]\w*', lambda m: internal_names.get(m[0], m[0]), message)
+
 
 class CompileError(Exception):
     """Base class for compiler errors with optional source context.
@@ -55,6 +68,7 @@ def print_error(src, line, col, msg, filename: str | None = None, severity: str 
     fname = filename or "<input>"
     line_num = line if isinstance(line, int) and line >= 1 else 1
     col_num = col if isinstance(col, int) and col >= 1 else 1
+    msg = shown_names(msg)
     # Print a single-line message suitable for editors/linters
     try:
         print(f"{fname}:{line_num}:{col_num}: {severity}: {msg}", file=sys.stderr)
@@ -85,7 +99,7 @@ def print_exception(e: Exception, filename: str | None = None):
         fname = filename or "<internal>"
         if isinstance(e, CompileError):
             # Use the clean message without Python exception class name
-            print(f"{fname}:1:1: error: {e.message}", file=sys.stderr)
+            print(f"{fname}:1:1: error: {shown_names(e.message)}", file=sys.stderr)
         else:
             # Non-compiler exceptions: include the class name for debugging
             print(f"{fname}:1:1: error: {e.__class__.__name__}: {e}", file=sys.stderr)

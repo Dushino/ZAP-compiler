@@ -12,7 +12,7 @@ byte i = 1
 byte i3 = 3
 byte ix[3] = {9, 3, 9}
 word ^pcw
-struct SS
+struct SS_T
     word x1
     byte fb
     word fw
@@ -58,10 +58,10 @@ func long fl(long x)
     junk = (junk / 5) * (gb[k + 1] % 7) + (junk << k)
     return x
 end
-SS st
-SS ss[3]
-SS bs[20]
-SS ^sp, ^sq
+SS_T st
+SS_T ss[3]
+SS_T bs[20]
+SS_T ^sp, ^sq
 long res[3] @40000
 byte ok[3] @40012
 func byte fi(byte x)

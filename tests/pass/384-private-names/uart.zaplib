@@ -1,0 +1,49 @@
+.module "uart"
+enum Mode #noexport
+    Idle = 1
+    Busy = 2
+end
+struct Item #noexport
+    byte a
+    word w
+end
+byte state = 5 #noexport
+const byte SIZE = 3 #noexport
+byte buf[SIZE] #noexport
+Item one #noexport
+
+proc next() #noexport
+    state += 1
+end
+
+func byte add(byte v, byte n = SIZE) #noexport
+    return v + n
+end
+
+proc uart_run(byte ^r)
+    next()
+    r[0] = state                        ; 6
+    r[1] = Mode.Busy                    ; 2
+    r[2] = sizeof(Item)                 ; 3
+    buf[SIZE - 1] = add(10)
+    r[3] = buf[2]                       ; 13
+    one.w = $1234
+    r[4] = high(one.w)                 ; $12
+    asm                                 ; _STATE: the one of this module
+        inc _STATE
+    end
+    r[5] = state                        ; 7
+    switch r[1]
+        case Mode.Idle
+            r[6] = 0
+            break
+        case Mode.Busy
+            r[6] = 22
+            break
+    end
+    r[7] = SIZE                         ; 3
+end
+
+func byte uart_count()
+    return state
+end

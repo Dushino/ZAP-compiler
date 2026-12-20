@@ -7,14 +7,14 @@ volatile byte vi
 byte arr[8]
 byte fixed @40100
 byte r[4] @40000
-struct DEV
+struct DEV_T
     byte status
     byte data
 end
 volatile byte ^vp
 volatile word ^wp
 volatile long ^lp
-volatile DEV ^vd
+volatile DEV_T ^vd
 volatile byte ^va[2]
 byte ^pp
 word addr = $9000

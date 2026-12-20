@@ -18,11 +18,11 @@ label or an equate defined there would exist twice, so such a routine cannot be 
 
 import copy
 import re
-from dataclasses import fields, is_dataclass, replace
+from dataclasses import replace
 from typing import Any, Callable
 
 from ast_nodes import AsmBlock, CallExpr, CallStmt, FuncDecl, Identifier, ProcDecl, UnaryExpr, UnOp
-from ast_walker import asm_names, walk_expr, walk_stmt
+from ast_walker import asm_names, transform_tree, walk_expr, walk_stmt
 from errors import SemanticError
 
 # a label or an equate at the start of a line of an ASM block (cheap local labels @x are allowed)
@@ -150,7 +150,7 @@ def _copy_routine(r, name: str, handler: str, debug: dict):
         if isinstance(node, AsmBlock):
             return replace(node, text=re.sub(old, lambda m: new, node.text, flags=re.IGNORECASE))
         return None
-    body = _transform(body, own_names, [])
+    body = transform_tree(body, own_names, [])
     asm_body = re.sub(old, lambda m: new, r.asm_body, flags=re.IGNORECASE) if r.pure_asm else r.asm_body
     stmt_src: dict = debug.get('stmt_src') or {}
     for key, value in list(stmt_src.items()):
@@ -167,7 +167,7 @@ def _copy_routine(r, name: str, handler: str, debug: dict):
 def _asm_blocks(stmts: list) -> list[AsmBlock]:
     """In the order of the source."""
     found: list[AsmBlock] = []
-    _transform(stmts, lambda n: found.append(n) if isinstance(n, AsmBlock) else None, [])
+    transform_tree(stmts, lambda n: found.append(n) if isinstance(n, AsmBlock) else None, [])
     return found
 
 
@@ -180,8 +180,8 @@ def _rename_calls(r, renames: dict[str, str], debug: dict):
             return replace(node, name=renames[node.name.upper()])
         return None
     moved: list[tuple[Any, Any]] = []
-    body = _transform(r.body, call, moved)
-    locals_ = _transform(r.locals, call, moved)
+    body = transform_tree(r.body, call, moved)
+    locals_ = transform_tree(r.locals, call, moved)
     if body is r.body and locals_ is r.locals:
         return r
     stmt_src: dict = debug.get('stmt_src') or {}
@@ -189,31 +189,3 @@ def _rename_calls(r, renames: dict[str, str], debug: dict):
         if id(old) in stmt_src:
             stmt_src[id(new)] = stmt_src[id(old)]
     return replace(r, body=body, locals=locals_)
-
-
-# Rebuild a tree of dataclasses and lists from the bottom: fn(node) gives a replacement or None.
-def _transform(node, fn: Callable, moved: list):
-    """Unchanged parts stay the same objects; moved collects (old, new) of the rebuilt nodes."""
-    if isinstance(node, list):
-        new_list = [_transform(x, fn, moved) for x in node]
-        return node if all(a is b for a, b in zip(new_list, node)) else new_list
-    if isinstance(node, tuple):
-        new_tuple = tuple(_transform(x, fn, moved) for x in node)
-        return node if all(a is b for a, b in zip(new_tuple, node)) else new_tuple
-    if not is_dataclass(node) or isinstance(node, type):
-        return node
-    changes = {}
-    for f in fields(node):
-        if not f.init:
-            continue
-        value = getattr(node, f.name)
-        new_value = _transform(value, fn, moved)
-        if new_value is not value:
-            changes[f.name] = new_value
-    new = replace(node, **changes) if changes else node
-    result = fn(new)
-    if result is not None:
-        new = result
-    if new is not node:
-        moved.append((node, new))
-    return new

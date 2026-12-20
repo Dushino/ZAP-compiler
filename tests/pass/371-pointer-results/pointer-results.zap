@@ -1,6 +1,6 @@
 ; The pointer returned by a function is used like a pointer variable: f()^, f()[i],
 ; (f() + n)^, f()^.field, also as assignment target; the function is called once per use.
-struct PT
+struct PT_T
     byte x
     word y
 end
@@ -8,7 +8,7 @@ end
 byte arr[8] = {10, 20, 30, 40, 50, 60, 70, 80}
 word warr[300]
 long larr[3] = {$11223344, $55667788, $99AABBCC}
-PT pts[3]
+PT_T pts[3]
 byte out[48] @ $0200
 byte calls
 byte sel
@@ -34,7 +34,7 @@ func long ^lp()
     return @larr[1]
 end
 
-func PT ^pt(byte k)
+func PT_T ^pt(byte k)
     calls += 1
     return @pts[k]
 end

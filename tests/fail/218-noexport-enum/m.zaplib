@@ -1,0 +1,4 @@
+.module "m"
+enum State #noexport
+    Busy = 2
+end

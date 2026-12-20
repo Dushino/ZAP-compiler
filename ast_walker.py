@@ -45,19 +45,47 @@ from dataclasses import fields, is_dataclass, replace
 from typing import Any, Callable
 
 
-# Copy of an expression with every variable name mapped (SIZEOF takes a type name).
+# Copy of an expression with every name of a variable or type mapped.
 def map_identifiers(node: Any, fn: Callable) -> Any:
     """fn(Identifier) returns the replacement; nodes without a change are kept as they are."""
-    from ast_nodes import CallExpr, Identifier
+    from ast_nodes import Identifier
     if isinstance(node, Identifier):
         return fn(node)
     if isinstance(node, list):
         return [map_identifiers(v, fn) for v in node]
-    if not is_dataclass(node) or isinstance(node, type) or (isinstance(node, CallExpr) and node.name.upper() == "SIZEOF"):
+    if not is_dataclass(node) or isinstance(node, type):
         return node
     old = {f.name: getattr(node, f.name) for f in fields(node)}
     new = {k: map_identifiers(v, fn) for k, v in old.items()}
     return replace(node, **new) if any(new[k] is not old[k] and new[k] != old[k] for k in old) else node
+
+
+# Rebuild a tree of dataclasses and lists from the bottom: fn(node) gives a replacement or None.
+def transform_tree(node, fn: Callable, moved: list):
+    """Unchanged parts stay the same objects; moved collects (old, new) of the rebuilt nodes."""
+    if isinstance(node, list):
+        new_list = [transform_tree(x, fn, moved) for x in node]
+        return node if all(a is b for a, b in zip(new_list, node)) else new_list
+    if isinstance(node, tuple):
+        new_tuple = tuple(transform_tree(x, fn, moved) for x in node)
+        return node if all(a is b for a, b in zip(new_tuple, node)) else new_tuple
+    if not is_dataclass(node) or isinstance(node, type):
+        return node
+    changes = {}
+    for f in fields(node):
+        if not f.init:
+            continue
+        value = getattr(node, f.name)
+        new_value = transform_tree(value, fn, moved)
+        if new_value is not value:
+            changes[f.name] = new_value
+    new = replace(node, **changes) if changes else node
+    result = fn(new)
+    if result is not None:
+        new = result
+    if new is not node:
+        moved.append((node, new))
+    return new
 
 
 def walk_expr(

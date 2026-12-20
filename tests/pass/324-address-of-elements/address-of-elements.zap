@@ -1,21 +1,21 @@
 ; @ of any element and field: computed indices, rows, nested arrays, through pointers.
-struct P
+struct P_T
     byte x
     word y
 end
-struct S
+struct S_T
     byte h
     word a[4]
-    P in[3]
+    P_T in[3]
 end
 word r[16] @$9C40
 byte arr[10]
 word m[4][5]
 long big[100]
-S s
-S sa[3]
-S ^sp = @sa[1]
-P pa[200]
+S_T s
+S_T sa[3]
+S_T ^sp = @sa[1]
+P_T pa[200]
 byte i = 2
 byte ^p
 word wi = 150

@@ -13,11 +13,11 @@ byte result @40000 = 0
 long la = $12345678
 long lb = $00000001
 
-struct LS
+struct LS_T
     long val
 end
 
-LS ls
+LS_T ls
 
 proc main()
     word tw

@@ -5,18 +5,18 @@ struct P
     byte y
 end
 
-struct Q
+struct Q_T
     byte ^p
 end
 
-struct R
+struct R_T
     byte x
     word y
 end
 
 const byte ^S = $0600
 const byte ^T[2] = { $0610, $0620 }
-const Q q = { $0630 }
+const Q_T q = { $0630 }
 const P c = { 11, 22 }
 byte r @$0640
 
@@ -24,7 +24,7 @@ byte r @$0640
 const byte ^B = $0800
 const word ^W = $0650
 const long ^L = $0660
-const R ^SP = $0670
+const R_T ^SP = $0670
 byte out[8] @$0680
 word k
 byte j

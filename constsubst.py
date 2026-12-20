@@ -22,7 +22,7 @@ from ast_nodes import (
     UnOp,
 )
 
-from symbols import Symbol, SymbolTable
+from symbols import Symbol, SymbolTable, find_enum
 from errors import SemanticError
 
 # In arithmetic an array name means the address of the array: arr + i → @arr + i.
@@ -56,18 +56,9 @@ def subst_const(expr: Expr, symtab: SymbolTable) -> Expr:
     # ENUM MEMBER (FieldAccess with Identifier object)
     from ast_nodes import FieldAccess
     if isinstance(expr, FieldAccess) and isinstance(expr.object, Identifier):
-        enum_name = expr.object.name.upper()
-        # Lookup enum definitions starting from current scope
-        enums = getattr(symtab, '_enums', None)
-        if enums is None:
-            parent = getattr(symtab, 'parent', None)
-            if parent is not None:
-                enums = getattr(parent, '_enums', None)
-        if enums and enum_name in enums:
-            members = enums[enum_name]['members']
-            mname = expr.field.upper()
-            if mname in members:
-                return IntLiteral(members[mname])
+        enum_def = find_enum(symtab, expr.object.name, expr.object)
+        if enum_def and expr.field.upper() in enum_def['members']:
+            return IntLiteral(enum_def['members'][expr.field.upper()])
 
     # UNARY
     if isinstance(expr, UnaryExpr):

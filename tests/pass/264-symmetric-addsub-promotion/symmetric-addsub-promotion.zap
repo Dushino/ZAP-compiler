@@ -2,7 +2,7 @@
 ; (WORD / LONG target, element, field, return value, argument, pointer offset,
 ; array index, WORD-typed condition) is computed in that width — carry for '+'
 ; and borrow for '-' alike (100 - 200 -> $FF9C in WORD, $FFFFFF9C in LONG).
-struct S
+struct S_T
     word w
     long l
 end
@@ -13,7 +13,7 @@ word mw[6] @40060
 long ml @40072
 byte mb[4] @40076
 byte big[400]
-S s
+S_T s
 word wa[4]
 long la[4]
 word gw

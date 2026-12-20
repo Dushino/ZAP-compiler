@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Names marked `#noexport` are separate names**: two modules can both have a private `state` (enum, struct, union,
+  variable, constant, procedure or function), and every module sees its own one.
+
+### Changed
+
+- **A global name belongs to one identifier.** An enum, struct or union with the name of a variable, constant, procedure
+  or function is an error now ("Variable 'STATE' conflicts with existing enum"). Programs with `struct S` and
+  `S s` as a global variable need another name for one of them; local variables may still hide a global name.
+- Enum members and `sizeof()` of a type marked `#noexport` cannot be used in other files any more.
+
+### Fixed
+
+- **Two enums with the same name were accepted and the second one replaced the first**: the program got wrong values
+  without a message, for example two modules with a private `enum State`.
+- A parameter or a local struct variable with the name of an enum: `e.p` read the enum member instead of the field.
+- "Undefined variable 'ICCOM_COMMANDS'" for programs with `fopen()` / `fclose()`: an enum member in a call whose result
+  is overwritten at once.
+- Two private procedures of the same name in different modules: "'N' is not exported by …".
+
 ## [1.0.0] - 2026-12-15
 
 **The first stable release.** It contains all changes since 0.9.5: version 0.9.6 was not released on its own,

@@ -93,6 +93,38 @@ byte x = 'A'    ; Character 'A' (value 65)
 byte msg[] = "Hello"  ; String preserved as-is
 ```
 
+### Names
+
+A name belongs to one identifier. A global variable, constant, procedure, function, struct, union or enum must not have
+the name of another one of them, also when the two are of different kinds (remember that upper and lower case do not
+matter):
+
+```zap-syntax
+enum State
+    IDLE
+end
+byte state = 0          ; ERROR: Variable 'STATE' conflicts with existing enum
+```
+
+Two exceptions:
+
+- **Private names of modules.** A name marked [`#NOEXPORT`](#declaration-modifiers-keep-noexport-export-rd-wr-asm-interrupt-copy-)
+  in a `.module` file belongs to that module. Other modules and the program may use the same name; every file sees its own one:
+
+```zap-syntax
+; uart.zap                          ; disk.zap
+.module "uart"                      .module "disk"
+enum State #noexport                enum State #noexport
+    IDLE = 1                            IDLE = 10
+    BUSY = 2                            BUSY = 20
+end                                 end
+```
+
+  When a private name exists in another file, too, its label in the generated assembly gets the name of the module:
+  `_STATE__DISK`. In the `asm` blocks of the module write `_STATE` as always.
+- **Local names.** A parameter or a local variable hides a global identifier of the same name in its routine. `E.MEMBER` and
+  `sizeof(S)` still mean the enum and the struct, unless the local `E` or `S` is a struct variable.
+
 ### Comments
 
 Single-line comments begin with `;` and extend to end of line:
@@ -607,7 +639,7 @@ port byte DATA_PORT @$D201 #WR
 
 Modifiers:
 - `#KEEP` — Prevents the symbol (procedure, function, global variable, or const) from being removed by dead-code elimination even if it is not referenced elsewhere.
-- `#NOEXPORT` — In a `.module` file: the name belongs to the module. Using it in another file is an error.
+- `#NOEXPORT` — In a `.module` file: the name belongs to the module. Using it in another file is an error, and other files may use the same name for something else (see [Names](#names)).
 - `#EXPORT` — Accepted for compatibility; everything without `#NOEXPORT` is visible.
 - `#RD` / `#WR` — Read/write qualifiers used together with the `port` prefix to indicate whether the port is readable and/or writable. If neither `#RD` nor `#WR` is specified, both are allowed by default. See the "Port Variables" section.
 - `#PORT` — Deprecated suffix form of the `port` prefix (accepted with a warning).
@@ -3380,7 +3412,7 @@ func byte ^slot(byte k)
     return @buf[k]
 end
 
-func Point ^point(byte k)
+func Point ^item(byte k)
     return @pts[k]
 end
 
@@ -3388,10 +3420,10 @@ proc main()
     slot(2)^ = 5            ; buf[2] = 5
     slot(2)[1] = 6          ; buf[3] = 6
     (slot(2) + 2)^ = 7      ; buf[4] = 7
-    point(1)^.y = $1234     ; pts[1].y = $1234
-    point(1)^.x += 1        ; point() is called once
+    item(1)^.y = $1234      ; pts[1].y = $1234
+    item(1)^.x += 1         ; item() is called once
     if slot(4)^ == 7 && slot(0) == @buf
-        buf[0] = point(1)^.x
+        buf[0] = item(1)^.x
     end
 end
 ```

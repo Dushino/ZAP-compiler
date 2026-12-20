@@ -13,7 +13,7 @@ from typing import Any, Callable, Iterable, Iterator, Literal, NoReturn, Sequenc
 from version import __version__
 from constfold import const_is_true, const_value, const_width, fold_expr
 from constsubst import subst_const
-from symbols import StructInfo, StructFieldInfo, Symbol, SymbolTable, SemType, StructRegistry
+from symbols import StructInfo, StructFieldInfo, Symbol, SymbolTable, SemType, StructRegistry, find_enum
 from sema_types import ExprKind, ExprType
 from ast_nodes import (
     BinOp,
@@ -795,6 +795,8 @@ class CodeGen:
         if isinstance(expr, FieldAccess):
             # The base object (e.g. ACIA in ACIA.STATUS) carries is_port when
             # the struct was declared #port — recurse to catch it via Identifier.
+            if isinstance(expr.object, Identifier) and find_enum(self.current_symtab, expr.object.name):
+                return False                                    # an enum member is a number
             return self._expr_reads_port(expr.object)
         if isinstance(expr, BinaryExpr):
             return self._expr_reads_port(expr.left) or self._expr_reads_port(expr.right)

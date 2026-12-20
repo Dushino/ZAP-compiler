@@ -31,6 +31,7 @@ Source file (.zap)
 3. Parser              parser.py           Recursive-descent; produces AST (ast_nodes.py)
      │
      ▼
+   Global names         module_names.py     One name = one identifier; own names for #NOEXPORT names of modules
    Routine copies       routine_copies.py   #COPY: own copies of routines for interrupt handlers
      │
      ▼
@@ -83,6 +84,7 @@ Output assembly (.s)    ca65 format
 | `compiler_pipeline.py` | ~2050 | Full pipeline orchestration; `compile_program()` |
 | `preprocessor.py` | ~130 | Macro/include preprocessor |
 | `module_system.py` | ~810 | Multi-file module resolution |
+| `module_names.py` | ~170 | Private names of modules, duplicate global names |
 | `tokenizer.py` | ~560 | Lexer; produces token stream |
 | `token_types.py` | ~30 | Token type constants |
 | `parser.py` | ~1800 | Recursive-descent parser → AST |
@@ -594,7 +596,9 @@ with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_locatio
 
 `.module` files export their symbols and procedures for use by including files. The module system:
 - Loads every file once; files that include each other are accepted, but types are not visible across such a cycle.
-- Hides names marked `#NOEXPORT` in a `.module` file: types from the parser (`exported_types`), procedures in `ProcTable`, variables, constants and functions in `symbols.check_exported()`, which compares the file of the use with the file of the owner.
+- Hides names marked `#NOEXPORT` in a `.module` file: types in declarations from the parser (`exported_types`), procedures in `ProcTable`, variables, constants, functions and types in expressions (`E.MEMBER`, `SIZEOF()`) in `symbols.check_exported()`, which compares the file of the use with the file of the owner.
+- Separates private names that exist in another file, too (`module_names.separate_private_names()`): before the files are merged, such a name becomes `NAME__MODULE` in its module, in declarations, expressions, types, calls and ASM blocks. A public name, or else the first private one, stays as it is, so everything behind the module system works with different names; messages show the name of the source (`errors.shown_names()`).
+- Every global name belongs to one identifier: `module_names.check_global_names()` at the beginning of `compile_program()`.
 - Finds `.module` and `.include` lines in one place (`_split_directives`), outside of ASM blocks.
 - Ensures module constructors (`proc Constructor()`) are always included even if not directly called.
 - Propagates struct and enum definitions across module boundaries.

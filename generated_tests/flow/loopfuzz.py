@@ -20,23 +20,23 @@ LIMIT = 4000            # statements executed by the model
 
 # name: (element bytes, number of elements)
 ARRAYS = {'ba': (1, 700), 'bb': (1, 300), 'bs': (1, 200), 'wa': (2, 700), 'wb': (2, 700), 'ws': (2, 100), 'la': (4, 400)}
-STRUCTS = {'sa': 90, 'ss': 20}          # struct S { byte x  word y  byte z[3]  long l }: 10 bytes
-QUADS = {'ta': 400, 'ts': 30}            # struct T { byte x  word y  byte z }: 4 bytes
+STRUCTS = {'sa': 90, 'ss': 20}          # struct S_T { byte x  word y  byte z[3]  long l }: 10 bytes
+QUADS = {'ta': 400, 'ts': 30}            # struct T_T { byte x  word y  byte z }: 4 bytes
 QFIELDS = {'x': (0, 1), 'y': (1, 2), 'z': (3, 1)}
 FIELDS = {'x': (0, 1), 'y': (1, 2), 'l': (6, 4)}
-_HEAD = '''struct S
+_HEAD = '''struct S_T
     byte x
     word y
     byte z[3]
     long l
 end
-struct T
+struct T_T
     byte x
     word y
     byte z
 end
-T ta[400]
-T ts[30]
+T_T ta[400]
+T_T ts[30]
 byte ba[700]
 byte bb[300]
 byte bs[200]
@@ -44,13 +44,13 @@ word wa[700]
 word wb[700]
 word ws[100]
 long la[400]
-S sa[90]
-S ss[20]
+S_T sa[90]
+S_T ss[20]
 byte m[5][130]
 byte ^pb = @ba
 byte ^pg = @bb
 word ^pw = @wa
-S ^ps = @sa
+S_T ^ps = @sa
 word base
 @GLOBALS@
 byte gb, gk

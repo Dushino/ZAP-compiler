@@ -4,7 +4,7 @@ struct P
     byte x
     word y
 end
-struct H
+struct H_T
     byte tag
     byte ^bp
     word ^wp
@@ -19,8 +19,8 @@ long la[3] = {70000, 80000, 90000}
 P pa[4] = {{1, 100}, {2, 200}, {3, 300}, {4, 400}}
 byte ^ptab[3] = {@ba, @ba[10], @ba[20]}
 P ^stab[2] = {@pa, @pa[2]}
-H h
-H ^hp = @h
+H_T h
+H_T ^hp = @h
 byte i = 2
 word wi = 260
 

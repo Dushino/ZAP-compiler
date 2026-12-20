@@ -1,8 +1,8 @@
-struct S
+struct S_T
     word x
 end
 byte arr[10]
-S s
+S_T s
 proc main()
     arr[s] = 1
 end

@@ -1,10 +1,10 @@
 ; A LONG value as an index (with LOWW), as an offset of a pointer and in an address: only its low 16 bits count.
-struct P
+struct P_T
     byte x
     word y
     long l
 end
-struct M
+struct M_T
     byte a[12]
     long l
 end
@@ -12,21 +12,21 @@ long r[58] @$9C40
 byte big[620]
 word wb[310]
 long lb[310]
-P pa[310]
+P_T pa[310]
 byte small[20]
 word ws[10]
 long ls[10]
-P ps[10]
+P_T ps[10]
 byte grid[5][130]
 byte wide[256]
 long la[2]
 long one = 1
 word w1, w2
 byte k1 = 1
-M m
+M_T m
 byte ^p = @big
 word ^q = @wb
-P ^s = @pa
+P_T ^s = @pa
 long ^pl = @one
 
 func byte get(long i)

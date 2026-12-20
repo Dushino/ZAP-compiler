@@ -103,12 +103,12 @@ def program(t, cases):
     """ZAP source for a list of (source, sink); returns (source, line->case map)."""
     n = len(cases)
     L = ["struct SS\n    word x\n    long y\nend", "struct HH\n    byte g1\n    %s ^f\n    long g2\n    %s ^fa[4]\n    word g3\nend" % (t, t),
-         "struct NN\n    byte n1\n    HH inn\n    byte n2\nend"]
+         "struct NN_T\n    byte n1\n    HH inn\n    byte n2\nend"]
     L += [f"{t} a[12]", f"{t} ^gp, ^gq", f"volatile {t} ^vp, ^vq", "word pw, qw", "long ql", "HH h, k", "HH hs[4], ks[4]",
-          "HH ^hp, ^kp, ^kp1, ^hq", "NN nn, mm", "NN ns[4], ms[4]", "NN ^np, ^mp", "word wi", f"{t} ^pa[4]", f"{t} ^qa[4]", "word gq1 = $5AA5", f"{t} ^bigpa[200]", f"{t} ^bigqa[200]",
+          "HH ^hp, ^kp, ^kp1, ^hq", "NN_T nn, mm", "NN_T ns[4], ms[4]", "NN_T ^np, ^mp", "word wi", f"{t} ^pa[4]", f"{t} ^qa[4]", "word gq1 = $5AA5", f"{t} ^bigpa[200]", f"{t} ^bigqa[200]",
           "HH bighs[20], bigks[20]", "byte i", f"word res[{n + 1}] @40000", f"byte gok[{n + 1}] @{40000 + 2 * n + 2}"]
     L += ["func byte one()\n    return 1\nend", "func byte mul(byte x)\n    word w\n    w = x\n    w = w * w * 100 / 150\n    return w\nend",
-          "; HH inside NN (1 byte behind its start)\nfunc HH ^inner(NN ^p)\n    word w\n    w = p\n    return w + 1\nend"]
+          "; HH inside NN_T (1 byte behind its start)\nfunc HH ^inner(NN_T ^p)\n    word w\n    w = p\n    return w + 1\nend"]
     L += [f"func {t} ^fn()\n    return @a[4]\nend", f"proc arg1({t} ^p)\n    gq = p\nend", f"proc arg2(byte x, {t} ^p)\n    if x == 3\n        gq = p\n    end\nend",
           f"proc argl(long x, byte y, {t} ^p, byte z)\n    if x == 70000 && y == 7 && z == 9\n        gq = p\n    end\nend"]
     L += ["proc gset(HH ^p)\n    p^.g1 = $5A\n    p^.g2 = $12345678\n    p^.g3 = $BEEF\n    p^.f = 0\n    p^.fa[0] = 0\n    p^.fa[1] = 0\n    p^.fa[2] = 0\n    p^.fa[3] = 0\nend",

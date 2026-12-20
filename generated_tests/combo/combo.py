@@ -85,8 +85,8 @@ def leaf_text(name, kind):
 
 def leaf_decls():
     """Declarations behind leaf_text() and the init procedure."""
-    out, ini = ["word junk", "byte i1 = 1", "byte i9 = 9", "struct LS"], []
-    out += [f"    {TN[t]} {n}f" for n, (t, _) in VARS.items()] + ["end", "LS ls", "LS ^sp"]
+    out, ini = ["word junk", "byte i1 = 1", "byte i9 = 9", "struct LS_T"], []
+    out += [f"    {TN[t]} {n}f" for n, (t, _) in VARS.items()] + ["end", "LS_T ls", "LS_T ^sp"]
     ini += [f"    ls.{n}f = {n}" for n in VARS] + ["    sp = @ls"]
     for t in 'BWL':
         c, ns = t.lower(), [n for n in VARS if VARS[n][0] == t]

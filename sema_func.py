@@ -309,12 +309,8 @@ class FuncAnalyzer:
             return SemType(base=base, is_pointer=is_pointer, is_struct=True, struct_info=struct_info)
 
         symtab = getattr(self.expr_tc, "symtab", None)
-        enums = getattr(symtab, "_enums", None)
-        if enums is None:
-            parent = getattr(symtab, "parent", None)
-            if parent is not None:
-                enums = getattr(parent, "_enums", None)
-        if enums and base_upper in enums and not is_pointer:
+        enums = getattr(getattr(symtab, "parent", symtab), "_enums", {})
+        if base_upper in enums and not is_pointer:
             enum_base = enums[base_upper].get("base", "BYTE")
             return SemType(base=enum_base, is_pointer=False)
 

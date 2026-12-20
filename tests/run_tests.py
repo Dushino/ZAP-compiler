@@ -193,7 +193,7 @@ def run_fail_variant(tools, source, flags):
         result.error, result.detail = "[NO_ERR_FILE]", text
         return result
     expected = "\n".join(line for line in read_text(err_file).splitlines() if line)
-    got = re.sub(r"^.*\.zap:(?=[0-9])", "", text, flags=re.MULTILINE)
+    got = re.sub(r"^.*\.zap(?:lib)?:(?=[0-9])", "", text, flags=re.MULTILINE)
     if not got.startswith(expected):
         result.error = f"[MSG_MISMATCH:{name}]"
         result.detail = f"Expected: {expected}\nGot:      {got}"

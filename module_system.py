@@ -10,11 +10,12 @@ Module system for handling .module and .include directives
 import os
 import re
 from dataclasses import dataclass, field
-from typing import NoReturn, cast
+from typing import cast
 from parser import Parser
 from ast_nodes import Program, Declaration, ProcDecl, FuncDecl, StructDef, EnumDecl
 from preprocessor import Preprocessor
 from errors import SemanticError
+from module_names import separate_private_names
 
 
 @dataclass
@@ -561,173 +562,46 @@ class ModuleSystem:
         # Load main file and dependencies
         main_info: ModuleInfo = self.load_module(main_file)
         
-        # Collect all declarations, procs, and funcs in dependency order
+        # Files in dependency order (includes first, then main)
+        modules: list[ModuleInfo] = []
+
+        def add_module(module_path: str) -> None:
+            """Every file once, behind the files that it includes."""
+            module_info: ModuleInfo | None = self.loaded_modules.get(module_path)
+            if module_info is None or module_path in visited:
+                return
+            visited.add(module_path)
+            for inc_path in module_info.includes:
+                add_module(os.path.abspath(os.path.join(os.path.dirname(module_path), inc_path)))
+            modules.append(module_info)
+
+        visited: set[str] = set()
+        add_module(os.path.abspath(main_file))
+        separate_private_names(modules)
+
         all_decls = []
         all_procs = []
-        seen_decls = set()  # Track to avoid duplicates
-        seen_procs = set()
-        seen_funcs = set()
-        all_defined_symbols = set()  # Collect all .define symbols
-        
-        # Process in dependency order (includes first, then main)
-        processed = set()
-        
-        # Collect exports during module resolution
+        all_defined_symbols = set()     # all .define symbols
         all_exports: set[str] = set()
-
-        def collect_from_module(module_path: str) -> None:
-            """Merge declarations and top-level items from a module into the program."""
-            if module_path in processed:
-                return
-            processed.add(module_path)
-            
-            module_info: ModuleInfo = self.loaded_modules[module_path]
-
-            prog = module_info.program
-            debug = (prog.debug or {}) if prog else {}
-            decl_src = debug.get("global_decl_src", {})
-            proc_src = debug.get("proc_src", {})
-            source_lines = debug.get("source_lines", [])
-            source_text: str | None = "\n".join(source_lines) if source_lines else None
-
-            def raise_dup(msg: str, name: str, info) -> NoReturn:
-                """Raise a duplicate-definition error with best-effort source context."""
-                line = None
-                col = None
-                if info:
-                    if len(info) == 4:
-                        _, line, col, text = info
-                    else:
-                        # Fallback for 3-tuple (shouldn't happen with new parser)
-                        _, line, text = info
-                        if text:
-                            idx = text.upper().find(name)
-                            if idx != -1:
-                                col = idx + 1
-                        if col is None:
-                            col = 1
-                err = SemanticError(msg, line=line, col=col)
-                if source_text:
-                    setattr(err, "source_text", source_text)
-                raise err
-            
-            # First process dependencies (module_info.includes contains resolved absolute paths)
-            for inc_path in module_info.includes:
-                # If includes are not absolute for some reason, resolve relative to the module file
-                if not os.path.isabs(inc_path):
-                    inc_path: str = os.path.abspath(os.path.join(os.path.dirname(module_path), inc_path))
-                if inc_path in self.loaded_modules:
-                    collect_from_module(inc_path)
-            
-            # Collect .define symbols from this module
-            if module_info.defined_symbols:
-                all_defined_symbols.update(module_info.defined_symbols)
-            
-            # Add this module's declarations and collect exports for variables and types
-            for decl in module_info.declarations:
-                # Export rules for type declarations mirror variable behavior:
-                # - In a .module file, export all except #NOEXPORT
-                # - In non-module file, export only #EXPORT
-                if isinstance(decl, (StructDef, EnumDecl)):
-                    type_name = decl.name
-                    if module_info.is_module:
-                        if not getattr(decl, 'noexport', False):
-                            all_exports.add(type_name)
-                    else:
-                        if getattr(decl, 'export', False):
-                            all_exports.add(type_name)
-                    all_decls.append(decl)
+        constructors: list[str] = []    # in the order of the files (deps first)
+        for module_info in modules:
+            all_defined_symbols.update(module_info.defined_symbols or ())
+            all_decls += module_info.declarations
+            all_procs += module_info.top_level_items
+            for item in module_info.declarations + module_info.top_level_items:
+                # - .module file: everything is exported except #NOEXPORT
+                # - other files: procedures and functions, the rest only with #EXPORT
+                if isinstance(item, (ProcDecl, FuncDecl)):
+                    visible: bool = not (module_info.is_module and item.noexport)
+                elif isinstance(item, (Declaration, StructDef, EnumDecl)):
+                    visible = not item.noexport if module_info.is_module else item.export
+                else:
                     continue
-
-                # Skip other non-variable declarations
-                if not hasattr(decl, 'declarators'):
-                    all_decls.append(decl)
-                    continue
-
-                for d in decl.declarators:
-                    name: str = d.name
-                    if name in seen_decls:
-                        raise_dup(f"Variable '{name}' already defined", name, decl_src.get(name))
-                    seen_decls.add(name)
-                    # Export rules for variables:
-                    # - In a .module file, export all variables except those with #NOEXPORT
-                    # - In non-module file, export only those variables marked with #EXPORT
-                    if module_info.is_module:
-                        if not getattr(decl, 'noexport', False):
-                            all_exports.add(name)
-                    else:
-                        if getattr(decl, 'export', False):
-                            all_exports.add(name)
-                # Keep all declarations in the aggregated declarations list so module-internal
-                # procedures can still reference module-local globals during analysis,
-                # but they will not be considered exported unless above.
-                all_decls.append(decl)
-
-            # Merge top-level items, deduping procs/funcs by name, preserving directives
-            for item in module_info.top_level_items:
-                if isinstance(item, (StructDef, EnumDecl)):
-                    type_name = item.name
-                    if module_info.is_module:
-                        if not getattr(item, 'noexport', False):
-                            all_exports.add(type_name)
-                    else:
-                        if getattr(item, 'export', False):
-                            all_exports.add(type_name)
-                    all_procs.append(item)
-                    continue
-
-                # Determine whether this item should be exported to other files
-                should_export = False
-                if isinstance(item, ProcDecl) or isinstance(item, FuncDecl):
-                    if module_info.is_module:
-                        should_export: bool = not getattr(item, 'noexport', False)
-                    else:
-                        # Non-module files behave like part of the main compilation unit
-                        # and their top-level items are considered visible here.
-                        should_export = True
-
-                # Collect constructors in encountered order (deps first)
+                if visible:
+                    all_exports.update(d.name for d in item.declarators) if isinstance(item, Declaration) else all_exports.add(item.name)
                 if isinstance(item, ProcDecl) and item.name.startswith("__CONSTRUCTOR__"):
                     constructors.append(item.name)
 
-                if isinstance(item, ProcDecl):
-                    name: str = item.name
-                    # Only perform cross-module duplicate checks for exported items
-                    if should_export:
-                        if name in seen_procs:
-                            raise_dup(f"Procedure '{name}' already defined", name, proc_src.get(name))
-                        if name in seen_funcs:
-                            raise_dup(f"Procedure '{name}' conflicts with existing function", name, proc_src.get(name))
-                        seen_procs.add(name)
-                        all_procs.append(item)
-                        if should_export:
-                            all_exports.add(name)
-                    else:
-                        # keep module-local procedures in the aggregate so they can be
-                        # analyzed internally, but DO NOT add them to exports nor treat
-                        # them as collisions across module boundaries
-                        all_procs.append(item)
-                elif isinstance(item, FuncDecl):
-                    name: str = item.name
-                    if should_export:
-                        if name in seen_funcs:
-                            raise_dup(f"Function '{name}' already defined", name, proc_src.get(name))
-                        if name in seen_procs:
-                            raise_dup(f"Function '{name}' conflicts with existing procedure", name, proc_src.get(name))
-                        seen_funcs.add(name)
-                        all_procs.append(item)
-                        if should_export:
-                            all_exports.add(name)
-                    else:
-                        all_procs.append(item)
-                else:
-                    # Other top-level items (IncbinDirective, StructDef, etc.)
-                    all_procs.append(item)
-        
-        # Collect everything starting from main
-        constructors: list[str] = []
-        collect_from_module(os.path.abspath(main_file))
-        
         final_program = Program(all_decls, all_procs)
         # Attach computed exports set for later stages (codegen/cleanup)
         final_program.exports = all_exports
@@ -797,6 +671,7 @@ class ModuleSystem:
             "proc_src": agg_proc,
             "file_lines": file_lines,
             "file_is_module": file_is_module,
+            "file_order": [info.filepath for info in modules],
             # Extra per-file mappings to support remapping of runtime diagnostics
             "per_file_stmt_pos": per_file_stmt_pos,
             "orig_line_map_per_file": orig_line_map_per_file,

@@ -4,11 +4,11 @@ enum Color
     GREEN
     BLUE
 end
-struct S
+struct S_T
     word a
     byte count[2]
 end
-S s
+S_T s
 proc main()
     s.count[Color.GREEN] = 1
     s.count[Color.BLUE] = 1

@@ -1,0 +1,4 @@
+.module "m"
+struct Rec #noexport
+    byte a
+end

@@ -1,19 +1,19 @@
 ; WORD/LONG values without MATH0 copies: byte-wise compares, copies, inline + - & | ^,
 ; truth tests and LONG arguments with variables, constants, struct fields and small-array
 ; elements; overlapping union fields, pointer arithmetic and volatile operands fall back.
-struct S
+struct S_T
     byte tag
     long v
     word w
 end
-union U
+union U_T
     long l
     word h[2]
 end
 long r[12] @40000
 byte rb[8] @40048
-S s
-U u
+S_T s
+U_T u
 long la[8]
 word wa[8]
 long lt @40100 = $01020304   ; fixed address (volatile)

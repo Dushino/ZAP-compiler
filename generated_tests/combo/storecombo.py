@@ -71,14 +71,14 @@ def model(t, op, r):
 def program(cs):
     """ZAP source and the line -> case map."""
     n = len(cs)
-    L = ["struct SS", "    word x1"] + [f"    {TN[t]} f{t}" for t in 'bwl'] + ["    word x2"] + [f"    {TN[t]} a{t}[3]" for t in 'bwl'] + ["end"]
+    L = ["struct SS_T", "    word x1"] + [f"    {TN[t]} f{t}" for t in 'bwl'] + ["    word x2"] + [f"    {TN[t]} a{t}[3]" for t in 'bwl'] + ["end"]
     for t in 'bwl':
         T = TN[t]
         L += [f"{T} v{t}", f"{T} s{t}[6]", f"{T} g{t}[{300 // WID[t]}]", f"{T} ^p{t}, ^q{t}", f"{T} ^pp{t}[3]", f"{T} iv{t} = {INIT[t]}",
               f"{T} c{t}[4]", f"func {T} f{t}({T} x)", "    byte k = 2", "    junk = (junk / 5) * (gb[k + 1] % 7) + (junk << k)", "    return x", "end"]
     L[0:0] = ["word junk = 12345", "word n1 = 111", "word n2 = 222", "byte calls", "byte b = 200", "word w = 40000", "long l = $12345678", "byte sh = 2",
               "word wi = 3", "byte i = 1", "byte i3 = 3", "byte ix[3] = {9, 3, 9}", "word ^pcw"]
-    L += ["SS st", "SS ss[3]", "SS bs[20]", "SS ^sp, ^sq", f"long res[{n}] @40000", f"byte ok[{n}] @{40000 + 4 * n}",
+    L += ["SS_T st", "SS_T ss[3]", "SS_T bs[20]", "SS_T ^sp, ^sq", f"long res[{n}] @40000", f"byte ok[{n}] @{40000 + 4 * n}",
           "func byte fi(byte x)", "    byte k = 2", "    calls += 1", "    junk = (junk / 3) * (gb[k] + 1) + (junk << k)", "    return x", "end"]
     L += ["byte m1, m3, mx[2]", "volatile byte mv", "word mw", "byte ^pmb", "word ^pmw", "long ^pml", "func byte fx(byte x)", "    m1 = 0", "    m3 = 5", "    mx[1] = 0", "    mw += 2",
           "    mv = 1", "    pmb -= 1", "    pmw += 1", "    pml = @junk", "    return x", "end"]

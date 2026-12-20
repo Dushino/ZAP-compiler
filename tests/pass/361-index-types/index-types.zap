@@ -4,7 +4,7 @@ struct S
     byte x
     word y
 end
-struct H
+struct H_T
     byte ^p
 end
 const long FIVE = 5
@@ -20,7 +20,7 @@ S rs[10]
 byte grid[4][5]
 byte big[600]
 word r[30] @$9C40
-H h
+H_T h
 byte ^pb
 byte ^pa[3]
 word adr

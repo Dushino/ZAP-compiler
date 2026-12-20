@@ -1,15 +1,15 @@
 ; Structs of 1 to 255 bytes are copied between variables, elements, p^ and function results, arrays are copied and get
 ; their initial values: every byte must arrive and the bytes around must not change.
-struct S1
+struct S1_T
     byte d[1]
 end
-struct S2
+struct S2_T
     byte d[2]
 end
-struct S3
+struct S3_T
     byte d[3]
 end
-struct S4
+struct S4_T
     byte d[4]
 end
 struct S5
@@ -37,30 +37,30 @@ word errors @$BB00
 word checks @$BB02
 byte at @$BB04
 byte idx = 2
-S1 a1
+S1_T a1
 byte g1a
-S1 b1
+S1_T b1
 byte g1b
-S1 e1[4]
-S1 ^p1
-S2 a2
+S1_T e1[4]
+S1_T ^p1
+S2_T a2
 byte g2a
-S2 b2
+S2_T b2
 byte g2b
-S2 e2[4]
-S2 ^p2
-S3 a3
+S2_T e2[4]
+S2_T ^p2
+S3_T a3
 byte g3a
-S3 b3
+S3_T b3
 byte g3b
-S3 e3[4]
-S3 ^p3
-S4 a4
+S3_T e3[4]
+S3_T ^p3
+S4_T a4
 byte g4a
-S4 b4
+S4_T b4
 byte g4b
-S4 e4[4]
-S4 ^p4
+S4_T e4[4]
+S4_T ^p4
 S5 a5
 byte g5a
 S5 b5
@@ -176,26 +176,26 @@ proc same(byte ok)
     checks += 1
 end
 
-func S1 f1(byte seed)
-    S1 v
+func S1_T f1(byte seed)
+    S1_T v
     fill(@v.d, 1, seed)
     return v
 end
 
-func S2 f2(byte seed)
-    S2 v
+func S2_T f2(byte seed)
+    S2_T v
     fill(@v.d, 2, seed)
     return v
 end
 
-func S3 f3(byte seed)
-    S3 v
+func S3_T f3(byte seed)
+    S3_T v
     fill(@v.d, 3, seed)
     return v
 end
 
-func S4 f4(byte seed)
-    S4 v
+func S4_T f4(byte seed)
+    S4_T v
     fill(@v.d, 4, seed)
     return v
 end

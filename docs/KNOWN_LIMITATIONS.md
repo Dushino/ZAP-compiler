@@ -652,10 +652,6 @@ If module A includes module B and module B includes module A, the structs, union
 
 **Workaround:** Extract shared definitions into a third module that both A and B include.
 
-### Hidden Names Are Not Separate Names
-
-`#NOEXPORT` hides a name of a module from other files, but all names of a program share one name space: two modules cannot both have a variable `state`, even when both are marked `#NOEXPORT` (procedures can).
-
 ### Module Files Cannot Define main()
 
 The `main()` entry point must be in the top-level program file, not in a module.

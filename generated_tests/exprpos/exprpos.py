@@ -19,7 +19,7 @@ enum E
     ONE = 1
     SIX = 6
 end
-struct ST
+struct ST_T
     byte b
     word w
     byte arr[3]
@@ -33,9 +33,9 @@ word w2 = 300
 long l1 = 70003
 byte arr[4] = {9, 8, 7, 6}
 word warr[4] = {900, 800, 700, 600}
-ST st = {5, 500, {1, 2, 3}, 0}
+ST_T st = {5, 500, {1, 2, 3}, 0}
 byte ^ptr = @arr
-ST ^sp = @st
+ST_T ^sp = @st
 word r[4] @40000
 word t
 byte cnt
@@ -52,7 +52,7 @@ end
 # name: (source, own value, value in WORD context, own width)
 SHAPES = {
     'literal': ('5', 5, 5, 1), 'word literal': ('1000', 1000, 1000, 2), 'const': ('CB', 7, 7, 1), 'const word': ('CW', 1234, 1234, 2),
-    'const expr': ('CB * 2 + 1', 15, 15, 1), 'enum member': ('E.SIX', 6, 6, 1), 'SIZEOF': ('SIZEOF(ST)', 8, 8, 2),
+    'const expr': ('CB * 2 + 1', 15, 15, 1), 'enum member': ('E.SIX', 6, 6, 1), 'SIZEOF': ('SIZEOF(ST_T)', 8, 8, 2),
     'const shift': ('CB << 2', 28, 28, 1), 'const bits': ('CW & 255 | 32 ^ 1', 243, 243, 2), '~const': ('~CB', 248, 65528, 1), 'LOW(const)': ('LOW(CW)', 210, 210, 1),
     'HIGHW(const)': ('HIGHW(CL)', 3, 3, 2), 'const relation': ('(CW > CB) + 1', 2, 2, 1),
     'byte var': ('b3', 3, 3, 1), 'word var': ('w2', 300, 300, 2), 'LOWW(long)': ('LOWW(l1)', 4467, 4467, 2), 'HIGH(word)': ('HIGH(w2)', 1, 1, 1),
@@ -83,7 +83,7 @@ POSITIONS = {
     'static initializer': ('proc p1()\n    static word x = {e}\n    r[0] = x\nend\n', '', '    p1()', lambda o, w, n: w),
     'global initializer': ('word gx = {e}\n', '', '    r[0] = gx', lambda o, w, n: w),
     'array initializer': ('word gx[2] = {{ {e}, 5 }}\n', '', '    r[0] = gx[0]', lambda o, w, n: w),
-    'struct initializer': ('ST gs = {{ 1, {e}, {{1, 2, 3}}, 0 }}\n', '', '    r[0] = gs.w', lambda o, w, n: w),
+    'struct initializer': ('ST_T gs = {{ 1, {e}, {{1, 2, 3}}, 0 }}\n', '', '    r[0] = gs.w', lambda o, w, n: w),
     'argument': ('', '', '    setr({e})', lambda o, w, n: w),
     'default parameter': ('proc pd(word x = {e})\n    r[0] = x\nend\n', '', '    pd()', lambda o, w, n: w),
     'return e': ('func word fr()\n    return {e}\nend\n', '', '    r[0] = fr()', lambda o, w, n: w),

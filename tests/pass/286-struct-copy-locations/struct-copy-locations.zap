@@ -5,7 +5,7 @@ struct PT
     word y
     long z
 end
-struct BX
+struct BX_T
     byte t
     PT p
     PT pa[3]
@@ -17,7 +17,7 @@ PT g2
 word guard1 = $1111
 PT arr[5]
 PT big[60]
-BX bx
+BX_T bx
 PT ^gp, ^gq
 word guard2 = $2222
 

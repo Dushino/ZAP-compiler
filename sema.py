@@ -7,7 +7,7 @@
 from errors import SemanticError, NotConstantError
 from typing import Any, cast
 from constfold import const_value, eval_binary, eval_unary, stored_value
-from symbols import SemType, Symbol, SymbolTable, StructRegistry, StructInfo, StructFieldInfo, ScopedSymbolTable
+from symbols import SemType, Symbol, SymbolTable, StructRegistry, StructInfo, StructFieldInfo, ScopedSymbolTable, find_enum, type_key
 from ast_nodes import (
     Expr, IntLiteral, Identifier, BinaryExpr, BinOp, FieldAccess, CallExpr,
     ListInit, StringInit, ExprInit, Declaration, Declarator, StructDef, EnumDecl, EnumItem,
@@ -16,7 +16,7 @@ from ast_nodes import (
 
 
 
-# Enum definitions or the struct registry, both kept in the global symbol table.
+# The struct registry, kept in the global symbol table.
 def _from_global_symtab(symtab, attr: str):
     """Attribute attr of symtab or of its parent (None when symtab is None)."""
     value = getattr(symtab, attr, None)
@@ -30,8 +30,9 @@ def _const_sizeof(arg, symtab, struct_registry, node) -> int:
         raise SemanticError("SIZEOF expects a struct name", node=node)
     if struct_registry is None:
         struct_registry = _from_global_symtab(symtab, 'struct_registry')
-    if struct_registry is not None and struct_registry.is_defined(arg.name):
-        return struct_registry.lookup(arg.name).size
+    key: str | None = type_key(symtab, arg.name, arg)
+    if key and struct_registry is not None and struct_registry.is_defined(key):
+        return struct_registry.lookup(key).size
     sym = None
     if symtab is not None:
         try:
@@ -67,7 +68,7 @@ def const_literal(expr, symtab=None, struct_registry=None, width: int | None = N
 
     # EnumName.Member
     if isinstance(expr, FieldAccess) and isinstance(expr.object, Identifier) and symtab is not None:
-        enum_def = (_from_global_symtab(symtab, '_enums') or {}).get(expr.object.name.upper())
+        enum_def = find_enum(symtab, expr.object.name, expr.object)
         if enum_def is not None:
             members = enum_def['members']
             if expr.field.upper() not in members:

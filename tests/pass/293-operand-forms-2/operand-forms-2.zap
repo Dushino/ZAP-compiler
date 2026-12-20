@@ -33,7 +33,7 @@ long gl
 word junk
 byte i1 = 1
 byte i9 = 9
-struct LS
+struct LS_T
     byte b1f
     byte b2f
     word w1f
@@ -42,8 +42,8 @@ struct LS
     long l2f
     byte sf
 end
-LS ls
-LS ^sp
+LS_T ls
+LS_T ^sp
 byte sb[5]
 byte gba[300]
 byte ^pbx

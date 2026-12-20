@@ -94,6 +94,7 @@ Run the matching one after changing code generation (all 4 variants, results com
 | `../memblock/memcheck.py [seed]` | `memcpy` / `memset` of lib/string.zap: both directions, overlapping, lengths around 256, against a model |
 | `ptrcombo.py [filter]` | every pointer source × sink for byte^ / word^ / long^ / struct^ |
 | `indexcombo.py [filter]` | every form of an index (BYTE, WORD, LOWW of a LONG) × every place with an index × use, index values 13, 201, 299 (~9 min) |
+| `../names/namecombo.py [filter]` | one name for two things: every pair of kinds × private / public × includes or the same module (~2 min); run after changing `module_names.py` or `module_system.py` |
 | `switchcombo.py [seed] [count]` | random `switch` statements (jump tables, groups, default, fall-through, every selector) against a model |
 
 `generated_tests/exprpos/exprpos.py` compiles 43 expression shapes in every place where the grammar allows an expression and lists what is rejected or has a different value there.
@@ -137,6 +138,7 @@ Source text
   ├─ preprocessor.py    .define / .ifdef / .endif
   ├─ parser.py          Recursive-descent → frozen-dataclass AST
   ├─ module_system.py   .include resolution, merged Program AST
+  ├─ module_names.py    one name = one identifier; internal names for #NOEXPORT names of modules
   ├─ routine_copies.py  #COPY: own copies of routines for the interrupt handlers that call them
   │
   ├─ sema.py            Declarations, structs, enums (DeclarationAnalyzer)

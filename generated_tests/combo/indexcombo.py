@@ -100,11 +100,11 @@ def program(cs):
     """ZAP source and the line -> case map; all cases have the same n."""
     n = cs[0][0]
     P = places(n)
-    L = ['struct R', '    byte x', '    word y', '    long z', '    byte pad[3]', 'end', 'struct RA', '    word f', '    byte a[20]', '    long l', 'end',
-         'struct H', '    byte ^pb', '    word ^pw', '    long ^pl', 'end']
+    L = ['struct R_T', '    byte x', '    word y', '    long z', '    byte pad[3]', 'end', 'struct RA', '    word f', '    byte a[20]', '    long l', 'end',
+         'struct H_T', '    byte ^pb', '    word ^pw', '    long ^pl', 'end']
     L += [f'{t} {x} = {v}' for x, (t, v) in variables(n).items()]
-    L += ['byte sb[20]', 'word sw[20]', 'long sl[20]', 'byte gb[600]', 'word gw[310]', 'long gl[310]', 'R gr[310]', 'R sr[20]', 'RA rec', 'RA ^rp',
-          'H h[2]', 'R ^rq', 'byte ^qb', 'word ^qw', 'long ^ql', 'byte ^pp[20]', 'byte m[4][20]', 'word mw[20][6]', 'byte cb[3]', 'word cw[3]',
+    L += ['byte sb[20]', 'word sw[20]', 'long sl[20]', 'byte gb[600]', 'word gw[310]', 'long gl[310]', 'R_T gr[310]', 'R_T sr[20]', 'RA rec', 'RA ^rp',
+          'H_T h[2]', 'R_T ^rq', 'byte ^qb', 'word ^qw', 'long ^ql', 'byte ^pp[20]', 'byte m[4][20]', 'word mw[20][6]', 'byte cb[3]', 'word cw[3]',
           'long cl[3]', 'long ^pl', 'byte ^xb', 'word ^xw', 'long ^xl', 'byte k1 = 1', 'byte k3 = 3', 'byte vb = $44', 'word vw = $3344', 'long vl = $11223344', 'word junk = 7',
           f'long res[{len(cs)}] @40000', f'byte ok[{len(cs)}] @{40000 + 4 * len(cs)}']
     for t in 'bwl':
