@@ -537,6 +537,7 @@ class Gen:
             w = ARRAYS[name][0]
             c = self.pick('', '', ' + 3')
             (vz, vp), place = self.value(0), f"'{name}', ({p}{c}) * {w}, {w}"
+            vz, vp = self.fitting(vz, vp, (1 << 8 * w) - 1)
             self.out(f'{name}[{self.argument(z + c)}] = {vz}', f'st({place}, {vp})')
             self.out(f'gs ^= {name}[{self.argument(z)}]', f"v['gs'] = v['gs'] ^ ld('{name}', {p} * {w}, {w})")
         step = -1 if down else 1

@@ -1273,6 +1273,8 @@ computed in the width of the target (see [Expression Width and Promotion](#expre
 
 A negative constant (`-5`) and the negation of a variable (`-x`) give the same bit pattern.
 
+`-` and `~` need a number: `-p` and `~p` of a pointer are errors, as in C. `!p` is 1 when the pointer is 0.
+
 ```zap
 byte x = 5
 byte neg_lit = -5       ; literal: byte 251 ($FB) — no runtime subtraction
@@ -1635,7 +1637,8 @@ end
 Defined is:
 
 - `&&` and `||` begin with the left side. The right side is evaluated only when the left one does not decide the result.
-- All arguments are evaluated before the routine is called.
+- All arguments are evaluated before the routine is called, also when an argument calls the same routine: `add(a, add(b, 3))`.
+- All values of a [struct literal](#struct-literals) are evaluated before the target changes: `p = {p.y, p.x}` exchanges the fields.
 - A statement is finished, with all its calls, before the next one begins. Initial values are assigned in the order of the
   declarations.
 
@@ -2166,7 +2169,19 @@ In conditional statements (`if`, `while`, `repeat-until`), the condition express
 - **Zero** - False
 - **Non-zero** - True
 
-This rule applies to **all integer types**: `byte`, `word`, and `long`.
+This rule applies to **all integer types** (`byte`, `word`, and `long`) and to **pointers**: the address 0 is false. It is the same for
+the operands of `!`, `&&` and `||`, so a pointer can be tested before it is used:
+
+```zap
+struct Node
+    byte value
+    Node ^next
+end
+
+func byte has_two(Node ^list)
+    return list && list^.next       ; the right side is only read when list is not 0
+end
+```
 
 ```zap
 proc zero_evaluation()
@@ -2586,6 +2601,30 @@ proc main()
 end
 ```
 
+#### Struct Literals
+
+A struct literal `{ … }` is a list with a value for every field. It can be assigned to every place that holds a struct, be an argument or a result:
+
+```zap
+struct Spot
+    byte x
+    byte y
+end
+
+Spot here = {1, 2}
+Spot spots[10]
+
+func Spot corner(byte n)
+    return {n, n + 1}
+end
+
+proc assign(byte i, Spot ^p)
+    here = {here.y, here.x}         ; exchanges the fields: all values are evaluated first
+    spots[i] = {i, 0}               ; an element
+    p^ = {p^.x + 1, p^.y + 1}       ; behind a pointer
+end
+```
+
 #### Struct Literals as Call Arguments
 
 You can pass a struct literal directly to a `proc` or `func` parameter that expects a struct value. The literal is copied into the parameter storage before the call.
@@ -2635,6 +2674,8 @@ Notes:
 - Each value is evaluated like the right side of an assignment to its field: `{b1 + b2, 5}` keeps the carry when the first field is a `word`.
 - Nested struct fields use a nested literal `{outer_field, {inner_field, ...}}`.
 - For in-place updates, pass a pointer (`Pair ^`) instead.
+- When a later argument calls the same routine, a struct argument waits on the stack of the processor. This is limited to structs with up
+  to 64 bytes; for a longer one store the result of the inner call in a variable first.
 
 ### Recursive Calls
 
@@ -2655,6 +2696,17 @@ end
 ```
 
 Note: parameters and local variables are not stored on the stack, so recursive calls overwrite them; true recursion is not supported. The example works because `n` is not needed after the recursive call. When a variable is still needed (`return n * fac(n - 1)`), the compiler reports a warning.
+
+All arguments are evaluated before a parameter changes, so they can use each other's parameters:
+
+```zap
+func word gcd(word a, word b)
+    if b == 0
+        return a
+    end
+    return gcd(b, a % b)
+end
+```
 
 ---
 
@@ -3594,7 +3646,8 @@ end
 Pointers can be compared using relational operators (`==`, `!=`, `<`, `>`, `<=`, `>=`).
 
 - You can compare a pointer against another pointer (even of different types).
-- You can compare a pointer against the literal constant `0` (null check).
+- You can compare a pointer against the literal constant `0` (null check). `if p`, `!p` and `p && x` test the same, see
+  [Zero/Non-Zero Evaluation](#zeronon-zero-evaluation).
 - You can compare a pointer against any **`word`** value — because pointers are 16-bit, `word` is the natural type for storing and testing pointer values. This enables proper null pointer checks using named constants.
 - Comparing a pointer against a `byte` variable is a compile error, and so is every comparison with a string: `"a"` is the address
   of its text.
@@ -3838,6 +3891,8 @@ assembler belong into an `asm` block.
 | `.error "message"` | Emits a compilation error with the specified message and stops compilation. |
 | `.warning "message"` | Emits a compilation warning but processing continues. |
 | `.info "message"` | Emits an informational message during compilation. |
+
+They can be written outside of routines and between the statements of a routine.
 
 **Example:**
 ```zap

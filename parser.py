@@ -113,6 +113,17 @@ class Parser:
             return self.tokens[next_pos]
         return None
 
+    # True when the current token (or the one behind it) is the dot of a field.
+    def _is_field_dot(self, ahead: int = 0) -> bool:
+        """`.error "text"` in the line below `a = f(5)` is a directive: nothing else has a string behind the name."""
+        dot, name, text = [*self.tokens[self.pos + ahead:self.pos + ahead + 3], None, None, None][:3]
+        is_directive: bool = (name is not None and str(name.value).upper() in self._TEXT_DIRECTIVES
+                              and text is not None and text.type == TOK_STRING)
+        return dot is not None and dot.type == TOK_OP and dot.value == "." and not is_directive
+
+    _TEXT_DIRECTIVES = {"ERROR": ErrorDirective, "WARNING": WarningDirective, "INFO": InfoDirective, "INCBIN": IncbinDirective,
+                        "INCLUDE": None, "MODULE": None}
+
     def expect(self, kind, value=None) -> None:
         """Consume the expected token or raise a syntax error."""
         if self.cur.type != kind:
@@ -396,15 +407,15 @@ class Parser:
         if self.cur.type not in (TOK_IDENT, TOK_KEYWORD):
             self.error("Expected identifier after '.'")
         name: str = self.cur.value.upper()
-        nodes = {"ERROR": ErrorDirective, "WARNING": WarningDirective, "INFO": InfoDirective, "INCBIN": IncbinDirective}
-        if name not in nodes and name not in ("INCLUDE", "MODULE") or in_routine and name in ("INCBIN", "MODULE"):
+        if name not in self._TEXT_DIRECTIVES or in_routine and name in ("INCBIN", "MODULE"):
             raise SyntaxError(f"Unknown directive '.{name}' (assembler directives can only be used in an ASM block)", line=line, col=col)
         self.advance()
         if self.cur.type != TOK_STRING:
             self.error(f"Expected string after .{name.lower()}")
         text: str = self.cur.value
         self.advance()
-        return nodes[name](text, line, col) if name in nodes else None
+        node_type = self._TEXT_DIRECTIVES[name]
+        return node_type(text, line, col) if node_type is not None else None
 
     def parse_enum(self) -> EnumDecl:
         """Parse enum declaration (END-style only):
@@ -1008,7 +1019,7 @@ class Parser:
             self.advance()  # consume ^
             node = DerefExpr(inner, line=deref_line, col=deref_col, filename=self.filename)
             # Allow .field after (expr)^ for struct pointer arithmetic
-            if self.cur.type == TOK_OP and self.cur.value == ".":
+            if self._is_field_dot():
                 self.advance()
                 if self.cur.type != TOK_IDENT:
                     self.error("Expected field name after '.'")
@@ -1047,7 +1058,7 @@ class Parser:
                 # Check for ptr^.field pattern BEFORE treating ^ as postfix deref
                 # This MUST be checked first because ^ can also be binary XOR operator
                 next_tok: Token | None = self._peek_next()
-                if next_tok and next_tok.type == TOK_OP and next_tok.value == ".":
+                if self._is_field_dot(1):
                     # This is ptr^.field - consume ^ and '.', then field name
                     ptr_line: int = self.cur.line
                     ptr_col: int = self.cur.col
@@ -1077,7 +1088,7 @@ class Parser:
                 node = DerefExpr(node, line=deref_line, col=deref_col, filename=self.filename)
                 continue
             # Handle field access: obj.field
-            if self.cur.type == TOK_OP and self.cur.value == ".":
+            if self._is_field_dot():
                 dot_line: int = self.cur.line
                 dot_col: int = self.cur.col
                 self.advance()
@@ -1343,7 +1354,7 @@ class Parser:
                 # This must be checked first because ^ can be consumed as postfix deref
                 if self.cur.type == TOK_PTR:
                     next_tok: Token | None = self._peek_next()
-                    if next_tok and ((next_tok.type == TOK_OP and next_tok.value in (".", ":")) or (next_tok.type == TOK_DELIM and next_tok.value == ":")):
+                    if next_tok and (self._is_field_dot(1) or next_tok.type in (TOK_OP, TOK_DELIM) and next_tok.value == ":"):
                         ptr_line: int = self.cur.line
                         ptr_col: int = self.cur.col
                         self.advance()  # consume ^
@@ -1376,7 +1387,7 @@ class Parser:
                     node = DerefExpr(node, line=deref2_line, col=deref2_col, filename=self.filename)
                     continue
                 # Field access: obj.field
-                if self.cur.type == TOK_OP and self.cur.value == ".":
+                if self._is_field_dot():
                     dotline: int = self.cur.line
                     dotcol: int = self.cur.col
                     self.advance()
@@ -1408,7 +1419,7 @@ class Parser:
                     self.advance()  # consume ^
                     node = DerefExpr(node, line=deref_line, col=deref_col, filename=self.filename)
                     # Allow .field after (expr)^
-                    if self.cur.type == TOK_OP and self.cur.value == ".":
+                    if self._is_field_dot():
                         self.advance()
                         if self.cur.type != TOK_IDENT:
                             self.error("Expected field name after '.'")
@@ -1612,8 +1623,10 @@ class Parser:
             self.error(f"Unexpected block terminator {self.cur.value}")
 
         if self.cur.type == TOK_OP and self.cur.value == ".":
+            line, col = self.cur.line, self.cur.col
             directive = self._parse_directive(in_routine=True)
             if directive is not None:
+                self.stmt_src[id(directive)] = (self.filename, line, col, self.source_lines[line - 1] if line <= len(self.source_lines) else "")
                 return directive
 
         if self.cur.type == TOK_KEYWORD:

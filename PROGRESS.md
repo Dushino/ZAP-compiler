@@ -1,5 +1,19 @@
 # Progress Tracker
 
+## Decisions after step 5: pointers and struct literals as in C (2026-12-20)
+
+- `~p`, `-p` of a pointer are errors; pointers are truth values in `&&` and `||`, too (`sema_expr.py`).
+- **Struct literals can be assigned everywhere** (`_gen_literal_assign()`). When a value reads or changes the destination, all values wait on the CPU
+  stack (`_push_slots()`, `_emit_init_slots(in_use)`); constants are stored last and need no stack. A small array uses the index register, other
+  places a pointer (`_gen_struct_store()`).
+- **Arguments** (`_emit_call_args()`): structs wait like numbers when a later argument runs the same routine (`_may_run()`, the call tree), or, in a
+  recursive call, reads the parameter. A struct that nobody can change meanwhile is copied late and costs nothing. A struct with more than 64 bytes
+  cannot wait, this is an error. `_push_value()` / `_pop_bytes()` are the only code for such values.
+- A first version with hidden variables in `compound_assign.py` was thrown away: hidden variables are static, a recursive call overwrites them, too.
+- **Shared memory of local variables**: `_liveness_inits()` did not count the variables in an initial value as needed during its calls.
+- Directives behind a statement (`Parser._is_field_dot()`), their positions (`stmt_src`).
+- New cases: `structs.zap`, `directives.zap`, and more in `calls.zap` and `pointers.zap` (49 together).
+
 ## Test base, step 5: the rules have numbers (2026-12-20)
 
 - **`tests/RULES.md`**: 332 rules of the reference, the known limitations and the grammar, each with a number, a link to its place and the tests that it

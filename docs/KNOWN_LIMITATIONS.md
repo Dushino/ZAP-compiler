@@ -428,7 +428,8 @@ write a helper PROC that does the field-wise work for you.
 
 ### No Bitwise Operations on Pointers
 
-Bitwise operators (`&`, `|`, `^`, `~`, `<<`, `>>`) cannot be applied to pointer types.
+Bitwise operators (`&`, `|`, `^`, `~`, `<<`, `>>`) and the negation `-p` cannot be applied to pointer types. `!p`, `p && x` and `p || x` are
+possible: a pointer is true when it is not 0.
 
 **Workaround:** Copy the pointer into a WORD variable if you truly need bit manipulation on an address.
 

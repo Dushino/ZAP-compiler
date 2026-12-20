@@ -41,7 +41,7 @@ from label_cleanup import label_references
 from regopt import VOLATILE_MARK
 from write_analysis import WriteAnalysis
 from initializers import Slot, init_slots
-from ast_walker import PART_BUILTINS, expr_key
+from ast_walker import BUILTIN_CALLS, PART_BUILTINS, expr_key, walk_expr
 from sema import const_literal
 from sema_shared import case_label_value, routine_operand
 from sema_expr import ExprTypeChecker, pointer_subscript
@@ -753,7 +753,27 @@ class CodeGen:
             return self._expr_has_calls(expr.pointer)
         if isinstance(expr, FieldAccess):
             return self._expr_has_calls(expr.object)
-        return False
+        if isinstance(expr, (StructLiteral, ListInit)):
+            return any(map(self._expr_has_calls, expr.values))
+        return isinstance(expr, ExprInit) and self._expr_has_calls(expr.expr)
+
+    # Names of the variables in an expression or struct literal.
+    @staticmethod
+    def _names_in(expr: Expr) -> set[str]:
+        """Upper case, without the mark of a global name."""
+        names: set[str] = set()
+        walk_expr(expr, on_identifier=lambda node: names.add(node.name.upper().lstrip(":")))
+        return names
+
+    # True when evaluating an expression can run a routine, also inside of another one.
+    def _may_run(self, expr: Expr, routine: str) -> bool:
+        """The parameters, the result and the local variables of a routine have fixed addresses: such a call overwrites them."""
+        called: set[str] = set()
+        walk_expr(expr, on_call_expr=lambda node: called.add(node.name.upper()))
+        called -= BUILTIN_CALLS
+        reached = self.writes.calls
+        return any(name == routine or name not in reached or routine in reached[name] for name in called) or (
+            bool(called) and routine in self.writes.called_from_anywhere)
 
     # True if the LHS identifier is volatile memory (VOLATILE / PORT / fixed address).
     def _lhs_is_port(self, lhs) -> bool:
@@ -1597,10 +1617,103 @@ class CodeGen:
             for _offset, t, expr in self._init_slots(sym):
                 self._init_scalar(expr, t)
 
+    # Value in A (1 byte), A/X (2) or MATH0 (4) → CPU stack.
+    def _push_value(self, width: int) -> None:
+        """It waits there while something else is evaluated, see _pop_bytes()."""
+        if width == 4:
+            for k in reversed(self._stack_order(4)):
+                self.emit(f"\tLDA {self._label_plus('MATH0', k)}")
+                self.emit("\tPHA")
+            return
+        self.emit("\tPHA")
+        if width == 2:
+            self.emit("\tTXA")
+            self.emit("\tPHA")
+
+    # Order in which the bytes of a value come back from the CPU stack.
+    @staticmethod
+    def _stack_order(width: int) -> Sequence[int]:
+        """A/X is stored with the low byte first."""
+        return (1, 0) if width == 2 else range(width)
+
+    # Bytes from the CPU stack; store(k) stores A in byte k of the destination.
+    def _pop_bytes(self, width: int, store: Callable[[int], None]) -> None:
+        """Values of _push_value() and _push_struct()."""
+        for k in self._stack_order(width):
+            self.emit("\tPLA")
+            store(k)
+
+    # The same for a label.
+    def _pop_to_label(self, dest: str, width: int) -> None:
+        """Long structs in a loop."""
+        if width <= self._MAX_UNROLLED_STRUCT:
+            self._pop_bytes(width, lambda k: self.emit(f"\tSTA {self._label_plus(dest, k)}"))
+            return
+        loop: str = self.new_label("COPY")
+        self.emit("\tLDX #$00")
+        self.emit(f"{loop}:")
+        self.emit("\tPLA")
+        self.emit(f"\tSTA {dest},X")
+        self.emit("\tINX")
+        self.emit(f"\tCPX #${width:02X}")
+        self.emit(f"\tBNE {loop}")
+
+    _MAX_STACKED_STRUCT = 64        # bytes; the stack has 256 for the whole program
+
+    # Struct value → CPU stack.
+    def _push_struct(self, src: Expr, size: int) -> None:
+        """For an argument that waits until the other ones are evaluated."""
+        if size > self._MAX_STACKED_STRUCT:
+            self._raise_error(f"A struct argument with {size} bytes cannot wait on the stack while another argument calls the same routine: "
+                              "store the result of that call in a variable first", src)
+        prev: bool = self._volatile_access
+        self._volatile_access = prev or self._is_volatile_data_access(src)
+        place: str = self._gen_block_place(src)
+        if place[0] != "(" and size <= self._MAX_UNROLLED_STRUCT:
+            for k in reversed(self._stack_order(size)):
+                self.emit(f"\tLDA {self._label_plus(place, k)}")
+                self.emit("\tPHA")
+        elif size <= self._MAX_UNROLLED_STRUCT:
+            for k in reversed(self._stack_order(size)):
+                self.emit(f"\tLDY #${k:02X}")
+                self.emit(f"\tLDA {place},Y")
+                self.emit("\tPHA")
+        else:
+            reg, loop = "Y" if place[0] == "(" else "X", self.new_label("COPY")
+            self.emit(f"\tLD{reg} #${size - 1:02X}")
+            self.emit(f"{loop}:")
+            self.emit(f"\tLDA {place},{reg}")
+            self.emit("\tPHA")
+            self.emit(f"\tDE{reg}")
+            self.emit(f"\tBPL {loop}")
+        self._volatile_access = prev
+
+    # Values of a list that are known only when the program runs → CPU stack.
+    def _push_slots(self, slots: list[Slot]) -> None:
+        """Constants need not wait."""
+        for _offset, t, expr in slots:
+            self._gen_arg_value(expr, t)
+            self._push_value(t.width)
+
     # Store the values of an initializer list at the label `dest`.
-    def _emit_init_slots(self, dest: str, slots: list[Slot]) -> None:
+    def _emit_init_slots(self, dest: str, slots: list[Slot], in_use: Callable[[Expr], bool] = lambda value: False) -> None:
         """Every value is evaluated like the right side of an assignment to its element or field; more than
-        8 constant bytes in a row are copied from ROM."""
+        8 constant bytes in a row are copied from ROM.  in_use(value): evaluating it reads or changes the destination.  Then all
+        values are evaluated before the first one is stored; the same for a call that comes back to this routine."""
+        values: list[Slot] = [slot for slot in slots if self._linker_constant(slot[2]) is None]
+        routine: str = self.writes.routine            # empty for global variables
+        waiting: bool = any(slot is not slots[0] and (in_use(slot[2]) or bool(routine) and self._may_run(slot[2], routine)) for slot in values)
+        if waiting:
+            self._push_slots(values[:-1])
+            offset, t, expr = values[-1]
+            self._emit_init_value(self._label_plus(dest, offset), t, expr)
+            for offset, t, _expr in reversed(values[:-1]):
+                self._pop_to_label(self._label_plus(dest, offset), t.width)
+        self._store_slots(dest, slots, waiting)
+
+    # The values of a list one after the other.
+    def _store_slots(self, dest: str, slots: list[Slot], only_constants: bool) -> None:
+        """only_constants: the other values are stored already."""
         for constant, group in groupby(slots, key=lambda slot: self._linker_constant(slot[2]) is not None):
             run: list[Slot] = list(group)
             start, size = run[0][0], run[-1][0] + run[-1][1].width - run[0][0]
@@ -1608,7 +1721,7 @@ class CodeGen:
                 image = self._slots_image([(offset - start, t, expr) for offset, t, expr in run], size)
                 self._emit_block_copy(self._data_label(image, "BYTE"), self._label_plus(dest, start), size)
                 continue
-            for offset, t, expr in run:
+            for offset, t, expr in () if only_constants and not constant else run:
                 self._emit_init_value(self._label_plus(dest, offset), t, expr)
 
     # Byte image of constant initializer values.
@@ -1774,6 +1887,22 @@ class CodeGen:
         name: str | None = self._zp_pointer(pointer) if label is None else None
         return self._label_plus(label, off) if label is not None else f"({name})" if name else None
 
+    # The same for every struct value; the address is computed when it is necessary.
+    def _gen_block_place(self, e: Expr) -> str:
+        """A label, "(TMP0)" or a pointer in zero page."""
+        place: str | None = self._block_place(e)
+        if place is not None:
+            return place
+        mode, name, off = self._gen_location(e, 2, address=True)
+        if mode == "abs":
+            return self._label_plus(name, off)
+        if not off:
+            return f"({name})"
+        self._emit_address_ax(mode, name, off)
+        self.emit("\tSTA TMP0")
+        self.emit("\tSTX TMP0+1")
+        return "(TMP0)"
+
     # Addresses of two objects → TMP0 (first) and TMP2 (second).
     def _gen_two_addresses(self, first: Expr, second: Expr | str) -> None:
         """second may be a label.  An address that has to be computed is computed before the
@@ -1821,7 +1950,7 @@ class CodeGen:
     _MAX_UNROLLED_STRUCT = 6        # bytes; longer ones are copied by the loop of _emit_block_copy()
 
     # Copy a short struct byte by byte when an index register is enough; False when it is not.
-    def _gen_short_struct_copy(self, dst: Expr | str, src: Expr, size: int) -> bool:
+    def _gen_short_struct_copy(self, dst: Expr | str, src: Expr | str, size: int) -> bool:
         """s = ps[i], ps[i] = s, ps[i] = ps[j] with a small array: no address in TMP0."""
         if size > self._MAX_UNROLLED_STRUCT:
             return False
@@ -1839,27 +1968,21 @@ class CodeGen:
         return True
 
     # Copy a struct value (variable, element, field, p^, function result) to a destination.
-    def _gen_struct_copy(self, dst: Expr | str, src: Expr, struct_info: StructInfo) -> None:
-        """dst: an lvalue or the label of the destination."""
+    def _gen_struct_copy(self, dst: Expr | str, src: Expr | str, struct_info: StructInfo) -> None:
+        """dst: an lvalue or the label of the destination; src: a struct value or a label."""
         if self._gen_short_struct_copy(dst, src, struct_info.size):
             return
         places: list[str | None] = [self._block_place(src), self._block_place(dst)]
         if places[1] is None and places[0] is not None and places[0][0] == "(" and self._expr_has_calls(dst):
             places[0] = None                # (the call can change the pointer)
         if places[0] is None and places[1] is None:
-            self._gen_two_addresses(src, dst)
+            self._gen_two_addresses(cast(Expr, src), dst)
             places = ["(TMP0)", "(TMP2)"]
         elif None in places:
             k: int = places.index(None)
-            mode, name, off = self._gen_location(cast(Expr, (src, dst)[k]), 2, address=True)
-            places[k] = self._label_plus(name, off) if mode == "abs" else f"({name})"
-            if mode != "abs" and off:
-                self._emit_address_ax(mode, name, off)
-                self.emit("\tSTA TMP0")
-                self.emit("\tSTX TMP0+1")
-                places[k] = "(TMP0)"
+            places[k] = self._gen_block_place(cast(Expr, (src, dst)[k]))
         prev: bool = self._volatile_access
-        self._volatile_access = prev or self._is_volatile_data_access(src)
+        self._volatile_access = prev or not isinstance(src, str) and self._is_volatile_data_access(src)
         self._emit_block_copy(cast(str, places[0]), cast(str, places[1]), struct_info.size)
         self._volatile_access = prev
 
@@ -3455,12 +3578,7 @@ class CodeGen:
             # numbers and addresses; a few addresses are stored one by one
             values: list[int | str | None] = [self._linker_constant(ex) for ex in init_values]
             if None in values or len(values) <= 2 and not all(isinstance(v, int) for v in values):
-                # Non-constant values - evaluate each element (shared evaluation) and store
-                elem_w: int = 4 if sym.type.is_long else (
-                    2 if (sym.type.base == "WORD" or sym.type.is_pointer) else 1)
-                elem_type = SemType(sym.type.base, sym.type.is_pointer)
-                for i, ex in enumerate(init_values):
-                    self._emit_init_value(self._label_plus(sym.asm_name(), i * elem_w), elem_type, ex)
+                self._emit_init_slots(sym.asm_name(), self._init_slots(sym))
                 return
 
             # Constant array - optimize with loop copy
@@ -6614,30 +6732,6 @@ class CodeGen:
         # Dynamic address - use symbol label (supports shared slots)
         return sym.asm_name()
     
-    def _expr_mentions_identifier(self, expr: Expr, name: str) -> bool:
-        """Helper for expr mentions identifier.
-        Internal helper used during code generation.
-        """
-        if isinstance(expr, Identifier):
-            return expr.name == name
-        if isinstance(expr, IntLiteral):
-            return False
-        if isinstance(expr, UnaryExpr):
-            return self._expr_mentions_identifier(expr.expr, name)
-        if isinstance(expr, BinaryExpr):
-            return (self._expr_mentions_identifier(expr.left, name) or
-                    self._expr_mentions_identifier(expr.right, name))
-        if isinstance(expr, SubscriptExpr):
-            return (self._expr_mentions_identifier(expr.array, name) or
-                    self._expr_mentions_identifier(expr.index, name))
-        if isinstance(expr, FieldAccess):
-            return self._expr_mentions_identifier(expr.object, name)
-        if isinstance(expr, DerefExpr):
-            return self._expr_mentions_identifier(expr.pointer, name)
-        if isinstance(expr, CallExpr):
-            return any(arg is not None and self._expr_mentions_identifier(arg, name) for arg in expr.args)
-        return False
-
     # Location addressed by a computed PEEK / POKE address (see _gen_location).
     def _gen_raw_location(self, addr: Expr) -> tuple[str, str, int]:
         """A WORD or pointer variable in zero page is used directly, also with a constant
@@ -6988,6 +7082,10 @@ class CodeGen:
         if not isinstance(lhs, (Identifier, DerefExpr, SubscriptExpr, FieldAccess)):
             self._raise_error("Left side of assignment is not assignable")
         
+        if isinstance(rhs, StructLiteral):
+            self._gen_literal_assign(lhs, rhs, cast(StructInfo, lhs_t.sem_type.struct_info))
+            return
+
         # Writes to constants are rejected by sema_shared.check_const_write (every routine)
         if isinstance(lhs, SubscriptExpr):
             # Small arrays (whole storage <= 256 bytes, constant or BYTE indices, any number
@@ -6999,18 +7097,6 @@ class CodeGen:
             # Field of an element of a small struct array: arr[i].f = v → STA arr+off,X/Y
             if self._gen_indexed_array_store(lhs, rhs, lhs_t):
                 return
-
-        if isinstance(rhs, StructLiteral):
-            if not isinstance(lhs, Identifier):
-                self._raise_error("Struct literal assignment requires a struct variable")
-            sym = self.current_symtab.lookup(lhs.name)
-            struct_info = sym.type.struct_info or (
-                self.struct_registry.lookup(sym.type.base.upper()) if self.struct_registry else None
-            )
-            if struct_info is None:
-                self._raise_error(f"Cannot determine struct type for '{lhs.name}'")
-            self._emit_struct_literal_store(sym.asm_name(), struct_info, rhs)
-            return
 
         rhs_t: ExprType = self.tc_check(rhs)
 
@@ -7739,8 +7825,9 @@ class CodeGen:
         # and store to parameter slots after ALL arguments have been evaluated.
         needs_defer: set[int] = set()
         deferred_stores: list[tuple[str, int]] = []   # (asm_name, width) on 6502 stack
-        deferred_literals: list[tuple[str, int, object, SemType]] = []  # (asm, width, IntLiteral, parameter type) late-store
+        late: list[Callable[[], None]] = []           # stores of values that nothing can change
 
+        args_by_index: dict[int, Expr] = {i: a for i, _, _, _, a in resolved}
         has_call_at: set[int] = set()
         for idx, _, _, _, arg_expr in resolved:
             if self._expr_has_calls(arg_expr):
@@ -7750,12 +7837,20 @@ class CodeGen:
                 # Skip register-passed args (already use hardware stack)
                 if idx == reg_a_index or idx == reg_x_index or idx == reg_y_index:
                     continue
-                # Skip struct args (copied into separate BSS storage)
-                if sem.is_struct and not sem.is_pointer:
-                    continue
-                # Memory param needs deferral if any LATER arg contains a call
-                if any(c > idx for c in has_call_at):
+                # Memory param needs deferral if any LATER arg contains a call; the place of a struct is not shared
+                # with other routines, only a call of the same one overwrites it
+                is_struct: bool = sem.is_struct and not sem.is_pointer
+                if any(c > idx and (not is_struct or self._may_run(args_by_index[c], callee_name.upper())) for c in has_call_at):
                     needs_defer.add(idx)
+
+        # A routine that calls itself writes its own parameters while other arguments can still read them.  Those that
+        # are read later wait on the stack.
+        own_call: bool = callee_name.upper() == self.writes.routine
+        read_by: dict[int, set[int]] = {            # parameter that gets a new value → other arguments that read it
+            i: {j for j, other in args_by_index.items() if j != i and pname.upper() in self._names_in(other)}
+            for i, pname, _, _, arg in resolved if own_call and i not in (reg_a_index, reg_x_index, reg_y_index)
+            and not (isinstance(arg, Identifier) and arg.name == pname)}
+        needs_defer |= {i for i, readers in read_by.items() if any(j > i for j in readers)}
 
         # -- Register arguments (A, X, Y; a WORD first parameter uses A/X) --
         # A "simple" value (constant, scalar variable, @variable) is loaded straight into
@@ -7775,11 +7870,12 @@ class CodeGen:
             reg_of[1] = "X"
         if reg_case == "three_bytes":
             reg_of[2] = "Y"
-        arg_at: dict[int, Expr] = {i: a for i, _, _, _, a in resolved}
+        arg_at: dict[int, Expr] = args_by_index
         deferred_regs: set[int] = {
             i for i, reg in reg_of.items()
             if i in arg_at and self._reg_arg_simple_load(arg_at[i], reg) is not None
             and (self._try_eval_const(arg_at[i]) is not None or not any(c > i for c in has_call_at))
+            and not any(i in readers for readers in read_by.values())
         }
         evaluated_regs: list[int] = [i for i in sorted(reg_of) if i in arg_at and i not in deferred_regs]
         mem_param_indices: set[int] = indices - set(reg_of)
@@ -7810,10 +7906,22 @@ class CodeGen:
                     self._raise_error(f"Struct parameter '{pname}' is too large ({struct_size} bytes)")
 
                 if isinstance(arg, StructLiteral):
-                    self._emit_struct_literal_store(asm, struct_info, arg)
-                    continue
-
-                self._gen_struct_copy(asm, arg, struct_info)
+                    slots: list[Slot] = self._literal_slots(arg, struct_info)
+                    if index not in needs_defer:
+                        self._emit_init_slots(asm, slots, lambda value: self._may_run(value, callee_name.upper())
+                                              or own_call and pname.upper() in self._names_in(value))
+                        continue
+                    values: list[Slot] = [slot for slot in slots if self._linker_constant(slot[2]) is None]
+                    self._push_slots(values)
+                    deferred_stores += [(self._label_plus(asm, offset), t.width) for offset, t, _expr in values]
+                    late.append(lambda to=asm, all_slots=slots: self._store_slots(to, all_slots, True))
+                elif index not in needs_defer:
+                    self._gen_struct_copy(asm, arg, struct_info)
+                elif not own_call and all(self._can_read_late(arg, args_by_index[c]) for c in has_call_at if c > index):
+                    late.append(lambda to=asm, value=arg, info=struct_info: self._gen_struct_copy(to, value, info))
+                else:
+                    self._push_struct(arg, struct_size)
+                    deferred_stores.append((asm, struct_size))
                 continue
 
             if index in reg_of:
@@ -7836,42 +7944,12 @@ class CodeGen:
                 continue
             # -- Deferred store: a later arg has a call that may clobber this slot --
             if index in needs_defer:
-                if isinstance(arg, IntLiteral):
-                    # Compile-time constant: just re-emit the store later (no stack)
-                    deferred_literals.append((asm, width, arg, sem_type))
+                if self._linker_constant(arg) is not None:
+                    late.append(lambda to=asm, t=sem_type, value=arg: self._emit_init_value(to, t, value))
                     continue
-                # Check if arg is a compile-time-constant address that can be
-                # re-evaluated later without side effects or register pressure.
-                # This avoids the PHA/TXA/PHA stack round-trip entirely.
-                if isinstance(arg, Identifier):
-                    try:
-                        _ds_sym: Symbol = self.current_symtab.lookup(arg.name)
-                        if _ds_sym.is_array or _ds_sym.is_const or _ds_sym.address is not None:
-                            deferred_literals.append((asm, width, arg, sem_type))
-                            continue
-                    except KeyError:
-                        pass
-                if isinstance(arg, UnaryExpr) and arg.op == UnOp.ADDROF:
-                    deferred_literals.append((asm, width, arg, sem_type))
-                    continue
-                # Evaluate the expression now, push result to 6502 hardware stack
                 self._gen_arg_value(arg, sem_type)
-                if width == 1:
-                    self.emit("\tPHA")
-                    deferred_stores.append((asm, 1))
-                    continue
-                if width == 4:
-                    # Push MATH0 high-to-low so PLA pops low-first
-                    for bi in range(3, -1, -1):
-                        self.emit(f"\tLDA MATH0+{bi}" if bi else "\tLDA MATH0")
-                        self.emit("\tPHA")
-                    deferred_stores.append((asm, 4))
-                    continue
-                # width == 2: word / pointer
-                self.emit("\tPHA")          # push A (low byte)
-                self.emit("\tTXA")
-                self.emit("\tPHA")          # push X (high byte)
-                deferred_stores.append((asm, 2))
+                self._push_value(width)
+                deferred_stores.append((asm, width))
                 continue
 
             if width == 1:
@@ -7925,37 +8003,9 @@ class CodeGen:
         # These were pushed during the main loop above to protect their values
         # from being clobbered by nested function calls in later arguments.
         while deferred_stores:
-            d_asm, d_width = deferred_stores.pop()
-            if d_width == 1:
-                self.emit(f"\tPLA")
-                self.emit(f"\tSTA {d_asm}")
-            elif d_width == 2:
-                self.emit(f"\tPLA")
-                self.emit(f"\tSTA {d_asm}+1")    # high byte (pushed last = on top)
-                self.emit(f"\tPLA")
-                self.emit(f"\tSTA {d_asm}")       # low byte
-            elif d_width == 4:
-                for bi in range(4):
-                    self.emit(f"\tPLA")
-                    self.emit(f"\tSTA {d_asm}+{bi}" if bi else f"\tSTA {d_asm}")
-
-        # -- Emit deferred literal/constant stores --
-        # These are compile-time-constant expressions (IntLiteral, const/array
-        # Identifier, address-of) that were NOT pushed to the 6502 stack.
-        # We simply re-evaluate them now and store to the parameter slot.
-        for d_asm, d_width, d_arg, d_sem in deferred_literals:
-            if isinstance(d_arg, IntLiteral):
-                if d_width == 1:
-                    self.emit(f"\tLDA #${d_arg.value & 0xFF:02X}")
-                    self.emit(f"\tSTA {d_asm}")
-                else:
-                    self._emit_const_bytes_to_addr(d_asm, d_arg.value, d_width)
-            else:
-                # Identifier, ADDROF, etc. — evaluated again, like every argument
-                self._gen_arg_value(cast(Expr, d_arg), d_sem)
-                self.emit(f"\tSTA {d_asm}")
-                if d_width == 2:
-                    self.emit(f"\tSTX {d_asm}+1")
+            self._pop_to_label(*deferred_stores.pop())
+        for store in late:
+            store()
 
         # Pull parked register values (reverse order; A-carrying entries come last).
         while restore_ops:
@@ -8015,11 +8065,68 @@ class CodeGen:
                 filled.append(reg_of[i])
         return True
 
-    # Struct literal → memory at the label base_asm.
-    def _emit_struct_literal_store(self, base_asm: str, struct_info: StructInfo, literal: StructLiteral) -> None:
-        """Store a struct literal (assignment, argument, return value)."""
+    # Values of a struct literal in memory order.
+    def _literal_slots(self, literal: StructLiteral, struct_info: StructInfo) -> list[Slot]:
+        """Like the initial values of a struct variable."""
         t = SemType(struct_info.name, False, is_struct=True, struct_info=struct_info)
-        self._emit_init_slots(base_asm, init_slots(literal.initializer, t, [], self.struct_registry))
+        return init_slots(literal.initializer, t, [], self.struct_registry)
+
+    # target = { … }
+    def _gen_literal_assign(self, target: Expr, literal: StructLiteral, struct_info: StructInfo) -> None:
+        """The values can be read from the target: p = {p.y, p.x}."""
+        slots: list[Slot] = self._literal_slots(literal, struct_info)
+        place: str | None = self._block_place(target)
+        if place is not None and place[0] != "(":
+            self._emit_init_slots(place, slots, lambda value: self._value_needs(value, target))
+            return
+        size: int = struct_info.size
+        values: list[Slot] = [slot for slot in slots if self._linker_constant(slot[2]) is None]
+        if not values and size > 4:
+            self._gen_struct_copy(target, self._data_label(self._slots_image(slots, size), "BYTE"), struct_info)
+            return
+        self._push_slots(values)
+        store: Callable[[int], None] = self._gen_struct_store(target, size)
+        for offset, t, _expr in reversed(values):
+            self._pop_bytes(t.width, lambda k, at=offset: store(at + k))
+        for offset, t, expr in slots:
+            if (offset, t, expr) not in values:
+                for k, byte in enumerate(self._data_bytes(self._init_scalar(expr, t), t.width)):
+                    self.emit(f"\tLDA #{byte if isinstance(byte, str) else f'${byte:02X}'}")
+                    store(offset + k)
+
+    # True when the value of a literal has to be evaluated before anything is stored in the target.
+    def _value_needs(self, value: Expr, target: Expr) -> bool:
+        """It reads the variable, directly or through a pointer, or calls a routine that uses it."""
+        root: Expr = target
+        while isinstance(root, (SubscriptExpr, FieldAccess)):
+            root = root.array if isinstance(root, SubscriptExpr) else root.object
+        if not isinstance(root, Identifier):
+            return True
+        name: str = root.name.upper().lstrip(":")
+        if name in self._names_in(value):
+            return True
+        if self._order_free(value):
+            return False
+        sym: Symbol = self.current_symtab.lookup(root.name)
+        # (a local variable that nobody has the address of is out of reach for calls and pointers)
+        return (not sym.proc_name or sym.is_static or sym.is_array or sym.address is not None or name in self.writes.taken_locals
+                or any(f.array_sizes for f in cast(StructInfo, sym.type.struct_info).fields))
+
+    # Address of a struct → the function that stores A in byte k of it.
+    def _gen_struct_store(self, target: Expr, size: int) -> Callable[[int], None]:
+        """X or Y with the index of a small array, else a pointer."""
+        small = self._struct_bytes(target, size)
+        regs = self._setup_wide_indices([small[1]]) if small is not None and small[1] is not None else None
+        if small is not None and regs is not None:
+            return lambda k: self.emit(f"\tSTA {small[0][k].replace('{R}', regs[0])}")
+        _mode, name, off = self._gen_location(target, size, address=True)
+
+        def store(k: int) -> None:
+            """A is kept."""
+            self.emit(f"\tLDY #${off + k:02X}")
+            self.emit(f"\tSTA ({name}),Y")
+
+        return store
 
     def gen_stmt(self, stmt):
         """Generate assembly for a statement node.
@@ -8128,7 +8235,7 @@ class CodeGen:
                 if self.current_func_return_struct and self.current_func_return_buf:
                     struct_info = self.current_func_return_struct
                     if isinstance(stmt.expr, StructLiteral):
-                        self._emit_struct_literal_store(self.current_func_return_buf, struct_info, stmt.expr)
+                        self._emit_init_slots(self.current_func_return_buf, self._literal_slots(stmt.expr, struct_info))
                     else:
                         self._gen_struct_copy(self.current_func_return_buf, stmt.expr, struct_info)
                     self.emit(f"\tLDA #<{self.current_func_return_buf}")

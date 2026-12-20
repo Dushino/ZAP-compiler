@@ -15,6 +15,7 @@ byte ^pc @40002 = $2345
 byte ^pd[4] @40000+12 = {$1300, $1301, $1302, $1303}
 
 byte res[146] @$9C60
+word w         ; ~ and - need a number, not a pointer
 
 proc main()
    
@@ -171,37 +172,53 @@ proc main()
    res[72] = a
    a = ~d[2]
    res[73] = a
-   a = ~pa
+   w = pa
+   a = ~w
    res[74] = a
-   a = ~pb
+   w = pb
+   a = ~w
    res[75] = a
-   a = ~pc
+   w = pc
+   a = ~w
    res[76] = a
-   a = ~pd[2]
+   w = pd[2]
+   a = ~w
    res[77] = a
-   a = ~pd[2] + 5
+   w = pd[2]
+   a = ~w + 5
    res[78] = a
-   a = ~pd[2] - 5
+   w = pd[2]
+   a = ~w - 5
    res[79] = a
-   a = ~pd[2] * 5
+   w = pd[2]
+   a = ~w * 5
    res[80] = a
-   a = ~pd[2] / 5
+   w = pd[2]
+   a = ~w / 5
    res[81] = a
-   a = ~pd[2] % 5
+   w = pd[2]
+   a = ~w % 5
    res[82] = a
-   a = ~pd[2] << 5
+   w = pd[2]
+   a = ~w << 5
    res[83] = a
-   a = ~pd[2] >> 5
+   w = pd[2]
+   a = ~w >> 5
    res[84] = a
-   a = ~pd[2] & 5
+   w = pd[2]
+   a = ~w & 5
    res[85] = a
-   a = ~pd[2] | 5
+   w = pd[2]
+   a = ~w | 5
    res[86] = a
-   a = ~pd[2] ^ 5
+   w = pd[2]
+   a = ~w ^ 5
    res[87] = a
-   a = ~pd[2] && 5
+   w = pd[2]
+   a = ~w && 5
    res[88] = a
-   a = ~pd[2] || 5   
+   w = pd[2]
+   a = ~w || 5
    res[89] = a
    
    a = !0

@@ -611,8 +611,8 @@ class _CallLiveness(dict[tuple[str, str], set[str]]):
 
 # Locals in expressions that are read outside of the arguments of the calls of `callee`.
 def _used_beside_call(exprs: list, callee: str, name_to_id: dict[str, str]) -> set[str]:
-    """`n * f(n - 1)` → n, `f(n - 1)` → nothing."""
-    from ast_nodes import CallExpr, IntLiteral
+    """`n * f(n - 1)` → n, `f(n - 1)` → nothing.  Also for initial values."""
+    from ast_nodes import CallExpr, InitValue, IntLiteral
 
     def without_args(node: Any) -> Any:
         """Copy of an expression with the calls of callee replaced by 0."""
@@ -626,7 +626,7 @@ def _used_beside_call(exprs: list, callee: str, name_to_id: dict[str, str]) -> s
 
     used: set[str] = set()
     for e in exprs:
-        used |= _expr_used_locals(without_args(e), name_to_id)
+        used |= (_init_used_locals if isinstance(e, InitValue) else _expr_used_locals)(without_args(e), name_to_id)
     return used
 
 
@@ -953,9 +953,11 @@ def _liveness_inits(
         key = sym.name.upper() if isinstance(sym.name, str) else sym.name
         if key in name_to_id:
             defs.add(name_to_id[key])
-        for callee in _init_call_names(init):
+        calls: dict[str, Any] = {}          # name → the call, the position for a warning
+        walk_initializer(init, on_call_expr=lambda node: calls.setdefault(node.name, node))
+        for callee, call in calls.items():
             if callee in valid_callees:
-                call_live_across.record(caller_name, callee, live, live - defs, init)
+                call_live_across.record(caller_name, callee, live | uses, (live - defs) | _used_beside_call([init], callee, name_to_id), call)
 
         for d in defs:
             for l in live:

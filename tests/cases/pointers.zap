@@ -101,3 +101,86 @@ proc main()
     end
 end
 ;; error 4:12: A string cannot be compared, it is the address of its text (one character is 'A')
+;; case not-of-a-pointer  rule: PTR-6
+byte b
+byte ^p = @b
+word w
+proc main()
+    w = ~p
+end
+;; error 5:9: Operator '~' cannot be used with a pointer
+
+;; case minus-of-a-pointer  rule: PTR-6
+word b
+word ^p[2]
+word w
+proc main()
+    w = -p[1]
+end
+;; error 5:9: Operator '-' cannot be used with a pointer
+
+;; case minus-of-an-address  rule: PTR-6
+byte b[3]
+word w
+proc main()
+    w = -@b[1]
+end
+;; error 4:9: Operator '-' cannot be used with a pointer
+
+;; case pointers-as-truth-values  rule: EXPR-14, IF-3
+; The address 0 is false, $0100 and $0001 are true.
+struct Node
+    byte n
+    Node ^next
+end
+Node last = {2, 0}
+Node first = {1, @last}
+byte ^none = 0
+byte ^high = $0100
+byte ^low1 = $0001
+byte one = 1, zero = 0
+byte a[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+func byte ^where(byte k)
+    if k
+        return $0200
+    end
+    return 0
+end
+proc main()
+    a[0] = high && low1
+    a[1] = none && high
+    a[2] = high && none
+    a[3] = none || high
+    a[4] = none || none
+    a[5] = !none && !!low1
+    a[6] = one && high
+    a[7] = zero || low1
+    a[8] = where(1) && !where(0)
+    a[9] = first.next && first.next^.next
+    a[10] = first.next && first.next^.n == 2
+    if none && one || high && one
+        a[11] = 1
+    end
+end
+;; expect a = {1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1}
+
+;; case only-the-first-pointer-is-read  rule: EXPR-22
+; The right side reads through the pointer only when it is not 0.
+byte calls = 0
+byte ^none = 0
+func byte count(byte ^p)
+    calls += 1
+    return 1
+end
+proc main()
+    if none && count(none)
+        calls += 10
+    end
+    while none && count(none)
+        calls += 10
+    end
+    if !none || count(none)
+        calls += 100
+    end
+end
+;; expect calls = 100

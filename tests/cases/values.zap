@@ -55,7 +55,7 @@ end
 ;; expect b1 = $E8, b2 = $78, b3 = $E8, w1 = $5678
 
 ;; case numbers-made-of-addresses  rule: PTR-4
-; The distance of two addresses is a number, and so are ~p and -p.
+; The distance of two addresses and a part of an address are numbers.
 byte buf[10]
 byte ^p = @buf[7]
 byte distance, both, sum
@@ -64,9 +64,9 @@ end
 proc main()
     distance = p - @buf[0]
     both = low(@first) ^ low(@first)
-    sum = ~p + low(p)
+    sum = ~(p - @buf[0]) + -low(p) + low(p)
 end
-;; expect distance = 7, both = 0, sum = 255
+;; expect distance = 7, both = 0, sum = $F8
 
 ;; case assign-constant-too-large  rule: TYPE-6
 ; A constant has to fit into the variable.

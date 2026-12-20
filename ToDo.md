@@ -238,9 +238,29 @@ Bugs (the documentation says what is right):
 
 Decisions of the user:
 
-[ ] `~p` and `-p` of a pointer are accepted (a WORD); the reference and C do not allow it
-[ ] `p && x` with a pointer is an error ("Logical operator requires values"), `if p` and `!p` are possible
-[ ] A struct literal can only be assigned to a variable, not to an element, a field or behind a pointer (`items[1] = {1, 2}`): implement it or document it?
+[x] (DONE 2026-12-20, `tests/cases/pointers.zap`) (agreed by the user 2026-12-20: as in C) `~p` and `-p` of a pointer are accepted (a WORD); the reference and C do not allow it
+[x] (DONE 2026-12-20, `tests/cases/pointers.zap`) (agreed by the user 2026-12-20: as in C) `p && x` with a pointer is an error ("Logical operator requires values"), `if p` and `!p` are possible
+[x] (DONE 2026-12-20, implemented, `tests/cases/structs.zap`) (agreed by the user 2026-12-20: as in C) A struct literal can only be assigned to a variable, not to an element, a field or behind a pointer (`items[1] = {1, 2}`): implement it or document it?
+
+[x] (DONE 2026-12-20, `tests/cases/structs.zap`, `calls.zap`; the values wait on the CPU stack) **`here = {here.y, here.x}` gives {2, 2} instead of {2, 1}** (found 2026-12-20 with the decision about struct literals): the values are stored one by one, so a later value reads a field that is already changed; the same through a pointer, through a function, for `return {n, f(n - 1).x}` in a recursive function and for a literal argument of a recursive call. C evaluates all values first
+
+[x] (DONE 2026-12-20, `calls.zap:recursion-swaps-numbers`) **`return gcd(b, a % b)` with WORD parameters gives a wrong result** (found 2026-12-20 the same way): the second argument is stored in the parameter `b` before the first one is read. The reference says that recursion works when the call is the last thing that a routine does
+
+[x] (DONE 2026-12-20, `calls.zap:nested-call-with-a-struct` and the cases behind it) **`add(a, add(b, 3))` with a struct parameter calculates with `b` twice** (found 2026-12-20 while testing the literals, old bug without a message): a struct argument is stored in the parameter at once and the call in a later argument, also one inside of another routine, overwrites it; numbers wait on the CPU stack, structs do not. The same inside of a literal: `add({1, add(b, 3)}, 4)`, and for `return {1, f(n - 1).x}` and `Point p = {1, f(n - 1)}` in a recursive function
+
+[x] (DONE 2026-12-20, it was wrong; `calls.zap:address-with-a-call`) `f(x, @a[g()], h())`: the address is evaluated after the other parameters were stored (found by reading the code, to be checked)
+
+[x] (DONE 2026-12-20, `tests/cases/directives.zap`) **A directive behind a statement that ends with a name, a call or `]` is read as a field** (found 2026-12-20 while changing test 171): `r = f(5)` and `.error "stop"` in the next line is `f(5).error`, "Expected identifier or '(' in assignment target"
+
+[x] (DONE 2026-12-20, `tests/cases/directives.zap`) **Wrong position of `.error`, `.warning` and `.info` inside of a routine** (found 2026-12-20 the same way): the statement in front of it, or `<input>:1:1` for the first statement
+
+[x] (DONE 2026-12-20, `calls.zap:words-beside-a-call`) **`word p[3] = {g(5, 6), n, m}` reads `n` and `m` that the called routine has overwritten, without recursion** (found 2026-12-20 the same way): the variables in the initial value of a local variable were not counted as needed during the call, so they could share their memory with the variables of `g`
+
+[x] (DONE 2026-12-20, `calls.zap:parameter-behind-a-call`) **No warning when the initial value of a local variable needs a parameter behind a recursive call** (found 2026-12-20 with the cases for literals): `byte p[2] = {down(n), n}` reads the `n` of the inner call; the same expression in an assignment gives the warning
+
+[x] (DONE 2026-12-20, `calls.zap:call-inside-of-a-struct-literal`) Calls inside of a struct literal were not seen by `_expr_has_calls()`: the numbers in front of it did not wait (found by reading the code)
+
+[x] (DONE 2026-12-20) `loopfuzz.py` wrote constants that do not fit into a BYTE element (`wrapping()`), seed 7
 
 Contradictions and gaps in the documentation:
 

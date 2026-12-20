@@ -344,8 +344,7 @@ class ExprTypeChecker:
 
             # logical
             if op in {BinOp.LAND, BinOp.LOR}:
-                if lt.kind != ExprKind.VALUE or rt.kind != ExprKind.VALUE:
-                    raise SemanticError("Logical operator requires values", node=expr)
+                # a pointer is true when it is not 0, as in C
                 return ExprType(SemType("BYTE", False), ExprKind.VALUE)
 
             # bitwise
@@ -391,9 +390,11 @@ class ExprTypeChecker:
             if t.kind != ExprKind.VALUE and t.kind != ExprKind.ADDR:
                 raise SemanticError("Unary operator requires value", node=expr)
             
-            # For bitwise NOT (~) and arithmetic negation (-), preserve the operand type; of a pointer it is a number
+            # For bitwise NOT (~) and arithmetic negation (-), preserve the operand type
             if expr.op in {UnOp.BNOT, UnOp.NEG}:
-                return ExprType(SemType("WORD", False) if t.sem_type.is_pointer else t.sem_type, ExprKind.VALUE)
+                if t.sem_type.is_pointer:
+                    raise SemanticError(f"Operator '{expr.op.value}' cannot be used with a pointer", node=expr)
+                return ExprType(t.sem_type, ExprKind.VALUE)
 
             # For logical NOT (!), return BYTE
             return ExprType(SemType("BYTE", False), ExprKind.VALUE)

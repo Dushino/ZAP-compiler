@@ -355,6 +355,8 @@ multi-dimensional arrays. Equal data are stored once.
 The semantic analysis checks every declaration and every struct literal with it, the code generator (`_init_slots()`) takes the places for constant data, initialized
 variables and struct literals from it; computed values go through `_emit_init_value()` → `_gen_store_value()` like the
 right side of an assignment. More than 8 constant bytes in a row are copied from ROM (`_emit_init_slots()`).
+When a value reads or changes the destination (`p = {p.y, p.x}`, a call that comes back to the same routine), all values are evaluated first and wait
+on the CPU stack (`_push_slots()`); constants are stored last. A literal for a computed address does the same (`_gen_literal_assign()`).
 
 `sema_shared.check_stored_value()` is the only check of a value for its place (assignment, argument, default value, result,
 element of a list, `poke()`, start of a `for` loop): a constant has to fit (`constfold.fitting_value()`), an address does not fit
@@ -365,6 +367,8 @@ into a BYTE.
 Procedures and functions pass arguments via dedicated local variables (`_PROCNAME$PARAM`). The first parameters travel in registers: up to three BYTE parameters in A, X, Y, or a WORD/pointer first parameter in A/X followed by an optional BYTE in Y (see the Language Reference, *Register Calling Convention*). Return values are passed in A (byte) or X:A (word/pointer).
 
 At the call site (`_emit_call_args`), simple register arguments (constants, scalar variables, `@variable`) are loaded straight into their registers after everything else; computed ones are evaluated in argument order — the last one stays in its register when nothing is emitted after it, the others are parked on the hardware stack. A simple argument is not deferred past a later argument that contains a call (the call could change it).
+
+An argument in memory waits on the hardware stack when a later argument could overwrite its place: a number when a later argument contains any call (local variables and parameters share memory), a struct when that call can run the same routine (`_may_run()`), and both when a routine calls itself and a later argument reads the parameter. Values that nothing can change (constants, addresses, struct variables out of reach of the calls) are stored last without the stack. A struct with more than 64 bytes cannot wait; this is an error.
 
 For struct-returning functions, the compiler generates a global BSS buffer `__RETBUF_FUNCNAME` after dead-code pruning. The function writes its result there before `RTS`; the caller copies from the buffer to the destination variable.
 

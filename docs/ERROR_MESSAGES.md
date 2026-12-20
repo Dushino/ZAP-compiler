@@ -462,6 +462,14 @@ error: Invalid pointer comparison
 **Cause**: A pointer is compared with a BYTE value. Only pointers, WORD values and the constant 0 are allowed.
 **Fix**: Compare with an address (`p == @x`) or with a `word`.
 
+### Operator '~' cannot be used with a pointer
+```
+error: Operator '~' cannot be used with a pointer
+error: Operator '-' cannot be used with a pointer
+```
+**Cause**: `~p` or `-p` of a pointer, or of an address like `-@table`.
+**Fix**: Store the address in a `word` first. The distance of two pointers (`p - q`) is a number already.
+
 ### Cannot take address of this expression
 ```
 error: Cannot take address of this expression
@@ -606,6 +614,13 @@ error: Default value of parameter 'X' of 'F' depends on itself
 **Fix**: Put parameters with default values last. A default value must not call the same function without the argument.
 
 ---
+
+### A struct argument cannot wait on the stack
+```
+error: A struct argument with 80 bytes cannot wait on the stack while another argument calls the same routine: store the result of that call in a variable first
+```
+**Cause**: In `f(big, f(other, 1))` the inner call overwrites the parameters of the outer one. The first argument waits on the stack of the processor, which has only 256 bytes; structs with more than 64 bytes are too large for it.
+**Fix**: `n = f(other, 1)`, then `f(big, n)`.
 
 ### Recursive call overwrites a variable (warning)
 ```

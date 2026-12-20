@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Player p = {"Ann", 100}`. The rest of the row is 0.
 - **Initializers of unions** name the field: `U u = {.w = $1234}`; without a name the value belongs to the first field.
 - `%` behind a value is the operator also without spaces: `a%10` (it was read as the binary number 2).
+- **A struct literal can be assigned to every place of a struct**: `spots[i] = {1, 2}`, `box.corner = {x, y}`, `p^ = {0, 0}`; it was only possible
+  for a variable.
+- Pointers can be used with `&&` and `||`: `while p && p^.next`. A pointer is true when it is not 0.
 
 ### Changed
 
@@ -38,7 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A constant that does not fit into its place is an error everywhere**: `x = 300`, `byte e = 200 + 56`, `f(200 + 100)`,
   `byte a[2] = {1, 300}`, `poke(p, 256)`, `for b = 300 to …`. Some places stored the low byte without a message. Use `LOW()`.
 - **An address does not fit into a `byte`**: `b = "A"` (one character is `'A'`), `b = @w`, `b = pointer`, also in arguments, results
-  and lists. Use `LOW()` or `HIGH()`. The distance of two pointers and `~p`, `-p` are numbers.
+  and lists. Use `LOW()` or `HIGH()`. The distance of two pointers is a number.
+- `~p` and `-p` of a pointer are errors, as in C; they gave a `word`.
 - **Assignments to the name of an array are errors**: `a = 5` did nothing, `a = p` and `a = "ab"` neither. Only `a = b` copies an array, and only one of the same
   type and size (it read behind the smaller one).
 - A `const` parameter cannot be assigned. `port` is only possible for global variables, an instance of a port struct needs an address, a field of a struct
@@ -57,6 +61,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Variables in the initial value of a local variable could be overwritten by a routine that the same value calls**: `word p[3] = {g(5, 6), n, m}`
+  read the variables of `g` instead of `n` and `m`.
+- **A struct argument was overwritten when a later argument called the same routine**, also inside of another one: `add(a, add(b, 3))`
+  calculated with `b` twice. The same for calls in a struct literal, and for the address of an element with a call in its index.
+- `here = {here.y, here.x}` gave `{2, 2}` instead of `{2, 1}`: a value was stored before the next one was read.
+- `return gcd(b, a % b)` with `word` or `long` parameters: a parameter of the recursive call was stored before the next argument was read.
+- `.error`, `.warning` and `.info` behind a statement that ends with a name, a call or `]` were read as the name of a field; inside of a routine
+  they were reported at the position of the statement in front of them.
+- The warning about recursion was missing when the initial value of a local variable needs a parameter behind the call.
 - **Two enums with the same name were accepted and the second one replaced the first**: the program got wrong values
   without a message, for example two modules with a private `enum State`.
 - A parameter or a local struct variable with the name of an enum: `e.p` read the enum member instead of the field.

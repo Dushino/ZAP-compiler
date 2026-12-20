@@ -205,6 +205,9 @@ This is the largest and most complex file. Key concepts:
 - **8/16-bit comparisons**: only `_emit_narrow_compare()` / `_emit_direct_compare()`. Never park a value in `MATH_STACK` while code
   that may call something runs; `_gen_with_saved_left()` decides.
 - **Copies of blocks** (structs, arrays, initial values): only `_emit_block_copy()`.
+- **Values of a list and arguments that have to wait**: on the CPU stack, only with `_push_value()` / `_push_struct()` / `_push_slots()` and
+  `_pop_bytes()` / `_pop_to_label()`. Never in a hidden variable: those are static, and a recursive call overwrites them. Ask `_may_run(expr, routine)`
+  whether evaluating something can run a routine again (its parameters, locals and result have fixed addresses).
 - **Constants**: `sema.eval_const_expr()` is the only evaluator for places that need a constant (const, enum, array size, address, case); `constfold.eval_binary` shares the operators. `IntLiteral.complement` marks the result of `~`: take its value with `const_value(lit, width)`. A negative literal has ones in all higher bits — never zero-extend it from its type.
 - **`sema_shared.check_stored_value()`**: the only check of a value for its place (assignment, argument, default, result, list, `poke`, start
   of `for`): a constant has to fit, an address does not fit into a BYTE. Generators of random programs must not write such constants.

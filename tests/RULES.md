@@ -290,7 +290,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Logical Operators](../docs/ZAP_LANGUAGE_REFERENCE.md#logical-operators)
 
-- **EXPR-14** (+) `&&`, `||` and `!` work with the truth value of their operands (0 is false) and give the `byte` 1 or 0.
+- **EXPR-14** (+) `&&`, `||` and `!` work with the truth value of their operands (0 is false, also for pointers) and give the `byte` 1 or 0.
 
 ### [Unary Operators](../docs/ZAP_LANGUAGE_REFERENCE.md#unary-operators)
 
@@ -311,7 +311,7 @@ The sign behind the number says what the tests have to show:
 ### [Order of Evaluation](../docs/ZAP_LANGUAGE_REFERENCE.md#order-of-evaluation)
 
 - **EXPR-22** (+) `&&` and `||` begin with the left side; the right side is evaluated only when the left one does not decide.
-- **EXPR-23** (+) All arguments are evaluated before the routine is called.
+- **EXPR-23** (+-) All arguments are evaluated before the routine is called, also when one of them calls the same routine; a struct with more than 64 bytes cannot wait for that call, this is an error.
 - **EXPR-24** (+) A statement is finished with all its calls before the next one begins.
 
 ## ADDR — Addresses
@@ -493,7 +493,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Recursive Calls](../docs/ZAP_LANGUAGE_REFERENCE.md#recursive-calls)
 
-- **CALL-22** (+-) A routine can call itself, but its parameters and local variables are overwritten; a warning is given when one of them is needed behind the call.
+- **CALL-22** (+-) A routine can call itself, but its parameters and local variables are overwritten; a warning is given when one of them is needed behind the call. All arguments are evaluated before a parameter changes.
 
 ### [No Function Overloading](../docs/KNOWN_LIMITATIONS.md#no-function-overloading)
 
@@ -586,7 +586,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Struct Literals as Call Arguments](../docs/ZAP_LANGUAGE_REFERENCE.md#struct-literals-as-call-arguments)
 
-- **STRUCT-15** (+) A list can be an argument, a result or the right side of an assignment to a struct variable.
+- **STRUCT-15** (+-) A list can be an argument, a result or the right side of an assignment to every place of a struct: variable, element, field, data behind a pointer. All its values are evaluated before the target changes.
 
 ### [Struct Function Return](../docs/ZAP_LANGUAGE_REFERENCE.md#struct-function-return)
 
@@ -636,7 +636,7 @@ The sign behind the number says what the tests have to show:
 - **PTR-3** (+) `p + n`, `n + p` and `p - n` move by n elements.
 - **PTR-4** (+-) `p - q` is the distance in elements, a `word`; both pointers have the same type.
 - **PTR-5** (-) The offset is a `byte` or a `word`, not a `long`.
-- **PTR-6** (-) `p + q`, `* / %` and `& | ^ << >>` with a pointer are errors.
+- **PTR-6** (-) `p + q`, `* / %` and `& | ^ << >>` with a pointer are errors, and so are `~p` and `-p`.
 
 ### [Parenthesized Pointer Dereference](../docs/ZAP_LANGUAGE_REFERENCE.md#parenthesized-pointer-dereference)
 

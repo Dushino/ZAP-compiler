@@ -169,3 +169,466 @@ end
 proc main()
 end
 ;; error 6:5: Cannot assign to field of const struct 'WHERE'
+
+;; case nested-call-with-a-struct  rule: EXPR-23
+; The call in the last argument writes the same parameters.
+struct Point
+    byte x
+    byte y
+end
+Point a = {5, 6}
+Point b = {1, 2}
+word r1, r2, r3, r4
+func word add(Point p, word n)
+    return p.x * 100 + p.y * 10 + n
+end
+func word other()
+    return add(b, 3)
+end
+proc main()
+    r1 = add(a, add(b, 3))
+    r2 = add({5, 6}, add({1, 2}, 3))
+    r3 = add(a, other())
+    r4 = add({1, add({2, 3}, 4) / 10}, 5)
+end
+;; expect r1 = 683, r2 = 683, r3 = 683, r4 = 335
+
+;; case nested-struct-results  rule: EXPR-23
+struct Vec
+    byte x
+    word y
+end
+Vec a = {1, 1000}
+Vec b = {2, 2000}
+Vec c = {3, 3000}
+Vec d = {4, 4000}
+Vec r
+func Vec minus(Vec p, Vec q)
+    return {p.x - q.x, p.y - q.y}
+end
+proc main()
+    r = minus(minus(d, a), minus(c, b))
+end
+;; expect r = {byte 2, word 2000}
+
+;; case struct-changed-by-the-next-argument  rule: EXPR-23
+; The order of the arguments is not defined, but the struct is passed as a whole.
+struct Pair
+    word x
+    word y
+end
+Pair a = {1, 1}
+word r
+func word add(Pair p, word n)
+    return p.x * 10 + p.y + n
+end
+func word change()
+    a = {2, 2}
+    return add({0, 0}, 0)
+end
+proc main()
+    r = add(a, change())
+end
+;; expect r = 11
+
+;; case long-struct-waits  rule: EXPR-23
+; Copied in a loop, from a variable, an element and through a pointer.
+struct Record
+    byte a[10]
+end
+Record list[30]
+Record one = {{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}}
+Record ^p = @one
+byte i = 29
+word r1, r2, r3
+func word sum(Record p, word n)
+    byte k
+    for k = 0 to 10
+        n += p.a[k] * (k + 1)
+    end
+    return n
+end
+func word change()
+    one.a[0] += 100
+    return sum({{0, 0, 0, 0, 0, 0, 0, 0, 0, 1}}, 0)
+end
+proc main()
+    list[i] = {{10, 9, 8, 7, 6, 5, 4, 3, 2, 1}}
+    r1 = sum(one, change())             ; 385 + 10
+    r2 = sum(p^, change())              ; 485 + 10
+    r3 = sum(list[i], change())         ; 220 + 10
+end
+;; expect r1 = 395, r2 = 495, r3 = 230
+
+;; case too-long-struct-waits  rule: EXPR-23
+struct Record
+    byte a[65]
+end
+Record one
+byte r
+func byte first(Record p, byte n)
+    one.a[0] += 1
+    return p.a[0] + n
+end
+proc main()
+    r = first(one, first(one, 1))
+end
+;; error 11:15: A struct argument with 65 bytes cannot wait on the stack while another argument calls the same routine: store the result of that call in a variable first
+
+;; case address-with-a-call  rule: EXPR-23
+byte a[4] = {1, 2, 3, 4}
+word r
+func byte g(word x, word y, word z)
+    return x + y + z
+end
+func word f(word k, word l, byte ^p, word m)
+    return k + l + p^ * 100 + m
+end
+proc main()
+    r = f(1000, 2000, @a[g(1, 1, 0)], g(10, 20, 30))
+end
+;; expect r = 3360
+
+;; case call-inside-of-a-struct-literal  rule: EXPR-23
+; The numbers in front of the literal wait for the calls in it.
+struct Point
+    byte x
+    byte y
+end
+long r
+func byte f(long n, byte k)
+    return n + k
+end
+func long g(long n, long m, Point p)
+    return n + m * 10 + p.x * 100 + p.y * 1000
+end
+proc main()
+    r = g(1, 2, {f(1, 2), f(2, 2)})
+end
+;; expect r = 4321
+
+;; case recursion-swaps-numbers  rule: CALL-22
+; The new values are computed before one of the parameters changes.
+word r
+long l
+byte b
+func word gcd(word a, word b)
+    if b == 0
+        return a
+    end
+    return gcd(b, a % b)
+end
+func long last(long a, long b, byte n)
+    if n == 0
+        return a
+    end
+    return last(b, a, n - 1)
+end
+func byte gcdb(byte a, byte b)
+    if b == 0
+        return a
+    end
+    return gcdb(b, a % b)
+end
+proc main()
+    r = gcd(4800, 1800)
+    l = last(100000, 200000, 2)
+    b = gcdb(48, 18)
+end
+;; expect r = 600, l = 100000, b = 6
+
+;; case recursion-swaps-fields  rule: CALL-22
+struct Point
+    byte x
+    byte y
+end
+byte r1, r2, r3, r4
+func byte last(Point p, byte n)
+    if n == 0
+        return p.x * 16 + p.y
+    end
+    return last({p.y, p.x}, n - 1)
+end
+func byte change(Point p, Point q, byte n)
+    if n == 0
+        return p.x * 16 + q.y
+    end
+    return change({q.x, p.y}, {p.x + 1, q.y + p.y}, n - 1)
+end
+func byte swap(Point p, Point q, byte n)
+    if n == 0
+        return p.x * 16 + q.y
+    end
+    return swap(q, p, n - 1)
+end
+proc main()
+    r1 = last({1, 2}, 1)
+    r2 = last({1, 2}, 2)
+    r3 = change({1, 2}, {3, 4}, 2)
+    r4 = swap({1, 2}, {3, 4}, 2)
+end
+;; expect r1 = $21, r2 = $12, r3 = $28, r4 = $14
+
+;; case recursion-in-a-condition  rule: CALL-22
+struct Point
+    byte x
+    byte y
+end
+byte r
+func byte last(Point p, byte n)
+    if n == 0
+        return p.x
+    end
+    while last({p.y, p.x}, n - 1) != 2
+        return 8
+    end
+    return 9
+end
+proc main()
+    r = last({1, 2}, 1)
+end
+;; expect r = 9
+
+;; case recursion-in-a-result  rule: CALL-22
+; The result of the inner call has the same place as the one of the outer call.
+struct Point
+    byte x
+    byte y
+end
+Point r
+func Point count(byte n)
+    if n == 0
+        return {50, 60}
+    end
+    return {1, count(n - 1).x}
+end
+proc main()
+    r = count(1)
+end
+;; expect r = {1, 50}
+
+;; case recursion-in-initial-values  rule: CALL-22
+byte r
+func byte count(byte n)
+    byte p[2] = {n, down(n)}
+    return p[0] * 10 + p[1]
+end
+func byte down(byte n)
+    if n == 0
+        return 7
+    end
+    return count(n - 1)
+end
+proc main()
+    r = count(1)
+end
+;; warning 3:21: Recursive call of 'DOWN' overwrites N of 'COUNT', which is needed after the call (local variables are not stored on a stack)
+;; expect r = 17
+
+;; case recursion-needs-a-parameter  rule: CALL-22
+; The value is right here, but the compiler does not promise it.
+struct Point
+    byte x
+    byte y
+end
+byte r
+func byte count(byte n)
+    Point p
+    if n == 0
+        return 1
+    end
+    p = {n, count(n - 1)}
+    return p.x + p.y
+end
+proc main()
+    r = count(3)
+end
+;; warning 12:5: Recursive call of 'COUNT' overwrites N of 'COUNT', which is needed after the call (local variables are not stored on a stack)
+;; expect r = 7
+
+;; case variables-beside-a-call  rule: ARR-5
+; The called routine must not have its variables at the place of N and M.
+word r, s
+func byte g(byte a)
+    byte x = a * 2
+    byte y = x + 1
+    byte z = y + 1
+    return x + y + z
+end
+func word f(byte n)
+    byte p[2] = {g(5), n}
+    return p[0] * 10 + p[1]
+end
+func word h(byte n)
+    byte k = g(5) + n
+    return k
+end
+proc main()
+    r = f(7)
+    s = h(7)
+end
+;; expect r = 337, s = 40
+
+;; case words-beside-a-call  rule: ARR-5
+word r
+func word g(word a, word b)
+    word x = a * 2
+    word y = x + b
+    return x + y
+end
+func word f(word n, word m)
+    word p[3] = {g(5, 6), n, m}
+    return p[0] + p[1] + p[2]
+end
+proc main()
+    r = f(1000, 2000)
+end
+;; expect r = 3026
+
+;; case parameter-behind-a-call  rule: CALL-22
+; The value of p[1] is the N of the inner call.
+byte r, done = 0
+func byte count(byte n)
+    byte p[2] = {down(n), n}
+    return p[0] * 10 + p[1]
+end
+func byte down(byte n)
+    if n == 0
+        return 7
+    end
+    return count(n - 1)
+end
+proc main()
+    r = count(1)
+    done = 1
+end
+;; warning 4:18: Recursive call of 'DOWN' overwrites N of 'COUNT', which is needed after the call (local variables are not stored on a stack)
+;; expect done = 1
+
+;; case parameter-in-an-initial-value  rule: CALL-22
+byte r
+func byte count(byte n)
+    byte k = down(n) + n
+    return k
+end
+func byte down(byte n)
+    if n == 0
+        return 7
+    end
+    return count(n - 1)
+end
+proc main()
+    r = count(2)
+end
+;; warning 3:14: Recursive call of 'DOWN' overwrites N of 'COUNT', which is needed after the call (local variables are not stored on a stack)
+;; expect r = 7
+
+;; case called-through-asm  rule: EXPR-23
+; The inner call is in an ASM block of another routine.
+struct Point
+    byte x
+    byte y
+end
+Point a = {5, 6}
+Point b = {1, 2}
+word r
+func word add(Point p, word n)
+    return p.x * 100 + p.y * 10 + n
+end
+func byte indirect()
+    asm
+        LDA #9
+        STA _ADD$P
+        STA _ADD$P+1
+        LDA #0
+        STA _ADD$N
+        STA _ADD$N+1
+        JSR _ADD
+        LDA #4
+        RTS
+    end
+    return 4
+end
+proc main()
+    r = add(b, 0)
+    r = add(a, indirect())
+end
+;; expect r = 564
+
+;; case short-struct-through-a-pointer  rule: EXPR-23
+; Read through a pointer byte by byte; the inner call changes the original.
+struct Trio
+    byte a
+    byte b
+    byte c
+end
+Trio t = {1, 2, 3}
+Trio ^p = @t
+word r
+func word mix(Trio v, word n)
+    return v.a * 100 + v.b * 10 + v.c + n
+end
+func word change()
+    t = {7, 8, 9}
+    return mix({0, 0, 1}, 1000)
+end
+proc main()
+    r = mix(p^, change())
+end
+;; expect r = 1124
+
+;; case two-bytes-through-a-pointer  rule: EXPR-23
+struct Duo
+    byte a
+    byte b
+end
+Duo t = {1, 2}
+Duo ^p = @t
+word r
+func word mix(Duo v, word n)
+    return v.a * 10 + v.b + n
+end
+func word change()
+    t = {7, 8}
+    return mix({0, 1}, 1000)
+end
+proc main()
+    r = mix(p^, change())
+end
+;; expect r = 1013
+
+;; case all-kinds-of-waiting-arguments  rule: EXPR-23
+struct Duo
+    byte a
+    word b
+end
+byte data[3] = {3, 4, 5}
+Duo d = {1, 300}
+long r
+func long all(long l, Duo v, word w, byte b, byte ^q, Duo u, long last)
+    return l + v.b + w + b + q^ + u.a + last
+end
+func long inner()
+    return all(0, {0, 0}, 0, 0, @data[0], {0, 0}, 7)
+end
+proc main()
+    byte k = 2
+    r = all(100000, d, 20 * k, k, @data[k], {k * 3, 1}, inner())
+end
+;; expect r = 100363
+
+;; case const-struct-argument-waits  rule: EXPR-23
+struct Duo
+    byte a
+    byte b
+end
+const Duo fixed[2] = {{1, 2}, {3, 4}}
+word r
+func word mix(Duo v, word n)
+    return v.a * 10 + v.b + n
+end
+proc main()
+    byte k = 1
+    r = mix(fixed[1], mix(fixed[k], mix(fixed[0], 1000)))
+end
+;; expect r = 1080
