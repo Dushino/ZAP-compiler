@@ -233,6 +233,7 @@ class Parser:
         """
         start_line: int = self.cur.line
         start_col: int = self.cur.col
+        def_line, def_col = self.tokens[self.pos - 1].line, self.tokens[self.pos - 1].col       # 'struct' / 'union'
 
         type_name: str = self.cur.value
         self.expect(TOK_IDENT)
@@ -340,6 +341,8 @@ class Parser:
             ))
 
         self.expect(TOK_KEYWORD, "END")
+        if not fields:
+            raise SyntaxError(f"{kind_name.capitalize()} '{type_name}' has no fields", line=def_line, col=def_col)
         return (type_name, fields, is_port, port_rd, port_wr, noexport, export, start_line, start_col)
 
     # True at "port struct" / "port union" (a port struct type definition).
@@ -506,6 +509,10 @@ class Parser:
                 seen_names.add(p.name)
                 params.append(p)
         self.expect(TOK_RBRACE)
+
+        if params and name.upper() in ('MAIN', 'CONSTRUCTOR'):
+            raise SyntaxError(f"'{name}' cannot have parameters: it is called by the start code, not by the program",
+                              line=params[0].line, col=params[0].col)
 
         mods = self._parse_routine_modifiers()
         interrupt = 'INTERRUPT' in mods

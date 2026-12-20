@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Products with constants: every n from 1 to 600 and special values x BYTE / WORD operand x BYTE / WORD target,
+"""Products with constants: every n from 0 to 600 and special values x BYTE / WORD operand x BYTE / WORD target,
 for operands with limit values, in all 4 variants; compared with Python.  Even constants are on the left side.
 usage: mulcombo.py
 """
@@ -8,7 +8,7 @@ from combo import OUT, run
 
 BYTES = [0, 1, 2, 3, 100, 127, 128, 129, 255]
 WORDS = [0, 1, 2, 255, 256, 257, 12345, 32767, 32768, 65535]
-NUMBERS = list(range(1, 601)) + [1 << k for k in range(10, 16)] + [(1 << k) - 1 for k in range(10, 17)] + [(1 << k) + 1 for k in range(10, 16)] + [
+NUMBERS = list(range(0, 601)) + [1 << k for k in range(10, 16)] + [(1 << k) - 1 for k in range(10, 17)] + [(1 << k) + 1 for k in range(10, 16)] + [
     768, 1280, 3840, 0xF000, 0xFF00, 0xFFF0, 0xFFFE, 1000, 10000, 40960, 50000]
 FORMS = [('b', 'byte', BYTES, 1), ('b', 'word', BYTES, 2), ('w', 'byte', WORDS, 1), ('w', 'word', WORDS, 2)]     # operand, target
 

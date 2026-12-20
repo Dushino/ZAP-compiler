@@ -1,5 +1,32 @@
 # Progress Tracker
 
+## Test base, step 1: decisions about the language (2026-12-20)
+
+The plan is `TEST_PLAN.md`. Decisions of the user for five places where the documentation said nothing:
+
+- **`for … step 0`** with a constant is an error (`sema_shared.check_for_bounds()`, before `warn_endless_for()`); it ran 0 times
+  upwards and for ever downwards. A variable step is not checked (documented).
+- **`main()` and constructors** have no parameters, **structs and unions** have at least one field (`parser.py`).
+- **Enum values can use the members above** (`E.A`): `EnumAnalyzer` registers the members one by one and removes the enum again after an
+  error, because enums, constants and structs are analysed in rounds. "Enum member 'E.B' is used before it has a value".
+- **All bits of a shift count are used**: `_gen_shift_count()` / `_gen_shift32()` replace every count above 255 by 32. The
+  width of the count is that of the evaluation (`b1 << (b2 + b3)` into a WORD), so a `<<` with such a count is not narrowed
+  (`_expr_has_high_to_low_op()`). No extra code for a BYTE or `w & 7`. A negative constant count is an error for variables, too.
+
+Found on the way: the folding `x * 0` → `0` dropped calls and the type of x (removed); `fold_expr()` and `subst_const()` lost the
+positions of the nodes (errors at 1:1).
+
+Tests pass/389–393, fail/229–236; `combo.py --shift` (new): 1716 combinations of three contexts, 537 of them were wrong before.
+`irqfuzz.py` had produced invalid programs for every third seed since 2026-12-19 (struct and variable with one name): corrected.
+
+Checked: 363 + 242 tests; `combo.py --shift` 65 248 results, `--shift --parts` 28 800, `--shift --truth` 20 592, `combo.py` 23 484;
+`mathcheck.py` 325 620, `storecombo.py` 58 368, `mulcombo.py` 95 912 (now from 0), `ptrcombo.py` 32 528, `cmpcombo.py` 12 960 × 4,
+`namecombo.py` 1600 × 4, `switchcombo.py`, `loopfuzz.py`, `fuzz.py`, `irqfuzz.py` 189 838 interrupts, `smallzp.py` 3 610 runs.
+The 358 older tests have the same size and speed (+0.00 %).
+
+**Step 2** is in the repository of the simulator: the functional tests of Klaus Dormann (6502, 65C02) pass without a correction of
+the simulator; `test_functional.py` runs them there.
+
 ## Directives (2026-12-20)
 
 - **`preprocessor.py`** sees comments, strings, character literals and ASM blocks like the tokenizer (`_code()`); directives

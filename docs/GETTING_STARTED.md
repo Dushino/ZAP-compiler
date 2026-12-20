@@ -624,7 +624,7 @@ end
 ```
 
 > **Note:** a negative step must be a constant. A step held in a variable is
-> always treated as positive.
+> always treated as positive; it must not be 0, or the loop never ends.
 
 ### Example: Initialize Screen
 

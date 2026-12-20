@@ -146,7 +146,7 @@ byte c = 'A'             ; OK: c = 65
 
 ### Enum Qualification: Dot Notation Only
 
-An enum member is always written `EnumName.Member`; its name alone is not visible. Colon syntax (`EnumName:Member`) is not supported.
+An enum member is always written `EnumName.Member`, also in the values of the same enum (`BOTH = Flags.READ | Flags.WRITE`, only members above); its name alone is not visible. Colon syntax (`EnumName:Member`) is not supported.
 
 ```zap
 byte val = Color.RED     ; OK
@@ -258,6 +258,8 @@ end
 ```
 A step held in a variable is always treated as positive (unsigned). To count down by a
 variable amount, use a `while` loop.
+
+A constant step of 0 is an error. The value of a variable is not checked: with 0 the loop does not end.
 
 ### FOR Loop Bound Is Exclusive
 

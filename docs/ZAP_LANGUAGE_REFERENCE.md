@@ -74,7 +74,8 @@ assembling and linking.
 
 A ZAP program consists of:
 - **Global variable declarations** - Data shared across procedures
-- **Procedure definitions** - Blocks of code called by other procedures
+- **Procedure definitions** - Blocks of code called by other procedures. The program starts with `main()`, which every
+  program must have; it has no parameters, because nobody could pass them
 - **Function definitions** - Procedures that return values
 - **Module directives** - For multi-file compilation
 
@@ -556,6 +557,7 @@ END
 - The base type is optional and defaults to `byte`. Use `word` when values may exceed the `byte` range.
 - If a member has no explicit value, it takes the previous member's value + 1, or 0 for the first member.
 - An explicit value is any [constant expression](#constant-expressions): it may use constants, members of other enums and `SIZEOF()`, also those declared later.
+- It may also use the members of the same enum that are written above it, with the name of the enum: `BOTH = Flags.READ | Flags.WRITE`.
 - Values are range-checked against the chosen base type (`byte`: 0–255, `word`: 0–65535).
 - Each member is a typed compile-time constant with the enum's base type (`byte` or `word`) — usable anywhere a `const` value is accepted.
 - Duplicate member names within the same enum are reported as a compile-time error.
@@ -597,6 +599,16 @@ END
 const byte v = E.D
 ```
 
+Values made of other members:
+
+```zap
+enum Flags
+    READ = 1
+    WRITE = Flags.READ << 1             ; 2
+    BOTH = Flags.READ | Flags.WRITE     ; 3
+END
+```
+
 Word-sized enum and large values:
 
 ```zap
@@ -612,6 +624,7 @@ const word w1 = Big.A
 **Common errors (semantic checks performed by `EnumAnalyzer` in `sema.py`):**
 - "Enum value N out of range for byte" — explicit or inferred value is outside 0..255 for `byte` enums.
 - "Enum member 'NAME' duplicated in enum 'X'" — duplicate member names within the same enum.
+- "Enum member 'X.NAME' is used before it has a value" — a value uses its own member or one below it.
 - "Enum base type 'TYPE' is not supported" — only `byte` and `word` are supported base types.
 
 **Usage notes:**
@@ -1272,6 +1285,11 @@ Bitwise operators perform bit-level manipulation on numeric values. They work on
 | `<<` | `a << b` | Bitwise Left Shift |
 | `>>` | `a >> b` | Bitwise Right Shift |
 
+**Number of bits.** All bits of the count are used, whatever its type is. When the count is as large as the
+[width of the expression](#expression-width-and-promotion) (8, 16 or 32) or larger, the result is 0, also for 256 or 65536.
+A `byte` is the fastest count; `1 << (w & 7)` with a `word` `w` needs no more code. A negative constant count is an error
+("Negative shift count").
+
 ```zap
 proc bitwise_example()
     byte mask = $0F
@@ -1925,7 +1943,8 @@ end
 
 **Semantics:** The `to` bound is exclusive (C-like). With a positive step the loop runs
 while `i < end`. With a constant negative step it runs while `i > end`. A step held in a
-variable is always treated as positive. The `to` bound and the step are evaluated once,
+variable is always treated as positive. A constant step of 0 is an error ("FOR step cannot
+be 0"); a step in a variable is not checked: with the value 0 the loop does not end. The `to` bound and the step are evaluated once,
 before the first iteration: changing the bound or step variable inside the loop does not
 change the number of passes. The loop variable must not wrap around past 0 or past its
 maximum: `for i = 250 to 255 step 10` with a `byte` `i` does not stop, and neither does
@@ -2754,6 +2773,7 @@ end
   error: Struct 'BIGSTRUCT' is 256 bytes — maximum struct size is 255 bytes
   ```
 
+- **At least one field**: an empty struct is an error, its size would be 0.
 - Fields may be `byte`, `word`, `long`, pointer types (to `byte`, `word`, `long` or any struct type), nested struct types, or arrays of those types.
 
 ### Pointer Fields
@@ -3268,7 +3288,7 @@ end
 ### Union Constraints
 
 - **Maximum size**: A union may not exceed **255 bytes** (same limit as structs).
-- **Field names** must be unique within the union.
+- **At least one field**, like a struct; the names of the fields must be unique within the union.
 - A union can be a port union (`port union NAME [#RD|#WR]`), like a port struct; `#NOEXPORT` / `#EXPORT` work as for structs.
 - **No anonymous unions**: every union must be named.
 - **All local declarations** (including union variables) must precede the first statement in a `proc`/`func` body.
@@ -3569,7 +3589,7 @@ The file name must be in double quotes.
 
 Modules may declare an optional special procedure named `Constructor()` that is invoked at program initialization. Key points:
 
-- Declaration: `PROC Constructor()` at top level inside a `.module "name"` file.
+- Declaration: `PROC Constructor()` at top level inside a `.module "name"` file. It has no parameters.
 - Constructors are forbidden in non-module files and a compile-time error is raised if found.
 - Constructors behave as if annotated `#KEEP #NOEXPORT` so they are preserved and not exported.
 - The compiler mangles constructor names to `__CONSTRUCTOR__<module_name>` to avoid label collisions.

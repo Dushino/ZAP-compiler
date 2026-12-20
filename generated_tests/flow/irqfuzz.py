@@ -143,8 +143,8 @@ proc heavy()
     long a = 123456
     long b = 0
     byte c = 77
-    S p
-    S q
+    S_T p
+    S_T q
     for i = 1 to {n}
         a = a * 7 + i
         b = a / (i + 2)

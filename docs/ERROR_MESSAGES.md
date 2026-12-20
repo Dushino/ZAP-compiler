@@ -243,6 +243,36 @@ error: Program must have a 'main()' procedure
 **Cause**: No `proc main()` found in the program.
 **Fix**: Every ZAP! program needs a `proc main() ... end` as the entry point.
 
+### main() or a constructor with parameters
+```
+error: 'MAIN' cannot have parameters: it is called by the start code, not by the program
+error: 'CONSTRUCTOR' cannot have parameters: it is called by the start code, not by the program
+```
+**Cause**: Nobody could pass the arguments, also a default value is not used.
+**Fix**: Use local or global variables.
+
+### Struct or union without fields
+```
+error: Struct 'NOTHING' has no fields
+error: Union 'NOTHING' has no fields
+```
+**Cause**: The size of such a type would be 0.
+**Fix**: Add a field or remove the definition.
+
+### FOR step cannot be 0
+```
+error: FOR step cannot be 0
+```
+**Cause**: The step is a constant with the value 0, the loop would never reach its end. The value of a variable is not checked.
+**Fix**: Use another step, or a `while` loop.
+
+### Enum member is used before it has a value
+```
+error: Enum member 'STATE.DONE' is used before it has a value
+```
+**Cause**: The value of an enum member uses the member itself or one that is written below it.
+**Fix**: Change the order: a value can use the members above it.
+
 ### CONST must have initializer
 ```
 error: CONST must have initializer (expression, list, or string)
@@ -316,6 +346,13 @@ error: Division by zero in constant expression
 ```
 **Cause**: Dividing by zero in a constant expression or detected at compile time.
 **Fix**: Check divisor values.
+
+### Negative shift count
+```
+error: Negative shift count
+```
+**Cause**: The number of bits of `<<` or `>>` is a constant below 0, such as `a << (N - 2)` with `N` = 1.
+**Fix**: Shift in the other direction with a positive number.
 
 ### Array index out of bounds
 ```

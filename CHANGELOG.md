@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   variable, constant, procedure or function), and every module sees its own one.
 
 - `.incbin` outside of procedures, as documented; it was rejected as an unknown directive.
+- The value of an enum member can use the members above it: `BOTH = Flags.READ | Flags.WRITE`.
 
 ### Changed
 
@@ -22,12 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or function is an error now ("Variable 'STATE' conflicts with existing enum"). Programs with `struct S` and
   `S s` as a global variable need another name for one of them; local variables may still hide a global name.
 - Enum members and `sizeof()` of a type marked `#noexport` cannot be used in other files any more.
+- Errors instead of silence: a `for` loop with the constant step 0, parameters of `main()` and of a constructor, a struct or
+  union without fields, a negative constant count of a shift of a variable.
 
 ### Fixed
 
 - **Two enums with the same name were accepted and the second one replaced the first**: the program got wrong values
   without a message, for example two modules with a private `enum State`.
 - A parameter or a local struct variable with the name of an enum: `e.p` read the enum member instead of the field.
+- **`a << n` and `a >> n` used only the low byte of the count**: a count of 256 in a `word` gave `a` instead of 0, and
+  `b << (c + d)` was wrong when the sum exceeded 255.
+- **`f() * 0` did not call `f()`**, and `w * 0` with a `word` `w` did not count for the width of the expression.
 - "Undefined variable 'ICCOM_COMMANDS'" for programs with `fopen()` / `fclose()`: an enum member in a call whose result
   is overwritten at once.
 - Two private procedures of the same name in different modules: "'N' is not exported by …".

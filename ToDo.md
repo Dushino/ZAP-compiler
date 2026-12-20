@@ -170,6 +170,36 @@ for a struct and a variable. A name marked `#NOEXPORT` may be the same as a name
 [x] (DONE 2026-12-20: `parser._parse_directive()`, tests pass/388, fail/226) `.incbin` outside of ASM blocks is documented (ZAP_LANGUAGE_REFERENCE, ADVANCED_TOPICS, KNOWN_LIMITATIONS, grammar.ebnf) but rejected: "Unknown directive '.INCBIN'". The parser does not create `IncbinDirective` any more, the code behind it (module_system, compiler_pipeline, codegen_expr) is dead. Implement it or change the documentation
 [x] (DONE 2026-12-20: `check_directives.py`) `.incbin` is not coloured: zap.tmLanguage.json, ca65.tmLanguage.json (ASM blocks), prism-zap.js
 
+## Found with probes of the language, before the new test base (2026-12-20, see TEST_PLAN.md)
+
+Checked with `-` (65C02) and `-6502 -O1`, both behave the same. "Decision" = the documentation said nothing, decided by the user on 2026-12-20 (step 1 of the plan).
+
+[ ] **Numbers above 32 bits are cut off without a message**: `rl[0] = 4294967296` stores 0, `$1FFFFFFFF` stores $FFFFFFFF, `long a = $123456789`, `if a == 4294967296` is true for a = 0. `const` and `case` do report it
+[x] **`for i = 5 to 9 step 0` runs 0 times, with a variable `step s` (s = 0) it runs without end.** A constant 0 (also a named one) is taken as a negative step: `BCC end` / `BCS body`; `for i = 9 to 5 step 0` runs. Decision: a constant step 0 is an error; a variable step is not checked (documented) — DONE 2026-12-20 (fail/229, 230)
+[ ] **Too many or too few values in a nested initializer are accepted**: `byte z[2][2] = {{1,2,3},{4}}` is stored as 1 2 3 4 (the rows shift), `{{1,2},{3}}` gets a 0, `{{1,2},{3,4},{5,6}}` loses the last row. With one dimension it is an error ("Array initializer size mismatch")
+[x] **The number of bits of a shift: only the low byte of a WORD variable counts**: `a >> s` with s = 256 gives a, `a >> 256` gives 0. Decision: all bits count, as for a constant — DONE 2026-12-20 (pass/390–392, `combo.py --shift`); BYTE sums as a count (`b1 << (b2 + b3)` into a WORD) were wrong, too
+[ ] `byte z[65536]`, `byte z[70000]` and `byte z @$12345` are accepted, the error comes from ca65 without a position in the ZAP source
+[ ] Long expressions end with a Python exception: a sum of 300 operands or 400 parentheses → "1:1: error: RecursionError: maximum recursion depth exceeded"
+[ ] A sum of 20 WORD variables is rejected: "Expression too complex: requires 19 temporary slot(s) but hard limit is 16"; a chain of `+` needs no temporaries (100 BYTE variables are accepted)
+[x] `proc main(byte a)` is accepted, nobody passes the argument. Decision: an error — DONE 2026-12-20 (fail/231)
+[x] `struct S` without fields is accepted, `SIZEOF(S)` is 0. Decision: an error, also for a union — DONE 2026-12-20 (fail/233, 234)
+[ ] `-D X=5` is accepted in silence (the symbol is `X=5`); `.define X 5` is an error since 2026-12-20. The same for `-D 5`; `-I` with a directory that does not exist says nothing
+[ ] `byte z[-1]`: "Array size required" instead of "Array dimension must be positive"
+[ ] grammar.ebnf allows `SIZEOF(byte)` (`type_or_ident`), the compiler rejects it: "Expected expression, got type 'BYTE'"
+[x] A member of an enum cannot use an earlier member of the same enum (`B = A + 2` "Undefined variable 'A'", `B = E.A + 2` "Constant expression required"). Decision: allowed, written `E.A` as everywhere else — DONE 2026-12-20 (pass/389, fail/235)
+[ ] `a %10` is the binary number 2 behind `a`, not a modulo: "Expected identifier or '(' in assignment target". Document it at `%` (a space is needed) or give a better message
+[ ] **The optimiser is very slow for large routines**: tests/pass/351 (876 lines) needs 45 s with `-O1` and 0.42 s without (nothing else running); then 356, 353, 365. Find out why
+
+Found while the decisions were carried out (2026-12-20):
+
+[x] **`f() * 0` does not call f()**: the folding `x * 0` → `0` drops a call (and a volatile access) in silence — DONE 2026-12-20 (pass/393)
+[x] **`x * 0` loses the width of x**: `byte q = (z * 0 + a + b) / 2` with a WORD z is computed in 8 bits (22 instead of 150 for a = 200, b = 100) — DONE 2026-12-20 (pass/393)
+[x] A constructor of a module with a parameter is accepted (`proc constructor(byte a)`), nobody passes the argument; the same as `main` — DONE 2026-12-20 (fail/232)
+[x] `1 << (N - 2)` with N = 1: "Negative shift count in constant expression" is reported at 1:1 (folding drops the position of the nodes); `a << -1` with a variable a is accepted and gives 0 — DONE 2026-12-20 (fail/236)
+[ ] Constants that depend on each other in a circle (`const byte C = D`, `const byte D = C`; an enum value that uses a constant made of the same enum) are reported as "Undefined variable 'D'"
+[x] `irqfuzz.py`: every third program was rejected since structs and variables need different names (30b1f4bc, 2026-12-19; `S p` instead of `S_T p`), so a third of the checks was missing. Were other generators forgotten, too? — DONE 2026-12-20: corrected, 120 programs ok; all other generators run without rejected programs
+[ ] The simulator does not count the extra cycles of taken branches and page crossings (its README says so), so cycles are only comparable between versions of the same program; decide before step 4 records cycles
+
 ## Follow-ups of optimisation C1 — indexed addressing of small arrays (2026-12-10)
 
 [x] (REJECTED by the user 2026-12-14: an index is either BYTE or WORD and the two types are handled differently; a WORD index always counts with all 16 bits, also for a small array) WORD index into a small array (<= 256 B) still uses the TMP0 pointer path; could use the low byte in Y (changes only out-of-bounds behaviour)

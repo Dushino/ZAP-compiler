@@ -11,7 +11,8 @@ usage: combo.py [filter-substring]
        combo.py --truth [--leaves] [filter]   truth-value contexts (also with COMBO_VARS=1, 2)
        combo.py --leaves [filter-substring]   operands that are calls, elements, dereferences, fields
        combo.py --const [filter-substring]    operands that are numbers and named constants
-       combo.py --suite [--const | --parts]   regenerate tests/pass/267-276 (318-..., 362)
+       combo.py --shift [--parts | --truth] [filter]   shifts whose count needs more than 8 bits
+       combo.py --suite [--const | --parts | --shift]   regenerate tests/pass/267-276 (318-..., 362, 390-...)
 """
 import itertools, os, re, subprocess, sys, concurrent.futures as cf
 
@@ -25,6 +26,8 @@ VARS = {'b1': ('B', 200), 'b2': ('B', 100), 'w1': ('W', 60000), 'w2': ('W', 300)
 for _n, _v in {'1': {'b1': 0, 'w1': 256, 'l1': 0x10000, 'b2': 4, 'w2': 1024, 'l2': 0x1000000},
                '2': {'b1': 128, 'b2': 128, 'w1': 0, 'w2': 32768, 'l1': 0, 'l2': 1, 's': 1}}.get(os.environ.get('COMBO_VARS', ''), {}).items():
     VARS[_n] = (VARS[_n][0], _v)
+# --shift: counts of shifts; b1 + cb is 257, its low byte 1
+COUNTS = {'cb': ('B', 57), 'cw': ('W', 257), 'cv': ('W', 9), 'cl': ('L', 0x10002), 'cm': ('L', 5)}
 X = {'B': 'b1', 'W': 'w1', 'L': 'l1'}
 Y = {'B': 'b2', 'W': 'w2', 'L': 'l2'}
 
@@ -59,7 +62,7 @@ def ev(e, w):
     op = e[1]
     r = {'+': lambda: a + b, '-': lambda: a - b, '*': lambda: a * b,
          '/': lambda: a // b, '%': lambda: a % b, '&': lambda: a & b, '|': lambda: a | b,
-         '^': lambda: a ^ b, '<<': lambda: a << b, '>>': lambda: a >> b}[op]()
+         '^': lambda: a ^ b, '<<': lambda: a << b if b < 64 else 0, '>>': lambda: a >> b}[op]()
     return r & m
 
 
@@ -227,6 +230,23 @@ def exprs():
         for o1, o2 in pairs:
             third = ('c', 1) if o2 == '>>' else c
             out.append(B(o2, B(o1, a, b2), third))
+    return out
+
+
+# Expressions for --shift.
+def shift_exprs():
+    """Every bit of the count matters: variables of every width, sums that exceed a byte, small values
+    of a wide type; the shift alone and as a part of another expression."""
+    counts = [V('cw'), V('cv'), V('cl'), V('cm'), V('s'), B('+', V('b1'), V('cb')), B('+', V('s'), V('s')),
+              B('-', V('s'), V('cb')), B('&', V('cw'), ('c', 7)), B('-', V('cv'), V('s')), B('&', V('cl'), ('c', 15)),
+              B('>>', V('cv'), ('c', 1)), B('/', V('cm'), V('s')), ('un', '-', V('s')), ('un', '~', V('cw')),
+              B('%', V('cw'), ('c', 16)), B('*', V('s'), V('s')), B('>>', V('cl'), V('cb'))]
+    out = [B(op, V(x), c) for x in ('b1', 'w1', 'l1') for op in ('<<', '>>') for c in counts]
+    out += [B(op, ('c', n), c) for n in (1, 0x8000) for op in ('<<', '>>') for c in counts[:8]]
+    for x, op, c in itertools.product(('b1', 'w1', 'l1'), ('<<', '>>'), counts[:8]):
+        for y, outer in (('b2', '+'), ('w2', '-'), ('l2', '^')):
+            out += [B(outer, B(op, V(x), c), V(y)), B(op, B(outer, V(x), V(y)), c)]
+        out += [B('&', V('w2'), B(op, V(x), c)), B('>>', B(op, V(x), c), ('c', 1)), ('un', '~', B(op, V(x), c))]
     return out
 
 
@@ -431,9 +451,9 @@ REGRESSION = ['(b1 - b2) >> 1', '(w1 + b2) >> 1', '(b1 * b2) + l2', '(w1 * w2) +
               'b1 << s', 'w1 << s', 'b1 >> 1', 'b1 ^ w2', 'b1 * b2', 'b2 - b1', 'l1 + b2', 'b1 ^ l2']
 
 
-def suite(const=False, parts=False):
+def suite(const=False, parts=False, shift=False):
     """Write the permanent regression tests tests/pass/267.. (model-generated .ref); with const
-    tests/pass/318.. with constant operands, with parts 362 with LOW / HIGH / LOWW / HIGHW.
+    tests/pass/318.. with constant operands, with parts 362 with LOW / HIGH / LOWW / HIGHW, with shift 390 with wide counts.
 
     Subset: the REGRESSION expressions plus every 16th one, in every context; at most
     CHUNK results per test so that each program fits below the result area ($9C40)."""
@@ -454,6 +474,9 @@ def suite(const=False, parts=False):
     if parts:
         num, pick = 362, [e for e in ex if leafw(e) == 4][::16] + [e for e in ex if leafw(e) == 2][::24]
         groups = [('parts-of-expressions', ['low_B', 'low_X', 'high_W', 'loww_B', 'loww_W', 'loww_X', 'highw_W', 'highw_L'])]
+    if shift:
+        num, pick = 390, shift_exprs()[::11]
+        groups = [('shift-counts', ['scalar_B', 'scalar_W', 'scalar_L', 'cmp_W', 'if_X', 'low_B'])]
     for gname, ctxs in groups:
         entries = [(c, e) for c in ctxs for e in pick if valid(c, e)]
         chunks = [entries[i:i + CHUNK] for i in range(0, len(entries), CHUNK)]
@@ -475,14 +498,17 @@ def suite(const=False, parts=False):
 
 
 def main():
+    shift = '--shift' in sys.argv
+    if shift:
+        VARS.update(COUNTS)
     if sys.argv[1:2] == ['--suite']:
-        suite('--const' in sys.argv, '--parts' in sys.argv)
+        suite('--const' in sys.argv, '--parts' in sys.argv, shift)
         return
     leaves = '--leaves' in sys.argv
     flt = next((a for a in sys.argv[1:] if not a.startswith('--')), '')
     os.makedirs(OUT, exist_ok=True)
     const = '--const' in sys.argv
-    ex = leaf_exprs() if leaves else const_exprs() if const else exprs()
+    ex = leaf_exprs() if leaves else const_exprs() if const else shift_exprs() if shift else exprs()
     CH = 40 if leaves else 45
     files = []
     for ctx in (TRUTH if '--truth' in sys.argv else PART_CONTEXTS if '--parts' in sys.argv else LEAF_CONTEXTS if leaves else CONTEXTS):
@@ -490,7 +516,7 @@ def main():
             continue
         cex = [e for e in ex if valid(ctx, e)]
         for i in range(0, len(cex), CH):
-            files.append((ctx,) + gen_file([(ctx, e) for e in cex[i:i + CH]], f"{'lf_' if leaves else 'cn_' if const else ''}{ctx}_{i // CH}"))
+            files.append((ctx,) + gen_file([(ctx, e) for e in cex[i:i + CH]], f"{'lf_' if leaves else 'cn_' if const else 'sh_' if shift else ''}{ctx}_{i // CH}"))
     variants = ['', '-6502', '-O1', '-6502 -O1']
     jobs = {}
     with cf.ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:

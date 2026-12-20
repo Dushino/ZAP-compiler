@@ -7,9 +7,11 @@
 """Constant folding and algebraic simplification.
 
 Evaluates compile-time constant expressions (arithmetic, shifts, bitwise
-ops) and applies algebraic identities (x+0=x, x*1=x, x*0=0, etc.)
+ops) and applies algebraic identities (x+0=x, x*1=x, etc.)
 to simplify the AST before code generation.
 """
+
+from dataclasses import replace
 
 from ast_nodes import (
     Expr,
@@ -31,7 +33,7 @@ def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
         inner: Expr = fold_expr(expr.expr)
         if isinstance(inner, IntLiteral):
             return eval_unary(expr.op, inner, node=expr)
-        return UnaryExpr(expr.op, inner)
+        return replace(expr, expr=inner)
 
     if isinstance(expr, BinaryExpr):
         l: Expr = fold_expr(expr.left)
@@ -40,7 +42,7 @@ def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
         # Constant folding: const op const
         if isinstance(l, IntLiteral) and isinstance(r, IntLiteral):
             folded = eval_binary(expr.op, l, r, node=expr)
-            return folded if folded is not None else BinaryExpr(l, expr.op, r)
+            return folded if folded is not None else replace(expr, left=l, right=r)
         
         # Neutral element removal and algebraic simplifications
         op: BinOp = expr.op
@@ -58,11 +60,7 @@ def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
                 return r
             if isinstance(r, IntLiteral) and r.value == 1:
                 return l
-            # Annihilation: x * 0 = 0, 0 * x = 0
-            if isinstance(l, IntLiteral) and l.value == 0:
-                return IntLiteral(0)
-            if isinstance(r, IntLiteral) and r.value == 0:
-                return IntLiteral(0)
+            # (not x * 0 = 0: x may contain a call, and its type counts for the width of the expression)
         
         # Subtraction: x - 0 = x
         if op == BinOp.SUB:
@@ -74,7 +72,7 @@ def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
             if isinstance(r, IntLiteral) and r.value == 1:
                 return l
         
-        return BinaryExpr(l, expr.op, r)
+        return replace(expr, left=l, right=r)
 
     return expr
 
@@ -205,7 +203,7 @@ def _exact_binary(op: BinOp, a: int, b: int, node: Expr | None) -> int:
         return a ^ b
     if op in (BinOp.LSHIFT, BinOp.RSHIFT):
         if b < 0:
-            raise SemanticError("Negative shift count in constant expression", node=node)
+            raise SemanticError("Negative shift count", node=node)
         if op == BinOp.RSHIFT:
             return a >> b
         # 32 bits are the widest result; a huge count must not build a huge number

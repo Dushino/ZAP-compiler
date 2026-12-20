@@ -6,7 +6,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 
 **Current version**: 1.0.0 (2026-12-15)
-**Test suite**: 353 pass-tests · 218 fail-tests · all passing in 4 variants (65C02, 6502, each with and without `-O1`)
+**Test suite**: 363 pass-tests · 242 fail-tests · all passing in 4 variants (65C02, 6502, each with and without `-O1`)
 **Benchmark**: 6 tests against Action! — ZAP! 7.10 s vs Action! 16.02 s, **2.26x** as fast in total (1.74x to 12.85x per
 test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 

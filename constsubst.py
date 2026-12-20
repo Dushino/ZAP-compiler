@@ -11,6 +11,8 @@ with their literal values so that later constant folding can evaluate
 the full expression at compile time.
 """
 
+from dataclasses import replace
+
 from ast_nodes import (
     Identifier,
     Expr,
@@ -62,17 +64,14 @@ def subst_const(expr: Expr, symtab: SymbolTable) -> Expr:
 
     # UNARY
     if isinstance(expr, UnaryExpr):
-        return UnaryExpr(
-            expr.op,
-            subst_const(expr.expr, symtab)
-        )
+        return replace(expr, expr=subst_const(expr.expr, symtab))
 
     # BINARY
     if isinstance(expr, BinaryExpr):
         left, right = subst_const(expr.left, symtab), subst_const(expr.right, symtab)
         if expr.op in (BinOp.ADD, BinOp.SUB):
             left, right = _array_name_to_address(left, symtab), _array_name_to_address(right, symtab)
-        return BinaryExpr(left, expr.op, right)
+        return replace(expr, left=left, right=right)
 
     # DEREF — the pointer stays as written: a constant pointer replaced by its number would
     # lose its type (a number cannot be dereferenced); the address code substitutes it itself

@@ -30,7 +30,7 @@ top_level       ::= declaration
 
 enum_decl       ::= "enum" [ type ] IDENT enum_body "END" ;
 enum_body       ::= { enum_item [ "," ] } ;
-enum_item       ::= IDENT [ "=" const_expression ] ;
+enum_item       ::= IDENT [ "=" const_expression ] ;     (* may use the members above as EnumName.Member *)
 
 module_decl     ::= ".module" STRING ;
 include_decl    ::= ".include" STRING ;
@@ -93,13 +93,13 @@ init_value      ::= expression | array_init ;  (* nested lists for structs and d
 
 (* ============ STRUCT DEFINITIONS ============ *)
 struct_decl     ::= [ "port" ] "struct" IDENT [ decl_modifiers ] struct_body "end" ;
-struct_body     ::= { struct_field } ;
+struct_body     ::= struct_field { struct_field } ;
 struct_field    ::= [ "port" ] type IDENT [ array_spec ] [ address_spec ] [ decl_modifiers ] ;
 
 (* ============ UNION DEFINITIONS ============ *)
 (* All fields share offset 0; sizeof(union) = max field size. *)
 union_decl      ::= [ "port" ] "union" IDENT [ decl_modifiers ] union_body "end" ;
-union_body      ::= { union_field } ;
+union_body      ::= union_field { union_field } ;
 union_field     ::= type IDENT [ array_spec ] ;
 
 (* ============ PROCEDURES ============ *)

@@ -200,7 +200,7 @@ Reference.
 | Operation | Generator |
 |---|---|
 | `+ - & \| ^`, 8/16 bits | `_gen_inline_alu` — inline code, no runtime routine |
-| `<< >>`, 8/16 bits | `_gen_shift` |
+| `<< >>`, 8/16 bits | `_gen_shift`; `_gen_shift_count()` makes 32 of every count above 255, when the count can have more than 8 bits (`_shift_count_width()`), `_gen_shift32()` does the same for 32 bits |
 | `* / %` up to 16 bits | `_gen_mul_div_const` (constants: shifts, additions, masks), `_gen_mul_div_16` (runtime routine) |
 | any operation in 32 bits | `_gen_math_binop` — `MATH0 op MATH1`; shifts by a constant and `* / %` by a power of two are inline (`_emit_shifted_bytes()`: whole bytes are moved, only the remaining bits are shifted) |
 
@@ -221,7 +221,7 @@ with a call the value goes to the CPU stack.
 
 Where only the low bytes of a WORD or LONG value are needed (a narrower target, `LOW()`, `LOWW()`),
 `_gen_low_bytes()` leaves them in A / X: `+ - * & | ^ <<` and unary `- ~` are computed in 8 or 16 bits, anything that
-depends on the high bytes (`/ % >>`) in the full width. `_gen_memory_part()` reads one byte or word of an element, a
+depends on the high bytes (`/ % >>`, a `<<` whose count can exceed its type) in the full width. `_gen_memory_part()` reads one byte or word of an element, a
 field or data behind a pointer. A volatile value is read completely, except for `LOW()` … `HIGHW()`.
 
 Products with a constant are shifts, additions and subtractions (`_multiply_steps()`: 15 x = 16 x - x). With an 8-bit

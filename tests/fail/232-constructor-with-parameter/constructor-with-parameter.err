@@ -1,0 +1,1 @@
+3:23: error: 'CONSTRUCTOR' cannot have parameters: it is called by the start code, not by the program

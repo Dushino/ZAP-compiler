@@ -72,6 +72,8 @@ def const_literal(expr, symtab=None, struct_registry=None, width: int | None = N
         if enum_def is not None:
             members = enum_def['members']
             if expr.field.upper() not in members:
+                if expr.field.upper() in enum_def['pending']:
+                    raise SemanticError(f"Enum member '{expr.object.name}.{expr.field}' is used before it has a value", node=expr)
                 raise SemanticError(f"Enum '{expr.object.name}' has no member '{expr.field}'", node=expr)
             return IntLiteral(members[expr.field.upper()])
 
@@ -964,7 +966,7 @@ class EnumAnalyzer:
     def __init__(self, symtab: SymbolTable) -> None:
         """Initialize enum analyzer with a target symbol table."""
         self.symtab: SymbolTable = symtab
-        # Registry: enum_name -> { 'base': 'BYTE'|'WORD', 'members': { member_name: value, ... } }
+        # Registry: enum_name -> { 'base': 'BYTE'|'WORD', 'members': { member_name: value, ... }, 'pending': all names }
         if not hasattr(self.symtab, '_enums'):
             self.symtab._enums = {}
 
@@ -976,7 +978,20 @@ class EnumAnalyzer:
         raise err
 
     def analyze(self, enum_decl: EnumDecl) -> None:
-        """Register an enum and its members for qualified access only (EnumName.Member)."""
+        """Register an enum and its members for qualified access only (EnumName.Member).
+
+        The members are registered one by one, so a value can use the members above it.  After an
+        error nothing stays: the enum is analysed again when the constants that it needs are known."""
+        key: str = enum_decl.name.upper()
+        try:
+            self._analyze_members(enum_decl, key)
+        except SemanticError:
+            self.symtab._enums.pop(key, None)
+            raise
+
+    # Values of the members.
+    def _analyze_members(self, enum_decl: EnumDecl, key: str) -> None:
+        """key: name of the enum in the registry."""
         base: str = enum_decl.base.upper() if enum_decl.base else 'BYTE'
         if base not in ("BYTE", "WORD"):
             err = SemanticError(f"Enum base type '{enum_decl.base}' is not supported", line=enum_decl.line, col=enum_decl.col)
@@ -986,6 +1001,10 @@ class EnumAnalyzer:
         current = 0
         seen: set[str] = set()
         members: dict[str, int] = {}
+        # Enum members are NOT added to the global symbol table — they are only
+        # accessible via the qualified syntax EnumName.Member.
+        pending: set[str] = {item.name.upper() for item in enum_decl.items}
+        self.symtab._enums[key] = {'base': base, 'members': members, 'pending': pending}
         for item in enum_decl.items:
             # Evaluate explicit value if provided
             if item.value is not None:
@@ -1010,10 +1029,5 @@ class EnumAnalyzer:
             seen.add(name)
             members[name] = val
             current = val + 1
-
-        # Register enum definition for qualified access only (e.g., EnumName.Member)
-        # Enum members are NOT added to the global symbol table — they are only
-        # accessible via the qualified syntax EnumName.Member.
-        self.symtab._enums[enum_decl.name.upper()] = {'base': base, 'members': members}
 
 

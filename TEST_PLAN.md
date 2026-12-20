@@ -1,0 +1,165 @@
+# Test base of the ZAP compiler: analysis and plan
+
+Started 2026-12-20. Aim: to know that the compiler works, with numbers that show how far this is true.
+Progress is ticked off here; bugs that are found go to `ToDo.md` first.
+
+## 1. Where we are (measured 2026-12-20, commit ef5d244f)
+
+| Question | Result |
+|---|---|
+| Does the suite pass? | yes: 358 pass tests and 234 fail tests × 4 variants |
+| How much of the compiler does it run? | 91 % (lines and branches); weakest: `compiler.py` 59 %, `sema_func.py` 62 %, `cfgparser.py` 69 %, `sema_proc.py` 70 %, `module_system.py` 76 % |
+| How many faults does it notice? | 186 of 300 planted faults (62 %): front end 68 %, semantics 69 %, code generation 62 %, optimiser 55 %. Of the other 114, 18 are in code that no test runs, 52 change nothing in any test and 44 change the generated code but no result |
+| Do the tests complement each other? | hardly: 100 of 587 tests reach 96 % of all branches that the suite reaches, 219 tests reach none of their own |
+| How much does a test check? | 143 of 358 pass tests compare one or two bytes; `016-comparison-operators` contains no comparison |
+| Are the error messages tested? | about half: 147 of 282 message texts in the sources occur in no `.err` file |
+| Where does the time go? | more than half is the start of programs: of 0.29 s per variant (average of 30 tests) the simulator needs 0.12 s, nearly all of it to start (PyInstaller), and the compiler 0.05 s to load |
+
+A first probe of 213 small programs, mostly in areas without a model (numbers, initializers, loops, command line),
+found 14 new items (`ToDo.md`, 2026-12-20), among them numbers above 32 bits that are cut off in silence and
+`step 0`, which means something else for a constant than for a variable. The directives were not an exception.
+
+A part of the 114 faults is harmless (an equivalent condition, a lost optimisation), so 62 % is the lower limit; which
+ones are harmless has to be looked at one by one (step 4). An example of a real gap: with a damaged `tokenizer.py:239` the
+compiler takes every `a*b` without spaces for the beginning of a comment, and all tests pass. The sample has an
+uncertainty of about ± 6 %. Measured was `make tests`; the matrices and fuzzers of `generated_tests/`, which are run by hand
+after some changes, would notice more.
+
+### Why errors stay hidden
+
+1. **The compiler writes its own expected results.** A `.ref` file is the output of the simulator, looked at by a
+   person at best. A wrong value that nobody noticed becomes the reference.
+2. **Only what has a model is safe.** Expressions, loops, switch and arguments are checked against models in Python
+   (`combo.py`, `loopfuzz.py`, …), and errors there have become rare. Everything else (lexer, preprocessor,
+   declarations, initializers, modules, limits) has only examples that somebody thought of.
+3. **Nothing connects the tests with the language.** Nobody can say which rule of the reference has no test.
+4. **What must be rejected is tested least**, and "accepted in silence" is the most frequent kind of finding.
+5. **The simulator is trusted without a check.** Its own tests cover a handful of instructions.
+6. **Nobody notices a lost optimisation.** A planted fault that changed the code in 322 of 1068 compilations passed all
+   tests: the results were right, only size and speed were not.
+
+## 2. What "certain" will mean
+
+No test proves that a compiler is correct. These are the conditions that can be checked, and `make certify` (step 20)
+will check them all:
+
+1. every rule of the language reference has a number, and at least one test of what it allows and one of what it forbids;
+2. every error message and warning has a test; messages that cannot be reached are `assert`s;
+3. no expected value comes from the compiler: it is written by hand from the rule **and** confirmed by the reference
+   interpreter;
+4. every planted fault is noticed, or it is listed with the reason why it changes nothing;
+5. random programs over the whole language find no difference between interpreter and compiler in all 4 variants;
+   how many have run since the last change is printed;
+6. the compiler never ends with a Python exception and never writes code that ca65 or ld65 reject.
+
+## 3. The main decisions
+
+**A reference interpreter (`tests/zapref/`)** — a small second implementation of ZAP that runs the source directly
+in Python. Written only from the language reference and `grammar.ebnf`, with its own lexer and parser: the bugs of
+2026-12-20 were in the front end, so sharing it would hide them. Simple instead of fast, no optimisation. It stops
+with "undefined" when a program reads an uninitialized variable, leaves an array or depends on an address, so such
+programs are never used as a test by mistake. It replaces the separate models in the present generators.
+It does not know ASM blocks and interrupts; those keep tests with values written by hand.
+
+**A new format: many small cases in one file**, with the expectation next to the source:
+
+```
+;; case  step-negative-constant        rule: FOR-6
+proc main()
+    byte i
+    for i = 5 to 2 step -1
+        n += 1
+    end
+end
+;; expect  n = 3, i = 2
+
+;; case  step-zero                     rule: FOR-7
+...
+;; error  4:24: FOR step cannot be 0
+```
+
+Results are read from variables by name (label file of ld65), so the programs use ordinary variables and not only
+fixed addresses. Every case is compiled alone: one error does not hide the next one.
+
+**The old tests are deleted last, not first.** Today they are the only safety net, and they contain the bugs that
+really happened. They are frozen as they are, and leave when step 19 shows that the new base notices everything that
+they notice. Until then they cost nothing: nobody maintains them.
+
+## 4. Steps
+
+Every step is one commit or a few, leaves `make tests` green, and has a condition that shows when it is done.
+Bugs found in a step: `ToDo.md`, then solved before the next step begins.
+
+### Part A — Ground to stand on
+
+- [x] **1. Decisions about the language.** (2026-12-20) The items marked "Decision" in `ToDo.md` (2026-12-20): `step 0`, shifts by a
+      WORD, `main` with parameters, empty structs, enum members that use earlier ones. *Done:* the reference says
+      what is right. *Result:* decided by the user, carried out and tested: a constant `step 0`, `main` and constructors
+      with parameters and structs without fields are errors; enum values can use the members above; all bits of a shift
+      count are used. Two more bugs found on the way (`f() * 0` did not call `f`, `w * 0` lost the width).
+- [x] **2. Check the simulator.** (2026-12-20) Run the functional tests for 6502 and 65C02 by Klaus Dormann in
+      `6502_cmd_line_simulator`. *Done:* they pass, in the CI of that repository.
+      *Result:* all three runs pass without a correction of the simulator (6502; the same program on the 65C02; 65C02
+      extended opcodes). `test_functional.py` runs them in 40 s. Not covered: cycles of branches and page crossings.
+- [ ] **3. New runner `tests/run_cases.py`.** The format above; compiler and simulator in one process, a fork for every
+      case (Windows has no fork: a new process for every case, slower but with the same result). The simulator is imported as a module, so it has to be installed with pip. *Done:* tests of the runner
+      itself show that a wrong value, a wrong message, a missing message, a Python exception and a program that does
+      not end are all reported.
+- [ ] **4. Measuring tools `tests/measure/`.** Coverage, planted faults (the tool of this analysis is in
+      `generated_tests/measure/`, its paths have to be adapted; it is checked with a run without a fault) and the list of untested messages. *Done:* one command prints the table of chapter 1.
+      The runner also records size and cycles of every case; a case that gets worse is reported and has to be accepted
+      (takes over `compare_metrics.py`).
+
+### Part B — An independent opinion
+
+- [ ] **5. Number the rules.** `tests/RULES.md`: every statement of the reference, KNOWN_LIMITATIONS and the grammar that can
+      be checked, with a number (`FOR-6`, `INIT-3`), linked to its place. Contradictions and gaps are findings. *Done:*
+      the runner prints the rules without a test.
+- [ ] **6. Reference interpreter, part 1:** lexer, preprocessor, parser, types, constants, expressions, assignments.
+- [ ] **7. Reference interpreter, part 2:** statements, procedures, structs, unions, pointers, modules.
+      *Done (6, 7):* it gives the `.ref` values of all old tests without ASM, `PEEK` / `POKE` of hardware and interrupts.
+      Every difference is a bug in one of the two and is decided by the reference.
+
+### Part C — Every rule, area by area
+
+Each step: cases for every rule of the area (allowed, forbidden, limits, combinations with the neighbours), every
+message of the area, then planted faults in the files of the area until none survives without a reason.
+The order follows the risk: first where there is no model today.
+
+- [ ] **8. Lexer and numbers** (`tokenizer.py`): limits of literals, escapes, `%`, comments, ends of lines, encodings.
+- [ ] **9. Preprocessor, modules, command line** (`preprocessor.py`, `module_system.py`, `module_names.py`, `compiler.py`,
+      `cfgparser.py`): takes over `check_directives.py` and `namecombo.py`.
+- [ ] **10. Declarations and initializers** (`sema.py`, `symbols.py`): all types × global / local / static / const × scalar /
+      array / nested / string / struct; too few, too many, too large.
+- [ ] **11. Expressions and conversions** (`sema_expr.py`, `constfold.py`, `codegen_expr.py`): the matrices of
+      `generated_tests/combo` move onto the interpreter; constant and variable operands must give the same.
+- [ ] **12. Control flow** (`codegen_loops.py`, `switch`): limits of every counter type, steps, `break` / `continue`, nesting.
+- [ ] **13. Procedures and functions** (`sema_proc.py`, `sema_func.py`): arguments, defaults, return types, recursion warning.
+- [ ] **14. Structs, unions, arrays, pointers:** every way to an element × every use.
+- [ ] **15. Storage, ASM, interrupts** (`#ZP`, `#BSS`, `volatile`, `port`, `#ASM`, `#INTERRUPT`, `#COPY`): values by hand;
+      `irqfuzz.py` and `smallzp.py` stay.
+
+### Part D — Programs nobody thought of
+
+- [ ] **16. Random programs over the whole language** against the interpreter, in all 4 variants, with a reducer that makes
+      a failing program as short as possible. `fuzz.py`, `loopfuzz.py` and `switchcombo.py` become profiles of it.
+- [ ] **17. Changes that must not change the result:** rename variables, move code into a procedure or a module, replace a
+      constant by a variable, add dead code, another `-ZPSTART`. Needs no model, so it also works for ASM.
+- [ ] **18. Damaged programs:** delete, double and exchange tokens of valid programs. The compiler must report an error with a
+      position or write code that ca65 accepts; no Python exception.
+
+### Part E — Change over
+
+- [ ] **19. Retire the old tests.** For every old test: does the new base reach its branches and notice the faults that it
+      notices? Yes: delete it. No: its idea becomes a case with a rule number. Then remove the loose `debug_*`, `test_*`
+      files of `generated_tests/`.
+- [ ] **20. `make tests` (every change) and `make certify` (before a release):** the second one runs the long matrices, random
+      programs, planted faults and the conditions of chapter 2. CI runs the first on every push, the second every night.
+      Update CLAUDE.md (the rule "update its `.ref` to match the new simulator output" goes away), tests/README.md,
+      CONTRIBUTING.md.
+
+## 5. Rules for the time in between
+
+- A bug is fixed only together with a case that failed before.
+- New features get their rules and cases in the new format as soon as step 3 is done; nothing is added to the old suite.
+- The expected value is written down before the compiler is run.

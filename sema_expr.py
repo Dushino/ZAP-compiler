@@ -352,6 +352,8 @@ class ExprTypeChecker:
             if op in {BinOp.BAND, BinOp.BOR, BinOp.BXOR, BinOp.LSHIFT, BinOp.RSHIFT}:
                 if lt.kind != ExprKind.VALUE or rt.kind != ExprKind.VALUE:
                     raise SemanticError("Bitwise operator requires values", node=expr)
+                if op in {BinOp.LSHIFT, BinOp.RSHIFT} and (self._constant(expr.right) or 0) < 0:
+                    raise SemanticError("Negative shift count", node=expr)
                 return ExprType(promote(lt.sem_type, rt.sem_type), ExprKind.VALUE)
 
         # unary operators

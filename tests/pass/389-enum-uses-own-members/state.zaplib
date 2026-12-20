@@ -1,0 +1,11 @@
+.module "state"
+enum Flags #noexport
+    READ = 7
+    WRITE = Flags.READ + 1
+end
+byte out[2] @$0609 #noexport
+
+proc state_test()
+    out[0] = Flags.READ                 ; 7
+    out[1] = Flags.WRITE                ; 8
+end

@@ -3915,15 +3915,16 @@ class CodeGen:
         return sym.type.width
 
     # True when the low bytes of the result may depend on higher bytes of a sub-result
-    # (/ % >> anywhere in the arithmetic tree) — such expressions cannot be narrowed.
+    # (/ % >> anywhere in the arithmetic tree, or the count of a <<) — such expressions cannot be narrowed.
     @staticmethod
     def _expr_has_high_to_low_op(expr: Expr) -> bool:
         """Only the arithmetic tree is inspected (not subscripts or call arguments)."""
         if isinstance(expr, BinaryExpr):
             if expr.op in (BinOp.DIV, BinOp.MOD, BinOp.RSHIFT):
                 return True
-            if expr.op in (BinOp.ADD, BinOp.SUB, BinOp.MUL, BinOp.BAND, BinOp.BOR, BinOp.BXOR,
-                           BinOp.LSHIFT):
+            if expr.op == BinOp.LSHIFT:
+                return CodeGen._expr_has_high_to_low_op(expr.left) or CodeGen._expr_may_overflow(expr.right)
+            if expr.op in (BinOp.ADD, BinOp.SUB, BinOp.MUL, BinOp.BAND, BinOp.BOR, BinOp.BXOR):
                 return (CodeGen._expr_has_high_to_low_op(expr.left)
                         or CodeGen._expr_has_high_to_low_op(expr.right))
             return False
@@ -3999,9 +4000,9 @@ class CodeGen:
     # True when a product with the constant n needs no runtime routine.
     def _multiplies_inline(self, n: int, wide: bool, word_operand: bool) -> bool:
         """wide: 16-bit result.  8 bits are always faster than __MUL8_A (35 cycles at most, 200 there);
-        with 16 bits the number of additions decides about the size."""
+        with 16 bits the number of additions decides about the size.  x * 0: x is evaluated, then 0 loaded."""
         if n <= 0 or not wide:
-            return n > 0
+            return n >= 0
         steps: str = self._multiply_steps(n, 7, 18 if word_operand else 8)[1]
         return len(steps.replace("<", "")) <= (1 if word_operand else 2)
 
@@ -6046,6 +6047,49 @@ class CodeGen:
         if op == BinOp.SUB and left_t.sem_type.is_pointer and right_t.sem_type.is_pointer:
             self._emit_word_div_const(left_t.sem_type.pointee_size)
 
+    # Width (1, 2, 4) that the count of a shift needs; width: of the evaluation.
+    def _shift_count_width(self, count: Expr, width: int) -> int:
+        """A count of 256 must not become 0.  1 when no bit can be above the low byte."""
+        t: SemType = self.tc_check(count).sem_type
+        if self._expr_may_overflow(count):
+            return max(t.width, width)
+        if isinstance(count, BinaryExpr) and count.op in (BinOp.BAND, BinOp.MOD):
+            limits = [self._try_eval_const(e) for e in ((count.left, count.right) if count.op == BinOp.BAND else (count.right,))]
+            if any(n is not None and 0 <= n <= (255 if count.op == BinOp.BAND else 256) for n in limits):
+                return 1
+        return t.width
+
+    # Count of a shift in A.
+    def _gen_shift_count(self, count: Expr, width: int) -> None:
+        """Every count above 255 becomes 32: nothing is left of any value.  width: of the evaluation."""
+        size: int = self._shift_count_width(count, width)
+        if size == 1:
+            self._gen_operand(count, False)
+            return
+        done: str = self.new_label("shift_count")
+        if size == 2:
+            self._gen_operand(count, True)
+            self.emit("\tCPX #$00")
+            self.emit(f"\tBEQ {done}")
+            self.emit("\tLDA #$20")
+        else:
+            self._gen_math_operand(count, self.tc_check(count), 4)
+            self._emit_limited_count("MATH0", 4, done)
+        self.emit(f"{done}:")
+
+    # Count of a shift: the low byte in memory → A, 32 when a byte above it is not 0.
+    def _emit_limited_count(self, value: str, size: int, done: str) -> None:
+        """done: label behind this code, defined by the caller."""
+        self.emit(f"\tLDA {value}+1")
+        for k in range(2, size):
+            self.emit(f"\tORA {value}+{k}")
+        small: str = self.new_label("shift_count")
+        self.emit(f"\tBEQ {small}")
+        self.emit("\tLDA #$20")
+        self.emit(f"\tBNE {done}")
+        self.emit(f"{small}:")
+        self.emit(f"\tLDA {value}")
+
     # 8/16-bit << and >>.
     def _gen_shift(self, expr: BinaryExpr, wide: bool) -> None:
         """Constant counts shift A/X; a variable count is taken from A, the value from TMP1."""
@@ -6055,7 +6099,7 @@ class CodeGen:
         if count is not None:
             shift(wide, "A", count)
             return
-        if not self._gen_with_saved_left(wide, lambda: self._gen_operand(expr.right, False)):
+        if not self._gen_with_saved_left(wide, lambda: self._gen_shift_count(expr.right, 2 if wide else 1), False):
             self.emit("\tSTA TMP1")
             if wide:
                 self.emit("\tSTX TMP1+1")
@@ -6336,28 +6380,25 @@ class CodeGen:
                             BinOp.DIV: "DIV", BinOp.MOD: "MOD"}[op] + "32"
             self.math_routines_needed.add(routine)
             self.emit(f"\tJSR {routine}")
-        elif op == BinOp.LSHIFT:
-            self._gen_lshift32()
-        elif op == BinOp.RSHIFT:
-            self._gen_rshift32()
+        elif op in (BinOp.LSHIFT, BinOp.RSHIFT):
+            self._gen_shift32(op, self._shift_count_width(right, 4))
         else:
             self._gen_bitwise32(op)
         self.emit("\tLDA MATH0")
         self.emit("\tLDX MATH0+1")
 
-    def _gen_lshift32(self) -> None:
-        """Generate 32-bit left shift via runtime routine."""
-        self.math_routines_needed.add("LSHIFT32")
-        # Runtime routine expects count in A. Count is in MATH1.
-        self.emit("\tLDA MATH1")
-        self.emit("\tJSR LSHIFT32")
-
-    def _gen_rshift32(self) -> None:
-        """Generate 32-bit right shift via runtime routine."""
-        self.math_routines_needed.add("RSHIFT32")
-        # Runtime routine expects count in A. Count is in MATH1.
-        self.emit("\tLDA MATH1")
-        self.emit("\tJSR RSHIFT32")
+    # MATH0 = MATH0 << MATH1 or MATH0 >> MATH1.
+    def _gen_shift32(self, op: BinOp, count_size: int) -> None:
+        """count_size: bytes of the count that can be other than 0.  The routine takes the count from A."""
+        routine: str = "LSHIFT32" if op == BinOp.LSHIFT else "RSHIFT32"
+        self.math_routines_needed.add(routine)
+        if count_size == 1:
+            self.emit("\tLDA MATH1")
+        else:
+            done: str = self.new_label("shift_count")
+            self._emit_limited_count("MATH1", count_size, done)
+            self.emit(f"{done}:")
+        self.emit(f"\tJSR {routine}")
 
     def _gen_bitwise32(self, op: BinOp) -> None:
         """Generate 32-bit bitwise op inline."""

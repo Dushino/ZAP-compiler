@@ -10,7 +10,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 The test suite provides comprehensive validation of the ZAP! compiler across multiple optimization levels and CPU targets. Every positive test compiles in **four variants** (default 65C02, `-6502`, `-O1`, and `-6502 -O1`) to catch regressions across the full matrix of supported targets.
 
-As of the current release, the suite contains roughly **330 positive tests** (in `tests/pass/`) and **190 negative tests** (in `tests/fail/`). The CI workflow runs the full suite on every push and pull request.
+As of the current release, the suite contains roughly **360 positive tests** (in `tests/pass/`) and **240 negative tests** (in `tests/fail/`). The CI workflow runs the full suite on every push and pull request.
 
 ## Directory Structure
 

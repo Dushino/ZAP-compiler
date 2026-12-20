@@ -632,9 +632,9 @@ def case_label_value(label, switch_t: SemType, symtab) -> int:
     return stored
 
 
-# Warning for a FOR loop with constant bounds whose variable wraps around before it reaches them.
-def warn_endless_for(st, var_t: SemType, symtab) -> None:
-    """`for i = 0 to 256` with a BYTE: i < 256 always holds.  Not reported when the body can
+# FOR loop with constant values: the step is not 0, the variable can reach the end.
+def check_for_bounds(st, var_t: SemType, symtab) -> None:
+    """Warning for `for i = 0 to 256` with a BYTE: i < 256 always holds.  Not reported when the body can
     leave the loop by BREAK or RETURN."""
     from errors import warn_once
     from sema import eval_const_expr
@@ -647,10 +647,12 @@ def warn_endless_for(st, var_t: SemType, symtab) -> None:
             return None
 
     step: int | None = constant(st.step) if st.step is not None else 1
+    if step == 0:
+        raise SemanticError("FOR step cannot be 0", node=st.step)
     start, end, limit = constant(st.start), constant(st.end), 1 << (8 * var_t.width)
     if step is None or end is None:
         return
-    endless: bool = step == 0 or step > 0 and end >= limit
+    endless: bool = step > 0 and end >= limit
     if start is not None and not endless and end >= 0:
         # value with which the loop would stop
         passes: int = max(0, -((start - end) // step) if step > 0 else -((end - start) // -step))
@@ -827,7 +829,7 @@ def validate_body_exprs(
             except Exception:
                 pass
             _check_body(st.body, initialized, _Exits())
-            warn_endless_for(st, validate_expr_fn(st.var, st, read_check_enabled=False).sem_type, symtab)
+            check_for_bounds(st, validate_expr_fn(st.var, st, read_check_enabled=False).sem_type, symtab)
 
         elif isinstance(st, SwitchStmt):
             sw_type = validate_expr_fn(st.expr, st)
