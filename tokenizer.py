@@ -183,6 +183,19 @@ class Tokenizer:
             t1 = Token(ttype, value.upper(), start_line, start_col)
         self.tokenList.append(t1)
 
+    # Number token; `digits` with the prefix 0x or 0b for the parser.
+    def _emit_number(self, start: int, digits: str) -> None:
+        """start: position of the number in the source, as it is written there."""
+        if int(digits, 0) > 0xFFFFFFFF:
+            raise TokenizerError(f"Number {self.src[start:self.pos]} does not fit in 32 bits", line=self.sline, col=self.scol)
+        self._emit(TOK_NUMBER, self.sline, self.scol, digits)
+
+    # True behind a value: there % is the operator (a%10), anywhere else %10 is a binary number.
+    def _behind_operand(self) -> bool:
+        """Behind ^ a number follows an exclusive or (a ^ %10)."""
+        last: Token | None = self.tokenList[-1] if self.tokenList else None
+        return last is not None and (last.type in (TOK_IDENT, TOK_NUMBER, TOK_RBRACE) or last.type == TOK_OP and last.value == "]")
+
     def _consume_asm_block(self) -> None:
         """Read an inline ASM block until the matching END line (a comment may follow END)."""
         start_line: int = self.line
@@ -286,12 +299,11 @@ class Tokenizer:
                     self._advance(1)
                 if startp == self.pos:
                     raise TokenizerError("Hexadecimal digit expected", line=self.sline, col=self.scol)
-                text: str = self.src[startp:self.pos]
-                self._emit(TOK_NUMBER, self.sline, self.scol, "0x" + text)
+                self._emit_number(startp - 1, "0x" + self.src[startp:self.pos])
                 continue
 
             # %<binary>
-            if ch == '%' and self._peek(1) in ('0', '1'):
+            if ch == '%' and self._peek(1) in ('0', '1') and not self._behind_operand():
                 self._advance(1)
                 startp: int = self.pos
                 while True:
@@ -301,8 +313,7 @@ class Tokenizer:
                     self._advance(1)
                 if startp == self.pos:
                     raise TokenizerError("Binary digit expected", line=self.sline, col=self.scol)
-                text: str = self.src[startp:self.pos]
-                self._emit(TOK_NUMBER, self.sline, self.scol, "0b" + text)
+                self._emit_number(startp - 1, "0b" + self.src[startp:self.pos])
                 continue
 
             # 0x / 0X
@@ -316,8 +327,7 @@ class Tokenizer:
                     if c is None or not (c.isdigit() or c.lower() in 'abcdef'):
                         break
                     self._advance(1)
-                text: str = self.src[startp:self.pos]
-                self._emit(TOK_NUMBER, self.sline, self.scol, text)
+                self._emit_number(startp, self.src[startp:self.pos])
                 continue
 
             # 0b / 0B
@@ -331,8 +341,7 @@ class Tokenizer:
                     if c is None or c not in ('0', '1'):
                         break
                     self._advance(1)
-                text: str = self.src[startp:self.pos]
-                self._emit(TOK_NUMBER, self.sline, self.scol, text)
+                self._emit_number(startp, self.src[startp:self.pos])
                 continue
 
             # ASCII character literal 'x'
@@ -373,8 +382,7 @@ class Tokenizer:
                     if c is None or not c.isdigit():
                         break
                     self._advance(1)
-                text: str = self.src[start:self.pos]
-                self._emit(TOK_NUMBER, self.sline, self.scol, text)
+                self._emit_number(start, self.src[start:self.pos].lstrip('0') or '0')
                 continue
 
             # leading underscore is invalid

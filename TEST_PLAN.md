@@ -100,11 +100,16 @@ Bugs found in a step: `ToDo.md`, then solved before the next step begins.
 - [x] **2. Check the simulator.** (2026-12-20) Run the functional tests for 6502 and 65C02 by Klaus Dormann in
       `6502_cmd_line_simulator`. *Done:* they pass, in the CI of that repository.
       *Result:* all three runs pass without a correction of the simulator (6502; the same program on the 65C02; 65C02
-      extended opcodes). `test_functional.py` runs them in 40 s. Not covered: cycles of branches and page crossings.
-- [ ] **3. New runner `tests/run_cases.py`.** The format above; compiler and simulator in one process, a fork for every
+      extended opcodes). `test_functional.py` runs them in 40 s. Later on the same day: the cycles are exact, and all
+      3 610 000 cases of the SingleStepTests by Tom Harte agree (`test_single_step.py`; registers, memory, cycles). They
+      found four mistakes of the simulator in decimal mode and in `JSR`, none of which concerned the compiler.
+- [x] **3. New runner `tests/run_cases.py`.** (2026-12-20) The format above; compiler and simulator in one process, a fork for every
       case (Windows has no fork: a new process for every case, slower but with the same result). The simulator is imported as a module, so it has to be installed with pip. *Done:* tests of the runner
       itself show that a wrong value, a wrong message, a missing message, a Python exception and a program that does
       not end are all reported.
+      *Result:* `tests/check_runner.py` makes 39 mistakes, all are reported. 48 cases in 4 variants need 1.3 s. The runner also notices
+      variables that are read before they have a value and changes outside of the variables. It found a bug at once
+      (`byte text[6] = "Hi"`). The simulator does not have to be installed with pip, a checkout next to the compiler is enough.
 - [ ] **4. Measuring tools `tests/measure/`.** Coverage, planted faults (the tool of this analysis is in
       `generated_tests/measure/`, its paths have to be adapted; it is checked with a run without a fault) and the list of untested messages. *Done:* one command prints the table of chapter 1.
       The runner also records size and cycles of every case; a case that gets worse is reported and has to be accepted

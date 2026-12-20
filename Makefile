@@ -80,8 +80,18 @@ compile_sbc:
 
 # All tests, several at the same time: `make tests`, `make tests JOBS=4`
 tests: clean
-	@python3 tests/run_tests.py $(if $(JOBS),--jobs $(JOBS)) --zc "$(ZC)" --ca65 "$(AS)" \
-		--ld65 "$(LD)" --da65 "$(DA)" --sim "$(SIM)" $(TEST_DIRS)
+	@status=0; \
+	$(if $(TEST_DIRS),,$(RUN_CASES) || status=1;) \
+	python3 tests/run_tests.py $(if $(JOBS),--jobs $(JOBS)) --zc "$(ZC)" --ca65 "$(AS)" \
+		--ld65 "$(LD)" --da65 "$(DA)" --sim "$(SIM)" $(TEST_DIRS) || status=1; \
+	exit $$status
+
+
+# The small cases in tests/cases: `make cases`, `make cases CASES="loops:step* initializers"`
+RUN_CASES = python3 tests/check_runner.py && python3 tests/run_cases.py $(if $(JOBS),--jobs $(JOBS)) $(CASES)
+.PHONY: cases
+cases:
+	@$(RUN_CASES)
 
 
 # Single directories: `make test pass/015-for-loop`, `make test pass/350-a tests/fail/181-b`

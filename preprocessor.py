@@ -13,13 +13,13 @@ a directive in a comment is only text, and a comment may follow a directive.
 
 import re
 from dataclasses import dataclass
-from typing import NamedTuple, NoReturn
+from typing import NamedTuple, NoReturn, cast
 
 from errors import CompileError
 
 # What can contain the characters of a comment, and the words that start an ASM block
 _LEXEME = re.compile(r'''"(?:\\.|[^"\\])*"? | '(?:\\[^'\\]+|\\.|[^\\])' | /\* | ; | [.#]?[A-Za-z_]\w* | \s+ | .''', re.VERBOSE)
-_DIRECTIVE = re.compile(r'\s*(\.\w+)(.*)', re.DOTALL)
+_DIRECTIVE = re.compile(r'\s*(\.\w+)\b(?!\s*=)(.*)', re.DOTALL)       # (not .FIELD = value of a union)
 
 
 class PreprocessorError(CompileError):
@@ -47,6 +47,12 @@ class _Conditional:
     in_asm: bool            # inside of an ASM block at the start: every branch begins like this
     asm_after: bool         # the same at the end of the compiled branch
     has_else: bool = False
+
+
+# Names for .define and -D; 6502 and 65C02 are symbols, too.
+def valid_symbol(name: str) -> bool:
+    """A symbol is defined or not, it has no value."""
+    return re.fullmatch(r"[A-Za-z0-9_]+", name) is not None
 
 
 class Preprocessor:
@@ -98,6 +104,8 @@ class Preprocessor:
             raise PreprocessorError(f"Missing symbol in {name}", number, col)
         if len(words) > 1:
             raise PreprocessorError(f"Unexpected text behind {name} {words[0]} (a symbol has no value)", number, col)
+        if not valid_symbol(words[0]):
+            raise PreprocessorError(f"Invalid symbol '{words[0]}' (letters, digits and _ only; a symbol has no value)", number, col)
         return words[0].upper()
 
     def process(self, source: str) -> tuple[str, set[str]]:
@@ -121,8 +129,9 @@ class Preprocessor:
                 self.kept.append(SourceLine(number, line, code, was_asm, rest))
 
         if len(stack) > 1:
-            if self._comment:
-                raise PreprocessorError("Missing */ at EOF", *self._comment)
+            comment = cast(tuple[int, int] | None, self._comment)       # (set while the lines were read)
+            if comment:
+                raise PreprocessorError("Missing */ at EOF", *comment)
             raise PreprocessorError("Unclosed .ifdef/.ifndef (missing .endif)", line=stack[-1].line, col=1)
         return '\n'.join(line.text for line in self.kept), self.defined_symbols
 

@@ -1,5 +1,59 @@
 # Progress Tracker
 
+## Test base, step 3: the new runner (2026-12-20)
+
+- **`tests/run_cases.py`** runs many small cases from one file (`tests/cases/*.zap`); the expectations are `;;` lines next to the source, the
+  results are read by the names of the variables. Compiler and simulator run inside of a process of their own for every variant: 48 cases in 4
+  variants need 1.3 s. The format is described in `tests/README.md`.
+- It checks more than the old one: complete messages and no others, no variable or temporary is read before it was written, random memory and
+  registers at the start, no changes outside of the variables, the stack pointer, exceptions and endless loops of the compiler.
+- **`tests/check_runner.py`** makes 39 mistakes and checks that each of them is reported.
+- `make cases`, and `make tests` runs the cases and the old suite. `compiler.py` has a function `main()`.
+- First bug found by it: **`byte text[6] = "Hi"` left the rest of a variable undefined** (`_emit_string_init()`, `_emit_clear()`); the simulator starts
+  with zeros, so no test could notice it. The same check was made once with all old tests: the compiler never reads a temporary without a value
+  (236 reads, all of variables to which the test itself gives no value).
+
+## Values and their places: one check (2026-12-20)
+
+Decisions of the user: a constant has to fit and an address is never cut to a BYTE, everywhere; a union takes one value;
+strings are rows of BYTE arrays.
+
+- **`sema_shared.check_stored_value()`** is the only check of a value for its place: assignments, arguments, default values, results,
+  initializers, lists, struct literals, `poke()`, the start of a `for` loop. It replaces `check_struct_literal()`, the checks of literals in
+  `sema.py` and `sema_func.py` and the empty `CodeGen._check_constant_fits()`; the message comes from `constfold.fitting_value()`.
+- **Unions**: `ListInit.field` / `StructLiteral.field` is the name in `{.FIELD = value}`; `initializers._union_slots()` adds zeros for the bytes
+  behind a shorter field, so constants, variables and literals at run time have the same bytes.
+- **Strings as rows**: `_string_slots()` turns a string into the values of its row; nothing else had to change in the code generator.
+  `_emit_init_slots()` copies runs of more than 8 constant bytes from ROM, now also for struct literals at run time.
+- The parser reads every `{ … }` with `_parse_list()` (there were three copies). `~p` and `-p` of a pointer are WORD values, not pointers.
+- `CodeGen.check_constant_data()` checks the values of constants that nothing uses.
+- **Simulator** (its own repository): the cycles of every instruction are exact. All 3 610 000 cases of the SingleStepTests by Tom Harte agree in
+  registers, memory and cycles for both CPUs. Found with them: flags and cycles of `ADC` / `SBC` in decimal mode, `JSR` with its operand
+  in the stack.
+
+Tests: `tests/cases/values.zap`, `tests/cases/initializers.zap`. Sources of pass/296–301, 315, 318–320 and 367 had constants or addresses that were cut. The generators
+of the matrices leave such constants out.
+
+## Findings of the language probes solved (2026-12-20)
+
+- **`initializers.py`** (new): `init_slots()` says which value belongs to which element or field. The semantic analysis checks every
+  declaration and every struct literal with it, the code generator takes the places from it. Before there were three partial checks and two
+  ways to lay out the values: for variables `{1,2,3,4,5}` in a `byte z[2][2]` overwrote the next variable, constants were checked.
+  `DeclarationAnalyzer._analyze_declarator()` creates one symbol instead of four copies of the same code.
+- **Tokenizer**: numbers with more than 32 bits are errors, leading zeros are allowed, `%` behind a value is the operator (`a%10`).
+- **Returns**: `FuncAnalyzer._check_return()` runs for every `return`, not only for those at the top level; uninitialized values are found;
+  an ASM block that names a local variable counts as an assignment.
+- **Long expressions**: `_waiting_values()` counts the values that really wait on the stack (it was an estimate from the time of the RPN
+  code); `_static_address()` does not compute types when no address is in the sum (300 operands: 33 s → 1.7 s); recursion limit, and a message
+  with a position for more than 500 nested parentheses.
+- **Optimiser 1.4 to 6.4 times faster** (tests 351, 353, 356, 365: 44.8 → 13.3 s, 11.8 → 2.8 s, 15.1 → 10.4 s, 9.3 → 1.5 s) with nearly the same code: `LoopPass` changed one register per part of the code and analysed everything again. Now
+  changes that do not concern the same value of a register (`_web_of()`, `_take()`) are made together: 212 → 72 rounds for test 351 (45 s → 13 s).
+  `asm_model` keeps the analysis of an operand.
+- Command line: `-D` takes only a symbol, options do not take the next option as their value, a missing `-I` directory is a warning. Constants that
+  depend on each other: "'A' depends on itself: A -> B -> A".
+
+Tests pass/394–396, fail/237–267.
+
 ## Test base, step 1: decisions about the language (2026-12-20)
 
 The plan is `TEST_PLAN.md`. Decisions of the user for five places where the documentation said nothing:

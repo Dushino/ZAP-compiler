@@ -1,0 +1,1 @@
+2:14: error: A string cannot be one element of a BYTE array (one character is 'A')

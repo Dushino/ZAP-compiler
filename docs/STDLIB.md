@@ -243,14 +243,14 @@ Searches up to `max` characters of string `ptr` for `val`. Stops at null termina
 #### `proc memcpy(byte^ dst, byte^ src, const word len)`
 
 Copies `len` bytes from `src` to `dst`. Overlapping regions are copied correctly (backwards when `dst > src`).
-Whole pages of 256 bytes take about 14 cycles per byte forwards and 16 backwards, the rest 18 and 16; one call costs
-about 40 cycles more. A separate routine for blocks shorter than 256 bytes would save only about 10 cycles per call.
+Whole pages of 256 bytes take about 14 cycles per byte forwards and 16 backwards, the rest 18 and 17; one call with its
+arguments costs about 90 cycles more forwards and 160 backwards. A separate routine for blocks shorter than 256 bytes would save only about 10 cycles per call.
 
 ---
 
 #### `proc memset(byte^ dst, const byte val, const word len)`
 
-Fills `len` bytes starting at `dst` with `val`: about 9 cycles per byte in whole pages, 11 for the rest.
+Fills `len` bytes starting at `dst` with `val`: about 9 cycles per byte in whole pages, 11 for the rest; one call costs about 70 cycles more.
 
 ```zap
 memset(@screen_buf, 0, 1000)   ; clear 1000 bytes

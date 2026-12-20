@@ -1,0 +1,7 @@
+{
+    "max_cycles": 100000,
+    "verbose": true,
+    "dump_memory": [
+        "0x0700-0x07E3"
+    ]
+}

@@ -56,7 +56,7 @@ proc main()
     wp = @s.w
     wp^ = p
     r[9] = s.w == p
-    s.b[1] = p
+    s.b[1] = LOW(p)
     r[10] = s.b[1] == LOW(p)
     l = p
     r[11] = LOWW(l) == p

@@ -174,21 +174,21 @@ for a struct and a variable. A name marked `#NOEXPORT` may be the same as a name
 
 Checked with `-` (65C02) and `-6502 -O1`, both behave the same. "Decision" = the documentation said nothing, decided by the user on 2026-12-20 (step 1 of the plan).
 
-[ ] **Numbers above 32 bits are cut off without a message**: `rl[0] = 4294967296` stores 0, `$1FFFFFFFF` stores $FFFFFFFF, `long a = $123456789`, `if a == 4294967296` is true for a = 0. `const` and `case` do report it
+[x] **Numbers above 32 bits are cut off without a message**: `rl[0] = 4294967296` stores 0, `$1FFFFFFFF` stores $FFFFFFFF, `long a = $123456789`, `if a == 4294967296` is true for a = 0. `const` and `case` do report it — DONE 2026-12-20 (fail/237, 238)
 [x] **`for i = 5 to 9 step 0` runs 0 times, with a variable `step s` (s = 0) it runs without end.** A constant 0 (also a named one) is taken as a negative step: `BCC end` / `BCS body`; `for i = 9 to 5 step 0` runs. Decision: a constant step 0 is an error; a variable step is not checked (documented) — DONE 2026-12-20 (fail/229, 230)
-[ ] **Too many or too few values in a nested initializer are accepted**: `byte z[2][2] = {{1,2,3},{4}}` is stored as 1 2 3 4 (the rows shift), `{{1,2},{3}}` gets a 0, `{{1,2},{3,4},{5,6}}` loses the last row. With one dimension it is an error ("Array initializer size mismatch")
+[x] **Too many or too few values in a nested initializer are accepted**: `byte z[2][2] = {{1,2,3},{4}}` is stored as 1 2 3 4 (the rows shift), `{{1,2},{3}}` gets a 0, `{{1,2},{3,4},{5,6}}` loses the last row. With one dimension it is an error ("Array initializer size mismatch") — DONE 2026-12-20 (`initializers.py`, pass/395, fail/239–247)
 [x] **The number of bits of a shift: only the low byte of a WORD variable counts**: `a >> s` with s = 256 gives a, `a >> 256` gives 0. Decision: all bits count, as for a constant — DONE 2026-12-20 (pass/390–392, `combo.py --shift`); BYTE sums as a count (`b1 << (b2 + b3)` into a WORD) were wrong, too
-[ ] `byte z[65536]`, `byte z[70000]` and `byte z @$12345` are accepted, the error comes from ca65 without a position in the ZAP source
-[ ] Long expressions end with a Python exception: a sum of 300 operands or 400 parentheses → "1:1: error: RecursionError: maximum recursion depth exceeded"
-[ ] A sum of 20 WORD variables is rejected: "Expression too complex: requires 19 temporary slot(s) but hard limit is 16"; a chain of `+` needs no temporaries (100 BYTE variables are accepted)
+[x] `byte z[65536]`, `byte z[70000]` and `byte z @$12345` are accepted, the error comes from ca65 without a position in the ZAP source — DONE 2026-12-20 (fail/251–253)
+[x] Long expressions end with a Python exception: a sum of 300 operands or 400 parentheses → "1:1: error: RecursionError: maximum recursion depth exceeded" — DONE 2026-12-20 (fail/266; 300 operands 1.7 s)
+[x] A sum of 20 WORD variables is rejected: "Expression too complex: requires 19 temporary slot(s) but hard limit is 16"; a chain of `+` needs no temporaries (100 BYTE variables are accepted) — DONE 2026-12-20: `_waiting_values()` counts what really waits
 [x] `proc main(byte a)` is accepted, nobody passes the argument. Decision: an error — DONE 2026-12-20 (fail/231)
 [x] `struct S` without fields is accepted, `SIZEOF(S)` is 0. Decision: an error, also for a union — DONE 2026-12-20 (fail/233, 234)
-[ ] `-D X=5` is accepted in silence (the symbol is `X=5`); `.define X 5` is an error since 2026-12-20. The same for `-D 5`; `-I` with a directory that does not exist says nothing
-[ ] `byte z[-1]`: "Array size required" instead of "Array dimension must be positive"
-[ ] grammar.ebnf allows `SIZEOF(byte)` (`type_or_ident`), the compiler rejects it: "Expected expression, got type 'BYTE'"
+[x] `-D X=5` is accepted in silence (the symbol is `X=5`); `.define X 5` is an error since 2026-12-20. The same for `-D 5`; `-I` with a directory that does not exist says nothing — DONE 2026-12-20 (fail/263–265; `-I`: a warning)
+[x] `byte z[-1]`: "Array size required" instead of "Array dimension must be positive" — DONE 2026-12-20 (fail/254, 255)
+[x] grammar.ebnf allows `SIZEOF(byte)` (`type_or_ident`), the compiler rejects it: "Expected expression, got type 'BYTE'" — DONE 2026-12-20: the grammar names only structs and unions, as the reference does
 [x] A member of an enum cannot use an earlier member of the same enum (`B = A + 2` "Undefined variable 'A'", `B = E.A + 2` "Constant expression required"). Decision: allowed, written `E.A` as everywhere else — DONE 2026-12-20 (pass/389, fail/235)
-[ ] `a %10` is the binary number 2 behind `a`, not a modulo: "Expected identifier or '(' in assignment target". Document it at `%` (a space is needed) or give a better message
-[ ] **The optimiser is very slow for large routines**: tests/pass/351 (876 lines) needs 45 s with `-O1` and 0.42 s without (nothing else running); then 356, 353, 365. Find out why
+[x] `a %10` is the binary number 2 behind `a`, not a modulo: "Expected identifier or '(' in assignment target". Document it at `%` (a space is needed) or give a better message — DONE 2026-12-20 (pass/394)
+[x] **The optimiser is very slow for large routines**: tests/pass/351 (876 lines) needs 45 s with `-O1` and 0.42 s without (nothing else running); then 356, 353, 365. Find out why — DONE 2026-12-20: 45 s → 13 s; it analysed the whole program after every changed loop. Now one change per web of a register in a round (212 → 72 rounds), and instructions are analysed once per text
 
 Found while the decisions were carried out (2026-12-20):
 
@@ -196,9 +196,37 @@ Found while the decisions were carried out (2026-12-20):
 [x] **`x * 0` loses the width of x**: `byte q = (z * 0 + a + b) / 2` with a WORD z is computed in 8 bits (22 instead of 150 for a = 200, b = 100) — DONE 2026-12-20 (pass/393)
 [x] A constructor of a module with a parameter is accepted (`proc constructor(byte a)`), nobody passes the argument; the same as `main` — DONE 2026-12-20 (fail/232)
 [x] `1 << (N - 2)` with N = 1: "Negative shift count in constant expression" is reported at 1:1 (folding drops the position of the nodes); `a << -1` with a variable a is accepted and gives 0 — DONE 2026-12-20 (fail/236)
-[ ] Constants that depend on each other in a circle (`const byte C = D`, `const byte D = C`; an enum value that uses a constant made of the same enum) are reported as "Undefined variable 'D'"
+[x] Constants that depend on each other in a circle (`const byte C = D`, `const byte D = C`; an enum value that uses a constant made of the same enum) are reported as "Undefined variable 'D'" — DONE 2026-12-20 (fail/159, 261, 262)
 [x] `irqfuzz.py`: every third program was rejected since structs and variables need different names (30b1f4bc, 2026-12-19; `S p` instead of `S_T p`), so a third of the checks was missing. Were other generators forgotten, too? — DONE 2026-12-20: corrected, 120 programs ok; all other generators run without rejected programs
-[ ] The simulator does not count the extra cycles of taken branches and page crossings (its README says so), so cycles are only comparable between versions of the same program; decide before step 4 records cycles
+[x] **Too many values of a flat list write behind the array**: `byte z[2][2] = {1,2,3,4,5}` stores 5 bytes (variables; const is an error), the next variable is overwritten — DONE 2026-12-20 (fail/242)
+[x] **Strings in lists store parts of their address**: `byte z[2][3] = {"ab","cd"}`, a `byte a[3]` field with "ab" (variables; const is an error) — DONE 2026-12-20 (fail/245)
+[x] Lists and values mixed (`{{1,2},3,4}`), lists for scalars (`byte z[3] = {{1},{2},{3}}`) are accepted for variables, const is an error; the size `[]` of any dimension is replaced by the number of outer values (`byte z[][3]`) — DONE 2026-12-20 (fail/243, 244, 248)
+[x] (DONE 2026-12-20) **An address is stored into a BYTE without a message**: `b = "A"` (meant was 'A'), `b = @w`, `b = ptr`, `f("ab")` with a BYTE parameter; a WORD argument for a BYTE parameter is an error, and so is an address in constant BYTE data. **Decided by the user 2026-12-20: an error everywhere** (assignment, argument, default value, return, initializer, list, poke)
+[x] (DONE 2026-12-20) **A constant that does not fit is handled in two ways** (BYTE target; "cut" = low byte without a message; `CodeGen._check_constant_fits()` checks nothing). **Decided by the user 2026-12-20: an error everywhere**, with one check for all places
+
+    | value | variable = | const | x = v | argument | return | list | poke |
+    |---|---|---|---|---|---|---|---|
+    | `300` | error | error | cut | error | error | cut | error |
+    | `200 + 100`, `-129` | cut | error | cut | cut | error | cut | cut |
+    | `BIG` (const word 300) | cut | error | cut | error | error | cut | error |
+
+    The reference documents `byte e = 200 + 56` as 0, and says in "Constant Expressions" that a value must fit into its place
+[x] (DONE 2026-12-20) An initializer of a union needs a value for every field, the later ones overwrite the first (`U u = {1,2}` is 2). **Decided by the user 2026-12-20**: the initializer is optional; a value without a name belongs to the first field (number 0), another field is chosen by its name as in C: `U u = {.w = $1234}`. The bytes behind a shorter field are 0
+[x] `const byte t[3] = 5` is accepted as a scalar constant; a string for an array with two dimensions may be longer than the array (`byte t[2][2] = "abcdef"`, and `const byte t[2] = "abc"`) — DONE 2026-12-20 (fail/249, 250)
+[x] **`return` inside of `if`, loops and `switch` is not checked**: `func byte f()` with `if w`, `return p1` (a struct), `return 300`, `return` without a value; only returns at the top level are — DONE 2026-12-20 (fail/256–258)
+[x] **`return u` with a local variable that has no value is accepted** (the check of uninitialized variables skips returns) — DONE 2026-12-20 (fail/260)
+[x] A local variable that only an ASM block writes counts as uninitialized (`STA _F$U` … `v = u` is rejected) — DONE 2026-12-20 (pass/396, fail/267)
+[x] Values in a struct literal are not checked where it is used (`return {1, undefined}`), only when the code is generated — DONE 2026-12-20 (fail/259)
+[x] (DONE 2026-12-20) (agreed by the user 2026-12-20) Strings as rows of BYTE arrays (`const byte names[3][6] = {"one","two","three"}`) and for BYTE array fields, filled with 0 as in one dimension
+[ ] Constant arithmetic above 32 bits in a comparison: `if l == $FFFFFFFF + 1` compares with the low 32 bits (true for l = 0) (step 11)
+[x] Numbers with leading zeros (`007`) end with a Python exception: "1:1: error: ValueError: invalid literal for int() with base 0". They are decimal — DONE 2026-12-20 (pass/394)
+[x] `a%10`, `low(w)%10`, `m[0]%10` without spaces are an error, `%10` is taken as a binary number also behind an operand; `a%2` works (the general form of the item about `a %10`) — DONE 2026-12-20 (pass/394)
+[ ] The optimiser still analyses the whole program in every round (13 s for 876 lines). When it matters: analyse only the routines that changed, the summaries of the others stay valid
+[x] (DONE 2026-12-20) The simulator does not count the extra cycles of taken branches and page crossings (its README says so), so cycles are only comparable between versions of the same program. **Decided by the user 2026-12-20: count them**, before step 4 records cycles. Checked with the SingleStepTests by Tom Harte (3 610 000 cases). The simulator has to be committed and installed by the user (`make_dist.sh`); the suite passes with both versions
+[x] (DONE 2026-12-20, `tests/cases/initializers.zap`) **`byte text[6] = "Hi"` does not fill the rest of a variable with 0**, as the reference says (constants do). Found 2026-12-20 by the new runner, which fills the memory with random bytes; the simulator starts with zeros, so no test noticed it. All old tests were run once with random memory and a check of reads before the first write: 236 variables get no value from the test itself, no temporary of the compiler is concerned
+[x] (DONE 2026-12-20) The cycles per byte of `memcpy` and `memset` in docs/STDLIB.md were measured without the cycles of taken branches: measure again with the new simulator (found 2026-12-20)
+[x] (DONE 2026-12-20) The parser has the code for a list `{ … }` three times (`parse_init_value`, the initializer of a declarator, struct literals): one function (found 2026-12-20)
+[x] (DONE 2026-12-20) The initializer of a constant array or struct is only checked when the code generator needs its data: a wrong value in an unused constant is not reported (found 2026-12-20)
 
 ## Follow-ups of optimisation C1 — indexed addressing of small arrays (2026-12-10)
 

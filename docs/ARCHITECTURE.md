@@ -89,7 +89,7 @@ Output assembly (.s)    ca65 format
 | `token_types.py` | ~30 | Token type constants |
 | `parser.py` | ~1800 | Recursive-descent parser → AST |
 | `ast_nodes.py` | ~610 | AST dataclass definitions |
-| `sema.py` | ~1000 | Declaration, struct, and enum analysis |
+| `sema.py` | ~750 | Declaration, struct, and enum analysis |
 | `sema_expr.py` | ~600 | Expression type checker |
 | `sema_proc.py` | ~330 | Procedure body analysis |
 | `sema_func.py` | ~320 | Function body analysis; return type validation |
@@ -97,11 +97,12 @@ Output assembly (.s)    ca65 format
 | `symbols.py` | ~360 | Symbol tables, `SemType`, `StructInfo`, `ProcSymbol` |
 | `constfold.py` | ~210 | Constant expression folding |
 | `constsubst.py` | ~90 | Const/enum → literal substitution |
+| `initializers.py` | ~130 | Which value of an initializer belongs to which element or field |
 | `dce.py` | ~100 | Dead code elimination |
 | `jump_threading.py` | ~110 | Jump chain threading |
 | `label_cleanup.py` | ~90 | Unused label removal |
 | `regopt.py` | ~850 | Register / flag / memory value tracking pass (-O1) |
-| `asm_flow.py` | ~1350 | Control flow graph of the assembly, summaries of routines, facts across labels, loops (-O1) |
+| `asm_flow.py` | ~1770 | Control flow graph of the assembly, summaries of routines, facts across labels, loops (-O1) |
 | `asm_model.py` | ~280 | Model of one 6502/65C02 instruction: operand, registers, flags and memory it uses |
 | `asm_blocks.py` | ~60 | Hides user ASM blocks from the text passes |
 | `codegen_expr.py` | ~9450 | Code generation + control-flow passes |
@@ -349,10 +350,15 @@ structs uses `_gen_two_addresses()` with `MEMCMP`.
 out by the declared types: nested structs, array fields, LONG and pointer fields,
 multi-dimensional arrays. Equal data are stored once.
 
-`_init_slots()` is the only place that assigns the values of an initializer list to memory
-(offset, type, expression). It serves constant data, initialized variables and struct
-literals; computed values go through `_emit_init_value()` → `_gen_store_value()` like the
-right side of an assignment.
+`initializers.init_slots()` is the only place that assigns the values of an initializer list to elements and fields
+(offset, type, expression); a string in `byte` data is expanded to its characters, a union gets one value and zeros behind it.
+The semantic analysis checks every declaration and every struct literal with it, the code generator (`_init_slots()`) takes the places for constant data, initialized
+variables and struct literals from it; computed values go through `_emit_init_value()` → `_gen_store_value()` like the
+right side of an assignment. More than 8 constant bytes in a row are copied from ROM (`_emit_init_slots()`).
+
+`sema_shared.check_stored_value()` is the only check of a value for its place (assignment, argument, default value, result,
+element of a list, `poke()`, start of a `for` loop): a constant has to fit (`constfold.fitting_value()`), an address does not fit
+into a BYTE.
 
 ### Parameter Passing
 
@@ -487,7 +493,10 @@ finds something, and the analysis starts again:
 Conditions: the register and N/Z are dead where the new load is inserted; the number of inserted
 loads is not higher than the number of removed ones; volatile variables and variables written
 by an interrupt handler (`#INTERRUPT`, code that ends with `RTI` or jumps to an unknown address) are not
-considered, unless only this handler uses them (`InterruptContexts.private_labels()`). Two changes that could influence each other are never made after one analysis.
+considered, unless only this handler uses them (`InterruptContexts.private_labels()`). Two changes that could influence each other are
+never made after one analysis. The steps 3 to 5 concern only the value that a register has between its writes: these places belong to one
+*web* (`_web_of()`), and every web is changed at most once (`_take()`). The counter of a loop is put into a register in all loops
+without a common node at the same time. A new analysis costs more than all rewrites, so the number of rounds decides about the time.
 
 Tests: `generated_tests/flow/asmfuzz.py` (random assembly, both versions run in an emulator),
 `fuzz.py` (random ZAP programs in four variants), `check_loops.py` (what stays in a loop),

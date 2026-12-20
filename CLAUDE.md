@@ -29,6 +29,10 @@ python3 compiler.py -6502 -O1 source.zap -o out.s
 # Run all tests (pass + fail), in parallel (JOBS=n limits the number of processes)
 make tests
 
+# Run only the small cases of tests/cases (a few seconds), or some of them
+make cases
+make cases CASES="initializers:string*"
+
 # Run only some test directories
 make test tests/pass/245-math
 make test "pass/35*" fail/181-procedure-returns-value
@@ -46,7 +50,14 @@ Compiler flags: `-6502` (target 6502 vs default 65c02), `-O1` (peephole optimisa
 
 ## Test System
 
-### Structure
+### Cases (new format, for all new tests)
+`tests/cases/*.zap`: many small programs in one file, each with `;; case NAME  rule: ID` in front of it and `;; expect n = 3`,
+`;; error 4:9: message` or `;; warning …` lines. `tests/run_cases.py` runs them in 4 variants, `tests/check_runner.py` checks the runner.
+The format is described in `tests/README.md`. Write the expected value down **before** running the compiler, from the rule in the
+reference. The runner also reports variables that are read before they have a value and changes outside of the variables.
+`TEST_PLAN.md` is the plan for the new test base.
+
+### Structure of the older tests (frozen, nothing is added to them)
 ```
 tests/
   pass/NNN-name/     ← should compile and produce correct output
@@ -120,7 +131,7 @@ Run after changing what is placed in zero page: `smallzp.py` (all pass tests wit
 different sizes, ~5 min).
 
 ### Rules for new tests
-- New regression tests go in `tests/pass/` or `tests/fail/` in their own numbered subdirectory.
+- New regression tests are cases in `tests/cases/`.
 - All existing pass tests must still pass; all fail tests must still fail with the exact error message, line, and column.
 - After changing a pass test, update its `.ref` to match the new simulator output.
 - Temporary/development files go in `generated_tests/`, not in the project root.
@@ -147,6 +158,7 @@ Source text
   ├─ sema_proc.py       Procedure parameters + local validation
   ├─ sema_func.py       Function return-type enforcement
   ├─ sema_expr.py       ExprTypeChecker — computes BYTE/WORD/LONG for every expr
+  ├─ initializers.py    Which value of an initializer belongs to which element or field (sema and codegen)
   │
   ├─ constsubst.py      Replace const references with literals
   ├─ constfold.py       Fold compile-time arithmetic
@@ -191,7 +203,10 @@ This is the largest and most complex file. Key concepts:
   that may call something runs; `_gen_with_saved_left()` decides.
 - **Copies of blocks** (structs, arrays, initial values): only `_emit_block_copy()`.
 - **Constants**: `sema.eval_const_expr()` is the only evaluator for places that need a constant (const, enum, array size, address, case); `constfold.eval_binary` shares the operators. `IntLiteral.complement` marks the result of `~`: take its value with `const_value(lit, width)`. A negative literal has ones in all higher bits — never zero-extend it from its type.
-- **`_init_slots`** / `_emit_init_value`: the only assignment of initializer values to memory.
+- **`sema_shared.check_stored_value()`**: the only check of a value for its place (assignment, argument, default, result, list, `poke`, start
+  of `for`): a constant has to fit, an address does not fit into a BYTE. Generators of random programs must not write such constants.
+- **`initializers.init_slots`** / `_emit_init_value`: the only assignment of initializer values to memory; sema checks with the same
+  function, so a wrong form must never be found only by the code generator.
 - **Default arguments** are filled into the AST by `compiler_pipeline._fill_default_args`; codegen never sees a missing argument.
 - **`_volatile_access`**: set while code for data behind a `volatile` pointer, `PEEK` or `POKE` is emitted; `emit()` then marks indirect accesses with `; volatile access` for regopt.
 
@@ -229,7 +244,7 @@ that you want to fix right away, and for suspicions that still have to be checke
 | Grammar / implementation / docs | `examples/` cross-check |
 | Every function/method added | Short one-line comment before the `def` |
 | Memory-worthy insight | `memory/MEMORY.md` |
-| New language feature | New regression tests in `tests/pass/` AND `tests/fail/` |
+| New language feature | New cases in `tests/cases/`: what it allows AND what it forbids |
 
 ---
 

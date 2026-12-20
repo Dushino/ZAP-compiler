@@ -38,6 +38,7 @@ class Parser:
         self.cur: Token = self.tokens[0] if self.tokens else Token(TOK_EOF, "", 1, 1)
         self.pos = 0
         # Debug maps
+        self.nesting: int = 0               # depth of the expression that is parsed
         self.current_proc_name: str | None = None
         self.handler_blocks: list[Token] | None = None  # ASM blocks of the procedure with #INTERRUPT that is being parsed
         # Statement source: id(node) -> (filename, line, col, line_text)
@@ -733,27 +734,35 @@ class Parser:
         
         return Parameter(TypeNode(type_base, is_pointer), name, is_array, default_value, name_line, name_col, filename=self.filename)
 
-    def parse_init_value(self):
-        """Parse an initializer value: either a nested list { ... } or an expression."""
-        if self.cur.type == TOK_LCURLY:
-            # Nested list initializer — capture position of opening brace
-            init_line = self.cur.line
-            init_col = self.cur.col
+    # List { value, ... } or { .FIELD = value }.
+    def _parse_list(self) -> ListInit:
+        """A comma behind the last value is allowed.  The semantic analysis checks the number of values."""
+        line, col = self.cur.line, self.cur.col
+        self.expect(TOK_LCURLY)
+        if self.cur.type == TOK_OP and self.cur.value == ".":
             self.advance()
-            values = []
+            field_name: str = self.cur.value
+            self.expect(TOK_IDENT)
+            self.expect(TOK_EQU)
+            values: list[Expr | InitValue] = [self.parse_init_value()]
+            if self.cur.type == TOK_DELIM and self.cur.value == ',':
+                self.advance()
             if self.cur.type != TOK_RCURLY:
-                values.append(self.parse_init_value())
-                while self.cur.type == TOK_DELIM and self.cur.value == ',':
-                    self.advance()
-                    # Allow trailing comma
-                    if self.cur.type == TOK_RCURLY:
-                        break
-                    values.append(self.parse_init_value())
-            self.expect(TOK_RCURLY)
-            return ListInit(values, line=init_line, col=init_col)
-        else:
-            # Regular expression
-            return self.parse_expr()
+                self.error("Only one field of a union can have a value")
+            self.advance()
+            return ListInit(values, line=line, col=col, field=field_name)
+        values: list[Expr | InitValue] = []
+        while self.cur.type != TOK_RCURLY:
+            values.append(self.parse_init_value())
+            if self.cur.type != TOK_DELIM or self.cur.value != ',':
+                break
+            self.advance()
+        self.expect(TOK_RCURLY)
+        return ListInit(values, line=line, col=col)
+
+    def parse_init_value(self) -> Expr | ListInit:
+        """Parse an initializer value: either a nested list { ... } or an expression."""
+        return self._parse_list() if self.cur.type == TOK_LCURLY else self.parse_expr()
 
     def parse_declaration(self) -> Declaration:
         """Parse a variable declaration with modifiers and declarators."""
@@ -838,8 +847,7 @@ class Parser:
                 if not _is_sqb("]"):
                     array_sizes.append(self.parse_expr())
                 else:
-                    # [] → infer size from initializer
-                    array_sizes.append(IntLiteral(-1))
+                    array_sizes.append(None)        # [] → size from the initializer
                 _expect_sqb("]")  # closing ]
 
             # For backward compatibility, keep array_size for single dimension
@@ -855,21 +863,7 @@ class Parser:
 
                     # list initializer { ... }
                     if self.cur.type == TOK_LCURLY:
-                        # Capture position of opening brace
-                        init_line = self.cur.line
-                        init_col = self.cur.col
-                        self.advance()
-                        values = []
-                        if self.cur.type != TOK_RCURLY:
-                            values.append(self.parse_init_value())
-                            while self.cur.type == TOK_DELIM and self.cur.value == ',':
-                                self.advance()
-                                # Allow trailing comma
-                                if self.cur.type == TOK_RCURLY:
-                                    break
-                                values.append(self.parse_init_value())
-                        self.expect(TOK_RCURLY)
-                        init = ListInit(values, line=init_line, col=init_col)
+                        init = self._parse_list()
                         continue
 
                     # string initializer
@@ -1254,7 +1248,19 @@ class Parser:
         """Parse a full expression using precedence climbing."""
         return self.parse_logic_or()
 
+    _MAX_NESTING: int = 500     # parentheses and unary operators inside of each other
+
     def parse_factor(self):
+        """One operand; the depth is limited, because it is followed by recursion."""
+        self.nesting += 1
+        if self.nesting > self._MAX_NESTING:
+            self.error("Expression is nested too deeply")
+        try:
+            return self._parse_factor()
+        finally:
+            self.nesting -= 1
+
+    def _parse_factor(self):
         """Parse a primary expression and unary operators."""
         # Handle unary operators (prefix)
         if self.cur.type == TOK_AT:
@@ -1379,19 +1385,8 @@ class Parser:
             return node
 
         if self.cur.type == TOK_LCURLY:
-            lit_line: int = self.cur.line
-            lit_col: int = self.cur.col
-            self.advance()
-            values = []
-            if self.cur.type != TOK_RCURLY:
-                values.append(self.parse_init_value())
-                while self.cur.type == TOK_DELIM and self.cur.value == ',':
-                    self.advance()
-                    if self.cur.type == TOK_RCURLY:
-                        break
-                    values.append(self.parse_init_value())
-            self.expect(TOK_RCURLY)
-            return StructLiteral(values, line=lit_line, col=lit_col, filename=self.filename)
+            lst = self._parse_list()
+            return StructLiteral(lst.values, line=lst.line, col=lst.col, filename=self.filename, field=lst.field)
 
         if self.cur.type == TOK_LBRACE:
             self.advance()

@@ -18,14 +18,13 @@
 
 ## Tests
 
-- [ ] I added a regression test (pass test, fail test, or both)
+- [ ] I added a regression test (a case in `tests/cases/`)
 - [ ] I ran the full test suite (`make tests` / `make.bat tests`) and all 4 variants pass
   - [ ] 65C02 default
   - [ ] 6502 (`-6502`)
   - [ ] 65C02 + O1 (`-O1`)
   - [ ] 6502 + O1 (`-6502 -O1`)
-- [ ] For new features: added at least one test in `tests/pass/` and one in `tests/fail/`
-- [ ] For fail tests: `.err` file matches the compiler's output exactly (line:column included)
+- [ ] For new features: added at least one case for what it allows and one for what it forbids
 
 ## Documentation
 

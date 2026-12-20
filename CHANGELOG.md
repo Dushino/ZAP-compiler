@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `.incbin` outside of procedures, as documented; it was rejected as an unknown directive.
 - The value of an enum member can use the members above it: `BOTH = Flags.READ | Flags.WRITE`.
+- `byte a[][3] = {{1,2,3},{4,5,6}}`: the size of the first dimension is taken from the initializer.
+- **Strings as rows of `byte` arrays and as array fields**: `const byte names[][6] = {"one", "two", "three"}`,
+  `Player p = {"Ann", 100}`. The rest of the row is 0.
+- **Initializers of unions** name the field: `U u = {.w = $1234}`; without a name the value belongs to the first field.
+- `%` behind a value is the operator also without spaces: `a%10` (it was read as the binary number 2).
 
 ### Changed
 
@@ -25,6 +30,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enum members and `sizeof()` of a type marked `#noexport` cannot be used in other files any more.
 - Errors instead of silence: a `for` loop with the constant step 0, parameters of `main()` and of a constructor, a struct or
   union without fields, a negative constant count of a shift of a variable.
+- **Every list of an initializer needs exactly as many values as the array has elements**, also a row of an array with several
+  dimensions and an array field of a struct. Missing values were 0, surplus ones moved the following values. Also errors for variables
+  now, as for constants: lists and values mixed, strings in lists for `byte` arrays, lists for single numbers.
+- **A constant that does not fit into its place is an error everywhere**: `x = 300`, `byte e = 200 + 56`, `f(200 + 100)`,
+  `byte a[2] = {1, 300}`, `poke(p, 256)`, `for b = 300 to …`. Some places stored the low byte without a message. Use `LOW()`.
+- **An address does not fit into a `byte`**: `b = "A"` (one character is `'A'`), `b = @w`, `b = pointer`, also in arguments, results
+  and lists. Use `LOW()` or `HIGH()`. The distance of two pointers and `~p`, `-p` are numbers.
+- A union is initialized with one value. It needed a value for every field and stored them one over the other.
+- The values of constant arrays and structs are checked also when nothing uses them.
+- Numbers above 32 bits, addresses above `$FFFF` and arrays that do not fit into memory are errors at their place in the source.
+- `return` is checked everywhere in a function, not only at its end: type, size of a constant, missing value, uninitialized variables.
+- `-D X=5` is an error, `-I` with a directory that does not exist a warning. Constants that depend on each other are reported as such.
+- Sums can be as long as you like; only values that wait for a right operand are limited (16).
+- `-O1` compiles large procedures 1.4 to 6.4 times faster (measured with the four slowest tests).
 
 ### Fixed
 
@@ -33,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A parameter or a local struct variable with the name of an enum: `e.p` read the enum member instead of the field.
 - **`a << n` and `a >> n` used only the low byte of the count**: a count of 256 in a `word` gave `a` instead of 0, and
   `b << (c + d)` was wrong when the sum exceeded 255.
+- **Too many values in one list for an array with several dimensions overwrote the next variable** (`byte z[2][2] = {1,2,3,4,5}`).
+- **`byte text[6] = "Hi"` did not set the rest of a variable to 0**, only of a constant.
+- **Numbers above 32 bits were cut off without a message**: `l = 4294967296` stored 0.
+- A local variable that only an `asm` block writes counted as uninitialized.
+- Python exceptions for `007`, for sums of 300 operands and for 80 parentheses.
 - **`f() * 0` did not call `f()`**, and `w * 0` with a `word` `w` did not count for the width of the expression.
 - "Undefined variable 'ICCOM_COMMANDS'" for programs with `fopen()` / `fclose()`: an enum member in a call whose result
   is overwritten at once.

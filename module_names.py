@@ -15,7 +15,7 @@ Only names that exist more than once are changed.  Messages show the name of the
 
 import re
 from dataclasses import replace
-from typing import Any, Iterator
+from typing import Any, Iterator, cast
 
 from ast_nodes import (AsmBlock, CallExpr, CallStmt, Declaration, EnumDecl, FuncDecl, Identifier, Program, ProcDecl,
                        StructDef, TypeNode)
@@ -134,9 +134,8 @@ def _rename_globals(m, names: dict[str, str]) -> None:
             node = renamed(node, set(), moved)
         if isinstance(node, Declaration):
             return replace(node, declarators=[replace(x, name=names.get(x.name.upper(), x.name)) for x in node.declarators])
-        if getattr(node, 'name', '').upper() in names:
-            return replace(node, name=names[node.name.upper()])
-        return node
+        name: str = getattr(node, 'name', '').upper()
+        return replace(cast(Any, node), name=names[name]) if name in names else node
 
     moved: list[tuple[Any, Any]] = []
     program.decls = [top(d, moved) for d in program.decls]

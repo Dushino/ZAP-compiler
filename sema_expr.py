@@ -389,9 +389,9 @@ class ExprTypeChecker:
             if t.kind != ExprKind.VALUE and t.kind != ExprKind.ADDR:
                 raise SemanticError("Unary operator requires value", node=expr)
             
-            # For bitwise NOT (~) and arithmetic negation (-), preserve the operand type
+            # For bitwise NOT (~) and arithmetic negation (-), preserve the operand type; of a pointer it is a number
             if expr.op in {UnOp.BNOT, UnOp.NEG}:
-                return ExprType(t.sem_type, ExprKind.VALUE)
+                return ExprType(SemType("WORD", False) if t.sem_type.is_pointer else t.sem_type, ExprKind.VALUE)
 
             # For logical NOT (!), return BYTE
             return ExprType(SemType("BYTE", False), ExprKind.VALUE)

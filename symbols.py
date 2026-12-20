@@ -97,6 +97,13 @@ class StructRegistry:
         """Check if a struct or union with this name is defined."""
         return name.upper() in self._structs
 
+    # Type of a field, of one element for an array field.
+    def element_type(self, f: StructFieldInfo) -> "SemType":
+        """With the struct description for fields that are structs."""
+        base: str = f.base_type.upper()
+        info: StructInfo | None = None if base in ("BYTE", "WORD", "LONG") else self.lookup(base)
+        return SemType(base, f.is_pointer, is_struct=info is not None, struct_info=info)
+
     def is_union(self, name: str) -> bool:
         """Return True if the named type is a union (not a struct)."""
         info = self._structs.get(name.upper())

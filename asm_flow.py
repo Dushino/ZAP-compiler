@@ -24,7 +24,7 @@ anywhere: nothing is known there.
 from __future__ import annotations
 
 import re
-from typing import Any, cast
+from typing import Any, Iterable, cast
 
 from asm_model import (ALL, BRANCH_FLAG, EQU_RE, FLAGS, KNOWN_OPS, LABEL_RE, NZ, STORE_OPS, SYMOFF_RE, VOLATILE_MARK,
                        Ins, Resolver, imm_value, mem_rw, use_def)
@@ -936,7 +936,8 @@ class LoopPass:
         self._moved: set[str] = set()               # registers with a load moved in this pass
         self._closed: set[str] = set()              # ... that relied on facts
         self._taken: dict[str, set[int]] = {'A': set(), 'X': set(), 'Y': set()}     # nodes that use it newly
-        self._used: set[tuple[int, str]] = set()    # (part of the code, register) changed by 3 and 4
+        self._webs: dict[str, list[int]] = {}       # register → web of its value in front of (2i) and behind (2i + 1) node i
+        self._used: set[tuple[str, int]] = set()    # (register, web) changed by the steps 3 to 5
 
     # Find the rewrites; True if there are some.
     def run(self) -> bool:
@@ -1158,8 +1159,7 @@ class LoopPass:
 
     # Number of the connected part of the code (usually one routine) for every node.
     def _connected_parts(self) -> list[int]:
-        """Steps 3 and 4 make a register live in places that they do not check, but never
-        outside of the part, so one change per part and register is safe."""
+        """Two parts have nothing in common but calls."""
         parts = [-1] * len(self.nodes)
         for start in range(len(self.nodes)):
             if parts[start] < 0:
@@ -1172,6 +1172,38 @@ class LoopPass:
                             parts[j] = start
                             work.append(j)
         return parts
+
+    # Places between which a register keeps its value belong to one web.
+    def _web_of(self, r: str) -> list[int]:
+        """Web numbers of the places in front of node i (index 2i) and behind it (2i + 1)."""
+        webs = self._webs.get(r)
+        if webs is None:
+            parent = list(range(2 * len(self.nodes)))
+
+            def find(k: int) -> int:
+                """Representative; the way to it gets shorter."""
+                while parent[k] != k:
+                    parent[k] = k = parent[parent[k]]
+                return k
+
+            for i, follow in enumerate(self.flow.succ):
+                behind = find(2 * i + 1)
+                if r not in self.written[i]:
+                    parent[find(2 * i)] = behind
+                for j in follow:
+                    parent[find(2 * j)] = behind
+            webs = self._webs[r] = [find(k) for k in range(len(parent))]
+        return webs
+
+    # True when no change of this pass concerns the registers at the nodes; then they are taken.
+    def _take(self, nodes: Iterable[int], *registers: str) -> bool:
+        """The steps make a register live, or change a dead one, in places that they do not check, but never
+        outside of the webs at the nodes: one change per web is safe, and so is what it knows about the register."""
+        wanted = {(r, self._web_of(r)[k]) for i in nodes for r in registers for k in (2 * i, 2 * i + 1)}
+        if not wanted.isdisjoint(self._used):
+            return False
+        self._used |= wanted
+        return True
 
     # Line in front of which code for the edge p → i can be put, or None.
     def _place(self, p: int, i: int) -> int | None:
@@ -1286,9 +1318,8 @@ class LoopPass:
         loads = max(groups.values(), key=len)
         touched = {r for i in loop.nodes for part in effects(self.nodes[i]) for r in part}
         for r in 'YX':
-            if (r not in touched and len(places) <= len(loads) and self._unused(loop.heads[0], r)
-                    and not any(r in self.live_in[i] for i in loop.heads)):
-                self._used.add((self._parts[loop.heads[0]], r))
+            if (r not in touched and len(places) <= len(loads) and not any(r in self.live_in[i] for i in loop.heads)
+                    and self._take(loop.nodes | {p for p, _ in loop.entries}, r)):
                 for line in places:
                     self.insert.setdefault(cast(int, line), []).append(f'LD{r} {self.nodes[loads[0][0]][1].operand}')
                 for first, last in loads:
@@ -1311,11 +1342,10 @@ class LoopPass:
                 continue
             r, transfers, others = found
             places = [self._place(p, j) for p, j in others]
-            if (None in places or len(places) > len(transfers) or not self._unused(i, r, 'A')
-                    or any(NZ & self.live_in[j] for _, j in others)
-                    or any(c not in self.innermost or p in self.innermost[c].nodes for p, _ in others for c in transfers)):
+            if (None in places or len(places) > len(transfers) or any(NZ & self.live_in[j] for _, j in others)
+                    or any(c not in self.innermost or p in self.innermost[c].nodes for p, _ in others for c in transfers)
+                    or not self._take({i, test, *transfers, *(k for edge in others for k in edge)}, r, 'A')):
                 continue
-            self._used |= {(self._parts[i], r), (self._parts[i], 'A')}
             self._compare_with(i, r)
             self.delete.update(self.nodes[c][1].idx for c in transfers)
             for line in places:
@@ -1380,8 +1410,7 @@ class LoopPass:
             for head in loop.heads:
                 if not self.flow.entered_from_outside(head):
                     for r in 'YXA':
-                        if self._unused(head, r):
-                            self._keep(loop, head, r)
+                        self._keep(loop, head, r)
 
     # The first load of a register behind a label: (node, value).
     def _first_load(self, head: int, r: str) -> tuple[int, tuple] | None:
@@ -1400,11 +1429,6 @@ class LoopPass:
                 return i, value
             passed.append(i)
         return None
-
-    # True when steps 3 and 4 have not changed the registers in this part of the code yet.
-    def _unused(self, i: int, *registers: str) -> bool:
-        """i is any node of the part."""
-        return not any((self._parts[i], r) in self._used for r in registers)
 
     # Keep the value in the register from the end of the loop to its beginning.
     def _keep(self, loop: Loop, head: int, r: str) -> None:
@@ -1429,10 +1453,12 @@ class LoopPass:
                 if place is None:
                     return
                 places.append(place)
-        used = {r, 'A'} if any(kind == 'test' for kind, _ in changes) else {r}
-        if len(places) > 1 or not places and not changes or not self._unused(head, *used):
+        if len(places) > 1 or not places and not changes:
             return
-        self._used |= {(self._parts[head], x) for x in used}
+        tests = [i for kind, i in changes if kind == 'test']
+        used = {r, 'A'} if tests else {r}
+        if not self._take({head, load, *self.flow.preds[head], *(i for _, i in changes), *(cast(int, self._test(i)) for i in tests)}, *used):
+            return
         for kind, i in changes:
             ins: Ins = self.nodes[i][1]
             if kind == 'test':
@@ -1453,8 +1479,7 @@ class LoopPass:
             value = ('cell', val.key)
             for r in 'YX':
                 if (value in self.facts.before[k][_REG_INDEX[r]] and r not in val.live_out
-                        and self._unused(k, r) and val.idx not in self.replace and self._loaded_again(k, r, value)):
-                    self._used.add((self._parts[k], r))
+                        and val.idx not in self.replace and self._loaded_again(k, r, value) and self._take([k], r)):
                     self.insert.setdefault(val.idx, []).append(f'{val.op[:2]}{r}')
                     self.replace[val.idx] = f'ST{r} {val.operand}'
                     break
@@ -1479,12 +1504,10 @@ class LoopPass:
             if value[0] != 'imm':
                 continue
             up = add.op == 'ADC'
-            again = next((r for r in 'YX' if self._unused(k, r, 'A') and r not in store.live_out
-                          and self._loaded_again(k + 3, r, ('cell', store.key))), None)
+            again = next((r for r in 'YX' if r not in store.live_out and self._loaded_again(k + 3, r, ('cell', store.key))), None)
             if {'A', 'V'} & store.live_out or not any(
                     self._step_by_one(k, r, value[1], up, again == r) for r in 'YX'):
-                if again:
-                    self._used |= {(self._parts[k], again), (self._parts[k], 'A')}
+                if again and self._take(range(k, k + 4), again, 'A'):
                     self.insert.setdefault(store.idx, []).append(f'TA{again}')
                     self.replace[store.idx] = f'ST{again} {store.operand}'
 
@@ -1492,7 +1515,7 @@ class LoopPass:
     def _step_by_one(self, k: int, r: str, n: int, up: bool, again: bool) -> bool:
         """k: the first of the four instructions; again: the variable is loaded into r again."""
         load, flag, add, store = (cast(Ins, self.nodes[k + j][1]) for j in range(4))
-        if r in store.live_out or not self._unused(k, r, 'A'):
+        if r in store.live_out:
             return False
         facts = self.facts.before[k][_REG_INDEX[r]]
         d = next((f[2] if f[0] == 'off' else 0 for f in facts if f[0] in ('cell', 'off') and f[1] == store.key), None)
@@ -1503,9 +1526,8 @@ class LoopPass:
         carry = 'C' in store.live_out
         limit = n if not up else 256 - n            # the carry is (i >= limit)
         if (count < (1 if NZ & store.live_out else 0) or count > (2 if carry else 4 if again else 3)
-                or carry and (d or limit > 255)):
+                or carry and (d or limit > 255) or not self._take(range(k, k + 4), r, 'A')):
             return False
-        self._used |= {(self._parts[k], r), (self._parts[k], 'A')}
         code = [f'CP{r} #${limit:02X}'] if carry else []
         code += [f'{"IN" if up else "DE"}{r}'] * count
         self.insert.setdefault(load.idx, []).extend(code)
@@ -1536,9 +1558,8 @@ class LoopPass:
                     or {'A', 'V', 'C'} & store.live_out):
                 continue
             for r in 'YX':
-                if (r not in store.live_out and self._unused(i, r, 'A')
-                        and ('off', value[1], 1) in self.facts.before[i][_REG_INDEX[r]]):
-                    self._used |= {(self._parts[i], r), (self._parts[i], 'A')}
+                if (r not in store.live_out and ('off', value[1], 1) in self.facts.before[i][_REG_INDEX[r]]
+                        and self._take(range(i, label + 4), r, 'A')):
                     self.replace[load.idx] = f'DE{r}'
                     self.delete |= {cast(Ins, rest[0][1]).idx, sub.idx}
                     self.insert.setdefault(store.idx, []).extend([f'DE{r}'] * number[1])
@@ -1585,6 +1606,7 @@ class LoopPass:
         live: list[frozenset[str]] = []
         changed: set[tuple[int, str]] = set()       # (part of the code, register)
         relied: set[tuple[int, str]] = set()
+        taken: dict[str, set[int]] = {'X': set(), 'Y': set()}       # nodes of the loops where it is a counter now
 
         def visit(loop: Loop) -> None:
             """One loop and those inside."""
@@ -1605,11 +1627,13 @@ class LoopPass:
             called = self._called_parts(loop)
             for r in 'XY':
                 other = self._only_tests(loop, r, needed)
-                if (other is None or any(r in live[i] for i in loop.heads) or (part, r) in changed | relied
-                        or any((c, r) in changed for c in called)):
+                # two loops without a common node do not disturb each other: r is dead in front of and behind them
+                if (other is None or any(r in live[i] for i in loop.heads) or (part, r) in relied
+                        or not taken[r].isdisjoint(loop.nodes) or any((c, r) in changed for c in called)):
                     continue
                 self.breaks_contract = True
                 changed.add((part, r))
+                taken[r] |= loop.nodes
                 relied.update((c, r) for c in called)
                 operand = self.nodes[steps[0]][1].operand
                 for line in places:

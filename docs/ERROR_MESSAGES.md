@@ -291,19 +291,64 @@ error: 'COUNT' is not a const
 ### Constant does not fit
 ```
 error: Constant value 300 (0x12C) does not fit in BYTE (0-255)
-error: Return value 256 (0x100) does not fit in BYTE (0-255)
+error: Constant value -200 does not fit in BYTE (-128 to 255)
+error: Argument 1 of 'DRAW': constant value 300 (0x12C) does not fit in BYTE (0-255)
+error: POKE() value: constant value 300 (0x12C) does not fit in BYTE (0-255)
 error: Enum value 300 out of range for byte
 error: CASE label out of range for BYTE
 ```
-**Cause**: The constant is larger than the type can hold, or a negative constant is lower than -128 (BYTE) or -32768 (WORD).
+**Cause**: The constant is larger than the type can hold, or a negative constant is lower than -128 (BYTE) or -32768 (WORD). The result of constant arithmetic is exact: `200 + 100` is 300. This holds for every place where a value is stored: declarations, lists, assignments, arguments, default values, `return`, `poke()` and the start of a `for` loop.
 **Fix**: Use a wider type or take a part of the value with `LOW()` / `HIGH()`.
+
+### Number does not fit in 32 bits
+```
+error: Number 4294967296 does not fit in 32 bits
+```
+**Cause**: The largest number is 4294967295 ($FFFFFFFF).
+**Fix**: Check the digits.
 
 ### Array initializer size mismatch
 ```
-error: Array initializer size mismatch
+error: Array initializer size mismatch: 3 value(s) for 2 element(s)
 ```
-**Cause**: The number of values differs from the declared size.
-**Fix**: Write all values or leave the size out: `byte a[] = {1, 2, 3}`.
+**Cause**: The number of values differs from the declared size, in the outer list, in the list of one row or in the list of an array field.
+**Fix**: Write all values or leave the first size out: `byte a[] = {1, 2, 3}`.
+
+### Other errors in initializers
+```
+error: Array initializer mixes lists and values
+error: Initializer of an array must be a list
+error: Initializer of a scalar must be an expression
+error: Initializer of struct 'POINT' must be a list
+error: Struct 'POINT' has 2 field(s) but 1 value(s) provided
+error: String length 5 + 1 = 6 exceeds array size 5
+error: A string cannot be one element of a BYTE array (one character is 'A')
+error: Only the size of the first dimension can be left out
+error: Invalid array initializer
+```
+**Cause**: The form of the list does not fit the type: `{{1, 2}, 3, 4}`, a list for one number, one number for an array or a struct, strings in a list for a `byte` array with one dimension, `byte z[2][]`. A string needs a place for its terminating 0, too.
+**Fix**: Write one list for every row, struct and array field, see [Multidimensional Arrays](ZAP_LANGUAGE_REFERENCE.md#multidimensional-arrays).
+
+### Initializers of unions
+```
+error: Union 'U' takes one value, for its first field or for a named one { .FIELD = value }
+error: Union 'U' has no field 'X'
+error: Only one field of a union can have a value
+error: Only a value for a union can name its field
+error: Initializer of union 'U' must be a list
+```
+**Cause**: The fields of a union share their memory, so only one of them can have a value. A struct needs a value for every field in their order, without names.
+**Fix**: `U u = {1}` for the first field, `U u = {.w = $1234}` for another one.
+
+### Array or address outside of the memory
+```
+error: Array 'Z' has 65536 bytes, more than fit into memory
+error: 'Z' has 300 bytes at $FF00 and ends behind $FFFF
+error: Address $12345 does not fit in 16 bits
+error: Array dimension must be positive
+```
+**Cause**: The address space ends at `$FFFF`; a size is at least 1.
+**Fix**: Check the sizes and the address behind `@`.
 
 ### STATIC and CONST cannot be combined
 ```
@@ -434,9 +479,11 @@ error: A constant has no address (only constant arrays and structs are in memory
 ### An address does not fit into a BYTE, use LOW() or HIGH()
 ```
 error: An address does not fit into a BYTE, use LOW() or HIGH()
+error: A string is an address, it does not fit into a BYTE (one character is 'A')
+error: Argument 1 of 'DRAW': an address does not fit into a BYTE, use LOW() or HIGH()
 ```
-**Cause**: The address of a variable or a routine is in the initializer of constant `byte` data.
-**Fix**: Use `low(@name)` and `high(@name)` in two tables, or a table of `word`.
+**Cause**: The value of a pointer, the address of a variable or a routine, or a string is stored into a `byte`.
+**Fix**: A character has single quotes: `b = 'A'`. Use `low(@name)` and `high(@name)` for the parts of an address, or a `word`.
 
 ### SWITCH errors
 ```
@@ -622,10 +669,12 @@ error: Math stack overflow: requires more than 8 slots. Simplify the expression.
 
 ### Expression too complex
 ```
-error: Expression too complex: requires N temporary slot(s) but hard limit is M. Simplify the expression.
+error: Expression too complex: 20 values wait for the right operand at the same time, the limit is 16. Store a part of it in a variable.
+error: Expression is nested too deeply
+error: Expression too long or nested too deeply: store a part of it in a variable
 ```
-**Cause**: Similar to stack overflow — the expression needs more temporary storage than available.
-**Fix**: Split into simpler sub-expressions.
+**Cause**: A left operand waits on the CPU stack while the right one is computed: `a - (b - (c - d))` keeps two values. Long chains such as `a + b + c + …` need none. Parentheses and unary operators can be nested 500 times.
+**Fix**: Store a part of the expression in a variable.
 
 ---
 

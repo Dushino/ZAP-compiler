@@ -308,7 +308,15 @@ class Gen:
         z2, p2 = self.var(self.pick(*self.words, *self.bytes, 'gj'))
         return f'{z2} {op} {z}', f'{p2} {op} ld({p})'
 
+    # A constant has to fit into the place where it is stored (bytes or the mask of a variable).
+    def fitting(self, zap, py, mask):
+        if re.search('[a-z]', zap):
+            return zap, py
+        c = str(eval(zap) & mask)
+        return c, c
+
     def assign(self, name, zap, py):
+        zap, py = self.fitting(zap, py, int(self.mask(name)))
         self.out(f'{name} = {zap}', f"v['{name}'] = ({py}) & {self.mask(name)}")
 
     # A change of a counter that the compiler can, or cannot follow.
@@ -347,6 +355,7 @@ class Gen:
                 op = self.pick('+', '-', '^')
                 self.out(f'{z} {op}= {vz}', f'st({p}, ld({p}) {op} ({vp}))')
             else:
+                vz, vp = self.fitting(vz, vp, (1 << 8 * int(p.rsplit(',', 1)[1])) - 1)
                 self.out(f'{z} = {vz}', f'st({p}, {vp})')
         elif k < 13:
             z, p = self.value()
@@ -576,6 +585,7 @@ class Gen:
         op = self.pick('+', '+', '-', '^', '&', '|')
         k = self.r.randrange(14) if uses else 13
         if k < 2:
+            c &= (1 << 8 * w) - 1                   # a constant has to fit
             self.out(f'{z} = {c}', f'st({p}, {c})')
         elif k < 4:
             self.out(f'{z} = {z2}', f'st({p}, ld({p2}))')

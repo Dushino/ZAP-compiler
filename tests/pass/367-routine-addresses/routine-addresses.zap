@@ -157,7 +157,7 @@ proc main()
     r[10] = total
     r[11] = call_twice(1234)
     ; a called routine changes the index: it is not kept in the loop
-    idx = 290
+    idx = 34
     idx = 2
     vec = @add_all
     for k = 0 to 5

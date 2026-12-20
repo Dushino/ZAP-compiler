@@ -2310,7 +2310,7 @@ The ZAP! compiler performs **definite-assignment analysis** to detect when local
 The compiler tracks the initialization state of all local variables (including procedure and function parameters) and reports an error if a variable is read before it has been assigned a value.
 
 **Reads that are checked** include:
-- Variable use in expressions, returns, and conditions
+- Variable use in expressions, returns (also the values of a struct literal), and conditions
 - Index expressions (e.g., `arr[i]`, where `i` must be initialized)
 - Pointer dereference expressions (the pointer variable must be initialized)
 - Any arithmetic or logical use on the right-hand side
@@ -2373,6 +2373,21 @@ proc test()
     for i = 0 to 10    ; i is initialized by the FOR loop
         result = i     ; OK: i is initialized
     end
+end
+```
+
+#### 4. ASM Blocks
+
+An `asm` block that names a local variable counts as an assignment to it; what the block does with it is not analysed:
+
+```zap
+func byte test()
+    byte x
+    asm
+        LDA #5
+        STA _TEST$X
+    end
+    return x           ; OK: the block names x
 end
 ```
 

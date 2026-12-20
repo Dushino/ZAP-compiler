@@ -162,7 +162,7 @@ end
 proc t0()
     word lvw
     calls = 0
-    (qw + i + 2)^ = 300000
+    (qw + i + 2)^ = 37856
     res[0] = sw[3]
     if sw[2] == 22 && sw[4] == 44 && calls == 0
         ok[0] = 1
@@ -294,7 +294,7 @@ end
 proc t11()
     byte lvb
     calls = 0
-    qb[i + 2] = 300000
+    qb[i + 2] = 224
     res[11] = sb[3]
     if sb[2] == 22 && sb[4] == 44 && calls == 0
         ok[11] = 1
@@ -354,7 +354,7 @@ end
 proc t16()
     word lvw
     calls = 0
-    qw[wi] = 300000
+    qw[wi] = 37856
     res[16] = sw[3]
     if sw[2] == 22 && sw[4] == 44 && calls == 0
         ok[16] = 1

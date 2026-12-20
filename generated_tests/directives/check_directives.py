@@ -131,6 +131,7 @@ def text_and_members():
         add(f'{d} as an enum member', f'enum E\n    {d} = 7\nend\n{RES}proc main()\n    switch E.{d}\n        case E.{d}\n            r = E.{d}\n    end\nend\n', 7)
         add(f'{d} as a field', f'struct S\n    byte q\n    byte {d}\nend\nS v\nS a[3]\nS ^p\n{RES}func S ^f()\n    return @v\nend\nproc main()\n    p = @a[1]\n    v.{d} = 1\n'
             f'    a[1].{d} = 2\n    p^.{d} += 1\n    f()^.{d} += 3\n    r = v.{d} * 16 + a[1].{d}\nend\n', 0x43)
+        add(f'{d} as a named field of a union', f'union U\n    byte q\n    word {d}\nend\nU v = {{\n    .{d} = 7\n}}\n{RES}proc main()\n    v = {{\n.{d}= v.{d} + 1}}\n    r = v.q\nend\n', 8)
     add('in a string', RES + 'byte s[] = "/* .ifdef X"\nproc main()\n    r = s[3]\nend\n/*\n.else\n*/\n', ord('.'))
     add('quotes in character literals', RES + "const byte Q = '\"'\n/*\n.else\n*/\nconst byte P = '\\''\n/*\n.else\n*/\nconst byte C = ';' /*\n.else\n*/\nproc main()\n    r = Q + P + C\nend\n", 34 + 39 + 59)
     add('/* behind a line comment', f'; /*\n.define X\n{WHICH}', 1)
@@ -164,7 +165,7 @@ def colours():
     for where, rule in (('VS Code', re.compile(extension)), ('website', re.compile(website, re.IGNORECASE))):
         for d in DIRECTIVES:
             for text, want in ((f'.{d}', True), (f'    .{d.upper()} x', True), (f'\t.{d.title()}', True), (f'.{d}x', False), (f'E.{d}', False), (f'a[1].{d}', False),
-                               (f'p^.{d}', False), (f'f().{d}', False), (f'x = E.{d.upper()}', False)):
+                               (f'p^.{d}', False), (f'f().{d}', False), (f'    .{d} = 5', False), (f'{{.{d}=5}}', False), (f'x = E.{d.upper()}', False)):
                 if bool(rule.search(text)) != want:
                     fails.append(f'{where}: {text!r} is {"not " if want else ""}coloured as a directive')
     return fails

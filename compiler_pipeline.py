@@ -1644,8 +1644,40 @@ def _analyze_compile_time_decls(program, global_symtab, struct_registry, decl_an
             except SemanticError:
                 failed.append((analyze, node))
         if len(failed) == len(pending):
+            _check_circle([node for _, node in failed])
             failed[0][0](failed[0][1])
         pending = failed
+
+
+# Names of constants, types and variables that a part of the program mentions.
+def _names_in(node: Any) -> set[str]:
+    """Any node or list of nodes."""
+    if isinstance(node, Identifier):
+        return {node.name.upper()}
+    if isinstance(node, (list, tuple)):
+        return set().union(*map(_names_in, node))
+    return set().union(*(_names_in(getattr(node, f.name)) for f in fields(node))) if is_dataclass(node) else set()
+
+
+# Declarations whose values depend on each other.
+def _check_circle(declarations: list) -> None:
+    """declarations: those that could not be analysed.  Without a circle the first one reports what is missing."""
+    by_name = {(d.declarators[0] if isinstance(d, Declaration) else d).name.upper(): d for d in declarations}
+    uses = {name: sorted((_names_in(d) & by_name.keys()) - {name} | ({name} if isinstance(d, Declaration) and name in _names_in(d) else set()))
+            for name, d in by_name.items()}
+    for first in by_name:
+        path, seen = [(first, iter(uses[first]))], {first}
+        while path:
+            name = next(path[-1][1], None)
+            if name is None:
+                path.pop()
+            elif name == first:
+                d = by_name[first]
+                circle = " -> ".join([n for n, _ in path] + [first])
+                raise SemanticError(f"'{first}' depends on itself: {circle}", node=d.declarators[0] if isinstance(d, Declaration) else d)
+            elif name not in seen:
+                seen.add(name)
+                path.append((name, iter(uses[name])))
 
 
 def compile_program(program: Program, *, target_6502: bool = False, command_line: str | None = None, defined_symbols: set[str] | None = None, enable_peephole: bool = False, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS", seg_code: str = "CODE", module_mode: bool = False, zp_start: int = 0) -> str:
@@ -1793,6 +1825,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     # reuse func_table from analysis (already has all functions registered)
     tc = ExprTypeChecker(global_symtab, func_table, struct_registry)
     _fill_default_args(program, analyzed_procs, analyzed_funcs, global_symtab)
+    all_routines = [*analyzed_procs, *analyzed_funcs]
     pruned_procs, pruned_funcs, used_globals, removed_procs = prune_unused(
         program, analyzed_procs, analyzed_funcs, global_symtab
     )
@@ -1892,6 +1925,12 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         seg_code=seg_code,
         zp_start=zp_start,
     )
+    for sym in global_symtab:
+        cg.check_constant_data(sym)
+    for routine in all_routines:
+        with cg.scope(routine.symtab):
+            for sym in routine.locals:
+                cg.check_constant_data(sym)
     cg.pure_asm_funcs = {cg.asm_symbol_name(af.ast.name).upper() for af in analyzed_funcs if getattr(af.ast, 'pure_asm', False)}
     # What code outside of this program can use.  The output is one assembler file without .export, so only
     # #KEEP and #EXPORT say that somebody unknown may call a routine or read a variable; a module that is

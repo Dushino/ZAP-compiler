@@ -282,7 +282,7 @@ end
 proc t10()
     byte lvb
     calls = 0
-    st.ab[i] = 300000
+    st.ab[i] = 224
     res[10] = st.ab[1]
     if st.ab[0] == 33 && st.ab[2] == 44 && calls == 0
         ok[10] = 1
@@ -342,7 +342,7 @@ end
 proc t15()
     word lvw
     calls = 0
-    sp^.aw[i] = 300000
+    sp^.aw[i] = 37856
     res[15] = st.aw[1]
     if st.aw[0] == 33 && st.aw[2] == 44 && calls == 0
         ok[15] = 1

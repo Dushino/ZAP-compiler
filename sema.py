@@ -5,8 +5,10 @@
 
 
 from errors import SemanticError, NotConstantError
+from math import prod
 from typing import Any, cast
-from constfold import const_value, eval_binary, eval_unary, stored_value
+from constfold import const_value, eval_binary, eval_unary, fitting_value, stored_value
+from initializers import first_dimension, init_slots
 from symbols import SemType, Symbol, SymbolTable, StructRegistry, StructInfo, StructFieldInfo, ScopedSymbolTable, find_enum, type_key
 from ast_nodes import (
     Expr, IntLiteral, Identifier, BinaryExpr, BinOp, FieldAccess, CallExpr,
@@ -110,38 +112,42 @@ def eval_const_expr(expr, symtab=None, struct_registry=None, width: int = 2) -> 
     return const_value(const_literal(expr, symtab, struct_registry, width), width)
 
 
-def eval_array_dimensions(array_sizes, symtab, d_obj=None, struct_registry=None):
-    """Evaluate array dimensions and compute metadata for declarations.
+# Dimensions of an array: None for [].
+def eval_array_dimensions(array_sizes, symtab, node=None, struct_registry=None) -> list[int | None]:
+    """node: place of the messages."""
+    dims: list[int | None] = []
+    for size_expr in array_sizes or []:
+        if size_expr is None:
+            dims.append(None)
+            continue
+        try:
+            size = eval_const_expr(size_expr, symtab, struct_registry)
+        except SemanticError as e:
+            raise SemanticError(e.message, node=node)
+        if size <= 0:
+            raise SemanticError("Array dimension must be positive", node=node)
+        dims.append(size)
+    return dims
 
-    Returns (is_array, array_dims, array_len) where array_len is 1D legacy.
-    """
-    is_array = False
-    array_dims = []
-    array_len = None
-    
-    if array_sizes:
-        # Multi-dimensional array
-        is_array = True
-        for size_expr in array_sizes:
-            try:
-                sz_val = eval_const_expr(size_expr, symtab, struct_registry)
-            except SemanticError as e:
-                raise SemanticError(e.message, node=d_obj)
 
-            if sz_val == -1:
-                # [] → will be inferred from initializer
-                array_dims.append(None)
-            elif sz_val <= 0:
-                raise SemanticError("Array dimension must be positive", node=d_obj)
-            else:
-                array_dims.append(sz_val)
-        
-        # For backward compatibility, set array_len to first dimension if all are known
-        if array_dims and all(d is not None for d in array_dims):
-            array_len = array_dims[0] if len(array_dims) == 1 else None
-    
-    return is_array, array_dims, array_len
+# Value behind @ in a declaration.
+def eval_address(expr, symtab, struct_registry=None) -> int:
+    """An address has 16 bits."""
+    value = eval_const_expr(expr, symtab, struct_registry)
+    if value < 0:
+        raise SemanticError(f"Fixed variable address cannot be negative: {value}", node=expr)
+    if value > 0xFFFF:
+        raise SemanticError(f"Address ${value:X} does not fit in 16 bits", node=expr)
+    return value
 
+
+# Dimensions of an array field, None for other fields.
+def _field_dimensions(field_ast, symtab, struct_registry) -> list[int] | None:
+    """The same for structs and unions."""
+    try:
+        return cast(list[int], eval_array_dimensions(field_ast.array_sizes, symtab, field_ast, struct_registry)) or None
+    except SemanticError as e:
+        raise SemanticError(f"Invalid array size in struct field '{field_ast.name}': {e.message}", node=field_ast)
 
 
 class StructAnalyzer:
@@ -199,16 +205,7 @@ class StructAnalyzer:
                 # Pointers should be 2 bytes
                 elem_width = 2
 
-            # Evaluate array dimensions if present
-            array_sizes = None
-            if field_ast.array_sizes:
-                array_sizes = []
-                for size_expr in field_ast.array_sizes:
-                    try:
-                        size = eval_const_expr(size_expr, self.enum_symtab, self.registry)
-                        array_sizes.append(size)
-                    except SemanticError as e:
-                        raise SemanticError(f"Invalid array size in struct field '{field_ast.name}': {e.message}", node=field_ast)
+            array_sizes = _field_dimensions(field_ast, self.enum_symtab, self.registry)
 
             # Calculate total width
             width: int = elem_width
@@ -222,7 +219,7 @@ class StructAnalyzer:
             fixed_addr = None
             if field_ast.address is not None:
                 try:
-                    fixed_addr = eval_const_expr(field_ast.address, self.enum_symtab, self.registry)
+                    fixed_addr = eval_address(field_ast.address, self.enum_symtab, self.registry)
                 except SemanticError as e:
                     raise SemanticError(f"Invalid field address: {e.message}", node=field_ast)
 
@@ -307,18 +304,7 @@ class UnionAnalyzer:
             if is_pointer:
                 elem_width = 2
 
-            array_sizes = None
-            if field_ast.array_sizes:
-                array_sizes = []
-                for size_expr in field_ast.array_sizes:
-                    try:
-                        size = eval_const_expr(size_expr, self.enum_symtab, self.registry)
-                        array_sizes.append(size)
-                    except SemanticError as e:
-                        raise SemanticError(
-                            f"Invalid array size in union field '{field_ast.name}': {e.message}",
-                            node=field_ast,
-                        )
+            array_sizes = _field_dimensions(field_ast, self.enum_symtab, self.registry)
 
             width: int = elem_width
             if array_sizes:
@@ -330,7 +316,7 @@ class UnionAnalyzer:
             fixed_addr = None
             if field_ast.address is not None:
                 try:
-                    fixed_addr = eval_const_expr(field_ast.address, self.enum_symtab, self.registry)
+                    fixed_addr = eval_address(field_ast.address, self.enum_symtab, self.registry)
                 except SemanticError as e:
                     raise SemanticError(f"Invalid field address: {e.message}", node=field_ast)
 
@@ -408,42 +394,36 @@ class DeclarationAnalyzer:
                     self._attach_decl_error_context(e, d)
                 raise
 
-    # Type check of the initializers of global variables.
+    # Check of the initializers of global variables and constants.
     def check_initializers(self, decl: Declaration) -> None:
         """Run after all procedures and functions are registered: an initializer may call them."""
         for d in decl.declarators:
-            if d.initializer is not None and not decl.is_const:
+            if d.initializer is not None:
+                sym = self.symtab.lookup(d.name)
                 try:
-                    self._check_initializer(d)
+                    self._check_initializer(d, sym.type, cast(list[int], sym.array_dims or []))
                 except SemanticError as e:
                     if getattr(e, "filename", None) is None:
                         self._attach_decl_error_context(e, d)
                     raise
 
-    # Type check of the expressions of one initializer (array bounds, undefined names, calls ...).
-    def _check_initializer(self, d: Declarator) -> None:
-        """Every scalar in the initializer is checked."""
-        if self.func_table is None:
+    # Check of every value of one initializer (type, array bounds, undefined names, calls ...).
+    def _check_initializer(self, d: Declarator, t: SemType, dims: list[int]) -> None:
+        """A value is stored like the right side of an assignment to its element or field."""
+        init = d.initializer
+        if self.func_table is None or not isinstance(init, (ExprInit, ListInit)):
             return
-        from ast_nodes import StructLiteral
         from sema_expr import ExprTypeChecker
+        from sema_shared import check_stored_value
         symtab: Any = self.symtab
         if self.global_symtab is not None:
             symtab = ScopedSymbolTable(self.global_symtab)
             symtab.local = self.symtab
         tc = ExprTypeChecker(symtab, self.func_table, self.struct_registry)
-
-        def check(value: Any) -> None:
-            """Nested lists down to the expressions."""
-            if isinstance(value, ListInit):
-                for v in value.values:
-                    check(v)
-            elif isinstance(value, ExprInit):
-                check(value.expr)
-            elif isinstance(value, Expr) and not isinstance(value, StructLiteral):
-                tc.check(value)
-
-        check(d.initializer)
+        slots = [(0, t, init.expr)] if isinstance(init, ExprInit) else init_slots(init, t, dims, cast(StructRegistry, self.struct_registry))
+        for _offset, slot_t, value in slots:
+            tc.check(value)
+            check_stored_value(value, slot_t, symtab, tc.check)
 
     def _attach_decl_error_context(self, err: SemanticError, d: Declarator) -> None:
         """Attach filename/line/col to errors based on debug maps."""
@@ -477,31 +457,42 @@ class DeclarationAnalyzer:
         if orig_src:
             err.source_text = "\n".join(orig_src)
 
-    def _validate_struct_init(self, init: ListInit, struct_info, line: int, col: int, filename: str = "") -> None:
-        """Recursively validate struct initializer has correct field count and nested structs."""
-        num_fields: int = len(struct_info.fields)
-        num_values: int = len(init.values)
+    # Dimensions of an array; the first one is taken from the initializer when it is [].
+    def _check_array(self, d: Declarator, t: SemType, dims: list[int | None]) -> list[int]:
+        """The initializer has to fit the dimensions exactly, only a string may be shorter."""
+        if None in dims[1:]:
+            raise SemanticError("Only the size of the first dimension can be left out", node=d)
+        init = d.initializer
+        if isinstance(init, ListInit):
+            if dims[0] is None:
+                if not init.values:
+                    raise SemanticError("Array initializer must have at least one element", node=init)
+                dims = [first_dimension(init, dims, t)] + dims[1:]
+            known = cast(list[int], dims)
+            init_slots(init, t, known, cast(StructRegistry, self.struct_registry), node=d.array_sizes[0] or d if d.array_sizes else d)
+            return known
+        if isinstance(init, StringInit):
+            if t.base.upper() != "BYTE" or t.is_pointer:
+                raise SemanticError("String only allowed for byte array", node=init)
+            length = len(init.value) + 1        # the terminating 0
+            if dims == [None]:
+                return [length]
+            if dims[0] is not None and length > prod(cast(list[int], dims)):
+                raise SemanticError(f"String length {len(init.value)} + 1 = {length} exceeds array size {prod(cast(list[int], dims))}", node=d)
+        elif init is not None:
+            raise SemanticError("Invalid array initializer", node=d)
+        if dims[0] is None:
+            raise SemanticError("Array size required", node=d)
+        return cast(list[int], dims)
 
-        if num_values != num_fields:
-            err = SemanticError(f"Struct '{struct_info.name}' has {num_fields} field(s) but {num_values} value(s) provided", line=line, col=col)
-            if filename:
-                err.filename = filename
-            raise err
-
-        # Validate nested structs
-        for field, value in zip(struct_info.fields, init.values):
-            # Check if field type is a struct by looking it up in registry
-            if self.struct_registry and not field.is_pointer:
-                # Try to lookup the field base_type as a struct
-                nested_struct_info = None
-                try:
-                    nested_struct_info = self.struct_registry.lookup(field.base_type.upper())
-                except SemanticError:
-                    # Not a struct, just a built-in type
-                    pass
-                
-                if nested_struct_info and isinstance(value, ListInit):
-                    self._validate_struct_init(value, nested_struct_info, line, col, filename)
+    # An object ends inside of the address space.
+    @staticmethod
+    def _check_size(d: Declarator, size: int, address: int | None) -> None:
+        """size: in bytes; address: the fixed one or None."""
+        if address is not None and address + size > 0x10000:
+            raise SemanticError(f"'{d.name}' has {size} bytes at ${address:04X} and ends behind $FFFF", node=d.address)
+        if address is None and size > 0xFFFF:
+            raise SemanticError(f"Array '{d.name}' has {size} bytes, more than fit into memory", node=d)
 
     def _analyze_declarator(
         self,
@@ -588,36 +579,10 @@ class DeclarationAnalyzer:
         else:
             lookup_symtab = self.symtab
 
-        is_array, array_dims, array_len = eval_array_dimensions(
-            array_sizes_to_eval,
-            lookup_symtab,
-            d,
-            struct_registry=self.struct_registry
-        )  # type: ignore[assignment]
-        
-        address_val = None
+        array_dims = eval_array_dimensions(d.array_sizes, lookup_symtab, d, self.struct_registry)
+        is_array: bool = bool(array_dims)
 
-        if d.address is not None:
-            # Use a scoped lookup that includes globals (enums) if available
-            if self.global_symtab is not None:
-                lookup_symtab = ScopedSymbolTable(self.global_symtab)
-                lookup_symtab.local = self.symtab
-            else:
-                lookup_symtab = self.symtab
-            address_val = eval_const_expr(d.address, lookup_symtab, self.struct_registry)
-            if address_val < 0:
-                raise SemanticError(f"Fixed variable address cannot be negative: {address_val}", node=d.address)
-
-        if is_array and array_dims:
-            # Process each dimension
-            processed_dims = []
-            for dim_val in array_dims:
-                if dim_val is None:
-                    # [] → infer size (will be done below)
-                    processed_dims.append(None)
-                else:
-                    processed_dims.append(dim_val)
-            array_dims = processed_dims
+        address_val = None if d.address is None else eval_address(d.address, lookup_symtab, self.struct_registry)
 
         # Compute effective port flags considering declaration and struct defaults
         struct_info_local = sem_type.struct_info
@@ -637,311 +602,47 @@ class DeclarationAnalyzer:
         if effective_is_port and not (rd or wr):
             rd = wr = True
 
-        # const pravidla
+        init = d.initializer
+        constant: int | None = None             # value of a scalar constant
         if decl.is_const:
             if d.address is not None:
                 raise SemanticError("CONST cannot have address", node=d)
-            
-            # CONST can have expression initializer (scalars), ListInit (structs/arrays), or StringInit (byte arrays)
-            if isinstance(d.initializer, ExprInit):
-                # Scalar const: must have evaluable expression
-                try:
-                    # Evaluate constant expression with a lookup that includes globals (for enums)
-                    if self.global_symtab is not None:
-                        lookup_symtab = ScopedSymbolTable(self.global_symtab)
-                        lookup_symtab.local = self.symtab
-                    else:
-                        lookup_symtab = self.symtab
-                    val = eval_const_expr(d.initializer.expr, lookup_symtab, self.struct_registry, width=sem_type.width)
-                except SemanticError as e:
-                    raise SemanticError(e.message, node=d)
-
-                # Check if constant fits in its type
-                stored = stored_value(val, sem_type.width)
-                if stored is None:
-                    kind, limit = {1: ("BYTE", "0-255"), 2: ("WORD", "0-65535")}.get(sem_type.width, ("LONG", "0-4294967295"))
-                    raise SemanticError(f"Constant value {val} (0x{val:X}) does not fit in {kind} ({limit})", node=d.initializer.expr)
-                val = stored
-
-                # Use effective rd/wr computed earlier
-                sym = Symbol(
-                    name=d.name,
-                    type=sem_type,
-                    is_const=True,
-                    is_array=False,
-                    array_len=None,
-                    init=None,              # Scalar const has no runtime init
-                    const_value=val,
-                    address=None,
-                    is_volatile=False,
-                    proc_name=getattr(self.symtab, '_proc_name', ''),
-                    array_dims=None,
-                    is_port=effective_is_port,
-                    port_rd=rd,
-                    port_wr=wr,
-                    is_keep=getattr(decl, 'keep', False),
-                    noexport=getattr(decl, 'noexport', False),
-                    export=getattr(decl, 'export', False),
-                )
-                try:
-                    self.symtab.define(sym)
-                except SemanticError as e:
-                    # Re-raise with better context for constants
-                    raise SemanticError(f"Constant '{d.name}': {e.message}", node=d)
-                # Scalar const handled - no further processing for this declarator
-                return
-
-    # _analyze_declarator moved earlier into DeclarationAnalyzer class
-            
-            elif isinstance(d.initializer, ListInit):
-                # ListInit for const: can be struct or array
-                if is_array:
-                    # Const array with ListInit
-                    if array_len is None:
-                        array_len = len(d.initializer.values)  # type: ignore[assignment]
-                        if array_len == 0:
-                            raise SemanticError("Array initializer must have at least one element", node=d.initializer)
-                    elif array_len != len(d.initializer.values):
-                        size_expr = d.array_sizes[0] if d.array_sizes else d.array_size
-                        if size_expr is not None:
-                            raise SemanticError("Array initializer size mismatch", node=size_expr)
-                        raise SemanticError("Array initializer size mismatch", node=d)
-
-                    # Resolve inferred dimension (same rule as non-const arrays)
-                    if array_dims and None in array_dims:
-                        array_dims[-1] = len(d.initializer.values)
-
-                # Use effective rd/wr computed earlier
-                
-                    sym = Symbol(
-                        name=d.name,
-                        type=sem_type,
-                        is_const=True,
-                        is_array=True,
-                        array_len=array_len,
-                        init=d.initializer,     # Store init for code gen
-                        const_value=None,
-                        address=None,
-                        is_volatile=False,
-                        proc_name=getattr(self.symtab, '_proc_name', ''),
-                        array_dims=array_dims if array_dims else None,
-                        is_port=effective_is_port,
-                        port_rd=rd,
-                        port_wr=wr,
-                        is_keep=getattr(decl, 'keep', False),
-                        noexport=getattr(decl, 'noexport', False),
-                        export=getattr(decl, 'export', False),
-                    )
-                    try:
-                        self.symtab.define(sym, node=d)
-                    except SemanticError as e:
-                        raise SemanticError(f"Const array '{d.name}': {e.message}", node=d)
-                    return
-                
-                elif sem_type.is_struct:
-                    # Const struct (non-array)
-                    # Validate field count (including nested)
-                    self._validate_struct_init(d.initializer, sem_type.struct_info, d.line, d.col, d.filename)
-                    
-                    # Use effective rd/wr computed earlier
-                    sym = Symbol(
-                        name=d.name,
-                        type=sem_type,
-                        is_const=True,
-                        is_array=False,
-                        array_len=None,
-                        init=d.initializer,     # Store init for code gen
-                        const_value=None,       # Struct const doesn't have single const_value
-                        address=None,
-                        is_volatile=False,
-                        proc_name=getattr(self.symtab, '_proc_name', ''),
-                        array_dims=None,
-                        is_port=effective_is_port,
-                        port_rd=rd,
-                        port_wr=wr,
-                        is_keep=getattr(decl, 'keep', False),
-                        noexport=getattr(decl, 'noexport', False),
-                        export=getattr(decl, 'export', False),
-                    )
-                    try:
-                        self.symtab.define(sym, node=d)
-                    except SemanticError as e:
-                        raise SemanticError(f"Const struct '{d.name}': {e.message}", node=d)
-                    return
-                else:
-                    raise SemanticError("List initializer only allowed for struct or array types", node=d)
-            
-            elif isinstance(d.initializer, StringInit):
-                # String init for const byte array
-                if not is_array:
-                    raise SemanticError("String initializer for scalar", node=d)
-                if sem_type.base.lower() != "byte":
-                    raise SemanticError("String only allowed for byte array", node=d.initializer)
-                
-                if array_len is None:
-                    array_len: int = len(d.initializer.value) + 1
-
-                # Resolve inferred dimension (string length + NUL terminator)
-                if array_dims and None in array_dims:
-                    array_dims[-1] = len(d.initializer.value) + 1
-
-                # Use effective rd/wr computed earlier
-                sym = Symbol(
-                    name=d.name,
-                    type=sem_type,
-                    is_const=True,
-                    is_array=True,
-                    array_len=array_len,
-                    init=d.initializer,     # Store init for code gen
-                    const_value=None,
-                    address=None,
-                    is_volatile=False,
-                    proc_name=getattr(self.symtab, '_proc_name', ''),
-                    array_dims=array_dims if array_dims else None,
-                    is_port=effective_is_port,
-                    port_rd=rd,
-                    port_wr=wr,
-                    is_keep=getattr(decl, 'keep', False),
-                    noexport=getattr(decl, 'noexport', False),
-                    export=getattr(decl, 'export', False),
-                )
-                try:
-                    self.symtab.define(sym, node=d)
-                except SemanticError as e:
-                    raise SemanticError(f"Const string '{d.name}': {e.message}", node=d)
-                return
-            
-            else:
+            if init is None:
                 raise SemanticError("CONST must have initializer (expression, list, or string)", node=d)
 
-
-        # inicializace pole
         if is_array:
-            if isinstance(d.initializer, ListInit):
-                # Check if this is a struct array with nested initializers
-                is_struct_array: bool = sem_type.is_struct and not sem_type.is_pointer and sem_type.struct_info is not None
-                
-                if is_struct_array:
-                    # For struct arrays, each element should be a nested list matching the struct field count
-                    for i in range(len(d.initializer.values)):
-                        elem = d.initializer.values[i]
-                        # elem may be Expr or InitValue; we only accept ListInit for struct array elements
-                        if isinstance(elem, ListInit):
-                            self._validate_struct_init(elem, sem_type.struct_info, d.line, d.col, d.filename)
-                        else:
-                            raise SemanticError(f"Struct array element {i} must be a list initializer", node=d)
-                    
-                    if array_len is None:
-                        array_len = len(d.initializer.values)  # type: ignore[assignment]
-                        if array_len == 0:
-                            raise SemanticError("Array initializer must have at least one element", node=d.initializer)
-                    elif array_len != len(d.initializer.values):
-                        size_expr = d.array_sizes[0] if d.array_sizes else d.array_size
-                        if size_expr is not None:
-                            raise SemanticError("Array initializer size mismatch", node=size_expr)
-                        raise SemanticError("Array initializer size mismatch", node=d)
-
-                    # Resolve inferred dimensions in array_dims from initializer
-                    if array_dims and None in array_dims:
-                        # For struct arrays, infer last dimension
-                        inferred_size: int = len(d.initializer.values)
-                        array_dims[-1] = inferred_size
-                else:
-                    # Regular (non-struct) array
-                    if array_len is None:
-                        array_len = len(d.initializer.values)  # type: ignore[assignment]
-                        if array_len == 0:
-                            raise SemanticError("Array initializer must have at least one element", node=d.initializer)
-                    elif array_len != len(d.initializer.values):
-                        size_expr = d.array_sizes[0] if d.array_sizes else d.array_size
-                        if size_expr is not None:
-                            raise SemanticError("Array initializer size mismatch", node=size_expr)
-                        raise SemanticError("Array initializer size mismatch", node=d)
-                    
-                    # Resolve inferred dimensions in array_dims from initializer
-                    if array_dims and None in array_dims:
-                        # For regular arrays, infer last dimension
-                        inferred_size: int = len(d.initializer.values)
-                        array_dims[-1] = inferred_size
-
-            elif isinstance(d.initializer, StringInit):
-                if sem_type.base.lower() != "byte":
-                    raise SemanticError("String only allowed for byte array", node=d.initializer)
-
-                # Check if string fits in the specified array size
-                string_len: int = len(d.initializer.value) + 1  # +1 for NUL terminator
-                if array_len is not None and string_len > array_len:
-                    raise SemanticError(
-                        f"String length {len(d.initializer.value)} + 1 = {string_len} exceeds array size {array_len}",
-                        node=d
-                    )
-                
-                if array_len is None:
-                    array_len: int = string_len
-                
-                # Resolve inferred dimensions in array_dims from string initializer
-                if array_dims and None in array_dims:
-                    # For string arrays, infer size (string length + NUL terminator)
-                    inferred_size: int = string_len
-                    array_dims[-1] = inferred_size
-
-            elif d.initializer is not None:
-                raise SemanticError("Invalid array initializer", node=d)
-
-            # Check if array size is specified (either array_len for 1D or array_dims for multi-dimensional)
-            if array_len is None and (not array_dims or None in array_dims):
-                raise SemanticError("Array size required", node=d)
-
-        # scalar variable
+            array_dims = self._check_array(d, sem_type, array_dims)
+            self._check_size(d, sem_type.width * prod(array_dims), address_val)
         else:
-            if isinstance(d.initializer, ListInit):
-                # ListInit is allowed for struct types for nested initialization
-                if not sem_type.is_struct:
-                    raise SemanticError("List initializer for scalar", node=d)
-                
-                # Validate struct field count matches initializer value count (including nested)
-                if sem_type.struct_info:
-                    self._validate_struct_init(d.initializer, sem_type.struct_info, d.line, d.col, d.filename)
-
-            if isinstance(d.initializer, StringInit):
+            self._check_size(d, sem_type.width, address_val)
+            if isinstance(init, StringInit):
                 raise SemanticError("String initializer for scalar", node=d)
-            
-            # Check if initializer is a constant that fits in the type
-            if isinstance(d.initializer, ExprInit) and isinstance(d.initializer.expr, IntLiteral):
-                val: int = d.initializer.expr.value
-                # Check range
-                if sem_type.base == "BYTE" and not sem_type.is_pointer:
-                    if val < 0 or val > 0xFF:
-                        raise SemanticError(
-                            f"Constant value {val} (0x{val:X}) does not fit in BYTE (0-255)",
-                            node=d.initializer.expr
-                        )
-                elif sem_type.base == "WORD" or sem_type.is_pointer:
-                    if val < 0 or val > 0xFFFF:
-                        raise SemanticError(
-                            f"Constant value {val} (0x{val:X}) does not fit in WORD (0-65535)",
-                            node=d.initializer.expr
-                        )
-            
-            # Initializers of globals are checked when all functions are known (check_initializers)
-            if self.global_symtab is not None:
-                self._check_initializer(d)
+            if isinstance(init, ListInit):
+                if not sem_type.is_struct or sem_type.is_pointer:
+                    raise SemanticError("List initializer for scalar", node=d)
+                init_slots(init, sem_type, [], cast(StructRegistry, self.struct_registry), node=d)
+            elif isinstance(init, ExprInit) and decl.is_const:
+                constant = self._scalar_constant(d, init.expr, sem_type, lookup_symtab)
+                init = None                     # only a value, no storage
+        # Initializers of globals are checked when all functions are known (check_initializers)
+        if self.global_symtab is not None:
+            self._check_initializer(d, sem_type, cast(list[int], array_dims))
 
         # Use effective rd/wr computed earlier
         sym = Symbol(
             name=d.name,
             type=sem_type,
-            is_const=False,
-            const_value=None,
+            is_const=decl.is_const,
+            const_value=constant,
             is_array=is_array,
-            array_len=array_len,
-            init=d.initializer,
+            array_len=array_dims[0] if len(array_dims) == 1 else None,
+            init=init,
             address=address_val,
             # VOLATILE, and every fixed-address / PORT variable: each read and write in the
             # source is performed exactly once (never cached in a register, never removed)
             is_volatile=address_val is not None or getattr(decl, 'is_volatile', False),
             proc_name=getattr(self.symtab, '_proc_name', ''),
-            array_dims=array_dims if array_dims else None,
+            array_dims=cast(list[int], array_dims) or None,
             is_static=decl.is_static or d.is_static,
             is_port=effective_is_port,
             port_rd=rd,
@@ -954,11 +655,16 @@ class DeclarationAnalyzer:
         )
 
 
+        self.symtab.define(sym, node=d)
+
+    # Value of a scalar constant as it is stored.
+    def _scalar_constant(self, d: Declarator, expr: Expr, t: SemType, symtab) -> int:
+        """It must fit into its type."""
         try:
-            self.symtab.define(sym, node=d)
+            val = eval_const_expr(expr, symtab, self.struct_registry, width=t.width)
         except SemanticError as e:
-            # Re-raise with better context
-            raise SemanticError(f"{e.message}", node=d)
+            raise SemanticError(e.message, node=d)
+        return fitting_value(val, t.width, expr)
 
 
 class EnumAnalyzer:

@@ -51,7 +51,8 @@ def cases(flt):
     for t in 'bwl':
         for lhs in LHS:
             for r in RHS:
-                out.append((t, lhs, '=', r))
+                if not r.isdigit() or RHS[r][1] <= WID[t]:          # a constant must fit
+                    out.append((t, lhs, '=', r))
             for op in OPS:
                 for r in (['1', '3', 'sh', 'fb(sh)'] if op in ('<<=', '>>=') else ['1', '5', 'b', 'w', 'l', 'fb(b)', 'fw(w)']) + (
                         ['fx(sh)', 'fx(sh) + sh'] if lhs in MOVING else []):
@@ -61,7 +62,7 @@ def cases(flt):
 
 def model(t, op, r):
     """Expected value of the target."""
-    val, w = RHS[r] if r in RHS else {'1': (1, 1), '3': (3, 1), 'sh': (2, 1), 'fb(sh)': (2, 1), 'fx(sh)': (2, 1), 'fx(sh) + sh': (4, 1)}[r]
+    val, w = RHS[r] if r in RHS else (int(r), 1) if r.isdigit() and op == '=' else {'1': (1, 1), '3': (3, 1), 'sh': (2, 1), 'fb(sh)': (2, 1), 'fx(sh)': (2, 1), 'fx(sh) + sh': (4, 1)}[r]
     if op == '=':
         return val & ((1 << 8 * WID[t]) - 1)
     m = (1 << 8 * max(WID[t], w)) - 1

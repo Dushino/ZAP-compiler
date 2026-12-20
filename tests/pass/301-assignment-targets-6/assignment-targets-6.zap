@@ -186,7 +186,7 @@ end
 proc t2()
     byte lvb
     calls = 0
-    ss[fi(1)].ab[fi(1)] = 300000
+    ss[fi(1)].ab[fi(1)] = 224
     res[2] = ss[1].ab[1]
     if ss[1].ab[0] == 33 && ss[1].ab[2] == 44 && calls == 2
         ok[2] = 1

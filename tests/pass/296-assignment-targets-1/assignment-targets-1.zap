@@ -174,7 +174,7 @@ end
 proc t1()
     word lvw
     calls = 0
-    vw = 300000
+    vw = 37856
     res[1] = vw
     if n1 == 111 && n2 == 222 && calls == 0
         ok[1] = 1
@@ -366,7 +366,7 @@ end
 proc t17()
     word lvw
     calls = 0
-    sw[ix[1]] = 300000
+    sw[ix[1]] = 37856
     res[17] = sw[3]
     if sw[2] == 22 && sw[4] == 44 && calls == 0
         ok[17] = 1

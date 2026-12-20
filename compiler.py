@@ -15,7 +15,7 @@ from errors import CompileError, print_error, print_exception
 from parser import Parser
 from compiler_pipeline import compile_program
 from module_system import ModuleSystem
-from preprocessor import Preprocessor
+from preprocessor import Preprocessor, valid_symbol
 import os
 import sys
 from typing import NoReturn
@@ -161,9 +161,20 @@ def _cli_error(message: str) -> NoReturn:
     sys.exit(1)
 
 
-if __name__ == "__main__":
+# Error in the program whose place is not known.
+def _cli_error_in_source(filename: str | None, message: str) -> NoReturn:
+    """Only the file can be named."""
+    print(f"{filename or '<input>'}:1:1: error: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+# The compiler as a command.
+def main() -> None:
+    """Arguments are in sys.argv; ends with status 1 after an error."""
+    # Long sums and nested parentheses are followed by recursion, up to 12 calls for every level
+    sys.setrecursionlimit(20000)
+    src_file: str | None = None
     try:
-        
         command_line = " ".join([sys.executable] + sys.argv)
         args = sys.argv[1:]
         target_6502 = False
@@ -180,12 +191,12 @@ if __name__ == "__main__":
 
         def option_value(index: int, requirement: str) -> str:
             """Value that follows the option args[index]; an error when it is missing."""
-            if index + 1 >= len(args):
+            value = args[index + 1] if index + 1 < len(args) else ""
+            if not value or value.startswith("-") and args[index] != "-ZPSTART":
                 _cli_error(f"{args[index]} requires {requirement}")
-            return args[index + 1]
+            return value
 
         i = 0
-        src_file = None
         while i < len(args):
             a = args[i]
             if a == "-6502":
@@ -201,10 +212,15 @@ if __name__ == "__main__":
                 out_file = option_value(i, "an output filename")
                 i += 1
             elif a == "-D":
-                predefined_symbols.add(option_value(i, "a symbol name").upper())
+                symbol = option_value(i, "a symbol name")
+                if not valid_symbol(symbol):
+                    _cli_error(f"Invalid symbol '{symbol}' (letters, digits and _ only; a symbol has no value)")
+                predefined_symbols.add(symbol.upper())
                 i += 1
             elif a == "-I":
                 include_dirs.append(option_value(i, "a directory path"))
+                if not os.path.isdir(include_dirs[-1]):
+                    print(f"<cli>:1:1: warning: Include directory '{include_dirs[-1]}' does not exist", file=sys.stderr)
                 i += 1
             elif a == "-SEGZ":
                 seg_zp = option_value(i, "a segment name")
@@ -290,10 +306,14 @@ if __name__ == "__main__":
                 f.write(output)
         else:
             print(output)
+    except RecursionError:
+        _cli_error_in_source(src_file, "Expression too long or nested too deeply: store a part of it in a variable")
     except Exception as e:
         # Catch unexpected exceptions and print a single-line error without traceback
-        from errors import print_exception
-        filename = globals().get('src_file', None)
-        print_exception(e, filename=filename)
+        print_exception(e, filename=src_file)
         sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
 

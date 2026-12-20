@@ -12,10 +12,80 @@ The test suite provides comprehensive validation of the ZAP! compiler across mul
 
 As of the current release, the suite contains roughly **360 positive tests** (in `tests/pass/`) and **240 negative tests** (in `tests/fail/`). The CI workflow runs the full suite on every push and pull request.
 
+There are two formats. The **cases** in `tests/cases/` are new (since 2026-12-20): many small programs in one file with the
+expected result next to the source. All new tests are written as cases, see [Cases](#cases). The directories `tests/pass/` and
+`tests/fail/` stay until the cases cover everything that they check (see `TEST_PLAN.md`).
+
+## Cases
+
+```bash
+make cases                              # checks of the runner and all cases
+make cases CASES="loops:step*"          # FILE:CASE, also with * and ?
+python3 tests/run_cases.py --list       # names and rules of all cases
+python3 tests/run_cases.py --keep /tmp/x loops:step-zero        # keeps the generated code and the program
+```
+
+A case starts with `;; case NAME` and ends at the next one. Everything in between is the program, with `;;` lines that say
+what is expected. They are comments for the compiler, so an editor shows the file like any other ZAP source:
+
+```
+;; case step-negative-constant  rule: FOR-6
+byte n = 0
+proc main()
+    byte i
+    for i = 5 to 2 step -1
+        n += 1
+    end
+end
+;; expect n = 3
+
+;; case step-zero  rule: FOR-7
+byte i
+proc main()
+    for i = 0 to 5 step 0
+    end
+end
+;; error 3:25: FOR step cannot be 0
+```
+
+Every case is compiled alone, in all four variants. The compiler must print exactly the expected messages: a warning that
+is not expected is a failure, too. Line 1 is the line behind `;; case`; the `;;` lines count.
+
+| Line | Meaning |
+|---|---|
+| `;; expect n = 3, w = {-3, 1000}` | Values of global and static variables at the end of the program. A list has a value for every element; `'c'` is one character, `"text"` the list of its characters (without a 0 at the end). `routine.name` is a static variable of a routine |
+| `;; expect p = {byte 1, word 1000}` | `byte`, `word` or `long` sets the width of this value and the following ones: for structs and for variables with a fixed address. `...` as the last value: the rest is not checked |
+| `;; error 3:25: message` | The program is rejected with this message |
+| `;; warning 3:9: message` | Also `;; info`. In another file: `;; warning part.zap:3:9: message` |
+| `;; code main =2 \bSTA _FLAG$` | Lines of the generated code of a routine (`*`: of the program) that match the regular expression: `=n`, `>=n`, `<=n` |
+| `;; file part.zap` | The following lines are another file of this case, for `.include` and modules |
+| `;; flags -D FAST` | Additional options of the compiler |
+| `;; only 6502, 6502-O1` | Only these variants (`default`, `6502`, `O1`, `6502-O1`), for `asm` blocks of one CPU |
+| `;; irq 500, 1000` / `;; nmi 3000` | Interrupts after these numbers of cycles. The program waits for the last one |
+| `;; writes $0600-$0603` | Addresses outside of the variables that the program changes |
+| `;; cycles 5000000` | Limit for long programs (default: 1 000 000) |
+
+What the runner checks without being asked:
+
+- No variable and no temporary is read before something was written there. The memory and the registers have random values at the start.
+- The program changes nothing except its variables, the stack and the addresses of `;; writes`.
+- It ends at the `JMP *` behind `main()`, with the stack pointer of the start.
+- An exception in Python, an endless loop and a crash of the compiler are reported as such.
+
+The expected value is written down **before** the compiler is run: from the rule of the language reference, not from the
+output of the compiler.
+
+The runner imports the simulator as a Python module. It finds it when it is installed with pip, next to the compiler
+(`../6502_cmd_line_simulator`) or in the directory of the variable `ZAP_SIMULATOR`. `tests/check_runner.py` makes 39 mistakes and checks that
+the runner reports all of them.
+
 ## Directory Structure
 
 ```
 tests/
+├── cases/         Files with many small cases (see above)
+├── run_cases.py   Their runner; check_runner.py checks the runner
+├── run_tests.py   Runner of pass/ and fail/
 ├── pass/          Tests that SHOULD compile, link, and produce expected output
 │   └── NNN-descriptive-name/
 │       ├── NNN-descriptive-name.zap    Test source
@@ -128,6 +198,8 @@ The output of the stage that failed is printed below the line.
 - `[MSG_MISMATCH]` — negative test rejected with the wrong error message
 
 ## Adding New Tests
+
+New tests are [cases](#cases). The rest of this chapter describes the older format.
 
 ### Positive Test
 

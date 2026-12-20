@@ -79,10 +79,11 @@ class Gen:
         op = self.pick('+', '+', '-', '-', '&', '|', '^', '<<', '>>', '*')
         a = self.expr(t, depth - 1)
         if op in ('<<', '>>'):
-            return f'({a} {op} {self.r.randrange(1, 8)})'
-        if op == '*':
-            return f'({a} * {self.pick(2, 3, 4, 5, 10)})'
-        return f'({a} {op} {self.expr(t, depth - 1)})'
+            return f'({a} {op} {self.r.randrange(1, 8)})' if op == '>>' or re.search('[a-z]', a) else a
+        e = f'({a} * {self.pick(2, 3, 4, 5, 10)})' if op == '*' else f'({a} {op} {self.expr(t, depth - 1)})'
+        if not re.search('[a-z]', e) and not -128 <= eval(e) <= (255 if t == 'b' else 65535):
+            return self.pick(*(self.bytes_() if t == 'b' else self.words()))        # a constant has to fit into its place
+        return e
 
     def cond(self, depth=1):
         if depth and self.r.random() < 0.25:
@@ -346,7 +347,7 @@ def check(seed):
     if got[0].startswith(('BUILD', 'SIM')):
         verdict = 'skip' if len(set(got)) == 1 or got[0].startswith('SIM') else 'differs'
         if got[0].startswith('BUILD'):
-            verdict = 'skip' if 'does not fit' in got[0] else 'build'     # a constant return value
+            verdict = 'build'
     else:
         verdict = 'ok' if len(set(got)) == 1 else 'differs'
     if verdict in ('ok', 'skip'):

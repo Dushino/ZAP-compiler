@@ -87,9 +87,10 @@ initializer     ::= "=" expression             (* scalar init *)
                   | "=" STRING                 (* byte[] string init, NUL-terminated *)
                   | "=" array_init ;           (* list init for arrays and structs *)
 
-array_init      ::= "{" [ init_list ] "}" ;
+array_init      ::= "{" [ init_list [ "," ] ] "}"
+                  | "{" "." IDENT "=" init_value [ "," ] "}" ;  (* one field of a union *)
 init_list       ::= init_value { "," init_value } ;
-init_value      ::= expression | array_init ;  (* nested lists for structs and dimensions *)
+init_value      ::= expression | array_init ;  (* nested lists for structs and dimensions; a string is a row of a byte array *)
 
 (* ============ STRUCT DEFINITIONS ============ *)
 struct_decl     ::= [ "port" ] "struct" IDENT [ decl_modifiers ] struct_body "end" ;
@@ -243,7 +244,7 @@ postfix_op      ::= "[" expression "]"         (* array subscript *)
 primary_atom    ::= NUMBER                      (* decimal, $hex (0x..), binary (%...) *)
                   | STRING                      (* "..." string literal *)
                   | IDENT                       (* variable or function name *)
-                  | "{" [ init_list ] "}"        (* struct literal *)
+                  | array_init                  (* struct literal *)
                   | "(" expression ")"          (* parenthesized expression *)
                   | builtin_call ;
 
@@ -251,19 +252,18 @@ builtin_call    ::= "LOW" "(" expression ")"    (* low byte of WORD/LONG -> BYTE
                   | "HIGH" "(" expression ")"   (* high byte of WORD/LONG -> BYTE *)
                   | "LOWW" "(" expression ")"   (* low word of LONG -> WORD *)
                   | "HIGHW" "(" expression ")"  (* high word of LONG -> WORD *)
-                  | "SIZEOF" "(" type_or_ident ")" (* size in bytes *)
+                  | "SIZEOF" "(" IDENT ")"      (* size in bytes of a struct, a union or a variable of such a type *)
                   | "PEEK" "(" expression ")" ; (* read byte from address -> BYTE *)
 
 builtin_stmt    ::= "POKE" "(" expression "," expression ")" ;  (* write byte to address *)
-
-type_or_ident   ::= base_type | IDENT ;
 
 expr_list       ::= expression { "," expression } ;
 
 (* ============ LEXICAL ELEMENTS ============ *)
 (* 
    IDENT           - Starts with a-z A-Z, followed by a-z A-Z 0-9 _
-   NUMBER          - Decimal: 0-9+, Hex: $0-9A-F or 0x0-9A-F, Binary: %0-1 or 0b0-1
+   NUMBER          - Decimal: 0-9+, Hex: $0-9A-F or 0x0-9A-F, Binary: %0-1 or 0b0-1; at most 32 bits.
+                     Behind an operand (IDENT, NUMBER, ")" or "]") % is the operator: a%10
                      Character literals 'x' are converted to numeric values during tokenization
    STRING          - "..." with NUL terminator, supports escape sequences
    ASM_BLOCK       - Inline 6502 assembly code

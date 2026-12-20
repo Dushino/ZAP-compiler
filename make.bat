@@ -189,8 +189,17 @@ rem ======================================================================
 rem Target: tests, test (all tests or the given directories, see tests\run_tests.py)
 rem ======================================================================
 :tests
+set "CASES_FAILED="
+if not "%~2"=="" goto old_tests
+%PY% tests\check_runner.py
+if errorlevel 1 set "CASES_FAILED=1"
+%PY% tests\run_cases.py
+if errorlevel 1 set "CASES_FAILED=1"
+:old_tests
 %PY% tests\run_tests.py %2 %3 %4 %5 %6 %7 %8 %9
-exit /b %errorlevel%
+if errorlevel 1 exit /b 1
+if defined CASES_FAILED exit /b 1
+exit /b 0
 
 
 rem ======================================================================

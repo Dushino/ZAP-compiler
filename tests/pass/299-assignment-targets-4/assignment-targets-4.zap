@@ -258,7 +258,7 @@ end
 proc t8()
     word lvw
     calls = 0
-    sp^.fw = 300000
+    sp^.fw = 37856
     res[8] = st.fw
     if st.x1 == 111 && st.x2 == 222 && calls == 0
         ok[8] = 1
@@ -378,7 +378,7 @@ end
 proc t18()
     byte lvb
     calls = 0
-    bs[i].fb = 300000
+    bs[i].fb = 224
     res[18] = bs[1].fb
     if bs[1].x1 == 111 && bs[1].x2 == 222 && calls == 0
         ok[18] = 1

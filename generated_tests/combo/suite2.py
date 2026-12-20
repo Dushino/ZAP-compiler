@@ -44,7 +44,10 @@ def main():
     for k, lhs in enumerate(x for x in storecombo.LHS if x not in storecombo.MOVING):     # (those: test 366)
         for j in range(3):
             op, r = ops[(k + 2 * j) % len(ops)]
-            cases.append(('bwl'[(k + j) % 3], lhs, op, r))
+            t = 'bwl'[(k + j) % 3]
+            if op == '=' and r.isdigit():
+                r = str(int(r) & (1 << 8 * storecombo.WID[t]) - 1)          # a constant must fit
+            cases.append((t, lhs, op, r))
     for k in range(0, len(cases), 24):
         part = cases[k:k + 24]
         name = f'assignment-targets-{k // 24 + 1}'

@@ -198,7 +198,7 @@ end
 proc t3()
     byte lvb
     calls = 0
-    gb[i + 2] = 300000
+    gb[i + 2] = 224
     res[3] = gb[3]
     if gb[2] == 22 && gb[4] == 44 && calls == 0
         ok[3] = 1
@@ -390,7 +390,7 @@ end
 proc t19()
     byte lvb
     calls = 0
-    pb^ = 300000
+    pb^ = 224
     res[19] = sb[3]
     if sb[2] == 22 && sb[4] == 44 && calls == 0
         ok[19] = 1

@@ -102,6 +102,19 @@ def stored_value(value: int, width: int) -> int | None:
     return value & ((1 << bits) - 1) if -(1 << (bits - 1)) <= value < 1 << bits else None
 
 
+# A constant as it is stored; an error when it does not fit.
+def fitting_value(value: int, width: int, node: Expr | None = None, where: str = "") -> int:
+    """The one message for declarations, assignments, arguments, results and lists.  where: beginning of
+    the message ("Argument 1 of 'F': ")."""
+    stored = stored_value(value, width)
+    if stored is None:
+        kind = {1: "BYTE", 2: "WORD"}.get(width, "LONG")
+        top = (1 << 8 * width) - 1
+        text = f"{value} does not fit in {kind} (-{top // 2 + 1} to {top})" if value < 0 else f"{value} (0x{value:X}) does not fit in {kind} (0-{top})"
+        raise SemanticError(f"{where}{'c' if where else 'C'}onstant value {text}", node=node)
+    return stored
+
+
 # Truth value of a constant.
 def const_is_true(lit: IntLiteral) -> bool:
     """Any non-zero bit in its own width (as for a variable of that width)."""

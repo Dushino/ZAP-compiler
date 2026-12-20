@@ -6,8 +6,7 @@
 
 from dataclasses import dataclass
 from typing import Any, cast
-from constfold import const_value, stored_value
-from ast_nodes import Declaration, Expr, FuncDecl, Parameter, ReturnStmt
+from ast_nodes import Declaration, FuncDecl, Parameter, ReturnStmt
 from sema_types import ExprType
 from symbols import StructFieldInfo, Symbol, SymbolTable, ScopedSymbolTable, SymbolLookup, SemType, FuncTable, FuncSymbol
 from errors import SemanticError
@@ -16,7 +15,7 @@ from sema_expr import ExprTypeChecker
 from sema_shared import (
     map_debug_line, attach_source_text, map_stmt_info,
     build_local_symtab, build_init_set,
-    validate_body_exprs, check_uninitialized, validate_poke_types,
+    validate_body_exprs, check_stored_value, check_uninitialized, validate_poke_types,
     resolve_param_types, validate_call_arg_widths, check_default_values,
 )
 
@@ -188,94 +187,14 @@ class FuncAnalyzer:
                     raise
 
         # Type-check all statements in the body.
-        # on_return_stmt is None: top-level returns are validated separately
-        # below so that full return-type checking can be applied.
         init_set = build_init_set(func.params, scoped.local, scoped, func.name)
         validate_body_exprs(
             func.body, init_set, validate_expr, self.expr_tc.symtab,
             self.debug, func.name,
             on_call_stmt=_on_call_stmt,
+            on_return_stmt=lambda st, _initialized: self._check_return(st, ret_sem),
         )
-
-        # Validate return statements: type-check expression and check return type.
-        has_return = False
-        from constfold import fold_expr
-        from ast_nodes import IntLiteral
-        for stmt in func.body:
-            if isinstance(stmt, ReturnStmt):
-                has_return = True
-                try:
-                    et: ExprType | None = self.expr_tc.check(stmt.expr) if stmt.expr is not None else None
-                except SemanticError as e:
-                    info = map_stmt_info(self.debug, stmt)
-                    if info:
-                        fname, line, col = info
-                        e_line = getattr(e, "line", None)
-                        if e_line is not None:
-                            orig_map = (self.debug.get("orig_line_map_per_file") or {}).get(fname)
-                            if orig_map and isinstance(e_line, int) and 1 <= e_line <= len(orig_map):
-                                e_line = orig_map[e_line - 1]
-                        else:
-                            e_line = line
-                        err = SemanticError(e.message, line=e_line, col=col)
-                        err.filename = fname
-                        setattr(err, "_line_mapped", True)
-                        raise err
-                    raise
-
-                # Validate that the return value fits the declared return type.
-                if stmt.expr is not None:
-                    folded: Expr = fold_expr(stmt.expr)
-                    if isinstance(folded, IntLiteral):
-                        val: int = const_value(folded, ret_sem.width)
-                        if not ret_sem.is_struct and ret_sem.width <= 2 and stored_value(val, ret_sem.width) is None:
-                            limits = "BYTE (0-255)" if ret_sem.width == 1 else "WORD (0-65535)"
-                            raise SemanticError(f"Return value {val} (0x{val:X}) does not fit in {limits}", node=stmt.expr)
-
-                # Helper to raise a type-mismatch error with source context.
-                def _ret_type_error(msg: str) -> None:
-                    info = map_stmt_info(self.debug, stmt)
-                    if info:
-                        fname, line, col = info
-                        err = SemanticError(msg, line=line, col=col)
-                        err.filename = fname
-                        self._attach_source_text(err, fname)
-                        raise err
-                    raise SemanticError(msg, node=stmt)
-
-                if et is None:
-                    _ret_type_error("RETURN in function must have an expression")
-                assert et is not None  # narrow type for static analysis
-
-                ret_base: str = ret_sem.base.upper()
-                expr_base: str = et.sem_type.base.upper()
-                ret_is_ptr: bool = ret_sem.is_pointer
-                expr_is_ptr: bool = et.sem_type.is_pointer
-
-                # Struct return: exact type match required (or struct literal).
-                if ret_sem.is_struct and not ret_is_ptr:
-                    if not et.sem_type.is_struct:
-                        _ret_type_error(f"RETURN type mismatch: expected struct '{ret_base}', got {expr_base}")
-                    if expr_base != ret_base and expr_base != "STRUCT_LITERAL":
-                        _ret_type_error(f"RETURN type mismatch: expected struct '{ret_base}', got struct '{expr_base}'")
-                elif et.sem_type.is_struct and not expr_is_ptr:
-                    _ret_type_error(f"RETURN type mismatch: expected {ret_base}, got struct '{expr_base}'")
-                else:
-                    # Scalar / pointer return: all scalar-to-scalar and
-                    # pointer<->WORD conversions are permitted.
-                    SCALARS = {"BYTE", "WORD", "LONG"}
-
-                    def _effective_base(base: str, is_ptr: bool) -> str:
-                        """Map pointer types to WORD for compatibility checking."""
-                        return "WORD" if is_ptr else base
-
-                    eff_ret = _effective_base(ret_base, ret_is_ptr)
-                    eff_expr = _effective_base(expr_base, expr_is_ptr)
-                    if eff_ret not in SCALARS or eff_expr not in SCALARS:
-                        _ret_type_error(
-                            f"RETURN type mismatch: expected {ret_base}{'^ ' if ret_is_ptr else ''}, "
-                            f"got {expr_base}{'^' if expr_is_ptr else ''}"
-                        )
+        has_return = any(isinstance(stmt, ReturnStmt) for stmt in func.body)
 
         # Restore the shared expression type-checker to the caller's scope.
         self.expr_tc.symtab = prev_symtab
@@ -300,6 +219,76 @@ class FuncAnalyzer:
             symtab=scoped,
             ret_type=ret_sem
         )
+
+    # One RETURN of a function, at any depth: its value must fit the type of the result.
+    def _check_return(self, stmt: ReturnStmt, ret_sem: SemType) -> None:
+        """Between numbers and between pointers and WORD every conversion is allowed."""
+        try:
+            et: ExprType | None = self.expr_tc.check(stmt.expr) if stmt.expr is not None else None
+        except SemanticError as e:
+            info = map_stmt_info(self.debug, stmt)
+            if info:
+                fname, line, col = info
+                e_line = getattr(e, "line", None)
+                if e_line is not None:
+                    orig_map = (self.debug.get("orig_line_map_per_file") or {}).get(fname)
+                    if orig_map and isinstance(e_line, int) and 1 <= e_line <= len(orig_map):
+                        e_line = orig_map[e_line - 1]
+                else:
+                    e_line = line
+                err = SemanticError(e.message, line=e_line, col=col)
+                err.filename = fname
+                setattr(err, "_line_mapped", True)
+                raise err
+            raise
+
+        if stmt.expr is not None:
+            check_stored_value(stmt.expr, ret_sem, self.expr_tc.symtab, self.expr_tc.check)
+
+        # Helper to raise a type-mismatch error with source context.
+        def _ret_type_error(msg: str) -> None:
+            info = map_stmt_info(self.debug, stmt)
+            if info:
+                fname, line, col = info
+                err = SemanticError(msg, line=line, col=col)
+                err.filename = fname
+                self._attach_source_text(err, fname)
+                raise err
+            raise SemanticError(msg, node=stmt)
+
+        if et is None:
+            _ret_type_error("RETURN in function must have an expression")
+        assert et is not None  # narrow type for static analysis
+
+        ret_base: str = ret_sem.base.upper()
+        expr_base: str = et.sem_type.base.upper()
+        ret_is_ptr: bool = ret_sem.is_pointer
+        expr_is_ptr: bool = et.sem_type.is_pointer
+
+        # Struct return: exact type match required (or struct literal).
+        if ret_sem.is_struct and not ret_is_ptr:
+            if not et.sem_type.is_struct:
+                _ret_type_error(f"RETURN type mismatch: expected struct '{ret_base}', got {expr_base}")
+            if expr_base != ret_base and expr_base != "STRUCT_LITERAL":
+                _ret_type_error(f"RETURN type mismatch: expected struct '{ret_base}', got struct '{expr_base}'")
+        elif et.sem_type.is_struct and not expr_is_ptr:
+            _ret_type_error(f"RETURN type mismatch: expected {ret_base}, got struct '{expr_base}'")
+        else:
+            # Scalar / pointer return: all scalar-to-scalar and
+            # pointer<->WORD conversions are permitted.
+            SCALARS = {"BYTE", "WORD", "LONG"}
+
+            def _effective_base(base: str, is_ptr: bool) -> str:
+                """Map pointer types to WORD for compatibility checking."""
+                return "WORD" if is_ptr else base
+
+            eff_ret = _effective_base(ret_base, ret_is_ptr)
+            eff_expr = _effective_base(expr_base, expr_is_ptr)
+            if eff_ret not in SCALARS or eff_expr not in SCALARS:
+                _ret_type_error(
+                    f"RETURN type mismatch: expected {ret_base}{'^ ' if ret_is_ptr else ''}, "
+                    f"got {expr_base}{'^' if expr_is_ptr else ''}"
+                )
 
     def _resolve_ret_type(self, base: str, is_pointer: bool) -> SemType:
         """Resolve function return type, handling enums and structs."""

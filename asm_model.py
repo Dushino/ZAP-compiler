@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any, TypeGuard
 
 LABEL_RE = re.compile(r'^[A-Za-z_@.][\w$@.]*:')
@@ -61,7 +62,7 @@ class Ins:
         self.idx = idx
         self.op = op
         self.operand = operand
-        self.mode = self._mode()
+        self.mode = _mode(operand)
         self.key: tuple | None = None      # canonical memory key of the operand (direct or pointer)
         self.volatile = False      # VOLATILE / PORT / fixed address / unresolvable operand
         self.marked = False        # line carries VOLATILE_MARK
@@ -80,28 +81,29 @@ class Ins:
         Ins._next_uid += 1
         self.uid = Ins._next_uid
 
-    # Addressing mode from the operand text.
-    def _mode(self) -> str:
-        """imp / acc / imm / abs / absx / absy / ind / indx / indy."""
-        o = self.operand
-        if o is None:
-            return 'imp'
-        u = o.upper().replace(' ', '')
-        if u == 'A':
-            return 'acc'
-        if u.startswith('#'):
-            return 'imm'
-        if u.startswith('('):
-            if u.endswith('),Y'):
-                return 'indy'
-            if u.endswith(',X)'):
-                return 'indx'
-            return 'ind'
-        if u.endswith(',X'):
-            return 'absx'
-        if u.endswith(',Y'):
-            return 'absy'
-        return 'abs'
+
+# Addressing mode from the operand text.
+@lru_cache(maxsize=None)
+def _mode(operand: str | None) -> str:
+    """imp / acc / imm / abs / absx / absy / ind / indx / indy."""
+    if operand is None:
+        return 'imp'
+    u = operand.upper().replace(' ', '')
+    if u == 'A':
+        return 'acc'
+    if u.startswith('#'):
+        return 'imm'
+    if u.startswith('('):
+        if u.endswith('),Y'):
+            return 'indy'
+        if u.endswith(',X)'):
+            return 'indx'
+        return 'ind'
+    if u.endswith(',X'):
+        return 'absx'
+    if u.endswith(',Y'):
+        return 'absy'
+    return 'abs'
 
 
 # Value number of an immediate operand ('#$12', '#<LABEL', ...).
@@ -125,6 +127,7 @@ class Resolver:
 
     def __init__(self, lines: list[str], volatile_labels: set[str]) -> None:
         self.equ: dict[str, str] = {}
+        self._known: dict[tuple, tuple] = {}        # (operand, procedure) → volatile, base, key, proc_local
         self.volatile_labels = {v.upper() for v in volatile_labels}
         for line in lines:
             code = line.split(';', 1)[0].strip()
@@ -151,9 +154,21 @@ class Resolver:
 
     # Fill key / volatile / local of an instruction from its operand.
     def annotate(self, ins: Ins) -> None:
-        """Memory operands only (immediates, implied and branch targets are skipped)."""
+        """Memory operands only (immediates, implied and branch targets are skipped).  The optimiser reads
+        the same lines again and again, so the result for an operand is kept."""
         if ins.mode in ('imp', 'acc', 'imm') or ins.op in ('JMP', 'JSR', 'BRA') or ins.op in BRANCH_FLAG:
             return
+        place = (ins.operand, ins.proc)
+        known = self._known.get(place)
+        if known is None:
+            self._annotate_operand(ins)
+            self._known[place] = ins.volatile, ins.base, ins.key, ins.proc_local
+        else:
+            ins.volatile, ins.base, ins.key, ins.proc_local = known
+
+    # The same for an operand that is seen for the first time.
+    def _annotate_operand(self, ins: Ins) -> None:
+        """A new instruction: nothing is filled yet."""
         o = (ins.operand or '').upper().replace(' ', '')
         if ins.mode in ('absx', 'absy'):
             o = o[:-2]
@@ -187,9 +202,15 @@ class Resolver:
 
 
 # Register / flag use and definition sets of an instruction.
-def use_def(ins: Ins) -> tuple[set[str], set[str]]:
+def use_def(ins: Ins) -> tuple[frozenset[str], frozenset[str]]:
     """Conservative for anything unusual (use everything)."""
-    op, mode = ins.op, ins.mode
+    return _use_def(ins.op, ins.mode)
+
+
+# The same for a mnemonic and an addressing mode.
+@lru_cache(maxsize=None)
+def _use_def(op: str, mode: str) -> tuple[frozenset[str], frozenset[str]]:
+    """There are only a few hundred of them."""
     use: set[str] = set()
     d: set[str] = set()
     if mode in ('absx', 'indx'):
@@ -268,12 +289,19 @@ def use_def(ins: Ins) -> tuple[set[str], set[str]]:
         use |= {'A', 'X', 'Y'}; d |= FLAGS     # (the flags come back from the stack)
     else:
         use |= ALL     # JSR of an unknown routine, BRK, unknown: everything is used
-    return use, d
+    return frozenset(use), frozenset(d)
 
 
 # (reads memory, writes memory) of an instruction with a memory operand.
 def mem_rw(ins: Ins) -> tuple[bool, bool]:
     """Immediate / implied / control-flow instructions touch no data memory here."""
-    if ins.mode in ('imp', 'acc', 'imm') or ins.op in ('JMP', 'JSR', 'BRA') or ins.op in BRANCH_FLAG:
+    return _mem_rw(ins.op, ins.mode)
+
+
+# The same for a mnemonic and an addressing mode.
+@lru_cache(maxsize=None)
+def _mem_rw(op: str, mode: str) -> tuple[bool, bool]:
+    """See mem_rw()."""
+    if mode in ('imp', 'acc', 'imm') or op in ('JMP', 'JSR', 'BRA') or op in BRANCH_FLAG:
         return False, False
-    return ins.op in MEM_READ_OPS, ins.op in MEM_WRITE_OPS
+    return op in MEM_READ_OPS, op in MEM_WRITE_OPS

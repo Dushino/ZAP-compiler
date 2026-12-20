@@ -284,10 +284,38 @@ def expected(ctx, e):
     return ev(e, w) & ((1 << (8 * tw)) - 1), None
 
 
+def const_in_width(e, w):
+    """Value of a constant expression computed in w bytes: exact, but / % >> work with the bit pattern of a negative number."""
+    if e[0] in 'vc':
+        return const_exact(e)
+    if e[0] == 'un':
+        a = const_in_width(e[2], w)
+        return -a if e[1] == '-' else ~a
+    a, b = const_in_width(e[2], w), const_in_width(e[3], w)
+    if e[1] in ('/', '%', '>>'):
+        a, b = (x & ((1 << (8 * w)) - 1) if x < 0 else x for x in (a, b))
+    return eval(f"a {e[1].replace('/', '//')} b")
+
+
+def complemented(e):
+    """The result of ~ is an unsigned number in the width of the evaluation, also after + - * & | ^ <<."""
+    if e[0] == 'bin':
+        return e[1] in ('+', '-', '*', '&', '|', '^', '<<') and (complemented(e[2]) or complemented(e[3]))
+    return e[:2] == ('un', '~')
+
+
+STORES = ('scalar', 'elem', 'field', 'big', 'vbig', 'deref', 'arg', 'ret', 'ifret')      # contexts that store the value
+
+
 def valid(ctx, e):
-    """A wider value cannot be passed to a narrower parameter (compile error by design)."""
-    if ctx.startswith(('ret_', 'ifret_')) and const_exact(e) is not None:
-        return False        # RETURN of a constant has a range check
+    """A wider value cannot be passed to a narrower parameter and a constant must fit into its place
+    (compile errors by design)."""
+    if const_exact(e) is not None and ctx.split('_')[0] in STORES:
+        bits, w = 8 * WID[ctx[-1]], max(WID[ctx[-1]], leafw(e))
+        exact = const_in_width(e, w)
+        if complemented(e):
+            exact &= (1 << (8 * w)) - 1
+        return -(1 << (bits - 1)) <= exact < 1 << bits
     if ctx.split('_')[0] in PARTS:      # LOWW / HIGHW need a LONG; a constant counts by its value
         return const_exact(e) is None and (leafw(e) == 4 or not ctx.startswith(('loww', 'highw')))
     return not (ctx.startswith('arg_') and leafw(e) > WID[ctx[-1]])

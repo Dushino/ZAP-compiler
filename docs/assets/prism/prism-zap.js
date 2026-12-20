@@ -37,9 +37,9 @@
         },
 
         // Preprocessor directives: .define, .ifdef, .include, .module, etc.
-        // Behind a name, `]`, `)` or `^` it is a member (Response.Error, s.info)
+        // Behind a name, `]`, `)` or `^` it is a member (Response.Error, s.info), in front of = a field of a union
         'zap-preprocessor': {
-            pattern: /(^|[^\w\])^])\.(?:ifdef|ifndef|else|endif|define|undef|module|include|incbin|error|warning|info)\b/i,
+            pattern: /(^|[^\w\])^])\.(?:ifdef|ifndef|else|endif|define|undef|module|include|incbin|error|warning|info)\b(?!\s*=)/i,
             lookbehind: true,
             alias: 'keyword'
         },
@@ -81,7 +81,9 @@
                 alias: 'hex'
             },
             {
-                pattern: /%[01]+\b/,
+                // behind a value % is the operator: a%10
+                pattern: /(^|[^\w)\]])%[01]+\b/,
+                lookbehind: true,
                 alias: 'binary'
             },
             {

@@ -117,30 +117,36 @@ See [tests/README.md](tests/README.md) for more details on the test harness and 
 
 #### For New Features — Add Tests
 
-At least one **pass test** in `tests/pass/NNN-descriptive-name/`:
-- `NNN-descriptive-name.zap` — test source
-- `NNN-descriptive-name.json` — simulator config (`max_cycles`, `dump_memory` ranges, `irq` / `nmi` cycles)
-- `NNN-descriptive-name.ref` — expected memory dump output
+Tests are small **cases** in the files of `tests/cases/`, each with its expected result next to the source:
 
-At least one **fail test** in `tests/fail/NNN-descriptive-name/`:
-- `NNN-descriptive-name.zap` — source that must fail
-- `NNN-descriptive-name.err` — expected error message with correct line:column
+```
+;; case step-negative-constant  rule: FOR-6
+byte n = 0
+proc main()
+    byte i
+    for i = 5 to 2 step -1
+        n += 1
+    end
+end
+;; expect n = 3
+
+;; case step-zero  rule: FOR-7
+byte i
+proc main()
+    for i = 0 to 5 step 0
+    end
+end
+;; error 3:25: FOR step cannot be 0
+```
+
+Add at least one case for what the feature allows and one for what it forbids. Write the expected value down before you run the
+compiler: it comes from the rule in the language reference, not from the output. `make cases` runs all cases in a few seconds.
+The whole format is described in [tests/README.md](tests/README.md#cases). Nothing is added to the older tests in `tests/pass/` and
+`tests/fail/`.
 
 #### For Bug Fixes — Add a Regression Test
 
-- A pass test that would have failed before your fix, or
-- A fail test that verifies the correct error is now reported
-
-#### Test Numbering
-
-Use the next available number in sequence. Check existing directories before choosing a number.
-
-#### Fail Test Error Format
-
-The `.err` file first line must match the compiler's error output exactly, including line and column numbers. Example:
-```
-3:5: error: Use of uninitialized variable 'X'
-```
+A case that fails before your fix: a wrong value, a missing error or a wrong message.
 
 ### ASM Block Rules
 

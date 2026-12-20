@@ -151,6 +151,9 @@ end
 
 ## Data Types
 
+Numbers are written in decimal (`42`), hexadecimal (`$2A` or `0x2A`) or binary (`%101010` or `0b101010`). Zeros at the beginning do
+not matter (`007` is 7). A number has at most 32 bits: "Number 4294967296 does not fit in 32 bits".
+
 ZAP! supports three fundamental data types for 6502 systems. **All types are unsigned** — there are no signed integer types. Negative values are represented using two's complement bit patterns, just as the 6502 processor does natively.
 
 ### byte - 8-bit Unsigned Integer
@@ -209,17 +212,21 @@ word w = -5         ; w = 65531 ($FFFB)
 byte b = -1         ; b = 255 ($FF)
 byte c = -128       ; c = 128 ($80)
 
-; Runtime arithmetic wraps the same way:
 byte d = 0 - 5      ; d = 251 ($FB)  — identical result
-byte e = 200 + 56   ; e = 0 ($00)   — overflow wraps mod 256
+; byte e = 200 + 56 ; ERROR: Constant value 256 (0x100) does not fit in BYTE (0-255)
 ```
 
-> **Note**: Overflow and underflow at runtime always wraps modulo the type size (256 for byte, 65536 for word). No exception is raised.
+**A constant has to fit into its place**, also the result of a [constant expression](#constant-expressions): in
+initializers and lists, assignments, arguments and default values, `return`, `poke()`, `case` and the start of a `for` loop.
+Take a part of a larger one with `LOW()`, `HIGH()`, `LOWW()` or `HIGHW()`.
+
+> **Note**: Overflow and underflow at runtime always wraps modulo the type size (256 for byte, 65536 for word): with a `byte` `b` of 200, `b + 56` stored into a `byte` is 0. No exception is raised.
 
 ### Character Literals
 
 Character literals are written with single quotes and are converted to their ASCII numeric values.
 A character literal always produces a **BYTE** value. Multi-character literals are not supported.
+`"A"` is not a character but a string, that is the address of its text: `b = "A"` with a `byte` `b` is an error.
 
 ```zap
 byte c = 'A'        ; Character literal (value 65)
@@ -973,6 +980,8 @@ Additional rules:
 - Initializers of locals run in the order of the declarations; an initializer may only read what was declared and initialized before it.
 - **Static local** variables always require an explicit initializer — `static byte x` without `= value` is a compile error.
 - Taking the address (`@`) of a variable does not require it to be initialized.
+- An `asm` block that names a local variable (`STA _PROC$NAME`) counts as an assignment to it.
+- The value of a `return` is checked like every other expression, also the values in a struct literal.
 
 For complete details on the analysis rules, control flow handling, and limitations, see [Safety Features](ADVANCED_TOPICS.md#safety-features).
 
@@ -1061,6 +1070,9 @@ byte y      #ZP       ; correct: modifier after declarator (no initializer)
 | `/` | `15 / 3` | `5` | Integer division |
 | `%` | `17 % 5` | `2` | Modulo (remainder) |
 
+Behind a value (a name, a number, `)` or `]`) the sign `%` is the operator, also without spaces: `a%10` is the remainder of
+a / 10. Anywhere else `%` followed by 0 or 1 begins a binary number: `a + %10` is a + 2, and `a ^ %10` the exclusive or with 2.
+
 ```zap
 proc arithmetic_example()
     byte a = 10
@@ -1104,7 +1116,8 @@ is then truncated to the target.
 | `byte` | all `byte` | 8-bit | Wraps 0-255 |
 | `word` | all `byte` | 16-bit | Carry / borrow kept |
 | `long` | all `byte` | 32-bit | Carry / borrow kept |
-| `byte` | any `word`/pointer | 16-bit | Truncated to low byte |
+| `byte` | any `word` | 16-bit | Truncated to low byte |
+| `byte` | pointer, address | — | **Error**: use `LOW()` or `HIGH()` |
 | `word` | any `word`/pointer | 16-bit | Full 16-bit result |
 | `long` | any `word`/pointer | 32-bit | Carry / borrow kept |
 | `any`  | any `long` | 32-bit | Truncated if target is narrower |
@@ -2373,7 +2386,7 @@ The compiler checks that the return expression is compatible with the declared r
 
 - **Scalar widening** (BYTE → WORD, BYTE → LONG, WORD → LONG): allowed — zero-extended automatically.
 - **Scalar narrowing** (WORD → BYTE, LONG → BYTE, LONG → WORD): allowed — truncated to lower bytes.
-- **Pointer ↔ WORD**: pointers are 2-byte values and are fully compatible with WORD. A `func word` may return a pointer, and a `func byte ^name()` may return a word value.
+- **Pointer ↔ WORD**: pointers are 2-byte values and are fully compatible with WORD. A `func word` may return a pointer, and a `func byte ^name()` may return a word value. A `func byte` cannot return a pointer or an address.
 - **Struct return**: the returned expression must be the exact same struct type, or a struct literal `{…}`. Returning a different struct type is an error.
 - **Struct ↔ scalar mismatch**: returning a struct where a scalar is expected (or vice versa) is an error.
 - **Missing expression**: `return` without an expression in a function is an error.
@@ -2711,6 +2724,9 @@ word matrix[2][3]            ; 2x3 array of words
 Point map[5][10]             ; 2D array of structs
 ```
 
+A size is at least 1, and an array has at most 65535 bytes. An array with a [fixed address](#array-address-specification) must end at
+`$FFFF` at the latest.
+
 #### Accessing Elements
 
 ```zap
@@ -2725,14 +2741,27 @@ end
 
 #### Initialization
 
-Nested initializer lists are supported:
+A list for an array with several dimensions contains either one list for every element of the first dimension, or all values
+in memory order. The inner lists follow the same rule:
 
 ```zap
 byte weights[2][3] = {
     {1, 2, 3},
     {4, 5, 6}
 }
+byte flat[2][3] = {1, 2, 3, 4, 5, 6}        ; the same values
+byte rows[][3] = {{1, 2, 3}, {4, 5, 6}}     ; only the first size can be left out
+byte text[2][3] = "abcd"                    ; a string fills the array in memory order, the rest is 0
+const byte names[][6] = {"one", "two", "three"}     ; a string for every row, the rest of a row is 0
 ```
+
+- **Every list has exactly as many values as the array has elements**, not only the outer one: `{{1, 2, 3}, {4}}` for a
+  `byte z[2][2]` is an error ("Array initializer size mismatch: 3 value(s) for 2 element(s)"). The same holds for
+  [array fields](#array-fields) of structs. Only a string may be shorter than the array; it needs a place for its
+  terminating 0.
+- Lists and values cannot be mixed in one list: `{{1, 2}, 3, 4}`. Strings and lists can: `{"ab", {1, 2, 3}}`.
+- In an array of `byte` a string is a row of characters. In an array of `word` or of pointers it is the address of the text:
+  `byte ^names[2] = {"one", "two"}`. Such a table needs only as much memory as the texts, plus 2 bytes for each of them.
 
 #### Partial Subscripting
 
@@ -2868,7 +2897,7 @@ end
 
 ### Array Fields
 
-A struct field can itself be an array. When initializing such a struct, the array field requires its own nested braces inside the struct initializer — the outer braces belong to the struct, the inner braces belong to the array field:
+A struct field can itself be an array. When initializing such a struct, the array field requires its own nested braces inside the struct initializer — the outer braces belong to the struct, the inner braces belong to the array field. All its elements need a value. A `byte` array can be a string instead, the rest of it is 0: `Player first = {"Ann", 100}` with a field `byte name[8]`.
 
 ```zap
 struct Palette
@@ -3231,13 +3260,36 @@ UOverlay buf[4]         ; array of 4 unions (each 2 bytes)
 UOverlay ^uptr          ; pointer to a union
 ```
 
+### Initializing Unions
+
+An initializer is optional. It is a list with **one value**, because the fields share their memory. The value belongs to the
+first field; a name in front of it chooses another field, as in C:
+
+```zap
+UOverlay first = {$34}              ; the first field: lo = $34
+UOverlay named = {.val = $1234}     ; the field val
+UOverlay both[2] = {{1}, {.val = 1000}}
+
+proc reset_overlay(byte n)
+    named = {n}                     ; also as a value in an assignment, an argument or return
+    named = {.val = n * 2}
+end
+```
+
+The bytes behind a shorter field are 0: after `named = {n}` the field `val` has the value of `n`. Names of fields are only for
+unions; a list for a struct has a value for every field in their order.
+
 ### Accessing Union Fields
 
 Use the same dot notation as structs:
 
 ```zap
-u.val = $1234       ; write as word
-byte lo = u.lo      ; read as byte → $34
+proc split_word()
+    UOverlay u
+    byte low_part
+    u.val = $1234       ; write as word
+    low_part = u.lo     ; read as byte → $34
+end
 ```
 
 ### Nested Unions and Structs
@@ -3255,7 +3307,7 @@ union UData
     SPoint pt        ; two-byte struct view
 end
 
-UData d
+UData d = {.pt = {1, 2}}
 d.pt.x = 10
 d.pt.y = 20
 byte r = d.raw      ; r == 10 (overlaps d.pt.x)
@@ -3757,7 +3809,8 @@ scalar constants, enum members, `SIZEOF()`, `LOW()`, `HIGH()`, `LOWW()`, `HIGHW(
 constants and **all operators**: `+ - * / %`, `& | ^ ~ << >>`, `== != < <= > >=`, `&& || !`.
 
 It is required in: `const` declarations, array sizes, fixed addresses (`@`), `enum` values and
-`case` labels. Elsewhere constant parts of an expression are computed in advance.
+`case` labels. Elsewhere constant parts of an expression are computed in advance; a value that is constant as a whole has to
+fit into its place there, too.
 
 ```zap
 const byte SIZE = 100
@@ -3773,9 +3826,11 @@ end
 ```
 
 - The result is **exact**, without overflow: `200 + 100` is 300. It must then fit into the
-  place where it is used (`const byte A = 200 + 100` is an error).
+  place where it is used (`const byte A = 200 + 100` and `b = 200 + 100` with a `byte` `b` are errors).
 - A negative result is stored as two's complement; a `byte` takes -128 to 255, a `word`
   -32768 to 65535.
+- The result of `~` is an unsigned number in the width of the expression: `~$0F` is $F0 in a `byte` and $FFF0 in a `word`.
+  `~$0F | $12345678` is computed in 32 bits and does not fit into a `word`; `LOWW(~$0F | $12345678)` does.
 - All values are unsigned. `/`, `%`, `>>` and comparisons therefore work with the bit
   pattern of a negative number in the width of the expression: `(5 - 15) / 5` in a `word` is
   65526 / 5.
@@ -4044,7 +4099,8 @@ proc main()
 end
 ```
 
-An assignment of a wider value (`some_byte = total`) is not an error; it stores the low byte.
+An assignment of a wider variable (`some_byte = total`) is not an error; it stores the low byte. A constant that does not
+fit (`some_byte = 1000`) and an address (`some_byte = @total`, `some_byte = "A"`) are errors.
 
 **"Undefined function"** (also for procedures)
 ```zap

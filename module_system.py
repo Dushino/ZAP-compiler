@@ -382,7 +382,7 @@ class ModuleSystem:
             return code[first + 1:second], first + 1
 
         for ln, line, code, in_asm, rest in self.preprocessor.kept:
-            match = None if in_asm else re.match(r'\s*(\.module|\.include)\b', code, re.IGNORECASE)
+            match = None if in_asm else re.match(r'\s*(\.module|\.include)\b(?!\s*=)', code, re.IGNORECASE)
             if not match:
                 kept.append((ln, line))
                 continue
