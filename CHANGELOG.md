@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Undefined variable 'ICCOM_COMMANDS'" for programs with `fopen()` / `fclose()`: an enum member in a call whose result
   is overwritten at once.
 - Two private procedures of the same name in different modules: "'N' is not exported by …".
+- VS Code extension and the website: an enum member or a field named like a directive (`Response.Error`, `s.info`) was
+  coloured as `.error`, `.info`.
 
 ## [1.0.0] - 2026-12-15
 
