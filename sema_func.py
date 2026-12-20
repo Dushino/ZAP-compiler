@@ -224,7 +224,8 @@ class FuncAnalyzer:
     def _check_return(self, stmt: ReturnStmt, ret_sem: SemType) -> None:
         """Between numbers and between pointers and WORD every conversion is allowed."""
         try:
-            et: ExprType | None = self.expr_tc.check(stmt.expr) if stmt.expr is not None else None
+            if stmt.expr is not None:
+                self.expr_tc.check(stmt.expr)
         except SemanticError as e:
             info = map_stmt_info(self.debug, stmt)
             if info:
@@ -242,53 +243,14 @@ class FuncAnalyzer:
                 raise err
             raise
 
-        if stmt.expr is not None:
-            check_stored_value(stmt.expr, ret_sem, self.expr_tc.symtab, self.expr_tc.check)
-
-        # Helper to raise a type-mismatch error with source context.
-        def _ret_type_error(msg: str) -> None:
+        if stmt.expr is None:
             info = map_stmt_info(self.debug, stmt)
+            err = SemanticError("RETURN in function must have an expression", node=stmt)
             if info:
-                fname, line, col = info
-                err = SemanticError(msg, line=line, col=col)
-                err.filename = fname
-                self._attach_source_text(err, fname)
-                raise err
-            raise SemanticError(msg, node=stmt)
-
-        if et is None:
-            _ret_type_error("RETURN in function must have an expression")
-        assert et is not None  # narrow type for static analysis
-
-        ret_base: str = ret_sem.base.upper()
-        expr_base: str = et.sem_type.base.upper()
-        ret_is_ptr: bool = ret_sem.is_pointer
-        expr_is_ptr: bool = et.sem_type.is_pointer
-
-        # Struct return: exact type match required (or struct literal).
-        if ret_sem.is_struct and not ret_is_ptr:
-            if not et.sem_type.is_struct:
-                _ret_type_error(f"RETURN type mismatch: expected struct '{ret_base}', got {expr_base}")
-            if expr_base != ret_base and expr_base != "STRUCT_LITERAL":
-                _ret_type_error(f"RETURN type mismatch: expected struct '{ret_base}', got struct '{expr_base}'")
-        elif et.sem_type.is_struct and not expr_is_ptr:
-            _ret_type_error(f"RETURN type mismatch: expected {ret_base}, got struct '{expr_base}'")
-        else:
-            # Scalar / pointer return: all scalar-to-scalar and
-            # pointer<->WORD conversions are permitted.
-            SCALARS = {"BYTE", "WORD", "LONG"}
-
-            def _effective_base(base: str, is_ptr: bool) -> str:
-                """Map pointer types to WORD for compatibility checking."""
-                return "WORD" if is_ptr else base
-
-            eff_ret = _effective_base(ret_base, ret_is_ptr)
-            eff_expr = _effective_base(expr_base, expr_is_ptr)
-            if eff_ret not in SCALARS or eff_expr not in SCALARS:
-                _ret_type_error(
-                    f"RETURN type mismatch: expected {ret_base}{'^ ' if ret_is_ptr else ''}, "
-                    f"got {expr_base}{'^' if expr_is_ptr else ''}"
-                )
+                err.filename, err.line, err.col = info
+                self._attach_source_text(err, err.filename)
+            raise err
+        check_stored_value(stmt.expr, ret_sem, self.expr_tc.symtab, self.expr_tc.check)
 
     def _resolve_ret_type(self, base: str, is_pointer: bool) -> SemType:
         """Resolve function return type, handling enums and structs."""

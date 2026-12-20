@@ -9,5 +9,10 @@ func word fac(word n)
 end
 proc main()
     r = fac(5)
-    r = { 1, 2 }    ; an error of the code generation, after the warning
+    pairs[0] = { 1, 2 }     ; an error of the code generation, after the warning
 end
+struct Pair
+    byte a
+    byte b
+end
+Pair pairs[2]

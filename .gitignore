@@ -52,3 +52,6 @@ docs/Gemfile.lock
 
 tests.txt
 
+
+# Results of tests/measure
+tests/measure/out/

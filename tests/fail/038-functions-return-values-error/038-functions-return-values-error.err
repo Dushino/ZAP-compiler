@@ -1,1 +1,1 @@
-7:3: error: RETURN type mismatch: expected BYTE, got struct 'POINT'
+7:10: error: Type mismatch: expected BYTE, got struct 'POINT'

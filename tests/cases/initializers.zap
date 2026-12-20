@@ -310,3 +310,24 @@ const byte table[2] = {1, v}
 proc main()
 end
 ;; error 3:27: Initializer of constant data must be a constant expression
+
+;; case lists-of-computed-values  rule: INIT-LIST
+; Values that are known at run time only, in the order of the memory.
+byte x = 5
+word y = 1000
+func byte next()
+    x += 1
+    return x
+end
+byte bytes[4] = {x, x + 1, 2, next()}
+word words[3] = {y, y + x, 3}
+long longs[2] = {y, x + 100000}
+byte ^pointers[2] = {@bytes[1], @x}
+byte guard = 99
+byte behind
+proc main()
+    byte local[3] = {x, 7, x * 2}
+    behind = local[0] + local[1] * 10 + local[2]
+    guard = pointers[0]^
+end
+;; expect bytes = {5, 6, 2, 6}, words = {1000, 1006, 3}, longs = {1000, 100006}, guard = 6, behind = 88

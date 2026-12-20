@@ -219,7 +219,7 @@ def _exact_binary(op: BinOp, a: int, b: int, node: Expr | None) -> int:
             raise SemanticError("Negative shift count", node=node)
         if op == BinOp.RSHIFT:
             return a >> b
-        # 32 bits are the widest result; a huge count must not build a huge number
-        return a << b if b <= 64 else 0
+        # a huge count must not build a huge number: the low 64 bits are 0 and the value does not fit anywhere in both cases
+        return a << min(b, 64)
 
     raise SemanticError(f"Unsupported binary op in constant fold: {op}", node=node)

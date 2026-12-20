@@ -8,6 +8,7 @@
     python3 tests/run_cases.py loops                  the cases of tests/cases/loops.zap
     python3 tests/run_cases.py 'loops:step*'          only the cases with these names
     python3 tests/run_cases.py --keep DIR loops       keeps the programs and the generated code
+    python3 tests/run_cases.py --accept               records size and speed of the programs (tests/metrics.lst)
 
 The format is described in tests/README.md.  Every case is compiled in four variants.  Compiler and simulator run
 inside of a process of their own for every variant, so that no case can influence another one.
@@ -32,7 +33,9 @@ import time
 import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Iterator
+
+import metrics
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "tests" / "cases"
@@ -257,7 +260,6 @@ def load_simulator():
 def load_compiler(directory: Path):
     """Not by its name only: --compiler can be a copy of it."""
     sys.path.insert(0, str(directory))
-    sys.setrecursionlimit(max(sys.getrecursionlimit(), 10000))
     spec = importlib.util.spec_from_file_location("zap_compiler_main", directory / "compiler.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -446,64 +448,70 @@ def simulate(case: Case, simulator, cpu_type: str, program: bytes, seed: str):
     return cpu, before, [f"the stack pointer is ${cpu.sp:02X} at the end, ${stack:02X} at the start"] if cpu.sp != stack else []
 
 
-# Compile and run one variant.
-def run_variant(case: Case, variant: str, compiler, simulator, folder: Path, headers: Path) -> Result:
-    """Everything in this process except the tools of cc65."""
+# Compile one variant.
+def compile_variant(case: Case, variant: str, compiler, folder: Path) -> tuple[list[str], Path | None]:
+    """Problems and the generated code; None when the case expects an error or the compiler failed."""
     for name, lines in case.files.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    source, base = folder / next(iter(case.files)), folder / variant
-    target, code_file = "6502" if "6502" in variant else "65c02", Path(f"{base}.s")
+    source, code_file = folder / next(iter(case.files)), folder / f"{variant}.s"
+    code_file.unlink(missing_ok=True)
     status, output = compile_case(compiler, [*VARIANTS[variant], *case.flags, str(source), "-o", str(code_file)])
-    result = Result(check_messages(case, output, folder))
-    if status and not case.fails and not result.problems:
-        result.problems.append(f"the compiler ended with {status}")
+    problems = check_messages(case, output, folder)
+    if status and not case.fails and not problems:
+        problems.append(f"the compiler ended with {status}")
     if case.fails and not status:
-        result.problems.append("the program was accepted")
+        problems.append("the program was accepted")
     if case.fails and code_file.exists():
-        result.problems.append("the compiler wrote code in spite of the error")
-    if case.fails or status:
-        return result
+        problems.append("the compiler wrote code in spite of the error")
+    return problems, None if case.fails or status else code_file
 
-    tools = (("ca65", "-I", "lib", "-t", "none", "--cpu", target, "-g", str(code_file), "-o", f"{base}.o"),
-             ("ld65", "-C", "cfg/my_atari.cfg", "--dbgfile", f"{base}.dbg", str(headers / f"exehdr_{target}.o"), f"{base}.o", "-o", f"{base}.com"))
-    for command in tools:
-        failed = run_tool(*command)
+
+# Assemble and link a program of the compiler.
+def link_program(code_file: Path, variant: str, headers: Path, *include: str) -> str:
+    """Messages of the failed tool.  The results are next to the code: .com and .dbg."""
+    target, base = "6502" if "6502" in variant else "65c02", code_file.with_suffix("")
+    return (run_tool("ca65", "-I", "lib", *include, "-t", "none", "--cpu", target, "-g", str(code_file), "-o", f"{base}.o")
+            or run_tool("ld65", "-C", "cfg/my_atari.cfg", "--dbgfile", f"{base}.dbg", str(headers / f"exehdr_{target}.o"), f"{base}.o", "-o", f"{base}.com"))
+
+
+# Assemble the header of the programs for both CPUs.
+def make_headers(folder: Path) -> None:
+    """Once for all programs."""
+    for cpu in ("6502", "65c02"):
+        failed = run_tool("ca65", "-I", "lib", "-t", "none", "--cpu", cpu, "-g", "lib/atari/exehdr.s", "-o", str(folder / f"exehdr_{cpu}.o"))
         if failed:
-            result.problems.append(failed)
-            return result
-    code, program = code_file.read_text(encoding="utf-8"), Path(f"{base}.com").read_bytes()
+            sys.exit(failed)
+
+
+# Run the generated code of one variant.
+def execute_variant(case: Case, variant: str, code_file: Path, simulator, headers: Path) -> Result:
+    """Everything in this process except the tools of cc65."""
+    failed = link_program(code_file, variant, headers)
+    if failed:
+        return Result([failed])
+    base, target = code_file.with_suffix(""), "6502" if "6502" in variant else "65C02"
+    program = Path(f"{base}.com").read_bytes()
     addresses, sizes = read_variables(Path(f"{base}.dbg"))
-    result.problems += check_code(case, code)
-    cpu, before, problems = simulate(case, simulator, target.upper(), program, f"{case.title} {variant}")
-    result.size, result.cycles = len(program) - 6, cpu.cycles
-    ram = cpu.memory.ram
+    cpu, before, problems = simulate(case, simulator, target, program, f"{case.title} {variant}")
+    result, ram = Result(check_code(case, code_file.read_text(encoding="utf-8")), len(program) - 6, cpu.cycles), cpu.memory.ram
     result.problems += problems or check_values(case, ram, addresses, sizes) + check_writes(case, before, ram, addresses, sizes)
     result.problems += check_reads(cpu.memory.unknown, addresses, sizes)
     return result
 
 
-# Main function of the process of one variant.
-def child(pipe, case: Case, variant: str, compiler_directory: Path, folder: Path, headers: Path, limit: int) -> None:
-    """Sends the result.  A timer ends a compiler that does not."""
-    def stop() -> None:
-        pipe.send(Result([f"not finished after {limit} seconds"]))
-        os._exit(1)
-
-    timer = threading.Timer(limit, stop)
-    timer.daemon = True
-    timer.start()
-    try:
-        compiler, simulator = LOADED or (load_compiler(compiler_directory), load_simulator())
-        folder.mkdir(parents=True, exist_ok=True)
-        result = run_variant(case, variant, compiler, simulator, folder, headers)
-    except CaseError as error:
-        result = Result([str(error)])
-    except BaseException:                       # also RecursionError and KeyboardInterrupt
-        result = Result(["Python exception: " + traceback.format_exc().strip().replace("\n", "\n        ")])
-    timer.cancel()
-    pipe.send(result)
+# Compile and run one variant.
+def run_variant(case: Case, variant: str, folder: Path, headers: Path, compiler_directory: Path) -> Result:
+    """The job of one process."""
+    compiler, simulator = LOADED or (load_compiler(compiler_directory), load_simulator())
+    folder.mkdir(parents=True, exist_ok=True)
+    problems, code_file = compile_variant(case, variant, compiler, folder)
+    if code_file is None:
+        return Result(problems)
+    result = execute_variant(case, variant, code_file, simulator, headers)
+    result.problems[:0] = problems
+    return result
 
 
 # Compiler and simulator, loaded before the processes are forked.
@@ -511,51 +519,83 @@ LOADED: tuple = ()
 
 
 # ---------------------------------------------------------------------------
+# Processes
+# ---------------------------------------------------------------------------
+
+# Main function of the process of one job.
+def child(pipe, function: Callable, arguments: tuple, limit: float) -> None:
+    """Sends (result, problem).  A timer ends a job that does not end."""
+    def stop() -> None:
+        pipe.send((None, f"not finished after {limit:g} seconds"))
+        os._exit(1)
+
+    timer = threading.Timer(limit, stop)
+    timer.daemon = True
+    timer.start()
+    try:
+        answer = function(*arguments), ""
+    except CaseError as error:
+        answer = None, str(error)
+    except BaseException:                       # also RecursionError and KeyboardInterrupt
+        answer = None, "Python exception: " + traceback.format_exc().strip().replace("\n", "\n        ")
+    timer.cancel()
+    pipe.send(answer)
+
+
+# Call a function for every tuple of arguments, each time in a process of its own.
+def run_jobs(function: Callable, arguments: list[tuple], jobs: int, limit: float) -> Iterator[tuple[int, Any, str]]:
+    """Yields (index, result, problem) in the order in which they are finished; the result is None after a problem."""
+    context: Any = multiprocessing.get_context("fork" if CAN_FORK else "spawn")
+    running: dict = {}
+    position = 0
+    while running or position < len(arguments):
+        while position < len(arguments) and len(running) < jobs:
+            receiver, sender = context.Pipe(duplex=False)
+            process = context.Process(target=child, args=(sender, function, arguments[position], limit))
+            process.start()
+            sender.close()
+            running[receiver] = process, position
+            position += 1
+        ready: list[Any] = multiprocessing.connection.wait(list(running))
+        for receiver in ready:
+            process, index = running.pop(receiver)
+            try:
+                result, problem = receiver.recv()
+            except EOFError:
+                process.join()
+                result, problem = None, f"the process ended with {process.exitcode} and without a result"
+            receiver.close()
+            process.join()
+            yield index, result, problem
+
+
+CAN_FORK = "fork" in multiprocessing.get_all_start_methods()
+
+
+# ---------------------------------------------------------------------------
 # All cases
 # ---------------------------------------------------------------------------
 
 # Run the variants of all cases, several at the same time.
-def run_all(cases: list[Case], jobs: int, compiler_directory: Path, folder: Path, variants: list[str], limit: int = TIME_LIMIT):
-    """Yields (case, {variant: Result}) in the order of the cases."""
+def run_all(cases: list[Case], jobs: int, compiler_directory: Path, folder: Path, variants: list[str], limit: float = TIME_LIMIT) -> Iterator[tuple[Case, dict[str, Result]]]:
+    """Yields every case with the results of its variants, in the order of the cases."""
     global LOADED
-    forks = "fork" in multiprocessing.get_all_start_methods()
-    context: Any = multiprocessing.get_context("fork" if forks else "spawn")
-    if forks:
+    if CAN_FORK:
         LOADED = load_compiler(compiler_directory), load_simulator()
-    for cpu in ("6502", "65c02"):
-        failed = run_tool("ca65", "-I", "lib", "-t", "none", "--cpu", cpu, "-g", "lib/atari/exehdr.s", "-o", str(folder / f"exehdr_{cpu}.o"))
-        if failed:
-            sys.exit(failed)
-    todo = [(i, variant) for i, case in enumerate(cases) for variant in case.variants if variant in variants]
-    open_variants = [sum(1 for j, _ in todo if j == i) for i in range(len(cases))]
-    results: list[dict[str, Result]] = [{} for _ in cases]
-    running: dict = {}
-    position = following = 0
-    while running or position < len(todo) or following < len(cases):
-        while position < len(todo) and len(running) < jobs:
-            i, variant = todo[position]
-            case = cases[i]
-            position += 1
-            receiver, sender = context.Pipe(duplex=False)
-            place = folder / case.path.stem / case.name / variant
-            process = context.Process(target=child, args=(sender, case, variant, compiler_directory, place, folder, limit))
-            process.start()
-            sender.close()
-            running[receiver] = process, i, variant
-        ready: list[Any] = multiprocessing.connection.wait(list(running)) if running else []
-        for receiver in ready:
-            process, i, variant = running.pop(receiver)
-            try:
-                results[i][variant] = receiver.recv()
-            except EOFError:
-                process.join()
-                results[i][variant] = Result([f"the process ended with {process.exitcode} and without a result"])
-            receiver.close()
-            process.join()
-            open_variants[i] -= 1
-        while following < len(cases) and not open_variants[following]:
-            yield cases[following], results[following]
-            following += 1
+    make_headers(folder)
+    todo = [(case, variant) for case in cases for variant in case.variants if variant in variants]
+    place = {case.title: folder / case.path.stem / case.name for case in cases}
+    results: dict[str, dict[str, Result]] = {case.title: {} for case in cases}
+    missing = {case.title: sum(1 for other, _ in todo if other is case) for case in cases}
+    waiting = list(cases)
+    for index, result, problem in run_jobs(run_variant, [(case, variant, place[case.title] / variant, folder, compiler_directory) for case, variant in todo], jobs, limit):
+        case, variant = todo[index]
+        results[case.title][variant] = result or Result([problem])
+        missing[case.title] -= 1
+        while waiting and not missing[waiting[0].title]:
+            case = waiting.pop(0)
+            yield case, {variant: results[case.title][variant] for variant in VARIANTS if variant in results[case.title]}
+    yield from ((case, {}) for case in waiting)
 
 
 # Problems of a case: the same one in several variants is printed once.
@@ -588,10 +628,22 @@ def parse_arguments():
     parser.add_argument("--variant", choices=list(VARIANTS), action="append", help="only this variant")
     parser.add_argument("--keep", type=Path, metavar="DIR", help="keep sources, generated code and programs in this directory")
     parser.add_argument("--time-limit", type=int, default=TIME_LIMIT, metavar="N", help=f"seconds for one variant (default: {TIME_LIMIT})")
+    parser.add_argument("--accept", action="store_true", help="record size and cycles of the programs")
     parser.add_argument("--list", action="store_true", help="print the names and rules of the cases only")
     parser.add_argument("--compiler", type=Path, default=ROOT, metavar="DIR", help="directory of another compiler.py")
     parser.add_argument("--cases", type=Path, default=CASES, metavar="DIR", help="directory of other cases")
     return parser.parse_args()
+
+
+# Compare a case with its recorded size and speed.
+def check_metrics(case: Case, results: dict[str, Result], recorded: dict, exact: bool) -> dict[str, metrics.Measured]:
+    """Adds problems to the results; returns what was measured."""
+    measured = {variant: (result.size, result.cycles) for variant, result in results.items() if result.size and not result.problems}
+    for variant, value in measured.items():
+        problem = metrics.worse(recorded.get(case.title, {}).get(variant), value, exact)
+        if problem:
+            results[variant].problems.append(problem)
+    return measured
 
 
 # The whole run; the exit code is 1 when a case failed.
@@ -605,12 +657,20 @@ def main() -> int:
         for case in cases:
             print(f"{case.title:<50} {', '.join(case.rules)}")
         return 0
+    record = metrics.FILE if options.cases.resolve() == CASES else options.cases / "metrics.lst"
+    recorded, exact = metrics.load(record), metrics.exact_cycles(load_simulator())
+    if options.accept and not exact:
+        sys.exit("The cycles cannot be recorded: this simulator does not count those of taken branches, install the current version")
     started, failed, programs = time.time(), 0, 0
+    measured: dict[str, dict[str, metrics.Measured]] = {}
     with contextlib.ExitStack() as stack:
         folder = options.keep.resolve() if options.keep else Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="zap_cases_")))
         folder.mkdir(parents=True, exist_ok=True)
         for case, results in run_all(cases, max(1, options.jobs), options.compiler.resolve(), folder, options.variant or list(VARIANTS), options.time_limit):
             programs += len(results)
+            values = check_metrics(case, results, {} if options.accept else recorded, exact)
+            if values:
+                measured[case.title] = values
             problems = describe(results)
             if problems:
                 failed += 1
@@ -618,6 +678,18 @@ def main() -> int:
                 for problem in problems:
                     print(f"    {problem}", flush=True)
     print(f"{'❌' if failed else '✅'} {len(cases)} cases ({programs} variants) in {time.time() - started:.1f} s, {failed} failed")
+    if options.accept:
+        print(*metrics.totals(recorded, measured), sep="\n")
+        names = {case.title for case in select_cases([], options.cases.resolve())}
+        kept = {name: values for name, values in recorded.items() if name in names or ":" not in name}      # (without `:` the older tests)
+        for name, values in measured.items():
+            kept[name] = {**kept.get(name, {}), **values}
+        metrics.save(kept, record)
+    else:
+        new = [name for name in measured if name not in recorded]
+        better = [name for name, values in measured.items() if exact and any(values[v] != recorded[name].get(v, values[v]) for v in values if name in recorded)] if not failed else []
+        if new or better:
+            print(f"Size and speed: {len(new)} cases are not recorded yet, {len(better)} are better than recorded (--accept records them)")
     return int(failed > 0)
 
 

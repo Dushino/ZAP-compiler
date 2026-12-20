@@ -1,1 +1,1 @@
-11:5: error: RETURN type mismatch: expected BYTE, got struct 'POINT'
+11:12: error: Type mismatch: expected BYTE, got struct 'POINT'

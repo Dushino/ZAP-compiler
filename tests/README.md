@@ -71,13 +71,45 @@ What the runner checks without being asked:
 - The program changes nothing except its variables, the stack and the addresses of `;; writes`.
 - It ends at the `JMP *` behind `main()`, with the stack pointer of the start.
 - An exception in Python, an endless loop and a crash of the compiler are reported as such.
+- The program is not larger and not slower than recorded in `tests/metrics.lst` (see below).
 
 The expected value is written down **before** the compiler is run: from the rule of the language reference, not from the
 output of the compiler.
 
 The runner imports the simulator as a Python module. It finds it when it is installed with pip, next to the compiler
-(`../6502_cmd_line_simulator`) or in the directory of the variable `ZAP_SIMULATOR`. `tests/check_runner.py` makes 39 mistakes and checks that
+(`../6502_cmd_line_simulator`) or in the directory of the variable `ZAP_SIMULATOR`. `tests/check_runner.py` makes 41 mistakes and checks that
 the runner reports all of them.
+
+## Size and speed
+
+`tests/metrics.lst` contains the size and the number of cycles of every program in the four variants, also of the older tests.
+A program that gets larger or slower is an error, so that a lost optimisation is noticed although all results are right. When
+the change is intended (a corrected bug can need more code), accept the new values and commit the file; `git diff` then shows
+what the change costs:
+
+```bash
+make metrics                                    # compares all programs, prints the sums and the largest differences
+make metrics ACCEPT=1                           # records the new values
+python3 tests/run_cases.py --accept FILE        # only the cases of one file, for example after adding a case
+```
+
+## Measuring the tests
+
+`tests/measure/measure.py` answers how much the tests are worth (Linux or macOS, Python 3.14; no other packages):
+
+```bash
+make measure                                                # the table of TEST_PLAN.md, chapter 1
+python3 tests/measure/measure.py coverage                   # lines and branches of every file
+python3 tests/measure/measure.py coverage sema_func         # the places of the branches that no test runs
+python3 tests/measure/measure.py messages                   # messages that no test expects
+python3 tests/measure/measure.py faults --count 300         # plants 300 faults, one at a time
+python3 tests/measure/measure.py faults --count 0 constfold # all possible faults of a file
+```
+
+A planted fault is a small change in the compiler: another comparison, an opposite condition, a number plus one, a missing
+statement. All tests that run this line are tried until one of them notices it. The faults that nobody noticed are printed:
+a missing test, or a change without consequences. Those are listed in `tests/measure/harmless.lst` with the reason and do not count
+any more. `--suite cases` and `--suite old` measure only one of the two formats.
 
 ## Directory Structure
 
@@ -86,6 +118,8 @@ tests/
 ├── cases/         Files with many small cases (see above)
 ├── run_cases.py   Their runner; check_runner.py checks the runner
 ├── run_tests.py   Runner of pass/ and fail/
+├── metrics.lst    Recorded size and speed of all programs
+├── measure/       Coverage, planted faults, messages without a test
 ├── pass/          Tests that SHOULD compile, link, and produce expected output
 │   └── NNN-descriptive-name/
 │       ├── NNN-descriptive-name.zap    Test source
@@ -192,6 +226,7 @@ The output of the stage that failed is printed below the line.
 - `[DA65_ERROR]` — da65 disassembler failed (non-fatal, treated as a warning)
 - `[SIM_ERROR]` — 6502 simulator couldn't run the binary
 - `[OUTPUT_MISMATCH]` — memory dump didn't match the `.ref` file
+- `[WORSE_CODE]` — the program is larger or slower than recorded in `tests/metrics.lst`
 - `[ASM_EXPECTATION]` — the generated code does not fulfil a line of the `.expect` file (the line and the count found are shown)
 - `[NO_REF_FILE]`, `[NO_ERR_FILE]` — the required reference file is missing
 - `[UNEXPECTED_PASS]` — negative test compiled without error (should have failed)

@@ -383,6 +383,8 @@ class ExprTypeChecker:
                 )
             
             t: ExprType = self.check(expr.expr)
+            if t.sem_type.is_struct and not t.sem_type.is_pointer:
+                raise SemanticError("Struct values cannot be used with an operator", node=expr)
             # Convert LVALUE to VALUE when reading (e.g., !ptr^ or -ptr^ or ~ptr^)
             if t.kind == ExprKind.LVALUE:
                 t = ExprType(t.sem_type, ExprKind.VALUE)
@@ -404,6 +406,8 @@ class ExprTypeChecker:
                     raise SemanticError("PEEK() expects exactly one argument", node=expr)
                 # Type-check the address argument (must be BYTE or WORD, not LONG)
                 addr_t = self.check(expr.args[0], read_check_enabled=read_check_enabled)
+                if addr_t.sem_type.is_struct and not addr_t.sem_type.is_pointer:
+                    raise SemanticError("PEEK() address must be a value, not a struct", node=expr.args[0])
                 if addr_t.sem_type.base.upper() == "LONG" and not addr_t.sem_type.is_pointer:
                     raise SemanticError(
                         "PEEK() address must be BYTE or WORD, use LOWW() or HIGHW() for LONG values",

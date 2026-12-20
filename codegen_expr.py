@@ -3428,9 +3428,6 @@ class CodeGen:
                 return
             
             if sym.type.is_struct and not sym.type.is_pointer and sym.type.struct_info is not None:
-                src_t: SemType = self.tc_check(sym.init.expr).sem_type
-                if not src_t.is_struct or src_t.is_pointer or src_t.base.upper() != sym.type.base.upper():
-                    self._raise_error(f"Initializer of '{sym.name}' must be a '{sym.type.base}' value")
                 self._gen_struct_copy(sym.asm_name(), sym.init.expr, sym.type.struct_info)
                 return
 
@@ -7004,8 +7001,6 @@ class CodeGen:
                 return
 
         if isinstance(rhs, StructLiteral):
-            if not lhs_t.sem_type.is_struct or lhs_t.sem_type.is_pointer:
-                self._raise_error("Struct literal requires struct lvalue")
             if not isinstance(lhs, Identifier):
                 self._raise_error("Struct literal assignment requires a struct variable")
             sym = self.current_symtab.lookup(lhs.name)
@@ -7039,33 +7034,8 @@ class CodeGen:
 
         # Struct value to struct
         if lhs_t.sem_type.is_struct and not lhs_t.sem_type.is_pointer:
-            if not rhs_t.sem_type.is_struct or rhs_t.sem_type.is_pointer or lhs_t.sem_type.struct_info is None:
-                self._raise_error("Struct assignment requires a struct value of the same type")
-            if lhs_t.sem_type.base.upper() != rhs_t.sem_type.base.upper():
-                self._raise_error(
-                    f"Struct type mismatch: cannot assign '{rhs_t.sem_type.base}' to '{lhs_t.sem_type.base}'"
-                )
-            self._gen_struct_copy(lhs, rhs, lhs_t.sem_type.struct_info)
+            self._gen_struct_copy(lhs, rhs, cast(StructInfo, lhs_t.sem_type.struct_info))
             return
-
-        if lhs_t.kind == ExprKind.LVALUE:
-            # RHS LVALUE means we're reading from that location (convert to VALUE semantically)
-            if rhs_t.kind == ExprKind.LVALUE:
-                # Both sides are lvalues, treat RHS as reading a value
-                rhs_t = ExprType(rhs_t.sem_type, ExprKind.VALUE)
-
-            # An address is a 16-bit value; implicit narrowing just takes the low byte
-            # (common in low-level code, e.g. ptr^ = word_counter)
-        
-        # Allow ADDR = ADDR for pointer assignments
-        if lhs_t.kind == ExprKind.ADDR and lhs_t.sem_type.is_pointer:
-            # If RHS is an LVALUE (e.g., dereference expr), treat as VALUE (reading)
-            if rhs_t.kind == ExprKind.LVALUE:
-                rhs_t = ExprType(rhs_t.sem_type, ExprKind.VALUE)
-            if rhs_t.kind != ExprKind.ADDR and rhs_t.kind != ExprKind.VALUE:
-                self._raise_error("Cannot assign to pointer")
-            # Type compatibility for pointers (WORD base for all pointers)
-            # No further checks needed since pointers are always WORD-sized
 
         # Peepholes: constant assign and small +/-
         if isinstance(lhs, Identifier):
@@ -7851,13 +7821,6 @@ class CodeGen:
                     self._emit_struct_literal_store(asm, struct_info, arg)
                     continue
 
-                src_t: SemType = self.tc_check(arg).sem_type
-                if not src_t.is_struct or src_t.is_pointer:
-                    self._raise_error(f"Struct parameter '{pname}' expects a struct value")
-                if src_t.base.upper() != sem_type.base.upper():
-                    self._raise_error(
-                        f"Struct parameter '{pname}' expects '{sem_type.base}', got '{src_t.base}'"
-                    )
                 self._gen_struct_copy(asm, arg, struct_info)
                 continue
 
@@ -8175,11 +8138,6 @@ class CodeGen:
                     if isinstance(stmt.expr, StructLiteral):
                         self._emit_struct_literal_store(self.current_func_return_buf, struct_info, stmt.expr)
                     else:
-                        _ret_st: SemType = self.tc_check(stmt.expr).sem_type
-                        if not _ret_st.is_struct or _ret_st.is_pointer:
-                            self._raise_error("RETURN expects a struct value")
-                        if _ret_st.base.upper() != struct_info.name.upper():
-                            self._raise_error("RETURN struct type mismatch")
                         self._gen_struct_copy(self.current_func_return_buf, stmt.expr, struct_info)
                     self.emit(f"\tLDA #<{self.current_func_return_buf}")
                     self.emit(f"\tLDX #>{self.current_func_return_buf}")

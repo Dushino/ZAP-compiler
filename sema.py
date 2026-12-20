@@ -565,11 +565,6 @@ class DeclarationAnalyzer:
         if force_bss and d.is_pointer and not d_is_array:
             raise SemanticError("#BSS modifier cannot be used on pointer scalars (pointer dereference requires zero-page indirect addressing)", node=d)
 
-        # Extract array dimensions (supports multi-dimensional arrays)
-        array_sizes_to_eval: list[Expr] = d.array_sizes if d.array_sizes else (
-            [d.array_size] if d.array_size is not None else []
-        )
-        
         # If a global symbol table was provided, create a scoped lookup that includes both
         # local (this.symtab) and global symbols so constants used in array sizes (e.g., NUM_POINTS)
         # can be resolved.

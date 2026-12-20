@@ -507,6 +507,7 @@ def validate_poke_types(tc, call_stmt) -> None:
         return  # arity error is caught elsewhere
 
     addr_t = tc.check(call_stmt.args[0])
+    check_is_value(addr_t.sem_type, call_stmt.args[0], "POKE() address")
     if addr_t.sem_type.base.upper() == "LONG" and not addr_t.sem_type.is_pointer:
         raise SemanticError(
             "POKE() address must be BYTE or WORD, use LOWW() or HIGHW() for LONG values",
@@ -552,6 +553,13 @@ def resolve_param_types(params, struct_registry) -> list:
 # Call argument width validation
 # ---------------------------------------------------------------------------
 
+# A number or a pointer is needed, not a struct.
+def check_is_value(t: SemType, expr, what: str) -> None:
+    """t: type of the expression; what: beginning of the message."""
+    if t.is_struct and not t.is_pointer:
+        raise SemanticError(f"{what} must be a value, not a struct", node=expr)
+
+
 # Is the expression the address of a routine, also with an offset?
 def _is_routine_address(expr, symtab) -> bool:
     """Its type is WORD, not a pointer.  The difference of two addresses is a number."""
@@ -561,10 +569,19 @@ def _is_routine_address(expr, symtab) -> bool:
     return isinstance(expr, UnaryExpr) and expr.op == UnOp.ADDROF and routine_operand(expr.expr, symtab) is not None
 
 
+# Name of a type in a message.
+def shown_type(t: SemType) -> str:
+    """BYTE, BYTE^, struct 'POINT'"""
+    if t.base == "STRUCT_LITERAL":
+        return "a list { … }"
+    name = f"struct '{t.base.upper()}'" if t.is_struct else t.base.upper()
+    return name + "^" if t.is_pointer else name
+
+
 # Check of a value that is stored in a place of type t: assignment, argument, result, initializer.
 def check_stored_value(value, t: SemType, symtab, check, where: str = "") -> bool:
-    """A constant has to fit into the place, an address does not fit into a BYTE, a struct literal { … } has
-    the form of an initializer of its type.  Other values are cut to the width of the place; callers that
+    """A struct is stored only in a struct of the same type, a constant has to fit into the place, an address does not fit
+    into a BYTE, a struct literal { … } has the form of an initializer of its type.  Other numbers are cut to the width of the place; callers that
     do not allow it check that themselves.  Returns True for a constant.
     check: type check of one expression; where: beginning of the messages ("Argument 1 of 'F': ")."""
     from ast_nodes import StringLiteral, StructLiteral
@@ -581,18 +598,22 @@ def check_stored_value(value, t: SemType, symtab, check, where: str = "") -> boo
             except SemanticError as e:
                 e.filename = e.filename or value.filename or None       # (a nested list does not know its file)
                 raise
-        return False
-    if isinstance(value, StructLiteral):
+            return False
+        value_t: SemType = check(value).sem_type
+        if value_t.is_pointer or value_t.base.upper() != t.base.upper():
+            raise SemanticError(f"{where or 'Type mismatch: '}expected {shown_type(t)}, got {shown_type(value_t)}", node=value)
         return False
     try:
         fitting_value(eval_const_expr(value, symtab, registry, width=t.width), t.width, value, where)
         return True
     except NotConstantError:
         pass
+    value_t = check(value).sem_type
+    if value_t.is_struct and not value_t.is_pointer:
+        raise SemanticError(f"{where or 'Type mismatch: '}expected {shown_type(t)}, got {shown_type(value_t)}", node=value)
     if t.width == 1:
         if isinstance(value, StringLiteral):
             raise SemanticError(f"{where}{'a' if where else 'A'} string is an address, it does not fit into a BYTE (one character is 'A')", node=value)
-        value_t: SemType = check(value).sem_type
         if value_t.is_pointer or _is_routine_address(value, symtab):
             raise SemanticError(f"{where}{'an' if where else 'An'} address does not fit into a BYTE, use LOW() or HIGH()", node=value)
     return False
@@ -602,12 +623,10 @@ def check_stored_value(value, t: SemType, symtab, check, where: str = "") -> boo
 def check_param_value_width(tc, value, param_sem: SemType, what: str) -> None:
     """Raise SemanticError when the value is wider than the parameter, unless it is a constant
     expression that fits.  Pointers and structs have no width mismatch."""
-    from ast_nodes import StructLiteral
-    if (check_stored_value(value, param_sem, tc.symtab, tc.check, f"{what}: ")
-            or param_sem.is_pointer or param_sem.is_struct or isinstance(value, StructLiteral)):
+    if check_stored_value(value, param_sem, tc.symtab, tc.check, f"{what}: ") or param_sem.is_pointer or param_sem.is_struct:
         return
     value_sem: SemType = tc.check(value).sem_type
-    if value_sem.is_pointer or value_sem.is_struct or value_sem.width <= param_sem.width:
+    if value_sem.is_pointer or value_sem.width <= param_sem.width:
         return
     hint = {("BYTE", "WORD"): "use LOW() or HIGH()",
             ("BYTE", "LONG"): "use LOW()/HIGH()/LOWW()/HIGHW()",
@@ -809,6 +828,14 @@ def validate_body_exprs(
         except SemanticError as e:
             _raise_with_stmt_info(e, debug, stmt)
 
+    def _check_value(expr, stmt, what: str) -> None:
+        """Type check of a condition or bound: it cannot be a struct."""
+        t: SemType = validate_expr_fn(expr, stmt).sem_type
+        try:
+            check_is_value(t, expr, what)
+        except SemanticError as e:
+            _raise_with_stmt_info(e, debug, stmt)
+
     def _check_uninit(expr, stmt) -> None:
         """check_uninitialized with stmt source-location attached on error."""
         try:
@@ -822,12 +849,12 @@ def validate_body_exprs(
             # before a missing source.
             lhs_t = validate_expr_fn(st.lhs, st, read_check_enabled=False)
             validate_expr_fn(st.rhs, st)
+            check_port_write(st.lhs, symtab, debug, st)
+            _check_const_write(st.lhs, st)
             _check_stored(st.rhs, lhs_t.sem_type, st)
             _check_uninit(st.rhs, st)
             if not isinstance(st.lhs, Identifier):
                 _check_uninit(st.lhs, st)       # indices and pointers of the target are read
-            check_port_write(st.lhs, symtab, debug, st)
-            _check_const_write(st.lhs, st)
             mark_initialized_from_lhs(st.lhs, symtab, routine_name, initialized)
 
         elif on_call_stmt is not None and isinstance(st, CallStmt):
@@ -850,20 +877,20 @@ def validate_body_exprs(
             initialized = initialized | unreachable
 
         elif isinstance(st, IfStmt):
-            validate_expr_fn(st.cond, st)
+            _check_value(st.cond, st, "Condition")
             _check_uninit(st.cond, st)
             initialized = (_check_body(st.then_body, initialized, exits)
                            & _check_body(st.else_body or [], initialized, exits))
 
         elif isinstance(st, WhileStmt):
-            validate_expr_fn(st.cond, st)
+            _check_value(st.cond, st, "Condition")
             _check_uninit(st.cond, st)
             _check_body(st.body, initialized, _Exits())
 
         elif isinstance(st, RepeatUntilStmt):
             loop = _Exits()
             initialized = _check_body(st.body, initialized, loop).intersection(*loop.continues)
-            validate_expr_fn(st.cond, st)
+            _check_value(st.cond, st, "Condition")
             _check_uninit(st.cond, st)
             initialized = initialized.intersection(*loop.breaks)
 
@@ -873,10 +900,10 @@ def validate_body_exprs(
             validate_expr_fn(st.start, st)
             _check_stored(st.start, loop_t, st)
             _check_uninit(st.start, st)
-            validate_expr_fn(st.end, st)
+            _check_value(st.end, st, "FOR bound")
             _check_uninit(st.end, st)
             if st.step is not None:
-                validate_expr_fn(st.step, st)
+                _check_value(st.step, st, "FOR step")
                 _check_uninit(st.step, st)
             # Mark the loop variable as initialized before entering the body.
             try:

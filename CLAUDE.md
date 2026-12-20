@@ -55,7 +55,9 @@ Compiler flags: `-6502` (target 6502 vs default 65c02), `-O1` (peephole optimisa
 `;; error 4:9: message` or `;; warning …` lines. `tests/run_cases.py` runs them in 4 variants, `tests/check_runner.py` checks the runner.
 The format is described in `tests/README.md`. Write the expected value down **before** running the compiler, from the rule in the
 reference. The runner also reports variables that are read before they have a value and changes outside of the variables.
-`TEST_PLAN.md` is the plan for the new test base.
+`TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
+`make measure` prints what the tests are worth; `python3 tests/measure/measure.py coverage FILE` lists branches without a test, `… messages` messages
+without a test, `… faults --count 0 FILE` planted faults that nobody notices. Harmless ones go into `tests/measure/harmless.lst` with the reason.
 
 ### Structure of the older tests (frozen, nothing is added to them)
 ```
@@ -125,8 +127,8 @@ loops over arrays against a model in Python, ~3/s), `loopmix.py` (every combinat
 elements in one statement, ~8 min) and `check_loops.py`.
 Run after changing temporaries, slots, runtime routines or `interrupts.py`: `irqfuzz.py [seed] [count]`
 (programs interrupted at random instructions, ~1/s).
-`generated_tests/opt_audit/compare_metrics.py old_report new_report` compares size and cycles of all tests (copy
-`tests/tests_report.txt` of the old version first).
+Size and cycles of all tests are recorded in `tests/metrics.lst`: a program that gets larger or slower fails in `make tests`. `make metrics`
+shows the sums and the largest differences, `make metrics ACCEPT=1` records new values; do it only when the loss is intended and say it in the report.
 Run after changing what is placed in zero page: `smallzp.py` (all pass tests with zero pages of
 different sizes, ~5 min).
 

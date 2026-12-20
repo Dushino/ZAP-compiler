@@ -1,0 +1,74 @@
+; Planted faults that no test can notice, because they change nothing that matters (see faults.py).
+; First line: file | function | line of the source | change.  Second line, indented: the reason.
+; An entry is only right while the code around it stays as it is: look at it again when the function changes.
+
+asm_flow.py | Code._instruction | ins.target = self._label(ins.operand or '') | without operand 2 of 'or'
+    A jump, a call and a branch always have an operand; the text is only there for the type checker.
+asm_flow.py | Facts._step | regs, known = list(after[:3]), after[3] | 3 -> 4
+    Only the first three entries of the list are used.
+codegen_expr.py | CodeGen._branch_inversion | far_pos = -1 | 1 -> 2
+    Every negative number means "not found".
+codegen_expr.py | CodeGen._branch_inversion | while k < len(result) and _is_transparent(result[k]): | Lt -> LtE
+    Behind the JMP follows at least the label of the branch, so the end of the code is never reached.
+codegen_expr.py | CodeGen._eliminate_dead_after_jump | i += 1 | delete the statement
+    The loop then begins with the line of the jump itself and skips it: it is neither a label nor an equate.
+codegen_expr.py | CodeGen._emit_call_args | if arg_sym.type.base == "BYTE" and not arg_sym.type.is_pointer and not arg_sym.is_array: | opposite condition
+    The general way below gives the same code for a BYTE variable, and nothing wider can be passed to a BYTE parameter.
+codegen_expr.py | CodeGen._for_end_operand | if end_width == 4: | 4 -> 5
+    The variable was declared by _predeclare_for_loop_temps() already; this declaration only finds it.
+codegen_expr.py | CodeGen._for_end_operand | if end_width == 4: | opposite condition
+    The variable was declared by _predeclare_for_loop_temps() already; this declaration only finds it.
+codegen_expr.py | CodeGen._initialized_data | if t.base != "BYTE" or t.is_pointer: | without operand 2 of 'or'
+    The semantic analysis rejects a string for any other type ("String only allowed for byte array").
+codegen_expr.py | CodeGen._label_plus | return f"{label}+{off}" if off > 0 else f"{label}-{-off}" | Gt -> GtE
+    The offset 0 has returned above.
+codegen_expr.py | CodeGen._small_array_layout | if not dims or any(d is None or d <= 0 for d in dims): | without operand 1 of 'or'
+    An array has at least one dimension.
+codegen_expr.py | CodeGen._walk | self.emit("\tINY" if k > at else "\tDEY") | Gt -> GtE
+    The loop runs abs(k - at) times, so not at all when they are equal.
+codegen_expr.py | CodeGen.emit | if not self._in_asm_block and line.startswith("\t") and ("+" in line or "-" in line): | without operand 2 of 'and'
+    Lines without a tab are labels, equates and comments: offsets like +1+2 are never in them.
+codegen_expr.py | CodeGen.emit_equate | pad = max(1, self._EQUATE_ALIGN - len(name)) | 1 -> 2
+    Number of spaces in front of the = of an equate.
+codegen_expr.py | CodeGen.gen_proc | if getattr(proc.ast, 'pure_asm', False): | False -> True
+    The attribute always exists, the default is never used.
+codegen_expr.py | CodeGen.gen_stmt | if self.current_func_return_struct and self.current_func_return_buf: | without operand 2 of 'and'
+    Both attributes are set together in gen_func().
+codegen_expr.py | CodeGen.gen_vars_block | if not getattr(sym, 'shared_slot', None) and sym.type.struct_info: | without operand 2 of 'and'
+    The list contains only variables with a struct type, and they have a struct_info.
+compiler.py | compile_file | orig_src_per_file = dbg.get('orig_source_lines_per_file', {}) or {} | without operand 2 of 'or'
+    The entry always contains a dictionary.
+compiler_pipeline.py | _format_assembly | if is_block_start(ln) and out and not in_asm_block and not _was_asm_cooldown: | without operand 1 of 'and'
+    Only empty lines and divider comments of the output change.
+compiler_pipeline.py | _move_equates_up | if names.get(name, -1) > i: | 1 -> 2
+    Line numbers are never negative, so -2 means "not found" as well.
+compiler_pipeline.py | _predeclare_for_loop_temps.next_for_name | for_id += 1 | 1 -> 2
+    Only the numbers in the names of hidden variables change.
+compiler_pipeline.py | _predeclare_for_loop_temps.scan_stmts | step_expr = st.step if st.step is not None else IntLiteral(1) | 1 -> 2
+    Only the question whether the step is a constant matters here, not its value.
+compiler_pipeline.py | _sym_size | if sym.type.is_struct and sym.type.struct_info: | without operand 1 of 'and'
+    Only struct types have a struct_info.
+compiler_pipeline.py | share_locals_liveness | if contexts is not None and contexts.handlers: | without operand 2 of 'and'
+    Without handlers all routines belong to one context, so there is no pair of contexts.
+compiler_pipeline.py | share_locals_liveness._add_sibling_edges_for_call | continue | delete the statement
+    Without a nested call the loops below have nothing to do.
+label_cleanup.py | cleanup_labels | in_asm_block = False | False -> True
+    Unused labels behind an ASM block stay in the text; a label produces no code.
+module_system.py | ModuleSystem.build_program | col_i = raw_col if isinstance(raw_col, int) and raw_col >= 0 else 0 | GtE -> Gt
+    For a column 0 both branches give 0.
+module_system.py | ModuleSystem.parse_file | mod_base: str = module_name if module_name else os.path.splitext(os.path.basename(filepath))[0] | 0 -> 1
+    Constructors are allowed only in module files, and these have a name.
+parser.py | Parser.parse_if | line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else "" | 1 -> 2 #2
+    The text of the line is only used in comments of the generated code.
+parser.py | Parser.parse_lvalue | next_tok.line == self.cur.line: | without operand 3 of 'and'
+    This is the target of an assignment: a ^ in front of an operand is an error there in any case.
+parser.py | Parser.parse_program | while self.cur.type != TOK_EOF and not (self.cur.type == TOK_KEYWORD and self.cur.value == "END"): | without operand 2 of 'and' #4
+    The first pass only collects names: it goes on with the next token in any case.
+preprocessor.py | Preprocessor._directive | return True | True -> False
+    The line is in an inactive part, where no line is kept.
+regopt.py | _Optimizer._sink_ldx | value = seg.state(i + 1).reg.get('X') if i + 1 < len(seg.ins) else None | + <-> - #2
+    The LDX is the last instruction of the segment: the loop that uses the value has nothing to do.
+regopt.py | _Optimizer.run | for _round in range(500): | 500 -> 501
+    The limit of the rounds is never reached.
+tokenizer.py | Tokenizer._consume_asm_block | self._advance() | delete the statement #2
+    The end of the line behind END is skipped by the main loop.

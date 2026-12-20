@@ -2387,7 +2387,7 @@ The compiler checks that the return expression is compatible with the declared r
 - **Scalar widening** (BYTE → WORD, BYTE → LONG, WORD → LONG): allowed — zero-extended automatically.
 - **Scalar narrowing** (WORD → BYTE, LONG → BYTE, LONG → WORD): allowed — truncated to lower bytes.
 - **Pointer ↔ WORD**: pointers are 2-byte values and are fully compatible with WORD. A `func word` may return a pointer, and a `func byte ^name()` may return a word value. A `func byte` cannot return a pointer or an address.
-- **Struct return**: the returned expression must be the exact same struct type, or a struct literal `{…}`. Returning a different struct type is an error.
+- **Struct return**: the returned expression must be the exact same struct type, or a struct literal `{…}`. Returning a different struct type is an error. The same holds for assignments, arguments and initial values.
 - **Struct ↔ scalar mismatch**: returning a struct where a scalar is expected (or vice versa) is an error.
 - **Missing expression**: `return` without an expression in a function is an error.
 - **Constant range check**: if the return expression is a compile-time constant, it must fit in the declared type (e.g., returning 256 from a `func byte` is an error). Negative constants down to -128 (`byte`) or -32768 (`word`) are allowed.
@@ -2894,6 +2894,9 @@ proc struct_fields()
     r.bottom_right.y = 50
 end
 ```
+
+**A struct is not a number.** Only `=` with a struct of the same type, `==` and `!=`, `@`, arguments and results use a struct as
+a whole. Everywhere else a field is needed: `b = p`, `if p`, `!p` and `show(p)` with a `byte` parameter are errors.
 
 ### Array Fields
 
@@ -3835,6 +3838,7 @@ end
   pattern of a negative number in the width of the expression: `(5 - 15) / 5` in a `word` is
   65526 / 5.
 - Division by zero is an error.
+- `<<` is exact, too: `1 << 40` and `1 << 100` do not fit into a `long`, `(1 << 40) & $FF` is 0.
 
 ### Dead Code Elimination
 

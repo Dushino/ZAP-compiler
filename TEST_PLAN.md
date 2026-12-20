@@ -25,6 +25,21 @@ compiler takes every `a*b` without spaces for the beginning of a comment, and al
 uncertainty of about ± 6 %. Measured was `make tests`; the matrices and fuzzers of `generated_tests/`, which are run by hand
 after some changes, would notice more.
 
+### The same table after step 4 (2026-12-20, `make measure`)
+
+| Question | Result |
+|---|---|
+| Does the suite pass? | yes: 400 programs with a result and 320 that have to be rejected, 2878 variants |
+| How much of the compiler does it run? | 93 % of the lines, 83 % of the branches (counted more strictly than above: every part of a condition); weakest: `sema_func.py` 34 %, `sema_proc.py` 44 %, `compiler.py` 45 %, `cfgparser.py` 47 %, `module_system.py` 59 % |
+| How many faults does it notice? | **76 %** of 300 faults that nobody had looked at before: front end 58 %, semantics 66 %, code generation 78 %, optimiser 86 %. Without 19 harmless ones 81 %; 84 % with the cases that were written for the gaps in this sample |
+| Do the tests complement each other? | 100 of 720 tests reach 98 % of all branches that the suite reaches, 488 tests reach none of their own |
+| How much does a test check? | 162 of 400 programs compare one or two values |
+| Are the error messages tested? | 121 of 280 message texts in the sources are expected by no test |
+| Where does the time go? | the compiler needs 93 % of the computing time, cc65 and the simulator 7 % |
+
+Most of the progress comes from the recorded size and speed: 44 faults of the first sample changed the code and nobody noticed, now it is one.
+A number for the future has to come from another sample (`--seed`), because cases were written for this one.
+
 ### Why errors stay hidden
 
 1. **The compiler writes its own expected results.** A `.ref` file is the output of the simulator, looked at by a
@@ -110,10 +125,13 @@ Bugs found in a step: `ToDo.md`, then solved before the next step begins.
       *Result:* `tests/check_runner.py` makes 39 mistakes, all are reported. 48 cases in 4 variants need 1.3 s. The runner also notices
       variables that are read before they have a value and changes outside of the variables. It found a bug at once
       (`byte text[6] = "Hi"`). The simulator does not have to be installed with pip, a checkout next to the compiler is enough.
-- [ ] **4. Measuring tools `tests/measure/`.** Coverage, planted faults (the tool of this analysis is in
+- [x] **4. Measuring tools `tests/measure/`.** (2026-12-20) Coverage, planted faults (the tool of this analysis is in
       `generated_tests/measure/`, its paths have to be adapted; it is checked with a run without a fault) and the list of untested messages. *Done:* one command prints the table of chapter 1.
       The runner also records size and cycles of every case; a case that gets worse is reported and has to be accepted
       (takes over `compare_metrics.py`).
+      *Result:* `make measure`, `make metrics`, `tests/README.md`. Two samples of 300 faults were looked at one by one; 35 harmless ones are in
+      `harmless.lst` with the reason. This found two bugs (a struct was accepted as a number in 16 places, `1 << 70` was 0) and gaps:
+      some got a case, the others are in `ToDo.md` for their step. Part C uses `faults --count 0 FILE` for every file.
 
 ### Part B — An independent opinion
 

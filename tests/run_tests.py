@@ -19,6 +19,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import metrics
+
 ROOT = Path(__file__).resolve().parent.parent
 REPORT = Path("tests/tests_report.txt")
 VARIANTS = ("", "-6502", "-O1", "-6502 -O1")
@@ -105,6 +107,7 @@ def run_pass_variant(tools, source, flags):
                    "--comments", "3", "--hexoffs", "--verbose", "--verbose", out[".com"]]
         Path(out[".da65"]).write_text(execute(command)[1], encoding="utf-8")
 
+    text = ""
     steps = (
         ("ZAP_ERROR:", "ZAP compiler failed",
          [*tools.zc, *flags.split(), *extra_flags(source), str(source), "-o", out[".s"]]),
@@ -129,6 +132,7 @@ def run_pass_variant(tools, source, flags):
             result.report += message
             return result
 
+    printed = text                          # size and cycles of the simulator
     ref, dump = Path(f"{base}.ref"), Path(out[".txt"])
     result.report += f'cmp "{ref}" "{dump}"\n'
     if not ref.is_file():
@@ -142,7 +146,24 @@ def run_pass_variant(tools, source, flags):
         result.report += f'check "{base}.expect" "{out[".s"]}"\n' + "".join(f"{line}\n" for line in failed)
         if failed:
             result.error, result.detail = f"[ASM_EXPECTATION:{name}]", "\n".join(failed)
+    if not result.error:
+        worse = check_metrics(source, name, printed)
+        if worse:
+            result.error, result.detail = f"[WORSE_CODE:{name}]", worse
+            result.report += worse
     return result
+
+
+# Size and speed of one program against tests/metrics.lst; empty when nothing is worse
+def check_metrics(source, name, printed):
+    """`measure.py metrics --accept` records new values.  An older simulator counts fewer cycles, so it reports nothing wrong."""
+    size, cycles = (re.search(pattern, printed) for pattern in (r"length: (\d+) bytes", r"Total cycles executed: (\d+)"))
+    test = source.resolve().relative_to(ROOT / "tests").with_suffix("").as_posix()
+    recorded = METRICS.get(test, {}).get(name.lstrip("_").replace("_-", "-"))
+    return metrics.worse(recorded, (int(size.group(1)), int(cycles.group(1)))) if size and cycles else ""
+
+
+METRICS = metrics.load()
 
 
 # Expectations about the generated code (*.expect): the lines that are not fulfilled
@@ -160,7 +181,7 @@ def check_expectations(path, code, variant):
             if variant not in [v.strip() for v in only.group(1).split(",")]:
                 continue
         routine, count, pattern = line.split(None, 2)
-        compare, number = re.fullmatch(r"(>=|<=|=)(\d+)", count).groups()
+        compare, number = re.findall(r"^(>=|<=|=)(\d+)$", count)[0]
         body = code
         if routine != "*":
             parts = code.split(f"\n_{routine}:", 1)

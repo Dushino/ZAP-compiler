@@ -1,5 +1,20 @@
 # Progress Tracker
 
+## Test base, step 4: measuring tools (2026-12-20)
+
+- **`tests/measure/measure.py`** prints the table of `TEST_PLAN.md`, chapter 1; `coverage`, `messages`, `metrics` and `faults` show the details.
+  No other package is needed: the coverage uses `sys.monitoring` of Python 3.14 and counts every direction of every condition. Both
+  suites are measured together or alone (`--suite`).
+- **Planted faults** (`faults.py`): the results are comparable, because the choice depends on the faults and not on their number; only the programs
+  that run the changed line are tried, divided among the processors (300 faults: 10 to 15 minutes). Every run checks itself with all tests and without a fault.
+  Faults that change nothing are in `harmless.lst` with the reason, 35 until now.
+- **`tests/metrics.lst`**: size and cycles of all programs, also of the older tests. A larger or slower program is an error in `make tests` until it is
+  accepted (`make metrics ACCEPT=1`). With it the tests notice 76 % instead of 62 % of the planted faults (300 that nobody had looked at
+  before); then, 44 of 300 changed the code and nobody noticed, now 3.
+- Bugs found while looking at the faults that nobody noticed: **a struct was accepted as a number** in 16 places (`check_stored_value()`,
+  `check_is_value()`; the checks in the code generator and the copy in `sema_func._check_return()` are gone), and `1 << 70` was 0.
+- New cases for gaps that were found the same way: `tests/cases/loops.zap`, `calls.zap`, `pointers.zap`.
+
 ## Test base, step 3: the new runner (2026-12-20)
 
 - **`tests/run_cases.py`** runs many small cases from one file (`tests/cases/*.zap`); the expectations are `;;` lines next to the source, the

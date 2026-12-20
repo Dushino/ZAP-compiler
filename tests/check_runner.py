@@ -88,6 +88,33 @@ def part(output: str, name: str) -> str:
     return output.partition(f"❌ check:{name} ")[2].partition("\n❌ ")[0]
 
 
+# Size and speed: recorded with --accept, worse values are errors.
+def check_metrics(folder: Path, *options: str) -> list[str]:
+    """What the runner missed."""
+    missed = []
+    source = f";; case good\n{MAIN};; expect n = 3\n"
+    record = folder / "cases" / "metrics.lst"
+    for step, change, arguments, code, want in (
+            ("not recorded", None, (), 0, "1 cases are not recorded yet"),
+            ("recorded", None, ("--accept",), 0, "0 failed"),
+            ("the same", None, (), 0, "0 failed"),
+            ("larger", (1, 0), (), 1, "worse than recorded: size "),
+            ("slower", (0, 1), (), 1, " cycles (--accept"),
+            ("accepted", None, ("--accept",), 0, "0 failed"),
+            ("smaller", (-1, 0), (), 0, "1 are better than recorded")):
+        if change:              # as if the program had been better or worse before
+            lines = record.read_text(encoding="utf-8").splitlines()
+            values = [value.split("/") for value in lines[-1].split()[1:]]
+            lines[-1] = "check:good " + " ".join(f"{int(size) - change[0]}/{int(cycles) - change[1]}" for size, cycles in values)
+            record.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        got, output = run(folder, source, *options, *arguments)
+        if got != code or want not in output:
+            missed.append(f"metrics, {step}: {want!r} is missing in: {output}")
+        if change == (1, 0):            # back to the values of this program
+            run(folder, source, *options, "--accept")
+    return missed
+
+
 # All checks; the exit code is 1 when the runner missed something.
 def main() -> int:
     missed = []
@@ -115,9 +142,10 @@ def main() -> int:
             code, output = run(folder, f";; case fault\n{MAIN}{expectation}", "--compiler", str(place), "--variant", "default", "--time-limit", "1")
             if code != 1 or want not in output:
                 missed.append(f"{fault}: {want!r} is missing in: {output}")
+        missed += check_metrics(folder, *options)
     for line in missed:
         print("MISSED", line)
-    print(f"{len(FAILING) + len(INVALID) + len(COMPILERS)} mistakes, {len(missed)} not reported")
+    print(f"{len(FAILING) + len(INVALID) + len(COMPILERS) + 2} mistakes, {len(missed)} not reported")
     return int(bool(missed))
 
 

@@ -494,12 +494,28 @@ error: Duplicate CASE label
 **Cause**: The `switch` expression is an array name or a struct; a `case` value depends on a variable or a function call; two `case` values are the same.
 **Fix**: `case` accepts every constant expression. For run-time values use `if` / `elseif`.
 
-### Struct values in binary expressions
+### Type mismatch with a struct
+```
+error: Type mismatch: expected BYTE, got struct 'POINT'
+error: Type mismatch: expected struct 'POINT', got struct 'SIZE'
+error: Type mismatch: expected struct 'POINT'^, got struct 'POINT'
+error: Argument 1 of 'DRAW': expected struct 'POINT', got BYTE
+```
+**Cause**: A struct is assigned, passed, returned or used as an initial value where a number or a pointer is needed, or the other way round, or it has another struct type. (Numbers of different width are converted.)
+**Fix**: Use a field (`here.x`), or `@here` for the address. `^` behind the type means a pointer.
+
+### Struct values in expressions
 ```
 error: Struct values cannot be used in binary expressions
+error: Struct values cannot be used with an operator
+error: Condition must be a value, not a struct
+error: FOR bound must be a value, not a struct
+error: FOR step must be a value, not a struct
+error: POKE() address must be a value, not a struct
+error: PEEK() address must be a value, not a struct
 ```
-**Cause**: Using a struct in arithmetic (e.g., `myStruct + 1`).
-**Fix**: Access individual fields: `myStruct.x + 1`.
+**Cause**: Using a struct as a number: `here + 1`, `!here`, `if here`. Only `==` and `!=` work with two structs.
+**Fix**: Access individual fields: `here.x + 1`.
 
 ---
 
@@ -540,14 +556,12 @@ warning: HIGH() of a BYTE expression is always 0
 **Cause**: A BYTE value has no high byte. Often a WORD operand was intended: `HIGH(b + 1)` is computed in 8 bits.
 **Fix**: Make the argument a WORD (assign it to a `word` variable first), or remove the call. Constants and enum members do not produce the warning.
 
-### Return type mismatch
+### RETURN without a value
 ```
-error: RETURN type mismatch: expected struct 'POINT', got BYTE
-error: RETURN type mismatch: expected BYTE, got struct 'POINT'
 error: RETURN in function must have an expression
 ```
-**Cause**: Returning a struct where a number is declared or the other way round, another struct type, or nothing. (Numbers of different width are converted.)
-**Fix**: Ensure the return expression matches the function signature.
+**Cause**: A function has to return a value of its type.
+**Fix**: Write the value behind `return`.
 
 ### Function must have RETURN
 ```

@@ -214,3 +214,241 @@ proc main()
     show()
 end
 ;; error 3:20: Default value of parameter 'B': an address does not fit into a BYTE, use LOW() or HIGH()
+
+;; case huge-shift-of-a-constant  rule: VALUE-FITS
+; The result is exact, so it does not fit; a part of it does.
+byte low_part = (1 << 70) & $FF
+long l
+proc main()
+    l = 1 << 70
+end
+;; error 5:11: Constant value 18446744073709551616 (0x10000000000000000) does not fit in LONG (0-4294967295)
+
+;; case whole-memory  rule: DECL-SIZE
+; The largest array, and only at the address 0.
+byte memory[65536] @$0000
+byte at_600
+proc main()
+    word i = $0600
+    memory[i] = 5
+    at_600 = peek($0600)
+end
+;; expect at_600 = 5
+;; writes $0600
+
+;; case struct-into-byte  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    b = here
+end
+;; error 10:9: Type mismatch: expected BYTE, got struct 'POINT'
+
+;; case struct-behind-pointer-into-byte  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    b = ph^
+end
+;; error 10:11: Type mismatch: expected BYTE, got struct 'POINT'
+
+;; case struct-into-pointer  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    ph = here
+end
+;; error 10:10: Type mismatch: expected struct 'POINT'^, got struct 'POINT'
+
+;; case number-into-struct  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    here = 5
+end
+;; error 10:12: Type mismatch: expected struct 'POINT', got BYTE
+
+;; case pointer-into-struct  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    here = ph
+end
+;; error 10:12: Type mismatch: expected struct 'POINT', got struct 'POINT'^
+
+;; case list-into-byte  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    b = {1, 2}
+end
+;; error 10:9: Type mismatch: expected BYTE, got a list { … }
+
+;; case struct-with-operator  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    b = !here
+end
+;; error 10:9: Struct values cannot be used with an operator
+
+;; case struct-as-poke-value  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    poke($0600, here)
+end
+;; error 10:17: POKE() value: expected BYTE, got struct 'POINT'
+
+;; case struct-as-poke-address  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    poke(here, 1)
+end
+;; error 10:10: POKE() address must be a value, not a struct
+
+;; case struct-as-peek-address  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    b = peek(here)
+end
+;; error 10:14: PEEK() address must be a value, not a struct
+
+;; case struct-as-condition  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    if here
+        b = 1
+    end
+end
+;; error 10:8: Condition must be a value, not a struct
+
+;; case struct-as-until-condition  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    repeat
+        b = 1
+    until here
+end
+;; error 12:11: Condition must be a value, not a struct
+
+;; case struct-as-loop-start  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    for i = here to 5
+    end
+end
+;; error 10:13: Type mismatch: expected BYTE, got struct 'POINT'
+
+;; case struct-as-loop-bound  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    for i = 0 to here
+    end
+end
+;; error 10:18: FOR bound must be a value, not a struct
+
+;; case struct-as-loop-step  rule: VALUE-STRUCT
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point ^ph = @here
+byte b
+proc main()
+    byte i
+    for i = 0 to 5 step here
+    end
+end
+;; error 10:25: FOR step must be a value, not a struct

@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `byte a[2] = {1, 300}`, `poke(p, 256)`, `for b = 300 to …`. Some places stored the low byte without a message. Use `LOW()`.
 - **An address does not fit into a `byte`**: `b = "A"` (one character is `'A'`), `b = @w`, `b = pointer`, also in arguments, results
   and lists. Use `LOW()` or `HIGH()`. The distance of two pointers and `~p`, `-p` are numbers.
+- **A struct is not accepted as a number any more**: `b = here`, `if here`, `!here`, `show(here)` with a `byte` parameter, `poke`, `peek` and the
+  bounds of `for` used its first bytes without a message.
+- `1 << 70` does not fit into a `long`, like `1 << 40`; it was 0.
 - A union is initialized with one value. It needed a value for every field and stored them one over the other.
 - The values of constant arrays and structs are checked also when nothing uses them.
 - Numbers above 32 bits, addresses above `$FFFF` and arrays that do not fit into memory are errors at their place in the source.

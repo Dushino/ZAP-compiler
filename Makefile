@@ -89,9 +89,19 @@ tests: clean
 
 # The small cases in tests/cases: `make cases`, `make cases CASES="loops:step* initializers"`
 RUN_CASES = python3 tests/check_runner.py && python3 tests/run_cases.py $(if $(JOBS),--jobs $(JOBS)) $(CASES)
-.PHONY: cases
+.PHONY: cases metrics measure
 cases:
 	@$(RUN_CASES)
+
+
+# Size and speed of all programs against tests/metrics.lst: `make metrics`, `make metrics ACCEPT=1` records them
+metrics:
+	@python3 tests/measure/measure.py metrics $(if $(ACCEPT),--accept)
+
+
+# What the tests are worth: coverage, messages, planted faults (see tests/README.md)
+measure:
+	@python3 tests/measure/measure.py
 
 
 # Single directories: `make test pass/015-for-loop`, `make test pass/350-a tests/fail/181-b`

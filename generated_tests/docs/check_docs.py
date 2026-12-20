@@ -175,7 +175,11 @@ def check(block):
                 call = re.search(rf'\b{p.group(1)}\s*\(([^()]*(?:\([^()]*\))?[^()]*)\)', s, re.I)
                 args = [a for a in call.group(1).split(',') if a.strip()] if call else []
                 params = ', '.join(f'word zp{i}' for i in range(len(args)))
-                new = f"func byte {p.group(1)}({params})\nreturn 1\nend"
+                kind = re.search(rf"^\s*([A-Z]\w*)\s+\w+\s*=\s*(?i:{p.group(1)})\s*\(", s, re.M)        # Point p = make_point(1, 2)
+                if kind and kind.group(1).upper() not in ('BYTE', 'WORD', 'LONG'):
+                    new = f"func {kind.group(1)} {p.group(1)}({params})\n{kind.group(1)} docs\nreturn docs\nend"
+                else:
+                    new = f"func byte {p.group(1)}({params})\nreturn 1\nend"
             if new is None or new in extra:
                 break
             extra.append(new)
