@@ -142,6 +142,8 @@ Bugs found in a step: `ToDo.md`, then solved before the next step begins.
 - [ ] **7. Reference interpreter, part 2:** statements, procedures, structs, unions, pointers, modules.
       *Done (6, 7):* it gives the `.ref` values of all old tests without ASM, `PEEK` / `POKE` of hardware and interrupts.
       Every difference is a bug in one of the two and is decided by the reference.
+      The order of evaluation is not defined, as in C (decision of the user, 2026-12-20): the interpreter runs an expression with calls
+      in both orders and stops with "undefined" when the results differ.
 
 ### Part C — Every rule, area by area
 

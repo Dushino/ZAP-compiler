@@ -1596,10 +1596,46 @@ proc precedence_example()
 end
 ```
 
+### Order of Evaluation
+
+As in C, it is **not defined** in which order these parts are evaluated:
+
+- the operands of an operator: `f() + g()`, `n + f()`
+- the arguments of a call: `show(n, f())`
+- the values of a list: `{n, f()}`
+- the target and the right side of an assignment: `a[i] = f()`, `a[i] += f()`
+
+It matters only when one part calls a function that changes what another part reads, or when both read a hardware register.
+The compiler takes the order that gives the better code, and another version or another option can take another one. Write
+such a program with several statements:
+
+```zap
+byte n = 1
+
+func byte next()
+    n += 1
+    return n
+end
+
+proc order()
+    byte x
+    x = n + next()          ; 3 or 4
+    x = n                   ; the old value ...
+    x += next()             ; ... and then the new one
+end
+```
+
+Defined is:
+
+- `&&` and `||` begin with the left side. The right side is evaluated only when the left one does not decide the result.
+- All arguments are evaluated before the routine is called.
+- A statement is finished, with all its calls, before the next one begins. Initial values are assigned in the order of the
+  declarations.
+
 ### Compound Assignment Operators
 
 ZAP supports C-style compound assignment. `lhs op= expr` has the value of `lhs = lhs op expr`, but
-the target `lhs` is evaluated only once and before `expr`, like in C:
+the target `lhs` is evaluated only once, like in C:
 
 - `a[f()] += 1` calls `f()` once; `a[f()] = a[f()] + 1` calls it twice.
 - `a[i] += g()` reads and writes the same element, also when `g()` changes `i`. The same holds for pointers

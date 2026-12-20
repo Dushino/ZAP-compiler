@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The reference says what is defined about the order of evaluation: as in C, only `&&` and `||`, the call behind its arguments and the order of
+  the statements. The compiler has not changed.
 - Wrong forms of directives are errors: a second `.else`, `.elseif`, text behind `.else`, `.endif`, `.include "file"` and
   `.module "name"`, a value (`.define X 5`) and a second symbol. They were ignored without a message.
 - **A global name belongs to one identifier.** An enum, struct or union with the name of a variable, constant, procedure

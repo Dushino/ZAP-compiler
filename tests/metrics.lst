@@ -1,8 +1,11 @@
 ; Size in bytes / cycles of the programs of all tests, in the variants default, 6502, O1 and 6502-O1.
 ; Written by `python3 tests/run_cases.py --accept` and `python3 tests/measure/measure.py metrics --accept`.
 calls:recursion                                              157/60 166/60 140/54 148/54
+expressions:arguments-before-the-call                        91/226 95/232 80/184 84/190
+expressions:left-side-first                                  103/165 107/169 103/165 107/169
+expressions:right-side-only-when-needed                      82/117 87/121 76/117 79/119
 initializers:constant-strings-as-rows                        95/472 99/476 85/317 85/317
-initializers:lists-of-computed-values                        260/384 274/398 219/319 221/321
+initializers:lists-of-computed-values                        267/391 281/405 211/306 213/308
 initializers:local-string-at-every-call                      96/1754 105/1768 88/1271 94/1277
 initializers:string-fills-array                              166/12050 174/12058 156/12040 163/12050
 initializers:string-in-struct-field                          108/775 110/777 101/646 103/648

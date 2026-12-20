@@ -312,14 +312,13 @@ end
 ;; error 3:27: Initializer of constant data must be a constant expression
 
 ;; case lists-of-computed-values  rule: INIT-LIST
-; Values that are known at run time only, in the order of the memory.
+; Values that are known at run time only.
 byte x = 5
 word y = 1000
-func byte next()
-    x += 1
-    return x
+func byte twice(byte n)
+    return n * 2
 end
-byte bytes[4] = {x, x + 1, 2, next()}
+byte bytes[4] = {x, x + 1, 2, twice(x)}
 word words[3] = {y, y + x, 3}
 long longs[2] = {y, x + 100000}
 byte ^pointers[2] = {@bytes[1], @x}
@@ -330,4 +329,4 @@ proc main()
     behind = local[0] + local[1] * 10 + local[2]
     guard = pointers[0]^
 end
-;; expect bytes = {5, 6, 2, 6}, words = {1000, 1006, 3}, longs = {1000, 100006}, guard = 6, behind = 88
+;; expect bytes = {5, 6, 2, 10}, words = {1000, 1005, 3}, longs = {1000, 100005}, guard = 6, behind = 85
