@@ -82,7 +82,7 @@ Output assembly (.s)    ca65 format
 |---|---|---|
 | `compiler.py` | ~300 | CLI entry point; parses flags, invokes pipeline |
 | `compiler_pipeline.py` | ~2050 | Full pipeline orchestration; `compile_program()` |
-| `preprocessor.py` | ~130 | Macro/include preprocessor |
+| `preprocessor.py` | ~180 | Conditional compilation; lines without comments for `.include` / `.module` |
 | `module_system.py` | ~810 | Multi-file module resolution |
 | `module_names.py` | ~170 | Private names of modules, duplicate global names |
 | `tokenizer.py` | ~560 | Lexer; produces token stream |

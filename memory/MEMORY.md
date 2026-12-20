@@ -30,7 +30,7 @@
 | dce.py | Dead code elimination |
 | jump_threading.py | Jump chain simplification |
 | label_cleanup.py | Strips unused labels from output asm |
-| preprocessor.py | .ifdef/.define conditional compilation |
+| preprocessor.py | .ifdef/.define conditional compilation; `kept` (lines with and without comments, ASM or not) is the only line view, also for .include/.module |
 | module_system.py | Multi-file module loading & merging |
 | module_names.py | One global name = one identifier; `#NOEXPORT` names that exist twice become `NAME__MODULE` before merging |
 | errors.py | CompileError/SemanticError/SyntaxError/TokenizerError |

@@ -1,5 +1,22 @@
 # Progress Tracker
 
+## Directives (2026-12-20)
+
+- **`preprocessor.py`** sees comments, strings, character literals and ASM blocks like the tokenizer (`_code()`); directives
+  are recognised and their symbols taken from the line without comments. Before, `.undef X ; note` and `.ifdef X;note` meant
+  other symbols, and directives in `/* */` were carried out. `kept` has the compiled lines; `_split_directives()` in
+  `module_system.py` uses it instead of its own search for comments and ASM blocks. Every branch of an `.ifdef` starts with
+  the same state (in an ASM block or not), behind `.endif` the state of the compiled branch holds.
+- Errors instead of silence: second `.else`, `.elseif`, text behind `.else` / `.endif` / `.include "file"` / `.module "name"`,
+  values and second symbols; "Missing symbol in .define" / ".undef".
+- `.define NAME text` in an ASM block goes to ca65, too (it got lost).
+- **`.incbin` outside of procedures** works again (the parser did not create `IncbinDirective` any more).
+- `parser._parse_directive()` replaces four copies of the same code. The branch for directives in the tokenizer was never
+  taken (it looked at the dot instead of the character behind it): removed with `TOK_PREPROC`.
+- `.incbin` is coloured in the VS Code extension and on the website.
+- Tests pass/387, 388, fail/221–228; `generated_tests/directives/check_directives.py` (new): 266 programs in 2 variants and
+  the colouring rules; the version before fails in 97 of them. 392 older programs: the same code.
+
 ## One name = one identifier, private names of modules (2026-12-19)
 
 - **`module_names.py`** (new). `check_global_names()`: a global name belongs to one enum, struct, union, variable, constant,

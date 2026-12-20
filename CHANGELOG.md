@@ -12,8 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Names marked `#noexport` are separate names**: two modules can both have a private `state` (enum, struct, union,
   variable, constant, procedure or function), and every module sees its own one.
 
+- `.incbin` outside of procedures, as documented; it was rejected as an unknown directive.
+
 ### Changed
 
+- Wrong forms of directives are errors: a second `.else`, `.elseif`, text behind `.else`, `.endif`, `.include "file"` and
+  `.module "name"`, a value (`.define X 5`) and a second symbol. They were ignored without a message.
 - **A global name belongs to one identifier.** An enum, struct or union with the name of a variable, constant, procedure
   or function is an error now ("Variable 'STATE' conflicts with existing enum"). Programs with `struct S` and
   `S s` as a global variable need another name for one of them; local variables may still hide a global name.
@@ -27,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Undefined variable 'ICCOM_COMMANDS'" for programs with `fopen()` / `fclose()`: an enum member in a call whose result
   is overwritten at once.
 - Two private procedures of the same name in different modules: "'N' is not exported by …".
+- **`.undef X ; comment` did nothing**, and `.define`, `.undef`, `.ifdef`, `.ifndef` with a comment right behind the symbol
+  (`.ifdef X;comment`) meant another symbol: the wrong branch was compiled without a message.
+- **Directives in block comments** (`/* ... */`) were carried out: `.define`, `.include`, `.module`, `.ifdef` and others.
+- `.define NAME text` in an `asm` block got lost; it is a macro of the assembler now.
+- VS Code extension and the website: `.incbin` is coloured.
 - VS Code extension and the website: an enum member or a field named like a directive (`Response.Error`, `s.info`) was
   coloured as `.error`, `.info`.
 

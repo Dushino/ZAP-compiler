@@ -681,7 +681,7 @@ proc load_data() #keep
 end
 ```
 
-`.ifdef` and `.ifndef` are processed by the ZAP! preprocessor everywhere, also inside `asm` blocks, and test the symbols of ZAP! (`.define`, `-D`). The other conditional directives of ca65 (`.if`, `.ifblank`, ... with their `.else` and `.endif`) are left to the assembler.
+`.ifdef` and `.ifndef` are processed by the ZAP! preprocessor everywhere, also inside `asm` blocks, and test the symbols of ZAP! (`.define`, `-D`). A `.define NAME text` with a text in an `asm` block is also passed on to the assembler, where it is a macro. The other conditional directives of ca65 (`.if`, `.ifblank`, ... with their `.else` and `.endif`) are left to the assembler.
 
 **Notes**
 - The compiler automatically restores the CODE segment after each `asm ... end` block, so manual `.segment "CODE"` is not needed.

@@ -101,6 +101,33 @@ error: Unexpected .endif without .ifdef/.ifndef
 **Cause**: `.else` or `.endif` appears without a matching `.ifdef`/`.ifndef`.
 **Fix**: Check that your conditional blocks are properly nested.
 
+### Second .else
+```
+error: Second .else for the conditional in line 12
+```
+**Cause**: An `.ifdef` or `.ifndef` has two `.else` branches, often because an `.endif` is missing.
+
+### Missing symbol
+```
+error: Missing symbol in .define
+```
+**Cause**: `.define`, `.undef`, `.ifdef` or `.ifndef` without a name.
+
+### Unexpected text
+```
+error: Unexpected text behind .define VERSION (a symbol has no value)
+error: Unexpected text behind .else
+error: Unexpected text behind .include "string.zap"
+```
+**Cause**: Something other than a comment follows the directive. Symbols are only defined or not defined.
+**Fix**: Use `const byte VERSION = 5` for a value, and a line of its own for every directive.
+
+### No .elseif
+```
+error: Unknown directive '.ELSEIF' (use .else and another .ifdef)
+```
+**Fix**: Put another `.ifdef` ... `.endif` into the `.else` branch.
+
 ---
 
 ## Syntax Errors

@@ -364,7 +364,8 @@ expr_list       ::= expression { "," expression } ;
      .error halts compilation; .warning and .info continue. Useful for guarding against
      missing prerequisites (e.g., .ifndef ATARI / .error "ATARI not defined" / .endif).
    - INCBIN DIRECTIVE: .incbin "filename" includes a binary file verbatim in the output.
-     The file path is resolved using the same search algorithm as .include.
+     The file path is resolved using the same search algorithm as .include.  Inside of a procedure it is
+     only allowed in an ASM block, where it belongs to the assembler.
 *)
 
 

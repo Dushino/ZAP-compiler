@@ -99,6 +99,7 @@ Run the matching one after changing code generation (all 4 variants, results com
 
 `generated_tests/exprpos/exprpos.py` compiles 43 expression shapes in every place where the grammar allows an expression and lists what is rejected or has a different value there.
 `combo.py --suite` regenerates tests/pass/267–276, `combo.py --suite --const` 318–323, `combo.py --suite --parts` 362, `suite2.py` 292–307.
+`generated_tests/directives/check_directives.py [filter]` (~10 s) runs every directive in every form (comments, case, ASM blocks, wrong use, as a member name) and checks that the extension and the website colour the same ones. Run it after changing `preprocessor.py`, the directives in `parser.py` or the grammars.
 `generated_tests/docs/check_docs.py [file.md]` compiles every ```` ```zap ```` block of the documentation and checks command lines and local links; `check_messages.py` compares docs/ERROR_MESSAGES.md with the sources. Run both after changing the language or the documentation.
 In the documentation, a syntax form with placeholders is a ```` ```zap-syntax ```` block (coloured on the website, not compiled); assembly is ```` ```asm ````. A code block inside a numbered list is indented by 3 spaces with a blank line before it (kramdown removes the indentation of the item from a block right below it).
 `tests/pass/382-volatile-accesses` (its `.expect` file) checks in `make tests` that volatile accesses stay in the code.

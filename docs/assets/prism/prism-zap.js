@@ -39,7 +39,7 @@
         // Preprocessor directives: .define, .ifdef, .include, .module, etc.
         // Behind a name, `]`, `)` or `^` it is a member (Response.Error, s.info)
         'zap-preprocessor': {
-            pattern: /(^|[^\w\])^])\.(?:ifdef|ifndef|else|endif|define|undef|module|include|error|warning|info)\b/i,
+            pattern: /(^|[^\w\])^])\.(?:ifdef|ifndef|else|endif|define|undef|module|include|incbin|error|warning|info)\b/i,
             lookbehind: true,
             alias: 'keyword'
         },

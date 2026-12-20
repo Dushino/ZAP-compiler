@@ -117,7 +117,7 @@
             "patterns": [
                 {
                     "name": "keyword.control.preprocessor.zap",
-                    "match": "(?<![\\w\\])^])\\.(?:[Ii][Ff][Dd][Ee][Ff]|[Ii][Ff][Nn][Dd][Ee][Ff]|[Ee][Ll][Ss][Ee]|[Ee][Nn][Dd][Ii][Ff]|[Dd][Ee][Ff][Ii][Nn][Ee]|[Uu][Nn][Dd][Ee][Ff]|[Mm][Oo][Dd][Uu][Ll][Ee]|[Ii][Nn][Cc][Ll][Uu][Dd][Ee]|[Ee][Rr][Rr][Oo][Rr]|[Ww][Aa][Rr][Nn][Ii][Nn][Gg]|[Ii][Nn][Ff][Oo])\\b"
+                    "match": "(?<![\\w\\])^])\\.(?:[Ii][Ff][Dd][Ee][Ff]|[Ii][Ff][Nn][Dd][Ee][Ff]|[Ee][Ll][Ss][Ee]|[Ee][Nn][Dd][Ii][Ff]|[Dd][Ee][Ff][Ii][Nn][Ee]|[Uu][Nn][Dd][Ee][Ff]|[Mm][Oo][Dd][Uu][Ll][Ee]|[Ii][Nn][Cc][Ll][Uu][Dd][Ee]|[Ii][Nn][Cc][Bb][Ii][Nn]|[Ee][Rr][Rr][Oo][Rr]|[Ww][Aa][Rr][Nn][Ii][Nn][Gg]|[Ii][Nn][Ff][Oo])\\b"
                 }
             ]
         },

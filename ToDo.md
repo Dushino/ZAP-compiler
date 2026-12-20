@@ -160,6 +160,16 @@ for a struct and a variable. A name marked `#NOEXPORT` may be the same as a name
 [ ] `suite2.py` writes other sources for tests/pass 302–305 than those in git (also before this change): the generator or the recorded rejects have moved on
 [x] (DONE 2026-12-19, also tests/fail 189, 195) Tests and generators that use one name for a struct and a variable have to be changed (tests/pass 169, 211, 262, 264, 286, 292–305, 324, 331, 350, 356, 361, 368, 371, 382, 383; `combo.py`, `cmpcombo.py`, `indexcombo.py`, `ptrcombo.py`, `storecombo.py`, `exprpos.py`, `loopfuzz.py`)
 
+## Directives: check of all forms (2026-12-20)
+
+[x] (DONE 2026-12-20: `preprocessor._code()`, test pass/387) **`.undef X ; comment` does nothing** (`preprocessor.py` takes `X ; comment` as the symbol): X stays defined, the wrong branch is compiled without a message
+[x] (DONE 2026-12-20: the same, test pass/387) **`.define X;comment`, `.undef X;comment`, `.ifdef X;comment`, `.ifndef X;comment`** (no space before the `;`): the symbol is `X;COMMENT`, wrong branch without a message. The directive is recognised on the line without the comment, the symbol is taken from the line with it
+[x] (DONE 2026-12-20: the same, tests pass/387, fail/228) **Directives in block comments are carried out**: `.define` defines, `.include` includes the file, `.module` makes a module; `.ifdef`, `.else`, `.endif` are errors. `preprocessor.process()` and `module_system._split_directives()` do not know `/* */`
+[x] (DONE 2026-12-20: errors, tests fail/221–224, 227) Wrong forms accepted in silence: a second `.else`; `.elseif Y` in an inactive block (dropped with the block, in an active one "Unknown directive"); `.else Y` (ignored in an inactive block); text behind the symbol (`.define X 5`, `.ifdef X Y`)
+[x] (DONE 2026-12-20: test fail/225) `.define` and `.undef` without a symbol: "Unknown directive '.DEFINE'" instead of "Missing symbol in .define" as for `.ifdef`
+[x] (DONE 2026-12-20: `parser._parse_directive()`, tests pass/388, fail/226) `.incbin` outside of ASM blocks is documented (ZAP_LANGUAGE_REFERENCE, ADVANCED_TOPICS, KNOWN_LIMITATIONS, grammar.ebnf) but rejected: "Unknown directive '.INCBIN'". The parser does not create `IncbinDirective` any more, the code behind it (module_system, compiler_pipeline, codegen_expr) is dead. Implement it or change the documentation
+[x] (DONE 2026-12-20: `check_directives.py`) `.incbin` is not coloured: zap.tmLanguage.json, ca65.tmLanguage.json (ASM blocks), prism-zap.js
+
 ## Follow-ups of optimisation C1 — indexed addressing of small arrays (2026-12-10)
 
 [x] (REJECTED by the user 2026-12-14: an index is either BYTE or WORD and the two types are handled differently; a WORD index always counts with all 16 bits, also for a small array) WORD index into a small array (<= 256 B) still uses the TMP0 pointer path; could use the low byte in Y (changes only out-of-bounds behaviour)

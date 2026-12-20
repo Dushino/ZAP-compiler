@@ -3643,13 +3643,17 @@ ZAP supports several directives for conditional compilation, module management, 
 .endif
 ```
 
+A symbol is only defined or not, it has no value. Every directive stands on a line of its own; a comment may
+follow it, and directives inside of comments are only text. There is no `.elseif`: put another `.ifdef` into the
+`.else` branch.
+
 ### Module and Inclusion Directives
 
 | Directive | Description |
 |-----------|-------------|
 | `.module "name"` | Declares the current file as a module. Enclosed code is scoped to the module. |
 | `.include "path/to/file.zap"` | Includes another ZAP source file. |
-| `.incbin "path/to/file.bin"` | Includes a binary file directly into the output. |
+| `.incbin "path/to/file.bin"` | Includes a binary file directly into the output (outside of procedures). |
 
 **Example:**
 ```zap
@@ -3657,6 +3661,10 @@ ZAP supports several directives for conditional compilation, module management, 
 .include "utils.zap"
 .incbin "sprite_data.bin"
 ```
+
+The bytes of `.incbin` are part of the program, between the routines in front of and behind the directive. When the
+data needs a label or its own segment, use the `.incbin` of the assembler in an `asm` block, see
+[Assembler-only directives](ADVANCED_TOPICS.md#assembler-only-directives).
 
 Directive names are case-insensitive. Any other directive is an error; directives of the
 assembler belong into an `asm` block.

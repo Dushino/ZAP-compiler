@@ -24,8 +24,6 @@ KEYWORDS: set[str]        = {"proc", "func", "struct", "union", "enum",
                    "switch", "case", "default",
                    "return", "break", "continue",
                    "asm"}
-PREPROC: set[str]         = {".module", ".include", ".define", ".undef", ".ifdef", ".ifndef", ".else", ".endif",
-                   ".error", ".warning", ".info"}
 TYPES: set[str]           = {"byte", "word", "long"}
 TYPEMOD: set[str]         = {"const", "static", "volatile", "port"}
 SINGLE_OPS: set[str]      = set("+-*/%><[]&|~^!")
@@ -382,30 +380,6 @@ class Tokenizer:
             # leading underscore is invalid
             if ch == '_':
                 raise TokenizerError("'_' is not allowed as first character", line=self.sline, col=self.scol)
-
-            # Handle preprocessor directives (like .segment, .ifdef)
-            next_ch: str | None = self._peek()
-            if ch == '.' and next_ch is not None and next_ch.isalpha():
-                start: int = self.pos
-                self._advance(1)
-                while True:
-                    c: str | None = self._peek()
-                    if c is None or not (c.isdigit() or c.isalpha() or c == '_') or c.isspace():
-                        break
-                    self._advance(1)
-                text: str = self.src[start:self.pos]
-                if text.lower() in PREPROC:
-                    self._emit(TOK_PREPROC, self.sline, self.scol, text.upper())
-                    continue
-                # If it wasn't a recognized preproc directive, treat . as an operator
-                # Back up and fall through to operator handling
-                self.pos -= len(text) - 1  # Back up to just after the '.'
-                # Fall through to single char op handling below
-                # This won't work, so we need a different approach
-                # For now, emit . as an OP token
-                self._emit(TOK_OP, self.sline, self.scol, '.')
-                self._advance(1)
-                continue
 
             # identifiers, keywords, types (no longer accepts leading .)
             if ch.isalpha():

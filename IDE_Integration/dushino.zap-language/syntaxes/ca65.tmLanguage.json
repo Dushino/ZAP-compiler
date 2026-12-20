@@ -62,7 +62,7 @@
 		},
 		{
 			"name": "storage",
-			"match": "\\b(export|import|importzp|include)\\b"
+			"match": "\\b(export|import|importzp|include|incbin)\\b"
 		},
 		{
 			"name": "entity.other.attribute-name",

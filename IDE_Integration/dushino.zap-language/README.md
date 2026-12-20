@@ -176,7 +176,7 @@ Inline assembler: `ASM … END` (embedded ca65 syntax highlighting)
 `#INTERRUPT` — interrupt handler: the compiler saves the registers and ends the procedure with `RTI`; `#ASM` — body written completely in assembler; `#COPY` — interrupt handlers that call the routine get their own copy
 
 ### Preprocessor
-`.module`, `.include`, `.define`, `.undef`, `.ifdef`, `.ifndef`, `.else`, `.endif`, `.error`, `.warning`, `.info`
+`.module`, `.include`, `.incbin`, `.define`, `.undef`, `.ifdef`, `.ifndef`, `.else`, `.endif`, `.error`, `.warning`, `.info`
 
 ### Built-in Functions & Commands
 `low()`, `high()`, `loww()`, `highw()`, `sizeof()`, `peek()`, `poke()`

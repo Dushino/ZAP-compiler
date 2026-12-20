@@ -9,7 +9,7 @@ Module system for handling .module and .include directives
 """
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import cast
 from parser import Parser
 from ast_nodes import Program, Declaration, ProcDecl, FuncDecl, StructDef, EnumDecl
@@ -302,14 +302,13 @@ class ModuleSystem:
             if isinstance(item, IncbinDirective):
                 try:
                     resolved_path: str = self._find_file(item.filename, file_dir)
-                    # Replace with a new IncbinDirective containing the resolved path
-                    program.procs[i] = IncbinDirective(resolved_path)
+                    program.procs[i] = replace(item, filename=resolved_path)
                 except SemanticError as e:
                     # Propagate with enhanced context for .incbin directive
                     # Prefer the original source text (before removing module/include lines) if available
                     debug = program.debug or {}
                     src_lines = debug.get('orig_source_lines')
-                    err = SemanticError(f"Error resolving .incbin '{item.filename}' in {filepath}: {e.message}", line=getattr(e, 'line', None), col=getattr(e, 'col', None))
+                    err = SemanticError(f"Error resolving .incbin '{item.filename}' in {filepath}: {e.message}", line=item.line, col=item.col)
                     err.filename = filepath
                     if src_lines is not None:
                         err.source_text = '\n'.join(src_lines)
@@ -365,37 +364,36 @@ class ModuleSystem:
         module_info: tuple[int, int, str] | None = None
         includes: list[tuple[str, int, int, str]] = []
         kept: list[tuple[int, str]] = []
-        lines: list[str] = raw_source.split('\n')
-        in_asm: bool = False
 
-        def quoted(ln: int, line: str, directive: str, what: str) -> tuple[str, int]:
+        def quoted(ln: int, code: str, directive: str, what: str) -> tuple[str, int]:
             """Text in double quotes and the column of the opening quote."""
-            first: int = line.find('"')
-            second: int = line.find('"', first + 1) if first != -1 else -1
+            first: int = code.find('"')
+            second: int = code.find('"', first + 1) if first != -1 else -1
+            message: str = ""
             if second == -1:
-                col: int = first + 1 if first != -1 else line.lower().find(directive) + 1
-                err = SemanticError(f"Invalid {directive} directive: {what} must be enclosed in double quotes", line=ln, col=col)
+                message = f"Invalid {directive} directive: {what} must be enclosed in double quotes"
+            elif code[second + 1:].strip():
+                message = f"Unexpected text behind {directive} {code[first:second + 1]}"
+            if message:
+                err = SemanticError(message, line=ln, col=first + 1 if first != -1 else code.find('.') + 1)
                 err.filename = filepath
                 err.source_text = raw_source
                 raise err
-            return line[first + 1:second], first + 1
+            return code[first + 1:second], first + 1
 
-        for ln in self.preprocessor.last_kept_line_numbers:
-            line: str = lines[ln - 1]
-            code: str = line.split(';', 1)[0].strip().lower()
-            if in_asm:
-                in_asm = code != 'end'
-            elif code == 'asm' or code.startswith(('proc', 'func')) and '#asm' in code:
-                in_asm = True
-            elif re.match(r'\.module\b', code):
-                module_name, col = quoted(ln, line, '.module', 'module name')
+        for ln, line, code, in_asm, rest in self.preprocessor.kept:
+            match = None if in_asm else re.match(r'\s*(\.module|\.include)\b', code, re.IGNORECASE)
+            if not match:
+                kept.append((ln, line))
+                continue
+            if match[1].lower() == '.module':
+                module_name, col = quoted(ln, code, '.module', 'module name')
                 module_info = (ln, col, line)
-                continue
-            elif re.match(r'\.include\b', code):
-                name, col = quoted(ln, line, '.include', 'file name')
+            else:
+                name, col = quoted(ln, code, '.include', 'file name')
                 includes.append((name, ln, col, line))
-                continue
-            kept.append((ln, line))
+            if rest:
+                kept.append((ln, rest))
         return module_name, module_info, includes, kept
 
     def _scan_file_directives(self, filepath: str) -> tuple[bool, str | None, list[tuple[str, int, int]], set[str] | None, tuple[int, int, str] | None]:

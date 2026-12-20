@@ -5,9 +5,21 @@
 
 
 #!/usr/bin/env python3
-"""Preprocessor for handling conditional compilation directives."""
+"""Preprocessor for handling conditional compilation directives.
+
+It works on lines, before the tokenizer, but sees comments, strings and ASM blocks like the tokenizer does:
+a directive in a comment is only text, and a comment may follow a directive.
+"""
+
+import re
+from dataclasses import dataclass
+from typing import NamedTuple, NoReturn
 
 from errors import CompileError
+
+# What can contain the characters of a comment, and the words that start an ASM block
+_LEXEME = re.compile(r'''"(?:\\.|[^"\\])*"? | '(?:\\[^'\\]+|\\.|[^\\])' | /\* | ; | [.#]?[A-Za-z_]\w* | \s+ | .''', re.VERBOSE)
+_DIRECTIVE = re.compile(r'\s*(\.\w+)(.*)', re.DOTALL)
 
 
 class PreprocessorError(CompileError):
@@ -16,122 +28,156 @@ class PreprocessorError(CompileError):
         super().__init__(message, line=line, col=col)
 
 
+class SourceLine(NamedTuple):
+    """A line that is compiled."""
+    number: int     # in the file, from 1
+    text: str
+    code: str       # the line without comments, in the same columns
+    in_asm: bool    # line of an ASM block
+    rest: str       # what must stay when a directive is taken out of the line: ends of block comments
+
+
+@dataclass
+class _Conditional:
+    """An open .ifdef / .ifndef, or a conditional of ca65 (.if, .ifblank ... in an ASM block), which stays in the
+    text with its .else and .endif."""
+    active: bool            # the current branch is compiled
+    matched: bool | None    # a branch has been compiled; None: conditional of ca65
+    line: int
+    in_asm: bool            # inside of an ASM block at the start: every branch begins like this
+    asm_after: bool         # the same at the end of the compiled branch
+    has_else: bool = False
+
+
 class Preprocessor:
     def __init__(self, predefined_symbols: set[str] | None = None):
         """Initialize the preprocessor with optional predefined symbols."""
         self.defined_symbols: set[str] = predefined_symbols.copy() if predefined_symbols else set()
-    
+        self.kept: list[SourceLine] = []            # result of the last process()
+        self._in_asm = False
+        self._comment: tuple[int, int] | None = None    # line and column of the open block comment
+
+    # The line without its comments.
+    def _code(self, line: str, number: int) -> str:
+        """Comments are replaced by spaces.  Follows block comments and ASM blocks from line to line."""
+        if self._in_asm:
+            code = line.split(';', 1)[0]
+            self._in_asm = code.strip().upper() != 'END'
+            return code
+        code, at = '', 0
+        while at < len(line):
+            if self._comment:
+                end = line.find('*/', at)
+                at = len(line) if end == -1 else end + 2
+                code = code.ljust(at)
+                if end != -1:
+                    self._comment = None
+                continue
+            match = _LEXEME.match(line, at)
+            text: str = match[0] if match else line[at]
+            if text == ';':
+                break
+            at += len(text)
+            if text == '/*':
+                self._comment = (number, at - 1)
+                code += '  '
+                continue
+            code += text
+            if text.upper() in ('ASM', '#ASM'):         # the rest of the line belongs to the block
+                tail = line[at:].split(';', 1)[0]
+                self._in_asm = text[0] == '#' or tail.strip().upper() != 'END'
+                return code + tail
+        return code
+
+    # The symbol behind .define, .undef, .ifdef or .ifndef.
+    @staticmethod
+    def _symbol(name: str, args: str, number: int, col: int) -> str:
+        """Exactly one word is allowed."""
+        words = args.split()
+        if not words:
+            raise PreprocessorError(f"Missing symbol in {name}", number, col)
+        if len(words) > 1:
+            raise PreprocessorError(f"Unexpected text behind {name} {words[0]} (a symbol has no value)", number, col)
+        return words[0].upper()
+
     def process(self, source: str) -> tuple[str, set[str]]:
         """Process conditional directives and return filtered source and symbols.
 
-        Preserves a mapping of kept line numbers for later diagnostics.
+        `kept` has the compiled lines with their numbers for later diagnostics.
         """
-        lines = source.split('\n')
-        output_lines = []
-        kept_line_numbers: list[int] = []
-        
-        # Stack to track nested conditionals: (is_active, has_matched, start_line); has_matched
-        # is None for a conditional of ca65 (.if, .ifblank ... in an ASM block), which stays
-        # in the text with its .else and .endif
-        # is_active: whether we're currently including code
-        # has_matched: whether any branch in this if/elif/else chain has matched
-        # start_line: 1-based line number of the opening .ifdef/.ifndef
-        cond_stack: list[tuple[bool, bool | None, int]] = [(True, False, 0)]
-        
-        i = 0
-        while i < len(lines):
-            line = lines[i]
-            # Directive without a comment and with single spaces ('.ifdef x', '.else')
-            stripped = ' '.join(line.split(';', 1)[0].split()).lower()
-            # Check for directives
-            if stripped.startswith('.define '):
-                if cond_stack[-1][0]:  # only process if active
-                    parts = line.strip().split()
-                    if len(parts) >= 2:
-                        symbol = parts[1].strip().upper()
-                        if symbol in self.defined_symbols:
-                            col = line.upper().find(symbol)
-                            raise PreprocessorError(f"Symbol '{symbol}' already defined", line=i + 1, col=(col + 1) if col != -1 else 1)
-                        self.defined_symbols.add(symbol)
-                i += 1
-                continue
-            
-            if stripped.startswith('.undef '):
-                if cond_stack[-1][0]:  # only process if active
-                    parts = line.strip().split(None, 1)
-                    if len(parts) >= 2:
-                        symbol = parts[1].strip().upper()
-                        self.defined_symbols.discard(symbol)
-                i += 1
-                continue
-            
-            if stripped.startswith('.ifdef '):
-                parts = line.strip().split()
-                symbol = parts[1].strip().upper()
-                
-                # Only check condition if parent is active
-                parent_active = cond_stack[-1][0]
-                is_defined = symbol in self.defined_symbols
-                is_active = parent_active and is_defined
-                cond_stack.append((is_active, is_active, i + 1))
-                i += 1
-                continue
+        self.kept = []
+        self._in_asm, self._comment = False, None
+        stack = [_Conditional(True, True, 0, False, False)]
+        for number, line in enumerate(source.split('\n'), 1):
+            was_asm, was_comment, was_active = self._in_asm, self._comment is not None, stack[-1].active
+            code = self._code(line, number)
+            match = _DIRECTIVE.match(code)
+            removed = match is not None and self._directive(match, number, was_asm, stack)
+            # A comment may end in front of the directive and another one may start behind it
+            rest = ('*/' if was_comment and was_active else '') + ('/*' if self._comment and stack[-1].active else '')
+            if removed and rest:
+                self.kept.append(SourceLine(number, rest, '', was_asm, rest))
+            elif not removed and was_active:
+                self.kept.append(SourceLine(number, line, code, was_asm, rest))
 
-            if stripped.startswith('.ifndef '):
-                parts = line.strip().split()
-                symbol = parts[1].strip().upper()
+        if len(stack) > 1:
+            if self._comment:
+                raise PreprocessorError("Missing */ at EOF", *self._comment)
+            raise PreprocessorError("Unclosed .ifdef/.ifndef (missing .endif)", line=stack[-1].line, col=1)
+        return '\n'.join(line.text for line in self.kept), self.defined_symbols
 
-                # Only check condition if parent is active
-                parent_active = cond_stack[-1][0]
-                is_defined = symbol in self.defined_symbols
-                is_active = parent_active and not is_defined
-                cond_stack.append((is_active, is_active, i + 1))
-                i += 1
-                continue
-            
-            if stripped in ('.ifdef', '.ifndef'):
-                raise PreprocessorError(f"Missing symbol in {stripped}", i + 1)
+    # Carry out one directive.
+    def _directive(self, match: re.Match[str], number: int, in_asm: bool, stack: list[_Conditional]) -> bool:
+        """False: not a directive of the preprocessor, the line stays."""
+        name, args, col = match[1].lower(), match[2], match.start(1) + 1
+        top = stack[-1]
 
-            if stripped.startswith('.if'):
-                cond_stack.append((cond_stack[-1][0], None, i + 1))
+        def error(message: str) -> NoReturn:
+            raise PreprocessorError(message, number, col)
 
-            elif stripped in ('.else', '.endif') and cond_stack[-1][1] is None:
-                if stripped == '.endif':
-                    cond_stack.pop()
-
-            elif stripped == '.else':
-                if len(cond_stack) <= 1:
-                    raise PreprocessorError("Unexpected .else without .ifdef/.ifndef", i + 1)
-                
-                current_active, has_matched, start_line = cond_stack.pop()
-                parent_active = cond_stack[-1][0] if cond_stack else True
-
-                # .else activates only if parent is active and no branch has matched yet
-                new_active = parent_active and not has_matched
-                cond_stack.append((new_active, has_matched or new_active, start_line))
-                i += 1
-                continue
-            
-            elif stripped == '.endif':
-                if len(cond_stack) <= 1:
-                    raise PreprocessorError("Unexpected .endif without .ifdef/.ifndef", i + 1)
-                cond_stack.pop()
-                i += 1
-                continue
-            
-            # Regular line - include if active
-            if cond_stack[-1][0]:
-                output_lines.append(line)
-                kept_line_numbers.append(i+1)
-            
-            i += 1
-        
-        # Check for unclosed conditionals
-        if len(cond_stack) > 1:
-            open_line = cond_stack[-1][2]
-            raise PreprocessorError("Unclosed .ifdef/.ifndef (missing .endif)", line=open_line, col=1)
-        
-        # Store last kept line mapping so callers can relate processed lines back to
-        # the original file line numbers.
-        self.last_kept_line_numbers = kept_line_numbers
-        return '\n'.join(output_lines), self.defined_symbols
+        if name == '.define':
+            if not top.active:
+                return True
+            macro = in_asm and len(args.split()) > 1        # '.define NAME text' of ca65: for both of them
+            symbol = self._symbol(name, args.split()[0] if macro else args, number, col)
+            if symbol in self.defined_symbols:
+                raise PreprocessorError(f"Symbol '{symbol}' already defined", number, match.string.upper().find(symbol, match.start(2)) + 1)
+            self.defined_symbols.add(symbol)
+            return not macro
+        if name == '.undef':
+            if top.active:
+                self.defined_symbols.discard(self._symbol(name, args, number, col))
+            return True
+        if name in ('.ifdef', '.ifndef'):
+            defined = self._symbol(name, args, number, col) in self.defined_symbols
+            active = top.active and defined == (name == '.ifdef')
+            stack.append(_Conditional(active, active, number, in_asm, in_asm))
+            return True
+        if name.startswith('.if'):
+            stack.append(_Conditional(top.active, None, number, in_asm, in_asm))
+            return False
+        if name not in ('.else', '.elseif', '.endif'):
+            return False
+        if top.matched is None:
+            if name == '.endif':
+                stack.pop()
+            return False
+        if name == '.elseif':
+            error("Unknown directive '.ELSEIF' (use .else and another .ifdef)")
+        if len(stack) == 1:
+            error(f"Unexpected {name} without .ifdef/.ifndef")
+        if args.strip():
+            error(f"Unexpected text behind {name}")
+        if top.active:
+            top.asm_after = in_asm
+        if name == '.endif':
+            stack.pop()
+            self._in_asm = top.asm_after
+            return True
+        if top.has_else:
+            error(f"Second .else for the conditional in line {top.line}")
+        top.has_else = True
+        top.active = stack[-2].active and not top.matched
+        top.matched = top.matched or top.active
+        self._in_asm = top.in_asm
+        return True

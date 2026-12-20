@@ -72,7 +72,6 @@ class Parser:
             TOK_AT: "'@'",
             TOK_EOF: "end of file",
             TOK_SQB: "square brackets '[]'",
-            TOK_PREPROC: "preprocessor directive",
             TOK_ASM_BLOCK: "assembly block",
             TOK_DECLMOD: "declaration modifier",
             TOK_LBRACE: "'('",
@@ -181,73 +180,10 @@ class Parser:
 
         # SECOND PASS: Parse everything
         while self.cur.type != TOK_EOF:
-            if self.cur.type == TOK_PREPROC and self.cur.value.upper() == ".ERROR":
-                # Parse .error directive at top level
-                dir_line, dir_col = self.cur.line, self.cur.col
-                self.advance()
-                if self.cur.type != TOK_STRING:
-                    self.error("Expected string after .error")
-                msg: str = self.cur.value
-                self.advance()
-                procs.append(ErrorDirective(msg, dir_line, dir_col))
-            elif self.cur.type == TOK_PREPROC and self.cur.value.upper() == ".WARNING":
-                # Parse .warning directive at top level
-                dir_line, dir_col = self.cur.line, self.cur.col
-                self.advance()
-                if self.cur.type != TOK_STRING:
-                    self.error("Expected string after .warning")
-                msg: str = self.cur.value
-                self.advance()
-                procs.append(WarningDirective(msg, dir_line, dir_col))
-            elif self.cur.type == TOK_PREPROC and self.cur.value.upper() == ".INFO":
-                # Parse .info directive at top level
-                dir_line, dir_col = self.cur.line, self.cur.col
-                self.advance()
-                if self.cur.type != TOK_STRING:
-                    self.error("Expected string after .info")
-                msg: str = self.cur.value
-                self.advance()
-                procs.append(InfoDirective(msg, dir_line, dir_col))
-            elif self.cur.type == TOK_OP and self.cur.value == ".":
-                # Handle . followed by IDENT (preprocessor directive like .include)
-                dot_line, dot_col = self.cur.line, self.cur.col
-                self.advance()
-                if self.cur.type == TOK_IDENT:
-                    directive: str = self.cur.value.upper()
-                    self.advance()
-                    if directive == "INCLUDE":
-                        if self.cur.type != TOK_STRING:
-                            self.error("Expected string after .include")
-                        # Skip .include directives for now
-                        self.advance()
-                    elif directive == "ERROR":
-                        if self.cur.type != TOK_STRING:
-                            self.error("Expected string after .error")
-                        msg: str = self.cur.value
-                        self.advance()
-                        procs.append(ErrorDirective(msg, dot_line, dot_col))
-                    elif directive == "WARNING":
-                        if self.cur.type != TOK_STRING:
-                            self.error("Expected string after .warning")
-                        msg: str = self.cur.value
-                        self.advance()
-                        procs.append(WarningDirective(msg, dot_line, dot_col))
-                    elif directive == "INFO":
-                        if self.cur.type != TOK_STRING:
-                            self.error("Expected string after .info")
-                        msg: str = self.cur.value
-                        self.advance()
-                        procs.append(InfoDirective(msg, dot_line, dot_col))
-                    elif directive == "MODULE":
-                        # (removed by the module system; seen only when a source text is compiled)
-                        if self.cur.type == TOK_STRING:
-                            self.advance()
-                    else:
-                        self._unknown_directive(directive, dot_line, dot_col)
-                elif self.cur.type == TOK_KEYWORD:
-                    self._unknown_directive(self.cur.value, dot_line, dot_col)
-                else:
-                    self.error("Expected identifier after '.'")
+            if self.cur.type == TOK_OP and self.cur.value == ".":
+                directive = self._parse_directive(in_routine=False)
+                if directive is not None:
+                    procs.append(directive)
             elif self.cur.type == TOK_KEYWORD and self.cur.value == "STRUCT":
                 procs.append(self.parse_struct_def())
             elif self.cur.type == TOK_KEYWORD and self.cur.value == "UNION":
@@ -449,10 +385,24 @@ class Parser:
             line=sl, col=sc, filename=self.filename,
         )
 
-    # Error for a directive that does not exist in ZAP.
-    def _unknown_directive(self, name: str, line: int, col: int) -> NoReturn:
-        """Assembler directives belong into an ASM block."""
-        raise SyntaxError(f"Unknown directive '.{name}' (assembler directives can only be used in an ASM block)", line=line, col=col)
+    # A directive that is not for the preprocessor; the current token is the dot.
+    def _parse_directive(self, in_routine: bool) -> ErrorDirective | WarningDirective | InfoDirective | IncbinDirective | None:
+        """None: .include or .module, which the module system has carried out (they are only here when a source
+        text is compiled)."""
+        line, col = self.cur.line, self.cur.col
+        self.advance()
+        if self.cur.type not in (TOK_IDENT, TOK_KEYWORD):
+            self.error("Expected identifier after '.'")
+        name: str = self.cur.value.upper()
+        nodes = {"ERROR": ErrorDirective, "WARNING": WarningDirective, "INFO": InfoDirective, "INCBIN": IncbinDirective}
+        if name not in nodes and name not in ("INCLUDE", "MODULE") or in_routine and name in ("INCBIN", "MODULE"):
+            raise SyntaxError(f"Unknown directive '.{name}' (assembler directives can only be used in an ASM block)", line=line, col=col)
+        self.advance()
+        if self.cur.type != TOK_STRING:
+            self.error(f"Expected string after .{name.lower()}")
+        text: str = self.cur.value
+        self.advance()
+        return nodes[name](text, line, col) if name in nodes else None
 
     def parse_enum(self) -> EnumDecl:
         """Parse enum declaration (END-style only):
@@ -1654,72 +1604,10 @@ class Parser:
         if self.cur.type == TOK_KEYWORD and self.cur.value in ("END", "ENDIF", "ELSE", "UNTIL"):
             self.error(f"Unexpected block terminator {self.cur.value}")
 
-        if self.cur.type == TOK_PREPROC and self.cur.value.upper() == ".ERROR":
-            # Parse .error directive in statement context
-            dir_line, dir_col = self.cur.line, self.cur.col
-            self.advance()
-            if self.cur.type != TOK_STRING:
-                self.error("Expected string after .error")
-            msg: str = self.cur.value
-            self.advance()
-            return ErrorDirective(msg, dir_line, dir_col)
-
-        if self.cur.type == TOK_PREPROC and self.cur.value.upper() == ".WARNING":
-            # Parse .warning directive in statement context
-            dir_line, dir_col = self.cur.line, self.cur.col
-            self.advance()
-            if self.cur.type != TOK_STRING:
-                self.error("Expected string after .warning")
-            msg: str = self.cur.value
-            self.advance()
-            return WarningDirective(msg, dir_line, dir_col)
-
-        if self.cur.type == TOK_PREPROC and self.cur.value.upper() == ".INFO":
-            # Parse .info directive in statement context
-            dir_line, dir_col = self.cur.line, self.cur.col
-            self.advance()
-            if self.cur.type != TOK_STRING:
-                self.error("Expected string after .info")
-            msg: str = self.cur.value
-            self.advance()
-            return InfoDirective(msg, dir_line, dir_col)
-
-        # Handle . followed by IDENT (preprocessor directive like .include)
         if self.cur.type == TOK_OP and self.cur.value == ".":
-            dot_line, dot_col = self.cur.line, self.cur.col
-            self.advance()
-            if self.cur.type == TOK_IDENT:
-                directive: str = self.cur.value.upper()
-                self.advance()
-                if directive == "INCLUDE":
-                    if self.cur.type != TOK_STRING:
-                        self.error("Expected string after .include")
-                    # Skip .include directives for now
-                    self.advance()
-                elif directive == "ERROR":
-                    if self.cur.type != TOK_STRING:
-                        self.error("Expected string after .error")
-                    msg: str = self.cur.value
-                    self.advance()
-                    return ErrorDirective(msg, dot_line, dot_col)
-                elif directive == "WARNING":
-                    if self.cur.type != TOK_STRING:
-                        self.error("Expected string after .warning")
-                    msg: str = self.cur.value
-                    self.advance()
-                    return WarningDirective(msg, dot_line, dot_col)
-                elif directive == "INFO":
-                    if self.cur.type != TOK_STRING:
-                        self.error("Expected string after .info")
-                    msg: str = self.cur.value
-                    self.advance()
-                    return InfoDirective(msg, dot_line, dot_col)
-                else:
-                    self._unknown_directive(directive, dot_line, dot_col)
-            elif self.cur.type == TOK_KEYWORD:
-                self._unknown_directive(self.cur.value, dot_line, dot_col)
-            else:
-                self.error("Expected identifier after '.'")
+            directive = self._parse_directive(in_routine=True)
+            if directive is not None:
+                return directive
 
         if self.cur.type == TOK_KEYWORD:
             if self.cur.value == "ASM":

@@ -25,6 +25,8 @@ class AsmBlock(ASTNode):
 class IncbinDirective(ASTNode):
     """Binary include directive node (.incbin)."""
     filename: str
+    line: int = 0
+    col: int = 0
 
 
 @dataclass(frozen=True)
