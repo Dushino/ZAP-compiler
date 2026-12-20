@@ -330,7 +330,7 @@ def _const_storage(node, symtab, type_of) -> tuple[Symbol, bool] | None:
                 sym = symtab.lookup(node.name)
             except KeyError:
                 return None
-            return (sym, False) if sym.is_const else None
+            return (sym, False) if sym.is_const or sym.is_read_only else None
         if isinstance(node, FieldAccess) and not node.is_deref:
             node = node.object
         elif isinstance(node, FieldAccess):
@@ -394,6 +394,22 @@ def check_const_write(lhs, symtab, type_of) -> None:
     raise SemanticError(f"Cannot assign to field of const struct '{sym.name}'")
 
 
+# An assignment whose target is an array: only `a = b` copies one.
+def check_array_assignment(lhs, rhs, lhs_t, symtab) -> None:
+    """A row of an array and an array field cannot be assigned at all."""
+    from ast_nodes import Identifier
+    if not is_array_name(lhs, lhs_t, symtab):
+        return
+    target, source = (symtab.lookup(e.name) if isinstance(e, Identifier) else None for e in (lhs, rhs))
+    if target is None or source is None or not source.is_array:
+        raise SemanticError("Cannot assign to an array, only another array can be copied into an array variable: a = b", node=lhs)
+    if target.type.is_struct and not target.type.is_pointer:
+        raise SemanticError("Array-of-struct assignment is not supported; use a loop or pointer copy", node=lhs)
+    if ((target.type.base.upper(), target.type.is_pointer) != (source.type.base.upper(), source.type.is_pointer)
+            or target.get_total_array_size() != source.get_total_array_size()):
+        raise SemanticError(f"Array '{source.name}' has another type or size than '{target.name}' and cannot be copied into it", node=lhs)
+
+
 # ---------------------------------------------------------------------------
 # Local symbol table construction
 # ---------------------------------------------------------------------------
@@ -435,13 +451,14 @@ def build_local_symtab(
             type=sem_type,
             is_const=False,
             const_value=None,
-            is_array=param.is_array,
-            array_len=None,   # parameters don't have a statically-known size
+            is_array=False,
+            array_len=None,
             init=None,
             address=None,
             is_volatile=False,
             proc_name=routine_name,
             array_dims=None,
+            is_read_only=param.is_const,
         )
         try:
             local_symtab.define(sym, node=param)
@@ -851,6 +868,10 @@ def validate_body_exprs(
             validate_expr_fn(st.rhs, st)
             check_port_write(st.lhs, symtab, debug, st)
             _check_const_write(st.lhs, st)
+            try:
+                check_array_assignment(st.lhs, st.rhs, lhs_t, symtab)
+            except SemanticError as e:
+                _raise_with_stmt_info(e, debug, st)
             _check_stored(st.rhs, lhs_t.sem_type, st)
             _check_uninit(st.rhs, st)
             if not isinstance(st.lhs, Identifier):

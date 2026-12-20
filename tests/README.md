@@ -53,6 +53,7 @@ is not expected is a failure, too. Line 1 is the line behind `;; case`; the `;;`
 
 | Line | Meaning |
 |---|---|
+| `;; case NAME  rule: FOR-6, FOR-9` | Begin of a case; the numbers of the rules in [RULES.md](RULES.md) that it checks |
 | `;; expect n = 3, w = {-3, 1000}` | Values of global and static variables at the end of the program. A list has a value for every element; `'c'` is one character, `"text"` the list of its characters (without a 0 at the end). `routine.name` is a static variable of a routine |
 | `;; expect p = {byte 1, word 1000}` | `byte`, `word` or `long` sets the width of this value and the following ones: for structs and for variables with a fixed address. `...` as the last value: the rest is not checked |
 | `;; error 3:25: message` | The program is rejected with this message |
@@ -72,6 +73,9 @@ What the runner checks without being asked:
 - It ends at the `JMP *` behind `main()`, with the stack pointer of the start.
 - An exception in Python, an endless loop and a crash of the compiler are reported as such.
 - The program is not larger and not slower than recorded in `tests/metrics.lst` (see below).
+
+[RULES.md](RULES.md) contains all rules of the language with their numbers. `python3 tests/run_cases.py --rules` prints those without a
+case, `--rules FOR` the rules of one area with the names of their cases.
 
 The expected value is written down **before** the compiler is run: from the rule of the language reference, not from the
 output of the compiler.
@@ -116,7 +120,8 @@ any more. `--suite cases` and `--suite old` measure only one of the two formats.
 ```
 tests/
 ├── cases/         Files with many small cases (see above)
-├── run_cases.py   Their runner; check_runner.py checks the runner
+├── RULES.md       The numbered rules of the language that the cases check
+├── run_cases.py   Runner of the cases; check_runner.py checks the runner
 ├── run_tests.py   Runner of pass/ and fail/
 ├── metrics.lst    Recorded size and speed of all programs
 ├── measure/       Coverage, planted faults, messages without a test

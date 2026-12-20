@@ -1,5 +1,16 @@
 # Progress Tracker
 
+## Test base, step 5: the rules have numbers (2026-12-20)
+
+- **`tests/RULES.md`**: 332 rules of the reference, the known limitations and the grammar, each with a number, a link to its place and the tests that it
+  needs (what it allows, what it forbids). The cases name them; `tests/rules.py`, `run_cases.py --rules` prints the rules without a case.
+- Contradictions and gaps of the documentation are corrected: order of volatile accesses, `#EXPORT`, values of enums, limits of expressions, the
+  value of the loop variable behind `for`, array and `const` parameters, array assignment, pointers as arrays, ends of lines, the grammar.
+- Bugs that were found by reading the rules: parameters `byte a[]` (only the low byte of the address was passed), assignments to the name of
+  an array (`check_array_assignment()`), `const` parameters (`Symbol.is_read_only`), letters of other alphabets in names, comparisons with
+  strings, rules for ports, addresses of fields, positions of locals of functions (`Parser.current_proc_name`).
+- The order of evaluation was tried with 132 expressions: it is the same in all 4 variants.
+
 ## Test base, step 4: measuring tools (2026-12-20)
 
 - **`tests/measure/measure.py`** prints the table of `TEST_PLAN.md`, chapter 1; `coverage`, `messages`, `metrics` and `faults` show the details.

@@ -95,7 +95,7 @@ init_value      ::= expression | array_init ;  (* nested lists for structs and d
 (* ============ STRUCT DEFINITIONS ============ *)
 struct_decl     ::= [ "port" ] "struct" IDENT [ decl_modifiers ] struct_body "end" ;
 struct_body     ::= struct_field { struct_field } ;
-struct_field    ::= [ "port" ] type IDENT [ array_spec ] [ address_spec ] [ decl_modifiers ] ;
+struct_field    ::= [ "port" ] type IDENT [ array_spec ] [ decl_modifiers ] ;
 
 (* ============ UNION DEFINITIONS ============ *)
 (* All fields share offset 0; sizeof(union) = max field size. *)
@@ -123,11 +123,11 @@ func_body       ::= { local_decl } { statement } "return" expression   (* normal
 
 (* ============ PARAMETERS ============ *)
 param_list      ::= param { "," param } ;
-param           ::= [ "const" ] type IDENT [ array_spec ] [ "=" expression ] ;  (* array params, default values;
+param           ::= [ "const" ] type IDENT [ "[" "]" ] [ "=" expression ] ;  (* byte a[] is the same as byte ^a;
                                                 a default value is evaluated in the global scope *)
 
 (* ============ STATEMENTS ============ *)
-local_decl      ::= [ type_modifier { type_modifier } ] base_type declarator_list ;
+local_decl      ::= [ type_modifier { type_modifier } ] base_type declarator_list { "#KEEP" | "#ZP" | "#BSS" } ;
 
 statement       ::= assignment
                   | call_stmt
@@ -140,8 +140,7 @@ statement       ::= assignment
                   | break_stmt
                   | continue_stmt
                   | return_stmt
-                  | asm_stmt
-                  | expr_stmt ;
+                  | asm_stmt ;
 
 assignment      ::= lvalue "=" expression
                   | lvalue compound_op expression ;
@@ -149,7 +148,7 @@ assignment      ::= lvalue "=" expression
 compound_op     ::= "+=" | "-=" | "*=" | "/=" | "%="
                   | "&=" | "|=" | "^=" | "<<=" | ">>=" ;
 
-call_stmt       ::= IDENT "(" [ expr_list ] ")" ;
+call_stmt       ::= IDENT "(" [ expr_list ] ")" ;       (* also a function, its result is not used *)
 
 if_stmt         ::= "if" expression { statement }
                     { "elseif" expression { statement } }
@@ -178,8 +177,6 @@ continue_stmt   ::= "continue" ;
 return_stmt     ::= "return" [ expression ] ;
 
 asm_stmt        ::= "asm" ASM_BLOCK "end" ;
-
-expr_stmt       ::= expression ;
 
 (* ============ L-VALUES ============ *)
 (* L-values use the same postfix_expr syntax as expressions.
@@ -229,7 +226,7 @@ additive        ::= multiplicative { ("+" | "-") multiplicative } ;
 
 multiplicative  ::= unary { ("*" | "/" | "%") unary } ;
 
-unary           ::= [ "-" | "!" | "~" | "@" ] postfix_expr ;
+unary           ::= { "-" | "!" | "~" | "@" } postfix_expr ;
 
 (* Postfix expressions: a primary atom followed by any chain of
    subscript, field access, dereference, or function call operations.
@@ -348,8 +345,8 @@ expr_list       ::= expression { "," expression } ;
      fn(x).result^.data). Whether a postfix_expr is a valid assignment target (l-value) is
      determined by semantic analysis, not the grammar — just like C.
    - CARET DISAMBIGUATION: The parser uses lookahead to distinguish ^ (postfix pointer dereference)
-     from ^ (binary XOR). If ^ is followed by . it is deref+field; if followed by IDENT or NUMBER
-     on the same line it is treated as XOR; otherwise it is postfix dereference.
+     from ^ (binary XOR). If ^ is followed by . it is deref+field; if followed on the same line by IDENT, NUMBER,
+     "(", "~" or "@" it is treated as XOR; otherwise (also before "-") it is postfix dereference.
    - BUILTIN FUNCTIONS: LOW, HIGH, LOWW, HIGHW, SIZEOF, PEEK are expression-level built-ins
      parsed as function calls but handled inline by code generation (no JSR emitted).
    - BUILTIN STATEMENTS: POKE(addr, value) is a statement-level built-in that generates

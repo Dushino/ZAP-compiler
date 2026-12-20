@@ -1,7 +1,7 @@
 ; A value and the place where it is stored: assignment, argument, default value, result, initializer, list, poke(), start of a
 ; for loop.  A constant has to fit, an address does not fit into a BYTE, other values are cut to the width of the place.
 
-;; case limits-of-constants  rule: VALUE-FITS
+;; case limits-of-constants  rule: TYPE-1, TYPE-2, TYPE-3, TYPE-4, TYPE-5, TYPE-6
 byte b1 = 255, b2 = -128, b3 = ~0, b4 = 250 + 10 - 5, b5 = 300 / 2
 word w1 = 65535, w2 = -32768, w3 = 256 * 255
 long l1 = 4294967295, l2 = -2147483648, l3 = 65535 + 1
@@ -20,7 +20,7 @@ end
 ;; expect w1 = 65535, w2 = $8000, w3 = $FF00, l1 = $FFFFFFFF, l2 = $80000000, l3 = $10000
 ;; expect list = {255, 255, 100}
 
-;; case complement-of-a-constant  rule: VALUE-FITS
+;; case complement-of-a-constant  rule: CONST-12, TYPE-6
 ; ~ gives an unsigned number in the width of the expression.
 byte b = ~$0F
 word w = ~$0F
@@ -31,14 +31,14 @@ proc main()
 end
 ;; expect b = $F0, w = $FFF0, l = $FFFFFFF0, part = $FFF8
 
-;; case complement-too-large  rule: VALUE-FITS
+;; case complement-too-large  rule: TYPE-6
 word w
 proc main()
     w = ~$0F | $12345678
 end
 ;; error 3:14: Constant value 4294967288 (0xFFFFFFF8) does not fit in WORD (0-65535)
 
-;; case wider-values-are-cut  rule: VALUE-CUT
+;; case wider-values-are-cut  rule: TYPE-7
 word w = 1000
 long l = $12345678
 byte b1, b2, b3
@@ -54,7 +54,7 @@ proc main()
 end
 ;; expect b1 = $E8, b2 = $78, b3 = $E8, w1 = $5678
 
-;; case numbers-made-of-addresses  rule: VALUE-ADDRESS
+;; case numbers-made-of-addresses  rule: PTR-4
 ; The distance of two addresses is a number, and so are ~p and -p.
 byte buf[10]
 byte ^p = @buf[7]
@@ -68,7 +68,7 @@ proc main()
 end
 ;; expect distance = 7, both = 0, sum = 255
 
-;; case assign-constant-too-large  rule: VALUE-FITS
+;; case assign-constant-too-large  rule: TYPE-6
 ; A constant has to fit into the variable.
 byte x
 proc main()
@@ -76,7 +76,7 @@ proc main()
 end
 ;; error 4:9: Constant value 300 (0x12C) does not fit in BYTE (0-255)
 
-;; case assign-constant-sum-too-large  rule: VALUE-FITS
+;; case assign-constant-sum-too-large  rule: TYPE-6
 ; The result of constant arithmetic is exact: 300.
 byte x
 proc main()
@@ -84,21 +84,21 @@ proc main()
 end
 ;; error 4:13: Constant value 300 (0x12C) does not fit in BYTE (0-255)
 
-;; case initializer-constant-sum  rule: VALUE-FITS
+;; case initializer-constant-sum  rule: TYPE-6, CONST-11
 ; 256 does not fit, it is not cut to 0.
 byte e = 200 + 56
 proc main()
 end
 ;; error 2:14: Constant value 256 (0x100) does not fit in BYTE (0-255)
 
-;; case list-value-too-large  rule: VALUE-FITS
+;; case list-value-too-large  rule: TYPE-6
 ; The second value of the list.
 byte a[3] = {1, 300, 2}
 proc main()
 end
 ;; error 2:17: Constant value 300 (0x12C) does not fit in BYTE (0-255)
 
-;; case struct-literal-value-too-large  rule: VALUE-FITS
+;; case struct-literal-value-too-large  rule: TYPE-6
 ; The values of a struct literal follow the types of the fields.
 struct Item
     word price
@@ -110,14 +110,14 @@ proc main()
 end
 ;; error 8:20: Constant value 256 (0x100) does not fit in BYTE (0-255)
 
-;; case poke-constant-too-large  rule: VALUE-FITS
+;; case poke-constant-too-large  rule: TYPE-6
 ; poke() stores one byte.
 proc main()
     poke($0600, 200 + 100)
 end
 ;; error 3:21: POKE() value: constant value 300 (0x12C) does not fit in BYTE (0-255)
 
-;; case for-start-too-large  rule: VALUE-FITS
+;; case for-start-too-large  rule: TYPE-6
 ; The start value is assigned to the variable.
 byte i
 proc main()
@@ -126,7 +126,7 @@ proc main()
 end
 ;; error 4:13: Constant value 300 (0x12C) does not fit in BYTE (0-255)
 
-;; case argument-constant-sum  rule: VALUE-FITS
+;; case argument-constant-sum  rule: TYPE-6
 ; Both numbers fit, their sum does not.
 proc show(byte b)
     poke($0600, b)
@@ -136,7 +136,7 @@ proc main()
 end
 ;; error 6:14: Argument 1 of 'SHOW': constant value 300 (0x12C) does not fit in BYTE (0-255)
 
-;; case target-field-constant  rule: VALUE-FITS
+;; case target-field-constant  rule: TYPE-6
 ; Also behind a pointer.
 struct Item
     word price
@@ -149,7 +149,7 @@ proc main()
 end
 ;; error 9:16: Constant value -32769 does not fit in WORD (-32768 to 65535)
 
-;; case string-into-byte  rule: VALUE-ADDRESS
+;; case string-into-byte  rule: CHAR-3, TYPE-9
 ; One character is written 'A'.
 byte b
 proc main()
@@ -157,7 +157,7 @@ proc main()
 end
 ;; error 4:9: A string is an address, it does not fit into a BYTE (one character is 'A')
 
-;; case address-into-byte  rule: VALUE-ADDRESS
+;; case address-into-byte  rule: TYPE-9
 ; LOW(@w) or HIGH(@w) is meant.
 word w
 byte b
@@ -166,7 +166,7 @@ proc main()
 end
 ;; error 5:9: An address does not fit into a BYTE, use LOW() or HIGH()
 
-;; case pointer-into-byte  rule: VALUE-ADDRESS
+;; case pointer-into-byte  rule: TYPE-9
 ; The value of a pointer is an address.
 byte buf[4]
 byte ^p = @buf
@@ -175,7 +175,7 @@ proc main()
 end
 ;; error 5:16: An address does not fit into a BYTE, use LOW() or HIGH()
 
-;; case routine-address-into-byte  rule: VALUE-ADDRESS
+;; case routine-address-into-byte  rule: TYPE-9
 ; The address of a routine has no element type, but 16 bits.
 byte b
 proc main()
@@ -183,7 +183,7 @@ proc main()
 end
 ;; error 4:15: An address does not fit into a BYTE, use LOW() or HIGH()
 
-;; case string-argument-for-byte  rule: VALUE-ADDRESS
+;; case string-argument-for-byte  rule: CHAR-3, TYPE-9
 ; The parameter is one character.
 proc show(byte b)
     poke($0600, b)
@@ -193,7 +193,7 @@ proc main()
 end
 ;; error 6:10: Argument 1 of 'SHOW': a string is an address, it does not fit into a BYTE (one character is 'A')
 
-;; case return-address-as-byte  rule: VALUE-ADDRESS
+;; case return-address-as-byte  rule: TYPE-9
 ; The result of the function is one byte.
 word w
 func byte f()
@@ -204,7 +204,7 @@ proc main()
 end
 ;; error 4:12: An address does not fit into a BYTE, use LOW() or HIGH()
 
-;; case default-value-address  rule: VALUE-ADDRESS
+;; case default-value-address  rule: TYPE-9
 ; A default value follows the rules of an argument.
 word w
 proc show(byte b = @w)
@@ -215,7 +215,7 @@ proc main()
 end
 ;; error 3:20: Default value of parameter 'B': an address does not fit into a BYTE, use LOW() or HIGH()
 
-;; case huge-shift-of-a-constant  rule: VALUE-FITS
+;; case huge-shift-of-a-constant  rule: CONST-11, TYPE-6
 ; The result is exact, so it does not fit; a part of it does.
 byte low_part = (1 << 70) & $FF
 long l
@@ -224,7 +224,7 @@ proc main()
 end
 ;; error 5:11: Constant value 18446744073709551616 (0x10000000000000000) does not fit in LONG (0-4294967295)
 
-;; case whole-memory  rule: DECL-SIZE
+;; case whole-memory  rule: ARR-12
 ; The largest array, and only at the address 0.
 byte memory[65536] @$0000
 byte at_600
@@ -236,7 +236,7 @@ end
 ;; expect at_600 = 5
 ;; writes $0600
 
-;; case struct-into-byte  rule: VALUE-STRUCT
+;; case struct-into-byte  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -250,7 +250,7 @@ proc main()
 end
 ;; error 10:9: Type mismatch: expected BYTE, got struct 'POINT'
 
-;; case struct-behind-pointer-into-byte  rule: VALUE-STRUCT
+;; case struct-behind-pointer-into-byte  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -264,7 +264,7 @@ proc main()
 end
 ;; error 10:11: Type mismatch: expected BYTE, got struct 'POINT'
 
-;; case struct-into-pointer  rule: VALUE-STRUCT
+;; case struct-into-pointer  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -278,7 +278,7 @@ proc main()
 end
 ;; error 10:10: Type mismatch: expected struct 'POINT'^, got struct 'POINT'
 
-;; case number-into-struct  rule: VALUE-STRUCT
+;; case number-into-struct  rule: STRUCT-14
 struct Point
     byte x
     byte y
@@ -292,7 +292,7 @@ proc main()
 end
 ;; error 10:12: Type mismatch: expected struct 'POINT', got BYTE
 
-;; case pointer-into-struct  rule: VALUE-STRUCT
+;; case pointer-into-struct  rule: STRUCT-14
 struct Point
     byte x
     byte y
@@ -306,7 +306,7 @@ proc main()
 end
 ;; error 10:12: Type mismatch: expected struct 'POINT', got struct 'POINT'^
 
-;; case list-into-byte  rule: VALUE-STRUCT
+;; case list-into-byte  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -320,7 +320,7 @@ proc main()
 end
 ;; error 10:9: Type mismatch: expected BYTE, got a list { … }
 
-;; case struct-with-operator  rule: VALUE-STRUCT
+;; case struct-with-operator  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -334,7 +334,7 @@ proc main()
 end
 ;; error 10:9: Struct values cannot be used with an operator
 
-;; case struct-as-poke-value  rule: VALUE-STRUCT
+;; case struct-as-poke-value  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -348,7 +348,7 @@ proc main()
 end
 ;; error 10:17: POKE() value: expected BYTE, got struct 'POINT'
 
-;; case struct-as-poke-address  rule: VALUE-STRUCT
+;; case struct-as-poke-address  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -362,7 +362,7 @@ proc main()
 end
 ;; error 10:10: POKE() address must be a value, not a struct
 
-;; case struct-as-peek-address  rule: VALUE-STRUCT
+;; case struct-as-peek-address  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -376,7 +376,7 @@ proc main()
 end
 ;; error 10:14: PEEK() address must be a value, not a struct
 
-;; case struct-as-condition  rule: VALUE-STRUCT
+;; case struct-as-condition  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -392,7 +392,7 @@ proc main()
 end
 ;; error 10:8: Condition must be a value, not a struct
 
-;; case struct-as-until-condition  rule: VALUE-STRUCT
+;; case struct-as-until-condition  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -408,7 +408,7 @@ proc main()
 end
 ;; error 12:11: Condition must be a value, not a struct
 
-;; case struct-as-loop-start  rule: VALUE-STRUCT
+;; case struct-as-loop-start  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -423,7 +423,7 @@ proc main()
 end
 ;; error 10:13: Type mismatch: expected BYTE, got struct 'POINT'
 
-;; case struct-as-loop-bound  rule: VALUE-STRUCT
+;; case struct-as-loop-bound  rule: STRUCT-9
 struct Point
     byte x
     byte y
@@ -438,7 +438,7 @@ proc main()
 end
 ;; error 10:18: FOR bound must be a value, not a struct
 
-;; case struct-as-loop-step  rule: VALUE-STRUCT
+;; case struct-as-loop-step  rule: STRUCT-9
 struct Point
     byte x
     byte y

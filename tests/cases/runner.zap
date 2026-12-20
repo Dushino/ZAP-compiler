@@ -1,7 +1,7 @@
 ; Cases that show every option of the format (see tests/README.md).  The tests of the runner itself, where it has to
 ; notice wrong results, are in tests/check_runner.py.
 
-;; case values  rule: CASES
+;; case values
 byte n = 0
 word w[3]
 long l
@@ -29,7 +29,7 @@ end
 ;; expect fixed = {byte 7, 'x', ...}
 ;; writes $0600-$0601
 
-;; case static-of-a-routine  rule: CASES
+;; case static-of-a-routine
 byte sum
 proc add(byte value)
     static word calls = 0
@@ -42,14 +42,14 @@ proc main()
 end
 ;; expect add.calls = 2, sum = 42
 
-;; case error  rule: CASES
+;; case error
 byte x
 proc main()
     x = 300
 end
 ;; error 3:9: Constant value 300 (0x12C) does not fit in BYTE (0-255)
 
-;; case warning  rule: CASES
+;; case warning
 byte i, high_part
 proc main()
     high_part = high(i)
@@ -57,7 +57,7 @@ end
 ;; warning 3:17: HIGH() of a BYTE expression is always 0
 ;; expect high_part = 0
 
-;; case two-files  rule: CASES
+;; case two-files
 .include "shapes/square.zap"
 word area
 proc main()
@@ -69,7 +69,7 @@ func word square(word side)
     return side * side
 end
 
-;; case error-in-another-file  rule: CASES
+;; case error-in-another-file
 .include "part.zap"
 proc main()
 end
@@ -79,7 +79,7 @@ proc helper()
     poke(missing, 0)
 end
 
-;; case flags-and-variants  rule: CASES
+;; case flags-and-variants
 ;; flags -D FAST
 ;; only 6502, 6502-O1
 byte cpu, speed
@@ -96,7 +96,7 @@ proc main()
 end
 ;; expect cpu = 1, speed = 2
 
-;; case code  rule: CASES
+;; case code
 volatile byte port_value
 proc main()
     port_value = 1
@@ -105,7 +105,7 @@ end
 ;; expect port_value = 1
 ;; code main =2 \bST[AXY] _PORT_VALUE$
 
-;; case interrupts  rule: CASES
+;; case interrupts
 volatile byte ticks = 0, stopped = 0
 word irq_vector @$FFFE
 word nmi_vector @$FFFA

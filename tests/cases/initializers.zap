@@ -1,7 +1,7 @@
 ; Initial values of variables and constants.  The runner fills the memory with random bytes before the start, so a byte
 ; without its initial value is noticed.
 
-;; case string-fills-array  rule: INIT-STRING
+;; case string-fills-array  rule: ARR-17
 byte short[3] = "a"
 byte exact[4] = "abc"
 byte medium[12] = "hello"
@@ -16,7 +16,7 @@ end
 ;; expect guard = 99
 ;; expect long_rest = {byte "hello", 0, ...}, page = {byte "hello", 0, ...}, pages = {byte "hello", 0, ...}
 
-;; case string-rest-is-zero  rule: INIT-STRING
+;; case string-rest-is-zero  rule: ARR-17
 byte long_rest[40] = "hello"
 byte page[262] = "hello"
 byte pages[700] = "hello"
@@ -45,7 +45,7 @@ proc main()
 end
 ;; expect sums = {532, 532, 532, 0, 532}
 
-;; case local-string-at-every-call  rule: INIT-STRING
+;; case local-string-at-every-call  rule: ARR-17, DECL-9
 byte first[6], second[6]
 byte calls = 0
 proc fill()
@@ -69,7 +69,7 @@ proc main()
 end
 ;; expect first = {'b', 0, 0, 0, 0, 0}, second = {'b', 0, 0, 0, 0, 0}, calls = 2
 
-;; case string-in-struct-field  rule: INIT-STRING
+;; case string-in-struct-field  rule: STRUCT-11
 struct Player
     byte name[12]
     word score
@@ -91,7 +91,7 @@ end
 ;; expect now = {byte "Cyril", 0, 0, 0, 0, 0, 0, 0, word 7}
 ;; expect copy = {"Bob", 0, 0, 0, 0, 0, 0, 0, 0, 0, 200, 0}
 
-;; case strings-as-rows  rule: INIT-STRING
+;; case strings-as-rows  rule: ARR-19, ARR-3
 byte names[][6] = {"one", "two", "three"}
 byte mixed[3][4] = {"ab", {1, 2, 3, 4}, ""}
 byte cube[2][2][3] = {{"a", "bc"}, {{1, 2, 3}, "d"}}
@@ -101,7 +101,7 @@ end
 ;; expect mixed = {"ab", 0, 0, 1, 2, 3, 4, 0, 0, 0, 0}
 ;; expect cube = {'a', 0, 0, "bc", 0, 1, 2, 3, 'd', 0, 0}
 
-;; case constant-strings-as-rows  rule: INIT-STRING
+;; case constant-strings-as-rows  rule: ARR-19, STRUCT-11
 struct Person
     byte name[4]
     byte age
@@ -123,7 +123,7 @@ proc main()
 end
 ;; expect row = {"three", 0}, first = {"Ann", 0, 30, 'x', 0, 0, "yz", 0}, count = 6
 
-;; case strings-of-pointers-are-addresses  rule: INIT-STRING
+;; case strings-of-pointers-are-addresses  rule: ARR-20
 byte ^names[2] = {"red", "green"}
 word places[2] = {"red", "green"}
 byte letter, same
@@ -133,7 +133,7 @@ proc main()
 end
 ;; expect letter = 'e', same = 1
 
-;; case strings-at-run-time  rule: INIT-STRING
+;; case strings-at-run-time  rule: ARR-19, STRUCT-11, STRUCT-15
 struct Person
     byte name[8]
     byte age
@@ -159,7 +159,7 @@ end
 ;; expect assigned = {"Eva", 0, 0, 0, 0, 0, 42, "tu", 0, 'v', 0, 0}
 ;; expect table = {"four", 0, "five", 0}
 
-;; case union-fields  rule: INIT-UNION
+;; case union-fields  rule: UNION-1, UNION-3, UNION-4
 ; Without a name the value belongs to the first field; the bytes behind a shorter field are 0.
 union U
     byte b
@@ -180,7 +180,7 @@ end
 ;; expect first = long 200, named = long $1234, own_line = {1, 2, 3, 0}, text = {"xy", 0, 0}
 ;; expect several = {5, $11223344, 770}
 
-;; case union-constants  rule: INIT-UNION
+;; case union-constants  rule: UNION-3, UNION-4
 union Pair
     word both
     byte part[2]
@@ -205,7 +205,7 @@ proc main()
 end
 ;; expect sums = {$0807, $0A0B}, item_bytes = {1, 'a', 0, 9}
 
-;; case union-at-run-time  rule: INIT-UNION
+;; case union-at-run-time  rule: UNION-2, UNION-3, UNION-4, STRUCT-15
 ; Assignment, argument, result, local and static variables: always all bytes of the union.
 union U
     byte b
@@ -244,7 +244,7 @@ end
 ;; expect assigned = long 9, named = long 9, copied = long $0102030D, returned = {1, 1500}
 ;; expect of_local = long 900, of_static = long 77, thing = {byte 9, long 9}
 
-;; case union-two-values  rule: INIT-UNION
+;; case union-two-values  rule: UNION-3
 ; The fields share their memory: only one of them can have a value.
 union U
     byte b
@@ -255,7 +255,7 @@ proc main()
 end
 ;; error 6:3: Union 'U' takes one value, for its first field or for a named one { .FIELD = value }
 
-;; case union-two-named-values  rule: INIT-UNION
+;; case union-two-named-values  rule: UNION-3
 ; The same with names.
 union U
     byte b
@@ -266,7 +266,7 @@ proc main()
 end
 ;; error 6:16: Only one field of a union can have a value
 
-;; case union-unknown-field  rule: INIT-UNION
+;; case union-unknown-field  rule: UNION-3
 ; The named field does not exist.
 union U
     byte b
@@ -278,7 +278,7 @@ proc main()
 end
 ;; error 8:9: Union 'U' has no field 'X'
 
-;; case struct-named-value  rule: INIT-UNION
+;; case struct-named-value  rule: UNION-5
 ; A struct needs a value for every field in their order.
 struct Point
     byte x
@@ -289,21 +289,21 @@ proc main()
 end
 ;; error 6:11: Only a value for a union can name its field
 
-;; case string-row-too-long  rule: INIT-STRING
+;; case string-row-too-long  rule: ARR-18
 ; The terminating 0 needs its place, too.
 const byte names[2][5] = {"one", "three"}
 proc main()
 end
 ;; error 2:34: String length 5 + 1 = 6 exceeds array size 5
 
-;; case string-and-values-mixed  rule: INIT-STRING
+;; case string-and-values-mixed  rule: ARR-14
 ; A row is a string or a list.
 byte names[2][3] = {"on", 1, 2, 3}
 proc main()
 end
 ;; error 2:27: Array initializer mixes lists and values
 
-;; case unused-constant-with-variable  rule: INIT-CONST
+;; case unused-constant-with-variable  rule: CONST-1, CONST-8
 ; The values are checked also when nothing uses the constant.
 byte v
 const byte table[2] = {1, v}
@@ -311,7 +311,7 @@ proc main()
 end
 ;; error 3:27: Initializer of constant data must be a constant expression
 
-;; case lists-of-computed-values  rule: INIT-LIST
+;; case lists-of-computed-values  rule: ARR-5
 ; Values that are known at run time only.
 byte x = 5
 word y = 1000

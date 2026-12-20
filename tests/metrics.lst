@@ -1,6 +1,12 @@
 ; Size in bytes / cycles of the programs of all tests, in the variants default, 6502, O1 and 6502-O1.
 ; Written by `python3 tests/run_cases.py --accept` and `python3 tests/measure/measure.py metrics --accept`.
+arrays:copy-of-an-array                                      317/47296 324/47332 296/41797 301/41824
+calls:array-parameter                                        163/368 165/370 140/317 142/319
+calls:constant-parameter                                     60/137 66/144 39/83 44/88
 calls:recursion                                              157/60 166/60 140/54 148/54
+declarations:kept-local-variable                             7/15 7/15 7/15 7/15
+declarations:local-storage-modifier                          22/36 22/36 11/20 11/20
+declarations:two-devices                                     42/62 42/62 40/60 40/60
 expressions:arguments-before-the-call                        91/226 95/232 80/184 84/190
 expressions:left-side-first                                  103/165 107/169 103/165 107/169
 expressions:right-side-only-when-needed                      82/117 87/121 76/117 79/119
@@ -16,6 +22,8 @@ initializers:strings-of-pointers-are-addresses               91/108 93/108 89/10
 initializers:union-at-run-time                               464/892 510/938 426/844 442/861
 initializers:union-constants                                 64/163 66/165 59/126 59/126
 initializers:union-fields                                    135/177 161/203 126/165 128/167
+lexer:comment-in-another-alphabet                            11/20 11/20 11/20 11/20
+lexer:line-ends                                              55/82 57/84 49/73 51/75
 loops:bound-in-memory-changed-by-the-body                    198/680 216/712 168/529 176/539
 loops:byte-counter-from-255-down                             80/4881 86/4887 64/2775 66/2777
 loops:start-beyond-the-first-page                            228/22080 235/22090 205/16315 208/16319

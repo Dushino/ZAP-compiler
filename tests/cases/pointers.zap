@@ -1,6 +1,6 @@
 ; Pointers: arithmetic, distances, pointers in fields.
 
-;; case distance-of-two-arrays  rule: PTR-DISTANCE
+;; case distance-of-two-arrays  rule: PTR-4, ADDR-1
 ; Only the linker knows it.
 byte first[10], second[300]
 byte same, inside
@@ -12,7 +12,7 @@ proc main()
 end
 ;; expect same = 1, inside = 190
 
-;; case pointer-field-into-long  rule: PTR-WIDTH
+;; case pointer-field-into-long  rule: EXPR-25
 ; Pointer arithmetic has 16 bits, whatever the target is.
 struct Node
     byte kind
@@ -29,7 +29,7 @@ proc main()
 end
 ;; expect same = 1, element = 1
 
-;; case last-places-of-the-y-register  rule: PTR-INDEX
+;; case last-places-of-the-y-register  rule: PTR-15
 ; p[constant]: the offset of the element reaches and passes 255.
 word words[200]
 long longs[70]
@@ -56,7 +56,7 @@ proc main()
 end
 ;; expect got = {1126, 1127, 1128, 1129}, wide = {100186, 100189, 100192}
 
-;; case low-of-an-array-name  rule: LOW-HIGH
+;; case low-of-an-array-name  rule: FN-1
 ; The name of an array is its address, also as an operand.
 byte table[4] = {77, 1, 1, 1}
 byte one = 1, same
@@ -66,7 +66,7 @@ proc main()
 end
 ;; expect same = 1
 
-;; case structs-in-an-array-field  rule: STRUCT-COPY
+;; case structs-in-an-array-field  rule: STRUCT-14, STRUCT-10
 struct Point
     byte x
     byte y
@@ -84,3 +84,20 @@ proc main()
     shape_one.corners[0] = shape_one.corners[2]
 end
 ;; expect got = {5, 6}, shape_one = {3, 5, 6, 8, 9, 5, 6}
+
+;; case pointer-and-string  rule: PTR-10
+byte ^p
+proc main()
+    if p == "a"
+    end
+end
+;; error 3:10: A string cannot be compared, it is the address of its text (one character is 'A')
+
+;; case byte-and-string  rule: PTR-10
+; The characters are compared one by one.
+byte key
+proc main()
+    if key == "a"
+    end
+end
+;; error 4:12: A string cannot be compared, it is the address of its text (one character is 'A')

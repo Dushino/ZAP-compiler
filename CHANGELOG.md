@@ -39,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `byte a[2] = {1, 300}`, `poke(p, 256)`, `for b = 300 to …`. Some places stored the low byte without a message. Use `LOW()`.
 - **An address does not fit into a `byte`**: `b = "A"` (one character is `'A'`), `b = @w`, `b = pointer`, also in arguments, results
   and lists. Use `LOW()` or `HIGH()`. The distance of two pointers and `~p`, `-p` are numbers.
+- **Assignments to the name of an array are errors**: `a = 5` did nothing, `a = p` and `a = "ab"` neither. Only `a = b` copies an array, and only one of the same
+  type and size (it read behind the smaller one).
+- A `const` parameter cannot be assigned. `port` is only possible for global variables, an instance of a port struct needs an address, a field of a struct
+  cannot have one (it was ignored).
+- A string cannot be compared: `key == "a"` is always false, `'a'` was meant. Names consist of ASCII letters, as documented.
 - **A struct is not accepted as a number any more**: `b = here`, `if here`, `!here`, `show(here)` with a `byte` parameter, `poke`, `peek` and the
   bounds of `for` used its first bytes without a message.
 - `1 << 70` does not fit into a `long`, like `1 << 40`; it was 0.
@@ -58,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`a << n` and `a >> n` used only the low byte of the count**: a count of 256 in a `word` gave `a` instead of 0, and
   `b << (c + d)` was wrong when the sum exceeded 255.
 - **Too many values in one list for an array with several dimensions overwrote the next variable** (`byte z[2][2] = {1,2,3,4,5}`).
+- **Parameters like `byte a[]` work**: the address of the array is passed, as in C. Only its low byte was passed.
+- Messages about a global variable could have the position of a local variable with the same name in a function.
 - **`byte text[6] = "Hi"` did not set the rest of a variable to 0**, only of a constant.
 - **Numbers above 32 bits were cut off without a message**: `l = 4294967296` stored 0.
 - A local variable that only an `asm` block writes counted as uninitialized.

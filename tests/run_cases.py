@@ -8,6 +8,7 @@
     python3 tests/run_cases.py loops                  the cases of tests/cases/loops.zap
     python3 tests/run_cases.py 'loops:step*'          only the cases with these names
     python3 tests/run_cases.py --keep DIR loops       keeps the programs and the generated code
+    python3 tests/run_cases.py --rules [FOR ...]      rules of tests/RULES.md without a case, or the cases of some areas
     python3 tests/run_cases.py --accept               records size and speed of the programs (tests/metrics.lst)
 
 The format is described in tests/README.md.  Every case is compiled in four variants.  Compiler and simulator run
@@ -36,6 +37,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 import metrics
+import rules
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "tests" / "cases"
@@ -629,6 +631,7 @@ def parse_arguments():
     parser.add_argument("--keep", type=Path, metavar="DIR", help="keep sources, generated code and programs in this directory")
     parser.add_argument("--time-limit", type=int, default=TIME_LIMIT, metavar="N", help=f"seconds for one variant (default: {TIME_LIMIT})")
     parser.add_argument("--accept", action="store_true", help="record size and cycles of the programs")
+    parser.add_argument("--rules", action="store_true", help="print the rules without a case; with the names of areas their rules and cases")
     parser.add_argument("--list", action="store_true", help="print the names and rules of the cases only")
     parser.add_argument("--compiler", type=Path, default=ROOT, metavar="DIR", help="directory of another compiler.py")
     parser.add_argument("--cases", type=Path, default=CASES, metavar="DIR", help="directory of other cases")
@@ -649,15 +652,23 @@ def check_metrics(case: Case, results: dict[str, Result], recorded: dict, exact:
 # The whole run; the exit code is 1 when a case failed.
 def main() -> int:
     options = parse_arguments()
+    standard = options.cases.resolve() == CASES
     try:
-        cases = select_cases(options.case, options.cases.resolve())
-    except CaseError as error:
+        cases = select_cases([] if options.rules else options.case, options.cases.resolve())
+        numbered = rules.load() if standard else {}
+    except (CaseError, ValueError) as error:
         sys.exit(str(error))
+    unknown = rules.assign(numbered, cases) if standard else []
+    if unknown:
+        sys.exit("\n".join(unknown))
+    if options.rules:
+        print(*rules.report(numbered, [area.upper() for area in options.case]), sep="\n")
+        return 0
     if options.list:
         for case in cases:
             print(f"{case.title:<50} {', '.join(case.rules)}")
         return 0
-    record = metrics.FILE if options.cases.resolve() == CASES else options.cases / "metrics.lst"
+    record = metrics.FILE if standard else options.cases / "metrics.lst"
     recorded, exact = metrics.load(record), metrics.exact_cycles(load_simulator())
     if options.accept and not exact:
         sys.exit("The cycles cannot be recorded: this simulator does not count those of taken branches, install the current version")

@@ -321,8 +321,8 @@ class ExprTypeChecker:
                 BinOp.EQ, BinOp.NE,
                 BinOp.LT, BinOp.GT, BinOp.LE, BinOp.GE
             }:
-                if lt.kind not in (ExprKind.VALUE, ExprKind.ADDR) or rt.kind not in (ExprKind.VALUE, ExprKind.ADDR):
-                    raise SemanticError("Comparison requires values or pointers", node=expr)
+                if isinstance(expr.left, StringLiteral) or isinstance(expr.right, StringLiteral):
+                    raise SemanticError("A string cannot be compared, it is the address of its text (one character is 'A')", node=expr)
 
                 is_lt_ptr = lt.sem_type.is_pointer or lt.kind == ExprKind.ADDR
                 is_rt_ptr = rt.sem_type.is_pointer or rt.kind == ExprKind.ADDR

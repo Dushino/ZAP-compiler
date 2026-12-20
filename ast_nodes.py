@@ -175,7 +175,6 @@ class StructField(ASTNode):
     """Struct field definition"""
     type: TypeNode
     name: str
-    address: "Expr | None" = None    # None = no fixed address
     array_sizes: "list[Expr] | None" = None  # Multi-dimensional array: [size1, size2, ...]
     # Port modifiers on a field: None = unspecified, True/False explicit
     is_port: bool = False
@@ -187,7 +186,6 @@ class StructField(ASTNode):
 
     def __repr__(self) -> str:
         """Return a readable struct-field representation."""
-        addr_str = f" @{self.address}" if self.address else ""
         array_str = ""
         if self.array_sizes:
             array_str = "".join(f"[{s}]" for s in self.array_sizes)
@@ -199,7 +197,7 @@ class StructField(ASTNode):
         if self.port_wr is True:
             mods.append("#WR")
         mods_str = (" " + " ".join(mods)) if mods else ""
-        return f"StructField({self.type} {self.name}{array_str}{addr_str}{mods_str})"
+        return f"StructField({self.type} {self.name}{array_str}{mods_str})"
 
 
 @dataclass(frozen=True)
@@ -446,7 +444,7 @@ class Parameter:
     """Function/procedure parameter definition."""
     type: TypeNode
     name: str
-    is_array: bool  # True if []
+    is_const: bool = False  # the routine cannot change it
     default_value: "Expr | None" = None  # Default value expression, None if required param
     line: int = 0
     col: int = 0

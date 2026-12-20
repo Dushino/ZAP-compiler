@@ -7019,16 +7019,8 @@ class CodeGen:
             lhs_sym: Symbol = self.current_symtab.lookup(lhs.name)
             rhs_sym: Symbol = self.current_symtab.lookup(rhs.name)
 
-            # Guard: array-of-struct assignment is not supported
-            if lhs_sym.is_array and rhs_sym.is_array and lhs_sym.type.is_struct:
-                self._raise_error(
-                    "Array-of-struct assignment is not supported; use a loop or pointer copy"
-                )
-
-            # Array-to-array copy (BYTE, WORD, or LONG)
-            # Note: bare array identifiers always have is_pointer=True in ExprType,
-            # so check the symbol's own type instead.
-            if lhs_sym.is_array and rhs_sym.is_array and not lhs_sym.type.is_struct:
+            # Array-to-array copy; the types and sizes are checked by sema_shared.check_array_assignment()
+            if lhs_sym.is_array and rhs_sym.is_array:
                 self._gen_string_copy(lhs_sym, rhs_sym)
                 return
 

@@ -55,7 +55,8 @@ Compiler flags: `-6502` (target 6502 vs default 65c02), `-O1` (peephole optimisa
 `;; error 4:9: message` or `;; warning …` lines. `tests/run_cases.py` runs them in 4 variants, `tests/check_runner.py` checks the runner.
 The format is described in `tests/README.md`. Write the expected value down **before** running the compiler, from the rule in the
 reference. The runner also reports variables that are read before they have a value and changes outside of the variables.
-`TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
+The rules of the language have numbers in `tests/RULES.md`; a change of the language changes the reference, the rule and its cases.
+`python3 tests/run_cases.py --rules [AREA …]` prints the rules without a case. `TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
 `make measure` prints what the tests are worth; `python3 tests/measure/measure.py coverage FILE` lists branches without a test, `… messages` messages
 without a test, `… faults --count 0 FILE` planted faults that nobody notices. Harmless ones go into `tests/measure/harmless.lst` with the reason.
 

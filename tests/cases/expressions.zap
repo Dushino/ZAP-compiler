@@ -1,6 +1,6 @@
 ; Expressions: what is defined about the order of evaluation.
 
-;; case right-side-only-when-needed  rule: EVAL-LOGICAL
+;; case right-side-only-when-needed  rule: EXPR-22
 byte calls = 0, yes = 1, no = 0
 byte after_and, after_or, both
 func byte count(byte result)
@@ -19,7 +19,7 @@ proc main()
 end
 ;; expect after_and = 0, after_or = 0, both = 1, calls = 2
 
-;; case left-side-first  rule: EVAL-LOGICAL
+;; case left-side-first  rule: EXPR-22
 ; The left side makes the right one possible.
 byte index = 200, checked = 0
 byte table[4] = {1, 2, 3, 4}
@@ -44,7 +44,7 @@ proc main()
 end
 ;; expect checked = 102, index = 2
 
-;; case arguments-before-the-call  rule: EVAL-ARGUMENTS
+;; case arguments-before-the-call  rule: EXPR-23
 ; The inner call has finished before the outer one gets its parameters.
 word total = 0
 func word add(word a, byte b)

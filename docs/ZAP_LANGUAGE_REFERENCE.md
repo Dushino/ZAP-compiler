@@ -138,7 +138,11 @@ end
 
 A semicolon always starts a comment; statements are not terminated by it.
 
-Block comments are written between `/*` and `*/` and may span several lines (not in `asm`
+The end of a line does not end a statement either: a long expression goes on in the next line, and one line can have several
+statements. Only directives, `;` comments and the lines of an `asm` block end with the line, and a `^` at the end of a line is always a
+[dereference](#dereferencing).
+
+Block comments are written between `/*` and `*/` and may span several lines, but do not contain each other (not in `asm`
 blocks, which have only the comments of ca65):
 ```zap
 /* This is a comment
@@ -474,7 +478,8 @@ end
 
 **Guarantees for a `volatile` variable:**
 
-- Every read and every write in the source is performed, exactly once and in source order.
+- Every read and every write in the source is performed exactly once, in the order of the statements (inside of an expression the
+  [order is not defined](#order-of-evaluation)).
 - The value is never kept in a register for a later read.
 - A store is never removed, even when it is overwritten before the program reads it.
 - `low(v)`, `high(v)`, `loww(v)` and `highw(v)` read only the bytes that they return.
@@ -524,7 +529,7 @@ port byte DATA_PORT @$D201 #WR       ; write-only port
 **Rules and semantic constraints (enforced by `sema.py`):**
 - `port` requires an explicit address (`@ NUMBER`); e.g., `@$D200`.
 - `port` **cannot** be combined with `const` or `static`.
-- `port` cannot be used on arrays or pointer types.
+- `port` cannot be used on arrays, pointer types or local variables.
 - `port` variables **cannot** have initializers (hardware ports cannot be initialized).
 - `#RD` and `#WR` are only valid together with `port`. If neither `#RD` nor `#WR` is specified, the port allows both read and write accesses by default.
 - Every read and write of a port is performed (ports are volatile).
@@ -565,7 +570,7 @@ END
 - If a member has no explicit value, it takes the previous member's value + 1, or 0 for the first member.
 - An explicit value is any [constant expression](#constant-expressions): it may use constants, members of other enums and `SIZEOF()`, also those declared later.
 - It may also use the members of the same enum that are written above it, with the name of the enum: `BOTH = Flags.READ | Flags.WRITE`.
-- Values are range-checked against the chosen base type (`byte`: 0–255, `word`: 0–65535).
+- Values must fit into the base type like every constant: -128 to 255 for `byte`, -32768 to 65535 for `word`. A negative value is stored as two's complement.
 - Each member is a typed compile-time constant with the enum's base type (`byte` or `word`) — usable anywhere a `const` value is accepted.
 - Duplicate member names within the same enum are reported as a compile-time error.
 - Enums do not allocate runtime memory.
@@ -629,7 +634,7 @@ const word w1 = Big.A
 ```
 
 **Common errors (semantic checks performed by `EnumAnalyzer` in `sema.py`):**
-- "Enum value N out of range for byte" — explicit or inferred value is outside 0..255 for `byte` enums.
+- "Enum value N out of range for byte" — an explicit or inferred value does not fit into the base type.
 - "Enum member 'NAME' duplicated in enum 'X'" — duplicate member names within the same enum.
 - "Enum member 'X.NAME' is used before it has a value" — a value uses its own member or one below it.
 - "Enum base type 'TYPE' is not supported" — only `byte` and `word` are supported base types.
@@ -660,7 +665,7 @@ port byte DATA_PORT @$D201 #WR
 Modifiers:
 - `#KEEP` — Prevents the symbol (procedure, function, global variable, or const) from being removed by dead-code elimination even if it is not referenced elsewhere.
 - `#NOEXPORT` — In a `.module` file: the name belongs to the module. Using it in another file is an error, and other files may use the same name for something else (see [Names](#names)).
-- `#EXPORT` — Accepted for compatibility; everything without `#NOEXPORT` is visible.
+- `#EXPORT` — Changes nothing about the visibility: everything without `#NOEXPORT` is visible. It only says that code outside of the program may use the routine or variable.
 - `#RD` / `#WR` — Read/write qualifiers used together with the `port` prefix to indicate whether the port is readable and/or writable. If neither `#RD` nor `#WR` is specified, both are allowed by default. See the "Port Variables" section.
 - `#PORT` — Deprecated suffix form of the `port` prefix (accepted with a warning).
 - `#ASM` — Marks a `proc` or `func` as a **pure assembly procedure/function**. The entire body between the declaration and `end` is treated as raw ca65 assembly text. The parameter name equates are still emitted before the body so that assembly code can reference them. No automatic `RTS` is emitted. This is intended for hardware access routines and other low-level code that must control its own exit sequence.
@@ -827,10 +832,10 @@ Rules and notes (general modifiers):
   - from a plain file: everything. `#EXPORT` and `#NOEXPORT` have no effect there.
 - Code outside of the program (a program loaded later, a separate assembler file) may call only routines with `#KEEP` or
   `#EXPORT`. `-O1` assumes that it sees all calls of the others.
-- `#KEEP` does **not** imply exporting; use `#EXPORT` if you want the symbol to be visible to includes.
 - `#RD` and `#WR` are only valid on port declarations (`port` prefix; see "Port Variables"), on port struct definitions and on their fields.
 - Modifiers may be combined (e.g., `#KEEP #NOEXPORT`) and are parsed in any order.
-- These modifiers apply to global declarations (variables, consts), and to top-level `proc`/`func` declarations. The parser emits these as `TOK_DECLMOD` tokens and the semantic checks enforce the constraints (see `parser.py` / `sema.py`).
+- `#NOEXPORT` and `#EXPORT` are for global variables, constants, types, `proc` and `func`. A local variable can have `#KEEP`, when only
+  assembler code outside of the program uses it, and [`#ZP` or `#BSS`](#storage-modifiers-zp-and-bss). The parser emits these as `TOK_DECLMOD` tokens and the semantic checks enforce the constraints (see `parser.py` / `sema.py`).
 
 #### Pointer Types
 
@@ -1568,9 +1573,11 @@ From lowest to highest (the same order as in C):
 7. `<<`, `>>` (Bitwise Shift)
 8. `+`, `-` (Addition, Subtraction)
 9. `*`, `/`, `%` (Multiplication, Division, Modulo)
-10. `-`, `!`, `~`, `@` (Unary)
+10. `-`, `!`, `~`, `@` (Unary, also several of them: `!!x`)
 11. `[]`, `.`, `^`, `()` (Element, field, dereference, call)
 12. Primary (literals, variables, parentheses)
+
+Operators of the same level are computed from left to right: `10 - 3 - 2` is 5.
 
 > **Note**: A comparison binds tighter than `&`, `^` and `|`: `a & 1 == 0` means
 > `a & (1 == 0)`. Write `(a & 1) == 0`.
@@ -1606,7 +1613,7 @@ As in C, it is **not defined** in which order these parts are evaluated:
 - the target and the right side of an assignment: `a[i] = f()`, `a[i] += f()`
 
 It matters only when one part calls a function that changes what another part reads, or when both read a hardware register.
-The compiler takes the order that gives the better code, and another version or another option can take another one. Write
+The result does not depend on the options (`-O1`, `-6502`), but another version of the compiler can take another order. Write
 such a program with several statements:
 
 ```zap
@@ -1999,6 +2006,8 @@ change the number of passes. The loop variable must not wrap around past 0 or pa
 maximum: `for i = 250 to 255 step 10` with a `byte` `i` does not stop, and neither does
 `for i = 0 to 256` (use a `word` variable for 256 iterations). When the bounds are constants
 and the body contains no `break` or `return`, the compiler reports a warning.
+Behind the loop the variable has the value that ended it, or that of the pass with the `break`: after `for i = 0 to 10 step 3` it
+is 12. A change of the variable in the body has an effect on the following passes.
 To include a specific last value, set `to` one step past it (e.g., `for i = 0 to 10` includes 9 with step 1; `for i = 0 to 110 step 10` includes 100).
 
 **Data types:** The loop variable may be `byte`, `word`, `long`, or a pointer. The `to` bound and `step` are widened to match the loop variable type.
@@ -2263,6 +2272,26 @@ end
 ; But you can declare other locals
 proc param_with_locals(byte value)
     byte temp = 0   ; OK: different name
+end
+```
+
+A parameter `byte a[]` is the same as `byte ^a`: the address of the array is passed, not a copy of it. With `const` in front of the
+type the routine cannot assign the parameter:
+
+```zap
+byte table[3] = {7, 8, 9}
+
+func word sum(byte values[], const byte count)
+    word total = 0
+    byte i
+    for i = 0 to count
+        total += values[i]
+    end
+    return total
+end
+
+proc main()
+    word s = sum(table, 3)  ; 24
 end
 ```
 
@@ -2701,6 +2730,21 @@ proc index_types()
 end
 ```
 
+### Array Assignment
+
+`a = b` copies all elements of an array variable into another one. Both must have the same type of elements (`byte`, `word`, `long` or a
+pointer to them) and the same number of them. Nothing else can be assigned to the name of an array, to a row or to an array field;
+arrays of structs are copied [element by element](#struct-arrays).
+
+```zap
+byte work[4], saved[4] = {1, 2, 3, 4}
+
+proc restore()
+    work = saved            ; 4 bytes
+    ; work = 0              ; ERROR: Cannot assign to an array
+end
+```
+
 ### Array Address-Of Operator
 
 Get the address of an array or array element using the `@` operator:
@@ -2839,6 +2883,7 @@ end
   ```
 
 - **At least one field**: an empty struct is an error, its size would be 0.
+- The fields are in memory in the order of their declaration without gaps; a field cannot have an address of its own.
 - Fields may be `byte`, `word`, `long`, pointer types (to `byte`, `word`, `long` or any struct type), nested struct types, or arrays of those types.
 
 ### Pointer Fields
@@ -3267,7 +3312,7 @@ end
 - The `port` prefix on the instance variable is optional when the struct type is a port
   struct. With it, the instance gets the port validation checks (address required, no
   array, no pointer, no initializer).
-- The instance variable must have an explicit `@address`.
+- The instance variable must have an explicit `@address`. Without the prefix it can also be an array: several devices one behind the other.
 - Port variables cannot have initializers.
 - `#RD` and `#WR` on an instance variable require the `port` prefix on the same
   declaration; without it they are a compile error.
@@ -3417,6 +3462,11 @@ byte y = ptr^       ; y now = 42
 ptr^ = 99           ; x now = 99
 ```
 
+### Pointers as Arrays
+
+`p[i]` is the same as `(p + i)^`: the element i of the array whose address is in `p`, for reading and writing. The pointer can also be
+a field or an element (`s.p[i]`, `table[k][i]`). The index is a `byte` or a `word`.
+
 ### Pointer Arithmetic
 
 Pointers support strict C-style addition and subtraction. Offsets are automatically scaled by the pointed-to type:
@@ -3546,7 +3596,8 @@ Pointers can be compared using relational operators (`==`, `!=`, `<`, `>`, `<=`,
 - You can compare a pointer against another pointer (even of different types).
 - You can compare a pointer against the literal constant `0` (null check).
 - You can compare a pointer against any **`word`** value — because pointers are 16-bit, `word` is the natural type for storing and testing pointer values. This enables proper null pointer checks using named constants.
-- Comparing a pointer against a `byte` variable or a string reference is a compile error.
+- Comparing a pointer against a `byte` variable is a compile error, and so is every comparison with a string: `"a"` is the address
+  of its text.
 
 ```zap
 const word NULL = $0000

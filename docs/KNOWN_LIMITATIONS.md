@@ -335,7 +335,7 @@ Each case value must be unique within the same switch statement.
 
 ### Expression Nesting Depth Limited
 
-The compiler uses an 8-slot math stack for intermediate 32-bit results and for `*`, `/`, `%`. An expression that needs more than 8 of them at the same time fails with "Math stack overflow".
+An expression can have any number of operands, but at most 16 values can wait for their right operand at the same time ("Expression too complex: … values wait for the right operand at the same time"), and parentheses can be nested 500 times.
 
 **Workaround:** Break complex expressions into temporary variables:
 ```zap

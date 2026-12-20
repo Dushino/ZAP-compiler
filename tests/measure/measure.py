@@ -35,6 +35,7 @@ import suites
 from suites import ROOT, Test, VARIANTS
 
 import metrics
+import rules
 import run_cases
 
 OUT = Path(__file__).resolve().parent / "out"
@@ -275,12 +276,22 @@ def show_table(reference: dict, tests: list[Test], directory: Path, options) -> 
         ("How many faults does it notice?", describe_faults(reference["version"])),
         ("Do the tests complement each other?", f"100 of {len(names)} tests reach {100 * share:.0f} % of all branches that the suite reaches, {without} tests reach none of their own"),
         ("How much does a test check?", f"{few} of {len(good)} programs compare one or two values"),
+        ("Are the rules of the language tested?", describe_rules(tests)),
         ("Are the error messages tested?", f"{len(missing)} of {len(texts)} message texts in the sources are expected by no test"),
         ("Where does the time go?", f"{sum(seconds):.0f} s of computing time: the compiler {percent(seconds[0], sum(seconds))}, cc65 and the simulator {percent(seconds[1], sum(seconds))}"),
     ]
     print(f"Suite: {options.suite}, version {reference['version']}\n\n| Question | Result |\n|---|---|")
     for question, answer in rows:
         print(f"| {question} | {answer} |")
+
+
+# Rules of tests/RULES.md that have their cases.
+def describe_rules(tests: list[Test]) -> str:
+    """Only the cases name their rules."""
+    numbered = rules.load()
+    rules.assign(numbered, [test.case for test in tests if test.case])
+    done = sum(1 for rule in numbered.values() if not rule.missing)
+    return f"{done} of {len(numbered)} rules have a case for what they allow and for what they forbid ({percent(done, len(numbered))})"
 
 
 # The last run of `faults` without files.

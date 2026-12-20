@@ -17,7 +17,6 @@ class StructFieldInfo:
     base_type: str        # "byte", "word", or struct name
     is_pointer: bool
     offset: int           # Byte offset from struct start
-    fixed_address: int | None = None  # If field has @address
     array_sizes: list[int] | None = None  # For arrays: [size1, size2, ...]
     # Port modifiers on the field: None = unspecified, True/False explicit
     is_port: bool = False
@@ -178,6 +177,8 @@ class Symbol:
     export: bool = False            # #EXPORT - force export even from non-module
     force_zp: bool = False          # #ZP - must be placed in zero-page segment
     force_bss: bool = False         # #BSS - must be placed in BSS segment (never auto-ZP)
+    # A parameter declared with const: it has a place in memory, but the routine cannot change it
+    is_read_only: bool = False
     # Optional shared storage slot for local sharing
     shared_slot: str | None = None
     # ZP prioritization: frequency score for allocation ordering (higher = more important for ZP)

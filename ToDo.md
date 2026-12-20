@@ -223,6 +223,30 @@ Found while the decisions were carried out (2026-12-20):
 [x] (DONE 2026-12-20, `tests/cases/values.zap`, `calls.zap`) **A struct is accepted for a number**: `show(here)` with a struct `here` and a BYTE or WORD parameter passes its first bytes without a message (found 2026-12-20 by a planted fault in `check_param_value_width`)
 [x] (DONE 2026-12-20, `tests/cases/values.zap`) **`1 << 70` is 0 without a message**, `1 << 40` is an error ("does not fit in LONG"): `constfold._exact_binary()` cuts counts above 64 (found 2026-12-20 the same way)
 [ ] A shift by a variable moves its value through two temporaries: `b << n` is `LDA b / STA TMP1 / LDA n / STA TMP2 / LDA TMP1 / STA TMP0 / LDX TMP2`, also with `-O1`; `LDA b / STA TMP0 / LDX n` is enough when the count is a plain variable, and a BYTE could be shifted in A (found 2026-12-20)
+[ ] The order of evaluation is the same in all 4 variants, and always from left to right, with one exception: `n < next()` with LONG operands reads `n` behind the call (132 expressions tried, 2026-12-20). Not an error by the rule of C; the other widths do it the other way round
+## Findings of step 5 (numbering the rules, 2026-12-20)
+
+Bugs (the documentation says what is right):
+
+[x] (DONE 2026-12-20) **A parameter `byte a[]` never worked**: the grammar says that it is a pointer to the array, the compiler treats it as a BYTE (before 2026-12-20 only the low byte of the address was passed without a message, now "an address does not fit into a BYTE")
+[x] (DONE 2026-12-20) **Assignments to the name of an array are accepted and do nothing or something else**: `a = 5`, `a = p`, `a = "ab"`, `a += 1`, `m[0] = m[1]`; `a = b` copies the array (tested, not documented), but also when the size or the type of the elements is different, then it reads behind `b`
+[x] (DONE 2026-12-20) **A `const` parameter can be assigned** (`proc q(const byte n)` with `n = 1`, `n += 1`, `for n = …`)
+[x] (DONE 2026-12-20) A name with a character above 127 (`byte č`) is accepted; KNOWN_LIMITATIONS says it is an error
+[x] (DONE 2026-12-20) `p == "a"` with a pointer is accepted, the reference says it is an error
+[x] (DONE 2026-12-20) `port` in a routine is accepted (the reference: a global declaration), an instance of a port struct needs no address and can be an array without the prefix `port`
+[x] (DONE 2026-12-20) `#NOEXPORT`, `#EXPORT` at a local variable are accepted and mean nothing (an error now; `#KEEP` is right there: it keeps a variable that only assembler code uses, documented now); `#EXPORT #NOEXPORT` together is accepted, `#NOEXPORT` counts in any order
+
+Decisions of the user:
+
+[ ] `~p` and `-p` of a pointer are accepted (a WORD); the reference and C do not allow it
+[ ] `p && x` with a pointer is an error ("Logical operator requires values"), `if p` and `!p` are possible
+[ ] A struct literal can only be assigned to a variable, not to an element, a field or behind a pointer (`items[1] = {1, 2}`): implement it or document it?
+
+Contradictions and gaps in the documentation:
+
+[x] (DONE 2026-12-20) volatile: "in source order", but the order inside of an expression is not defined; `#EXPORT`: "accepted for compatibility" and "use it if you want the symbol to be visible"; enum values: "0-255" and "negative constants are accepted everywhere"; KNOWN_LIMITATIONS: "8-slot math stack", "Math stack overflow" (the limit is 16 waiting values, another message); grammar: only one unary operator, array parameters with a size, any expression as a statement, the rule for `^`
+[x] (DONE 2026-12-20) not documented: the value of the loop variable behind `for`, the copy of arrays `a = b`, `p[i]` as `(p + i)^`, array and `const` parameters, operators of the same strength from left to right, line ends do not matter, a field with an address (`byte x @$2000` in a struct)
+
 [ ] Places found by planted faults that no test checks (2026-12-20), besides the list of `measure.py faults`: a bound `to ps[i].n` with a struct pointer (`LoopCodegen._stable`), the upper limit of a loop that counts down (`_for_range`, `rng.top`), the range of a branch (`_branch_threading`, `displacement`), a store in front of the read of a volatile variable (`regopt._live_before`), `a[f()] += b[i]` when f changes b (`compound_assign.value_of`) (steps 12, 14, 15)
 [ ] (the dead block in `CodeGen._gen_assign` is removed, 2026-12-20) `LoopCodegen._step_of` allows only a BYTE variable as a step, a WORD one gives correct and not slower code in all tests: allow it?
 [ ] Constant arithmetic above 32 bits in a comparison: `if l == $FFFFFFFF + 1` compares with the low 32 bits (true for l = 0) (step 11)

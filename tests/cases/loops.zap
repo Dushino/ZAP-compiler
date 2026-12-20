@@ -1,6 +1,6 @@
 ; Loops: the hidden pointers and offsets that stand for elements of arrays, and the limits of the counters.
 
-;; case start-beyond-the-first-page  rule: FOR-ARRAY
+;; case start-beyond-the-first-page  rule: FOR-1, ARR-8
 ; The index times the size of an element has a high byte already in the first pass, and the start is a variable.
 word a[300], b[300]
 word i
@@ -18,7 +18,7 @@ end
 ;; expect sum = 1210
 ;; code * >=1 _B
 
-;; case start-beyond-the-first-page-results  rule: FOR-ARRAY
+;; case start-beyond-the-first-page-results  rule: FOR-1, ARR-8
 word a[300], b[300]
 word i
 word start = 140
@@ -41,7 +41,7 @@ proc main()
 end
 ;; expect got = {7, 1141, 1145, 7, 7, 7, 7}
 
-;; case byte-counter-from-255-down  rule: FOR-LIMIT
+;; case byte-counter-from-255-down  rule: FOR-3
 byte a[256], count = 0, first = 255
 word sum = 0
 proc main()
@@ -59,7 +59,7 @@ proc main()
 end
 ;; expect count = 5, sum = 104
 
-;; case bound-in-memory-changed-by-the-body  rule: FOR-BOUND
+;; case bound-in-memory-changed-by-the-body  rule: FOR-6, FOR-9
 ; The bound is evaluated once, also an element, a field and a value behind a pointer.
 struct Item
     byte kind

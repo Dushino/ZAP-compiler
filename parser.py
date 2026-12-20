@@ -314,10 +314,8 @@ class Parser:
                     array_sizes.append(self.parse_expr())
                     self.expect(TOK_OP, "]")
 
-            field_addr = None
             if self.cur.type == TOK_AT:
-                self.advance()
-                field_addr = self.parse_expr()
+                self.error(f"A field has no address of its own, its place is inside of the {kind_name}")
 
             field_is_port = field_port_prefix
             field_port_rd: bool | None = None
@@ -336,7 +334,7 @@ class Parser:
                 self.advance()
 
             fields.append(StructField(
-                field_type_node, field_name, field_addr, array_sizes,
+                field_type_node, field_name, array_sizes,
                 is_port=field_is_port, port_rd=field_port_rd, port_wr=field_port_wr,
                 line=field_name_line, col=field_name_col, filename=self.filename,
             ))
@@ -628,7 +626,8 @@ class Parser:
         
         name: str = self.cur.value
         self.expect(TOK_IDENT)
-        
+        self.current_proc_name = name
+
         locals = []
         body = []
         params = []
@@ -666,6 +665,7 @@ class Parser:
             self.advance()
             line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
             self.proc_src[name] = (self.filename, start_line, start_col, line_text)
+            self.current_proc_name = None
             return FuncDecl(name, TypeNode(ret_type_base, ret_is_pointer), params, [], [],
                             keep=keep, noexport=noexport, export=export,
                             pure_asm=True, asm_body=asm_body, copy=copy,
@@ -688,6 +688,7 @@ class Parser:
         line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
         self.proc_src[name] = (self.filename, start_line, start_col, line_text)
 
+        self.current_proc_name = None
         return FuncDecl(name, TypeNode(ret_type_base, ret_is_pointer), params, locals, body, keep=keep, noexport=noexport,
                         export=export, copy=copy, line=start_line, col=start_col, filename=self.filename)
 
@@ -720,19 +721,21 @@ class Parser:
         name_col: int = self.cur.col
         self.expect(TOK_IDENT)
         
-        is_array = False
+        # byte a[]: the address of the array, the same as byte ^a
         if self.cur.type == TOK_OP and self.cur.value == '[':
+            if is_pointer:
+                self.error("An array of pointers cannot be a parameter (there are no pointers to pointers)")
             self.advance()
             self.expect(TOK_OP, ']')
-            is_array = True
-        
+            is_pointer = True
+
         # Parse optional default value: = expression
         default_value = None
         if self.cur.type == TOK_EQU:
             self.advance()
             default_value = self.parse_expr()
         
-        return Parameter(TypeNode(type_base, is_pointer), name, is_array, default_value, name_line, name_col, filename=self.filename)
+        return Parameter(TypeNode(type_base, is_pointer), name, is_const, default_value, name_line, name_col, filename=self.filename)
 
     # List { value, ... } or { .FIELD = value }.
     def _parse_list(self) -> ListInit:
@@ -919,6 +922,8 @@ class Parser:
         force_bss = False
         while self.cur.type == TOK_DECLMOD:
             val: str = self.cur.value.upper()
+            if self.current_proc_name and val in ('NOEXPORT', 'EXPORT'):
+                self.error(f"#{val} is only for global declarations")
             if val == 'KEEP':
                 keep = True
             elif val == 'NOEXPORT':

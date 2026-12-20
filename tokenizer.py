@@ -52,6 +52,17 @@ class Token:
         return f"Token({self.type!r}, {self.value!r}, {self.line}:{self.col})"
 
 
+# Letters and digits of names and numbers: ASCII only, str.isalpha() and str.isdigit() know many more.
+def _is_letter(ch: str) -> bool:
+    """a-z, A-Z"""
+    return ch.isascii() and ch.isalpha()
+
+
+def _is_digit(ch: str) -> bool:
+    """0-9"""
+    return ch.isascii() and ch.isdigit()
+
+
 class Tokenizer:
     def __init__(self, src: str) -> None:
         """Initialize tokenizer state for the given source text."""
@@ -294,7 +305,7 @@ class Tokenizer:
                 startp: int = self.pos
                 while True:
                     c: str | None = self._peek()
-                    if c is None or not (c.isdigit() or c.lower() in "abcdef"):
+                    if c is None or not (_is_digit(c) or c.lower() in "abcdef"):
                         break
                     self._advance(1)
                 if startp == self.pos:
@@ -320,11 +331,11 @@ class Tokenizer:
             if ch == '0' and (self._peek(1) in ('x', 'X')):
                 startp: int = self.pos
                 ch2: str | None = self._advance(2)
-                if ch2 is None or not (ch2.isdigit() or ch2.lower() in 'abcdef'):
+                if ch2 is None or not (_is_digit(ch2) or ch2.lower() in 'abcdef'):
                     raise TokenizerError("Hexadecimal digit expected", line=self.sline, col=self.scol)
                 while True:
                     c: str | None = self._peek()
-                    if c is None or not (c.isdigit() or c.lower() in 'abcdef'):
+                    if c is None or not (_is_digit(c) or c.lower() in 'abcdef'):
                         break
                     self._advance(1)
                 self._emit_number(startp, self.src[startp:self.pos])
@@ -375,11 +386,11 @@ class Tokenizer:
                 continue
 
             # decimal number
-            if ch.isdigit():
+            if _is_digit(ch):
                 start: int = self.pos
                 while True:
                     c: str | None = self._peek()
-                    if c is None or not c.isdigit():
+                    if c is None or not _is_digit(c):
                         break
                     self._advance(1)
                 self._emit_number(start, self.src[start:self.pos].lstrip('0') or '0')
@@ -390,12 +401,12 @@ class Tokenizer:
                 raise TokenizerError("'_' is not allowed as first character", line=self.sline, col=self.scol)
 
             # identifiers, keywords, types (no longer accepts leading .)
-            if ch.isalpha():
+            if _is_letter(ch):
                 start: int = self.pos
                 self._advance(1)
                 while True:
                     c: str | None = self._peek()
-                    if c is None or not (c.isdigit() or c.isalpha() or c == '_') or c.isspace():
+                    if c is None or not (_is_digit(c) or _is_letter(c) or c == '_'):
                         break
                     self._advance(1)
                 text: str = self.src[start:self.pos]
@@ -418,11 +429,11 @@ class Tokenizer:
                 self._advance(1)
                 start: int = self.pos
                 nxt: str | None = self._peek()
-                if nxt is None or not nxt.isalpha():
+                if nxt is None or not _is_letter(nxt):
                     raise TokenizerError("Expected identifier after '#'", line=self.sline, col=self.scol)
                 while True:
                     c: str | None = self._peek()
-                    if c is None or not (c.isalpha() or c.isdigit() or c == '_'):
+                    if c is None or not (_is_letter(c) or _is_digit(c) or c == '_'):
                         break
                     self._advance(1)
                 text: str = self.src[start:self.pos]
@@ -442,7 +453,7 @@ class Tokenizer:
                             mod_start = self.pos
                             while True:
                                 mc = self._peek()
-                                if mc is None or not (mc.isalpha() or mc.isdigit() or mc == '_'):
+                                if mc is None or not (_is_letter(mc) or _is_digit(mc) or mc == '_'):
                                     break
                                 self._advance(1)
                             mod_text = self.src[mod_start:self.pos]

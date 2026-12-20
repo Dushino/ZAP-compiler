@@ -135,9 +135,13 @@ Bugs found in a step: `ToDo.md`, then solved before the next step begins.
 
 ### Part B — An independent opinion
 
-- [ ] **5. Number the rules.** `tests/RULES.md`: every statement of the reference, KNOWN_LIMITATIONS and the grammar that can
+- [x] **5. Number the rules.** (2026-12-20) `tests/RULES.md`: every statement of the reference, KNOWN_LIMITATIONS and the grammar that can
       be checked, with a number (`FOR-6`, `INIT-3`), linked to its place. Contradictions and gaps are findings. *Done:*
       the runner prints the rules without a test.
+      *Result:* 332 rules in 29 areas, each says whether a case has to show what it allows, what it forbids, or both
+      (`run_cases.py --rules`). The plan for part C is this list: 52 rules have their cases now. Reading the documentation in one go found
+      9 bugs (a parameter `byte a[]` passed only the low byte of the address, `a = 5` with an array did nothing, …) and 15
+      contradictions and gaps in the documentation; all are corrected except for three decisions in `ToDo.md`.
 - [ ] **6. Reference interpreter, part 1:** lexer, preprocessor, parser, types, constants, expressions, assignments.
 - [ ] **7. Reference interpreter, part 2:** statements, procedures, structs, unions, pointers, modules.
       *Done (6, 7):* it gives the `.ref` values of all old tests without ASM, `PEEK` / `POKE` of hardware and interrupts.

@@ -215,21 +215,12 @@ class StructAnalyzer:
                     total_elements *= size
                 width = elem_width * total_elements
 
-            # Evaluate fixed address if present
-            fixed_addr = None
-            if field_ast.address is not None:
-                try:
-                    fixed_addr = eval_address(field_ast.address, self.enum_symtab, self.registry)
-                except SemanticError as e:
-                    raise SemanticError(f"Invalid field address: {e.message}", node=field_ast)
-
             # Create field info
             field_info = StructFieldInfo(
                 name=field_ast.name.upper(),
                 base_type=field_base_type,
                 is_pointer=is_pointer,
                 offset=current_offset,
-                fixed_address=fixed_addr,
                 array_sizes=array_sizes,
                 is_port=getattr(field_ast, 'is_port', False),
                 port_rd=getattr(field_ast, 'port_rd', None),
@@ -313,19 +304,11 @@ class UnionAnalyzer:
                     total_elements *= s
                 width = elem_width * total_elements
 
-            fixed_addr = None
-            if field_ast.address is not None:
-                try:
-                    fixed_addr = eval_address(field_ast.address, self.enum_symtab, self.registry)
-                except SemanticError as e:
-                    raise SemanticError(f"Invalid field address: {e.message}", node=field_ast)
-
             field_info = StructFieldInfo(
                 name=field_ast.name.upper(),
                 base_type=field_base_type,
                 is_pointer=is_pointer,
                 offset=0,           # all union fields share offset 0
-                fixed_address=fixed_addr,
                 array_sizes=array_sizes,
                 is_port=getattr(field_ast, 'is_port', False),
                 port_rd=getattr(field_ast, 'port_rd', None),
@@ -520,8 +503,20 @@ class DeclarationAnalyzer:
         if getattr(decl, 'is_volatile', False) and decl.is_const:
             raise SemanticError("VOLATILE and CONST modifiers cannot be combined", node=d)
 
+        # An instance of a port struct is a port, also without the prefix
+        is_port_instance = bool(sem_type.struct_info and sem_type.struct_info.is_port_default) and not d.is_pointer
+        if is_port_instance and not decl.is_port:
+            if d.address is None:
+                raise SemanticError(f"'{d.name}' is a port struct and requires address specification with @", node=d)
+            if d.initializer is not None:
+                raise SemanticError("PORT variable cannot have initializer", node=d)
+
         # Validate PORT modifier
         if decl.is_port:
+            # PORT is hardware: a global declaration
+            if getattr(self.symtab, '_proc_name', ''):
+                raise SemanticError("PORT modifier can only be used on global variables", node=d)
+
             # PORT cannot be combined with CONST
             if decl.is_const:
                 raise SemanticError("PORT and CONST modifiers cannot be combined", node=d)
