@@ -946,3 +946,49 @@ proc main()
     wide_left = w << wide
 end
 ;; expect left = $2340, right = $0123, wide_left = 0
+
+;; case comparison-with-a-constant-is-a-byte  rule: EXPR-11, EXPR-14
+; 5 < w and 5 && w are the byte 1: plus 255 it is 0 in 8 bits.
+word w = 10
+byte less, both
+proc main()
+    less = ((5 < w) + 255) == 0
+    both = ((5 && w) + 255) == 0
+end
+;; expect less = 1, both = 1
+
+;; case index-out-of-the-second-dimension  rule: ARR-10
+byte grid[2][3]
+proc main()
+    grid[1][3] = 1
+end
+;; error 3:13: Array index 3 is out of bounds for array dimension 1 with size 3
+
+;; case address-of-a-routine-is-a-word  rule: ADDR-5
+; It counts in bytes, not in elements.
+word distance
+proc main()
+    distance = (@main + 1) - @main
+end
+;; expect distance = 1
+
+;; case address-of-a-number  rule: ADDR-2
+word r
+proc main()
+    r = @5
+end
+;; error 3:9: Cannot take address of this expression
+
+;; case address-of-a-constant-struct  rule: ADDR-1, CONST-5
+struct P
+    byte x
+    byte y
+end
+const P origin = {3, 4}
+P ^ptr
+byte second
+proc main()
+    ptr = @origin
+    second = ptr^.y
+end
+;; expect second = 4

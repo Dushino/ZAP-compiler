@@ -22,6 +22,14 @@
 - `sema_expr.py`: one helper `_array_shape()` for the array behind a chain of indices (dimensions, pointer elements, field), used for
   the type of an element or row and for the bounds of a constant index; it replaces two analyses of the same chain (`get_subscript_info`
   twice, `_check_array_bounds()`).
+- `sema_expr.py`: 362 of 396 planted faults noticed (before 590 of 821 with the folding). Simplified with the invariants of the kinds
+  (after LVALUE → VALUE / ADDR only ADDR is an address): pointer arithmetic, pointer comparisons, dereference, the constant value of
+  any VALUE expression in `check()`, SIZEOF through `const_sizeof()` (the same checks as in constants), no `promote()` of pointers.
+  Cases: pointer ± number in both orders, long offsets and indices, pointer comparisons with arrays, results, words, constants, 0 and
+  small numbers, struct versus pointer, built-ins with pointers to longs and structs, HIGH() warnings of fields and numbers, `@` of a
+  routine (a word), of a number and of a constant struct, the bound of an array field.
+- Found for step 14 (in ToDo): a constant pointer moves by bytes instead of elements (`SCREEN + 1`), an array field used as a value
+  (`p = st.a`, `st.a == p`) copies its bytes instead of its address, `(p + 1)[1]` is a syntax error.
 - `check_reference.py --matrix NAME`: the programs of the matrices of `generated_tests/combo/combo.py` (expressions, constants, leaves,
   truth values, LOW / HIGH / LOWW / HIGHW, shifts) in all four variants against the interpreter instead of the model of combo.py, on a
   memory with zeros as combo.py expects; a program that the interpreter does not run counts as a difference (nothing would be compared).

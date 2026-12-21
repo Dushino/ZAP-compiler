@@ -20,9 +20,7 @@ from ast_nodes import (
 
 
 def promote(a: SemType, b: SemType) -> SemType:
-    """Promote two scalar types to a common arithmetic type."""
-    if a.is_pointer or b.is_pointer:
-        return SemType("WORD", False)
+    """Promote two scalar types to a common arithmetic type (pointers are handled before: they are ADDR)."""
     if a.base == "LONG" or b.base == "LONG":
         return SemType("LONG", False)
     if a.base == "WORD" or b.base == "WORD":
@@ -93,7 +91,7 @@ class ExprTypeChecker:
         if known is not None:
             return known[2]
         result: ExprType = self._check(expr, read_check_enabled)
-        if result.constant is None and result.kind == ExprKind.VALUE and isinstance(expr, (Identifier, FieldAccess, CallExpr)):
+        if result.constant is None and result.kind == ExprKind.VALUE:        # named constants, enum members, LOW(K), SIZEOF()
             try:
                 result = replace(result, constant=const_literal(expr, self.symtab, self.struct_registry))
             except NotConstantError:
@@ -171,9 +169,7 @@ class ExprTypeChecker:
 
         if isinstance(expr, DerefExpr):
             base: ExprType = self.check(expr.pointer, read_check_enabled=read_check_enabled)
-            if base.kind == ExprKind.LVALUE and base.sem_type.is_pointer:
-                base = ExprType(base.sem_type, ExprKind.ADDR)
-            if base.kind != ExprKind.ADDR or not base.sem_type.is_pointer:
+            if not base.sem_type.is_pointer:          # (a pointer variable, field or element, an array, an address)
                 raise SemanticError("Cannot dereference non-pointer", node=expr)
             
             # When dereferencing, preserve struct information if the pointed-to type is a struct
@@ -255,21 +251,18 @@ class ExprTypeChecker:
                     for side, t in ((expr.left, lt), (expr.right, rt)):
                         if t.kind == ExprKind.VALUE and op in {BinOp.ADD, BinOp.SUB}:
                             self._check_not_long(side, t, "Offset of a pointer")
+                    # (the kinds are ADDR and VALUE here, at least one of them ADDR)
                     if op == BinOp.ADD:
-                        if lt.kind == ExprKind.ADDR and rt.kind == ExprKind.VALUE:
-                            return ExprType(lt.sem_type, ExprKind.ADDR)
-                        if lt.kind == ExprKind.VALUE and rt.kind == ExprKind.ADDR:
-                            return ExprType(rt.sem_type, ExprKind.ADDR)
-                        raise SemanticError("Cannot add two pointers", node=expr)
+                        if lt.kind == rt.kind:
+                            raise SemanticError("Cannot add two pointers", node=expr)
+                        return ExprType((lt if lt.kind == ExprKind.ADDR else rt).sem_type, ExprKind.ADDR)
 
-                    if op == BinOp.SUB:
-                        if lt.kind == ExprKind.ADDR and rt.kind == ExprKind.VALUE:
+                    if op == BinOp.SUB and lt.kind == ExprKind.ADDR:
+                        if rt.kind == ExprKind.VALUE:
                             return ExprType(lt.sem_type, ExprKind.ADDR)
-                        if lt.kind == ExprKind.ADDR and rt.kind == ExprKind.ADDR:
-                            if lt.sem_type.base != rt.sem_type.base or lt.sem_type.is_struct != rt.sem_type.is_struct:
-                                raise SemanticError("Cannot subtract pointers of different types", node=expr)
-                            return ExprType(SemType("WORD", False), ExprKind.VALUE)
-                        raise SemanticError("Invalid pointer arithmetic", node=expr)
+                        if lt.sem_type.base != rt.sem_type.base:        # (struct names differ from byte, word and long)
+                            raise SemanticError("Cannot subtract pointers of different types", node=expr)
+                        return ExprType(SemType("WORD", False), ExprKind.VALUE)
 
                     raise SemanticError("Invalid pointer arithmetic", node=expr)
 
@@ -283,21 +276,11 @@ class ExprTypeChecker:
                 if isinstance(expr.left, StringLiteral) or isinstance(expr.right, StringLiteral):
                     raise SemanticError("A string cannot be compared, it is the address of its text (one character is 'A')", node=expr)
 
-                is_lt_ptr = lt.sem_type.is_pointer or lt.kind == ExprKind.ADDR
-                is_rt_ptr = rt.sem_type.is_pointer or rt.kind == ExprKind.ADDR
-
-                if is_lt_ptr or is_rt_ptr:
-                    if not (is_lt_ptr and is_rt_ptr):
-                        # One side is pointer, other is not.
-                        non_ptr_type = rt.sem_type if is_lt_ptr else lt.sem_type
-                        non_ptr_node = expr.right if is_lt_ptr else expr.left
-                        # Allow WORD values (pointer-sized, e.g. ptr == NULL where const word NULL = 0)
-                        _is_word = (non_ptr_type.base == "WORD" and
-                                    not non_ptr_type.is_pointer and not non_ptr_type.is_struct)
-                        # Allow literal zero for null checks (e.g. ptr == 0)
-                        _is_zero = isinstance(non_ptr_node, IntLiteral) and non_ptr_node.value == 0
-                        if not (_is_word or _is_zero):
-                            raise SemanticError("Invalid pointer comparison", node=expr)
+                # an address (pointer, array, array field, string) is ADDR; the other side is an address, a WORD or the number 0
+                if ExprKind.ADDR in (lt.kind, rt.kind):
+                    other, node = (rt, expr.right) if lt.kind == ExprKind.ADDR else (lt, expr.left)
+                    if other.kind != ExprKind.ADDR and other.sem_type.base != "WORD" and not (isinstance(node, IntLiteral) and node.value == 0):
+                        raise SemanticError("Invalid pointer comparison", node=expr)
                     return ExprType(SemType("BYTE", False), ExprKind.VALUE)
 
                 return self._arithmetic_type(expr, lt, rt) if lt.constant and rt.constant else self._truth_type(expr, lt, rt)
@@ -363,7 +346,7 @@ class ExprTypeChecker:
         if isinstance(expr, CallExpr):
             name_upper = expr.name.upper()
             if name_upper == "PEEK":
-                if len(expr.args) != 1 or expr.args[0] is None:
+                if len(expr.args) != 1:
                     raise SemanticError("PEEK() expects exactly one argument", node=expr)
                 # Type-check the address argument (must be BYTE or WORD, not LONG)
                 addr_t = self.check(expr.args[0], read_check_enabled=read_check_enabled)
@@ -376,26 +359,12 @@ class ExprTypeChecker:
                 return ExprType(SemType("BYTE", False), ExprKind.VALUE)
 
             if name_upper in {"LOW", "HIGH", "SIZEOF", "LOWW", "HIGHW"}:
-                if len(expr.args) != 1 or expr.args[0] is None:
+                if len(expr.args) != 1:
                     raise SemanticError(f"{name_upper}() expects exactly one argument", node=expr)
 
                 arg = expr.args[0]
 
-                if name_upper == "SIZEOF":
-                    if not isinstance(arg, Identifier):
-                        raise SemanticError("SIZEOF expects a struct name", node=expr)
-                    if not self.struct_registry:
-                        raise SemanticError("Struct registry not available", node=expr)
-                    key: str | None = type_key(self.symtab, arg.name, arg)
-                    if key and self.struct_registry.is_defined(key):
-                        return ExprType(SemType("WORD", False), ExprKind.VALUE)
-                    # Allow sizeof on a struct-typed variable as a convenience
-                    try:
-                        sym = self.symtab.lookup(arg.name, node=arg)
-                    except SemanticError:
-                        raise SemanticError(f"'{arg.name}' is not a defined struct", node=arg)
-                    if not sym.type.is_struct or not sym.type.struct_info or sym.type.is_pointer or sym.is_array:
-                        raise SemanticError("SIZEOF expects a struct type", node=expr)
+                if name_upper == "SIZEOF":          # (check() computes its value with const_sizeof(), which checks the argument)
                     return ExprType(SemType("WORD", False), ExprKind.VALUE)
 
                 # LOWW / HIGHW — return low/high WORD of a LONG
@@ -521,11 +490,11 @@ class ExprTypeChecker:
             depth, base = depth + 1, base.array
         if isinstance(base, Identifier):
             sym: Symbol = self.symtab.lookup(base.name)
-            return (depth, list(sym.array_dims or []), sym.type.is_pointer, False) if sym.is_array else (depth, [], False, False)
+            return depth, list(sym.array_dims or []), sym.is_array and sym.type.is_pointer, False     # (p[i] of a pointer p: its data)
         if isinstance(base, FieldAccess):
             info = self.struct_registry.lookup(self.check(base.object, read_check_enabled=read_check_enabled).sem_type.base)
             field = info.get_field(base.field) if info is not None else None
-            if field is not None and field.array_sizes:
+            if field is not None:
                 return depth, list(field.array_sizes), field.is_pointer, True
         return depth, [], False, False
 

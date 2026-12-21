@@ -414,6 +414,19 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     faults and the harmless ones change between runs (never run the measuring tool beside other tests)
 [x] (DONE 2026-12-21: `check_stored_value()` type-checks every value, `expressions.zap:low-word-of-a-small-constant-as-an-argument`) `loww(7)` as an argument or in an initializer was rejected only by the code generator ("LOWW() requires a LONG argument"); after `subst_const()` folded it, not at all (random programs 3003 … 3288)
 [x] (DONE 2026-12-21: `_check_value()` of conditions and bounds, `expressions.zap:constant-condition-above-32-bits`) `if ($FFFFFFFF * 100) >> 1` was accepted, a constant part has at most 32 bits (EXPR-8, random program 3084)
+[ ] **`SCREEN + 1` with `const word ^SCREEN = $0400` is $0401** (PTR-3: a pointer moves by elements, $0402; the interpreter agrees):
+    a constant pointer is folded as a number in several places (`subst_const()`, `_try_eval_const()`); case for step 14:
+    `const word ^SCREEN = $0400` / `q = SCREEN + 1` expects $0402
+[ ] **`st.a == p` with an array field `st.a` reads the bytes of `st`** instead of comparing the address of the field (the interpreter: 1)
+    (also `p = st.a` and `w = st.a` copy the bytes of the field; the type check and every value path of the code generator have to
+    treat an array field like the name of an array, best by one pass that writes `@st.a`; case for step 14: `S st` with `byte a[2]`,
+    `p = @st`, `same = st.a == p` expects 1)
+[ ] `(p + 1)[1]` is rejected by the parser ("Expected identifier or '(' in assignment target"); the interpreter and C allow an index behind
+    any address in parentheses (step 14); `_array_shape()` has a branch for it
+[ ] Survivors of `sema_expr.py` that belong to later steps (362 of 396 noticed, 2026-12-21): the read checks of port fields and of
+    `ptr^.field` of a port (step 15), the visibility of a private routine behind `@` (`_check_routine_visible`, step 13), the branch of
+    `_array_shape()` for an index behind another address (step 14); some `and` / `or` operands that the invariants make redundant
+    (constant parts above 32 bits in `_operands()` / `_arithmetic_type()`, `f()[i]`, the operands of the struct comparison)
 [ ] The code generator is still quadratic in a long chain `a + b + c + …`: `_gen_expr_node()` and `_unsigned_operand()` substitute and fold
     every part again at every level, `_contains_address()` walks it again (a sum of 1000 terms: 11 s); remember the folded parts by id
 [ ] `ProcTable` keeps several procedures of one name, but `module_names.py` makes every name unique before: the lookup by file and the export checks look dead (step 13)

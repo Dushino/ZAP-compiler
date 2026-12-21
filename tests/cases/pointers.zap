@@ -213,3 +213,135 @@ proc main()
     e = p - q
 end
 ;; expect d = 65531, e = 5
+
+;; case number-plus-pointer-and-pointer-minus-number  rule: PTR-3
+word wa[4] = {10, 20, 30, 40}
+word ^p = @wa[2]
+word ^q, ^r
+word ahead, behind
+proc main()
+    q = 1 + p
+    r = p - 2
+    ahead = q^
+    behind = r^
+end
+;; expect ahead = 40, behind = 10
+
+;; case long-offset-of-a-pointer  rule: PTR-5
+byte ^p
+long l = 1
+word r
+proc main()
+    r = p + l
+end
+;; error 5:13: Offset of a pointer must be BYTE or WORD, use LOWW() for a LONG value
+
+;; case pointer-times-a-long  rule: PTR-6
+byte ^p
+long l = 1
+word r
+proc main()
+    r = p * l
+end
+;; error 5:11: Invalid pointer arithmetic
+
+;; case pointers-compared-with-addresses-words-and-zero  rule: PTR-9
+; An array name, the result of a function, a word, a constant word and 0 on both sides.
+byte arr[3]
+byte ^p = @arr
+word w
+const word START = 0
+byte with_array, with_result, with_word, with_constant, zero_left, zero_right
+func byte ^first()
+    return @arr
+end
+proc main()
+    w = @arr
+    with_array = arr == p
+    with_result = first() == p
+    with_word = p == w
+    with_constant = p != START
+    zero_left = 0 == p
+    zero_right = p == 0
+end
+;; expect with_array = 1, with_result = 1, with_word = 1, with_constant = 1, zero_left = 0, zero_right = 0
+
+;; case string-on-the-left-of-a-comparison  rule: PTR-10, CHAR-3
+byte ^p
+byte r
+proc main()
+    r = "ab" == p
+end
+;; error 4:14: A string cannot be compared, it is the address of its text (one character is 'A')
+
+;; case pointer-result-indexed  rule: PTR-8
+byte arr[3] = {5, 6, 7}
+byte r
+func byte ^first()
+    return @arr
+end
+proc main()
+    r = first()[2]
+end
+;; expect r = 7
+
+;; case long-index-of-a-pointer  rule: ARR-9, PTR-15
+byte ^p
+long l = 1
+byte r
+proc main()
+    r = p[l]
+end
+;; error 5:11: Array index must be BYTE or WORD, use LOWW() for a LONG value
+
+
+;; case byte-compared-with-a-pointer  rule: PTR-10
+byte ^p
+byte b
+byte r
+proc main()
+    r = b == p
+end
+;; error 5:11: Invalid pointer comparison
+
+;; case pointer-compared-with-a-small-number  rule: PTR-10
+byte ^p
+byte r
+proc main()
+    r = p == 5
+end
+;; error 4:11: Invalid pointer comparison
+
+;; case number-and-a-pointer  rule: PTR-6
+byte ^p
+word r
+proc main()
+    r = 1 & p
+end
+;; error 4:11: Bitwise operator requires values
+
+;; case struct-compared-with-a-pointer-to-it  rule: EXPR-12
+struct P
+    byte x
+end
+P one
+P ^ptr = @one
+byte r
+proc main()
+    r = one == ptr
+end
+;; error 8:13: Struct comparison requires both operands to be struct values
+
+;; case truth-and-peek-of-a-pointer-to-a-struct  rule: EXPR-14, FN-10
+struct P
+    byte x
+end
+P one = {9}
+P ^ptr = @one
+byte not_null, first
+proc main()
+    not_null = !ptr
+    first = peek(ptr)
+end
+;; expect not_null = 0, first = 9
+

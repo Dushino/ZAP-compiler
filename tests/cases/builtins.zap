@@ -114,3 +114,85 @@ proc main()
     poke($9000, l)
 end
 ;; error 3:5: POKE() value must be BYTE, use LOW()/HIGH()/LOWW()/HIGHW() for LONG values
+
+;; case low-of-a-pointer-to-a-struct  rule: FN-1
+struct P
+    byte x
+end
+P one
+P ^ptr = @one
+byte same
+proc main()
+    same = low(ptr) == low(@one)
+end
+;; expect same = 1
+
+;; case peek-and-poke-through-pointers  rule: FN-7, FN-10
+; A pointer to a long or to a struct is an address of 16 bits.
+struct P
+    byte x
+end
+long l = $12345678
+long ^lp = @l
+P one = {1}
+P ^sp = @one
+byte lowest, written
+proc main()
+    lowest = peek(lp)
+    poke(sp, 7)
+    written = one.x
+end
+;; expect lowest = $78, written = 7, one = {7}
+
+;; case low-word-of-a-pointer-to-a-long  rule: FN-4
+long ^lp
+word r
+proc main()
+    r = loww(lp)
+end
+;; error 4:9: LOWW() requires a LONG argument
+
+;; case high-of-bytes  rule: FN-2
+; The warning is given for a byte variable and a byte field, not for constants: they may be wider in another configuration.
+struct S
+    byte f
+end
+enum E
+    A = 5
+end
+const byte KB = 7
+byte b = 1
+S st
+byte r1, r2, r3, r4
+proc main()
+    st.f = 2
+    r1 = high(b)
+    r2 = high(st.f)
+    r3 = high(KB)
+    r4 = high(E.A)
+end
+;; warning 14:10: HIGH() of a BYTE expression is always 0
+;; warning 15:10: HIGH() of a BYTE expression is always 0
+;; expect r1 = 0, r2 = 0, r3 = 0, r4 = 0
+
+;; case size-of-a-byte-variable  rule: FN-6
+byte b
+word r
+proc main()
+    r = sizeof(b)
+end
+;; error 4:9: SIZEOF expects a struct type
+
+;; case high-of-a-number-and-of-a-field-of-an-element  rule: FN-2
+struct S
+    byte x
+end
+S items[2]
+byte r1, r2
+proc main()
+    items[0].x = 1
+    r1 = high(5)
+    r2 = high(items[0].x)
+end
+;; warning 9:10: HIGH() of a BYTE expression is always 0
+;; expect r1 = 0, r2 = 0

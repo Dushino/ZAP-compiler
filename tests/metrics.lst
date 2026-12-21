@@ -17,6 +17,10 @@ arrays:size-from-a-flat-list                                 27/40 27/40 27/40 2
 arrays:string-that-fills-the-array                           22/33 22/33 20/31 22/33
 builtins:bytes-2-and-3-of-a-long                             36/55 36/55 31/47 31/47
 builtins:every-poke-and-peek-is-performed                    27/41 27/41 27/41 27/41
+builtins:high-of-a-number-and-of-a-field-of-an-element       18/29 20/31 16/27 18/29
+builtins:high-of-bytes                                       28/42 32/46 24/38 26/40
+builtins:low-of-a-pointer-to-a-struct                        29/40 30/40 29/40 30/40
+builtins:peek-and-poke-through-pointers                      57/83 61/88 57/83 59/86
 builtins:peek-reads-one-byte                                 41/63 43/65 41/63 43/65
 builtins:poke-writes-one-byte                                42/65 50/73 42/65 46/69
 calls:address-with-a-call                                    206/359 218/371 173/303 181/311
@@ -93,6 +97,8 @@ enums:members-as-constants                                   60/77 61/77 60/77 6
 enums:negative-value                                         19/30 19/30 19/30 19/30
 enums:one-member-name-in-two-enums                           15/25 15/25 15/25 15/25
 enums:values-from-constants-declared-later                   19/30 19/30 19/30 19/30
+expressions:address-of-a-constant-struct                     23/35 23/35 23/35 23/35
+expressions:address-of-a-routine-is-a-word                   13/23 15/25 13/23 15/25
 expressions:arguments-before-the-call                        91/226 95/232 80/184 84/190
 expressions:arithmetic-in-8-16-and-32-bits                   935/11625 973/11601 898/11529 917/11510
 expressions:array-name-in-arithmetic                         70/166 72/168 69/164 70/166
@@ -100,6 +106,7 @@ expressions:bit-operators-in-8-16-and-32-bits                177/262 179/264 169
 expressions:borrow-reaches-the-high-byte                     46/69 46/69 46/69 46/69
 expressions:caret-in-front-of-a-minus                        36/55 38/57 36/55 38/57
 expressions:comparison-of-constants-above-32-bits            15/25 15/25 13/23 13/23
+expressions:comparison-with-a-constant-is-a-byte             67/81 73/83 67/81 73/83
 expressions:complement-of-a-constant-as-a-condition          71/80 88/90 45/68 47/70
 expressions:complement-of-constants                          45/64 47/66 39/58 41/60
 expressions:constant-comparisons                             39/58 51/70 31/50 49/68
@@ -589,10 +596,14 @@ pointers:last-places-of-the-y-register                       560/77302 572/77866
 pointers:low-of-an-array-name                                55/73 56/73 45/61 46/61
 pointers:negative-distance                                   64/98 64/98 57/89 57/89
 pointers:negative-distance-of-structs                        202/1059 206/1063 196/1050 199/1050
+pointers:number-plus-pointer-and-pointer-minus-number        84/216 84/216 80/210 84/216
 pointers:only-the-first-pointer-is-read                      90/64 95/68 74/61 77/63
 pointers:pointer-field-into-long                             117/242 124/246 92/211 99/218
+pointers:pointer-result-indexed                              40/65 40/65 40/65 40/65
 pointers:pointers-as-truth-values                            391/635 414/647 385/631 400/635
+pointers:pointers-compared-with-addresses-words-and-zero     135/162 144/162 127/157 133/157
 pointers:structs-in-an-array-field                           163/255 163/255 156/247 156/247
+pointers:truth-and-peek-of-a-pointer-to-a-struct             38/53 41/55 38/53 41/55
 runner:code                                                  15/25 15/25 13/23 13/23
 runner:flags-and-variants                                    - 15/25 - 15/25
 runner:interrupts                                            46/3041 50/3039 46/3041 48/3043

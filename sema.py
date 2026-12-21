@@ -27,8 +27,8 @@ def _from_global_symtab(symtab, attr: str):
 
 
 # Size of the struct type or struct variable named by the argument of SIZEOF().
-def _const_sizeof(arg, symtab, struct_registry, node) -> int:
-    """SIZEOF() in a constant expression.  Every caller has a symbol table: the global one knows the structs."""
+def const_sizeof(arg, symtab, struct_registry, node) -> int:
+    """SIZEOF() in a constant expression and in the type check.  Every caller has a symbol table: the global one knows the structs."""
     if not isinstance(arg, Identifier):
         raise SemanticError("SIZEOF expects a struct name", node=node)
     registry: StructRegistry = cast(StructRegistry, struct_registry or _from_global_symtab(symtab, 'struct_registry'))
@@ -91,7 +91,7 @@ def const_literal(expr, symtab=None, struct_registry=None, width: int | None = N
                 raise SemanticError(f"{name}() expects exactly one argument", node=expr)
             arg = expr.args[0]
             if name == "SIZEOF":
-                return IntLiteral(_const_sizeof(arg, symtab, struct_registry, expr))
+                return IntLiteral(const_sizeof(arg, symtab, struct_registry, expr))
             width = const_width(const_literal(arg, symtab, struct_registry))      # no target: the width of its value (EXPR-8)
             value = eval_const_expr(arg, symtab, struct_registry, width) & (1 << 8 * width) - 1  # the bits of a negative number
             shift, mask = {"LOW": (0, 0xFF), "HIGH": (8, 0xFF), "LOWW": (0, 0xFFFF), "HIGHW": (16, 0xFFFF)}[name]

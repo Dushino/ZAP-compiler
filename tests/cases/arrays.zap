@@ -429,3 +429,26 @@ byte a[65535]
 proc main()
     a[65534] = 1
 end
+
+;; case struct-as-an-index  rule: ARR-9
+struct P
+    byte x
+end
+P one
+byte a[2]
+byte r
+proc main()
+    r = a[one]
+end
+;; error 8:11: Array index must be BYTE or WORD, not a struct
+
+;; case index-out-of-an-array-field  rule: ARR-10, STRUCT-10
+struct S
+    byte a[2]
+end
+S st
+proc main()
+    st.a[2] = 1
+end
+;; error 6:10: Array index 2 is out of bounds for struct field dimension 0 with size 2
+
