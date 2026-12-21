@@ -795,3 +795,292 @@ proc main()
     end
 end
 ;; expect s1 = 94950, s2 = 14950
+
+;; case row-index-from-an-element  rule: ARR-11, FOR-11
+; The row is an element of another array: its index or the element itself changes during the loop.
+word grid[3][100]
+byte rows[2] = {0, 2}
+byte i, j
+word n
+long s1, s2, s3
+proc main()
+    n = 0
+    for j = 0 to 3
+        for i = 0 to 100
+            grid[j][i] = n
+            n += 1
+        end
+    end
+    j = 0
+    s1 = 0
+    for i = 0 to 100
+        s1 += grid[rows[j]][i]
+        if i == 49
+            j = 1
+        end
+    end
+    s2 = 0
+    for i = 0 to 100
+        s2 += grid[rows[0]][i]
+        if i == 49
+            rows[0] = 1
+        end
+    end
+    s3 = 0
+    for i = 0 to 100
+        s3 += grid[rows[1]][i]
+    end
+end
+;; expect s1 = 14950, s2 = 9950, s3 = 24950
+
+;; case row-index-from-a-field  rule: ARR-11, STRUCT-12
+; The row is a field of a struct, read through its name or through a pointer, and changed during the loop.
+struct Setup
+    byte row
+    byte other
+end
+word grid[3][100]
+Setup cfg
+Setup ^pc = @cfg
+byte i, j
+word n
+long s1, s2, s3
+proc main()
+    n = 0
+    for j = 0 to 3
+        for i = 0 to 100
+            grid[j][i] = n
+            n += 1
+        end
+    end
+    cfg.row = 1
+    s1 = 0
+    for i = 0 to 100
+        s1 += grid[cfg.row][i]
+    end
+    s2 = 0
+    for i = 0 to 100
+        s2 += grid[cfg.row][i]
+        if i == 49
+            cfg.row = 2
+        end
+    end
+    cfg.row = 0
+    s3 = 0
+    for i = 0 to 100
+        s3 += grid[pc^.row][i]
+        if i == 49
+            cfg.row = 1
+        end
+    end
+end
+;; expect s1 = 14950, s2 = 19950, s3 = 9950
+
+;; case row-index-behind-a-pointer  rule: ARR-11, PTR-3
+; The row is read through a pointer to a variable that the loop changes by its name.
+word grid[3][100]
+byte r
+byte ^pr = @r
+byte i, j
+word n
+long s1, s2
+proc main()
+    n = 0
+    for j = 0 to 3
+        for i = 0 to 100
+            grid[j][i] = n
+            n += 1
+        end
+    end
+    r = 0
+    s1 = 0
+    for i = 0 to 100
+        s1 += grid[pr[0]][i]
+        if i == 49
+            r = 2
+        end
+    end
+    r = 0
+    s2 = 0
+    for i = 0 to 100
+        s2 += grid[pr^][i]
+        if i == 49
+            r = 1
+        end
+    end
+end
+;; expect s1 = 14950, s2 = 9950
+
+;; case row-index-from-an-expression  rule: ARR-11
+word grid[3][100]
+byte i, j, k
+word n
+long s1, s2, s3
+proc main()
+    n = 0
+    for j = 0 to 3
+        for i = 0 to 100
+            grid[j][i] = n
+            n += 1
+        end
+    end
+    k = 0
+    s1 = 0
+    for i = 0 to 100
+        s1 += grid[2 - k][i]
+    end
+    s2 = 0
+    for i = 0 to 100
+        s2 += grid[~k & 1][i]
+        if i == 49
+            k = 1
+        end
+    end
+    s3 = 0
+    for i = 0 to 100
+        s3 += grid[2 - k][i]
+        if i == 49
+            k = 0
+        end
+    end
+end
+;; expect s1 = 24950, s2 = 9950, s3 = 19950
+
+;; case row-index-from-a-call  rule: ARR-11
+byte chosen
+func byte row_of()
+    return chosen
+end
+word grid[3][100]
+byte i, j
+word n
+long s1, s2
+proc main()
+    n = 0
+    for j = 0 to 3
+        for i = 0 to 100
+            grid[j][i] = n
+            n += 1
+        end
+    end
+    chosen = 1
+    s1 = 0
+    for i = 0 to 100
+        s1 += grid[row_of()][i]
+    end
+    s2 = 0
+    for i = 0 to 100
+        s2 += grid[row_of()][i]
+        if i == 49
+            chosen = 2
+        end
+    end
+end
+;; expect s1 = 14950, s2 = 19950
+
+;; case pointers-of-two-loops  rule: ARR-7, ARR-8
+; Both loops walk through arrays of their own; the inner one also reads elements of the outer index.
+byte area[600]
+word other[300]
+word w, j
+long s
+proc main()
+    for w = 0 to 600
+        area[w] = low(w)
+    end
+    for j = 0 to 300
+        other[j] = j
+    end
+    s = 0
+    for w = 0 to 600 step 100
+        for j = 0 to 300 step 50
+            s += other[j] + area[w] + area[w + 1]
+        end
+    end
+end
+;; expect s = 13320
+
+;; case byte-counter-over-a-word-array  rule: ARR-7, FOR-2
+; A byte counter with a bound or a start in a variable: the pointer to the words must not wrap.
+word wa[200]
+byte i, k = 10, n = 150
+long s1, s2, s3
+proc main()
+    for i = 0 to 200
+        wa[i] = i * 3
+    end
+    s1 = 0
+    for i = k to 150
+        s1 += wa[i]
+    end
+    s2 = 0
+    for i = 0 to n step 2
+        s2 += wa[i]
+    end
+    s3 = 0
+    for i = k to n
+        s3 += wa[i]
+    end
+end
+;; expect s1 = 33390, s2 = 16650, s3 = 33390
+
+;; case word-counter-and-a-byte-bound  rule: FOR-1, FOR-3, FOR-10
+byte bn, ends[3] = {0, 7, 200}
+byte k
+word w, v, nw, nd
+proc main()
+    nw = 0
+    nd = 0
+    for k = 0 to 3
+        bn = ends[k]
+        for w = 0 to bn
+            nw += 1
+        end
+        for v = bn to 0 step -1
+            nd += 1
+        end
+    end
+end
+;; expect nw = 207, w = 200, nd = 207, v = 0
+
+;; case large-steps-in-a-row-of-a-large-array  rule: ARR-11, FOR-2
+; The pointer to a row of more than 256 bytes is computed again after a step above 255 or in a variable.
+byte img[3][400]
+byte r
+word w, s = 130
+word s1, s2
+proc main()
+    for r = 0 to 3
+        for w = 0 to 400
+            img[r][w] = low(w) + r
+        end
+    end
+    r = 2
+    s1 = 0
+    for w = 0 to 400 step 300
+        s1 += img[r][w]
+    end
+    s2 = 0
+    w = 0
+    while w < 400
+        s2 += img[r][w]
+        w += s
+    end
+end
+;; expect s1 = 48, s2 = 276
+
+;; case two-distant-elements-of-a-large-array  rule: ARR-7
+; Two elements 400 bytes apart cannot share one pointer.
+word big[400]
+word i
+long s
+proc main()
+    for i = 0 to 400
+        big[i] = i
+    end
+    s = 0
+    for i = 0 to 100
+        s += big[i] + big[i + 200]
+    end
+end
+;; expect s = 29900

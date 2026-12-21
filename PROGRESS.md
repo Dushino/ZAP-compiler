@@ -24,8 +24,10 @@
   the type and counting down to 0, bounds in variables from 0 and down to 0 (0 passes, pages, 65536), byte loops between
   variables, a word counter up to a multiple of 256, counters between variables across 65536, a LONG bound of a WORD counter,
   steps across pages. Cases for the planner of hidden pointers: the pointer of an outer loop in an inner one, steps above 255
-  and in a variable over a large array, a row, a base pointer and a struct element that change during the loop.
-  Planted faults in `codegen_loops.py`: 981 of 1560 noticed (before the step 676).
+  and in a variable over a large array, a row, a base pointer and a struct element that change during the loop; rows from an
+  element, a field, a pointer, an expression and a call that change, the pointers of two loops, a byte counter over a word array,
+  a word counter with a byte bound, large steps in a row of a large array, two distant elements of a large array.
+  Planted faults in `codegen_loops.py`: 1038 of 1560 noticed (before the step 676).
 
 ## Test base, step 11: expressions and conversions (2026-12-21)
 
