@@ -182,8 +182,18 @@ The order follows the risk: first where there is no model today.
       was accepted, a number with 4300 digits ended with a Python exception (also in the interpreter), text behind `#asm` was ignored, an
       open routine at the end of the file had a misleading message; dead code (two token types, three messages, guards) is removed.
       `run_cases.py` can write files without a line end at their end (`;; noeol`).
-- [ ] **9. Preprocessor, modules, command line** (`preprocessor.py`, `module_system.py`, `module_names.py`, `compiler.py`,
-      `cfgparser.py`): takes over `check_directives.py` and `namecombo.py`.
+- [x] **9. Preprocessor, modules, command line** (`preprocessor.py`, `module_system.py`, `module_names.py`, `compiler.py`,
+      `cfgparser.py`): takes over `check_directives.py` and `namecombo.py`. (2026-12-21)
+      *Result:* all rules of DIR, MOD (MOD-11 is new: where a type can be used) and MODIF, PROG-4 and PROG-5 have cases
+      (`tests/cases/directives.zap` 37, `modules.zap` 89); what a case cannot do (no source file, `--version`, the code on the screen, a
+      source that is not UTF-8) is checked by `tests/check_cli.py`, which the measuring tool counts with the cases. Planted faults in the five
+      files: 505 of 511 are noticed (9 harmless ones with their reason), before the step 425 of 884; the 6 others are the message for an
+      expression that is too long, which belongs to step 11. Found: `-O1` removed the bytes of `.incbin`, an unknown local type gave
+      "Expected '='", a source that is not UTF-8 and a start of the zero page with a symbol of ld65 gave Python exceptions, `func main()` in a
+      module was no MOD-2 error, hidden symbols of `lib/NAME/` and a hidden include folder `work/lib`; the documentation said that every
+      pointer is in the zero page. Dead code removed: the line maps of the errors (the identity since the preprocessor keeps the lines),
+      `compile_source()`, unused branches of the configuration parser. `check_directives.py` and `namecombo.py` stay as matrices for
+      `make certify` (step 20); the cases cover their rules.
 - [ ] **10. Declarations and initializers** (`sema.py`, `symbols.py`): all types × global / local / static / const × scalar /
       array / nested / string / struct; too few, too many, too large.
 - [ ] **11. Expressions and conversions** (`sema_expr.py`, `constfold.py`, `codegen_expr.py`): the matrices of

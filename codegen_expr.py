@@ -8159,13 +8159,8 @@ class CodeGen:
         """Generate assembly for a statement node.
         Dispatches to statement-specific emitters.
         """
-        from ast_nodes import IncbinDirective
         # Emit source comment for this statement
         self.emit_src_comment_for_stmt(stmt)
-
-        if isinstance(stmt, IncbinDirective):
-            self.emit(f'.incbin "{stmt.filename}"')
-            return
 
         if isinstance(stmt, AsmBlock):
             self.emit("; ASM_BLOCK_BEGIN")
@@ -8639,6 +8634,13 @@ class CodeGen:
                 return BinaryExpr(UnaryExpr(UnOp.NOT, cond.left), new_op, UnaryExpr(UnOp.NOT, cond.right),
                                   line=cond.line, col=cond.col, filename=cond.filename)
         return None
+
+    # The bytes of a file between the routines (.incbin outside of routines, DIR-8).
+    def emit_incbin(self, filename: str) -> None:
+        """They stand behind the RTS of a routine, where nothing jumps to: the markers of a user block keep the optimiser away."""
+        self.emit("; ASM_BLOCK_BEGIN")
+        self.emit(f'.incbin "{filename}"')
+        self.emit("; ASM_BLOCK_END")
 
     # Branch on the truth value (non-zero) of an expression of any width.
     # Make Z and N reflect A when the code emitted so far does not guarantee it.

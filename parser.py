@@ -1581,7 +1581,10 @@ class Parser:
         """Parse a single statement or directive inside a procedure/function."""
         if self.cur.type == TOK_EOF:
             self.error("Expected END, got end of file")
-        if self.cur.type in (TOK_TYPE, TOK_TYPEMOD):
+        nxt: Token | None = self._peek_next()
+        if self.cur.type == TOK_IDENT and nxt is not None and nxt.type == TOK_IDENT and self.cur.value.upper() not in self.struct_names:
+            self.error(f"Unknown type '{self.cur.value.upper()}'")      # (a statement never begins with two names: a declaration)
+        if self.cur.type in (TOK_TYPE, TOK_TYPEMOD) or self.cur.type == TOK_IDENT and nxt is not None and nxt.type == TOK_IDENT:
             self.error("Local variable declarations must be placed before the first statement in a procedure")
 
         # block terminators must NOT be parsed as statements

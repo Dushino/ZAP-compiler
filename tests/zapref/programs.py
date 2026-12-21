@@ -96,7 +96,7 @@ LITERALS = ["0", "1", "2", "3", "5", "7", "8", "16", "100", "127", "128", "200",
             "Place.NEAR", "Place.FAR", "sizeof(Item)", "sizeof(p1)"]
 ARITHMETIC = ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"]
 LOCALS = ["byte lb", "word lw", "long ll"]          # without a value: a statement that reads them first breaks DECL-11
-STEPS = 20_000                                      # statements of the interpreter: a longer program does not end
+STEPS = 6_000                                       # statements of the interpreter: a longer program does not end (and needs too many cycles)
 COMPARISONS = ["==", "!=", "<", ">", "<=", ">="]
 
 

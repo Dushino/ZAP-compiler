@@ -67,7 +67,7 @@ class Preprocessor:
     def _code(self, line: str, number: int) -> str:
         """Comments are replaced by spaces.  Follows block comments and ASM blocks from line to line."""
         if self._in_asm:
-            code = line.split(';', 1)[0]
+            code = line.partition(';')[0]
             self._in_asm = code.strip().upper() != 'END'
             return code
         code, at = '', 0
@@ -85,13 +85,12 @@ class Preprocessor:
                 break
             at += len(text)
             if text == '/*':
-                self._comment = (number, at - 1)
-                code += '  '
+                self._comment = (number, at - 1)       # (the comment becomes blanks: ljust() above)
                 continue
             code += text
             if text.upper() in ('ASM', '#ASM'):         # the rest of the line belongs to the block
-                tail = line[at:].split(';', 1)[0]
-                self._in_asm = text[0] == '#' or tail.strip().upper() != 'END'
+                tail = line[at:].partition(';')[0]
+                self._in_asm = tail.strip().upper() != 'END'          # (`asm end` in one line is an empty block)
                 return code + tail
         return code
 
@@ -187,6 +186,5 @@ class Preprocessor:
             error(f"Second .else for the conditional in line {top.line}")
         top.has_else = True
         top.active = stack[-2].active and not top.matched
-        top.matched = top.matched or top.active
         self._in_asm = top.in_asm
         return True

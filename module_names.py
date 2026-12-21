@@ -41,7 +41,8 @@ def _global_names(program: Program) -> Iterator[tuple[str, str, Any, bool]]:
 # A name must not be declared twice in the whole program.
 def check_global_names(program: Program) -> None:
     """The error is reported at the later declaration; files are ordered as they are included."""
-    files: list[str] = (program.debug or {}).get('file_order') or []
+    assert program.debug is not None                # (made by build_program())
+    files: list[str] = program.debug['file_order']
     order = {name: i for i, name in enumerate(files)}
     found = [(order.get(node.filename, len(order)), node.line, node.col, name, kind, node)
              for name, kind, node, _ in _global_names(program)]
@@ -69,14 +70,14 @@ def separate_private_names(modules: list) -> None:
             private = m.is_module and noexport and owners.get(name, {}).get(m.filepath, True)
             owners.setdefault(name, {})[m.filepath] = private
         taken |= {d.name.upper() for r in m.program.procs if isinstance(r, (ProcDecl, FuncDecl)) for d in _local_nodes(r)}
-        taken |= {s.upper() for s in m.defined_symbols or ()}
+        taken |= {s.upper() for s in m.defined_symbols}
     taken |= owners.keys()
     renames: dict[str, dict[str, str]] = {}         # file → name: internal name
     for name, files in owners.items():
         private = [f for f, p in files.items() if p]
-        if len(files) > 1:
-            for f in private if len(private) < len(files) else private[1:]:
-                renames.setdefault(f, {})[name] = ''
+        # (a file that is alone with its name, or the first of only private ones, keeps it)
+        for f in private if len(private) < len(files) else private[1:]:
+            renames.setdefault(f, {})[name] = ''
     for m in modules:
         names = renames.get(m.filepath, {})
         module = re.sub(r'\W', '_', m.module_name or '', flags=re.ASCII).upper()
@@ -101,7 +102,7 @@ def _local_nodes(routine) -> list:
 # Change the names of global identifiers and every use of them in one file.
 def _rename_globals(m, names: dict[str, str]) -> None:
     """names: upper case → internal name.  The debug maps of the file follow."""
-    program, debug = m.program, m.program.debug or {}
+    program, debug = m.program, m.program.debug
     label = re.compile(r'"[^"\n]*"|(?<![\w$@.])_(' + '|'.join(map(re.escape, names)) + r')(?!\w)', re.IGNORECASE)
 
     def asm(text: str) -> str:
@@ -144,12 +145,11 @@ def _rename_globals(m, names: dict[str, str]) -> None:
     m.procedures = [p for p in program.procs if isinstance(p, ProcDecl)]
     m.functions = [p for p in program.procs if isinstance(p, FuncDecl)]
 
-    stmt_src: dict = debug.get('stmt_src') or {}
+    stmt_src: dict = debug['stmt_src']
     for new, info in [(new, stmt_src.pop(id(old))) for old, new in moved if id(old) in stmt_src]:
         stmt_src[id(new)] = info
     for key in ('global_decl_src', 'proc_src', 'local_decl_src'):
-        if debug.get(key):
-            debug[key] = {_renamed_key(k, names): v for k, v in debug[key].items()}
+        debug[key] = {_renamed_key(k, names): v for k, v in debug[key].items()}
 
 
 # Key of a debug map: a global name, or (routine, local variable).

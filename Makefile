@@ -88,7 +88,7 @@ tests: clean
 
 
 # The small cases in tests/cases: `make cases`, `make cases CASES="loops:step* initializers"`
-RUN_CASES = python3 tests/check_runner.py && python3 tests/run_cases.py $(if $(JOBS),--jobs $(JOBS)) $(CASES)
+RUN_CASES = python3 tests/check_runner.py && python3 tests/check_cli.py && python3 tests/run_cases.py $(if $(JOBS),--jobs $(JOBS)) $(CASES)
 .PHONY: cases metrics measure
 cases:
 	@$(RUN_CASES)

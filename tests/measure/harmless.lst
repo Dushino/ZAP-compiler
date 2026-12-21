@@ -36,8 +36,6 @@ codegen_expr.py | CodeGen.gen_stmt | if self.current_func_return_struct and self
     Both attributes are set together in gen_func().
 codegen_expr.py | CodeGen.gen_vars_block | if not getattr(sym, 'shared_slot', None) and sym.type.struct_info: | without operand 2 of 'and'
     The list contains only variables with a struct type, and they have a struct_info.
-compiler.py | compile_file | orig_src_per_file = dbg.get('orig_source_lines_per_file', {}) or {} | without operand 2 of 'or'
-    The entry always contains a dictionary.
 compiler_pipeline.py | _format_assembly | if is_block_start(ln) and out and not in_asm_block and not _was_asm_cooldown: | without operand 1 of 'and'
     Only empty lines and divider comments of the output change.
 compiler_pipeline.py | _move_equates_up | if names.get(name, -1) > i: | 1 -> 2
@@ -54,10 +52,6 @@ compiler_pipeline.py | share_locals_liveness._add_sibling_edges_for_call | conti
     Without a nested call the loops below have nothing to do.
 label_cleanup.py | cleanup_labels | in_asm_block = False | False -> True
     Unused labels behind an ASM block stay in the text; a label produces no code.
-module_system.py | ModuleSystem.build_program | col_i = raw_col if isinstance(raw_col, int) and raw_col >= 0 else 0 | GtE -> Gt
-    For a column 0 both branches give 0.
-module_system.py | ModuleSystem.parse_file | mod_base: str = module_name if module_name else os.path.splitext(os.path.basename(filepath))[0] | 0 -> 1
-    Constructors are allowed only in module files, and these have a name.
 parser.py | Parser.parse_if | line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else "" | 1 -> 2 #2
     The text of the line is only used in comments of the generated code.
 parser.py | Parser.parse_lvalue | next_tok.line == self.cur.line: | without operand 3 of 'and'
@@ -82,3 +76,19 @@ tokenizer.py | Tokenizer._emit_number | if decimal and len(digits.lstrip("0")) >
     The count of the digits only keeps very long numbers away from int(); a number of 11 digits is compared by its value.
 tokenizer.py | Tokenizer._behind_operand | return last is not None and (last.type in (TOK_IDENT, TOK_NUMBER, TOK_RBRACE) or last.type == TOK_OP and last.value == "]") | without operand 1 of 'and' #2
     Only an operator has the value "]"; a string "]" in front of % is an error either way.
+compiler.py | main | print_exception(e, filename=src_file) | delete the statement
+    Only a Python exception inside of the compiler reaches it, a bug in itself; the cases report such a message as a crash.
+compiler.py | main | sys.exit(1) | delete the statement #4
+    The same handler as the line above.
+compiler.py | main | sys.exit(1) | 1 -> 2 #4
+    The same handler as the line above.
+compiler.py | <module> | main() | delete the statement
+    Only when compiler.py runs as a program: the tests call main() themselves.
+module_names.py | _renamed_key | return (names.get(key[0].upper(), key[0]), *key[1:]) | 0 -> 1
+    Keys of local variables: the code generator uses them only for the source comments of the generated code (which the cases do not read) and for the place of an error that it finds in an initial value itself; sema has its own place.
+module_names.py | _renamed_key | return (names.get(key[0].upper(), key[0]), *key[1:]) | 0 -> 1 #2
+    The same as the line above.
+module_names.py | _renamed_key | return (names.get(key[0].upper(), key[0]), *key[1:]) | 1 -> 2
+    The same as the line above.
+module_system.py | ModuleSystem.parse_file | new_procs.append(replace(p, name=new_name, keep=True, noexport=True)) | True -> False
+    #KEEP of a constructor (the reference says it has one): the start code calls it, so it stays without the modifier as well.

@@ -28,8 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `sizeof()` of a pointer to a struct or of an array of structs is an error, as the reference says (it gave the size of the struct).
 - A `switch` without `case` and `default` is allowed, as in the grammar and in C: its value is evaluated, nothing else happens.
 - `.include` inside of a routine is an error, like `.incbin` and `.module` there; the declarations of an included file are always global.
+- A file below a folder `lib/NAME/` no longer gets the symbol NAME defined while it is read, and `work/lib` is no longer searched
+  without `-I`: neither was documented.
+- A function `main()` in a module is the error "Modules may not define 'main'", like a procedure.
 - A string and a character literal end in their line, as in C: a line end inside of them is an error (`\n` is written for it).
 - Behind `#asm` only further modifiers and a comment can stand in the line of the head; other text was ignored.
+- An unknown type in a local declaration is reported as "Unknown type 'FOO'" (it was "Expected '=', got identifier" at the variable);
+  `if x then` reports `then` in its own line.
 - A constant part of an expression with more than 32 bits is an error: `l + (1 << 40)` cut it without a message. The same holds for
   the operands of a constant part whose value depends on the width (`-200 >> (5 << 1000)`, `-5 / 65536`): it is computed like a run-time
   part, in the width of the expression, and counts by its widest operand. A number above 64 bits is reported with its number of bits.
@@ -79,6 +84,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `'\012'` is the octal escape 10 (it was an error, and `"\0123"` gave 0, '1', '2', '3'); `\0` followed by octal digits is one escape.
 - `'é'` and other characters above 127 in a character literal are an error, as in strings (the code point was taken as its value).
 - A decimal number with more than 4300 digits gave a Python exception instead of "does not fit in 32 bits".
+- `-O1` removed the bytes of `.incbin` between two routines as unreachable code.
+- A source file that is not UTF-8 is reported at the place of the byte ("The source is not a UTF-8 text"); it gave a Python exception.
+- A start of the zero page that ld65 computes (`start = %S + 2`) gave a Python exception with `-cfg`.
 - A routine that is still open at the end of the file is reported as "Expected END, got end of file" (it was "Expected identifier or '('
   in assignment target"); errors in escapes are reported at the backslash.
 - **`high(f())` with a function that returns a `byte` did not call the function.**

@@ -1,1 +1,1 @@
-4:9: error: Expected '=', got identifier
+3:16: error: Unknown type 'THEN'

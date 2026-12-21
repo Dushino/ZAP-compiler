@@ -30,7 +30,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Names](../docs/ZAP_LANGUAGE_REFERENCE.md#names)
 
-- **LEX-3** (-) A name belongs to one identifier: two global variables, constants, procedures, functions, structs, unions or enums cannot have the same name, also when they are of different kinds.
+- **LEX-3** (-) A name belongs to one identifier: two global variables, constants, procedures, functions, structs, unions or enums cannot have the same name, also when they are of different kinds. A global variable, constant, procedure or function cannot have the name of a symbol of `.define` or `-D`.
 - **LEX-4** (+) A parameter or a local variable hides a global identifier with the same name in its routine.
 - **LEX-5** (+) `E.MEMBER` and `sizeof(S)` mean the enum and the struct, also when a local variable has the name `E` or `S`, unless this variable is a struct.
 
@@ -670,7 +670,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Pointer Constraints](../docs/ZAP_LANGUAGE_REFERENCE.md#pointer-constraints)
 
-- **PTR-14** (+) Pointers without a fixed address are in the zero page.
+- **PTR-14** (+) Pointers without a fixed address are in the zero page as long as there is room; the others are in BSS and are copied into the zero page for every access.
 
 ### [Pointers as Arrays](../docs/ZAP_LANGUAGE_REFERENCE.md#pointers-as-arrays)
 
@@ -680,7 +680,7 @@ The sign behind the number says what the tests have to show:
 
 ### [.module Directive](../docs/ZAP_LANGUAGE_REFERENCE.md#module-directive)
 
-- **MOD-1** (+-) `.module "name"` makes a file a module; the name is in double quotes.
+- **MOD-1** (+-) `.module "name"` makes a file a module; the name is in double quotes, and two modules have different names.
 - **MOD-2** (-) A module has no `main()`.
 - **MOD-3** (+) `--module` checks a module alone.
 
@@ -705,6 +705,7 @@ The sign behind the number says what the tests have to show:
 ### [Files That Include Each Other](../docs/ZAP_LANGUAGE_REFERENCE.md#files-that-include-each-other)
 
 - **MOD-10** (+-) Two files can include each other; structs, unions and enums of one of them are then unknown in the other.
+- **MOD-11** (+-) A struct, union or enum is a type only in its file and in the files that include it, also through others; variables, constants, routines, enum members and `sizeof()` are known in every file.
 
 ## DIR — Directives
 
@@ -760,7 +761,7 @@ The sign behind the number says what the tests have to show:
 
 ### [256-Byte Zero-Page Limit](../docs/KNOWN_LIMITATIONS.md#256-byte-zero-page-limit)
 
-- **PROG-3** (-) Too many pointers for the zero page are an error.
+- **PROG-3** (-) `#ZP` variables, local scalars and the variables of the compiler that do not fit into the zero page are an error.
 
 ### [Compile to Assembly](../docs/ZAP_LANGUAGE_REFERENCE.md#compile-to-assembly)
 

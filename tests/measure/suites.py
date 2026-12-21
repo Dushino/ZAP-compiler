@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
+import check_cli                                            # noqa: E402
 import run_cases                                            # noqa: E402
 import run_tests                                            # noqa: E402
 from run_cases import Case, Result, VARIANTS                # noqa: E402
@@ -31,11 +32,12 @@ class Test:
     fails: bool                     # the compiler has to reject it
     case: Case | None = None
     source: Path | None = None      # of an older test, relative to ROOT
+    cli: check_cli.Cli | None = None    # a check of the command line (tests/check_cli.py)
 
     @property
     def is_old(self) -> bool:
         """tests/pass or tests/fail"""
-        return self.case is None
+        return self.source is not None
 
 
 # All tests.
@@ -44,6 +46,7 @@ def all_tests(suite: str = "all") -> list[Test]:
     tests = []
     if suite in ("cases", "all"):
         tests += [Test(case.title, case.variants, case.fails, case=case) for case in run_cases.select_cases([], run_cases.CASES)]
+        tests += [Test(f"cli:{cli.name}", ["default"], cli.status != 0, cli=cli) for cli in check_cli.CHECKS]
     if suite in ("old", "all"):
         for source in sorted((ROOT / "tests").glob("pass/*/*.zap")) + sorted((ROOT / "tests").glob("fail/*/*.zap")):
             source = source.relative_to(ROOT)
@@ -56,6 +59,8 @@ def compile_test(test: Test, variant: str, compiler, folder: Path) -> tuple[list
     """Problems and the generated code."""
     if test.case:
         return run_cases.compile_variant(test.case, variant, compiler, folder)
+    if test.cli:
+        return check_cli.check(test.cli, compiler, folder), None
     assert test.source is not None
     code_file = folder / f"{variant}.s"
     code_file.unlink(missing_ok=True)
@@ -109,8 +114,10 @@ def execute_test(test: Test, variant: str, code_file: Path, simulator, headers: 
 
 # Generated code without the lines that only contain a comment.
 def bare_code(code_file: Path) -> str:
-    """Two programs with the same text behave in the same way."""
-    return "\n".join(line for line in code_file.read_text(encoding="utf-8").splitlines() if line and not line.startswith(";"))
+    """Two programs with the same text behave in the same way.  The folder of the program is left out of the paths (`.incbin`):
+    every run has another one."""
+    text = code_file.read_text(encoding="utf-8").replace(str(code_file.parent), "")
+    return "\n".join(line for line in text.splitlines() if line and not line.startswith(";"))
 
 
 # How many values a test compares.
@@ -118,6 +125,8 @@ def checked_values(test: Test) -> int:
     """Bytes of the memory dump, or expected variables of a case; 0 for a rejected program."""
     if test.case:
         return len(test.case.values) + len(test.case.code)
+    if test.cli:
+        return 1
     assert test.source is not None
     if test.fails:
         return 0
@@ -132,7 +141,6 @@ def expected_messages(tests: list[Test]) -> list[str]:
     for test in tests:
         if test.case:
             messages += test.case.messages
-        elif test.fails:
-            assert test.source is not None
+        elif test.fails and test.source is not None:
             messages += (ROOT / test.source).with_suffix(".err").read_text(encoding="utf-8").splitlines()
     return [re.sub(r"^.*?\d+:\d+: (?:error|warning|info): ", "", message).strip() for message in messages if message.strip()]

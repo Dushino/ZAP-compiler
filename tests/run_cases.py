@@ -69,6 +69,7 @@ class Case:
     interrupts: dict[str, list[int]] = field(default_factory=lambda: {"irq": [], "nmi": []})
     cycles: int = MAX_CYCLES
     eol: bool = True                                    # the files end with a line end (`;; noeol`: not)
+    compile_only: bool = False                          # `;; compile`: not linked and not run, for example a module
 
     # Text of one of its files.
     def text(self, lines: list[str]) -> str:
@@ -176,7 +177,7 @@ def read_option(case: Case, word: str, text: str) -> None:
                 raise CaseError(f"variable = value expected, not {part!r}")
             case.values.append((name.strip(), value.strip()))
     elif word in ("error", "warning", "info"):
-        place = re.match(r"(?:([\w./-]+):)?(\d+):(\d+): \S", text)
+        place = re.match(r"(?:([\w./-]+|<cli>):)?(\d+):(\d+): \S", text)
         if not place:
             raise CaseError(f"line:column: message expected, not {text!r}")
         name = place[1] or next(iter(case.files))
@@ -203,6 +204,8 @@ def read_option(case: Case, word: str, text: str) -> None:
         case.cycles = number(text)
     elif word == "noeol":
         case.eol = False
+    elif word == "compile":
+        case.compile_only = True
     else:
         raise CaseError(f"unknown option ';; {word}'")
 
@@ -237,7 +240,7 @@ def read_cases(path: Path) -> list[Case]:
             source.append(line)
         for case in cases:
             place = case.line
-            if not case.fails and not case.values and not case.code:
+            if not case.fails and not case.values and not case.code and not case.compile_only:
                 raise CaseError(f"case '{case.name}' expects nothing")
             if case.fails and (case.values or case.code):
                 raise CaseError(f"case '{case.name}' expects an error and results")
@@ -299,7 +302,7 @@ def compile_case(compiler, arguments: list[str]) -> tuple[int, str]:
 # Messages of the compiler with the names of the files as in the case.
 def message_lines(output: str, folder: Path) -> list[str]:
     """Without the directory."""
-    return [line.replace(f"{folder}{os.sep}", "") for line in output.splitlines() if line.strip()]
+    return [line.replace(f"{folder}{os.sep}", "") for line in output.splitlines() if line.strip() and not line.startswith("Usage: zapc ")]
 
 
 # Differences between the expected and the printed messages.
@@ -467,7 +470,7 @@ def compile_variant(case: Case, variant: str, compiler, folder: Path) -> tuple[l
         path.write_text(case.text(lines), encoding="utf-8")
     source, code_file = folder / next(iter(case.files)), folder / f"{variant}.s"
     code_file.unlink(missing_ok=True)
-    status, output = compile_case(compiler, [*VARIANTS[variant], *case.flags, str(source), "-o", str(code_file)])
+    status, output = compile_case(compiler, [*VARIANTS[variant], *case_flags(case, folder), str(source), "-o", str(code_file)])
     problems = check_messages(case, output, folder)
     if status and not case.fails and not problems:
         problems.append(f"the compiler ended with {status}")
@@ -476,6 +479,12 @@ def compile_variant(case: Case, variant: str, compiler, folder: Path) -> tuple[l
     if case.fails and code_file.exists():
         problems.append("the compiler wrote code in spite of the error")
     return problems, None if case.fails or status else code_file
+
+
+# The options of a case; a file or folder of the case is given with its path.
+def case_flags(case: Case, folder: Path) -> list[str]:
+    """`;; flags -cfg small.cfg` with `;; file small.cfg`; the files are written already."""
+    return [str(folder / flag) if not flag.startswith("-") and (folder / flag).exists() else flag for flag in case.flags]
 
 
 # Assemble and link a program of the compiler.
@@ -497,7 +506,9 @@ def make_headers(folder: Path) -> None:
 
 # Run the generated code of one variant.
 def execute_variant(case: Case, variant: str, code_file: Path, simulator, headers: Path) -> Result:
-    """Everything in this process except the tools of cc65."""
+    """Everything in this process except the tools of cc65; a case that is only compiled has its code checked."""
+    if case.compile_only:
+        return Result(check_code(case, code_file.read_text(encoding="utf-8")))
     failed = link_program(code_file, variant, headers)
     if failed:
         return Result([failed])

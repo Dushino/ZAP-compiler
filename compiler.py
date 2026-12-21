@@ -6,60 +6,28 @@
 
 """ZAP compiler CLI entry point.
 
-Provides compile_source() for in-memory compilation and compile_file()
-for file-based compilation with module resolution.  Also contains the
-main() argument parser that drives the compiler from the command line.
+Provides compile_file() for file-based compilation with module resolution.
+Also contains the main() argument parser that drives the compiler from
+the command line.
 """
 
-from errors import CompileError, print_error, print_exception
-from parser import Parser
+from errors import CompileError, print_exception
 from compiler_pipeline import compile_program
 from module_system import ModuleSystem
-from preprocessor import Preprocessor, valid_symbol
+from preprocessor import valid_symbol
 import os
 import sys
-from typing import NoReturn
+from typing import Iterable, NoReturn
 from version import __version__
 
-def compile_source(src: str, *, target_6502: bool = False, predefined_symbols: set[str] | None = None, command_line: str | None = None, enable_peephole: bool = False, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS", seg_code: str = "CODE", zp_start: int = 0) -> str:
-    """Compile ZAP source text to assembly output."""
-    # Strip UTF-8 BOM if present
-    if src.startswith('\ufeff'):
-        src = src[1:]
-
-    # Ensure parser filename is defined even if exceptions occur before parser construction
-    parser_filename = None
-
-    try:
-        # Apply preprocessor
-        preprocessor = Preprocessor(predefined_symbols)
-        src, defined_symbols = preprocessor.process(src)
-        
-        parser = Parser(src, filename="<input.zap>")
-        parser_filename = getattr(parser, "filename", None)
-        program = parser.parse_program()
-        return compile_program(program, target_6502=target_6502, command_line=command_line, defined_symbols=defined_symbols, enable_peephole=enable_peephole, seg_zp=seg_zp, seg_bss=seg_bss, seg_code=seg_code, zp_start=zp_start)
-
-    except CompileError as e:
-        if e.line is not None:
-            # Prefer attached source text if provided
-            src_text = e.source_text or src
-            # Prefer filename attached to the error; otherwise fall back to the parser if available
-            fname = getattr(e, "filename", None) or parser_filename
-            print_error(src_text, e.line, e.col, e.message, filename=fname, severity="error")
-        else:
-            print_exception(e, filename=parser_filename)
-        sys.exit(1)
-
-
-def compile_file(filepath: str, *, target_6502: bool = False, predefined_symbols: set[str] | None = None, command_line: str | None = None, include_dirs: list[str] | None = None, enable_peephole: bool = False, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS", seg_code: str = "CODE", module_mode: bool = False, zp_start: int = 0) -> str:
+def compile_file(filepath: str, *, target_6502: bool = False, predefined_symbols: set[str] | None = None, command_line: str | None = None, include_dirs: Iterable[str] = (), enable_peephole: bool = False, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS", seg_code: str = "CODE", module_mode: bool = False, zp_start: int = 0) -> str:
     """Compile a source file with module resolution enabled."""
     try:
         # Get base directory for resolving includes
         base_dir = os.path.dirname(os.path.abspath(filepath))
         
         # Create module system with include directories
-        module_sys = ModuleSystem(base_dir, predefined_symbols=predefined_symbols, include_dirs=include_dirs or [])
+        module_sys = ModuleSystem(base_dir, predefined_symbols=predefined_symbols, include_dirs=include_dirs)
         
         # Build program with all dependencies
         program, defined_symbols = module_sys.build_program(filepath)
@@ -68,83 +36,7 @@ def compile_file(filepath: str, *, target_6502: bool = False, predefined_symbols
         return compile_program(program, target_6502=target_6502, command_line=command_line, defined_symbols=defined_symbols, enable_peephole=enable_peephole, seg_zp=seg_zp, seg_bss=seg_bss, seg_code=seg_code, module_mode=module_mode, zp_start=zp_start)
     
     except CompileError as e:
-        # If we have the parsed/linked program available, attempt to remap the
-        # error (which carries cleaned-source line numbers) back to the original
-        # source file/line using per-file mappings collected by ModuleSystem.
-        try:
-            program_local = locals().get("program")
-            dbg = program_local.debug if program_local and getattr(program_local, 'debug', None) else {}
-            file_lines = dbg.get('file_lines', {}) or {}
-            per_file_stmt_pos = dbg.get('per_file_stmt_pos', {}) or {}
-            orig_map_per_file = dbg.get('orig_line_map_per_file', {}) or {}
-            orig_src_per_file = dbg.get('orig_source_lines_per_file', {}) or {}
-
-            mapped = False
-            # If error already names a file and mapping exists, remap
-            if getattr(e, 'filename', None) and getattr(e, 'line', None) and e.filename in orig_map_per_file and not getattr(e, '_line_mapped', False):
-                omap = orig_map_per_file.get(e.filename)
-                ln = getattr(e, 'line', None)
-                # Ensure ln and omap are valid before indexing
-                if ln is not None and omap is not None and 1 <= ln <= len(omap):
-                    e.line = omap[ln - 1]
-                    e.source_text = "\n".join(orig_src_per_file.get(e.filename, []))
-                    mapped = True
-
-                # Try to find a file whose cleaned source contains a matching stmt position
-                if not mapped and (getattr(e, 'line', None) is not None):
-                    clen = getattr(e, 'line', None)
-                    ccol = getattr(e, 'col', None)
-                    for fname, positions in per_file_stmt_pos.items():
-                        for (pln, pcol, _text) in positions:
-                            # Ensure cleaned line is valid before comparing
-                            if clen is not None and pln == clen and (ccol is None or pcol == ccol):
-                                omap = orig_map_per_file.get(fname)
-                                # Ensure we have an original-map to index into
-                                if omap is not None and clen is not None and 1 <= clen <= len(omap):
-                                    e.line = omap[clen - 1]
-                                    e.filename = fname
-                                    e.source_text = "\n".join(orig_src_per_file.get(fname, []))
-                                else:
-                                    e.filename = fname
-                                    e.source_text = "\n".join(file_lines.get(fname, []) or [])
-                                mapped = True
-                                break
-                        if mapped:
-                            break
-
-                # Fallback: guess by inclusion (cleaned-line <= file length)
-                if not mapped and (getattr(e, 'line', None) is not None):
-                    clen = getattr(e, 'line', None)
-                    for fname, lines in file_lines.items():
-                        if clen is not None and clen <= len(lines or []):
-                            omap = orig_map_per_file.get(fname)
-                            if omap is not None and clen is not None and 1 <= clen <= len(omap):
-                                e.line = omap[clen - 1]
-                                e.filename = fname
-                                e.source_text = "\n".join(orig_src_per_file.get(fname, []))
-                            else:
-                                e.filename = fname
-                                e.source_text = "\n".join(lines or [])
-                            mapped = True
-                            break
-        except (KeyError, IndexError, AttributeError, TypeError, ValueError):
-            # Remapping is best-effort — if it fails, keep the original error
-            pass
-
-        # Prefer attached source text (e.g., preprocessed/cleaned) if available
-        src = getattr(e, "source_text", None)
-        if src is None:
-            # Fallback: read original file
-            try:
-                with open(filepath, encoding='utf-8-sig') as f:
-                    src = f.read()
-            except (OSError, UnicodeDecodeError):
-                src = None
-        if e.line is not None and src is not None:
-            fname = getattr(e, "filename", None) or filepath
-            print_error(src, e.line, e.col, e.message, filename=fname, severity="error")
-        else:
-            print_exception(e, filename=filepath)
+        print_exception(e, filename=filepath)
         sys.exit(1)
 
 
@@ -299,9 +191,7 @@ def main() -> None:
         # Write to file if requested, else print to stdout
         if out_file:
             # Ensure parent directory exists (Makefile creates it; be safe here too)
-            out_dir = os.path.dirname(os.path.abspath(out_file))
-            if out_dir and not os.path.isdir(out_dir):
-                os.makedirs(out_dir, exist_ok=True)
+            os.makedirs(os.path.dirname(os.path.abspath(out_file)), exist_ok=True)
             with open(out_file, "w", encoding="utf-8") as f:
                 f.write(output)
         else:

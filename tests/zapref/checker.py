@@ -83,10 +83,14 @@ Info = VariableInfo | EnumInfo | StructInfo | RoutineInfo
 class Checker:
     """A program of one file."""
 
-    def __init__(self, declarations: list[t.Declaration], modules: dict[str, str] | None = None, order: list[str] | None = None) -> None:
-        """check_program() does the work.  modules: file → name of its module; order: the files, those that are included first."""
+    def __init__(self, declarations: list[t.Declaration], modules: dict[str, str] | None = None, order: list[str] | None = None,
+                 types: dict[str, set[str]] | None = None, module: bool = False, symbols: set[str] | None = None) -> None:
+        """check_program() does the work.  modules: file → name of its module; order: the files, those that are included first;
+        types: file → the files whose structs, unions and enums it can use as types (MOD-11)."""
         self.declarations = declarations
-        self.modules, self.order = modules or {}, order or []
+        self.modules, self.order, self.types = modules or {}, order or [], types or {}
+        self.module = module                                # --module: a module alone, without main()
+        self.symbols = symbols or set()                     # of .define and -D, at the end of the preprocessor
         self.names: dict[str, Info] = {}                    # global names; a private one of a module is NAME\0file
         self.structs: dict[StructKind, StructInfo] = {}
         self.constructors: list[RoutineInfo] = []           # in the order in which they run (MOD-6)
@@ -120,7 +124,7 @@ class Checker:
             if isinstance(info, RoutineInfo):
                 self.check_routine(info)
         self.attempt(self.check_interrupts)
-        if not isinstance(self.names.get("MAIN"), RoutineInfo):
+        if not self.module and not isinstance(self.names.get("MAIN"), RoutineInfo):
             self.problems.append(Rejected("CALL-1", Place("", 0, 0), "there is no main()"))
         return self.problems
 
@@ -144,6 +148,8 @@ class Checker:
         if other is not None and (private or other.node.place.file == file or f"{node.name}\0{file}" not in self.names):
             raise Rejected("CALL-23" if isinstance(node, t.Routine) and isinstance(other, RoutineInfo) else "LEX-3",
                            node.place, f"{node.name} is declared twice")
+        if isinstance(node, (t.Variable, t.Routine)) and node.name in self.symbols:
+            raise Rejected("LEX-3", node.place, f"{node.name} is a symbol of .define")
         if isinstance(node, t.Routine) and node.name in BUILTIN:
             raise Rejected("FN-11", node.place, f"{node.name} is a built-in function")
         if isinstance(node, t.Routine) and node.name == "MAIN" and file in self.modules:
@@ -167,11 +173,18 @@ class Checker:
 
     # Labels of private variables whose names other files use, too.
     def name_labels(self) -> None:
-        """As the compiler names them in the generated code: NAME__MODULE."""
-        for key, info in self.names.items():
-            name, _, file = key.partition("\0")
-            if file and isinstance(info, VariableInfo) and sum(other.partition("\0")[0] == name for other in self.names) > 1:
-                info.label = f"{name}__{self.modules[file].upper()}"
+        """NAME__MODULE (reference, "Names"): other characters than letters, digits and _ become _, a taken label gets a number."""
+        taken = {key.partition("\0")[0] for key in self.names}
+        for file in self.order:
+            for key, info in self.names.items():
+                name, _, owner = key.partition("\0")
+                if owner == file and isinstance(info, VariableInfo) and sum(other.partition("\0")[0] == name for other in self.names) > 1:
+                    label = f"{name}__{re.sub(r'[^A-Za-z0-9_]', '_', self.modules[file]).upper()}"
+                    number = 1
+                    while label + (str(number) if number > 1 else "") in taken:
+                        number += 1
+                    info.label = label + (str(number) if number > 1 else "")
+                    taken.add(info.label)
 
     # What a global name means in the file of a place.
     def global_info(self, name: str, place: Place) -> Info | None:
@@ -212,6 +225,8 @@ class Checker:
             kind: Kind = NUMBERS[name.name]
         else:
             info = self.global_info(name.name, name.place)
+            if isinstance(info, (EnumInfo, StructInfo)) and info.node.place.file not in self.types.get(name.place.file, {info.node.place.file}):
+                raise Rejected("MOD-11", name.place, f"{name.name} is a type of a file that this file does not include")
             if isinstance(info, EnumInfo):
                 if info.node.base not in NUMBERS:
                     raise Rejected("ENUM-2", info.node.place, f"an enum cannot have the type {info.node.base}")

@@ -10,13 +10,28 @@ Module system for handling .module and .include directives
 import os
 import re
 from dataclasses import dataclass, field, replace
-from typing import cast
+from typing import Iterable, cast
 from parser import Parser
 from ast_nodes import Program, Declaration, ProcDecl, FuncDecl, StructDef, EnumDecl
 from preprocessor import Preprocessor
-from errors import SemanticError
+from errors import CompileError, SemanticError
 from module_names import separate_private_names
 
+
+
+# The text of a source file (PROG-9): UTF-8, with or without a byte order mark.
+def read_source(filepath: str) -> str:
+    """A byte that is not UTF-8 is an error at its place."""
+    with open(filepath, 'rb') as f:
+        data: bytes = f.read()
+    try:
+        return data.decode('utf-8-sig')
+    except UnicodeDecodeError as e:
+        line_start: int = data.rfind(b'\n', 0, e.start) + 1
+        err = SemanticError(f"The source is not a UTF-8 text: byte ${data[e.start]:02X}", line=data.count(b'\n', 0, e.start) + 1,
+                            col=e.start - line_start + 1)
+        err.filename = filepath
+        raise err from None
 
 @dataclass
 class ModuleInfo:
@@ -30,7 +45,7 @@ class ModuleInfo:
     # Preserve original top-level items order (procs, funcs, directives)
     top_level_items: list
     includes: list[str]  # List of included module names
-    defined_symbols: set[str] | None = None  # Preprocessor .define symbols
+    defined_symbols: set[str] = field(default_factory=set)  # Preprocessor .define symbols
     program: Program | None = None
     # Exported type names (STRUCT/ENUM), uppercase. Includes transitive exports from dependencies.
     exported_types: set[str] = field(default_factory=set)
@@ -41,57 +56,22 @@ class ModuleSystem:
     Manages module loading and dependency resolution
     """
     
-    def __init__(self, base_path: str = ".", predefined_symbols: set[str] | None = None, include_dirs: list[str] | None = None) -> None:
+    def __init__(self, base_path: str = ".", predefined_symbols: set[str] | None = None, include_dirs: Iterable[str] = ()) -> None:
         """Initialize module resolution with base path and include dirs."""
         self.base_path: str = os.path.abspath(base_path)
         self.loaded_modules: dict[str, ModuleInfo] = {}
         self.include_stack: list[str] = []  # For circular dependency detection
         self.preprocessor = Preprocessor(predefined_symbols)  # Shared preprocessor for all modules
-        # Normalize include directory paths
-        # Note: include_dirs are relative to the current working directory, not base_path
-        if include_dirs is None:
-            # Provide a sensible default for common workspace layout: search 'work/lib' under base_path
-            default_lib: str = os.path.join(self.base_path, 'work', 'lib')
-            if os.path.isdir(default_lib):
-                self.include_dirs: list[str] = [os.path.abspath(default_lib)]
-            else:
-                self.include_dirs = []
-        else:
-            self.include_dirs: list[str] = [os.path.abspath(d) for d in include_dirs]
+        # Include directories of -I, relative to the current working directory, not base_path (MOD-8)
+        self.include_dirs: list[str] = [os.path.abspath(d) for d in include_dirs]
         # Map module names to their defining file path to detect duplicates
         self.module_name_to_path: dict[str, str] = {}
     
     def parse_file(self, filepath: str, initial_struct_names: set[str] | None = None):
         """Parse a single file and extract module directives"""
-        with open(filepath, 'r', encoding='utf-8-sig') as f:
-            raw_source: str = f.read()
-        
-        # Strip UTF-8 BOM if present from raw source
-        if raw_source.startswith('\ufeff'):
-            raw_source = raw_source[1:]
-        
+        raw_source: str = read_source(filepath)
         # Apply preprocessor (handles .ifdef, .ifndef, .else, .endif, .define, .undef)
-        # If this file appears to be for a specific platform library (e.g., 'lib/atari'),
-        # temporarily define the platform symbol so library-internal conditional blocks
-        # (like .ifdef ATARI) are included for parsing and diagnostics.
-        platform_symbol_added = None
-        try:
-            path_parts = os.path.normpath(filepath).split(os.sep)
-            # Detect patterns like .../lib/atari/... or .../work/lib/atari/...
-            if 'lib' in path_parts:
-                lib_idx = path_parts.index('lib')
-                if lib_idx + 1 < len(path_parts):
-                    platform = path_parts[lib_idx + 1]
-                    if platform:
-                        sym = platform.upper()
-                        if sym not in self.preprocessor.defined_symbols:
-                            self.preprocessor.defined_symbols.add(sym)
-                            platform_symbol_added = sym
-            processed_source, defined_symbols = self.preprocessor.process(raw_source)
-        finally:
-            # Restore previous preprocessor state to avoid side-effects
-            if platform_symbol_added is not None:
-                self.preprocessor.defined_symbols.discard(platform_symbol_added)
+        processed_source, defined_symbols = self.preprocessor.process(raw_source)
         
         orig_lines: list[str] = raw_source.split('\n')
         module_name, module_directive_info, include_lines, kept = self._split_directives(raw_source, filepath)
@@ -101,98 +81,35 @@ class ModuleSystem:
         # Removed lines stay as empty ones, so line numbers are those of the original file
         kept_text: dict[int, str] = dict(kept)
         cleaned_lines: list[str] = [kept_text.get(ln, "") for ln in range(1, len(orig_lines) + 1)]
-        cleaned_line_map: list[int] = list(range(1, len(orig_lines) + 1))
 
         # Parse the cleaned source
         cleaned_source: str = '\n'.join(cleaned_lines)
-        
         try:
             parser = Parser(cleaned_source, filename=filepath, initial_struct_names=initial_struct_names)
             program: Program = parser.parse_program()
-        except Exception as e:
-            # If parsing failed, prefer to report the location in the original file
-            # (map cleaned-source line numbers back to original line numbers when possible)
-            try:
-                setattr(e, "filename", filepath)
-            except Exception:
-                pass
-
-            # If we have a mapping from cleaned lines back to original lines, remap
-            # the exception line number so diagnostics refer to the original source.
-            try:
-                if getattr(e, 'line', None) is not None and len(cleaned_line_map) > 0:
-                    ln_opt = getattr(e, 'line', None)
-                    if ln_opt is not None and 1 <= ln_opt <= len(cleaned_line_map):
-                        # Narrow ln_opt to int for static type checkers before indexing
-                        ln_i: int = cast(int, ln_opt)
-                        orig_ln = cleaned_line_map[ln_i - 1]
-                        try:
-                            setattr(e, "line", orig_ln)
-                        except Exception:
-                            pass
-                        # Use the raw (original) source text so error contexts show proper lines
-                        try:
-                            setattr(e, "source_text", raw_source)
-                        except Exception:
-                            pass
-                    else:
-                        # fallback to cleaned source if mapping is unavailable
-                        try:
-                            setattr(e, "source_text", cleaned_source)
-                        except Exception:
-                            pass
-                else:
-                    try:
-                        setattr(e, "source_text", cleaned_source)
-                    except Exception:
-                        pass
-            except Exception:
-                # Swallow any error during remapping and re-raise the original exception
-                try:
-                    setattr(e, "source_text", cleaned_source)
-                except Exception:
-                    pass
+        except CompileError as e:
+            e.filename = filepath
             raise
-
-        # Preserve mapping from cleaned source lines back to the original (pre-directive-removal) lines
-        # so diagnostics coming from parser-produced debug info can be reported at the correct
-        # locations in the original file.
         if program.debug is None:
             program.debug = {}
-        program.debug['orig_line_map'] = cleaned_line_map
-        # Save the original (raw) file lines so diagnostics can show original context
-        program.debug['orig_source_lines'] = orig_lines
         # Save include directive positions (include name -> (line, col, text)) if any
-        if 'include_directives' in locals():
-            program.debug['include_directives'] = include_directives
+        program.debug['include_directives'] = include_directives
 
         # Process compile-time diagnostics directives (.error/.warning/.info)
         from ast_nodes import ErrorDirective, WarningDirective, InfoDirective
         from errors import print_error
-        orig_map = cleaned_line_map
         new_procs = []
         for item in program.procs:
             if isinstance(item, ErrorDirective):
-                raw_line = getattr(item, 'line', None)
-                mapped_line = orig_map[raw_line - 1] if orig_map and raw_line and 1 <= raw_line <= len(orig_map) else raw_line
-                err = SemanticError(item.message, line=mapped_line, col=getattr(item, 'col', None))
+                err = SemanticError(item.message, line=item.line, col=item.col)
                 err.filename = filepath
-                err.source_text = '\n'.join(orig_lines)
-                err._line_mapped = True
                 raise err
-            elif isinstance(item, WarningDirective):
-                raw_line = getattr(item, 'line', 1)
-                mapped_line = orig_map[raw_line - 1] if orig_map and 1 <= raw_line <= len(orig_map) else raw_line
-                print_error('\n'.join(orig_lines), mapped_line, getattr(item, 'col', 1), item.message, filename=filepath, severity='warning')
+            if isinstance(item, (WarningDirective, InfoDirective)):
                 # Diagnostic directives are compile-time only; do not keep them as top-level items
+                print_error(None, item.line, item.col, item.message, filename=filepath,
+                            severity='warning' if isinstance(item, WarningDirective) else 'info')
                 continue
-            elif isinstance(item, InfoDirective):
-                raw_line = getattr(item, 'line', 1)
-                mapped_line = orig_map[raw_line - 1] if orig_map and 1 <= raw_line <= len(orig_map) else raw_line
-                print_error('\n'.join(orig_lines), mapped_line, getattr(item, 'col', 1), item.message, filename=filepath, severity='info')
-                continue
-            else:
-                new_procs.append(item)
+            new_procs.append(item)
         program.procs = new_procs
 
         # Handle module CONSTRUCTOR procs:
@@ -200,57 +117,20 @@ class ModuleSystem:
         # - In module files, treat them as if they had #KEEP and #NOEXPORT and
         #   rename them to a unique internal name to avoid label collisions.
         new_procs = []
-        prog = program
-        debug = (prog.debug or {}) if prog else {}
-        proc_src = debug.get('proc_src', {})
+        debug = program.debug
+        proc_src = debug['proc_src']                # name -> (file, line, column, text) of every routine
         for p in program.procs:
             if isinstance(p, ProcDecl) and p.name.lower() == 'constructor':
+                fname, line_no, col_no, _text = proc_src[p.name]
                 if not is_module:
-                    # Raise error: Constructor only allowed in module files
-                    # Proc source map may use different case for names (parser keeps identifier case),
-                    # so try a case-insensitive lookup to find the debug info.
-                    info = proc_src.get(p.name) or proc_src.get(p.name.upper()) or proc_src.get(p.name.lower())
-                    if info:
-                        if len(info) == 3:
-                            fname, line_no, _text = info
-                            col_no = 1
-                        else:
-                            fname, line_no, col_no, _text = info
-                        # If we have an original-line mapping from the parser stage, map the
-                        # cleaned-source line number back to the original file line number.
-                        orig_map = debug.get('orig_line_map')
-                        if orig_map and 1 <= line_no <= len(orig_map):
-                            orig_line_no = orig_map[line_no - 1]
-                            src_lines = debug.get('orig_source_lines', orig_lines)
-                        else:
-                            orig_line_no = line_no
-                            src_lines = (program.debug or {}).get('source_lines', [])
-                        err = SemanticError("Constructor procedure is only allowed in module files", line=orig_line_no, col=col_no)
-                        err.filename = fname
-                        err.source_text = '\n'.join(src_lines)
-                        raise err
-                    else:
-                        err = SemanticError("Constructor procedure is only allowed in module files")
-                        err.filename = filepath
-                        err.source_text = cleaned_source
-                        raise err
-                # Module file: mangle name, force keep and noexport
-                # Use module name if available, otherwise base filename
-                mod_base: str = module_name if module_name else os.path.splitext(os.path.basename(filepath))[0]
-                safe_mod: str = ''.join(ch if (ch.isalnum() or ch == '_') else '_' for ch in mod_base)
+                    err = SemanticError("Constructor procedure is only allowed in module files", line=line_no, col=col_no)
+                    err.filename = fname
+                    raise err
+                # The label of the constructor names its module; #KEEP and #NOEXPORT
+                safe_mod: str = re.sub(r'\W', '_', cast(str, module_name), flags=re.ASCII)       # (a module has a name)
                 new_name: str = f"__CONSTRUCTOR__{safe_mod}"
-                # Update proc_src mapping to point to new name
-                if prog:
-                    proc_debug = prog.debug or {}
-                    proc_src_map = proc_debug.get('proc_src')
-                    if proc_src_map:
-                        info = proc_src_map.pop(p.name, None)
-                        if info is not None:
-                            proc_src_map[new_name] = info
-                # Create new proc decl with modified flags and new name
-                new_p = ProcDecl(new_name, p.params, p.locals, p.body, keep=True, noexport=True, export=False,
-                                 pure_asm=getattr(p, 'pure_asm', False), asm_body=getattr(p, 'asm_body', ''))
-                new_procs.append(new_p)
+                proc_src[new_name] = proc_src.pop(p.name)
+                new_procs.append(replace(p, name=new_name, keep=True, noexport=True))
             else:
                 new_procs.append(p)
         program.procs = new_procs
@@ -259,29 +139,11 @@ class ModuleSystem:
         if is_module:
             # Look for any top-level procedure named 'main' (case-insensitive)
             for item in program.procs:
-                if isinstance(item, ProcDecl) and item.name.lower() == 'main':
-                    # Try to get source location from parser debug info
-                    proc_info = None
-                    proc_map = debug.get('proc_src', {})
-                    proc_info = proc_map.get(item.name) or proc_map.get(item.name.upper()) or proc_map.get(item.name.lower())
-                    if proc_info:
-                        fname, line_no, col_no, _ = proc_info
-                        orig_map = debug.get('orig_line_map')
-                        if orig_map and 1 <= line_no <= len(orig_map):
-                            orig_line_no = orig_map[line_no - 1]
-                            src_lines = debug.get('orig_source_lines', orig_lines)
-                        else:
-                            orig_line_no = line_no
-                            src_lines = debug.get('source_lines', [])
-                        err = SemanticError("Modules may not define 'main' procedure", line=orig_line_no, col=col_no)
-                        err.filename = fname
-                        err.source_text = '\n'.join(src_lines)
-                        raise err
-                    else:
-                        err = SemanticError("Modules may not define 'main' procedure")
-                        err.filename = filepath
-                        err.source_text = cleaned_source
-                        raise err
+                if isinstance(item, (ProcDecl, FuncDecl)) and item.name.lower() == 'main':        # (MOD-2: also a function)
+                    fname, line_no, col_no, _ = debug['proc_src'][item.name]
+                    err = SemanticError("Modules may not define 'main' procedure", line=line_no, col=col_no)
+                    err.filename = fname
+                    raise err
 
         # Resolve .incbin file paths
         self._resolve_incbin_paths(program, filepath)
@@ -304,16 +166,8 @@ class ModuleSystem:
                     resolved_path: str = self._find_file(item.filename, file_dir)
                     program.procs[i] = replace(item, filename=resolved_path)
                 except SemanticError as e:
-                    # Propagate with enhanced context for .incbin directive
-                    # Prefer the original source text (before removing module/include lines) if available
-                    debug = program.debug or {}
-                    src_lines = debug.get('orig_source_lines')
                     err = SemanticError(f"Error resolving .incbin '{item.filename}' in {filepath}: {e.message}", line=item.line, col=item.col)
                     err.filename = filepath
-                    if src_lines is not None:
-                        err.source_text = '\n'.join(src_lines)
-                    else:
-                        err.source_text = '\n'.join(debug.get('source_lines', [])) if debug else None
                     raise err
     
     def _find_file(self, filename: str, relative_to_dir: str) -> str:
@@ -377,7 +231,6 @@ class ModuleSystem:
             if message:
                 err = SemanticError(message, line=ln, col=first + 1 if first != -1 else code.find('.') + 1)
                 err.filename = filepath
-                err.source_text = raw_source
                 raise err
             return code[first + 1:second], first + 1
 
@@ -398,34 +251,14 @@ class ModuleSystem:
                 kept.append((ln, rest))
         return module_name, module_info, includes, kept
 
-    def _scan_file_directives(self, filepath: str) -> tuple[bool, str | None, list[tuple[str, int, int]], set[str] | None, tuple[int, int, str] | None]:
+    def _scan_file_directives(self, filepath: str) -> tuple[str | None, list[tuple[str, int, int]], set[str], tuple[int, int, str] | None]:
         """Scan .module/.include directives without parsing declarations/statements."""
-        with open(filepath, 'r', encoding='utf-8-sig') as f:
-            raw_source: str = f.read()
-
-        if raw_source.startswith('\ufeff'):
-            raw_source = raw_source[1:]
-
-        platform_symbol_added = None
-        try:
-            path_parts = os.path.normpath(filepath).split(os.sep)
-            if 'lib' in path_parts:
-                lib_idx = path_parts.index('lib')
-                if lib_idx + 1 < len(path_parts):
-                    platform = path_parts[lib_idx + 1]
-                    if platform:
-                        sym = platform.upper()
-                        if sym not in self.preprocessor.defined_symbols:
-                            self.preprocessor.defined_symbols.add(sym)
-                            platform_symbol_added = sym
-            processed_source, defined_symbols = self.preprocessor.process(raw_source)
-        finally:
-            if platform_symbol_added is not None:
-                self.preprocessor.defined_symbols.discard(platform_symbol_added)
+        raw_source: str = read_source(filepath)
+        processed_source, defined_symbols = self.preprocessor.process(raw_source)
 
         module_name, module_directive_info, include_lines, _kept = self._split_directives(raw_source, filepath)
         includes = [(name, ln, col) for name, ln, col, _text in include_lines]
-        return module_name is not None, module_name, includes, defined_symbols, module_directive_info
+        return module_name, includes, defined_symbols, module_directive_info
     
     def load_module(self, module_path: str) -> ModuleInfo:
         """Load a module and its dependencies"""
@@ -452,17 +285,16 @@ class ModuleSystem:
             entry_symbols: set[str] = set(self.preprocessor.defined_symbols)
 
             # First scan directives so includes can be loaded before parsing.
-            is_module, module_name, includes, defined_symbols, module_directive_info = self._scan_file_directives(full_path)
+            module_name, includes, defined_symbols, module_directive_info = self._scan_file_directives(full_path)
 
             # If this file declares a module name, check for duplicate module names globally
-            if is_module and module_name:
+            if module_name:
                 prev: str | None = self.module_name_to_path.get(module_name)
-                if prev and os.path.abspath(prev) != full_path:
+                if prev:                            # (a file is loaded once: another file has the name)
                     # Duplicate module name found
                     line_no, col_no, text = module_directive_info if module_directive_info else (None, None, None)
                     err = SemanticError(f"Duplicate module name '{module_name}' already declared in {prev}", line=line_no, col=col_no)
                     err.filename = full_path
-                    err.source_text = None
                     raise err
                 else:
                     # Register module name -> file path
@@ -471,7 +303,7 @@ class ModuleSystem:
             # Create placeholder entry early so recursive graphs can reference this module.
             module_info = ModuleInfo(
                 filepath=full_path,
-                is_module=is_module,
+                is_module=module_name is not None,
                 module_name=module_name,
                 declarations=[],
                 procedures=[],
@@ -534,15 +366,9 @@ class ModuleSystem:
             module_info.top_level_items = list(program.procs)
 
             # Exported type names: transitive dependency exports + this module's own exported types.
-            own_exported_types: set[str] = set()
-            for decl in module_info.declarations:
-                if isinstance(decl, (StructDef, EnumDecl)):
-                    if not (module_info.is_module and getattr(decl, 'noexport', False)):
-                        own_exported_types.add(decl.name.upper())
-            for item in module_info.top_level_items:
-                if isinstance(item, (StructDef, EnumDecl)):
-                    if not (module_info.is_module and getattr(item, 'noexport', False)):
-                        own_exported_types.add(item.name.upper())
+            # (structs and unions are top-level items, enums declarations; a private one of a module is not exported, MOD-11)
+            own_exported_types: set[str] = {item.name.upper() for item in [*module_info.declarations, *module_info.top_level_items]
+                                             if isinstance(item, (StructDef, EnumDecl)) and not (module_info.is_module and item.noexport)}
             module_info.exported_types = dep_struct_names | own_exported_types
             
             return module_info
@@ -567,9 +393,9 @@ class ModuleSystem:
 
         def add_module(module_path: str) -> None:
             """Every file once, behind the files that it includes."""
-            module_info: ModuleInfo | None = self.loaded_modules.get(module_path)
-            if module_info is None or module_path in visited:
+            if module_path in visited:
                 return
+            module_info: ModuleInfo = self.loaded_modules[module_path]
             visited.add(module_path)
             for inc_path in module_info.includes:
                 add_module(os.path.abspath(os.path.join(os.path.dirname(module_path), inc_path)))
@@ -585,7 +411,7 @@ class ModuleSystem:
         all_exports: set[str] = set()
         constructors: list[str] = []    # in the order of the files (deps first)
         for module_info in modules:
-            all_defined_symbols.update(module_info.defined_symbols or ())
+            all_defined_symbols.update(module_info.defined_symbols)
             all_decls += module_info.declarations
             all_procs += module_info.top_level_items
             for item in module_info.declarations + module_info.top_level_items:
@@ -613,52 +439,18 @@ class ModuleSystem:
         agg_local = {}
         agg_global = {}
         agg_proc = {}
-        file_lines = {}
-        # Per-file structures to help map cleaned-source positions back to original files
-        per_file_stmt_pos: dict[str, list[tuple[int,int,str]]] = {}
-        orig_line_map_per_file: dict[str, list[int]] = {}
-        orig_source_lines_per_file: dict[str, list[str]] = {}
-
         for module_path, module_info in self.loaded_modules.items():
             prog: Program | None = module_info.program
             if prog and prog.debug:
                 dbg = prog.debug
                 # Merge maps
-                for k, v in dbg.get("stmt_src", {}).items():
-                    agg_stmt[k] = v
-                    # v is (filename, line, col, text) -> record cleaned position in per-file map
-                    try:
-                        fname = v[0]
-                        if not fname:
-                            continue
-                        raw_line = v[1]
-                        raw_col = v[2] if len(v) > 2 else None
-                        raw_text = v[3] if len(v) > 3 else None
-                        # Normalize/validate types to match dict[str, list[tuple[int,int,str]]]
-                        ln_i = raw_line if isinstance(raw_line, int) and raw_line >= 0 else 0
-                        col_i = raw_col if isinstance(raw_col, int) and raw_col >= 0 else 0
-                        txt = raw_text if isinstance(raw_text, str) else ""
-                        per_file_stmt_pos.setdefault(fname, []).append((ln_i, col_i, txt))
-                    except Exception:
-                        pass
+                agg_stmt.update(dbg.get("stmt_src", {}))
                 for k, v in dbg.get("local_decl_src", {}).items():
                     agg_local[k] = v
                 for k, v in dbg.get("global_decl_src", {}).items():
                     agg_global[k] = v
                 for k, v in dbg.get("proc_src", {}).items():
                     agg_proc[k] = v
-                # Keep filename->lines for reference
-                fname = dbg.get("filename")
-                lines = dbg.get("source_lines")
-                if fname and lines:
-                    file_lines[fname] = lines
-                # Also preserve original-line mapping and original source lines if available
-                orig_map = dbg.get('orig_line_map')
-                if fname and orig_map:
-                    orig_line_map_per_file[fname] = orig_map
-                orig_src_lines = dbg.get('orig_source_lines')
-                if fname and orig_src_lines:
-                    orig_source_lines_per_file[fname] = orig_src_lines
 
         # Map filename -> is_module flag for consumer passes that need to know which
         # source files were declared as .module
@@ -669,13 +461,8 @@ class ModuleSystem:
             "local_decl_src": agg_local,
             "global_decl_src": agg_global,
             "proc_src": agg_proc,
-            "file_lines": file_lines,
             "file_is_module": file_is_module,
             "file_order": [info.filepath for info in modules],
-            # Extra per-file mappings to support remapping of runtime diagnostics
-            "per_file_stmt_pos": per_file_stmt_pos,
-            "orig_line_map_per_file": orig_line_map_per_file,
-            "orig_source_lines_per_file": orig_source_lines_per_file,
         }
 
         return final_program, all_defined_symbols

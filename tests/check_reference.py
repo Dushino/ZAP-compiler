@@ -151,7 +151,7 @@ def observe(case: runner.Case, variant: str, folder: Path, headers: Path, zeroed
     compiler, simulator = runner.LOADED
     folder.mkdir(parents=True, exist_ok=True)
     source, code = source or write_files(case, folder), folder / f"{variant}.s"
-    status, output = runner.compile_case(compiler, [*runner.VARIANTS[variant], *case.flags, str(source), "-o", str(code)])
+    status, output = runner.compile_case(compiler, [*runner.VARIANTS[variant], *runner.case_flags(case, source.parent), str(source), "-o", str(code)])
     if status:
         errors = [line for line in runner.message_lines(output, folder) if ": error: " in line]
         return errors[:1] or [output.strip()[:200]], bytearray(), {}, {}
@@ -172,9 +172,12 @@ def examine(program: Program, folder: Path, headers: Path) -> tuple[str, list[st
     folder.mkdir(parents=True, exist_ok=True)
     source = program.source(folder)
     text = case.text(next(iter(case.files.values())))
+    folders = runner.case_flags(runner.Case("", source, 0, flags=program.folders), source.parent)
+    if case.compile_only or "--module" in case.flags:
+        return compare_check(program, text, source, folder, folders)
     machine, reason = None, None
     try:
-        machine = zapref.run(text, str(source), program.symbols, program.zeroed, program.folders)
+        machine = zapref.run(text, str(source), program.symbols, program.zeroed, folders)
     except zapref.NotYet as answer:
         return "not yet", [str(answer)], 0
     except (zapref.Rejected, zapref.Undefined) as answer:
@@ -199,6 +202,31 @@ def examine(program: Program, folder: Path, headers: Path) -> tuple[str, list[st
     return "DIFFERENT" if problems else "same" if compared else "nothing to compare", problems, compared
 
 
+# Compare a program that is only compiled: a module alone, other segments.
+def compare_check(program: Program, text: str, source: Path, folder: Path, folders: list[str]) -> tuple[str, list[str], int]:
+    """Both accept it, or both reject it in the same line."""
+    case = program.case
+    try:
+        zapref.check(text, str(source), program.symbols, folders, "--module" in case.flags)
+        reason = None
+    except zapref.NotYet as answer:
+        return "not yet", [str(answer)], 0
+    except zapref.Rejected as answer:
+        reason = answer
+    compiler, _simulator = runner.LOADED
+    status, output = runner.compile_case(compiler, [*runner.case_flags(case, folder), str(source), "-o", str(folder / "default.s")])
+    errors = [line for line in runner.message_lines(output, folder) if ": error: " in line]
+    if any(sign in errors[0] for sign in OUTSIDE) if errors else False:
+        return "not the language", errors[:1], 0
+    if reason is None and not status:
+        return "same", ["compiled by both"], 0
+    if reason is not None and errors:
+        file, line = errors[0].split(":")[:2]
+        same = Path(file).name == Path(reason.place.file).name and line == str(reason.place.line)
+        return ("same", [str(reason)], 0) if same else ("other line", [f"{reason} (the compiler: {errors[0]})"], 0)
+    return "DIFFERENT", [f"the compiler: {errors[0] if errors else 'accepted'}, the interpreter: {reason or 'accepted'}"], 0
+
+
 # What is wrong with a defined program in one variant.
 def faults(text: str, variant: str, folder: Path, headers: Path) -> tuple[list[str], int]:
     """Nothing when the interpreter does not accept it, so that a program can be made shorter."""
@@ -206,7 +234,7 @@ def faults(text: str, variant: str, folder: Path, headers: Path) -> tuple[list[s
         machine = zapref.run(text, steps=STEPS)
     except (zapref.NotYet, zapref.Rejected, zapref.Undefined):
         return [], 0
-    case = runner.Case("random", Path("random.zap"), 1, files={"random.zap": text.splitlines()}, cycles=50 * runner.MAX_CYCLES)
+    case = runner.Case("random", Path("random.zap"), 1, files={"random.zap": text.splitlines()}, cycles=100 * runner.MAX_CYCLES)
     try:
         errors, ram, addresses, sizes = observe(case, variant, folder, headers)
     except runner.CaseError as problem:

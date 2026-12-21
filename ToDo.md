@@ -361,6 +361,34 @@ Found in step 8 (lexer and numbers, from 2026-12-21):
 [x] (DONE 2026-12-21) Dead code in the tokenizer (found by the coverage of the cases): `TOK_PTR` and `TOK_SQB` are never made (`^`, `[`, `]` are `TOK_OP`), the parser asks for them in 10 places; "Binary digit expected" behind `%` cannot happen (a 0 or 1 is checked before); `_emit()` without a value
 
 [x] (DONE 2026-12-21, LEX-15, `lexer.zap:routine-without-end-at-the-end-of-a-file`; fail/039, 042, 043 expect the new text) A routine that is open at the end of the file gave "Expected identifier or '(' in assignment target"; now "Expected END, got end of file"
+
+Found in step 9 (preprocessor, modules, command line, from 2026-12-21):
+
+[x] (DONE 2026-12-21: documented as MOD-11, the interpreter follows it, `modules.zap:type-of-a-module-beside-this-one`) **The types of a file are known only in the files that include it**: a module cannot use the struct of a module that the program includes next to it (`SC t` in a.zap with SC in c.zap, both included by main), variables and routines are known everywhere. The reference says only that files which include each other do not know the types of the other one (MOD-10): document the rule (MOD-11), the interpreter knows all types everywhere
+[x] (DONE 2026-12-21: `parse_stmt()`, fail/008, 024, 030, 032 report `then` / `DO` as an unknown type in their own line) **An unknown type in a local declaration gives "Expected '=', got identifier"** at the variable (`Foo f`, also in one file); the reference promises "Unknown type": two names at the beginning of a statement can only be a declaration
+
+[x] (DONE 2026-12-21: `emit_incbin()` puts them between the markers of a user block, `directives.zap:incbin-between-routines`) **With -O1 the bytes of `.incbin` between routines are removed** (behind the `RTS` of the routine in front of it, as unreachable code); DIR-8: they are part of the program
+
+[x] (DONE 2026-12-21: reference, KNOWN_LIMITATIONS, PTR-14, PROG-3 corrected, `modules.zap:pointers-beyond-the-zero-page`) **The documentation contradicts itself about pointers in the zero page**: the reference ("Pointer Constraints": always in the zero page), KNOWN_LIMITATIONS and the rules PTR-14 and PROG-3 (too many pointers are an error) against ADVANCED_TOPICS and the compiler: a pointer that does not fit goes to BSS and is copied to `__TMP0` for every access; only `#ZP` variables and local scalars that do not fit are an error
+
+[x] (DONE 2026-12-21 in `module_system.py` and `compiler.py`; the maps are gone, see the next item) **Dead code for line numbers** (found by planted faults, half of the 459 that survive in the files of step 9): the preprocessor keeps removed lines as empty ones, so `orig_line_map` / `cleaned_line_map` is the identity, but `module_system.py` and `compiler.py` map every error position through it, with many defensive conditions
+
+[ ] The readers of the removed line maps are dead code now: `map_debug_line()`, `attach_source_text()` and the map in `map_stmt_info()` (sema_shared.py), the copies in `sema_func.py` and `sema_proc.py`, `_map_debug_line()` in `compiler_pipeline.py`, `_line_mapped` and `source_text` of the errors (`print_error()` never prints the source) (steps 11 and 13)
+
+[x] (DONE 2026-12-21: `module_system.read_source()`, `tests/check_cli.py`) **A source file that is not UTF-8 gives "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 …" at 1:1** (the class of a Python exception); PROG-9: the source is UTF-8, the message should name the place of the byte
+[x] (DONE 2026-12-21: removed) `compiler.compile_source()` is used nowhere (dead code, found by planted faults)
+
+[x] (DONE 2026-12-21, `modules.zap:configuration-with-a-symbol`, `…-with-a-sum-of-three`) **A start of the zero page that ld65 computes (`start = %S + 2`, `$80 + 2 + 2`) ends with a Python exception** (TypeError: the text of the value is used as a number); it is "Cannot resolve ZEROPAGE start address" now
+
+[x] (DONE 2026-12-21: removed, also the hidden include folder `work/lib`) **A file below `lib/NAME/` gets the symbol NAME defined while it is read** (`module_system.py`, twice): not documented, the library does not use it (lib/stdio.zap even gets the symbol `STDIO.ZAP`); a folder `lib/foo/` of a user would define FOO without being asked. Remove it, as C has no hidden symbols
+
+[x] (DONE 2026-12-21, `modules.zap:function-main-in-a-module`) A function `main` in a module was not MOD-2, only a conflict with the main() of the program (in the file of the program)
+
+[ ] **A sum of 20 000 terms gives "Expression too long or nested too deeply" at 1:1** (a RecursionError in a left-deep tree); PROG-8 says that an expression can have any number of operands (step 11: fix it or state the limit, and give the place)
+
+[ ] `program.exports` (module_system.build_program) is used only with `--module -O1`: names that unknown callers may use; no case shows what -O1 does differently for them (planted faults in the flag `visible` survive) (step 13)
+
+[x] (DONE 2026-12-21, `modules.zap:enum-of-an-included-module-as-a-type`) My simplification of the exported types left out the enums (they are declarations, not top-level items): `lib/types.zap` could not use ERRNO of `lib/errno.zap`. The planted faults of that loop survived because no case used an included enum as a type, not because the loop was dead; the older tests noticed it
 [x] (DONE 2026-12-20) The parser has the code for a list `{ … }` three times (`parse_init_value`, the initializer of a declarator, struct literals): one function (found 2026-12-20)
 [x] (DONE 2026-12-20) The initializer of a constant array or struct is only checked when the code generator needs its data: a wrong value in an unused constant is not reported (found 2026-12-20)
 

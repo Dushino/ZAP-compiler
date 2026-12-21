@@ -1,5 +1,24 @@
 # Progress Tracker
 
+## Test base, step 9: preprocessor, modules, command line (2026-12-21)
+
+- **Cases for every rule of DIR, MOD and MODIF and for the options** (`tests/cases/directives.zap`, `tests/cases/modules.zap`): conditions,
+  symbols, wrong directives, `.incbin`, modules alone, includes and their search, files loaded once, constructors and their order, private
+  names, files that include each other, `#keep` / `#export`, every option and the zero page of `-ZPSTART` and `-cfg`.
+- `run_cases.py`: `;; compile` (a case that is only compiled), errors of the command line (`<cli>:1:1`), flags that name a file of the case.
+- Bugs: `-O1` removed the bytes of `.incbin` between routines (`emit_incbin()` puts them between the markers of a user block); an unknown
+  type in a local declaration gave "Expected '=', got identifier" (`parse_stmt()`: two names begin only a declaration).
+- Documentation: a struct, union or enum is a type only in its file and in the files that include it (MOD-11, the interpreter follows it),
+  pointers that do not fit into the zero page go to BSS (the reference said they are always there, PTR-14, PROG-3), modules have
+  different names (also checked by the interpreter, with `--module`).
+- `tests/check_cli.py`: calls of the compiler that a case cannot make; the measuring tool counts them (`suites.Test.cli`).
+- Removed: the line maps of the errors in `module_system.py` and `compiler.py` (the preprocessor keeps every line, the maps were the identity),
+  `compile_source()`, the symbol of a folder `lib/NAME/`, the include folder `work/lib`, unused branches of `cfgparser.py`.
+- `module_system.read_source()`: the only reading of source files, with the place of a byte that is not UTF-8.
+- A variable, constant or routine cannot have the name of a `.define` symbol (documented, LEX-3; the interpreter knows it).
+- Planted faults in the five files: 505 of 511 noticed (before 425 of 884); the measuring tool leaves the folder out of paths in the code and
+  makes a new reference when the tool itself changes.
+
 ## Test base, step 8: lexer and numbers (2026-12-21)
 
 - **Cases for every rule of LEX and CHAR** in `tests/cases/lexer.zap` (91 cases): upper and lower case, names, comments, all forms and

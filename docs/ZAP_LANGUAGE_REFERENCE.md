@@ -107,6 +107,9 @@ end
 byte state = 0          ; ERROR: Variable 'STATE' conflicts with existing enum
 ```
 
+A global variable, constant, procedure or function cannot have the name of a symbol that `.define` or `-D` defines either
+(as in C, where `#define A` would replace the name).
+
 Two exceptions:
 
 - **Private names of modules.** A name marked [`#NOEXPORT`](#declaration-modifiers-keep-noexport-export-rd-wr-asm-interrupt-copy-)
@@ -122,7 +125,8 @@ end                                 end
 ```
 
   When a private name exists in another file, too, its label in the generated assembly gets the name of the module:
-  `_STATE__DISK`. In the `asm` blocks of the module write `_STATE` as always.
+  `_STATE__DISK`. Characters of the module name other than letters, digits and `_` become `_`, and when that label is
+  taken already, a number follows (`_STATE__DISK2`). In the `asm` blocks of the module write `_STATE` as always.
 - **Local names.** A parameter or a local variable hides a global identifier of the same name in its routine. `E.MEMBER` and
   `sizeof(S)` still mean the enum and the struct, unless the local `E` or `S` is a struct variable.
 
@@ -3751,7 +3755,9 @@ access, so it is slower.
 
 ### Pointer Constraints
 
-- Pointers without a fixed address are always placed in zero-page
+- Pointers without a fixed address are placed in zero-page as long as there is room. A pointer that does not fit goes to BSS
+  and is copied into zero-page for every access, which is slower; the most used pointers get the zero-page first
+  (see [Allocation Order](ADVANCED_TOPICS.md#allocation-order))
 - Fixed-address pointers are always at their specified location
 
 ---
@@ -3777,7 +3783,8 @@ end
 **Notes:**
 
 - The module name in the `.module` directive **must** be enclosed in double quotes (e.g., `.module "lib_math"`). The compiler enforces this and will raise an error for unquoted module names.
-- Files declared as modules should not define `PROC MAIN()`. The `main()` entry point belongs in the top-level program that includes modules, not in library modules.
+- Two modules of a program cannot have the same name.
+- Files declared as modules cannot define `main()`, neither as a procedure nor as a function. The `main()` entry point belongs in the top-level program that includes modules, not in library modules.
 - The `.module` directive itself only accepts a module name (string). Use declaration modifiers (`#NOEXPORT`, `#EXPORT`, `#KEEP`) on individual declarations, `proc`, or `func` to control export and keep behavior.
 - A module is checked alone with `zapc --module lib_math.zap`.
 
@@ -3838,6 +3845,11 @@ project/
 Every file is loaded only once, even when several files include it.
 
 ### Files That Include Each Other
+
+The name of a struct, union or enum can be used as a type (of a variable, field, parameter or result) only in its own file
+and in the files that include it, directly or through other files. Variables, constants and routines of all files, the members
+of an enum (`Mode.SLOW`) and `sizeof(S)` can be used in every file. A module that declares a `Point` variable therefore includes
+the file of `Point` itself, also when the program includes that file already.
 
 Two files may include each other, but structs, unions and enums of one of them are then
 unknown in the other ("Unknown type"). Put shared types into a third file that both include.

@@ -1,1 +1,1 @@
-5:9: error: Expected '=', got identifier
+4:19: error: Unknown type 'DO'

@@ -11,6 +11,7 @@ so the ZAP compiler can automatically determine zero-page budget from the
 target platform's linker config.
 """
 
+import operator
 import re
 
 
@@ -52,33 +53,21 @@ def parse_ld65_cfg(filepath: str) -> dict:
             zp_mem_name = seg_attrs.get("load")
             break
 
-    if zp_mem_name and zp_mem_name in memory:
-        mem = memory[zp_mem_name]
-        zp_start = mem.get("start")
-        zp_size = mem.get("size")
+    if zp_mem_name in memory:
+        # (a value that is no number, for example one with a symbol of ld65, cannot be used)
+        start = memory[zp_mem_name].get("start")
+        zp_start = start if isinstance(start, int) else None
 
     return {
         "memory": memory,
         "segments": segments,
         "zp_start": zp_start,
-        "zp_size": zp_size,
     }
 
 
 def _strip_comments(text: str) -> str:
     """Remove # comments from ld65 config text, preserving quoted strings."""
-    result = []
-    for line in text.split('\n'):
-        # Simple approach: find # not inside quotes
-        in_quote = False
-        for i, ch in enumerate(line):
-            if ch == '"':
-                in_quote = not in_quote
-            elif ch == '#' and not in_quote:
-                line = line[:i]
-                break
-        result.append(line)
-    return '\n'.join(result)
+    return re.sub(r'("[^"\n]*")|#[^\n]*', r'\1', text)        # (a comment: the group is empty)
 
 
 def _parse_block(text: str, block_name: str) -> dict:
@@ -98,31 +87,21 @@ def _parse_block(text: str, block_name: str) -> dict:
     body = match.group(1)
     entries = {}
 
-    # Split on semicolons to get individual entries
+    # Split on semicolons to get individual entries: NAME: attr = val, attr = val, ...  (text without : or = is left out, it could
+    # replace an entry or an attribute of the same name)
     for entry_text in body.split(';'):
-        entry_text = entry_text.strip()
-        if not entry_text:
+        name, colon, attrs_text = entry_text.partition(':')
+        if not colon:
             continue
-
-        # Entry format: NAME: attr = val, attr = val, ...
-        colon_pos = entry_text.find(':')
-        if colon_pos < 0:
-            continue
-
-        name = entry_text[:colon_pos].strip()
-        attrs_text = entry_text[colon_pos + 1:]
+        name = name.strip()
 
         attrs = {}
         # Parse comma-separated key=value pairs
         for part in attrs_text.split(','):
-            part = part.strip()
-            if not part:
+            key, equals, val = part.partition('=')
+            if not equals:
                 continue
-            eq_pos = part.find('=')
-            if eq_pos < 0:
-                continue
-            key = part[:eq_pos].strip().lower()
-            val = part[eq_pos + 1:].strip()
+            key, val = key.strip().lower(), val.strip()
 
             # Try to resolve as integer
             resolved = _try_resolve_int(val)
@@ -145,29 +124,11 @@ def _try_resolve_int(val: str) -> int | None:
     """
     val = val.strip()
 
-    # Skip expressions with ld65 symbols (%S, %O, etc.)
-    if '%' in val:
-        return None
-
-    # Skip expressions with arithmetic on unresolvable parts
-    # But handle simple $XXXX - $YYYY arithmetic
-    if '-' in val and not val.startswith('-'):
-        parts = val.split('-')
-        if len(parts) == 2:
-            left = _try_resolve_int(parts[0])
-            right = _try_resolve_int(parts[1])
-            if left is not None and right is not None:
-                return left - right
-        return None
-
-    if '+' in val:
-        parts = val.split('+')
-        if len(parts) == 2:
-            left = _try_resolve_int(parts[0])
-            right = _try_resolve_int(parts[1])
-            if left is not None and right is not None:
-                return left + right
-        return None
+    # One - or + of two numbers (a symbol of ld65, %S, %O …, is no number); a longer expression is not computed
+    for sign, combine in (('-', operator.sub), ('+', operator.add)):
+        if sign in val:
+            parts = [_try_resolve_int(part) for part in val.split(sign)]
+            return combine(*parts) if len(parts) == 2 and None not in parts else None
 
     # $XXXX hex
     m = re.match(r'^\$([0-9a-fA-F]+)$', val)

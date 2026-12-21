@@ -52,6 +52,7 @@ def version_of(directory: Path) -> str:
     digest = hashlib.sha256()
     generated = {".s", ".o", ".com", ".txt", ".da65", ".pyc", ".lst"}
     places = [*directory.glob("*.py"), *(ROOT / "lib").rglob("*"), *(ROOT / "cfg").glob("*"), *(ROOT / "tests").glob("*.py"),
+              *(ROOT / "tests" / "measure").glob("*.py"),     # (the reference depends on how the tool runs the tests, too)
               *(path for name in ("cases", "pass", "fail") for path in (ROOT / "tests" / name).rglob("*"))]
     for path in sorted(places):
         if path.is_file() and path.suffix not in generated:
