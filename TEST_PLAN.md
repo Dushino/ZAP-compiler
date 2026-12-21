@@ -175,7 +175,13 @@ Each step: cases for every rule of the area (allowed, forbidden, limits, combina
 message of the area, then planted faults in the files of the area until none survives without a reason.
 The order follows the risk: first where there is no model today.
 
-- [ ] **8. Lexer and numbers** (`tokenizer.py`): limits of literals, escapes, `%`, comments, ends of lines, encodings.
+- [x] **8. Lexer and numbers** (`tokenizer.py`): limits of literals, escapes, `%`, comments, ends of lines, encodings. (2026-12-21)
+      *Result:* all 25 rules of LEX and CHAR have cases (`tests/cases/lexer.zap`, 91 cases; LEX-15 and CHAR-10 are new: the end of a file,
+      strings end in their line). Every message of the tokenizer has a case. Planted faults in `tokenizer.py`: all 471 are noticed (6 harmless
+      ones with their reason), before the step 428 of 513. Found: `\012` was the zero byte and "12", `'é'` was accepted, a line end in a string
+      was accepted, a number with 4300 digits ended with a Python exception (also in the interpreter), text behind `#asm` was ignored, an
+      open routine at the end of the file had a misleading message; dead code (two token types, three messages, guards) is removed.
+      `run_cases.py` can write files without a line end at their end (`;; noeol`).
 - [ ] **9. Preprocessor, modules, command line** (`preprocessor.py`, `module_system.py`, `module_names.py`, `compiler.py`,
       `cfgparser.py`): takes over `check_directives.py` and `namecombo.py`.
 - [ ] **10. Declarations and initializers** (`sema.py`, `symbols.py`): all types × global / local / static / const × scalar /

@@ -68,6 +68,12 @@ class Case:
     writes: list[tuple[int, int]] = field(default_factory=list)     # addresses outside of the variables
     interrupts: dict[str, list[int]] = field(default_factory=lambda: {"irq": [], "nmi": []})
     cycles: int = MAX_CYCLES
+    eol: bool = True                                    # the files end with a line end (`;; noeol`: not)
+
+    # Text of one of its files.
+    def text(self, lines: list[str]) -> str:
+        """Without the blank lines at the end when the file ends without a line end."""
+        return "\n".join(lines) + "\n" if self.eol else "\n".join(lines).rstrip("\n")
 
     @property
     def title(self) -> str:
@@ -195,6 +201,8 @@ def read_option(case: Case, word: str, text: str) -> None:
         case.interrupts[word] += [number(part) for part in split_list(text)]
     elif word == "cycles":
         case.cycles = number(text)
+    elif word == "noeol":
+        case.eol = False
     else:
         raise CaseError(f"unknown option ';; {word}'")
 
@@ -456,7 +464,7 @@ def compile_variant(case: Case, variant: str, compiler, folder: Path) -> tuple[l
     for name, lines in case.files.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        path.write_text(case.text(lines), encoding="utf-8")
     source, code_file = folder / next(iter(case.files)), folder / f"{variant}.s"
     code_file.unlink(missing_ok=True)
     status, output = compile_case(compiler, [*VARIANTS[variant], *case.flags, str(source), "-o", str(code_file)])

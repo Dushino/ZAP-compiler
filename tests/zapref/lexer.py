@@ -119,8 +119,17 @@ class Lexer:
                 self.skip(1)
         if self.conditions:
             raise Rejected("DIR-6", self.conditions[-1]["place"], "the condition has no .endif")
-        self.tokens.append(Token("end", "", self.place()))
+        self.tokens.append(Token("end", "", self.last_place()))
         return self.tokens
+
+    # Position of the last character of the file.
+    def last_place(self) -> Place:
+        """An error at the end of the file is reported there, also when it is the line end of the last line."""
+        last = len(self.text) - 1
+        if last < 0:
+            return Place(self.file, 1, 1)
+        line_start = self.text.rfind("\n", 0, last) + 1
+        return Place(self.file, self.text.count("\n", 0, last) + 1, last - line_start + 1)
 
     # A directive at the beginning of a line; False when it is something else, for example a field.
     def read_directive(self) -> bool:
@@ -175,6 +184,8 @@ class Lexer:
     def read_token(self) -> None:
         """Appends it."""
         place, ch = self.place(), self.text[self.at]
+        if self.raw_body and ch != "#":
+            raise Rejected("ASM-6", place, "only modifiers and a comment can follow #asm in its line")
         word = self.match(r"[A-Za-z][A-Za-z0-9_]*")
         if word:
             self.skip(len(word))
@@ -225,9 +236,10 @@ class Lexer:
         self.skip(len(digits))
         if self.match(r"\w"):
             raise Rejected("LEX-8", self.place(), "this character does not belong to the number")
-        value = int(digits[prefix:], base)
-        if value > MAX_NUMBER:
-            raise Rejected("LEX-10", place, f"the number {value} has more than 32 bits")
+        significant = digits[prefix:].lstrip("0")
+        if len(significant) > {16: 8, 2: 32, 10: 10}[base] or int(significant or "0", base) > MAX_NUMBER:
+            raise Rejected("LEX-10", place, f"the number {digits if len(digits) <= 40 else digits[:36] + '…'} has more than 32 bits")
+        value = int(significant or "0", base)
         self.tokens.append(Token("number", value, place))
 
     # Characters between quotes.

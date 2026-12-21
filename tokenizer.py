@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from token_types import *
 from errors import TokenizerError
 
-ESCAPES: dict[str, str]         = {"n":"\n","t":"\t","\"":"\"","'":"'","\\":"\\","0":"\0"}
+ESCAPES: dict[str, str]         = {"n":"\n","t":"\t","\"":"\"","'":"'","\\":"\\"}     # \0 is an octal escape (\012 is 10)
 KEYWORDS: set[str]        = {"proc", "func", "struct", "union", "enum",
                    "if","else", "elseif", "end",
                    "for", "to", "step",
@@ -37,16 +37,14 @@ COMPOUND_ASSIGN_THREE: dict[str, str] = {
     "<<=": "<<", ">>=": ">>",
 }
 DELIMIN: set[str]         = {","}
-PTR             = set()
-SQB: set[str]             = {"[","]"}
 
 @dataclass
 class Token:
     """Simple token container with source position."""
-    type: str = ""
-    value: str = ""
-    line: int = 0
-    col: int = 0
+    type: str
+    value: str
+    line: int
+    col: int
     def __repr__(self) -> str:
         """Return a concise debug representation of the token."""
         return f"Token({self.type!r}, {self.value!r}, {self.line}:{self.col})"
@@ -89,24 +87,19 @@ class Tokenizer:
         return None
 
     def _advance(self, n=1) -> str | None:
-        """Advance the cursor by n characters while tracking line/column."""
-        ch: str | None = None
+        """Advance the cursor by n characters while tracking line/column; the next character, None at the end.  The callers
+        have looked at the characters before (never beyond the end)."""
         for _ in range(n):
             self.pline: int = self.line
             self.pcol: int = self.col
-            if self.pos < self.length:
-                ch = self.src[self.pos]
+            ch: str = self.src[self.pos]
             self.pos += 1
-            if self.pos > self.length:
-                return None
             if ch == '\n':
                 self.line += 1
                 self.col = 1
             else:
                 self.col += 1
-        if self.pos < self.length:
-            return self.src[self.pos]
-        return None
+        return self._peek()
 
     def _process_escape_sequence(self) -> str:
         """Process escape sequence and return the character.
@@ -121,27 +114,17 @@ class Tokenizer:
         - \\OOO - octal byte (e.g., \\377 for 255)
         - \\bBBBBBBBB - binary byte (e.g., \\b11111111 for 255)
         """
-        esc: str | None = self._peek()
-        if esc is None:
-            raise TokenizerError("Unexpected EOF in escape sequence", line=self.line, col=self.col)
+        esc: str = self.src[self.pos]          # (the callers end the literal at the end of the line or file)
+        at: dict[str, int] = {"line": self.pline, "col": self.pcol}        # the backslash: errors are reported there
 
-        # Binary escape: \bBBBBBBBB (1-8 binary digits)
+        # Binary escape: \bBBBBBBBB (1-8 binary digits, at most 255)
         if esc == 'b' and self._peek(1) in ('0', '1'):
             self._advance(1)
             binary_digits: str = ""
-            for _ in range(8):
-                c: str | None = self._peek()
-                if c and c in "01":
-                    binary_digits += c
-                    self._advance(1)
-                else:
-                    break
-            if not binary_digits:
-                raise TokenizerError("Expected binary digit after \\b", line=self.line, col=self.col)
-            value = int(binary_digits, 2)
-            if value > 255:
-                raise TokenizerError(f"Binary escape out of range (0-255): \\b{binary_digits}", line=self.line, col=self.col)
-            return chr(value)
+            while len(binary_digits) < 8 and (c := self._peek()) is not None and c in "01":
+                binary_digits += c
+                self._advance(1)
+            return chr(int(binary_digits, 2))
         
         # Standard single-character escapes
         if esc in ESCAPES:
@@ -152,36 +135,34 @@ class Tokenizer:
         if esc == 'x':
             self._advance(1)
             hex_digits: str = ""
-            for _ in range(2):
-                c: str | None = self._peek()
-                if c and c in "0123456789abcdefABCDEF":
-                    hex_digits += c
-                    self._advance(1)
-                else:
-                    break
+            while len(hex_digits) < 2 and (c := self._peek()) is not None and c in "0123456789abcdefABCDEF":
+                hex_digits += c
+                self._advance(1)
             if not hex_digits:
-                raise TokenizerError("Expected hex digit after \\x", line=self.line, col=self.col)
-            value = int(hex_digits, 16)
-            if value > 255:
-                raise TokenizerError(f"Hex escape out of range (0-255): \\x{hex_digits}", line=self.line, col=self.col)
-            return chr(value)
+                raise TokenizerError("Expected hex digit after \\x", **at)
+            return chr(int(hex_digits, 16))
         
         # Octal escape: \OOO (1-3 octal digits)
         if esc in "01234567":
             octal_digits: str = ""
-            for _ in range(3):
-                c: str | None = self._peek()
-                if c and c in "01234567":
-                    octal_digits += c
-                    self._advance(1)
-                else:
-                    break
+            while len(octal_digits) < 3 and (c := self._peek()) is not None and c in "01234567":
+                octal_digits += c
+                self._advance(1)
             value = int(octal_digits, 8)
             if value > 255:
-                raise TokenizerError(f"Octal escape out of range (0-377): \\{octal_digits}", line=self.line, col=self.col)
+                raise TokenizerError(f"Octal escape out of range (0-377): \\{octal_digits}", **at)
             return chr(value)
         
-        raise TokenizerError(f"Unknown escape sequence: \\{esc}", line=self.line, col=self.col)
+        raise TokenizerError(f"Unknown escape sequence: \\{esc}", **at)
+
+    # A character of a string or character literal (CHAR-9): codes above 127 are written as escapes.
+    def _check_ascii(self, c: str, where: str) -> None:
+        """At the position of the character."""
+        if ord(c) > 127:
+            raise TokenizerError(
+                f"Non-ASCII character in {where} (U+{ord(c):04X}). "
+                + (f"Use \\x{ord(c):02X} escape instead." if ord(c) < 256 else "A character is one byte, use an \\xHH escape."),
+                line=self.line, col=self.col)
 
     def _emit(self, ttype: str, start_line: int, start_col: int, value: str | None = None) -> None:
         """Create and append a token with normalized casing rules."""
@@ -197,8 +178,11 @@ class Tokenizer:
     # Number token; `digits` with the prefix 0x or 0b for the parser.
     def _emit_number(self, start: int, digits: str) -> None:
         """start: position of the number in the source, as it is written there."""
-        if int(digits, 0) > 0xFFFFFFFF:
-            raise TokenizerError(f"Number {self.src[start:self.pos]} does not fit in 32 bits", line=self.sline, col=self.scol)
+        decimal: bool = digits[:2] not in ("0x", "0b")
+        # (the count of the digits first: int() of Python refuses decimal numbers with more than 4300 digits)
+        if decimal and len(digits.lstrip("0")) > 10 or int(digits, 0) > 0xFFFFFFFF:
+            text: str = self.src[start:self.pos]
+            raise TokenizerError(f"Number {text if len(text) <= 40 else text[:36] + '…'} does not fit in 32 bits", line=self.sline, col=self.scol)
         self._emit(TOK_NUMBER, self.sline, self.scol, digits)
 
     # True behind a value: there % is the operator (a%10), anywhere else %10 is a binary number.
@@ -219,9 +203,7 @@ class Tokenizer:
             while self._peek() not in (None, "\n"):
                 self._advance()
             line_text: str = self.src[line_start:self.pos]
-            if line_text.split(";", 1)[0].strip().upper() == "END":
-                if self._peek() == "\n":
-                    self._advance()
+            if line_text.partition(";")[0].strip().upper() == "END":
                 break
             block_parts.append(line_text)
             if self._peek() == "\n":
@@ -229,16 +211,44 @@ class Tokenizer:
                 self._advance()
         self._emit(TOK_ASM_BLOCK, start_line, start_col, "".join(block_parts))
 
-    def tokenize(self) -> None:
-        """Tokenize the entire source into a list of tokens."""
-        self.pos = 0
-        self.line = 1
-        self.col = 1
-        self.sline = 1
-        self.scol = 1
-        self.pline = 1
-        self.pcol = 1
+    # Skip a comment that begins with ; up to the end of its line.
+    def _skip_to_line_end(self) -> None:
+        """The line end stays."""
+        while self._peek() not in (None, '\n'):
+            self._advance(1)
 
+    # A modifier: # and a name, the current character is the #.
+    def _read_modifier(self) -> str:
+        """Its name in upper case; the token is appended."""
+        self.sline, self.scol = self.line, self.col
+        self._advance(1)
+        start: int = self.pos
+        nxt: str | None = self._peek()
+        if nxt is None or not _is_letter(nxt):
+            raise TokenizerError("Expected identifier after '#'", line=self.sline, col=self.scol)
+        while (c := self._peek()) is not None and (_is_letter(c) or _is_digit(c) or c == '_'):
+            self._advance(1)
+        text: str = self.src[start:self.pos].upper()
+        self._emit(TOK_DECLMOD, self.sline, self.scol, text)
+        return text
+
+    # The rest of the line behind #ASM: more modifiers and a comment.
+    def _modifiers_behind_asm(self) -> None:
+        """Anything else is an error; the body begins in the next line."""
+        while (c := self._peek()) not in (None, '\n'):
+            if c.isspace():
+                self._advance(1)
+            elif c == ';':
+                self._skip_to_line_end()
+            elif c == '#':
+                self._read_modifier()
+            else:
+                raise TokenizerError("Only modifiers and a comment can follow #ASM in its line", line=self.line, col=self.col)
+        if self._peek() == '\n':
+            self._advance(1)
+
+    def tokenize(self) -> None:
+        """Tokenize the entire source into a list of tokens (once: the positions begin with those of __init__)."""
         while True:
             ch: str | None = self._peek(0)
             if ch is None:
@@ -254,9 +264,7 @@ class Tokenizer:
 
             # Single-line comment
             if ch == ';':
-                self._advance(1)
-                while self._peek() not in (None, '\n'):
-                    self._advance()
+                self._skip_to_line_end()
                 continue
 
             # Block comment /* ... */
@@ -267,8 +275,6 @@ class Tokenizer:
                         raise TokenizerError("Missing */ at EOF", line=self.sline, col=self.scol)
                     if self._peek() == '*' and self._peek(1) == '/':
                         self._advance(2)
-                        if self._peek() == '\n':
-                            self._advance(1)
                         break
                     self._advance(1)
                 continue
@@ -279,7 +285,7 @@ class Tokenizer:
                 buf: list[str] = []
                 while True:
                     c: str | None = self._peek()
-                    if c is None:
+                    if c is None or c == '\n' or c == '\\' and self._peek(1) in (None, '\n'):
                         raise TokenizerError("Missing end of string", line=self.sline, col=self.scol)
                     if c == '\\':
                         self._advance(1)
@@ -289,11 +295,7 @@ class Tokenizer:
                     if c == '"':
                         self._advance(1)
                         break
-                    if ord(c) > 127:
-                        raise TokenizerError(
-                            f"Non-ASCII character in string literal (U+{ord(c):04X}). "
-                            + (f"Use \\x{ord(c):02X} escape instead." if ord(c) < 256 else "A character is one byte, use an \\xHH escape."),
-                            line=self.line, col=self.col)
+                    self._check_ascii(c, "string literal")
                     buf.append(c)
                     self._advance(1)
                 self._emit(TOK_STRING, self.sline, self.scol, "".join(buf))
@@ -322,9 +324,7 @@ class Tokenizer:
                     if c is None or c not in '01':
                         break
                     self._advance(1)
-                if startp == self.pos:
-                    raise TokenizerError("Binary digit expected", line=self.sline, col=self.scol)
-                self._emit_number(startp - 1, "0b" + self.src[startp:self.pos])
+                self._emit_number(startp - 1, "0b" + self.src[startp:self.pos])     # (a 0 or 1 is behind % already)
                 continue
 
             # 0x / 0X
@@ -345,11 +345,11 @@ class Tokenizer:
             if ch == '0' and (self._peek(1) in ('b', 'B')):
                 startp: int = self.pos
                 ch2: str | None = self._advance(2)
-                if ch2 is None or ch2 not in ('0', '1'):
+                if ch2 not in ('0', '1'):           # (also at the end of the file: None)
                     raise TokenizerError("Binary digit expected", line=self.sline, col=self.scol)
                 while True:
                     c: str | None = self._peek()
-                    if c is None or c not in ('0', '1'):
+                    if c not in ('0', '1'):
                         break
                     self._advance(1)
                 self._emit_number(startp, self.src[startp:self.pos])
@@ -359,13 +359,14 @@ class Tokenizer:
             if ch == '\'':
                 self._advance(1)
                 c: str | None = self._peek()
-                if c is None:
-                    raise TokenizerError("Unexpected EOF in character literal", line=self.sline, col=self.scol)
+                if c is None or c == '\n' or c == '\\' and self._peek(1) in (None, '\n'):
+                    raise TokenizerError("Missing end of character literal", line=self.sline, col=self.scol)
                 if c == '\\':
                     self._advance(1)
                     escaped_char: str = self._process_escape_sequence()
                     char_val: int = ord(escaped_char)
                 else:
+                    self._check_ascii(c, "character literal")
                     char_val: int = ord(c)
                     self._advance(1)
                 if self._peek() != '\'':
@@ -403,7 +404,6 @@ class Tokenizer:
             # identifiers, keywords, types (no longer accepts leading .)
             if _is_letter(ch):
                 start: int = self.pos
-                self._advance(1)
                 while True:
                     c: str | None = self._peek()
                     if c is None or not (_is_digit(c) or _is_letter(c) or c == '_'):
@@ -426,53 +426,17 @@ class Tokenizer:
 
             # Declaration modifiers like #KEEP, #NOEXPORT, #EXPORT
             if ch == '#':
-                self._advance(1)
-                start: int = self.pos
-                nxt: str | None = self._peek()
-                if nxt is None or not _is_letter(nxt):
-                    raise TokenizerError("Expected identifier after '#'", line=self.sline, col=self.scol)
-                while True:
-                    c: str | None = self._peek()
-                    if c is None or not (_is_letter(c) or _is_digit(c) or c == '_'):
-                        break
-                    self._advance(1)
-                text: str = self.src[start:self.pos]
-                # emit as DECLMOD so parser can recognize modifiers attached to PROC/FUNC
-                self._emit(TOK_DECLMOD, self.sline, self.scol, text.upper())
-                # #asm on a proc means the entire body is raw assembly — consume it now
-                # so the tokenizer never tries to parse ca65 syntax (e.g. lda #$FF).
-                # First, emit any remaining #MOD tokens on this line (e.g. #NOEXPORT after #asm)
-                # so the parser can process them; then skip to the next line before consuming.
-                if text.upper() == 'ASM':
-                    while self._peek() not in (None, '\n'):
-                        c = self._peek()
-                        if c is None or c.isspace():
-                            self._advance(1)
-                        elif c == '#':
-                            self._advance(1)  # skip '#'
-                            mod_start = self.pos
-                            while True:
-                                mc = self._peek()
-                                if mc is None or not (_is_letter(mc) or _is_digit(mc) or mc == '_'):
-                                    break
-                                self._advance(1)
-                            mod_text = self.src[mod_start:self.pos]
-                            if mod_text:
-                                self._emit(TOK_DECLMOD, self.sline, self.scol, mod_text.upper())
-                        elif c == ';':
-                            while self._peek() not in (None, '\n'):
-                                self._advance(1)
-                        else:
-                            self._advance(1)
-                    if self._peek() == '\n':
-                        self._advance(1)
+                if self._read_modifier() == 'ASM':
+                    # #asm on a proc means the entire body is raw assembly: it is read from the next line on, so that the
+                    # tokenizer never tries to read ca65 syntax (e.g. lda #$FF)
+                    self._modifiers_behind_asm()
                     self._consume_asm_block()
                 continue
 
             # compound assignment and two-char ops
             c1: str = ch
             c2: str = self._peek(1) or ''
-            di: str = (c1 or '') + (c2 or '')
+            di: str = c1 + c2
 
             # Three-char compound assignments: <<= and >>= (must precede two-char ops)
             c3_ch: str = self._peek(2) or ''
@@ -512,16 +476,6 @@ class Tokenizer:
             if ch in DELIMIN:
                 self._emit(TOK_DELIM, self.sline, self.scol, ch)
                 self._advance(1)
-                continue
-
-            if ch in PTR:
-                self._advance(1)
-                self._emit(TOK_PTR, self.sline, self.scol, ch)
-                continue
-
-            if ch in SQB:
-                self._advance(1)
-                self._emit(TOK_SQB, self.sline, self.scol, ch)
                 continue
 
             if ch == '(':

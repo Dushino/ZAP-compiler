@@ -1,5 +1,21 @@
 # Progress Tracker
 
+## Test base, step 8: lexer and numbers (2026-12-21)
+
+- **Cases for every rule of LEX and CHAR** in `tests/cases/lexer.zap` (91 cases): upper and lower case, names, comments, all forms and
+  limits of numbers, `%` as operator and as binary number, every escape, characters above 127, the ends of strings, `#asm` heads.
+- Bugs: `\012` was the zero byte and "12" (`\0` is an octal escape now), `'é'` was accepted with its code point, a line end inside of a
+  string was accepted (an error as in C, CHAR-10), a decimal number with more than 4300 digits gave a Python exception (`_emit_number()`
+  counts the digits first, also in the interpreter), text behind `#asm` was ignored (`_modifiers_behind_asm()`, ASM-6).
+- Errors in escapes are reported at the backslash; a number in a message is shortened behind 36 characters.
+- Dead code removed: `TOK_PTR` and `TOK_SQB` (never made, asked for in 10 places of the parser), three messages that could not appear,
+  guards in `_advance()` and the end of the file that nothing reaches; one helper for the comments behind `;`.
+- A routine that is open at the end of the file: "Expected END, got end of file" (`parse_stmt()`); the interpreter reports the end of a
+  file at its last character, like the compiler.
+- `run_cases.py`: `;; noeol` writes the files of a case without a line end at the end (LEX-15).
+- Planted faults in `tokenizer.py`: all 471 are noticed by the cases (6 harmless ones in `tests/measure/harmless.lst`); before the step the
+  cases noticed 428 of 513.
+
 ## Test base, step 7: reference interpreter, part 2 (2026-12-21)
 
 - **`tests/zapref/`** knows the whole language apart from assembler: `if`, `while`, `repeat`, `for`, `switch`, `break`, `continue`

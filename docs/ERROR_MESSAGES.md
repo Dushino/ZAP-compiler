@@ -48,9 +48,11 @@ error: Unknown character: ?
 ### Missing end of string
 ```
 error: Missing end of string
+error: Missing end of character literal
 ```
-**Cause**: A string literal was opened with `"` but never closed.
-**Fix**: Add the closing `"` on the same line.
+**Cause**: A string literal was opened with `"` but not closed in the same line (a `\` at the end of the line does not continue it),
+or a `'` stands at the end of a line.
+**Fix**: Add the closing `"` on the same line; write `\n` for a line end inside of the text.
 
 ### Identifier starting with underscore
 ```
@@ -58,6 +60,13 @@ error: '_' is not allowed as first character
 ```
 **Cause**: Variable or identifier starts with `_`. Names starting with underscore are reserved for compiler-generated symbols.
 **Fix**: Rename to start with a letter.
+
+### Text behind #ASM
+```
+error: Only modifiers and a comment can follow #ASM in its line
+```
+**Cause**: The body of an `#asm` routine begins in the line below its head; other text in the line of the head is not assembler.
+**Fix**: Move the instruction into the next line.
 
 ### Invalid escape sequence
 ```

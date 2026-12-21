@@ -139,7 +139,8 @@ end
 A semicolon always starts a comment; statements are not terminated by it.
 
 The end of a line does not end a statement either: a long expression goes on in the next line, and one line can have several
-statements. Only directives, `;` comments and the lines of an `asm` block end with the line. Three things have to stand in one line,
+statements. Only directives, `;` comments and the lines of an `asm` block end with the line, and a string or character literal ends in its
+line, as in C (`\n` is a line end inside of it). Three things have to stand in one line,
 because the next line could begin a statement of its own:
 
 - the name of a routine and the `(` of its arguments: `b = c` with `(p + 1)^ = 9` in the next line are two statements. Only a `(`
@@ -147,7 +148,7 @@ because the next line could begin a statement of its own:
 - `return` and its value;
 - the two sides of the exclusive or: a `^` at the end of a line is always a [dereference](#dereferencing).
 
-The source is a UTF-8 text, with or without a byte order mark.
+The source is a UTF-8 text, with or without a byte order mark. Its last line needs no line end.
 
 Block comments are written between `/*` and `*/` and may span several lines, but do not contain each other (not in `asm`
 blocks, which have only the comments of ca65):
@@ -267,7 +268,7 @@ Numeric Escape Sequences:
 - `\xHH` - Hexadecimal byte (1-2 hex digits: 0-9, a-f, A-F)
   - Example: `\xFF` (255), `\x41` (65/'A'), `\x0` (0)
 - `\OOO` - Octal byte (1-3 octal digits: 0-7)
-  - Example: `\377` (255), `\101` (65/'A'), `\0` (0)
+  - Example: `\377` (255), `\101` (65/'A'), `\0` (0), `\012` (10)
 - `\bBBBBBBBB` - Binary byte (1-8 binary digits: 0-1)
   - Example: `\b11111111` (255), `\b01000001` (65/'A'), `\b00000000` (0)
 
@@ -719,6 +720,7 @@ Rules and notes for `#asm` procedures and functions:
 - **No automatic `RTS` is appended.** The programmer is responsible for the exit sequence (`rts`, `rti`, `jmp`, etc.).
 - No local variable declarations or ZAP statements are allowed in the body.
 - `#asm` may be combined with `#keep`, `#noexport`, `#export`, `#interrupt` and `#copy`.
+- In the line of the head only further modifiers and a comment can follow `#asm`; the body begins in the next line.
 - The body is emitted verbatim into the output assembly surrounded by `; ASM_BLOCK_BEGIN` / `; ASM_BLOCK_END` markers.
 - Optimization passes never change the body. They read it to find out which registers and variables the routine uses and changes; code they do not know (macros, data) counts as "changes everything".
 

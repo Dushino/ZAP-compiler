@@ -43,6 +43,7 @@ The sign behind the number says what the tests have to show:
 
 - **LEX-13** (+) The end of a line means nothing for statements and declarations: an expression can go on in the next line, a line can have several statements. Directives, `;` comments and `asm` blocks end with the line; the `(` of a call stands right behind the name and in its line, the value of `return` in the line of `return`.
 - **LEX-14** (+) `^` behind a value is the exclusive or when an operand follows in the same line, else a dereference; behind a number literal it is always the exclusive or (behind `(5)` it is a dereference before `-`).
+- **LEX-15** (+-) The last line of a file needs no line end; what is still open at the end of the file (a routine, a string, a comment) is an error there.
 
 ### [Data Types](../docs/ZAP_LANGUAGE_REFERENCE.md#data-types)
 
@@ -94,6 +95,7 @@ The sign behind the number says what the tests have to show:
 - **CHAR-7** (+-) `\bBBBBBBBB` has 1 to 8 binary digits.
 - **CHAR-8** (+) The escapes work in strings as well; `\0` in the middle of a string does not end it.
 - **CHAR-9** (-) Characters above 127 cannot be written directly in strings and character literals.
+- **CHAR-10** (-) A string and a character literal end in their line: a line end inside of them is an error, as in C.
 
 ## CONST — Constants
 
@@ -190,6 +192,7 @@ The sign behind the number says what the tests have to show:
 - **ASM-3** (+) An `#asm` function returns a `byte` in A, a `word` or pointer in A and X, a `long` in MATH0.
 - **ASM-4** (+) `#asm` can be combined with `#keep`, `#noexport`, `#export`, `#interrupt` and `#copy`.
 - **ASM-5** (+) The optimiser does not change the body.
+- **ASM-6** (+-) In the line of the head only further modifiers and a comment can follow `#asm`; the body begins in the next line.
 
 ## IRQ — Interrupt handlers
 

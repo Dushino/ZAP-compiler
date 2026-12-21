@@ -70,5 +70,15 @@ regopt.py | _Optimizer._sink_ldx | value = seg.state(i + 1).reg.get('X') if i + 
     The LDX is the last instruction of the segment: the loop that uses the value has nothing to do.
 regopt.py | _Optimizer.run | for _round in range(500): | 500 -> 501
     The limit of the rounds is never reached.
-tokenizer.py | Tokenizer._consume_asm_block | self._advance() | delete the statement #2
-    The end of the line behind END is skipped by the main loop.
+tokenizer.py | Tokenizer.__init__ | self.pline = 1 | 1 -> 2
+    The position of the last character: only the end token of an empty file uses the first value, and a case cannot be empty.
+tokenizer.py | Tokenizer.__init__ | self.pcol = 1 | 1 -> 2
+    The same as pline.
+tokenizer.py | Tokenizer.__init__ | self.sline = 1 | 1 -> 2
+    The position of the token: set before every token is read, the first value is never used.
+tokenizer.py | Tokenizer.__init__ | self.scol = 1 | 1 -> 2
+    The same as sline.
+tokenizer.py | Tokenizer._emit_number | if decimal and len(digits.lstrip("0")) > 10 or int(digits, 0) > 0xFFFFFFFF: | 10 -> 11
+    The count of the digits only keeps very long numbers away from int(); a number of 11 digits is compared by its value.
+tokenizer.py | Tokenizer._behind_operand | return last is not None and (last.type in (TOK_IDENT, TOK_NUMBER, TOK_RBRACE) or last.type == TOK_OP and last.value == "]") | without operand 1 of 'and' #2
+    Only an operator has the value "]"; a string "]" in front of % is an error either way.

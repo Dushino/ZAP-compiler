@@ -86,7 +86,7 @@ def write_files(case: runner.Case, folder: Path) -> Path:
     for name, lines in case.files.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8", errors="surrogateescape")
+        path.write_text(case.text(lines), encoding="utf-8", errors="surrogateescape")
     return folder / next(iter(case.files))
 
 
@@ -171,7 +171,7 @@ def examine(program: Program, folder: Path, headers: Path) -> tuple[str, list[st
     case = program.case
     folder.mkdir(parents=True, exist_ok=True)
     source = program.source(folder)
-    text = "\n".join(next(iter(case.files.values()))) + "\n"
+    text = case.text(next(iter(case.files.values())))
     machine, reason = None, None
     try:
         machine = zapref.run(text, str(source), program.symbols, program.zeroed, program.folders)

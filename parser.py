@@ -66,13 +66,11 @@ class Parser:
             TOK_KEYWORD: (lambda v: f"keyword '{v}'" if v else "keyword"),
             TOK_TYPE: (lambda v: f"type '{v}'" if v else "type"),
             TOK_TYPEMOD: "type modifier",
-            TOK_PTR: "pointer '^'",
             TOK_DELIM: "delimiter",
             TOK_EQU: "'='",
             TOK_OP: (lambda v: f"'{v}'" if v else "operator"),
             TOK_AT: "'@'",
             TOK_EOF: "end of file",
-            TOK_SQB: "square brackets '[]'",
             TOK_ASM_BLOCK: "assembly block",
             TOK_DECLMOD: "declaration modifier",
             TOK_LBRACE: "'('",
@@ -282,7 +280,7 @@ class Parser:
             if self.cur.type == TOK_TYPEMOD and self.cur.value.upper() == "PORT":
                 field_port_prefix = True
                 self.advance()
-            if self.cur.type == TOK_PTR or (self.cur.type == TOK_OP and self.cur.value == "^"):
+            if self.cur.type == TOK_OP and self.cur.value == "^":
                 is_pointer = True
                 self.advance()
 
@@ -298,7 +296,7 @@ class Parser:
                     f"{self._readable_token(self.cur.type, self.cur.value)}"
                 )
 
-            if not is_pointer and (self.cur.type == TOK_PTR or (self.cur.type == TOK_OP and self.cur.value == "^")):
+            if not is_pointer and (self.cur.type == TOK_OP and self.cur.value == "^"):
                 is_pointer = True
                 self.advance()
 
@@ -476,12 +474,12 @@ class Parser:
         """The name of a struct, union or enum begins one only when the name of a variable follows
         (`Point p`, `Point ^p`); `p = 1`, `p^ = 1` and `p.x = 1` are statements with a variable that
         has the same name as a type."""
-        if self.cur.type in (TOK_TYPE, TOK_TYPEMOD, TOK_PTR) or self.cur.type == TOK_OP and self.cur.value == "^":
+        if self.cur.type in (TOK_TYPE, TOK_TYPEMOD) or self.cur.type == TOK_OP and self.cur.value == "^":
             return True
         if self.cur.type != TOK_IDENT or self.cur.value.upper() not in self.struct_names:
             return False
         ahead: list[Token] = self.tokens[self.pos + 1:self.pos + 3]
-        if ahead and (ahead[0].type == TOK_PTR or ahead[0].type == TOK_OP and ahead[0].value == "^"):
+        if ahead and ahead[0].type == TOK_OP and ahead[0].value == "^":
             del ahead[0]
         return bool(ahead) and ahead[0].type == TOK_IDENT
 
@@ -631,7 +629,7 @@ class Parser:
             self.error(f"Expected type for function return, got {self._readable_token(self.cur.type, self.cur.value)}")
         
         ret_is_pointer = False
-        if self.cur.type == TOK_PTR or (self.cur.type == TOK_OP and self.cur.value == "^"):
+        if self.cur.type == TOK_OP and self.cur.value == "^":
             ret_is_pointer = True
             self.advance()
         
@@ -723,7 +721,7 @@ class Parser:
             self.error(f"Expected type for parameter, got {self._readable_token(self.cur.type, self.cur.value)}")
         
         is_pointer = False
-        if self.cur.type == TOK_PTR or (self.cur.type == TOK_OP and self.cur.value == "^"):
+        if self.cur.type == TOK_OP and self.cur.value == "^":
             is_pointer = True
             self.advance()
         
@@ -804,7 +802,7 @@ class Parser:
         # C-style per-declarator pointers: ^ goes with each declarator name, not the type.
         # Legacy prefix form (^type name) is accepted but applies only to the first declarator.
         _prefix_caret_pending: bool = False
-        if self.cur.type == TOK_PTR or (self.cur.type == TOK_OP and self.cur.value == "^"):
+        if self.cur.type == TOK_OP and self.cur.value == "^":
             _prefix_caret_pending = True
             self.advance()
 
@@ -821,9 +819,6 @@ class Parser:
 
         def _is_sqb(val=None):
             """Check for a square bracket token, optionally matching a value."""
-            # Accept either dedicated square-bracket tokens or OP tokens carrying '[' or ']'
-            if self.cur.type == TOK_SQB:
-                return val is None or self.cur.value == val
             if self.cur.type == TOK_OP and self.cur.value in ("[", "]"):
                 return val is None or self.cur.value == val
             return False
@@ -841,7 +836,7 @@ class Parser:
             # Legacy prefix form "^byte ptr1" sets _prefix_caret_pending for the first declarator only.
             _decl_is_ptr: bool = _prefix_caret_pending
             _prefix_caret_pending = False  # consumed; subsequent declarators must use their own ^
-            if self.cur.type == TOK_PTR or (self.cur.type == TOK_OP and self.cur.value == "^"):
+            if self.cur.type == TOK_OP and self.cur.value == "^":
                 _decl_is_ptr = True
                 self.advance()
 
@@ -1012,7 +1007,7 @@ class Parser:
                 self.error("Expected ')' after expression")
             self.advance()  # consume )
             # Option A: REQUIRE ^ immediately after (expr)
-            if not ((self.cur.type == TOK_PTR) or (self.cur.type == TOK_OP and self.cur.value == "^")):
+            if not (self.cur.type == TOK_OP and self.cur.value == "^"):
                 self.error("Expected '^' after parenthesized expression in assignment target")
             deref_line: int = self.cur.line
             deref_col: int = self.cur.col
@@ -1043,18 +1038,18 @@ class Parser:
             if self.cur.type == TOK_LBRACE and isinstance(node, Identifier):
                 node = CallExpr(node.name, self._parse_call_args(), line=name_line, col=name_col, filename=self.filename)
                 continue
-            if self.cur.type in (TOK_SQB, TOK_OP) and self.cur.value == "[":
+            if self.cur.type == TOK_OP and self.cur.value == "[":
                 br_line: int = self.cur.line
                 br_col: int = self.cur.col
                 self.advance()
                 idx = self.parse_expr()
-                if self.cur.type in (TOK_SQB, TOK_OP) and self.cur.value == "]":
+                if self.cur.type == TOK_OP and self.cur.value == "]":
                     self.advance()
                 else:
                     self.error("Expected ']' after subscript")
                 node = SubscriptExpr(node, idx, line=br_line, col=br_col, filename=self.filename)
                 continue
-            if (self.cur.type == TOK_PTR) or (self.cur.type == TOK_OP and self.cur.value == "^"):
+            if self.cur.type == TOK_OP and self.cur.value == "^":
                 # Check for ptr^.field pattern BEFORE treating ^ as postfix deref
                 # This MUST be checked first because ^ can also be binary XOR operator
                 next_tok: Token | None = self._peek_next()
@@ -1337,41 +1332,16 @@ class Parser:
                 if self.cur.type == TOK_LBRACE and self.cur.line == name_line and isinstance(node, Identifier):
                     node = CallExpr(name, self._parse_call_args(), line=name_line, col=name_col, filename=self.filename)
                     continue  # allow postfix .field / [idx] on call result
-                if self.cur.type in (TOK_SQB, TOK_OP) and self.cur.value == "[":
+                if self.cur.type == TOK_OP and self.cur.value == "[":
                     br_line: int = self.cur.line
                     br_col: int = self.cur.col
                     self.advance()
                     idx = self.parse_expr()
-                    if self.cur.type in (TOK_SQB, TOK_OP) and self.cur.value == "]":
+                    if self.cur.type == TOK_OP and self.cur.value == "]":
                         self.advance()
                     else:
                         self.error("Expected ']' after subscript")
                     node = SubscriptExpr(node, idx, line=br_line, col=br_col, filename=self.filename)
-                    continue
-                # IMPORTANT: Check for ptr^.field BEFORE checking for standalone ^
-                # This must be checked first because ^ can be consumed as postfix deref
-                if self.cur.type == TOK_PTR:
-                    next_tok: Token | None = self._peek_next()
-                    if next_tok and (self._is_field_dot(1) or next_tok.type in (TOK_OP, TOK_DELIM) and next_tok.value == ":"):
-                        ptr_line: int = self.cur.line
-                        ptr_col: int = self.cur.col
-                        self.advance()  # consume ^
-                        dot_line: int = self.cur.line
-                        dot_col: int = self.cur.col
-                        self.advance()  # consume '.' or ':'
-                        field_line: int = self.cur.line
-                        field_col: int = self.cur.col
-                        field_name: str = self.cur.value
-                        self.expect(TOK_IDENT)
-                        node = FieldAccess(DerefExpr(node, line=ptr_line, col=ptr_col, filename=self.filename), field_name, is_deref=True, line=field_line, col=field_col, filename=self.filename)
-                        continue
-                # For caret: only treat as postfix dereference if next token cannot start an expression
-                # If it could be an expression (IDENT, NUMBER, LBRACE, etc.), then it's likely binary XOR
-                if self.cur.type == TOK_PTR:
-                    deref_line: int = self.cur.line
-                    deref_col: int = self.cur.col
-                    self.advance()
-                    node = DerefExpr(node, line=deref_line, col=deref_col, filename=self.filename)
                     continue
                 # Check for caret as postfix dereference
                 # Only consume it if the next token is NOT an identifier or number (which would indicate binary XOR)
@@ -1410,7 +1380,7 @@ class Parser:
             # Distinguishes (ptr+1)^ (deref) from (a) ^ b (XOR):
             #   - deref: ^ is followed by non-value token (., =, ==, !=, etc.) or EOL
             #   - XOR:   ^ is followed by a value token (ident, number, @, etc.) on same line
-            if (self.cur.type == TOK_PTR) or (self.cur.type == TOK_OP and self.cur.value == "^"):
+            if self.cur.type == TOK_OP and self.cur.value == "^":
                 if not self._caret_is_xor():
                     deref_line: int = self.cur.line
                     deref_col: int = self.cur.col
@@ -1609,6 +1579,8 @@ class Parser:
 
     def parse_stmt(self) -> IncbinDirective | AsmBlock | ErrorDirective | WarningDirective | InfoDirective | IfStmt | WhileStmt | RepeatUntilStmt | ForStmt | SwitchStmt | BreakStmt | ContinueStmt | ReturnStmt | CallStmt | AssignStmt:
         """Parse a single statement or directive inside a procedure/function."""
+        if self.cur.type == TOK_EOF:
+            self.error("Expected END, got end of file")
         if self.cur.type in (TOK_TYPE, TOK_TYPEMOD):
             self.error("Local variable declarations must be placed before the first statement in a procedure")
 

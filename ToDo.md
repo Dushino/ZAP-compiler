@@ -349,6 +349,18 @@ Found while writing the reference interpreter, part 2 (step 7, from 2026-12-21):
 in both); an address put together from its bytes (`lows[0] + (highs[0] << 8)`, `pass/368`) is "undefined" although it is the address again
 
 [x] (DONE 2026-12-21) The interpreter took `!(b2) (pw - 0)^ = …` as a call of `b2`: a parenthesized name is no name for a call (random programs, seeds 5507, 5574)
+
+Found in step 8 (lexer and numbers, from 2026-12-21):
+
+[x] (DONE 2026-12-21, `lexer.zap:octal-escapes`) **`'\012'` is an error** ("Expected closing quote"): `\0` is read as the zero byte, the reference says `\OOO` has 1 to 3 octal digits (`\012` is 10, as in C); in a string `"\0123"` gives 0, '1', '2', '3'
+[x] (DONE 2026-12-21, `lexer.zap:character-above-127-in-a-character-literal`) **`'é'` is accepted** (its code point, 233 or more): CHAR-9 forbids characters above 127 in character literals, too
+[x] (DONE 2026-12-21, CHAR-10, `lexer.zap:line-end-inside-of-a-string` and three more) **A line end inside of a string is accepted** (the string goes on in the next line): as in C an error; the reference says nothing (LEX-13 lists what ends with the line)
+[x] (DONE 2026-12-21, also in the interpreter, `lexer.zap:number-with-many-digits`) **A decimal number with more than 4300 digits ends with a Python exception** (ValueError of `int()`), instead of "does not fit in 32 bits"
+
+[x] (DONE 2026-12-21, ASM-6, `lexer.zap:text-behind-asm`; the interpreter rejected it one line later) **Text behind `#asm` in the line of the routine is ignored**: `proc f() #asm xyz` is accepted, `#asm #` as well (the tokenizer skips every other character up to the end of the line); the interpreter rejects it
+[x] (DONE 2026-12-21) Dead code in the tokenizer (found by the coverage of the cases): `TOK_PTR` and `TOK_SQB` are never made (`^`, `[`, `]` are `TOK_OP`), the parser asks for them in 10 places; "Binary digit expected" behind `%` cannot happen (a 0 or 1 is checked before); `_emit()` without a value
+
+[x] (DONE 2026-12-21, LEX-15, `lexer.zap:routine-without-end-at-the-end-of-a-file`; fail/039, 042, 043 expect the new text) A routine that is open at the end of the file gave "Expected identifier or '(' in assignment target"; now "Expected END, got end of file"
 [x] (DONE 2026-12-20) The parser has the code for a list `{ … }` three times (`parse_init_value`, the initializer of a declarator, struct literals): one function (found 2026-12-20)
 [x] (DONE 2026-12-20) The initializer of a constant array or struct is only checked when the code generator needs its data: a wrong value in an unused constant is not reported (found 2026-12-20)
 

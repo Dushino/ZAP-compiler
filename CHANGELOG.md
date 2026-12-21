@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `sizeof()` of a pointer to a struct or of an array of structs is an error, as the reference says (it gave the size of the struct).
 - A `switch` without `case` and `default` is allowed, as in the grammar and in C: its value is evaluated, nothing else happens.
 - `.include` inside of a routine is an error, like `.incbin` and `.module` there; the declarations of an included file are always global.
+- A string and a character literal end in their line, as in C: a line end inside of them is an error (`\n` is written for it).
+- Behind `#asm` only further modifiers and a comment can stand in the line of the head; other text was ignored.
 - A constant part of an expression with more than 32 bits is an error: `l + (1 << 40)` cut it without a message. The same holds for
   the operands of a constant part whose value depends on the width (`-200 >> (5 << 1000)`, `-5 / 65536`): it is computed like a run-time
   part, in the width of the expression, and counts by its widest operand. A number above 64 bits is reported with its number of bits.
@@ -74,6 +76,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `b = a[0] (p + 1)^ = 9` in one line: the `(` behind an element or a call was taken as a call of the name in front of them.
 - `if w && ~$FFFF`, `while b && ~$FF`: the complement of a constant is 0 in the bits of its operand, but the condition was true.
+- `'\012'` is the octal escape 10 (it was an error, and `"\0123"` gave 0, '1', '2', '3'); `\0` followed by octal digits is one escape.
+- `'é'` and other characters above 127 in a character literal are an error, as in strings (the code point was taken as its value).
+- A decimal number with more than 4300 digits gave a Python exception instead of "does not fit in 32 bits".
+- A routine that is still open at the end of the file is reported as "Expected END, got end of file" (it was "Expected identifier or '('
+  in assignment target"); errors in escapes are reported at the backslash.
 - **`high(f())` with a function that returns a `byte` did not call the function.**
 - **`p = q` directly in front of `p = {p.y, p.x}` was left out** as a store that the next statement overwrites, although the literal reads it.
 - **`if low(f())` and `!!low(f())` with a `word` function tested the flags of the high byte.**

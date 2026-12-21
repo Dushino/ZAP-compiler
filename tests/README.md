@@ -65,6 +65,7 @@ is not expected is a failure, too. Line 1 is the line behind `;; case`; the `;;`
 | `;; irq 500, 1000` / `;; nmi 3000` | Interrupts after these numbers of cycles. The program waits for the last one |
 | `;; writes $0600-$0603` | Addresses outside of the variables that the program changes |
 | `;; cycles 5000000` | Limit for long programs (default: 1 000 000) |
+| `;; noeol` | The files of the case end without a line end (and without the blank lines in front of the next case) |
 
 What the runner checks without being asked:
 
