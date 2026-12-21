@@ -392,6 +392,8 @@ class ModuleSystem:
             else:
                 name, col = quoted(ln, code, '.include', 'file name')
                 includes.append((name, ln, col, line))
+                kept.append((ln, line))             # for the parser, which rejects it inside of a routine
+                continue
             if rest:
                 kept.append((ln, rest))
         return module_name, module_info, includes, kept

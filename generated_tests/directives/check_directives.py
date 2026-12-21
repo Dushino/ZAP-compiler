@@ -85,7 +85,7 @@ def files():
                        'no space': '.include"seven.zap"', 'comment': '.include "seven.zap" ; "x"', 'comment without a space': '.include "seven.zap";x',
                        'block comments': '/* "x" */ .include "seven.zap" /* a\n.include "missing.zap" */'}.items():
         add(f'.include, {name}', f'{form}\n{MAIN}', 7)
-    add('.include in a procedure', RES + 'proc main()\n    .include "seven.zap"\n    r = A\nend\n', 7)
+    add('.include in a procedure', RES + 'proc main()\n    .include "seven.zap"\n    r = A\nend\n', "Unknown directive '.INCLUDE'")
     add('.module', '.include "mod.zap"\n' + MAIN, 8)
     for name, form in {'plain': '.incbin "data.bin"', 'upper case': '.INCBIN "data.bin"', 'comment': '.incbin "data.bin" ; note'}.items():
         # the bytes are part of the program, behind the routine in front of them

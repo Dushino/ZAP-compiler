@@ -43,7 +43,7 @@ def _const_sizeof(arg, symtab, struct_registry, node) -> int:
             pass
     if sym is None:
         raise SemanticError(f"'{arg.name}' is not a defined struct", node=node)
-    if not sym.type.is_struct or not sym.type.struct_info:
+    if not sym.type.is_struct or not sym.type.struct_info or sym.type.is_pointer or sym.is_array:
         raise SemanticError("SIZEOF expects a struct type", node=node)
     return sym.type.struct_info.size
 

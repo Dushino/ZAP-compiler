@@ -41,6 +41,7 @@ directives:behind-a-statement                                117/186 123/191 104
 directives:symbol-of-the-processor                           15/25 - 15/25 -
 directives:warning-first                                     11/20 11/20 11/20 11/20
 expressions:arguments-before-the-call                        91/226 95/232 80/184 84/190
+expressions:complement-of-a-constant-as-a-condition          71/80 88/90 45/68 47/70
 expressions:complement-of-constants                          45/64 47/66 39/58 41/60
 expressions:constant-part-of-an-argument                     71/108 73/110 62/94 64/96
 expressions:exclusive-or-with-not                            47/60 49/60 47/60 49/60
@@ -48,6 +49,7 @@ expressions:high-of-a-negative-constant                      53/74 57/79 51/72 5
 expressions:huge-count-of-a-constant                         71/1695 77/1701 65/1686 69/1690
 expressions:left-side-first                                  103/165 107/169 103/165 107/169
 expressions:negative-constants-with-16-bits                  191/611 201/613 136/570 145/576
+expressions:parenthesis-behind-an-element-in-one-line        67/103 67/103 62/97 62/97
 expressions:right-side-only-when-needed                      82/117 87/121 76/117 79/119
 expressions:shift-there-and-back                             15/25 15/25 13/23 13/23
 expressions:sizeof-in-two-assignments                        45/52 46/52 35/47 35/47
@@ -452,6 +454,7 @@ runner:static-of-a-routine                                   39/97 41/99 31/72 3
 runner:two-files                                             119/884 125/890 104/856 108/859
 runner:values                                                129/377 131/379 126/375 128/377
 runner:warning                                               11/20 11/20 9/18 11/20
+statements:switch-without-cases                              17/38 19/40 13/26 16/28
 structs:call-changes-the-target                              41/63 41/63 37/59 37/59
 structs:copy-and-then-a-literal-of-it                        142/228 144/230 130/216 132/218
 structs:element-with-a-call                                  206/964 212/972 194/941 199/947

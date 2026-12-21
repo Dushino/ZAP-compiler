@@ -142,7 +142,8 @@ The end of a line does not end a statement either: a long expression goes on in 
 statements. Only directives, `;` comments and the lines of an `asm` block end with the line. Three things have to stand in one line,
 because the next line could begin a statement of its own:
 
-- the name of a routine and the `(` of its arguments: `b = c` with `(p + 1)^ = 9` in the next line are two statements;
+- the name of a routine and the `(` of its arguments: `b = c` with `(p + 1)^ = 9` in the next line are two statements. Only a `(`
+  right behind a name is a call: `b = a[0] (p + 1)^ = 9` in one line are two statements as well;
 - `return` and its value;
 - the two sides of the exclusive or: a `^` at the end of a line is always a [dereference](#dereferencing).
 
@@ -1513,7 +1514,7 @@ varB = high(highw(varL)); varB = $12  (same, inline chain)
 
 Returns the size of a struct type in bytes.
 
-- Argument must be a struct type name or a variable declared as that struct.
+- Argument must be a struct type name or a variable declared as that struct; a pointer to a struct and an array of structs are errors.
 - Returns a `word`.
 - Works in constant expressions.
 
@@ -1594,8 +1595,8 @@ Operators of the same level are computed from left to right: `10 - 3 - 2` is 5.
 > **Note**: A comparison binds tighter than `&`, `^` and `|`: `a & 1 == 0` means
 > `a & (1 == 0)`. Write `(a & 1) == 0`.
 
-> **Note**: After a name, `^` followed by `-` is a dereference: `p ^ -1` means `p^ - 1`.
-> For XOR write `p ^ (-1)`.
+> **Note**: After a name, `^` followed by `-` is a dereference: `p ^ -1` means `p^ - 1`, and so is `(5) ^ -1`.
+> For XOR write `p ^ (-1)`. Only behind a number literal `^` is always the XOR: `5 ^ -1`.
 
 ```zap
 proc precedence_example()
@@ -1860,6 +1861,7 @@ end
 ```
 
 When no case matches and there is no `default`, the entire switch body is skipped and execution resumes at the statement after `end`.
+A `switch` without any `case` or `default` is possible as well: its expression is evaluated, nothing else happens.
 
 **Variable mutation inside a case body:**
 
@@ -3790,7 +3792,8 @@ proc main()
 end
 ```
 
-The file name must be in double quotes.
+The file name must be in double quotes. The directive stands between the declarations, not inside of a routine: the
+declarations of the file are global.
 
 ### Module constructors
 

@@ -99,9 +99,16 @@ python3 tests/check_reference.py --random 600   # random programs in all four va
 ```
 
 `check_reference.py` compiles a program, executes it in the simulator and in the interpreter and compares all variables by their names,
-also the addresses in pointers. A program that one of the two rejects has to be rejected by the other one, too, in the same line. A
-random program contains only statements whose result is defined; its statements that break a rule are tried alone, and the compiler
-has to reject them as well. A difference is a mistake in one of the two: the reference decides, or it has to be corrected.
+also the addresses in pointers. A program that one of the two rejects has to be rejected by the other one, too, in the same file and
+line. A random program contains only statements whose result is defined: expressions, assignments, calls, `if`, `switch` and loops with
+`break` and `continue` in one line each, and local variables without a value; its statements that break a rule are tried alone, and the
+compiler has to reject them as well. A difference is a mistake in one of the two: the reference decides, or it has to be corrected.
+
+The older tests were written for a simulator that starts with zeros in the memory, and some of them read global variables that have
+no value. For them both start with zeros (only global variables and memory with numbers, not local ones, which share their memory);
+the cases start with random bytes. An older test is compiled in its own folder (with the files that it includes), the files of a case
+are written into a folder of their own. Errors that are limits of the compiler, not rules of the language (options, room in the zero
+page, the stack of the processor) are counted as "not the language".
 
 The interpreter answers with the values of the variables, or
 
@@ -109,8 +116,8 @@ The interpreter answers with the values of the variables, or
 - `Undefined`: the reference does not say what it does: a variable is read before it has a value, an access leaves its object, the
   result depends on an address (where a variable is) or on the order of evaluation. Expressions with calls are evaluated in both
   orders when one part changes what another one uses; different results are `Undefined`, as in C;
-- `NotYet`: a part of the language that it does not know yet (until step 7 of TEST_PLAN.md: `if`, loops, `switch`, modules;
-  assembler and interrupts are never interpreted).
+- `NotYet`: assembler (`asm` blocks and `#asm` routines), which it never executes. It checks their rules, also those of interrupt
+  handlers, but a handler never runs in it.
 
 ## Size and speed
 

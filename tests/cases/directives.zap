@@ -59,10 +59,7 @@ proc main()
         .warning "9"
         a = 0
     end
-    .include "empty.zap"
 end
-;; file empty.zap
-; nothing
 ;; info 22:5: 1
 ;; warning 24:5: 2
 ;; warning 26:5: 3
@@ -73,6 +70,17 @@ end
 ;; info 36:5: 8
 ;; warning 38:9: 9
 ;; expect a = 5, b = 9, c = 6, d = 5, e = 10
+
+;; case include-inside-a-routine  rule: MOD-4
+; The declarations of a file are global: .include stands between them, like .incbin and .module.
+byte r
+proc main()
+    r = 1
+    .include "part.zap"
+end
+;; error 5:5: Unknown directive '.INCLUDE' (assembler directives can only be used in an ASM block)
+;; file part.zap
+byte shared = 7
 
 ;; case symbol-of-the-processor  rule: DIR-3
 ;; only default, O1

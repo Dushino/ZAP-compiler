@@ -236,11 +236,11 @@ postfix_expr    ::= primary_atom { postfix_op } ;
 
 postfix_op      ::= "[" expression "]"         (* array subscript *)
                   | "." IDENT                  (* struct field access *)
-                  | "^"                        (* pointer dereference *)
-                  | "(" [ expr_list ] ")" ;    (* function call *)
+                  | "^" ;                      (* pointer dereference *)
 
 primary_atom    ::= NUMBER                      (* decimal, $hex (0x..), binary (%...) *)
                   | STRING                      (* "..." string literal *)
+                  | IDENT "(" [ expr_list ] ")" (* function call: the "(" right behind the name and in its line *)
                   | IDENT                       (* variable or function name *)
                   | array_init                  (* struct literal *)
                   | "(" expression ")"          (* parenthesized expression *)
@@ -341,13 +341,13 @@ expr_list       ::= expression { "," expression } ;
      Size may be inferred from initializer on the first dimension only.
    - ARRAY PARAMETERS: Parameters declared with [] suffix are passed as pointers to the array.
    - UNIFIED EXPRESSION / L-VALUE GRAMMAR: Expressions and l-values share the same postfix_expr
-     rule. Any chain of subscript ([expr]), field access (.field), dereference (^), and function
-     call (args) can be composed freely (e.g., ptr^.member1^.member2[i], arr[i].field,
-     fn(x).result^.data). Whether a postfix_expr is a valid assignment target (l-value) is
+     rule. Any chain of subscript ([expr]), field access (.field) and dereference (^) can follow a
+     name, a call or a parenthesized expression (e.g., ptr^.member1^.member2[i], arr[i].field,
+     fn(x).result^.data). Only a name can be called: "(" behind "]" or ")" begins a new statement. Whether a postfix_expr is a valid assignment target (l-value) is
      determined by semantic analysis, not the grammar — just like C.
    - CARET DISAMBIGUATION: The parser uses lookahead to distinguish ^ (postfix pointer dereference)
      from ^ (binary XOR). If ^ is followed by . it is deref+field; if followed on the same line by IDENT, NUMBER,
-     "(", "~", "!" or "@", or behind a number, it is treated as XOR; otherwise (also before "-") it is postfix dereference.
+     "(", "~", "!" or "@", or behind a number literal (not behind "(5)"), it is treated as XOR; otherwise (also before "-") it is postfix dereference.
    - BUILTIN FUNCTIONS: LOW, HIGH, LOWW, HIGHW, SIZEOF, PEEK are expression-level built-ins
      parsed as function calls but handled inline by code generation (no JSR emitted).
    - BUILTIN STATEMENTS: POKE(addr, value) is a statement-level built-in that generates

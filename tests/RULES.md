@@ -41,8 +41,8 @@ The sign behind the number says what the tests have to show:
 
 ### [Program Structure](../docs/ZAP_LANGUAGE_REFERENCE.md#program-structure)
 
-- **LEX-13** (+) The end of a line means nothing for statements and declarations: an expression can go on in the next line, a line can have several statements. Directives, `;` comments and `asm` blocks end with the line; the `(` of a call and the value of `return` stand in the line of the name or `return`.
-- **LEX-14** (+) `^` behind a value is the exclusive or when an operand follows in the same line, else a dereference; behind a number it is always the exclusive or.
+- **LEX-13** (+) The end of a line means nothing for statements and declarations: an expression can go on in the next line, a line can have several statements. Directives, `;` comments and `asm` blocks end with the line; the `(` of a call stands right behind the name and in its line, the value of `return` in the line of `return`.
+- **LEX-14** (+) `^` behind a value is the exclusive or when an operand follows in the same line, else a dereference; behind a number literal it is always the exclusive or (behind `(5)` it is a dereference before `-`).
 
 ### [Data Types](../docs/ZAP_LANGUAGE_REFERENCE.md#data-types)
 
@@ -345,7 +345,7 @@ The sign behind the number says what the tests have to show:
 
 ### [sizeof](../docs/ZAP_LANGUAGE_REFERENCE.md#sizeofstructname)
 
-- **FN-6** (+-) `sizeof(S)` is the size of a struct or union in bytes, of a type name or a variable of this type; anything else is an error. It has the type `word`.
+- **FN-6** (+-) `sizeof(S)` is the size of a struct or union in bytes, of a type name or a variable of this type; anything else is an error, also a pointer to a struct or an array of structs. It has the type `word`.
 
 ### [poke](../docs/ZAP_LANGUAGE_REFERENCE.md#pokeaddr-value)
 
@@ -683,7 +683,7 @@ The sign behind the number says what the tests have to show:
 
 ### [.include Directive](../docs/ZAP_LANGUAGE_REFERENCE.md#include-directive)
 
-- **MOD-4** (+-) `.include "file"` makes the declarations of another file visible; the name is in double quotes and the file has to exist.
+- **MOD-4** (+-) `.include "file"` makes the declarations of another file visible; the name is in double quotes, the file has to exist, and the directive stands outside of routines.
 
 ### [Module constructors](../docs/ZAP_LANGUAGE_REFERENCE.md#module-constructors)
 

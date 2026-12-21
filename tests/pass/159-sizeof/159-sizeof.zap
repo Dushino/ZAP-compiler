@@ -3,8 +3,7 @@
 ;  1. SIZEOF(TypeName)            — struct type name directly
 ;  2. SIZEOF(TypeName)            — second struct type (Large, 5 bytes)
 ;  3. SIZEOF(structVar)           — struct-typed variable (size = struct type size)
-;  4. SIZEOF(ptrToStruct)         — pointer-to-struct var: returns pointed-to struct size
-;                                    (unambiguous: Large is 5 bytes, pointer is always 2)
+;  4. SIZEOF(structVar)           — a variable of the second struct type (a pointer is an error since 2026-12-21)
 ;  5. SIZEOF(TypeWithLong)        — struct whose fields include a LONG (4-byte) member
 ;
 ; result @40000 — each passed check adds 1, expected = 5
@@ -30,7 +29,7 @@ struct WithLong
 end   ; 6 bytes total
 
 Small  sv    ; struct-typed global variable (2 bytes in BSS)
-Large ^lptr  ; pointer-to-Large global variable (2 bytes in BSS)
+Large lv     ; struct-typed global variable (5 bytes in BSS)
 
 proc main()
     ; --- check 1: SIZEOF by type name (Small = 2) ---
@@ -48,8 +47,8 @@ proc main()
         result = result + 1
     end
 
-    ; --- check 4: SIZEOF on pointer-to-struct: returns struct size (5), not pointer size (2) ---
-    if SIZEOF(lptr) == 5
+    ; --- check 4: SIZEOF on a variable of the second struct type ---
+    if SIZEOF(lv) == 5
         result = result + 1
     end
 

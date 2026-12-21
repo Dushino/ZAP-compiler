@@ -1,5 +1,17 @@
 # Progress Tracker
 
+## Test base, step 7: reference interpreter, part 2 (2026-12-21)
+
+- **`tests/zapref/`** knows the whole language apart from assembler: `if`, `while`, `repeat`, `for`, `switch`, `break`, `continue`
+  (`machine.py`), the uninitialized variables of DECL-11 to DECL-16 (`assigned.py`, paths through branches, loops and `switch`), modules
+  (`__init__.Files`: `.include` with the search of MOD-8, every file once, private names of `#noexport` with internal keys `NAME\0file`,
+  constructors in the order of the includes, MOD-2, MOD-7), the rules of interrupt handlers (IRQ-4 to IRQ-6, IRQ-8, IRQ-15, IRQ-16).
+- **`tests/check_reference.py`**: older tests are compiled in their folder and start with zeros, like their `.ref` files (`run_cases.simulate(zeroed)`),
+  cases with all their files; random programs (`zapref/programs.py`) contain control flow and locals without a value.
+- Bugs of the compiler: `(` behind `a[0]` or `f(1)` in one line was a call (`Parser`, only behind a name), `w && ~$FFFF` was true
+  (`_emit_cond_branch()` and `_negate_condition()` ask `const_is_true()`), `sizeof()` of a pointer or of an array of structs gave the size of the
+  struct, an empty `switch` was an error, `.include` inside of a routine was accepted (`module_system` leaves the line to the parser).
+
 ## Test base, step 6: reference interpreter, part 1 (2026-12-20)
 
 - **`tests/zapref/`**: a second implementation of ZAP, written from the reference and the grammar only: `lexer.py` (with the preprocessor),

@@ -8445,7 +8445,7 @@ class CodeGen:
             a || b  →  cond(a, T1, N) T1: JMP T  N: cond(b, T, F)
         """
         if isinstance(cond, IntLiteral):
-            if cond.value == 0:
+            if not const_is_true(cond):         # (~$FFFF is 0 in the bits of its operands, CONST-12)
                 self.emit(f"\tJMP {lbl_false}")
             return  # non-zero: fall through to lbl_true
         if isinstance(cond, BinaryExpr) and cond.op == BinOp.LAND:
@@ -8627,7 +8627,7 @@ class CodeGen:
     def _negate_condition(self, cond: Expr) -> Expr | None:
         """!(a<b) → a>=b, !!x → x, De Morgan for && / ||, !K → literal."""
         if isinstance(cond, IntLiteral):
-            return IntLiteral(0 if cond.value else 1)
+            return IntLiteral(0 if const_is_true(cond) else 1)
         if isinstance(cond, UnaryExpr) and cond.op == UnOp.NOT:
             return cond.expr
         if isinstance(cond, BinaryExpr):

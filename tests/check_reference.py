@@ -26,10 +26,11 @@ from pathlib import Path
 import run_cases as runner
 import zapref
 from zapref.memory import FIXED, AddressByte
-from zapref.programs import Generator, assemble
+from zapref.programs import LOCALS, STEPS, Generator, assemble
 
 TESTS = runner.ROOT / "tests"
-OUTSIDE = ("<cli>:", "Zero page", "Math stack overflow")       # errors that no rule of the language describes: options, limits of the compiler
+OUTSIDE = ("<cli>:", "Zero page", "Math stack overflow",       # errors that no rule of the language describes: options, limits of the compiler
+           "cannot wait on the stack")                         # (EXPR-23: which values wait depends on what the compiler finds out about the calls)
 GROUPS = ("cases", "pass", "fail")
 
 
@@ -39,12 +40,31 @@ class Program:
     title: str
     case: runner.Case
     path: Path
+    in_place: bool = False          # compiled where it is, next to the files that it includes
+
+    @property
+    def folders(self) -> list[str]:
+        """Of the option -I."""
+        flags = self.case.flags
+        return [flags[k + 1] for k, flag in enumerate(flags[:-1]) if flag == "-I"]
+
+    # The source file to compile.
+    def source(self, folder: Path) -> Path:
+        """The file itself, or the files of a case written into the folder."""
+        if self.in_place:
+            return self.path
+        return write_files(self.case, folder)
 
     @property
     def symbols(self) -> list[str]:
         """Of the option -D."""
         flags = self.case.flags
         return ["65C02", *(flags[k + 1] for k, flag in enumerate(flags[:-1]) if flag == "-D")]
+
+    @property
+    def zeroed(self) -> bool:
+        """The older tests were written for a simulator that starts with zeros, the cases for a memory with random bytes."""
+        return self.title.startswith(("pass/", "fail/"))
 
 
 # A program that is a file of its own.
@@ -57,7 +77,17 @@ def read_program(path: Path) -> Program:
     if config.exists():
         case.cycles = json.loads(config.read_text()).get("max_cycles", case.cycles)
     case.fails = "fail" in path.parts[len(TESTS.parts):]
-    return Program(str(path.relative_to(TESTS) if path.is_relative_to(TESTS) else path), case, path)
+    return Program(str(path.relative_to(TESTS) if path.is_relative_to(TESTS) else path), case, path, True)
+
+
+# Write the files of a case.
+def write_files(case: runner.Case, folder: Path) -> Path:
+    """The path of the first one, which is compiled."""
+    for name, lines in case.files.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8", errors="surrogateescape")
+    return folder / next(iter(case.files))
 
 
 # The programs that the user wants.
@@ -114,12 +144,13 @@ def differences(machine, ram: bytearray, addresses: dict[str, int], sizes: dict[
 
 
 # Compile a program and execute it.
-def observe(case: runner.Case, variant: str, folder: Path, headers: Path) -> tuple[list[str], bytearray, dict[str, int], dict[str, int]]:
-    """Errors of the compiler, the linker or the simulator; the memory at the end, addresses and sizes of the variables."""
+def observe(case: runner.Case, variant: str, folder: Path, headers: Path, zeroed: bool = False,
+            source: Path | None = None) -> tuple[list[str], bytearray, dict[str, int], dict[str, int]]:
+    """Errors of the compiler, the linker or the simulator; the memory at the end, addresses and sizes of the variables.
+    zeroed: the memory starts with zeros instead of random bytes; source: the file to compile, else the first file of the case."""
     compiler, simulator = runner.LOADED
     folder.mkdir(parents=True, exist_ok=True)
-    source, code = folder / next(iter(case.files)), folder / f"{variant}.s"
-    source.write_text("\n".join(next(iter(case.files.values()))) + "\n", encoding="utf-8", errors="surrogateescape")
+    source, code = source or write_files(case, folder), folder / f"{variant}.s"
     status, output = runner.compile_case(compiler, [*runner.VARIANTS[variant], *case.flags, str(source), "-o", str(code)])
     if status:
         errors = [line for line in runner.message_lines(output, folder) if ": error: " in line]
@@ -128,7 +159,7 @@ def observe(case: runner.Case, variant: str, folder: Path, headers: Path) -> tup
     if failed:
         raise runner.CaseError(failed)
     addresses, sizes = runner.read_variables(code.with_suffix(".dbg"))
-    cpu, _before, problems = runner.simulate(case, simulator, "6502" if "6502" in variant else "65C02", code.with_suffix(".com").read_bytes(), case.title)
+    cpu, _before, problems = runner.simulate(case, simulator, "6502" if "6502" in variant else "65C02", code.with_suffix(".com").read_bytes(), case.title, zeroed)
     if problems:
         raise runner.CaseError(problems[0])
     return [], cpu.memory.ram, addresses, sizes
@@ -138,21 +169,24 @@ def observe(case: runner.Case, variant: str, folder: Path, headers: Path) -> tup
 def examine(program: Program, folder: Path, headers: Path) -> tuple[str, list[str], int]:
     """(answer, explanations, compared bytes); the answer is same, DIFFERENT, or why there is nothing to compare."""
     case = program.case
+    folder.mkdir(parents=True, exist_ok=True)
+    source = program.source(folder)
     text = "\n".join(next(iter(case.files.values()))) + "\n"
     machine, reason = None, None
     try:
-        machine = zapref.run(text, next(iter(case.files)), program.symbols)
+        machine = zapref.run(text, str(source), program.symbols, program.zeroed, program.folders)
     except zapref.NotYet as answer:
         return "not yet", [str(answer)], 0
     except (zapref.Rejected, zapref.Undefined) as answer:
         reason = answer
-    errors, ram, addresses, sizes = observe(case, "default", folder, headers)
+    errors, ram, addresses, sizes = observe(case, "default", folder, headers, program.zeroed, source)
     error = errors[0] if errors else ""
     if any(sign in error for sign in OUTSIDE):
         return "not the language", [error], 0
     if isinstance(reason, zapref.Rejected):
         if error:
-            same = error.split(":")[1:2] == [str(reason.place.line)]
+            file, line = error.split(":")[:2]
+            same = Path(file).name == Path(reason.place.file).name and line == str(reason.place.line)
             return ("same", [str(reason)], 0) if same else ("other line", [f"{reason} (the compiler: {error})"], 0)
         return "DIFFERENT", [f"accepted by the compiler, the interpreter: {reason}"], 0
     if machine is None:
@@ -169,10 +203,10 @@ def examine(program: Program, folder: Path, headers: Path) -> tuple[str, list[st
 def faults(text: str, variant: str, folder: Path, headers: Path) -> tuple[list[str], int]:
     """Nothing when the interpreter does not accept it, so that a program can be made shorter."""
     try:
-        machine = zapref.run(text)
+        machine = zapref.run(text, steps=STEPS)
     except (zapref.NotYet, zapref.Rejected, zapref.Undefined):
         return [], 0
-    case = runner.Case("random", Path("random.zap"), 1, files={"random.zap": text.splitlines()})
+    case = runner.Case("random", Path("random.zap"), 1, files={"random.zap": text.splitlines()}, cycles=50 * runner.MAX_CYCLES)
     try:
         errors, ram, addresses, sizes = observe(case, variant, folder, headers)
     except runner.CaseError as problem:
@@ -205,7 +239,7 @@ def examine_random(seed: int, folder: Path, headers: Path) -> tuple[list[str], i
         problems, compared = faults(text, variant, folder, headers)
         total += compared
         if problems:
-            body = [line.strip() for line in text[text.index("proc main()"):].splitlines()[1:-1]]
+            body = [line.strip() for line in text[text.index("proc main()"):].splitlines()[1 + len(LOCALS):-1]]
             rest = shorten(body, variant, folder, headers)
             found.append("\n        ".join([f"[{variant}] {faults(assemble(rest), variant, folder, headers)[0][0]}", *rest]))
             break

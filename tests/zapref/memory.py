@@ -20,6 +20,7 @@ class Block:
         self.name, self.size = name, size
         self.cells: dict[int, "Cell"] = {}
         self.exists = True                  # False for a local variable while its routine does not run
+        self.fill: "Cell | None" = None     # what a byte has before it is written: nothing, or 0 in a memory that starts with zeros
 
     def __repr__(self) -> str:
         """For messages."""
@@ -96,7 +97,7 @@ class Memory:
         self.check_bounds(block, offset, size)
         if self.recording:
             self.reads += [(block, k) for k in range(offset, offset + size)]
-        return [block.cells.get(k) for k in range(offset, offset + size)]
+        return [block.cells.get(k, block.fill) for k in range(offset, offset + size)]
 
     # Write cells to a place.
     def put(self, block: Block, offset: int, cells: Iterable[Cell | None]) -> None:

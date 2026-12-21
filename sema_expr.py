@@ -485,7 +485,7 @@ class ExprTypeChecker:
                         sym = self.symtab.lookup(arg.name, node=arg)
                     except SemanticError:
                         raise SemanticError(f"'{arg.name}' is not a defined struct", node=arg)
-                    if not sym.type.is_struct or not sym.type.struct_info:
+                    if not sym.type.is_struct or not sym.type.struct_info or sym.type.is_pointer or sym.is_array:
                         raise SemanticError("SIZEOF expects a struct type", node=expr)
                     return ExprType(SemType("WORD", False), ExprKind.VALUE)
 

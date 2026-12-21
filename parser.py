@@ -407,7 +407,7 @@ class Parser:
         if self.cur.type not in (TOK_IDENT, TOK_KEYWORD):
             self.error("Expected identifier after '.'")
         name: str = self.cur.value.upper()
-        if name not in self._TEXT_DIRECTIVES or in_routine and name in ("INCBIN", "MODULE"):
+        if name not in self._TEXT_DIRECTIVES or in_routine and name in ("INCBIN", "MODULE", "INCLUDE"):
             raise SyntaxError(f"Unknown directive '.{name}' (assembler directives can only be used in an ASM block)", line=line, col=col)
         self.advance()
         if self.cur.type != TOK_STRING:
@@ -1334,7 +1334,7 @@ class Parser:
                 # function call as expression: ident(...)
                 # '(' must be on the same line as the identifier to avoid
                 # consuming a '(' that starts a new statement (e.g. (ptr+1)^ = val)
-                if self.cur.type == TOK_LBRACE and self.cur.line == name_line:
+                if self.cur.type == TOK_LBRACE and self.cur.line == name_line and isinstance(node, Identifier):
                     node = CallExpr(name, self._parse_call_args(), line=name_line, col=name_col, filename=self.filename)
                     continue  # allow postfix .field / [idx] on call result
                 if self.cur.type in (TOK_SQB, TOK_OP) and self.cur.value == "[":
@@ -1530,10 +1530,6 @@ class Parser:
             current_body.append(self.parse_stmt())
 
         flush_case()
-
-        if not cases:
-            self.error("SWITCH requires at least one CASE or DEFAULT")
-
         self.expect(TOK_KEYWORD, "END")
         node = SwitchStmt(expr, cases, line=start_line, col=start_col, filename=self.filename)
         line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""

@@ -248,8 +248,8 @@ class Parser:
         token, place = self.now, self.now.place
         if token.kind == "directive":
             kind, text = token.value
-            if kind not in ("ERROR", "WARNING", "INFO", "INCLUDE"):
-                self.fail("this directive stands outside of routines", "DIR-8")
+            if kind not in ("ERROR", "WARNING", "INFO"):
+                self.fail("this directive stands outside of routines", "MOD-4" if kind == "INCLUDE" else "DIR-8")
             self.at += 1
             return t.Message(place, kind, text)
         if token.kind != "word":
@@ -384,19 +384,24 @@ class Parser:
     # postfix_expr
     def postfix(self) -> t.Expr:
         """Elements, fields, dereferences and calls in any order."""
+        literal = self.now.kind == "number"                 # (257) is no number literal: ^ behind it can be a dereference
+        callable_ = self.now.kind == "name"                 # only a name right in front of ( is called, not (b) or a[0]
         value = self.primary()
         while True:
             place = self.now.place
             if self.accept("["):
                 value = t.Index(place, value, self.expression())
                 self.expect("]")
+                literal = callable_ = False
             elif self.accept("."):
                 value = t.Field(self.now.place, value, self.name())
-            elif self.sees("^") and not isinstance(value, t.Number) and not self.is_exclusive_or():
+                literal = callable_ = False
+            elif self.sees("^") and not literal and not self.is_exclusive_or():
                 self.at += 1
                 value = t.Deref(place, value)
-            elif isinstance(value, t.Name) and self.sees("(") and place.line == value.place.line:
+            elif callable_ and isinstance(value, t.Name) and self.sees("(") and place.line == value.place.line:
                 value = t.Call(value.place, value.name, self.arguments())
+                callable_ = False
             else:
                 return value
 

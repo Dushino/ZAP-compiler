@@ -18,7 +18,6 @@ from .memory import FIXED, Address, AddressByte, Block, Cell, Memory, Spot, Valu
 from .report import NotYet, Place, Undefined
 
 MAX_CALLS = 100             # the processor has a stack of 256 bytes
-MAX_STEPS = 2_000_000       # statements
 ARITHMETIC: dict[str, Callable[[int, int], int]] = {
     "+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.floordiv, "%": operator.mod,
     "&": operator.and_, "|": operator.or_, "^": operator.xor}
@@ -32,6 +31,14 @@ class Return(Exception):
         self.cells = cells
 
 
+class Break(Exception):
+    """break: leaves the innermost loop or switch."""
+
+
+class Continue(Exception):
+    """continue: the next pass of the innermost loop."""
+
+
 class Activation:
     """One call of a routine that is running."""
 
@@ -43,13 +50,14 @@ class Activation:
 class Machine:
     """The program while it runs."""
 
-    def __init__(self, checker: Checker) -> None:
-        """run() executes it."""
-        self.checker, self.memory = checker, Memory()
+    def __init__(self, checker: Checker, zeroed: bool = False, steps: int = 2_000_000) -> None:
+        """run() executes it.  zeroed: the memory starts with zeros, as in a simulator; the reference does not promise it, so
+        only global variables and the memory with numbers are 0 before the first write, not local ones."""
+        self.checker, self.memory, self.zeroed = checker, Memory(), zeroed
         self.blocks: dict[VariableInfo, Block] = {}             # local variables have a fixed place, too
         self.texts: dict[bytes, Block] = {}
         self.calls: list[Activation] = []
-        self.steps = 0
+        self.steps, self.max_steps = 0, steps          # statements and passes of loops
 
     # ------------------------------------------------------------------------------------------------ the program
 
@@ -58,6 +66,7 @@ class Machine:
         """DECL-8, STATIC-2: global variables in the order of their declarations, then static ones, then main()."""
         sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
         FIXED.cells.clear()
+        FIXED.fill = 0 if self.zeroed else None
         variables = [info for info in self.checker.names.values() if isinstance(info, VariableInfo)]
         routines = [info for info in self.checker.names.values() if isinstance(info, RoutineInfo)]
         local = [info for r in routines for info in r.names.values()]
@@ -66,11 +75,15 @@ class Machine:
             if not info.is_value:
                 block = self.blocks[info] = FIXED if info.address is not None else Block(self.title(info), info.kind.size)
                 block.exists = not self.is_automatic(info)
+                if self.zeroed and block.exists:
+                    block.fill = 0
         # constant data are in the program, also for the initializers in front of them
         for wanted in (True, False):
             for info in variables + statics:
                 if info.is_const == wanted and not info.is_value:
                     self.initialize(info, self.blocks[info])
+        for constructor in self.checker.constructors:          # MOD-5, MOD-6
+            self.call(constructor, [], Place("", 0, 0))
         main = self.checker.names["MAIN"]
         assert isinstance(main, RoutineInfo)
         self.call(main, [], Place("", 0, 0))
@@ -84,8 +97,8 @@ class Machine:
     # Name of a variable in messages.
     @staticmethod
     def title(info: VariableInfo) -> str:
-        """`N` or `MAIN.N`"""
-        return f"{info.routine}.{info.node.name}" if info.routine else info.node.name
+        """`N` or `MAIN.N`; a private name of a module that is used elsewhere, too: `N__MODULE`."""
+        return f"{info.routine}.{info.node.name}" if info.routine else info.label or info.node.name
 
     # Assign the initial value of a variable.
     def initialize(self, info: VariableInfo, block: Block) -> None:
@@ -197,12 +210,14 @@ class Machine:
         """One after the other (EXPR-24)."""
         for statement in statements:
             self.steps += 1
-            if self.steps > MAX_STEPS:
+            if self.steps > self.max_steps:
                 raise Undefined("the program does not end", statement.place)
             try:
                 self.execute_one(statement)
             except Undefined as problem:
                 problem.place = problem.place or statement.place
+                if len(self.calls) == 1:
+                    problem.outer = problem.outer or statement.place
                 raise
 
     # Execute one statement.
@@ -223,10 +238,90 @@ class Machine:
                 raise Return(self.value_cells(result, statement.value) if result is not None and statement.value is not None else [])
             case t.Message():
                 pass
+            case t.If():
+                for condition, body in statement.parts:     # IF-2: the first true condition, the rest is not evaluated
+                    if condition is None or self.truth(condition):
+                        self.execute(body)
+                        break
+            case t.While():
+                while self.truth(statement.condition):      # WHILE-1
+                    self.tick(statement.place)
+                    if self.pass_of(statement.body):
+                        break
+            case t.Repeat():
+                while True:                                 # WHILE-2: continue goes to the condition
+                    self.tick(statement.place)
+                    if self.pass_of(statement.body) or self.truth(statement.condition):
+                        break
+            case t.For():
+                self.execute_loop(statement)
+            case t.Switch():
+                self.execute_switch(statement)
+            case t.Jump(kind="BREAK"):
+                raise Break()
+            case t.Jump():
+                raise Continue()
             case t.Asm():
                 raise NotYet("assembler")
             case _:
                 raise NotYet(f"the statement {type(statement).__name__.lower()}")
+
+    # Count a pass of a loop.
+    def tick(self, place: Place) -> None:
+        """Also an empty body counts."""
+        self.steps += 1
+        if self.steps > self.max_steps:
+            raise Undefined("the program does not end", place)
+
+    # One pass of the body of a loop.
+    def pass_of(self, body: list[t.Statement]) -> bool:
+        """True when it ends with break (WHILE-3, WHILE-4)."""
+        try:
+            self.execute(body)
+        except Break:
+            return True
+        except Continue:
+            pass
+        return False
+
+    # for variable = start to bound step step
+    def execute_loop(self, statement: t.For) -> None:
+        """FOR-1 to FOR-11: the start is assigned first, then the bound and the step are evaluated once, in any order, in the
+        width of the variable or wider; the variable is compared with the bound in the width of the wider one."""
+        kind = self.checker.kinds[statement.variable]
+        spot = self.locate(statement.variable)
+        self.memory.put(spot.block, spot.offset, self.value_cells(kind, statement.start))
+        step_expr = statement.step
+        bound, step = self.together([statement.bound, step_expr], [lambda: self.value(statement.bound, kind.size),
+                                                                     lambda: self.value(step_expr, kind.size) if step_expr is not None else 1])
+        test = ">" if self.checker.is_descending(statement) else "<"
+        while self.compare(test, self.memory.load(spot), bound, statement.place):
+            self.tick(statement.place)
+            if self.pass_of(statement.body):
+                return
+            current = self.memory.load(spot)
+            if isinstance(kind, PointerKind):
+                moved = self.moved(current, step, kind, 1)
+            else:
+                moved = self.calculate("+", current, step, kind.size, statement.place)
+            self.memory.store(spot, moved)
+
+    # switch value … end
+    def execute_switch(self, statement: t.Switch) -> None:
+        """SWITCH-4 to SWITCH-9: the value is evaluated once; the bodies run from the selected one on until break."""
+        value = self.value(statement.value)
+        labels = self.checker.labels
+        chosen = next((k for k, (label, _body) in enumerate(statement.clauses)
+                       if label is not None and self.compare("==", value, labels[label], statement.value.place)), None)
+        if chosen is None:
+            chosen = next((k for k, (label, _body) in enumerate(statement.clauses) if label is None), None)
+        if chosen is None:
+            return
+        try:
+            for _label, body in statement.clauses[chosen:]:
+                self.execute(body)
+        except Break:
+            pass
 
     # target = value, target op= value
     def execute_assignment(self, statement: t.Assign) -> None:
@@ -438,6 +533,8 @@ class Machine:
         if op in ("+", "-") and isinstance(left, Address) and isinstance(right, int) and size == 2:
             distance = right - 0x10000 if right & 0x8000 else right
             return self.inside(Address(left.block, left.offset + (distance if op == "+" else -distance)))
+        if op == "-" and isinstance(left, Address) and isinstance(right, Address) and left.block is right.block:
+            return (left.offset - right.offset) % (1 << 8 * size)      # two addresses in one object: their distance in bytes
         if not isinstance(left, int) or not isinstance(right, int):
             raise Undefined("the result depends on an address", place)
         if op in ("<<", ">>"):                          # EXPR-17: all bits of the count
@@ -466,8 +563,14 @@ class Machine:
         """Different objects have different addresses, but their order is not defined."""
         if isinstance(left, Address) and isinstance(right, Address) and left.block is right.block:
             left, right = left.offset, right.offset
+        if isinstance(left, Address) and isinstance(right, int) and right > 0xFFFF:
+            left, right = 0, 1                          # an address has 16 bits
+        if isinstance(right, Address) and isinstance(left, int) and left > 0xFFFF:
+            left, right = 1, 0
         if isinstance(left, int) and isinstance(right, int):
             return int({"==": left == right, "!=": left != right, "<": left < right, ">": left > right, "<=": left <= right, ">=": left >= right}[op])
+        if isinstance(left, AddressByte) and left == right and op in ("==", "!=", "<=", ">="):
+            return int(op != "!=")                     # the same byte of the same address
         inside = all(isinstance(x, Address) and 0 <= x.offset < x.block.size or x == 0 and isinstance(x, int) for x in (left, right))
         if inside and op in ("==", "!="):
             return int(op == "!=")
@@ -524,8 +627,8 @@ class Machine:
     # Run a routine.
     def call(self, info: RoutineInfo, arguments: list[list[Cell | None]], place: Place) -> list[Cell | None]:
         """EXPR-23: the arguments are evaluated already.  CALL-22: the variables of an outer call of the same routine are lost."""
-        if info.node.asm is not None or info.node.modifiers & {"INTERRUPT"}:
-            raise NotYet("assembler and interrupts")
+        if info.node.asm is not None:
+            raise NotYet("assembler")
         if len(self.calls) >= MAX_CALLS:
             raise Undefined("too many nested calls for the stack of the processor", place)
         nested = any(outer.info is info for outer in self.calls)

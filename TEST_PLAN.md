@@ -153,11 +153,21 @@ Bugs found in a step: `ToDo.md`, then solved before the next step begins.
       distances of pointers, negative constants with 16 bits, constant parts with the type of their operands and above 32 bits, `high(-5)`,
       `low()` of a constant in 16 bits, inexact shifts of constants, `x ^ !y`, the name of an enum as a type, "Undefined variable" with `sizeof`
       in front of a dead store, …) and 15 gaps or mistakes of the reference, among them the width of indices and of constant parts.
-- [ ] **7. Reference interpreter, part 2:** statements, procedures, structs, unions, pointers, modules.
+- [x] **7. Reference interpreter, part 2:** statements, procedures, structs, unions, pointers, modules. (2026-12-21)
       *Done (6, 7):* it gives the `.ref` values of all old tests without ASM, `PEEK` / `POKE` of hardware and interrupts.
       Every difference is a bug in one of the two and is decided by the reference.
       The order of evaluation is not defined, as in C (decision of the user, 2026-12-20): the interpreter runs an expression with calls
       in both orders and stops with "undefined" when the results differ.
+      *Result:* the interpreter knows the whole language apart from assembler: the control flow, the uninitialized variables of DECL-11
+      (`zapref/assigned.py`), modules with private names and constructors, the rules of interrupt handlers. Of the 366 older pass tests 315
+      give the same values (63 000 bytes), 30 contain assembler, 19 are not defined by the reference: they depend on the order of evaluation (9),
+      on addresses or on accesses outside of an object (8), or read local arrays without a value (2); one of them (368, an address put
+      together from its bytes) is a limit of the interpreter. 250 older fail tests are rejected in the same line, 13 in another one (positions of
+      syntax errors, step 18). The older tests start with zeros in both, as their `.ref` files assume; the cases with random bytes. 2 000 random
+      programs with `if`, loops, `switch`, `break`, `continue` and local variables (1.2 million bytes, 25 000 wrong statements) end without a
+      difference. Found: 5 bugs of the compiler (`(` behind `a[0]` in one line was a call, `w && ~$FFFF` was true, `sizeof()` of a pointer,
+      an empty `switch` was an error, `.include` inside of a routine), 6 mistakes of the interpreter, and gaps of the reference and the grammar
+      (the call is a primary, `^` behind `(5)`, the place of `.include`).
 
 ### Part C — Every rule, area by area
 

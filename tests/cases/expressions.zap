@@ -85,6 +85,19 @@ proc main()
 end
 ;; expect b = 7, a = {1, 9, 3, 4}, d = 1
 
+;; case parenthesis-behind-an-element-in-one-line  rule: LEX-13
+; Only a ( right behind a name is a call: behind a[0] or f(1) a new statement begins.
+byte a[4] = {1, 2, 3, 4}
+byte b, c
+byte ^p = @a
+func byte f(byte x)
+    return x + 1
+end
+proc main()
+    b = a[0] (p + 1)^ = 9 c = f(1) (p + 2)^ = 8
+end
+;; expect b = 1, c = 2, a = {1, 9, 8, 4}
+
 ;; case constant-part-of-an-argument  rule: EXPR-8, CALL-6
 ; 65536 / 11 is 5957: the constant part is a word, although one of its numbers is a long.
 const long KL = 70001
@@ -197,6 +210,31 @@ proc main()
 end
 ;; expect b = 6
 
+;; case sizeof-of-a-pointer  rule: FN-6
+; Not the size of the struct behind it: sizeof() knows only structs and their variables.
+struct Item
+    byte kind
+    long total
+end
+Item ^p
+word w
+proc main()
+    w = sizeof(p)
+end
+;; error 9:9: SIZEOF expects a struct type
+
+;; case sizeof-of-an-array-of-structs  rule: FN-6
+struct Item
+    byte kind
+    long total
+end
+Item items[3]
+word w
+proc main()
+    w = sizeof(items)
+end
+;; error 8:9: SIZEOF expects a struct type
+
 ;; case complement-of-a-part-that-depends-on-the-width  rule: CONST-12, CONST-13
 ; 65536 / -299 depends on the width, so it counts like 65536: 32 bits; ~0 in 32 bits does not fit into a word.
 word counter
@@ -204,3 +242,25 @@ proc main()
     counter = ~(65536 / ((0 - 300) | 1))
 end
 ;; error 4:15: Constant value 4294967295 (0xFFFFFFFF) does not fit in WORD (0-65535)
+
+;; case complement-of-a-constant-as-a-condition  rule: CONST-12, EXPR-14
+; ~$FFFF is 0 in the bits of its operand: false alone and behind && (it was true there).
+word w = 3
+byte b = 1
+byte r1 = 0, r2 = 0, r3 = 0, r4 = 0
+proc main()
+    if w && ~$FFFF
+        r1 = 1
+    end
+    if b && ~$FF
+        r2 = 1
+    end
+    if ~($FFFFFFFF) || w
+        r3 = 2
+    end
+    while w && ~$FFFF
+        r4 = 1
+        w = 0
+    end
+end
+;; expect r1 = 0, r2 = 0, r3 = 2, r4 = 0

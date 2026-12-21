@@ -1,7 +1,8 @@
 # The author of this software stands in solidarity with 🇺🇦 Ukraine.
 # We believe in a world where international borders are respected and human rights are upheld.
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
-"""Random programs from the parts of the language that the interpreter knows (step 6: expressions and assignments)."""
+"""Random programs from the parts of the language that the interpreter knows: expressions, assignments, calls, and since step 7
+if, switch, while, repeat, for, break and continue, local variables without a value."""
 import random
 
 from . import NotYet, Rejected, Undefined, run
@@ -56,6 +57,10 @@ long ^pl = @la[0]
 Point ^pp = @list[1]
 byte ^pbs[2] = {@ba[0], @ba[2]}
 word counter = 0
+byte c0, c1, c2
+word v0, v1
+long q0
+byte ^r0
 func byte fb(byte x, word y = 3)
     byte local = x + y
     return local * 2
@@ -90,6 +95,8 @@ LITERALS = ["0", "1", "2", "3", "5", "7", "8", "16", "100", "127", "128", "200",
             "100000", "-5", "-200", "(0 - 300)", "$80000000", "$FFFFFFFF", "'A'", "'\\n'", "%1011", "0b100000001", "0x1FF", "KB", "KN", "KW", "KZ", "KL", "Mode.SLOW", "Mode.FAST",
             "Place.NEAR", "Place.FAR", "sizeof(Item)", "sizeof(p1)"]
 ARITHMETIC = ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"]
+LOCALS = ["byte lb", "word lw", "long ll"]          # without a value: a statement that reads them first breaks DECL-11
+STEPS = 20_000                                      # statements of the interpreter: a longer program does not end
 COMPARISONS = ["==", "!=", "<", ">", "<=", ">="]
 
 
@@ -181,8 +188,14 @@ class Generator:
                          f"{{p1.x, {sub()}}}", "{low(p1.y), p1.x}", "items[1].at")
 
     # One statement.
-    def statement(self) -> str:
-        """In one line."""
+    def statement(self, nesting: int = 0, loop: bool = False) -> str:
+        """In one line, also with a body (LEX-13).  nesting: of the loops and branches around it; loop: inside of a loop."""
+        if nesting < 2 and self.chance(0.2 if nesting else 0.3):
+            return self.control(nesting, loop)
+        if loop and self.chance(0.15):
+            return f"if ({self.condition(2)}) {self.pick('break', 'continue')} end"
+        if self.chance(0.08):
+            return self.local_statement()
         depth, k = self.random.choice((1, 2, 2, 3, 3, 4)), self.random.randrange(20)
         if k < 10:
             return f"{self.place(2)} = {self.number(depth)}"
@@ -201,6 +214,51 @@ class Generator:
             return f"{self.pick(*BYTES)} = {self.condition(depth)}"
         return f"poke(@ba[{self.index(5, 2)}], low({self.number(depth)}))"
 
+    # A statement with the local variables, which have no value at first.
+    def local_statement(self) -> str:
+        """Assignments to them and reads of them; also the counters of the loops are read."""
+        local = self.pick("lb", "lw", "ll")
+        return self.pick(f"{local} = {self.number(2)}", f"{local} += {self.number(1)}", f"{self.pick(*BYTES)} = {local} + {self.number(1)}",
+                         f"{self.place(1)} = {local}", f"if ({self.condition(1)}) {local} = {self.number(1)} end", f"w1 = {self.pick('c0', 'c1', 'v0', 'q0')} + {local}")
+
+    # A body of some statements.
+    def body(self, nesting: int, loop: bool) -> str:
+        """One to three statements in one line."""
+        return " ".join(self.statement(nesting + 1, loop) for _ in range(self.random.randint(1, 3)))
+
+    # if, switch or a loop with its body.
+    def control(self, nesting: int, loop: bool) -> str:
+        """The counter of a loop belongs to its nesting: nothing else changes it, so the loop ends."""
+        cond = lambda: f"({self.condition(2) if self.chance(0.5) else self.number(2)})"
+        c, v = f"c{nesting}", f"v{nesting}"
+        k = self.random.randrange(9)
+        if k == 0:
+            return f"if {cond()} {self.body(nesting, loop)} end"
+        if k == 1:
+            return f"if {cond()} {self.body(nesting, loop)} else {self.body(nesting, loop)} end"
+        if k == 2:
+            return f"if {cond()} {self.body(nesting, loop)} elseif {cond()} {self.body(nesting, loop)} else {self.body(nesting, loop)} end"
+        if k == 3:
+            return f"{c} = 0 while {c} < {self.random.randint(0, 4)} {c} += 1 {self.body(nesting, True)} end"
+        if k == 4:
+            return f"{c} = 0 repeat {c} += 1 {self.body(nesting, True)} until {c} >= {self.random.randint(1, 4)}"
+        if k == 5:
+            start, bound = self.pick("0", "1", "b3", "250", f"({self.number(1)}) & 3"), self.pick("4", "5", "0", "b3 + 3", "253", f"({self.number(1)}) & 7")
+            step = self.pick("", "", " step 2", " step 3", " step -1", " step -2", " step (b3 | 1)", " step KB")
+            return f"for {c} = {start} to {bound}{step} {self.body(nesting, True)} end"
+        if k == 6:
+            loop_kind = self.random.randrange(3)
+            if loop_kind == 0 and nesting == 0:
+                return f"for {v} = {self.pick('300', '65534', 'w3', '0')} to {self.pick('304', '2', '65535', 'w3 + 2')}{self.pick('', ' step -1', ' step 2')} {self.body(nesting, True)} end"
+            if loop_kind == 1 and nesting == 0:
+                return f"for q0 = {self.pick('$FFFF', '70000', 'l3')} to {self.pick('$10002', '70003', 'l3 + 2', '0')}{self.pick('', ' step -1')} {self.body(nesting, True)} end"
+            return f"for r0 = {self.pick('@ba', '@ba[1]', 'pb')} to {self.pick('@ba + 5', '@ba[3]', 'pb + 2')} r0^ += {self.number(1)} {self.body(nesting, True)} end"
+        value = self.pick(self.number(2), self.pick(*BYTES), self.pick(*WORDS), f"low({self.number(2)})", f"{self.pick(*BYTES)} & 7")
+        labels = self.random.sample(["0", "1", "2", "3", "5", "7", "100", "255", "256", "300", "-1", "Mode.SLOW", "KB", "1 + 1"], self.random.randint(1, 4))
+        clauses = " ".join(f"case {label} {self.body(nesting, loop) if self.chance(0.8) else ''}{' break' if self.chance(0.6) else ''}" for label in labels)
+        default = f" default {self.body(nesting, loop)}" if self.chance(0.5) else ""
+        return f"switch {value} {clauses}{default} end"
+
     # A program whose statements are all defined, and statements that break a rule.
     def program(self, count: int) -> tuple[str, list[tuple[str, str]]]:
         """(source, [(source with one wrong statement, the rule)])"""
@@ -209,11 +267,12 @@ class Generator:
         while True:
             text = assemble(statements)
             try:
-                run(text)
+                run(text, steps=STEPS)
                 return text, wrong
             except (Rejected, Undefined) as problem:
-                assert problem.place is not None, problem
-                number = problem.place.line - text[:text.index("proc main()")].count("\n") - 2
+                place = problem.outer if isinstance(problem, Undefined) and problem.outer else problem.place
+                assert place is not None, problem
+                number = place.line - text[:text.index("proc main()")].count("\n") - 2 - len(LOCALS)
                 if not 0 <= number < len(statements):
                     raise
                 removed = statements.pop(number)
@@ -224,4 +283,4 @@ class Generator:
 # The text of a program.
 def assemble(statements: list[str]) -> str:
     """The declarations are always the same."""
-    return HEAD + "proc main()\n" + "".join(f"    {s}\n" for s in statements) + "end\n"
+    return HEAD + "proc main()\n" + "".join(f"    {s}\n" for s in [*LOCALS, *statements]) + "end\n"

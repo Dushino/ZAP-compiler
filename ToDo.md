@@ -328,6 +328,27 @@ Contradictions and gaps in the documentation:
 [x] (DONE 2026-12-20) The simulator does not count the extra cycles of taken branches and page crossings (its README says so), so cycles are only comparable between versions of the same program. **Decided by the user 2026-12-20: count them**, before step 4 records cycles. Checked with the SingleStepTests by Tom Harte (3 610 000 cases). The simulator has to be committed and installed by the user (`make_dist.sh`); the suite passes with both versions
 [x] (DONE 2026-12-20, `tests/cases/initializers.zap`) **`byte text[6] = "Hi"` does not fill the rest of a variable with 0**, as the reference says (constants do). Found 2026-12-20 by the new runner, which fills the memory with random bytes; the simulator starts with zeros, so no test noticed it. All old tests were run once with random memory and a check of reads before the first write: 236 variables get no value from the test itself, no temporary of the compiler is concerned
 [x] (DONE 2026-12-20) The cycles per byte of `memcpy` and `memset` in docs/STDLIB.md were measured without the cycles of taken branches: measure again with the new simulator (found 2026-12-20)
+
+Found while writing the reference interpreter, part 2 (step 7, from 2026-12-21):
+
+[x] (DONE 2026-12-21: the interpreter checks DECL-13 and the rules of handlers; how long a struct can wait is a limit of the compiler, `OUTSIDE` in check_reference.py) The interpreter accepts what the compiler rejects (the 5 differences at the end of step 6): a struct argument with more than 64 bytes that waits for a call of the same routine (`calls.zap:too-long-struct-waits`, EXPR-23), a local read in its own initializer (`fail/034`, DECL-13), a handler with parameters (`fail/174`, IRQ-4), a function as a handler (`fail/175`, IRQ-6), `#copy` on a handler (`fail/205`, IRQ-16)
+
+[x] (DONE 2026-12-21, `expressions.zap:sizeof-of-a-pointer`, `sizeof-of-an-array-of-structs`, test 159 checks a variable instead) **`sizeof(p)` with a pointer to a struct gives the size of the struct** (`pass/159`, check 4); FN-6 and the reference allow only a struct type or a variable of this type, and in C it would be the size of the pointer: an error. The same for an array of structs
+
+[x] (DONE 2026-12-21, `statements.zap:switch-without-cases`; the old test is deleted) **`switch x` without `case` and `default` is an error** ("SWITCH requires at least one CASE or DEFAULT", `fail/switch-no-case-error`); the grammar allows it (`{ switch_clause }`), and so does C: the value is evaluated, nothing else happens
+
+[x] (DONE 2026-12-21, `directives.zap:include-inside-a-routine`, `check_directives.py`) **`.include` inside of a routine is accepted** (`directives.zap:behind-a-statement`), its declarations become global; the grammar has `include_decl` only among the declarations, and `.incbin` and `.module` are errors there already: an error
+
+[x] (DONE 2026-12-21, `expressions.zap:parenthesis-behind-an-element-in-one-line`) **`b = a[0] (p + 1)^ = 5` in one line is an error** ("Expected identifier or '(' in assignment target"; random programs with control flow, seeds 34, 60, 76, 100): a `(` in the line of a name is taken as a call also behind `a[0]` or `f(1)`, a call of `a`; LEX-13: the `(` of a call follows the name
+
+[x] (DONE 2026-12-21) The interpreter takes `^` behind `(257)` as the exclusive or, like behind the number 257 (seed 88): LEX-14 and the grammar mean a number literal, the compiler dereferences `(-(257) ^ -200)`; and a loop without end in a called routine stopped the generator (the line was not one of main())
+
+[x] (DONE 2026-12-21: `_emit_cond_branch` and `_negate_condition` ask `const_is_true()`, `expressions.zap:complement-of-a-constant-as-a-condition`) **`w && ~$FFFF` is true** (random program, seed 1309: `if (make(…).y && ~($FFFFFFFF))`): the complement of a constant is 0 in the bits of its operands (CONST-12), alone it is false, behind `&&` true; also `b && ~$FF`
+
+[ ] Limits of the interpreter (step 9 and later): MOD-10 is not followed (in files that include each other the types of both are known
+in both); an address put together from its bytes (`lows[0] + (highs[0] << 8)`, `pass/368`) is "undefined" although it is the address again
+
+[x] (DONE 2026-12-21) The interpreter took `!(b2) (pw - 0)^ = …` as a call of `b2`: a parenthesized name is no name for a call (random programs, seeds 5507, 5574)
 [x] (DONE 2026-12-20) The parser has the code for a list `{ … }` three times (`parse_init_value`, the initializer of a declarator, struct literals): one function (found 2026-12-20)
 [x] (DONE 2026-12-20) The initializer of a constant array or struct is only checked when the code generator needs its data: a wrong value in an unused constant is not reported (found 2026-12-20)
 

@@ -4,11 +4,13 @@
 """Names, types and everything that the language forbids, apart from the syntax.
 
 Every error names the rule of tests/RULES.md.  Written from the language reference only."""
+import re
 from dataclasses import dataclass, field
 from math import prod
 from typing import Callable, Iterator
 
 from . import tree as t
+from .assigned import Assignments
 from .constants import depends_on_width, exact, fitting, is_struct, natural_size, widest_operand
 from .kinds import BYTE, NUMBERS, WORD, ArrayKind, Kind, NumberKind, PointerKind, StructKind, size_of_value
 from .report import Place, Rejected
@@ -31,6 +33,7 @@ class VariableInfo:
     slots: list[Slot] | None = None             # of the list in the initializer
     value: int | None = None                    # of a constant scalar or pointer
     state: str = ""                             # "", busy, done
+    label: str = ""                             # NAME__MODULE for a private name that another file has, too
 
     @property
     def is_const(self) -> bool:
@@ -71,6 +74,7 @@ class RoutineInfo:
     result: Kind | None = None
     params: list[VariableInfo] = field(default_factory=list)
     names: dict[str, VariableInfo] = field(default_factory=dict)
+    key: str = ""                               # in Checker.names
 
 
 Info = VariableInfo | EnumInfo | StructInfo | RoutineInfo
@@ -79,10 +83,13 @@ Info = VariableInfo | EnumInfo | StructInfo | RoutineInfo
 class Checker:
     """A program of one file."""
 
-    def __init__(self, declarations: list[t.Declaration]) -> None:
-        """check_program() does the work."""
+    def __init__(self, declarations: list[t.Declaration], modules: dict[str, str] | None = None, order: list[str] | None = None) -> None:
+        """check_program() does the work.  modules: file → name of its module; order: the files, those that are included first."""
         self.declarations = declarations
-        self.names: dict[str, Info] = {}
+        self.modules, self.order = modules or {}, order or []
+        self.names: dict[str, Info] = {}                    # global names; a private one of a module is NAME\0file
+        self.structs: dict[StructKind, StructInfo] = {}
+        self.constructors: list[RoutineInfo] = []           # in the order in which they run (MOD-6)
         self.routine: RoutineInfo | None = None             # whose names are visible
         self.kinds: dict[t.Expr, Kind] = {}                 # of the expressions that were checked
         self.constant: set[t.Expr] = set()                  # those that the compiler has to compute
@@ -91,6 +98,9 @@ class Checker:
         self.addresses: set[t.Expr] = set()                 # words that are the address of a routine
         self.sizes: dict[t.Call, int] = {}                  # values of sizeof()
         self.defaults: list[RoutineInfo] = []               # routines whose default values are checked now
+        self.leaving: list[str] = []                        # loop or switch around the statement: what break and continue leave
+        self.labels: dict[t.Expr, int] = {}                 # values of the labels of switch statements
+        self.calls_of: dict[str, set[str]] = {}             # routine → the routines that it calls ("": initial values)
         self.problems: list[Rejected] = []
         self.unknown = ""                                   # a statement that is not checked yet
 
@@ -102,11 +112,14 @@ class Checker:
         for node in self.declarations:
             if not isinstance(node, t.Directive):
                 self.attempt(lambda n=node: self.add_name(n))
+        self.name_labels()
+        self.constructors = [info for file in self.order if isinstance(info := self.names.get(f"CONSTRUCTOR\0{file}"), RoutineInfo)]
         for info in list(self.names.values()):
             self.attempt(lambda i=info: self.complete(i))
         for info in list(self.names.values()):
             if isinstance(info, RoutineInfo):
                 self.check_routine(info)
+        self.attempt(self.check_interrupts)
         if not isinstance(self.names.get("MAIN"), RoutineInfo):
             self.problems.append(Rejected("CALL-1", Place("", 0, 0), "there is no main()"))
         return self.problems
@@ -122,15 +135,53 @@ class Checker:
 
     # Enter a global name.
     def add_name(self, node: t.Declaration) -> None:
-        """LEX-3: a name belongs to one identifier."""
+        """LEX-3: a name belongs to one identifier; MODIF-4: a private name of a module belongs to its file."""
         assert not isinstance(node, t.Directive)
-        if node.name in self.names:
-            raise Rejected("CALL-23" if isinstance(node, t.Routine) and isinstance(self.names[node.name], RoutineInfo) else "LEX-3",
+        file = node.place.file
+        private = file in self.modules and ("NOEXPORT" in node.modifiers or isinstance(node, t.Routine) and node.name == "CONSTRUCTOR")
+        key = f"{node.name}\0{file}" if private else node.name
+        other = self.names.get(key) or self.names.get(node.name if private else f"{node.name}\0{file}")
+        if other is not None and (private or other.node.place.file == file or f"{node.name}\0{file}" not in self.names):
+            raise Rejected("CALL-23" if isinstance(node, t.Routine) and isinstance(other, RoutineInfo) else "LEX-3",
                            node.place, f"{node.name} is declared twice")
         if isinstance(node, t.Routine) and node.name in BUILTIN:
             raise Rejected("FN-11", node.place, f"{node.name} is a built-in function")
-        self.names[node.name] = (VariableInfo(node) if isinstance(node, t.Variable) else EnumInfo(node) if isinstance(node, t.Enum)
-                                 else StructInfo(node, StructKind(node.name, node.union)) if isinstance(node, t.Struct) else RoutineInfo(node))
+        if isinstance(node, t.Routine) and node.name == "MAIN" and file in self.modules:
+            raise Rejected("MOD-2", node.place, "a module has no main()")
+        if isinstance(node, t.Routine) and node.name == "CONSTRUCTOR":
+            if file not in self.modules:
+                raise Rejected("MOD-7", node.place, "a constructor is only possible in a module")
+            if node.params:
+                raise Rejected("MOD-7", node.params[0].place, "a constructor has no parameters")
+        info: Info
+        if isinstance(node, t.Variable):
+            info = VariableInfo(node)
+        elif isinstance(node, t.Enum):
+            info = EnumInfo(node)
+        elif isinstance(node, t.Struct):
+            info = StructInfo(node, StructKind(node.name, node.union))
+            self.structs[info.kind] = info
+        else:
+            info = RoutineInfo(node, key=key)
+        self.names[key] = info
+
+    # Labels of private variables whose names other files use, too.
+    def name_labels(self) -> None:
+        """As the compiler names them in the generated code: NAME__MODULE."""
+        for key, info in self.names.items():
+            name, _, file = key.partition("\0")
+            if file and isinstance(info, VariableInfo) and sum(other.partition("\0")[0] == name for other in self.names) > 1:
+                info.label = f"{name}__{self.modules[file].upper()}"
+
+    # What a global name means in the file of a place.
+    def global_info(self, name: str, place: Place) -> Info | None:
+        """The private name of the file, else the public one; the private name of another module is an error (MODIF-4)."""
+        info = self.names.get(f"{name}\0{place.file}") or self.names.get(name)
+        if info is None:
+            owner = next((key.partition("\0")[2] for key in self.names if key.partition("\0")[0] == name), None)
+            if owner:
+                raise Rejected("MODIF-4", place, f"{name} is not exported by {owner}")
+        return info
 
     # Find out the type and the value of a declaration.
     def complete(self, info: Info) -> None:
@@ -160,7 +211,7 @@ class Checker:
         if name.name in NUMBERS:
             kind: Kind = NUMBERS[name.name]
         else:
-            info = self.names.get(name.name)
+            info = self.global_info(name.name, name.place)
             if isinstance(info, EnumInfo):
                 if info.node.base not in NUMBERS:
                     raise Rejected("ENUM-2", info.node.place, f"an enum cannot have the type {info.node.base}")
@@ -287,9 +338,7 @@ class Checker:
     # The declaration of a struct type.
     def struct_info(self, kind: StructKind) -> StructInfo:
         """Every struct has a name."""
-        info = self.names[kind.name]
-        assert isinstance(info, StructInfo)
-        return info
+        return self.structs[kind]
 
     # Fields of a struct or union.
     def complete_struct(self, info: StructInfo) -> None:
@@ -361,7 +410,94 @@ class Checker:
         self.check_statements(info.node.body)
         if info.result is not None and info.node.asm is None and not any(isinstance(s, t.Return) for s in info.node.body):
             self.problems.append(Rejected("CALL-21", info.node.place, "a function has a return outside of if, loops and switch"))
+        for problem in Assignments(self, info).run():
+            self.attempt(lambda p=problem: self.raise_it(p))
         self.routine = None
+
+    # An error that was found elsewhere.
+    @staticmethod
+    def raise_it(problem: Rejected) -> None:
+        """For attempt(), which keeps it once."""
+        raise problem
+
+    # ------------------------------------------------------------------------------------------------ interrupts
+
+    # Interrupt handlers and the routines that they call.
+    def check_interrupts(self) -> None:
+        """IRQ-4 to IRQ-6, IRQ-8, IRQ-15, IRQ-16; the calls in ZAP are checked in check_call()."""
+        routines = [info for info in self.names.values() if isinstance(info, RoutineInfo)]
+        handlers = {info.key for info in routines if "INTERRUPT" in info.node.modifiers}
+        handler_names = {key.partition("\0")[0] for key in handlers}
+        for info in routines:
+            node = info.node
+            if info.key in handlers:
+                if node.result is not None or node.name in ("MAIN", "CONSTRUCTOR"):
+                    raise Rejected("IRQ-6", node.place, f"{node.name} cannot be an interrupt handler")
+                if node.params:
+                    raise Rejected("IRQ-4", node.params[0].place, "an interrupt handler has no parameters")
+                if "COPY" in node.modifiers:
+                    raise Rejected("IRQ-16", node.place, "#copy is not for an interrupt handler")
+                for block in self.asm_blocks(node.body):
+                    for line, code in self.asm_lines(block):
+                        if re.search(r"(^|[\s:])rti\b", code, re.I):
+                            raise Rejected("IRQ-8", Place(block.place.file, line, 1), "rti in an asm block of an interrupt handler")
+            for text in [block.text for block in self.asm_blocks(node.body)] + ([node.asm] if node.asm is not None else []):
+                for called in re.findall(r"\bjsr\s+_(\w+)", self.without_comments(text), re.I):
+                    if called.upper() in handler_names:
+                        raise Rejected("IRQ-5", node.place, f"{called.upper()} is an interrupt handler and cannot be called")
+        for info in routines:
+            if "COPY" in info.node.modifiers and len(self.users(info, handlers)) > 1:
+                texts = [block.text for block in self.asm_blocks(info.node.body)] + ([info.node.asm] if info.node.asm is not None else [])
+                if any(re.search(r"^\s*\w+\s*(:|=|\.set\b)", self.without_comments(text), re.I | re.M) for text in texts):
+                    raise Rejected("IRQ-15", info.node.place, f"{info.node.name} cannot be copied: its asm block defines a label")
+
+    # The parts of a program that run a routine: the main program and every handler.
+    def users(self, routine: RoutineInfo, handlers: set[str]) -> set[str]:
+        """IRQ-12, IRQ-13: a handler reaches the copy of a routine only through other copies; the main program reaches all."""
+        found = set()
+        for root in ["MAIN", *sorted(handlers)]:
+            seen: set[str] = set()
+            waiting = [root, "", *(info.key for info in self.constructors)] if root == "MAIN" else [root]
+            while waiting:
+                name = waiting.pop()
+                if name == routine.key:
+                    found.add(root)
+                    break
+                if name in seen:
+                    continue
+                seen.add(name)
+                waiting += [called for called in self.calls_of.get(name, set())
+                            if root == "MAIN" or called == routine.key or "COPY" in self.names[called].node.modifiers]
+        return found
+
+
+    # The asm blocks of statements, also nested ones.
+    def asm_blocks(self, statements: list[t.Statement]) -> Iterator[t.Asm]:
+        """In the order of the source."""
+        for statement in statements:
+            match statement:
+                case t.Asm():
+                    yield statement
+                case t.If():
+                    for _condition, body in statement.parts:
+                        yield from self.asm_blocks(body)
+                case t.While() | t.Repeat() | t.For():
+                    yield from self.asm_blocks(statement.body)
+                case t.Switch():
+                    for _label, body in statement.clauses:
+                        yield from self.asm_blocks(body)
+
+    # Lines of an asm block with their numbers in the source, without comments.
+    def asm_lines(self, block: t.Asm) -> Iterator[tuple[int, str]]:
+        """The text begins behind the word asm."""
+        for k, line in enumerate(self.without_comments(block.text).split("\n")):
+            yield block.place.line + k, line
+
+    # Assembler text without its comments.
+    @staticmethod
+    def without_comments(text: str) -> str:
+        """`;` begins a comment of ca65."""
+        return re.sub(r";[^\n]*", "", text)
 
     # One local variable.
     def add_local(self, info: RoutineInfo, node: t.Variable) -> None:
@@ -399,8 +535,115 @@ class Checker:
                 raise Rejected("DIR-9", statement.place, statement.text)
             case t.Message():
                 pass
-            case _:
-                self.unknown = self.unknown or ("assembler" if isinstance(statement, t.Asm) else f"the statement {type(statement).__name__.lower()}")
+            case t.If():
+                for condition, body in statement.parts:
+                    if condition is not None:
+                        self.attempt(lambda c=condition: self.check_condition(c))
+                    self.check_statements(body)
+            case t.While():
+                self.attempt(lambda: self.check_condition(statement.condition))
+                self.check_body(statement.body, "loop")
+            case t.Repeat():
+                self.check_body(statement.body, "loop")
+                self.check_condition(statement.condition)
+            case t.For():
+                self.check_loop(statement)
+            case t.Switch():
+                self.check_switch(statement)
+            case t.Jump():
+                if statement.kind == "BREAK" and not self.leaving or statement.kind == "CONTINUE" and "loop" not in self.leaving:
+                    raise Rejected("WHILE-5", statement.place, f"{statement.kind.lower()} outside of a loop")
+            case t.Asm():
+                self.unknown = self.unknown or "assembler"
+
+    # Statements inside of a loop or switch.
+    def check_body(self, statements: list[t.Statement], kind: str) -> None:
+        """kind: loop or switch, what break and continue can leave (WHILE-3, WHILE-4, SWITCH-9)."""
+        self.leaving.append(kind)
+        try:
+            self.check_statements(statements)
+        finally:
+            self.leaving.pop()
+
+    # The condition of if, while, until.
+    def check_condition(self, e: t.Expr) -> None:
+        """IF-3, IF-4: a number or a pointer."""
+        kind = self.decayed(e)
+        if is_struct(kind):
+            raise Rejected("IF-4", e.place, "a struct is no condition")
+        self.check_whole(e)
+
+    # A value without a target must not be a constant above 32 bits.
+    def check_whole(self, e: t.Expr) -> None:
+        """EXPR-8"""
+        if e in self.constant and self.kinds[e].size == 8:
+            raise Rejected("EXPR-8", e.place, "a constant part of an expression has at most 32 bits")
+
+    # for variable = start to bound step step
+    def check_loop(self, statement: t.For) -> None:
+        """FOR-5, FOR-8, FOR-9"""
+        variable, bound, step = statement.variable, statement.bound, statement.step
+        kind = self.check(variable)
+        if not isinstance(kind, (NumberKind, PointerKind)):
+            raise Rejected("FOR-8", variable.place, "the variable of a loop is a number or a pointer")
+        self.check_target(variable)
+        self.check_value(kind, statement.start)
+        given = self.decayed(bound)
+        if is_struct(given):
+            raise Rejected("STRUCT-9", bound.place, "a struct is not a number")
+        self.check_whole(bound)
+        for one, other, its in ((variable, bound, kind), (bound, variable, given)):
+            if isinstance(its, PointerKind) and not self.comparable(one, other):
+                raise Rejected("PTR-10", bound.place, "a pointer is compared with pointers, words and 0")
+        if step is not None:
+            if isinstance(kind, PointerKind):
+                self.check_offset(step)
+            else:
+                self.check_number(step)
+            self.check_whole(step)
+            if self.is_zero(step):
+                raise Rejected("FOR-5", step.place, "the step 0 does not end")
+        self.check_body(statement.body, "loop")
+
+    # True when a loop counts down.
+    def is_descending(self, statement: t.For) -> bool:
+        """FOR-3, FOR-4: only with a negative constant step."""
+        step = statement.step
+        return step is not None and self.is_constant(step) and exact(self, step, widest_operand(self, step)) < 0
+
+    # switch value … end
+    def check_switch(self, statement: t.Switch) -> None:
+        """SWITCH-1 to SWITCH-6"""
+        value = statement.value
+        kind = self.check(value)
+        if isinstance(kind, ArrayKind) or is_struct(kind):
+            raise Rejected("SWITCH-1", value.place, "switch needs a number or a pointer")
+        self.decayed(value)
+        self.check_whole(value)
+        found: dict[int, t.Expr] = {}
+        default = False
+        for label, body in statement.clauses:
+            if label is None:
+                if default:
+                    self.problems.append(Rejected("SWITCH-6", body[0].place if body else value.place, "a second default"))
+                default = True
+            else:
+                self.attempt(lambda l=label: self.check_label(l, kind, found))
+            self.check_body(body, "switch")
+
+    # A label of a switch.
+    def check_label(self, label: t.Expr, kind: Kind, found: dict[int, t.Expr]) -> None:
+        """SWITCH-2, SWITCH-3: a constant that fits into the type of the value, once."""
+        if not self.is_constant(label):
+            raise Rejected("SWITCH-2", label.place, "a label is a constant expression")
+        try:
+            value = fitting(self, label, kind.size)
+        except Rejected as problem:
+            raise Rejected("SWITCH-2", problem.place, problem.text) from None
+        if value in found:
+            raise Rejected("SWITCH-3", label.place, f"the label {value} is there twice")
+        found[value] = label
+        self.labels[label] = value
 
     # target = value, target op= value
     def check_assignment(self, statement: t.Assign) -> None:
@@ -647,7 +890,7 @@ class Checker:
     def look_up(self, e: t.Name | t.Call) -> Info:
         """A local variable hides a global name (LEX-4)."""
         info = self.routine.names.get(e.name) if self.routine else None
-        info = info or self.names.get(e.name)
+        info = info or self.global_info(e.name, e.place)
         if info is None:
             raise Rejected("CALL-2" if isinstance(e, t.Call) else "DECL-3", e.place, f"unknown name {e.name}")
         if not isinstance(info, RoutineInfo) and info.state != "done" and not (isinstance(info, VariableInfo) and info.state == "busy" and not info.is_const):
@@ -695,7 +938,7 @@ class Checker:
         """LEX-5: the enum is meant, unless a local struct variable has its name."""
         if isinstance(e.base, t.Name):
             local = self.routine.names.get(e.base.name) if self.routine else None
-            info = self.names.get(e.base.name)
+            info = self.global_info(e.base.name, e.base.place) if local is None or not isinstance(local.kind, StructKind) else None
             if isinstance(info, EnumInfo) and not (local is not None and isinstance(local.kind, StructKind)):
                 if info.state != "busy":
                     self.complete(info)
@@ -868,10 +1111,13 @@ class Checker:
         """The type of the result."""
         if e.name in BUILTIN:
             return self.builtin_kind(e)
-        info = self.names.get(e.name)
+        info = self.global_info(e.name, e.place)
         if not isinstance(info, RoutineInfo):
             raise Rejected("CALL-2", e.place, f"unknown routine {e.name}")
         self.infos[e] = info
+        if "INTERRUPT" in info.node.modifiers:
+            raise Rejected("IRQ-5", e.place, f"{e.name} is an interrupt handler and cannot be called")
+        self.calls_of.setdefault(self.routine.key if self.routine else "", set()).add(info.key)
         routine, self.routine = self.routine, None
         try:
             self.complete_routine(info)
@@ -930,7 +1176,7 @@ class Checker:
         if not isinstance(name, t.Name):
             raise Rejected("FN-6", e.place, "sizeof() needs a name")
         local = self.routine.names.get(name.name) if self.routine else None
-        info = self.names.get(name.name)
+        info = self.global_info(name.name, name.place) if local is None or not isinstance(local.kind, StructKind) else None
         if isinstance(info, StructInfo) and not (local is not None and isinstance(local.kind, StructKind)):
             if info.state != "busy":
                 self.complete(info)

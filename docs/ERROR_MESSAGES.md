@@ -145,7 +145,7 @@ error: Expected declaration, PROC, FUNC, STRUCT, or UNION
 ```
 error: Unknown directive '.SEGMENT' (assembler directives can only be used in an ASM block)
 ```
-**Cause**: A word with a dot that is not a directive of ZAP!, or a typing error in its name.
+**Cause**: A word with a dot that is not a directive of ZAP!, or a typing error in its name; also `.include`, `.incbin` and `.module` inside of a routine.
 **Fix**: Put assembler directives into an `asm` ... `end` block.
 
 ### File names without quotes

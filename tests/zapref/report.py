@@ -30,9 +30,10 @@ class Undefined(Exception):
     """The reference does not say what the program does: such a program is no test."""
 
     def __init__(self, text: str, place: Place | None = None) -> None:
-        """place: the statement or expression."""
+        """place: the statement or expression; outer: the statement of main() that was running."""
         super().__init__(f"{place}: {text}" if place else text)
         self.text, self.place = text, place
+        self.outer: Place | None = None
 
 
 class NotYet(Exception):

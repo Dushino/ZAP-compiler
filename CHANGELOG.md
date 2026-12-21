@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `sizeof()` of a pointer to a struct or of an array of structs is an error, as the reference says (it gave the size of the struct).
+- A `switch` without `case` and `default` is allowed, as in the grammar and in C: its value is evaluated, nothing else happens.
+- `.include` inside of a routine is an error, like `.incbin` and `.module` there; the declarations of an included file are always global.
 - A constant part of an expression with more than 32 bits is an error: `l + (1 << 40)` cut it without a message. The same holds for
   the operands of a constant part whose value depends on the width (`-200 >> (5 << 1000)`, `-5 / 65536`): it is computed like a run-time
   part, in the width of the expression, and counts by its widest operand. A number above 64 bits is reported with its number of bits.
@@ -69,6 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `b = a[0] (p + 1)^ = 9` in one line: the `(` behind an element or a call was taken as a call of the name in front of them.
+- `if w && ~$FFFF`, `while b && ~$FF`: the complement of a constant is 0 in the bits of its operand, but the condition was true.
 - **`high(f())` with a function that returns a `byte` did not call the function.**
 - **`p = q` directly in front of `p = {p.y, p.x}` was left out** as a store that the next statement overwrites, although the literal reads it.
 - **`if low(f())` and `!!low(f())` with a `word` function tested the flags of the high byte.**

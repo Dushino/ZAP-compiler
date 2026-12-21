@@ -426,13 +426,13 @@ def check_reads(unknown: set[int], addresses: dict[str, int], sizes: dict[str, i
 
 
 # Execute the linked program.
-def simulate(case: Case, simulator, cpu_type: str, program: bytes, seed: str):
-    """The memory is filled with random bytes first: a program must not depend on zeros.  Returns the CPU, the
-    memory before the start and the problems."""
+def simulate(case: Case, simulator, cpu_type: str, program: bytes, seed: str, zeroed: bool = False):
+    """The memory is filled with random bytes first: a program must not depend on zeros (zeroed: with zeros, as in the
+    older tests).  Returns the CPU, the memory before the start and the problems."""
     start, end = int.from_bytes(program[2:4], "little"), int.from_bytes(program[4:6], "little")
     image = program[6:6 + end + 1 - start]
     memory = watched_memory(simulator)
-    memory.ram[:] = random.Random(seed).randbytes(0x10000)
+    memory.ram[:] = bytes(0x10000) if zeroed else random.Random(seed).randbytes(0x10000)
     cpu = simulator.CPU(memory, cpu_type)
     memory.ram[start:start + len(image)] = image
     memory.written[start:start + len(image)] = b"\1" * len(image)
