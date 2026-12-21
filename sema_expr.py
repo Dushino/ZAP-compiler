@@ -39,7 +39,7 @@ def pointer_subscript(expr: SubscriptExpr) -> Expr:
 
 class ExprTypeChecker:
     """Type-checks expressions and computes value categories."""
-    def __init__(self, symtab: SymbolLookup, func_table: FuncTable, struct_registry=None) -> None:
+    def __init__(self, symtab: SymbolLookup, func_table: FuncTable, struct_registry) -> None:
         """Initialize with symbol lookup, function table, and struct registry."""
         self.symtab: SymbolLookup = symtab
         self.func_table: FuncTable = func_table
@@ -321,10 +321,7 @@ class ExprTypeChecker:
                     if not both:
                         raise SemanticError(
                             "Struct comparison requires both operands to be struct values", node=expr)
-                    lt_size = lt.sem_type.struct_info.size if lt.sem_type.struct_info else 0
-                    rt_size = rt.sem_type.struct_info.size if rt.sem_type.struct_info else 0
-                    if lt_size == 0 or rt_size == 0:
-                        raise SemanticError("Cannot determine struct size for comparison", node=expr)
+                    lt_size, rt_size = lt.sem_type.width, rt.sem_type.width       # (a struct has 1 to 255 bytes)
                     if lt_size != rt_size:
                         raise SemanticError(
                             f"Cannot compare structs of different sizes ({lt_size} vs {rt_size} bytes)",
@@ -444,8 +441,6 @@ class ExprTypeChecker:
             # Convert LVALUE to VALUE when reading (e.g., !ptr^ or -ptr^ or ~ptr^)
             if t.kind == ExprKind.LVALUE:
                 t = ExprType(t.sem_type, ExprKind.VALUE)
-            if t.kind != ExprKind.VALUE and t.kind != ExprKind.ADDR:
-                raise SemanticError("Unary operator requires value", node=expr)
             
             if expr.op in {UnOp.BNOT, UnOp.NEG} and t.sem_type.is_pointer:
                 raise SemanticError(f"Operator '{expr.op.value}' cannot be used with a pointer", node=expr)
@@ -535,9 +530,6 @@ class ExprTypeChecker:
                     # Return value with enum base type
                     return ExprType(SemType(enum_def['base'], False), ExprKind.VALUE)
 
-            if not self.struct_registry:
-                raise SemanticError("Struct registry not available", node=expr)
-            
             # Check the object type
             obj_type: ExprType = self.check(expr.object, read_check_enabled=read_check_enabled)
             

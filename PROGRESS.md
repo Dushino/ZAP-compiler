@@ -8,6 +8,9 @@
 - Bugs: `loww(7)` and `highw(1000)` as an argument or in an initializer were rejected only by the code generator (`check_stored_value()`
   skipped the type check of a constant; it checks every value now); a constant condition or bound above 32 bits was accepted
   (`if ($FFFFFFFF * 100) >> 1`, EXPR-8). FN-4 has its cases.
+- Cases for every rule of EXPR and FN (`tests/cases/builtins.zap` is new: LOW / HIGH / LOWW / HIGHW, `poke`, `peek`, built-in names) and for
+  every reachable message of `sema_expr.py` and `constfold.py`. Removed messages that cannot appear: a struct of size 0 in a comparison,
+  a unary operator without a value, a missing struct registry, unknown operators of the folding.
 - `check_reference.py --matrix NAME`: the programs of the matrices of `generated_tests/combo/combo.py` (expressions, constants, leaves,
   truth values, LOW / HIGH / LOWW / HIGHW, shifts) in all four variants against the interpreter instead of the model of combo.py, on a
   memory with zeros as combo.py expects; a program that the interpreter does not run counts as a difference (nothing would be compared).

@@ -728,3 +728,11 @@ const byte K = 1 #BSS
 proc main()
 end
 ;; error 1:12: #ZP/#BSS modifiers cannot be used on const variables (consts have no storage)
+
+;; case read-of-a-write-only-port  rule: PORT-5
+port byte p @ $9000 #WR
+byte r
+proc main()
+    r = p
+end
+;; error 4:9: Read from write-only port

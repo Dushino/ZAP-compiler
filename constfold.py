@@ -131,11 +131,9 @@ def const_is_true(lit: IntLiteral) -> bool:
 
 # Constant unary operation.
 def eval_unary(op: UnOp, operand: IntLiteral, node: Expr | None = None) -> IntLiteral:
-    """Evaluate a unary operator on a constant."""
+    """Evaluate a unary operator on a constant: !, ~ or - (the semantic analysis rejects @ of a constant)."""
     if op == UnOp.NOT:
         return IntLiteral(0 if const_is_true(operand) else 1)
-    if op not in (UnOp.BNOT, UnOp.NEG):
-        raise SemanticError(f"Unsupported unary op in constant fold: {op}", node=node)
     value = ~operand.value if op == UnOp.BNOT else -operand.value
     return _result(value, op == UnOp.BNOT, operand)
 
@@ -225,11 +223,9 @@ def _exact_binary(op: BinOp, a: int, b: int, node: Expr | None) -> int:
         return a | b
     if op == BinOp.BXOR:
         return a ^ b
-    if op in (BinOp.LSHIFT, BinOp.RSHIFT):
-        if b < 0:
-            raise SemanticError("Negative shift count", node=node)
-        if op == BinOp.RSHIFT:
-            return a >> b
-        return a << min(b, 1 << 16)         # (a huge count must not build a huge number; it fits nowhere in both cases)
-
-    raise SemanticError(f"Unsupported binary op in constant fold: {op}", node=node)
+    # shifts, the last operators
+    if b < 0:
+        raise SemanticError("Negative shift count", node=node)
+    if op == BinOp.RSHIFT:
+        return a >> b
+    return a << min(b, 1 << 16)             # (a huge count must not build a huge number; it fits nowhere in both cases)

@@ -353,3 +353,365 @@ proc main()
     s = ($FFFFFFFF * 100) / 100 == $FFFFFFFF
 end
 ;; expect r = 1, s = 1
+
+;; case arithmetic-in-8-16-and-32-bits  rule: EXPR-1
+byte b1 = 200, b2 = 7
+word w1 = 60000, w2 = 301
+long l1 = 100000, l2 = 7
+byte b_add, b_sub, b_mul, b_div, b_mod
+word w_add, w_sub, w_mul, w_div, w_mod
+long l_add, l_sub, l_mul, l_div, l_mod
+proc main()
+    b_add = b1 + b2
+    b_sub = b1 - b2
+    b_mul = b1 * b2
+    b_div = b1 / b2
+    b_mod = b1 % b2
+    w_add = w1 + w2
+    w_sub = w1 - w2
+    w_mul = w1 * w2
+    w_div = w1 / w2
+    w_mod = w1 % w2
+    l_add = l1 + l2
+    l_sub = l1 - l2
+    l_mul = l1 * l2
+    l_div = l1 / l2
+    l_mod = l1 % l2
+end
+;; expect b_add = 207, b_sub = 193, b_mul = 120, b_div = 28, b_mod = 4
+;; expect w_add = 60301, w_sub = 59699, w_mul = 37600, w_div = 199, w_mod = 101
+;; expect l_add = long 100007, l_sub = long 99993, l_mul = long 700000, l_div = long 14285, l_mod = long 5
+
+;; case division-by-the-constant-zero  rule: EXPR-2
+byte b = 5
+byte r
+proc main()
+    r = b / 0
+end
+;; error 4:13: Division by zero
+
+;; case width-of-the-target-or-of-the-widest-operand  rule: EXPR-3
+; 200 + 100 in a word is 300; $1FF + 1 is computed in 16 bits and cut to the byte; 60000 * 301 in 32 bits.
+byte b1 = 200, b2 = 100
+word w1 = $1FF, w2 = 301
+word sum
+byte cut
+long product
+proc main()
+    sum = b1 + b2
+    cut = w1 + 1
+    product = 60000 * w2
+end
+;; expect sum = 300, cut = 0, product = long 18060000
+
+;; case every-kind-of-target  rule: EXPR-4
+; An element, a field, a parameter and a return value of the type word are targets like a variable.
+struct S
+    word w
+end
+byte b1 = 200, b2 = 100
+word elements[2] = {0, 0}
+S st
+word passed, returned
+proc take(word x)
+    passed = x
+end
+func word give()
+    return b1 + b2
+end
+proc main()
+    elements[1] = b1 + b2
+    st.w = b1 + b2
+    take(b1 + b2)
+    returned = give()
+end
+;; expect elements = {0, 300}, st = {44, 1}, passed = 300, returned = 300
+
+;; case ones-in-all-higher-bits  rule: EXPR-7
+long l = $12345678
+word w = $1235
+long low_bits_cleared
+word odd_cleared
+proc main()
+    low_bits_cleared = l & ~$0F
+    odd_cleared = w & -2
+end
+;; expect low_bits_cleared = long $12345670, odd_cleared = $1234
+
+;; case borrow-reaches-the-high-byte  rule: EXPR-10
+byte a = 100, b = 200
+word w
+long l
+proc main()
+    w = a - b
+    l = a - b
+end
+;; expect w = $FF9C, l = long $FFFFFF9C
+
+;; case structs-compared-byte-by-byte  rule: EXPR-12
+; The same size, different types: 01 02 03 in both.
+struct P
+    byte x
+    word y
+end
+struct Q
+    word a
+    byte b
+end
+P one = {1, $0302}
+Q two = {$0201, 3}
+byte same, different
+proc main()
+    same = one == two
+    different = one != two
+end
+;; expect same = 1, different = 0
+
+;; case structs-of-different-sizes  rule: EXPR-12
+struct P
+    byte x
+end
+struct Q
+    word a
+end
+P one
+Q two
+byte r
+proc main()
+    r = one == two
+end
+;; error 11:13: Cannot compare structs of different sizes (1 vs 2 bytes)
+
+;; case structs-cannot-be-ordered  rule: EXPR-13
+struct P
+    byte x
+end
+P one, two
+byte r
+proc main()
+    r = one < two
+end
+;; error 7:13: Struct values cannot be used in binary expressions
+
+;; case minus-and-complement  rule: EXPR-15
+; In the width of the expression; without a target -b2 has the type byte: 156.
+byte b1 = 200, b2 = 100
+word minus_in_word, complement_in_word
+byte complement_in_byte, compared
+proc main()
+    minus_in_word = -b1
+    complement_in_word = ~b1
+    complement_in_byte = ~b1
+    compared = -b2 == 156
+end
+;; expect minus_in_word = $FF38, complement_in_word = $FF37, complement_in_byte = $37, compared = 1
+
+;; case bit-operators-in-8-16-and-32-bits  rule: EXPR-16
+byte b1 = $F0, b2 = $3C
+word w1 = $F00F, w2 = $0FF0
+long l1 = $F0F0F0F0, l2 = $00FFFF00
+byte b_and, b_or, b_xor
+word w_and, w_or, w_xor
+long l_and, l_or, l_xor
+proc main()
+    b_and = b1 & b2
+    b_or = b1 | b2
+    b_xor = b1 ^ b2
+    w_and = w1 & w2
+    w_or = w1 | w2
+    w_xor = w1 ^ w2
+    l_and = l1 & l2
+    l_or = l1 | l2
+    l_xor = l1 ^ l2
+end
+;; expect b_and = $30, b_or = $FC, b_xor = $CC, w_and = 0, w_or = $FFFF, w_xor = $FFFF
+;; expect l_and = long $00F0F000, l_or = long $F0FFFFF0, l_xor = long $F00F0FF0
+
+;; case negative-constant-shift-count  rule: EXPR-18
+byte b = 1
+byte r
+proc main()
+    r = b << -1
+end
+;; error 4:11: Negative shift count
+
+;; case precedence  rule: EXPR-19
+; Comparisons bind stronger than & | ^, unlike C: 2 & 3 == 3 is 2 & 1.
+byte or_and, sum, bits, shifted, compared_first, unary, element
+byte a[3] = {5, 6, 7}
+proc main()
+    or_and = 1 || 0 && 0
+    sum = 2 + 3 * 4
+    bits = 1 | 2 ^ 3 & 1
+    shifted = 1 << 2 + 1
+    compared_first = 2 & 3 == 3
+    unary = -2 * -3
+    element = -a[1] * 2
+end
+;; expect or_and = 1, sum = 14, bits = 3, shifted = 8, compared_first = 0, unary = 6, element = 244
+
+;; case left-to-right  rule: EXPR-20
+byte difference, quotient, mixed
+proc main()
+    difference = 10 - 3 - 2
+    quotient = 100 / 10 / 5
+    mixed = 20 / 4 * 2
+end
+;; expect difference = 5, quotient = 2, mixed = 10
+
+;; case caret-in-front-of-a-minus  rule: EXPR-21
+byte b = 200
+byte ^p = @b
+byte other = 100
+byte dereferenced, exclusive
+proc main()
+    dereferenced = p ^ -1
+    exclusive = other ^ (-1)
+end
+;; expect dereferenced = 199, exclusive = 155
+
+;; case statement-finished-before-the-next  rule: EXPR-24
+byte counter
+byte both, after
+func byte next()
+    counter += 1
+    return counter
+end
+proc main()
+    counter = 0
+    both = next() + next()
+    after = counter
+end
+;; expect both = 3, after = 2
+
+;; case caret-behind-a-number-variable  rule: PTR-2
+byte b
+byte r
+proc main()
+    r = b^
+end
+;; error 4:10: Cannot dereference non-pointer
+
+;; case index-behind-a-number-variable  rule: ARR-7, PTR-15
+byte b
+byte r
+proc main()
+    r = b[1]
+end
+;; error 4:10: Subscript requires array address
+
+;; case index-behind-a-number-result  rule: PTR-8
+func byte f()
+    return 1
+end
+byte r
+proc main()
+    r = f()[0]
+end
+;; error 6:12: Subscript requires array address
+
+;; case struct-compared-with-a-number  rule: EXPR-12
+struct P
+    byte x
+end
+P one
+byte r
+proc main()
+    r = one == 1
+end
+;; error 7:13: Struct comparison requires both operands to be struct values
+
+;; case sum-of-two-pointers  rule: PTR-6
+byte ^p, ^q
+word r
+proc main()
+    r = p + q
+end
+;; error 4:11: Cannot add two pointers
+
+;; case distance-of-pointers-of-different-types  rule: PTR-4
+byte ^p
+word ^q
+word r
+proc main()
+    r = p - q
+end
+;; error 5:11: Cannot subtract pointers of different types
+
+;; case product-with-a-pointer  rule: PTR-6
+byte ^p
+word r
+proc main()
+    r = p * 2
+end
+;; error 4:11: Invalid pointer arithmetic
+
+;; case number-minus-a-pointer  rule: PTR-6
+byte ^p
+word r
+proc main()
+    r = 2 - p
+end
+;; error 4:11: Invalid pointer arithmetic
+
+;; case pointer-compared-with-a-byte  rule: PTR-10
+byte ^p
+byte b
+byte r
+proc main()
+    r = p == b
+end
+;; error 5:11: Invalid pointer comparison
+
+;; case bits-of-a-pointer  rule: PTR-6
+byte ^p
+word r
+proc main()
+    r = p & 1
+end
+;; error 4:11: Bitwise operator requires values
+
+;; case address-of-a-sum  rule: ADDR-2
+byte b
+word r
+proc main()
+    r = @(b + 1)
+end
+;; error 4:9: Cannot take address of this expression
+
+;; case address-of-a-call  rule: ADDR-2
+func byte f()
+    return 1
+end
+word r
+proc main()
+    r = @f()
+end
+;; error 6:9: Cannot take address of this expression
+
+;; case function-with-too-many-arguments  rule: CALL-4
+func byte f(byte x)
+    return x
+end
+byte r
+proc main()
+    r = f(1, 2)
+end
+;; error 6:9: Function 'F' expects 1 parameter, but 2 were provided
+
+;; case field-of-an-array-of-structs  rule: STRUCT-8, STRUCT-12
+struct P
+    byte x
+end
+P arr[2]
+byte r
+proc main()
+    r = arr.x
+end
+;; error 7:13: Field access requires struct value or lvalue
+
+;; case modulo-by-zero-in-a-constant  rule: CONST-14
+const byte K = 5 % 0
+proc main()
+end
+;; error 1:12: Modulo by zero in constant expression
