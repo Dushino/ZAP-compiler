@@ -114,6 +114,9 @@ Run the matching one after changing code generation (all 4 variants, results com
 | `../names/namecombo.py [filter]` | one name for two things: every pair of kinds × private / public × includes or the same module (~2 min); run after changing `module_names.py` or `module_system.py` |
 | `switchcombo.py [seed] [count]` | random `switch` statements (jump tables, groups, default, fall-through, every selector) against a model |
 
+`python3 tests/check_reference.py --matrix NAME` runs the programs of these matrices against the reference interpreter instead of the
+model of combo.py, in all 4 variants (`expressions`, `const`, `leaves`, `truth`, `truth-1`, `truth-2`, `truth-leaves`, `parts`,
+`parts-leaves`, `parts-const`, `shift`, `shift-parts`, `shift-truth`); run them after changing expressions or constants.
 `generated_tests/exprpos/exprpos.py` compiles 43 expression shapes in every place where the grammar allows an expression and lists what is rejected or has a different value there.
 `combo.py --suite` regenerates tests/pass/267–276, `combo.py --suite --const` 318–323, `combo.py --suite --parts` 362, `combo.py --suite --shift` 390–392, `suite2.py` 292–307.
 `generated_tests/directives/check_directives.py [filter]` (~10 s) runs every directive in every form (comments, case, ASM blocks, wrong use, as a member name) and checks that the extension and the website colour the same ones. Run it after changing `preprocessor.py`, the directives in `parser.py` or the grammars.

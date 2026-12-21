@@ -8,6 +8,7 @@
     python3 tests/check_reference.py cases pass         only these: cases, pass, fail, or files
     python3 tests/check_reference.py --all FILE.zap     also prints why a program cannot be compared
     python3 tests/check_reference.py --random 200       random programs in all four variants (--seed N: the first number)
+    python3 tests/check_reference.py --matrix const     the programs of a matrix of generated_tests/combo in all four variants
 
 A program is compiled (65C02 without optimisation; random programs in all variants), executed by the simulator and by the interpreter; then the values of all
 variables are compared, also the addresses in pointers.  A program that has to be rejected has to be rejected by both.
@@ -21,6 +22,7 @@ import shlex
 import sys
 import tempfile
 from dataclasses import dataclass
+from typing import Any
 from pathlib import Path
 
 import run_cases as runner
@@ -228,15 +230,15 @@ def compare_check(program: Program, text: str, source: Path, folder: Path, folde
 
 
 # What is wrong with a defined program in one variant.
-def faults(text: str, variant: str, folder: Path, headers: Path) -> tuple[list[str], int]:
-    """Nothing when the interpreter does not accept it, so that a program can be made shorter."""
+def faults(text: str, variant: str, folder: Path, headers: Path, steps: int = STEPS, zeroed: bool = False) -> tuple[list[str], int]:
+    """Nothing when the interpreter does not accept it, so that a program can be made shorter.  zeroed: the memory starts with zeros."""
     try:
-        machine = zapref.run(text, steps=STEPS)
+        machine = zapref.run(text, zeroed=zeroed, steps=steps)
     except (zapref.NotYet, zapref.Rejected, zapref.Undefined):
         return [], 0
     case = runner.Case("random", Path("random.zap"), 1, files={"random.zap": text.splitlines()}, cycles=100 * runner.MAX_CYCLES)
     try:
-        errors, ram, addresses, sizes = observe(case, variant, folder, headers)
+        errors, ram, addresses, sizes = observe(case, variant, folder, headers, zeroed)
     except runner.CaseError as problem:
         return [str(problem)], 0
     return ([f"rejected by the compiler: {errors[0]}"], 0) if errors else differences(machine, ram, addresses, sizes)
@@ -295,6 +297,76 @@ def check_random(count: int, seed: int, jobs: int, folder: Path) -> int:
     return int(different > 0)
 
 
+# The matrices of generated_tests/combo/combo.py: name → its options.
+MATRICES: dict[str, tuple[str, ...]] = {
+    "expressions": (), "const": ("--const",), "leaves": ("--leaves",), "truth": ("--truth",), "truth-1": ("--truth",), "truth-2": ("--truth",),
+    "truth-leaves": ("--truth", "--leaves"), "parts": ("--parts",), "parts-leaves": ("--parts", "--leaves"), "parts-const": ("--parts", "--const"),
+    "shift": ("--shift",), "shift-parts": ("--shift", "--parts"), "shift-truth": ("--shift", "--truth")}
+
+
+# The programs of a matrix, made by combo.py as for its own model.
+def matrix_programs(name: str) -> list[tuple[str, str, list[tuple[str, str]]]]:
+    """(title, source, [(context, expression)] in the order of the results res[k]).  truth-1 and truth-2 are the truth contexts
+    with the values of COMBO_VARS=1 and 2.  The values in the comparisons are those of the model: they only choose the branch."""
+    import importlib
+    sys.path.insert(0, str(runner.ROOT / "generated_tests" / "combo"))
+    os.environ["COMBO_VARS"] = name[-1] if name in ("truth-1", "truth-2") else ""
+    combo: Any = importlib.import_module("combo")
+    options = MATRICES[name]
+    if "--shift" in options:
+        combo.VARS.update(combo.COUNTS)
+    leaves, const, shift = "--leaves" in options, "--const" in options, "--shift" in options
+    expressions = combo.leaf_exprs() if leaves else combo.const_exprs() if const else combo.shift_exprs() if shift else combo.exprs()
+    contexts = (combo.TRUTH if "--truth" in options else combo.PART_CONTEXTS if "--parts" in options
+                else combo.LEAF_CONTEXTS if leaves else combo.CONTEXTS)
+    chunk = 40 if leaves else 45
+    found = []
+    for context in contexts:
+        valid = [e for e in expressions if combo.valid(context, e)]
+        for start in range(0, len(valid), chunk):
+            entries = [(context, e) for e in valid[start:start + chunk]]
+            source, _expected = combo.program(entries, f"{name} {context} {start // chunk}")
+            found.append((f"{context} {start // chunk}", source, [(c, combo.text(e)) for c, e in entries]))
+    return found
+
+
+# One program of a matrix in all variants.
+def examine_matrix(title: str, text: str, entries: list[tuple[str, str]], folder: Path, headers: Path) -> tuple[list[str], int]:
+    """(differences, compared bytes); a difference in res names its expression.  A program that the interpreter does not run is a
+    difference, too: nothing would be compared.  The memory starts with zeros, as combo.py expects (like the older tests)."""
+    try:
+        zapref.run(text, zeroed=True, steps=100_000)
+    except (zapref.NotYet, zapref.Rejected, zapref.Undefined) as reason:
+        return [f"{title}: the interpreter does not run it: {reason}"], 0
+    found, total = [], 0
+    for variant in runner.VARIANTS:
+        problems, compared = faults(text, variant, folder, headers, steps=100_000, zeroed=True)
+        total += compared
+        for problem in problems:
+            where = problem.split(":")[0]
+            byte = problem.split("byte ")[1].split(" ")[0] if where == "RES" and "byte " in problem else ""
+            entry = f" ({entries[int(byte) // 4][0]}: {entries[int(byte) // 4][1]})" if byte.isdigit() else ""
+            found.append(f"{title} [{variant}] {problem}{entry}")
+    return found, total
+
+
+# Compare the programs of a matrix.
+def check_matrix(name: str, jobs: int, folder: Path) -> int:
+    """Exit code"""
+    programs = matrix_programs(name)
+    total = different = 0
+    arguments = [(title, text, entries, folder / f"m{k}", folder) for k, (title, text, entries) in enumerate(programs)]
+    for _index, result, problem in runner.run_jobs(examine_matrix, arguments, jobs, 10 * runner.TIME_LIMIT):
+        found, compared = result or ([problem], 0)
+        total, different = total + compared, different + bool(found)
+        for text in found:
+            print(text, flush=True)
+    results = sum(len(entries) for _title, _text, entries in programs)
+    print(f"{'❌' if different else '✅'} matrix {name}: {len(programs)} programs with {results} results in 4 variants, {total} bytes of variables "
+          f"compared, {different} programs with differences")
+    return int(different > 0)
+
+
 # Command line.
 def main() -> int:
     parser = argparse.ArgumentParser(description="Compare the compiler with the reference interpreter.")
@@ -302,10 +374,11 @@ def main() -> int:
     parser.add_argument("--all", action="store_true", help="print every program with its answer")
     parser.add_argument("--random", type=int, metavar="COUNT", help="random programs instead of the tests")
     parser.add_argument("--seed", type=int, default=1, help="number of the first random program (default: 1)")
+    parser.add_argument("--matrix", choices=sorted(MATRICES), help="the programs of a matrix of generated_tests/combo")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--compiler", type=Path, default=runner.ROOT, metavar="DIR", help="directory of another compiler.py")
     options = parser.parse_args()
-    programs = [] if options.random else select(options.program)
+    programs = [] if options.random or options.matrix else select(options.program)
     answers: dict[str, collections.Counter[str]] = {}
     reasons: collections.Counter[str] = collections.Counter()
     total = 0
@@ -315,6 +388,8 @@ def main() -> int:
         runner.make_headers(folder)
         if options.random:
             return check_random(options.random, options.seed, max(1, options.jobs), folder)
+        if options.matrix:
+            return check_matrix(options.matrix, max(1, options.jobs), folder)
         jobs = [(program, folder / str(k), folder) for k, program in enumerate(programs)]
         for index, result, problem in runner.run_jobs(examine, jobs, max(1, options.jobs), runner.TIME_LIMIT):
             program = programs[index]

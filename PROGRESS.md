@@ -8,6 +8,9 @@
 - Bugs: `loww(7)` and `highw(1000)` as an argument or in an initializer were rejected only by the code generator (`check_stored_value()`
   skipped the type check of a constant; it checks every value now); a constant condition or bound above 32 bits was accepted
   (`if ($FFFFFFFF * 100) >> 1`, EXPR-8). FN-4 has its cases.
+- `check_reference.py --matrix NAME`: the programs of the matrices of `generated_tests/combo/combo.py` (expressions, constants, leaves,
+  truth values, LOW / HIGH / LOWW / HIGHW, shifts) in all four variants against the interpreter instead of the model of combo.py, on a
+  memory with zeros as combo.py expects; a program that the interpreter does not run counts as a difference (nothing would be compared).
 - An expression has at most 1000 binary operators ("Expression has more than 1000 operators" at the expression, `parser.parse_expr()`); a
   sum of 20000 terms ended with "Expression too long or nested too deeply" at 1:1. The type check remembers its results by node
   (`ExprTypeChecker.check()`), the reference interpreter its constant values (`zapref.constants.remembered()`); both were quadratic.
