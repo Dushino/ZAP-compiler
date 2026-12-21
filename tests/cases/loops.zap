@@ -1084,3 +1084,280 @@ proc main()
     end
 end
 ;; expect s = 29900
+
+;; case peek-and-poke-with-a-counter  rule: FN-9, FN-10, VOL-6
+; PEEK and POKE with a constant address and a counter, a WORD counter with a known high byte, and the same bytes
+; as an array at a fixed address.
+;; writes $0600-$060F
+byte area[16] @ $0600
+byte i
+word s, t, u, w
+proc main()
+    for i = 0 to 8
+        poke($0600 + i, i * 3 + 1)
+    end
+    s = 0
+    for i = 0 to 8
+        s += peek($0600 + i)
+    end
+    t = 0
+    for w = $0100 to $0108
+        t += peek($0500 + w)
+    end
+    for i = 8 to 16
+        poke($05FA + i + 6, peek($0600 + i - 8) + 100)
+    end
+    u = 0
+    for i = 0 to 16
+        u += area[i]
+    end
+end
+;; expect area = {byte 1, 4, 7, 10, 13, 16, 19, 22, 101, 104, 107, 110, 113, 116, 119, 122}, s = 92, t = 92, u = 984, i = 16, w = 264
+
+;; case index-moved-by-a-variable-or-a-jump  rule: FOR-4, FOR-11
+; The index of a large WORD array moves by a variable, jumps to another value, and the step of FOR is a variable.
+word big[300]
+word i
+byte k
+long s1, s2, s3
+proc main()
+    for i = 0 to 300
+        big[i] = i * 3
+    end
+    k = 7
+    s1 = 0
+    i = 0
+    while i < 297
+        s1 += big[i] + big[i + 1] + big[i + 2]
+        i += k
+    end
+    s2 = 0
+    for i = 0 to 300
+        s2 += big[i]
+        if i == 9
+            i = 289
+        end
+    end
+    k = 13
+    s3 = 0
+    for i = 0 to 299 step k
+        s3 += big[i] + big[i + 1]
+    end
+end
+;; expect s1 = 57276, s2 = 8970, s3 = 19803, i = 299
+
+;; case offsets-of-a-small-array-with-odd-steps  rule: FOR-11
+; The offset of a small WORD array follows its index: steps in a variable, 0, steps of more than 255 bytes, a call
+; in the loop, the index changed by a call.
+struct Rec
+    word a
+    word b
+    word c
+    word d
+    word e
+end
+word sw[100]
+Rec rs[20]
+byte i, j, k
+word n, s1, s2, s3, s4, s5, s6, s7
+func byte twice(byte v)
+    return v * 2
+end
+proc bump()
+    i += 1
+end
+proc main()
+    n = 0
+    for i = 0 to 100
+        sw[i] = n
+        n += 5
+    end
+    k = 3
+    s1 = 0
+    i = 0
+    while i < 100
+        s1 += sw[i]
+        i += k
+    end
+    s2 = 0
+    for i = 0 to 100
+        s2 += sw[i]
+        i += 0
+    end
+    s3 = 0
+    i = 0
+    while i < 100
+        s3 += sw[i]
+        i += 131
+        i -= 129
+    end
+    s4 = 0
+    for i = 0 to 100
+        s4 += sw[i] + twice(i)
+    end
+    s5 = 0
+    for i = 0 to 100
+        s5 += sw[i]
+        if i == 50
+            bump()
+        end
+    end
+    for i = 0 to 20
+        rs[i].a = i
+        rs[i].c = i + 100
+    end
+    s6 = 0
+    s7 = 0
+    j = 5
+    i = 0
+    while i < 20
+        s6 += rs[i].a
+        s7 += sw[j]
+        s6 += rs[i].c
+        i += 26
+        i -= 25
+    end
+end
+;; expect s1 = 8415, s2 = 24750, s3 = 12250, s4 = 34650, s5 = 24495, s6 = 2380, s7 = 500
+
+;; case rows-that-a-loop-cannot-trust  rule: ARR-11, VOL-3
+; The row of a large array comes from data behind a computed pointer, from an element whose index changes, from a
+; constant array, from a WORD pointer and from a volatile variable: only the constant one is computed once.
+struct Setup
+    word row
+    word other
+end
+word grid[3][100]
+Setup recs[3]
+Setup ^pc = @recs
+const word ROWS[3] = {2, 0, 1}
+word r
+word ^pw = @r
+volatile word vrow
+word i, n
+byte j
+long s1, s2, s3, s4, s5
+proc main()
+    n = 0
+    for j = 0 to 3
+        for i = 0 to 100
+            grid[j][i] = n
+            n += 1
+        end
+    end
+    recs[0].row = 1
+    recs[1].row = 2
+    recs[2].row = 0
+    s1 = 0
+    for i = 0 to 100
+        s1 += grid[(pc + 1)^.row][i]
+        if i == 49
+            recs[1].row = 0
+        end
+    end
+    j = 0
+    s2 = 0
+    for i = 0 to 100
+        s2 += grid[recs[j].row][i]
+        if i == 49
+            j = 2
+        end
+    end
+    j = 0
+    s3 = 0
+    for i = 0 to 100
+        s3 += grid[ROWS[j]][i]
+    end
+    r = 1
+    s4 = 0
+    for i = 0 to 100
+        s4 += grid[pw[0]][i]
+        if i == 49
+            r = 2
+        end
+    end
+    vrow = 0
+    s5 = 0
+    for i = 0 to 100
+        s5 += grid[vrow][i]
+    end
+end
+;; expect s1 = 14950, s2 = 9950, s3 = 24950, s4 = 19950, s5 = 4950
+
+;; case word-index-plus-a-byte-part  rule: ARR-7, ARR-8
+; A WORD counter plus a BYTE element or a BYTE value of a built-in function as the index of a large array; the sum
+; crosses a page.
+word big[300]
+byte offs[2] = {1, 200}
+word i, w
+byte j
+long s1, s2
+proc main()
+    for i = 0 to 300
+        big[i] = i * 3
+    end
+    j = 1
+    s1 = 0
+    for i = 0 to 90
+        s1 += big[i + offs[j]]
+    end
+    w = $1234
+    s2 = 0
+    for i = 0 to 100
+        s2 += big[i + low(w)]
+    end
+end
+;; expect s1 = 66015, s2 = 30450
+
+;; case volatile-array-in-a-loop  rule: VOL-1, VOL-4
+; Every element of a large volatile array is written and read as written, without a hidden pointer.
+volatile byte vb[300]
+word w
+long s
+proc main()
+    for w = 0 to 300
+        vb[w] = low(w)
+    end
+    s = 0
+    for w = 0 to 300
+        s += vb[w]
+    end
+end
+;; expect s = 33586, w = 300
+
+;; case pointer-loop-from-the-name-of-an-array  rule: FOR-8, ARR-16
+; The name of an array without an index is its address, also as the start of a pointer loop and of a WORD loop
+; (which counts bytes).
+word wa[4] = {10, 20, 30, 40}
+word ^p
+word w, s, c
+proc main()
+    s = 0
+    for p = wa to @wa[3]
+        s += p^
+    end
+    c = 0
+    for w = wa to @wa[3]
+        c += 1
+    end
+end
+;; expect s = 60, c = 6
+
+;; case asm-block-in-a-loop  rule: BLOCK-7, BLOCK-6
+; A block in a loop can change the counter: the loop has no hidden pointer and reads the counter again behind it.
+word big[300]
+word i
+long s
+proc main()
+    for i = 0 to 300
+        big[i] = i
+    end
+    s = 0
+    for i = 0 to 300
+        s += big[i]
+        asm
+            inc _I          ; i is even here: its low byte does not overflow
+        end
+    end
+end
+;; expect s = 22350, i = 300

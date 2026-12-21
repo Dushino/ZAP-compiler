@@ -1289,6 +1289,68 @@ proc main()
 end
 ;; expect passes = 1, n = 6
 
+;; case while-with-a-constant-condition  rule: WHILE-1, WHILE-3, WHILE-4
+; A false constant (also a named one or an expression): the body never runs and has no code. A true one (also a
+; named constant): only break ends it, continue goes to the next pass.
+const byte FOREVER = 1, NEVER = 0
+byte n, m, k, s
+proc main()
+    n = 0
+    while 0
+        n = 99
+    end
+    while NEVER
+        n = 98
+    end
+    while 2 - 2
+        n = 97
+    end
+    m = 0
+    while FOREVER
+        m += 3
+        if m > 10
+            break
+        end
+    end
+    k = 0
+    s = 0
+    while 1
+        k += 1
+        if k > 6
+            break
+        end
+        if k & 1
+            continue
+        end
+        s += k
+    end
+end
+;; expect n = 0, m = 12, k = 7, s = 12
+;; code main =0 #\$6[123]
+
+;; case repeat-with-a-constant-condition  rule: WHILE-2, WHILE-4
+; until 1: one pass; until 0: only break ends it, continue goes to the next pass.
+byte n, t, u
+proc main()
+    n = 0
+    repeat
+        n += 5
+    until 1
+    t = 0
+    u = 0
+    repeat
+        t += 1
+        if t >= 9
+            break
+        end
+        if t < 5
+            continue
+        end
+        u += t
+    until 0
+end
+;; expect n = 5, t = 9, u = 26
+
 ;; case break-leaves-the-innermost-loop  rule: WHILE-3
 byte i, j, count
 proc main()

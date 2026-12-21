@@ -28,6 +28,18 @@
   element, a field, a pointer, an expression and a call that change, the pointers of two loops, a byte counter over a word array,
   a word counter with a byte bound, large steps in a row of a large array, two distant elements of a large array.
   Planted faults in `codegen_loops.py`: 1038 of 1560 noticed (before the step 676).
+- `generated_tests/flow/loopmix.py` wrote values that do not fit into their fields (`ta[21].x = 399`): since constants are checked,
+  the compiler had rejected all its 936 programs; the values are cut in the program and the model (the other generators write only
+  fitting constants). `tests/programs` holds 249 programs now: 66 of loopfuzz.py (seeds 1–100) and every 24th of loopmix.py (39)
+  (1066 of 1560 loop faults noticed with them).
+- 10 cases for code that no case ran: `while` and `repeat` with a constant condition (a named constant or an expression reaches the
+  code generator, `dce.py` removes only literals), PEEK and POKE with a counter and a constant address (also a WORD counter with a
+  known high byte), an index moved by a variable or set to another value, steps in a variable, 0 and above 255 bytes for the
+  offsets of small arrays, a call in such a loop and a call that changes the index, rows from data behind a computed pointer, from
+  an element whose index changes, from a constant array, a WORD pointer and a volatile variable, a WORD index plus a BYTE element,
+  a large volatile array, a loop that starts at the name of an array, an `asm` block that changes the counter. Two checks of
+  `codegen_loops.py` that can never hold are removed (`_step_of()` for a variable that is no counter, `_in_call()` for a missing
+  argument). Planted faults in `codegen_loops.py`: 1118 of 1555 noticed (1560 before the two checks were removed; 676 before the step).
 
 ## Test base, step 11: expressions and conversions (2026-12-21)
 

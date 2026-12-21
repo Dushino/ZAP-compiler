@@ -439,10 +439,24 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     cases, 248 are in code that no case runs (the planner of hidden pointers and offsets, the ranges of counters, the last page). Its
     correctness and its quality are checked by loopfuzz.py, loopmix.py and check_loops.py, which the measuring tool does not count.
     Decided by the user 2026-12-21: a fixed choice of generated programs counts (`tests/programs`, judged by the interpreter, part of
-    `--suite cases`): 857 of 1560 noticed with them; the rest needs cases (step 12, before step 19)
+    `--suite cases`): 857 of 1560 noticed with them; the rest needs cases (step 12, before step 19).
+    Later the same day: 1038 with 26 planner cases, 1066 with 249 programs (loopmix.py included), 1118 of 1555 with 10 more cases
+    (every line runs now; 314 change nothing, 123 change the code without a wrong result: classify them)
 [ ] `_gen_jump_table()` compares a table with a chain of single values (4 bytes each), but `_case_ranges()` makes a chain of
     runs much shorter: `case 0` / `case 1` … `case 126` (one body) / `case 127` gives a table of 256 bytes instead of three tests
     (found in step 12; code size only, the result is right). Count the ranges in the cost first
+[x] (DONE 2026-12-21: the values are cut to the field in the program and the model, 936 programs ok; fuzz.py, irqfuzz.py, loopfuzz.py,
+    switchcombo.py and the matrices write only fitting constants; 39 of its programs are now in `tests/programs`)
+    `generated_tests/flow/loopmix.py` writes initial values that do not fit (`ta[21].x = 399` into a BYTE field, `ta[21].y = 104979`
+    into a WORD): since constants are checked for their place, the compiler rejects every one of its programs and the matrix reports
+    936 wrong programs (found in step 12, when its programs were to become part of `tests/programs`). Cut the values to the width of
+    the field in the program and in the model; check the other generators for the same fault
+[x] (DONE 2026-12-21: both removed; make tests, check_loops.py, loopmix.py, loopfuzz.py and check_reference.py unchanged) Two checks of
+    `codegen_loops.py` can never hold (found in step 12, their planted faults are never run): `_step_of()` returns
+    None for a variable that is no counter, but all its callers pass one (`_writes()` gets the variables of `_index_variables()`
+    and `_plan_small()`, which yield only counters; `_gen_step()` gets the variable of planned pointers or a counter of `gen_for`);
+    `_in_call()` skips an argument None, but `_fill_default_args()` fills every omitted argument of a routine and the built-in
+    functions reject an empty one. Remove both
 [ ] The code generator is still quadratic in a long chain `a + b + c + …`: `_gen_expr_node()` and `_unsigned_operand()` substitute and fold
     every part again at every level, `_contains_address()` walks it again (a sum of 1000 terms: 11 s); remember the folded parts by id
 [ ] `ProcTable` keeps several procedures of one name, but `module_names.py` makes every name unique before: the lookup by file and the export checks look dead (step 13)

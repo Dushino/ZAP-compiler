@@ -429,10 +429,8 @@ class LoopCodegen:
 
     # Accesses in a call.
     def _in_call(self, name: str, args: list, weight: float) -> Iterator[_Access]:
-        """PEEK and POKE have an address as the first argument."""
+        """PEEK and POKE have an address as the first argument.  No argument is missing (see _fill_default_args)."""
         for k, arg in enumerate(args):
-            if arg is None:
-                continue
             e = self._folded(arg)
             if k == 0 and name.upper() in ('PEEK', 'POKE'):
                 yield _Access(self._raw(e), 1, weight, self._statement)
@@ -913,10 +911,9 @@ class LoopCodegen:
 
     # Kind of an assignment to an index variable.
     def _step_of(self, lhs: Identifier, rhs: Expr) -> Step:
-        """The constants are -32768..32767, for a LONG variable -2^31..2^31 - 1."""
+        """The constants are -32768..32767, for a LONG variable -2^31..2^31 - 1.  lhs is always a counter: the
+        variable of a planned pointer or offset, or the counter of a FOR loop."""
         sym: Symbol = self.cg.current_symtab.lookup(lhs.name)
-        if not self._is_counter(sym):
-            return None
         width = max(2, sym.type.width)
         count, const, rest = self._split(self._folded(rhs), sym.asm_name(), width)
         if count != 1:

@@ -154,12 +154,12 @@ statement. All tests that run this line are tried until one of them notices it. 
 a missing test, or a change without consequences. Those are listed in `tests/measure/harmless.lst` with the reason and do not count
 any more. `--suite cases` and `--suite old` measure only one of the two formats.
 
-`tests/programs/` holds a fixed choice of generated programs: every n-th program of the 13 matrices of `generated_tests/combo` and 60
-programs of `generated_tests/flow/loopfuzz.py` (184 programs, written by `tests/programs/make_programs.py`; only programs that the
-interpreter executes are kept). They have no expected values: the reference interpreter computes them (on a memory with zeros, as the
-generators expect), and the program is compiled in all four variants. They belong to `--suite cases`, because their result comes
-from the reference and not from the compiler; `--suite programs` measures them alone. `check_reference.py` runs them as a group of
-its own. Write them again only when a generator changes.
+`tests/programs/` holds a fixed choice of generated programs: every n-th program of the 13 matrices of `generated_tests/combo`, 66
+programs of `generated_tests/flow/loopfuzz.py` and every 24th of `loopmix.py` (249 programs, written by
+`tests/programs/make_programs.py`; only programs that the interpreter executes are kept). They have no expected values: the reference
+interpreter computes them (on a memory with zeros, as the generators expect), and the program is compiled in all four variants. They
+belong to `--suite cases`, because their result comes from the reference and not from the compiler; `--suite programs` measures them
+alone. `check_reference.py` runs them as a group of its own. Write them again only when a generator changes.
 
 ## Directory Structure
 

@@ -196,6 +196,7 @@ lexer:percent-as-a-binary-number                             36/53 36/53 36/53 3
 lexer:percent-behind-a-value                                 100/808 102/816 98/796 98/796
 lexer:strings-keep-their-case                                30/43 30/43 26/39 28/41
 lexer:upper-and-lower-case                                   28/43 28/43 26/40 26/40
+loops:asm-block-in-a-loop                                    141/29505 148/29519 130/25168 131/25172
 loops:bound-in-memory-changed-by-the-body                    198/680 216/712 168/529 176/539
 loops:byte-array-beyond-a-page                               113/29010 119/29022 99/21196 103/21204
 loops:byte-counter-and-byte-bound                            235/12035 261/12074 182/9166 184/9168
@@ -210,6 +211,7 @@ loops:element-of-a-changing-struct                           403/59882 423/60502
 loops:every-second-struct                                    79/1763 85/1797 72/1582 77/1662
 loops:from-a-variable-down-to-zero                           289/1075081 301/1075105 266/873594 268/873598
 loops:from-zero-up-to-a-variable                             295/1098969 307/1099001 274/893063 282/893091
+loops:index-moved-by-a-variable-or-a-jump                    617/55073 645/55523 497/45285 512/45574
 loops:large-steps-in-a-row-of-a-large-array                  452/41336 476/41380 293/28710 308/28751
 loops:large-steps-over-a-large-array                         348/29395 370/29409 281/21041 291/21051
 loops:last-value-at-the-top-of-the-type                      316/2027 336/2055 236/1409 244/1421
@@ -218,10 +220,13 @@ loops:long-elements-in-a-loop                                185/9749 202/9812 1
 loops:loop-left-by-break                                     27/138 31/140 22/104 26/106
 loops:neighbours-in-a-small-array                            64/769 70/775 53/593 54/595
 loops:nested-loops-over-a-grid                               100/2430 106/2442 91/2138 93/2140
+loops:offsets-of-a-small-array-with-odd-steps                475/35618 512/35442 390/28090 393/28306
 loops:outer-pointer-in-an-inner-loop                         277/118422 293/121690 233/102390 241/103842
 loops:passes-in-two-and-three-bytes                          113/2104463 121/2104471 101/1709693 101/1709695
 loops:passes-of-constant-bounds                              87/24309 95/24317 72/19747 74/19749
+loops:peek-and-poke-with-a-counter                           164/2018 178/2032 139/1433 141/1435
 loops:pointer-changed-in-the-loop                            162/31363 166/31367 142/27354 142/27354
+loops:pointer-loop-from-the-name-of-an-array                 135/609 142/613 137/550 143/554
 loops:pointers-of-two-loops                                  378/46993 398/47445 301/33984 312/34226
 loops:row-changed-in-the-loop                                533/64406 557/64655 450/57886 458/59006
 loops:row-index-behind-a-pointer                             403/54431 429/55256 371/49374 383/51084
@@ -229,6 +234,7 @@ loops:row-index-from-a-call                                  466/72815 492/74033
 loops:row-index-from-a-field                                 527/61313 553/61963 436/54580 448/56105
 loops:row-index-from-an-element                              523/61542 549/61894 474/54827 488/56157
 loops:row-index-from-an-expression                           567/68609 587/68751 454/60225 464/61350
+loops:rows-that-a-loop-cannot-trust                          965/116158 1006/116243 896/113992 912/116104
 loops:start-beyond-the-first-page                            228/22080 235/22090 205/16315 208/16319
 loops:start-beyond-the-first-page-results                    275/24325 280/24329 257/18596 260/18600
 loops:step-and-default-step                                  49/257 57/265 43/187 43/187
@@ -238,11 +244,13 @@ loops:two-distant-elements-of-a-large-array                  243/51318 253/51734
 loops:value-behind-the-loop                                  41/131 44/133 31/85 31/85
 loops:variable-changed-in-the-body                           25/132 29/136 22/95 22/95
 loops:variable-step-counts-upwards                           80/275 89/283 74/253 74/245
+loops:volatile-array-in-a-loop                               172/62773 188/66079 149/53157 155/54073
 loops:while-with-a-word-index                                64/8171 68/8173 57/6340 59/6342
 loops:word-array-with-a-byte-counter                         189/96556 195/96972 168/91708 173/92122
 loops:word-counter-and-a-byte-bound                          99/6862 115/6890 80/5552 87/5571
 loops:word-counter-up-to-a-multiple-of-256                   140/42112 148/42120 141/39806 143/39808
 loops:word-counter-with-a-long-bound                         90/11194 96/11200 84/10286 88/10290
+loops:word-index-plus-a-byte-part                            267/47833 277/47843 247/41610 254/41616
 loops:word-long-and-pointer-variables                        111/403 118/409 110/381 115/385
 modules:configuration-and-zero-page-start                    13/25 13/25 13/25 13/25
 modules:constructors-of-similar-module-names                 22/57 24/59 22/57 24/59
@@ -688,6 +696,7 @@ statements:one-range-of-values                               57/266 60/268 53/23
 statements:pointer-compound-assignment                       78/204 78/204 74/198 78/204
 statements:pointer-values                                    63/59 69/63 17/28 19/30
 statements:repeat-runs-at-least-once                         23/40 25/42 24/40 26/42
+statements:repeat-with-a-constant-condition                  47/281 56/287 35/199 36/199
 statements:return-from-a-switch                              77/194 77/194 70/170 70/170
 statements:same-element-when-the-index-changes               55/91 57/93 49/82 51/84
 statements:switch-expression-evaluated-once                  38/51 41/53 38/51 41/53
@@ -701,6 +710,7 @@ statements:target-evaluated-once                             45/74 47/76 38/66 4
 statements:the-last-case-without-break                       55/188 62/192 52/155 55/155
 statements:values-over-129-places                            919/47657 928/47735 915/46563 920/46562
 statements:while-tests-first                                 35/98 43/104 35/98 39/100
+statements:while-with-a-constant-condition                   58/319 71/327 44/221 45/221
 statements:word-values-in-one-page                           215/862 230/870 212/768 220/780
 statements:word-values-in-several-pages                      207/1195 220/1201 207/1064 216/1066
 structs:array-field-with-a-string                            28/41 32/45 28/41 30/43

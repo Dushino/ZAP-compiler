@@ -47,9 +47,10 @@ def program(some):
                 z.append(f'{name}[{at + far}] = {value}')
                 p.append(f"st('{name}', {(at + far) * size}, {size}, {value})")
     for at in (4, 5, 12, 13, 21, 64, 72):
+        x, y = at * 19 & 0xFF, at * 4999 & 0xFFFF       # a constant has to fit into its field
         for name, size in (('ta', 4), ('sa', 10)):
-            z += [f'{name}[{at}].x = {at * 19}', f'{name}[{at}].y = {at * 4999}']
-            p += [f"st('{name}', {at * size}, 1, {at * 19})", f"st('{name}', {at * size + 1}, 2, {at * 4999})"]
+            z += [f'{name}[{at}].x = {x}', f'{name}[{at}].y = {y}']
+            p += [f"st('{name}', {at * size}, 1, {x})", f"st('{name}', {at * size + 1}, 2, {y})"]
     for var, shape, d, a, b, op in some:
         dz, az, bz = (e[0].replace('#', var) for e in (d, a, b))
         dp, ap, bp = (model(e, var) for e in (d, a, b))
