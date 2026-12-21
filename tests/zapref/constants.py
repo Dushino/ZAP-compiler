@@ -69,7 +69,7 @@ def _exact(checker: "Checker", e: t.Expr, size: int) -> int:
         case t.Unary(op="~"):
             return ~exact(checker, e.operand, size)
         case t.Unary(op="!"):
-            return int(not exact(checker, e.operand, natural_size(checker, e.operand)))
+            return int(not pattern(e.operand, natural_size(checker, e.operand)))
         case t.Call(name="SIZEOF"):
             return checker.size_of_name(e)
         case t.Call():
@@ -78,11 +78,11 @@ def _exact(checker: "Checker", e: t.Expr, size: int) -> int:
             width = natural_size(checker, argument)
             value = exact(checker, argument, width) % (1 << 8 * min(width, 4))     # the bits of a negative number
             return {"LOW": value & 0xFF, "HIGH": value >> 8 & 0xFF, "LOWW": value & 0xFFFF, "HIGHW": value >> 16 & 0xFFFF}[e.name]
-        case t.Binary(op="&&" | "||"):
-            left = exact(checker, e.left, natural_size(checker, e.left)) != 0
+        case t.Binary(op="&&" | "||"):         # the truth of the bits of each operand in its own width: ~$FFFF is 0
+            left = pattern(e.left, natural_size(checker, e.left)) != 0
             if left == (e.op == "||"):
                 return int(left)
-            return int(exact(checker, e.right, natural_size(checker, e.right)) != 0)
+            return int(pattern(e.right, natural_size(checker, e.right)) != 0)
         case t.Binary(op="==" | "!=" | "<" | ">" | "<=" | ">="):
             width = max(natural_size(checker, e.left), natural_size(checker, e.right))
             return compare(e.op, pattern(e.left, width), pattern(e.right, width))

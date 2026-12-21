@@ -110,3 +110,31 @@ symbols.py | Symbol | export: bool = False            # #EXPORT - force export e
     results: in ZAP_EXPORTS a data label changes nothing, asm_flow uses the list for code that may be entered from outside.
 sema.py | _const_sizeof | registry: StructRegistry = cast(StructRegistry, struct_registry or _from_global_symtab(symtab, 'struct_registry')) | without operand 1 of 'or'
     There is one registry of structs: a caller passes the same one that the global symbol table has.
+constfold.py | fold_expr | r = IntLiteral(64, width=const_width(r)) | 64 -> 65
+    Every count from the width of the expression on gives 0; 65 is such a count, too (only the number in the code differs).
+constfold.py | fitting_value | text = f"{value} does not fit in {kind} (-{top // 2 + 1} to {top})" if value < 0 else f"{value} (0x{value:X}) does not fit in {kind} (0-{top})" | Lt -> LtE
+    0 fits into every type, so a value that does not fit is never 0.
+constfold.py | fitting_value | text = f"{value} does not fit in {kind} (-{top // 2 + 1} to {top})" if value < 0 else f"{value} (0x{value:X}) does not fit in {kind} (0-{top})" | 0 -> 1
+    0 fits into every type, so a value that does not fit is never 0.
+constfold.py | _result | if value >= 0 or not complement: | GtE -> Gt
+    The only complement with the value 0 is ~-1, whose width is that of -1, 8 bits: the same as the width of the value 0.
+constfold.py | _result | if value >= 0 or not complement: | 0 -> 1
+    The only complement with the value 0 is ~-1, whose width is that of -1, 8 bits: the same as the width of the value 0.
+constfold.py | eval_binary | a, b = (x.value & mask if x.value < 0 else x.value for x in (left, right)) | Lt -> LtE
+    0 & mask is 0.
+constfold.py | eval_binary | a, b = (x.value & mask if x.value < 0 else x.value for x in (left, right)) | 0 -> 1
+    0 & mask is 0.
+constfold.py | _exact_binary | return a << min(b, 1 << 16)             # (a huge count must not build a huge number; it fits nowhere in both cases) | 1 -> 2
+    A count of 65536 or 131072 bits gives a number that fits nowhere; the message describes it by its number of bits.
+constfold.py | _exact_binary | return a << min(b, 1 << 16)             # (a huge count must not build a huge number; it fits nowhere in both cases) | 16 -> 17
+    A count of 65536 or 131072 bits gives a number that fits nowhere; the message describes it by its number of bits.
+constsubst.py | subst_const | if isinstance(expr, CallExpr) and expr.name.upper() in {"SIZEOF", "LOW", "HIGH", "LOWW", "HIGHW"}: | without operand 2 of 'and'
+    const_literal() raises NotConstantError for every other call, and the call stays as it is (the names only save the attempt).
+constfold.py | eval_binary | if op in _WIDTH_DEPENDENT and min(left.value, right.value) < 0: | Lt -> LtE
+    With an operand 0 the masked values are the same; only the result gets the width of its operands, and a constant part 0 / k,
+    0 % k or 0 >> k is folded with its neighbours before that width can matter (the code differs, its size not).
+constfold.py | eval_binary | if op in _WIDTH_DEPENDENT and min(left.value, right.value) < 0: | 0 -> 1
+    With an operand 0 the masked values are the same; only the result gets the width of its operands, and a constant part 0 / k,
+    0 % k or 0 >> k is folded with its neighbours before that width can matter (the code differs, its size not).
+constfold.py | fold_expr | if isinstance(r, IntLiteral) and expr.op in (BinOp.LSHIFT, BinOp.RSHIFT) and r.value > 64: | Gt -> GtE
+    A count of 64 is replaced by 64.

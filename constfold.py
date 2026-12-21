@@ -26,9 +26,6 @@ from errors import SemanticError
 
 def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
     """Fold constant subexpressions and apply simple algebraic simplifications."""
-    if isinstance(expr, IntLiteral):
-        return expr
-
     if isinstance(expr, UnaryExpr):
         inner: Expr = fold_expr(expr.expr)
         if isinstance(inner, IntLiteral):
@@ -47,9 +44,7 @@ def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
         if isinstance(r, IntLiteral) and expr.op in (BinOp.LSHIFT, BinOp.RSHIFT) and r.value > 64:
             # (computed at run time: every count from the width of the expression on gives 0, EXPR-17); the type stays the same
             r = IntLiteral(64, width=const_width(r))
-        if isinstance(l, IntLiteral) and isinstance(r, IntLiteral):
-            return replace(expr, left=l, right=r)
-        
+
         # Neutral element removal and algebraic simplifications
         op: BinOp = expr.op
         
@@ -60,24 +55,22 @@ def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
             if isinstance(r, IntLiteral) and r.value == 0:
                 return l
         
-        # Multiplication: x * 1 = x, 1 * x = x
+        # Multiplication: x * 1 = x (the code generator puts a constant factor to the right: 1 * x needs no rule)
         if op == BinOp.MUL:
-            if isinstance(l, IntLiteral) and l.value == 1:
-                return r
             if isinstance(r, IntLiteral) and r.value == 1:
                 return l
             # (not x * 0 = 0: x may contain a call, and its type counts for the width of the expression)
-        
+
         # Subtraction: x - 0 = x
         if op == BinOp.SUB:
             if isinstance(r, IntLiteral) and r.value == 0:
                 return l
-        
+
         # Division: x / 1 = x
         if op == BinOp.DIV:
             if isinstance(r, IntLiteral) and r.value == 1:
                 return l
-        
+
         return replace(expr, left=l, right=r)
 
     return expr
@@ -163,14 +156,15 @@ def eval_binary(op: BinOp, left: IntLiteral, right: IntLiteral, node: Expr | Non
         return _result(_exact_binary(op, left.value, right.value, node), left.complement or right.complement, left, right)
     if op in (BinOp.LAND, BinOp.LOR):
         return IntLiteral(_exact_binary(op, const_is_true(left), const_is_true(right), node))
-    if op in _WIDTH_DEPENDENT and width is None and min(left.value, right.value) < 0:
-        return None
-    # relations compare in the width of the wider side
-    mask = (1 << (8 * (max(natural, width or 1) if op in _WIDTH_DEPENDENT else natural))) - 1
-    a, b = (x.value & mask if x.value < 0 else x.value for x in (left, right))
     if op in _WIDTH_DEPENDENT and min(left.value, right.value) < 0:
+        if width is None:
+            return None
         # (it depends on the width: it counts by its widest operand, CONST-13; ~ of it has the ones of that width, too)
-        return IntLiteral(_exact_binary(op, a, b, node), width=natural)
+        mask = (1 << 8 * max(natural, width)) - 1
+        return IntLiteral(_exact_binary(op, left.value & mask, right.value & mask, node), width=natural)
+    # relations compare in the width of the wider side
+    mask = (1 << 8 * natural) - 1
+    a, b = (x.value & mask if x.value < 0 else x.value for x in (left, right))
     return IntLiteral(_exact_binary(op, a, b, node))
 
 

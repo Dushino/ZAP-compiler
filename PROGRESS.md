@@ -11,6 +11,14 @@
 - Cases for every rule of EXPR and FN (`tests/cases/builtins.zap` is new: LOW / HIGH / LOWW / HIGHW, `poke`, `peek`, built-in names) and for
   every reachable message of `sema_expr.py` and `constfold.py`. Removed messages that cannot appear: a struct of size 0 in a comparison,
   a unary operator without a value, a missing struct registry, unknown operators of the folding.
+- Planted faults in `constfold.py` and `constsubst.py`: 254 of 256 noticed, before 590 of 821 together with `sema_expr.py`. New cases:
+  comparisons, `!`, `&&` and `||` of constants, the limits of the widths of literals (-128, 255, -32768, -32769, 65535), the width of
+  a complement, negative constants divided in three widths, huge shift counts, constants with 64 and 65 bits, neutral elements in
+  the code, array names in arithmetic, constant structs in expressions. Removed: the shortcut `1 * x` of the folding (the code generator
+  puts a constant factor to the right; `x * 1` and `x / 1` stay, without them two older tests got larger, the case notices it now), the
+  rewriting of an array name into its address in `subst_const()` (the code generator does it), duplicated early returns.
+- The interpreter took the truth of a constant `~$FFFF && $10000`, `!~$FFFF` from the value -65536 instead of its 16 bits (true; with
+  a variable beside it false): `&&`, `||` and `!` of constants use the bits now, like the compiler.
 - `check_reference.py --matrix NAME`: the programs of the matrices of `generated_tests/combo/combo.py` (expressions, constants, leaves,
   truth values, LOW / HIGH / LOWW / HIGHW, shifts) in all four variants against the interpreter instead of the model of combo.py, on a
   memory with zeros as combo.py expects; a program that the interpreter does not run counts as a difference (nothing would be compared).

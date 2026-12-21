@@ -715,3 +715,234 @@ const byte K = 5 % 0
 proc main()
 end
 ;; error 1:12: Modulo by zero in constant expression
+
+;; case constant-comparisons  rule: EXPR-11, CONST-13
+; Comparisons of constants are 1 or 0; a negative constant is compared with its bit pattern: -1 < 5 is 255 < 5.
+const byte FIVE = 5
+byte lt_yes, lt_no, le_yes, le_no, ge_yes, ge_no, gt_yes, gt_no, eq_yes, ne_no, negative
+proc main()
+    lt_yes = 3 < FIVE
+    lt_no = FIVE < 3
+    le_yes = 5 <= FIVE
+    le_no = 6 <= FIVE
+    ge_yes = FIVE >= 5
+    ge_no = 4 >= FIVE
+    gt_yes = 6 > FIVE
+    gt_no = FIVE > 5
+    eq_yes = FIVE == 5
+    ne_no = FIVE != 5
+    negative = -1 < 5
+end
+;; expect lt_yes = 1, lt_no = 0, le_yes = 1, le_no = 0, ge_yes = 1, ge_no = 0, gt_yes = 1, gt_no = 0
+;; expect eq_yes = 1, ne_no = 0, negative = 0
+
+;; case constant-truth-values  rule: EXPR-14
+const byte TWO = 2
+byte not_zero, not_seven, both, one_zero, either, neither
+proc main()
+    not_zero = !0
+    not_seven = !TWO
+    both = TWO && 3
+    one_zero = TWO && 0
+    either = 0 || TWO
+    neither = 0 || 0
+end
+;; expect not_zero = 1, not_seven = 0, both = 1, one_zero = 0, either = 1, neither = 0
+
+;; case widths-of-literals-at-their-limits  rule: EXPR-6, EXPR-9
+; -128 and 255 have 8 bits, -129 and 256 have 16; 65535 and -32768 have 16 bits. A comparison is computed in the
+; width of its wider side.
+byte b = 100
+word w_max = 65535, w_zero = 0
+byte low_minus, high_byte, wider_minus, wider_byte, word_max, word_min, long_min
+proc main()
+    low_minus = (b + -128) == 228
+    high_byte = (b + 255) == 99
+    wider_minus = (b + -129) == 227
+    wider_byte = (b + 256) == 100
+    word_max = (w_max + 65535) == 65534
+    word_min = (w_zero + -32768) == 32768
+    long_min = (w_zero + -32769) == 32767
+end
+;; expect low_minus = 1, high_byte = 1, wider_minus = 0, wider_byte = 0, word_max = 1, word_min = 1, long_min = 0
+
+;; case width-of-a-complement  rule: EXPR-8, CONST-12
+; ~-200 is 199, a positive byte; $100 + ~$FF00 is negative and keeps the 16 bits of its operands: 511.
+byte b = 200
+word w = 511
+byte in_bytes, in_words
+proc main()
+    in_bytes = (b + ~-200) == 143
+    in_words = w == ($100 + ~$FF00)
+end
+;; expect in_bytes = 1, in_words = 1
+
+;; case negative-constants-divided  rule: CONST-13
+; The bit pattern of -100 and -16 in the width of the target.
+byte b_div, b_mod, b_shift
+word w_div, w_mod, w_shift
+long l_div, l_mod, l_shift
+proc main()
+    b_div = -100 / 3
+    w_div = -100 / 3
+    l_div = -100 / 3
+    b_mod = -100 % 7
+    w_mod = -100 % 7
+    l_mod = -100 % 7
+    b_shift = -16 >> 2
+    w_shift = -16 >> 2
+    l_shift = -16 >> 2
+end
+;; expect b_div = 52, w_div = 21812, l_div = long 1431655732, b_mod = 2, w_mod = 0, l_mod = long 2
+;; expect b_shift = 60, w_shift = 16380, l_shift = long 1073741820
+
+;; case very-large-shift-counts  rule: EXPR-17
+word w = $1234
+long l = $12345678
+word left, right
+long long_right
+proc main()
+    left = w << 70
+    right = w >> 100
+    long_right = l >> 65
+end
+;; expect left = 0, right = 0, long_right = long 0
+
+;; case constant-with-64-bits  rule: EXPR-8
+; Its value is printed; a value with more than 64 bits is described by its number of bits.
+const long K = ($FFFFFFFF << 32) + $FFFFFFFF
+proc main()
+end
+;; error 2:34: Constant value 18446744073709551615 (0xFFFFFFFFFFFFFFFF) does not fit in LONG (0-4294967295)
+
+;; case constant-with-65-bits  rule: EXPR-8
+const long K = 1 << 64
+proc main()
+end
+;; error 1:18: Constant value with 65 bits does not fit in LONG
+
+;; case neutral-elements-are-left-out  rule: EXPR-1
+; x + 0, 0 + x, x * 1, 1 * x, x - 0 and x / 1 need no arithmetic (only the call of take() and its + 1).
+;; code MAIN =1 \bJSR\b
+;; code MAIN =4 \bADC\b
+;; code MAIN =0 \bSBC\b
+long l = 100000
+byte b = 7
+word w = 700
+long sum1, sum2, product1, product2, difference, quotient, doubled
+byte b_once
+word w_once, w_part, passed
+proc take(long x)
+    passed = loww(x)
+end
+proc main()
+    b_once = b * 1
+    w_once = 1 * w
+    w_part = l / 1
+    take(l / 1 + 1)
+    doubled = 2 * l
+    sum1 = l + 0
+    sum2 = 0 + l
+    product1 = l * 1
+    product2 = 1 * l
+    difference = l - 0
+    quotient = l / 1
+end
+;; expect sum1 = long 100000, sum2 = long 100000, product1 = long 100000, product2 = long 100000
+;; expect difference = long 100000, quotient = long 100000, doubled = long 200000, b_once = 7, w_once = 700
+;; expect w_part = 34464, passed = 34465
+
+;; case constant-shift-by-zero  rule: EXPR-17, EXPR-18
+; A count of 0 is no negative count.
+byte one, same
+proc main()
+    one = 1 << 0
+    same = 200 >> 0
+end
+;; expect one = 1, same = 200
+
+;; case array-name-in-arithmetic  rule: ADDR-5
+; In + and - the name of an array is its address.
+byte arr[3] = {5, 6, 7}
+word warr[3] = {100, 200, 300}
+byte ^p
+word ^q
+byte second
+word third
+proc main()
+    p = arr + 1
+    q = warr + 2
+    second = p^
+    third = q^
+end
+;; expect second = 6, third = 300
+
+;; case constant-struct-in-expressions  rule: CONST-5, STRUCT-14
+struct P
+    byte x
+    word y
+end
+const P origin = {9, 900}
+P copy
+word sum
+proc main()
+    copy = origin
+    sum = origin.x + origin.y
+end
+;; expect copy = {9, 132, 3}, sum = 909
+
+;; case equal-constants-are-not-less  rule: EXPR-11
+const byte FIVE = 5
+byte less, below
+proc main()
+    less = FIVE < 5
+    below = 5 < FIVE
+end
+;; expect less = 0, below = 0
+
+;; case truth-of-a-complement-of-its-own  rule: EXPR-14, CONST-12
+; ~$FFFF has the 16 bits of $FFFF: it is 0 and false, also beside a wider constant, as with a variable beside it.
+word w = 1
+byte both, either, negated, with_variable
+proc main()
+    both = ~$FFFF && $10000
+    either = ~$FFFF || 0
+    negated = !~$FFFF
+    with_variable = w && ~$FFFF
+end
+;; expect both = 0, either = 0, negated = 1, with_variable = 0
+
+;; case negative-constants-compared-by-their-bits  rule: CONST-13, EXPR-9
+; -1 is 255 in 8 bits and 65535 in 16; -3 / 1 keeps the bits of -3 in the width of the target.
+byte with_byte, with_word, b_quotient
+word w_quotient
+proc main()
+    with_byte = -1 == 255
+    with_word = -1 == $FFFF
+    b_quotient = -3 / 1
+    w_quotient = -3 / 1
+end
+;; expect with_byte = 1, with_word = 1, b_quotient = 253, w_quotient = 65533
+
+;; case negated-constant-needs-no-code  rule: EXPR-15, CONST-4
+;; code MAIN =0 \bSBC\b
+;; code MAIN =0 \bEOR\b
+const byte K = 5
+byte negated
+proc main()
+    negated = -K
+end
+;; expect negated = 251
+
+;; case shift-by-a-variable-count  rule: EXPR-17
+; All bits of the count are used: 257 is no count of 1.
+word w = $1234
+byte small = 4
+word wide = 257
+word left, right, wide_left
+proc main()
+    left = w << small
+    right = w >> small
+    wide_left = w << wide
+end
+;; expect left = $2340, right = $0123, wide_left = 0
