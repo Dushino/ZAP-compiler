@@ -194,113 +194,19 @@ class ExprTypeChecker:
                 raise SemanticError("Subscript requires array address", node=expr)
             
             index: int | None = self._constant(expr.index)
+            depth, dims, pointer_elements, in_field = self._array_shape(expr, read_check_enabled)
             if index is not None:
-                self._check_array_bounds(expr, index)
+                if index < 0:
+                    raise SemanticError(f"Array index cannot be negative: {index}", node=expr.index)
+                if depth <= len(dims) and index >= dims[depth - 1]:
+                    where: str = "struct field dimension" if in_field else "array dimension"
+                    raise SemanticError(f"Array index {index} is out of bounds for {where} {depth - 1} with size {dims[depth - 1]}", node=expr.index)
             self._check_index_type(expr.index, read_check_enabled)
-            
-            # Check if this is a multi-dimensional array
-            # For multi-dimensional arrays, partial subscripting returns ADDR (pointer to next dimension)
-            # Only final subscript returns LVALUE (actual element)
-            
-            # Helper function to count subscript depth and find base array
-            def get_subscript_info(sub_expr) -> tuple[str, int, Literal[False]] | tuple[FieldAccess, int, Literal[True]] | tuple[None, int, Literal[False]]:
-                """Returns (base_identifier, subscript_depth, base_is_field_access)"""
-                depth = 0
-                current = sub_expr
-                while isinstance(current, SubscriptExpr):
-                    depth += 1
-                    current: Expr = current.array
-                if isinstance(current, Identifier):
-                    return current.name, depth, False
-                elif isinstance(current, FieldAccess):
-                    return current, depth, True
-                return None, depth, False
-            
-            base_info, current_depth, is_field_access = get_subscript_info(expr)
-            
-            if base_info and not is_field_access:
-                # We found a base array identifier - check its dimensions
-                if isinstance(base_info, str):
-                    try:
-                        arr_sym: Symbol = self.symtab.lookup(base_info)
-                        if arr_sym.is_array and arr_sym.array_dims and len(arr_sym.array_dims) > current_depth:
-                            # More dimensions remain after this subscript - return ADDR
-                            elem_type = SemType(
-                                base=arr_t.sem_type.base,
-                                is_pointer=True,  # Returns a pointer to next dimension
-                                is_struct=arr_t.sem_type.is_struct,
-                                struct_info=arr_t.sem_type.struct_info
-                            )
-                            return ExprType(elem_type, ExprKind.ADDR)
-                    except (KeyError, AttributeError):
-                        pass
-            elif base_info and is_field_access:
-                # We have a field access as base - check if the field has multiple dimensions
-                if isinstance(base_info, FieldAccess):
-                    field_access_expr: FieldAccess = base_info
-                    # Get the field info from the struct registry
-                    if not self.struct_registry:
-                        pass  # Will default to LVALUE below
-                    else:
-                        try:
-                            # Check the object type
-                            obj_type: ExprType = self.check(field_access_expr.object, read_check_enabled=read_check_enabled)
-                            
-                            # Get struct info
-                            if field_access_expr.is_deref:
-                                base_type_name: str = obj_type.sem_type.base
-                            else:
-                                base_type_name: str = obj_type.sem_type.base
-                            
-                            struct_info = self.struct_registry.lookup(base_type_name.upper())
-                            if struct_info:
-                                field_info = struct_info.get_field(field_access_expr.field.upper())
-                                if field_info and field_info.array_sizes and len(field_info.array_sizes) > current_depth:
-                                    # More dimensions remain after this subscript - return ADDR
-                                    elem_type = SemType(
-                                        base=arr_t.sem_type.base,
-                                        is_pointer=True,  # Returns a pointer to next dimension
-                                        is_struct=arr_t.sem_type.is_struct,
-                                        struct_info=arr_t.sem_type.struct_info
-                                    )
-                                    return ExprType(elem_type, ExprKind.ADDR)
-                        except (KeyError, AttributeError, SemanticError):
-                            pass
-            
-            # Single-dimensional array or final subscript of multi-dimensional array
-            # array element is LVALUE of base type
-            # Preserve is_struct, struct_info and whether the element itself is a pointer
-            # The element is a pointer only for an ARRAY OF POINTERS (byte ^pa[4]); indexing a
-            # pointer variable or field (byte ^p; p[i]) gives the pointed-to value.
-            is_ptr_elem = False
-            # If we can find the base identifier, consult its symbol to determine element pointerness
-            if base_info and not is_field_access and isinstance(base_info, str):
-                try:
-                    arr_sym: Symbol = self.symtab.lookup(base_info)
-                    is_ptr_elem = bool(getattr(arr_sym.type, 'is_pointer', False)) and bool(arr_sym.is_array)
-                except (KeyError, AttributeError):
-                    is_ptr_elem = False
-            elif base_info and is_field_access and isinstance(base_info, FieldAccess):
-                # Field access base: consult struct field metadata if available
-                if self.struct_registry:
-                    try:
-                        obj_type: ExprType = self.check(base_info.object, read_check_enabled=read_check_enabled)
-                        base_type_name: str = obj_type.sem_type.base
-                        struct_info = self.struct_registry.lookup(base_type_name.upper())
-                        if struct_info:
-                            field_info = struct_info.get_field(base_info.field.upper())
-                            if field_info:
-                                is_ptr_elem = bool(field_info.is_pointer) and bool(field_info.array_sizes)
-                    except (KeyError, AttributeError, SemanticError):
-                        is_ptr_elem = False
-
-            elem_type = SemType(
-                base=arr_t.sem_type.base,
-                is_pointer=is_ptr_elem,
-                is_struct=arr_t.sem_type.is_struct,
-                struct_info=arr_t.sem_type.struct_info
-            )
-            return ExprType(elem_type, ExprKind.LVALUE)
+            # With dimensions left the result is the address of a row; else an element, a pointer only in an array of pointers
+            # (indexing a pointer variable or field gives the data behind it, see above)
+            row: bool = depth < len(dims)
+            element = SemType(arr_t.sem_type.base, row or pointer_elements, arr_t.sem_type.is_struct, arr_t.sem_type.struct_info)
+            return ExprType(element, ExprKind.ADDR if row else ExprKind.LVALUE)
 
         if isinstance(expr, StructLiteral):
             # Struct literals are only valid when the context expects a struct value.
@@ -606,74 +512,20 @@ class ExprTypeChecker:
             hint: str = f"{t.constant.value} is too large" if t.constant is not None else "use LOWW() for a LONG value"
             raise SemanticError(f"{what} must be BYTE or WORD, {hint}", node=distance)
 
-    # Constant index within the dimension it belongs to.
-    def _check_array_bounds(self, subscript_expr: SubscriptExpr, index_value: int) -> None:
-        """Check if a constant array index is within bounds.
-        
-        For multi-dimensional arrays, finds the base array and checks the index
-        against the appropriate dimension based on subscript depth.
-        """
-        # Helper to get base array info and subscript depth
-        def get_subscript_info(sub_expr) -> tuple[str, int, Literal[False], None] | tuple[None, int, Literal[True], FieldAccess] | tuple[None, int, Literal[False], None]:
-            """Returns (base_identifier, subscript_depth, is_field_access, base_field_access)"""
-            depth = 0
-            current = sub_expr
-            while isinstance(current, SubscriptExpr):
-                depth += 1
-                current: Expr = current.array
-            if isinstance(current, Identifier):
-                return current.name, depth, False, None
-            elif isinstance(current, FieldAccess):
-                return None, depth, True, current
-            return None, depth, False, None
-        
-        base_name, depth, is_field_access, field_access_expr = get_subscript_info(subscript_expr)
-        
-        # Check negative indices
-        if index_value < 0:
-            raise SemanticError(f"Array index cannot be negative: {index_value}", node=subscript_expr.index)
-        
-        # For regular array identifiers
-        if base_name and not is_field_access:
-            try:
-                arr_sym: Symbol = self.symtab.lookup(base_name)
-                if arr_sym.is_array:
-                    # Get the dimension to check based on subscript depth
-                    # depth=1 means first subscript, check first dimension
-                    dim_index: int = depth - 1
-                    
-                    if arr_sym.array_dims and dim_index < len(arr_sym.array_dims):
-                        max_size: int = arr_sym.array_dims[dim_index]
-                        if max_size is not None and index_value >= max_size:
-                            raise SemanticError(f"Array index {index_value} is out of bounds for array dimension {dim_index} with size {max_size}", node=subscript_expr.index)
-            except (KeyError, AttributeError):
-                # Symbol not found, skip bounds check (error will be caught elsewhere)
-                pass
-        
-        # For field access (struct field arrays)
-        elif is_field_access and field_access_expr:
-            try:
-                obj_type: ExprType = self.check(field_access_expr.object)
-                
-                # Get struct info
-                if field_access_expr.is_deref:
-                    base_type_name: str = obj_type.sem_type.base
-                else:
-                    base_type_name: str = obj_type.sem_type.base
-                
-                if self.struct_registry:
-                    struct_info = self.struct_registry.lookup(base_type_name.upper())
-                    if struct_info:
-                        field_info = struct_info.get_field(field_access_expr.field.upper())
-                        if field_info and field_info.array_sizes:
-                            dim_index: int = depth - 1
-                            if dim_index < len(field_info.array_sizes):
-                                max_size = field_info.array_sizes[dim_index]
-                                if max_size is not None and index_value >= max_size:
-                                    raise SemanticError(f"Array index {index_value} is out of bounds for struct field dimension {dim_index} with size {max_size}", node=subscript_expr.index)
-            except (KeyError, AttributeError, SemanticError) as e:
-                # Re-raise SemanticError, skip others
-                if isinstance(e, SemanticError):
-                    raise
-                pass
+    # The array that a chain of indices begins with.
+    def _array_shape(self, expr: SubscriptExpr, read_check_enabled: bool) -> tuple[int, list[int], bool, bool]:
+        """(number of indices up to expr, dimensions of the array, its elements are pointers, it is a field of a struct).
+        No dimensions for anything else (a string)."""
+        depth, base = 0, expr
+        while isinstance(base, SubscriptExpr):
+            depth, base = depth + 1, base.array
+        if isinstance(base, Identifier):
+            sym: Symbol = self.symtab.lookup(base.name)
+            return (depth, list(sym.array_dims or []), sym.type.is_pointer, False) if sym.is_array else (depth, [], False, False)
+        if isinstance(base, FieldAccess):
+            info = self.struct_registry.lookup(self.check(base.object, read_check_enabled=read_check_enabled).sem_type.base)
+            field = info.get_field(base.field) if info is not None else None
+            if field is not None and field.array_sizes:
+                return depth, list(field.array_sizes), field.is_pointer, True
+        return depth, [], False, False
 

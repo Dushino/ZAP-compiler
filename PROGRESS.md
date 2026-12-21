@@ -19,6 +19,9 @@
   rewriting of an array name into its address in `subst_const()` (the code generator does it), duplicated early returns.
 - The interpreter took the truth of a constant `~$FFFF && $10000`, `!~$FFFF` from the value -65536 instead of its 16 bits (true; with
   a variable beside it false): `&&`, `||` and `!` of constants use the bits now, like the compiler.
+- `sema_expr.py`: one helper `_array_shape()` for the array behind a chain of indices (dimensions, pointer elements, field), used for
+  the type of an element or row and for the bounds of a constant index; it replaces two analyses of the same chain (`get_subscript_info`
+  twice, `_check_array_bounds()`).
 - `check_reference.py --matrix NAME`: the programs of the matrices of `generated_tests/combo/combo.py` (expressions, constants, leaves,
   truth values, LOW / HIGH / LOWW / HIGHW, shifts) in all four variants against the interpreter instead of the model of combo.py, on a
   memory with zeros as combo.py expects; a program that the interpreter does not run counts as a difference (nothing would be compared).
