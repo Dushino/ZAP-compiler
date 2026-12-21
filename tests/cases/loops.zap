@@ -89,3 +89,105 @@ proc main()
     end
 end
 ;; expect n1 = 5, n2 = 6, n3 = 8, n4 = 4
+
+;; case step-and-default-step  rule: FOR-2
+byte i, with_step, without_step
+proc main()
+    with_step = 0
+    for i = 0 to 10 step 3
+        with_step += i
+    end
+    without_step = 0
+    for i = 0 to 4
+        without_step += i
+    end
+end
+;; expect with_step = 18, without_step = 6
+
+;; case variable-step-counts-upwards  rule: FOR-4
+; 255 in a byte is no -1: the loop counts up by 255.
+byte two = 2, big = 255
+byte i, sum
+word w, passes
+proc main()
+    sum = 0
+    for i = 0 to 7 step two
+        sum += i
+    end
+    passes = 0
+    for w = 0 to 600 step big
+        passes += 1
+    end
+end
+;; expect sum = 12, passes = 3, w = 765
+
+;; case step-of-zero  rule: FOR-5
+byte i
+proc main()
+    for i = 0 to 5 step 0
+    end
+end
+;; error 3:25: FOR step cannot be 0
+
+;; case loop-that-never-ends  rule: FOR-7
+;; compile
+byte i
+proc main()
+    for i = 0 to 256
+    end
+end
+;; warning 4:5: FOR loop never ends: BYTE variable 'I' cannot reach the bound 256
+
+;; case loop-left-by-break  rule: FOR-7, FOR-10
+; With break the bound need not be reachable: no warning.
+byte i
+proc main()
+    for i = 0 to 256
+        if i == 5
+            break
+        end
+    end
+end
+;; expect i = 5
+
+;; case word-long-and-pointer-variables  rule: FOR-8
+word wa[4] = {1, 10, 100, 1000}
+word ^p
+word sum
+long l
+byte count
+proc main()
+    sum = 0
+    for p = @wa to @wa + 3
+        sum += p^
+    end
+    count = 0
+    for l = 70000 to 70003
+        count += 1
+    end
+end
+;; expect sum = 111, count = 3, l = long 70003
+
+;; case value-behind-the-loop  rule: FOR-10
+byte i, j
+proc main()
+    for i = 0 to 10 step 3
+    end
+    for j = 0 to 10 step 3
+        if j == 6
+            break
+        end
+    end
+end
+;; expect i = 12, j = 6
+
+;; case variable-changed-in-the-body  rule: FOR-11
+byte i, passes
+proc main()
+    passes = 0
+    for i = 0 to 10
+        i += 2
+        passes += 1
+    end
+end
+;; expect passes = 4, i = 12

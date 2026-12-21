@@ -1,6 +1,13 @@
 # Progress Tracker
 
-## Test base, step 11: expressions and conversions (from 2026-12-21)
+## Test base, step 12: control flow (from 2026-12-21)
+
+- Cases for every rule of IF, SWITCH, WHILE, FOR and ASSIGN (`statements.zap`, `loops.zap`).
+- Bugs: two `default` without a statement between them were merged into one and accepted (the parser keeps a second one as a case of
+  its own, sema reports it); `break` and `continue` outside of a loop were reported only by the code generator, so a routine that
+  nobody calls was accepted (sema knows whether a loop or switch encloses them: `_Exits.breakable` / `continuable`).
+
+## Test base, step 11: expressions and conversions (2026-12-21)
 
 - Bug: a constant expression with `sizeof()` or `low()` was computed in the width of its value, so `r = sizeof(p) / $80000001` gave 3
   (the divisor was cut to 16 bits by `_gen_mul_div_const`); `subst_const()` replaces SIZEOF() and LOW / HIGH / LOWW / HIGHW() of constants

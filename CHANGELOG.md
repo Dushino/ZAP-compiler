@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The value of a constant that uses a variable says "'V' is not a const" (it was "Undefined variable 'V'" for a declared variable), one
   that uses a constant array "'ARR' const has no value"; an unknown type of a struct or union field is "Unknown type 'NAME'".
 - `sizeof()` of a global struct variable in a constant (`const byte N = sizeof(g)`) works as documented; it said "'G' is not a defined struct".
+- Two `default` in one `switch` are an error also without a statement between them; `break` / `continue` outside of a loop are
+  reported also in a routine that nobody calls.
 - A constant expression with `sizeof()` or `low()` / `high()` is computed exactly: `sizeof(p) / $80000001` was 3 in a `byte`.
 - An expression has at most 1000 binary operators; a longer one is reported at its place ("Expression has more than 1000 operators"), not
   at 1:1. Long sums are compiled faster.

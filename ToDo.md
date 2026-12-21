@@ -433,6 +433,8 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     pointers in `gen_vars_block`, splitting an index, wide comparisons where the high bytes decide, indexed stores from MATH0, shift
     loops with a 16-bit result, register arguments in X / Y, switch selectors in memory. Cases for them are needed before step 19 (the
     older tests may only go when the cases notice everything they notice)
+[x] (DONE 2026-12-21: the parser keeps a second `default` as a case of its own, `statements.zap:two-defaults`) Two `default` without a statement between them were merged into one and accepted (SWITCH-6; the interpreter rejects them)
+[x] (DONE 2026-12-21: `_Exits.breakable / continuable` in sema, `statements.zap:break-in-a-routine-nobody-calls`) `break` and `continue` outside of a loop were reported only by the code generator: accepted in a routine that nobody calls (WHILE-5)
 [ ] The code generator is still quadratic in a long chain `a + b + c + …`: `_gen_expr_node()` and `_unsigned_operand()` substitute and fold
     every part again at every level, `_contains_address()` walks it again (a sum of 1000 terms: 11 s); remember the folded parts by id
 [ ] `ProcTable` keeps several procedures of one name, but `module_names.py` makes every name unique before: the lookup by file and the export checks look dead (step 13)

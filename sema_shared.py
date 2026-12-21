@@ -757,9 +757,12 @@ def _leaves_loop(body, own_break: bool = True) -> bool:
 # Initialized locals at the places from where BREAK / CONTINUE leave a loop or switch.
 @dataclass
 class _Exits:
-    """breaks: states at BREAK, continues: states at CONTINUE of the innermost statement."""
+    """breaks: states at BREAK, continues: states at CONTINUE of the innermost statement; breakable / continuable: a loop or
+    switch / a loop encloses it (WHILE-5)."""
     breaks: list[set[str]] = field(default_factory=list)
     continues: list[set[str]] = field(default_factory=list)
+    breakable: bool = True
+    continuable: bool = True
 
 
 # Check of a statement list; used for procedures and functions.
@@ -820,7 +823,7 @@ def validate_body_exprs(
     )
     unreachable: set[str] = {sym.name.upper() for sym in getattr(symtab, "local", ())}
     if exits is None:
-        exits = _Exits()
+        exits = _Exits(breakable=False, continuable=False)          # the body of a routine
 
     def _check_body(body, start: set[str], body_exits: _Exits) -> set[str]:
         """State after a nested statement list."""
@@ -894,6 +897,10 @@ def validate_body_exprs(
             initialized = initialized | {name[len(own):] for name in asm_names(st.text) if name.startswith(own)}
 
         elif isinstance(st, (BreakStmt, ContinueStmt)):
+            if isinstance(st, BreakStmt) and not exits.breakable:
+                raise SemanticError("BREAK outside of loop or switch", node=st)
+            if isinstance(st, ContinueStmt) and not exits.continuable:
+                raise SemanticError("CONTINUE outside of loop", node=st)
             (exits.breaks if isinstance(st, BreakStmt) else exits.continues).append(set(initialized))
             initialized = initialized | unreachable
 
@@ -940,7 +947,7 @@ def validate_body_exprs(
             sw_type = validate_expr_fn(st.expr, st)
             _check_uninit(st.expr, st)
             # Validate the switch structure: kind, case uniqueness, label ranges.
-            switch = _Exits(continues=exits.continues)
+            switch = _Exits(continues=exits.continues, continuable=exits.continuable)
             after: set[str] = set(initialized)      # state when the last case is left at its end
             try:
                 # Any scalar value, also a pointer; not an array name and not a whole struct

@@ -1511,7 +1511,7 @@ class Parser:
                 continue
 
             if self.cur.type == TOK_KEYWORD and self.cur.value == "DEFAULT":
-                if current_body:
+                if current_body or current_is_default:      # (a second default is a case of its own: sema reports it)
                     flush_case()
                 self.advance()
                 current_is_default = True

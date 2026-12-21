@@ -8319,16 +8319,12 @@ class CodeGen:
             self.loops.gen_repeat(stmt)
             return
 
-        if isinstance(stmt, BreakStmt):
-            if not self.break_stack:
-                self._raise_error("BREAK outside of loop or switch")
+        if isinstance(stmt, BreakStmt):                 # (sema reports one outside of a loop or switch)
             end_label = self.break_stack[-1]
             self.emit(f"\tJMP {end_label}")
             return
 
-        if isinstance(stmt, ContinueStmt):
-            if not self.loop_stack:
-                self._raise_error("CONTINUE outside of loop")
+        if isinstance(stmt, ContinueStmt):              # (sema reports one outside of a loop)
             start_label, _ = self.loop_stack[-1]
             self.emit(f"\tJMP {start_label}")
             return
