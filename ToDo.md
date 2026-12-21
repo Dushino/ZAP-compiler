@@ -427,6 +427,12 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     `ptr^.field` of a port (step 15), the visibility of a private routine behind `@` (`_check_routine_visible`, step 13), the branch of
     `_array_shape()` for an index behind another address (step 14); some `and` / `or` operands that the invariants make redundant
     (constant parts above 32 bits in `_operands()` / `_arithmetic_type()`, `f()[i]`, the operands of the struct comparison)
+[ ] **`codegen_expr.py` with the cases alone: 188 of 293 planted faults noticed (sample of `faults --count 300`, seed 1, 2026-12-21)**; the
+    matrices against the interpreter and the older tests cover more, but they are not counted. 39 faults are in code that no case runs:
+    MATH_STACK with words, step assignments, struct copies of a few bytes, DIV8_16 / NEG16 routines, the zero page of structs and
+    pointers in `gen_vars_block`, splitting an index, wide comparisons where the high bytes decide, indexed stores from MATH0, shift
+    loops with a 16-bit result, register arguments in X / Y, switch selectors in memory. Cases for them are needed before step 19 (the
+    older tests may only go when the cases notice everything they notice)
 [ ] The code generator is still quadratic in a long chain `a + b + c + …`: `_gen_expr_node()` and `_unsigned_operand()` substitute and fold
     every part again at every level, `_contains_address()` walks it again (a sum of 1000 terms: 11 s); remember the folded parts by id
 [ ] `ProcTable` keeps several procedures of one name, but `module_names.py` makes every name unique before: the lookup by file and the export checks look dead (step 13)

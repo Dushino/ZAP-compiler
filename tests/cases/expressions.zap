@@ -992,3 +992,59 @@ proc main()
     second = ptr^.y
 end
 ;; expect second = 4
+
+;; case high-word-of-a-product  rule: FN-4, EXPR-1
+long l1 = $12345, l2 = $10
+word r
+proc main()
+    r = highw(l1 * l2)
+end
+;; expect r = $12
+
+;; case long-compared-with-constants-with-zero-bytes  rule: EXPR-9, EXPR-11
+; The high bytes of 256 and 65536 are 0: they decide alone when the other side has ones there.
+long small = 200, big = $10000
+byte s_less, b_less, b_not_less, s_ge, b_ge
+proc main()
+    s_less = small < 256
+    b_less = big < 256
+    b_not_less = big < 65536
+    s_ge = small >= 256
+    b_ge = big >= 65536
+end
+;; expect s_less = 1, b_less = 0, b_not_less = 0, s_ge = 0, b_ge = 1
+
+;; case byte-shifted-by-a-byte-count  rule: EXPR-17
+byte b = 3, big = $81, two = 2, zero = 0, three = 3
+byte shifted, unchanged, lost
+proc main()
+    shifted = b << two
+    unchanged = b << zero
+    lost = big << three
+end
+;; expect shifted = 12, unchanged = 3, lost = 8
+
+;; case divisions-of-bytes-and-words  rule: EXPR-1
+byte b = 200, b7 = 7
+word w = 60000, w7 = 7
+word byte_by_word, word_by_byte, word_mod_byte
+proc main()
+    byte_by_word = b / w7
+    word_by_byte = w / b7
+    word_mod_byte = w % b7
+end
+;; expect byte_by_word = 28, word_by_byte = 8571, word_mod_byte = 3
+
+;; case product-stored-into-an-element  rule: EXPR-4
+long la[3] = {0, 0, 0}
+long l = $12345
+byte i = 2
+word wa[300]
+word wi = 299
+word last
+proc main()
+    la[i] = l * 3
+    wa[wi] = 5
+    last = wa[299]
+end
+;; expect la = {long 0, 0, $369CF}, last = 5

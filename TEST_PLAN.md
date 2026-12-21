@@ -206,8 +206,19 @@ The order follows the risk: first where there is no model today.
       rows and did not carry out ZAP conditions inside of asm blocks. Dead code
       removed: the enum branches of the struct analyzer (one analyzer for structs and unions), the places of errors from the debug maps,
       five unused or duplicated fields of the symbols and the declarators.
-- [ ] **11. Expressions and conversions** (`sema_expr.py`, `constfold.py`, `codegen_expr.py`): the matrices of
-      `generated_tests/combo` move onto the interpreter; constant and variable operands must give the same.
+- [x] **11. Expressions and conversions** (`sema_expr.py`, `constfold.py`, `codegen_expr.py`): the matrices of
+      `generated_tests/combo` move onto the interpreter; constant and variable operands must give the same. (2026-12-21)
+      *Result:* `check_reference.py --matrix NAME` runs the 13 matrices (expressions, constants, leaves, truth values, parts, shifts:
+      over 400 000 results in 4 variants) against the interpreter instead of the model of combo.py; all agree. All rules of EXPR, CONST
+      and FN have cases (`tests/cases/builtins.zap` is new); every reachable message of `sema_expr.py` and `constfold.py` has a case,
+      five unreachable ones are removed. Planted faults: `constfold.py` and `constsubst.py` 256 of 258, `sema_expr.py` 362 of 396 (the
+      rest belongs to steps 13 to 15), before 590 of 821 together; `codegen_expr.py` with the cases alone 188 of a sample of 293 (a task
+      before step 19, in ToDo). Found: `sizeof(p) / $80000001` was 3 (SIZEOF and LOW / HIGH of constants were not folded),
+      `loww(7)` as an argument or initializer was accepted, a constant condition above 32 bits was accepted, a sum of 20000 terms ended
+      at 1:1 (now at most 1000 operators, with the place), the interpreter took the truth of a constant `~$FFFF` from -65536 and
+      was cubic for long constants; for step 14: a constant pointer moves by bytes, an array field as a value copies its bytes,
+      `(p + 1)[1]` is a syntax error. Simplified: one analysis of the array behind a chain of indices, the kinds of pointer arithmetic
+      and comparison, one SIZEOF check, the type check remembers its results.
 - [ ] **12. Control flow** (`codegen_loops.py`, `switch`): limits of every counter type, steps, `break` / `continue`, nesting.
 - [ ] **13. Procedures and functions** (`sema_proc.py`, `sema_func.py`): arguments, defaults, return types, recursion warning.
 - [ ] **14. Structs, unions, arrays, pointers:** every way to an element × every use.
