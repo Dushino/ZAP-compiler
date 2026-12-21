@@ -10,9 +10,9 @@ The semantic analysis checks every initializer and struct literal with init_slot
 the places of the values from it."""
 
 from math import prod
-from typing import Any, Sequence, TypeGuard
+from typing import Any, Sequence, TypeGuard, cast
 
-from ast_nodes import Expr, ExprInit, IntLiteral, ListInit, StringLiteral
+from ast_nodes import Expr, ExprInit, IntLiteral, ListInit, StringInit, StringLiteral
 from errors import SemanticError
 from symbols import SemType, StructInfo, StructRegistry
 
@@ -38,11 +38,13 @@ def _is_nested(init: ListInit, dims: Sequence[int | None], t: SemType) -> bool:
 
 
 # Size of the first dimension of an array declared with [].
-def first_dimension(init: ListInit, dims: Sequence[int | None], t: SemType) -> int:
-    """The other dimensions are known."""
+def first_dimension(init: ListInit | StringInit, dims: Sequence[int | None], t: SemType) -> int:
+    """The other dimensions are known; a string gives only the size of an array with one dimension."""
+    if isinstance(init, StringInit):
+        return len(init.value) + 1                  # with its 0
     if _is_nested(init, dims, t):
         return len(init.values)
-    return -(-len(init.values) // prod(d or 1 for d in dims[1:]))
+    return -(-len(init.values) // prod(cast(Sequence[int], dims[1:])))
 
 
 # Characters of a string in an array of BYTE, the rest of it is 0.
@@ -56,8 +58,8 @@ def _string_slots(text: StringLiteral, t: SemType, dims: Sequence[int], offset: 
 
 
 # The scalars of an initializer in memory order.
-def init_slots(init: Any, t: SemType, dims: Sequence[int], registry: StructRegistry, offset: int = 0, node: Any = None) -> list[Slot]:
-    """A list has exactly one value for every element or field.  The values of an array with several
+def init_slots(init: Any, t: SemType, dims: Sequence[int] | None, registry: StructRegistry, offset: int = 0, node: Any = None) -> list[Slot]:
+    """dims: those of an array, empty or None for others.  A list has exactly one value for every element or field.  The values of an array with several
     dimensions are written in nested lists or all in one list; a string fills a row of BYTE elements.
     node: place for a wrong number of values in this list, for example the size in the declaration;
     without it the list itself."""
@@ -89,7 +91,7 @@ def init_slots(init: Any, t: SemType, dims: Sequence[int], registry: StructRegis
         if len(init.values) != len(info.fields):
             raise SemanticError(f"Struct '{info.name}' has {len(info.fields)} field(s) but {len(init.values)} value(s) provided", node=node or init)
         return [slot for f, v in zip(info.fields, init.values)
-                for slot in init_slots(v, registry.element_type(f), list(f.array_sizes or []), registry, offset + f.offset)]
+                for slot in init_slots(v, registry.element_type(f), f.array_sizes, registry, offset + f.offset)]
 
     if isinstance(init, ExprInit):
         init = init.expr
@@ -106,6 +108,6 @@ def _union_slots(init: ListInit, info: StructInfo, registry: StructRegistry, off
     f = info.get_field(init.field.upper()) if init.field else info.fields[0]
     if f is None:
         raise SemanticError(f"Union '{info.name}' has no field '{init.field}'", node=init)
-    t, dims = registry.element_type(f), list(f.array_sizes or [])
+    t, dims = registry.element_type(f), f.array_sizes
     slots = init_slots(init.values[0], t, dims, registry, offset)
     return slots + [(offset + k, SemType("BYTE", False), IntLiteral(0)) for k in range(t.width * prod(dims), info.size)]

@@ -670,3 +670,30 @@ proc main()
     r = !low(count(0))
 end
 ;; expect counter = $0133, ba = {11, 20}, r = 0
+
+;; case procedure-twice  rule: CALL-23
+proc a()
+end
+proc a()
+end
+proc main()
+end
+;; error 3:1: Procedure 'A' already defined
+
+;; case function-twice  rule: CALL-23
+func byte a()
+    return 1
+end
+func byte a()
+    return 2
+end
+proc main()
+end
+;; error 4:1: Function 'A' already defined
+
+;; case unknown-function  rule: CALL-2
+byte r
+proc main()
+    r = nothing()
+end
+;; error 3:9: Undefined function 'NOTHING'

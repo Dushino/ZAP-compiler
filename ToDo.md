@@ -388,6 +388,31 @@ Found in step 9 (preprocessor, modules, command line, from 2026-12-21):
 
 [ ] `program.exports` (module_system.build_program) is used only with `--module -O1`: names that unknown callers may use; no case shows what -O1 does differently for them (planted faults in the flag `visible` survive) (step 13)
 
+Found in step 10 (declarations and initializers, from 2026-12-21):
+
+[x] (DONE 2026-12-21: "'V' is not a const", as ERROR_MESSAGES documents it, `declarations.zap:constant-with-a-variable-as-its-value`) **`const byte K = v` with a global variable v says "Undefined variable 'V'"**, at the name of the constant: v is defined, the value of a constant has to be a constant expression (CONST-8)
+
+[x] (DONE 2026-12-21, `structs.zap:field-of-an-unknown-type`) An unknown type of a struct field gave "Expected type in struct field, got identifier"; "Unknown type 'NOTHING'" as for variables (STRUCT-3)
+[x] (DONE 2026-12-21) The interpreter read asm blocks as raw text: ZAP conditions inside of them (BLOCK-3), `end` in one branch, conditions of ca65 and `asm end` in one line (cases of step 9 that were in "other line")
+
+[ ] The size of an array field with a global variable says "Invalid array size in struct field 'A': Undefined variable 'N'" (the variable exists; the analyzer of structs has no debug maps to tell it from a missing name); "Unsupported field type" of structs and unions is never shown (the parser reports unknown types, enum names are replaced before), but it is raised for a field of a struct that is defined later, which the loop of `_analyze_global_decls()` tries again (step 14)
+
+Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
+[x] (DONE 2026-12-21) Dead code: the enum branches of the struct and union analyzers (`_enum_types` replaces enum names before), the branch of a self-referencing pointer (the same as every pointer), the field widths are computed twice (struct and union), `StructFieldInfo.width` and `StructRegistry.is_union` are not used, `Symbol.array_len` duplicates `array_dims`, `_attach_decl_error_context` reads line maps that nobody writes, `getattr` of fields that every Declaration has, `hasattr(_enums)`
+[x] (DONE 2026-12-21) Without a case: rows of `[]` in a 2-dimensional array, a union with a scalar value, the size of a variable in SIZEOF of a constant, a dimension of 1, a union of 255 bytes, a string for `byte ^p[]` and for `[][3]`, a list for a pointer to a struct, an undefined name as the value of a constant, #RD / #WR without PORT, the width of `~k` in an enum value, a private enum of another module behind `E.X`, a local struct named like a type in SIZEOF
+[x] (DONE 2026-12-21: `_analyze_global_decls()` analyses the global variables in the loop of the constants, `declarations.zap:size-of-variables-in-constants`) **`const byte N = sizeof(g)` with a global struct variable g says "'G' is not a defined struct"** (FN-6: a variable works in constant expressions): scalar constants are analysed before the global variables exist; `sizeof(b)` of a byte variable says the same instead of "SIZEOF expects a struct type"
+[x] (DONE 2026-12-21, as in C: an error, the interpreter changed, ARR-3 / ARR-19 documented) `byte a[][3] = "ab"` is "Array size required" although `byte a[2][3] = "ab"` is allowed, the interpreter counted the rows; `{"ab", {"c", "d"}}` for a `byte cube[2][2][3]` (a string as a block of rows) was accepted by the interpreter
+[ ] Survivors of step 10 that belong to later steps: the flags of ports and port structs in `_analyze_declarator()` (step 15), the
+    defaults of `Symbol.zp_priority` and `Symbol.in_zeropage` for symbols that the compiler makes (step 15), `FuncTable.defines()` and the
+    `::name` lookup of default values in `ScopedSymbolTable` (step 13)
+[ ] **Random program `check_reference.py --random 1 --seed 2323`: variant default only, BA[2] is $03, the interpreter says $00**, in the
+    statement `spot((Place.NEAR >> 7))^ = ((sizeof(p1) / ($80000000 | 1)) % ((l4 << 7) | 1))` inside of a repeat loop; also with the
+    compiler of commit aafa0be4, so not from step 10 (step 11: reduce it first)
+[ ] `measure.py faults` gave different numbers for the same sources (444 of 480 with harmless 8, 467 of 487 with harmless 1, 472 of 489)
+    after a run beside `make tests` had built its reference: delete `tests/measure/out/reference.pickle` then; find out why the number of
+    faults and the harmless ones change between runs (never run the measuring tool beside other tests)
+[ ] `ProcTable` keeps several procedures of one name, but `module_names.py` makes every name unique before: the lookup by file and the export checks look dead (step 13)
+
 [x] (DONE 2026-12-21, `modules.zap:enum-of-an-included-module-as-a-type`) My simplification of the exported types left out the enums (they are declarations, not top-level items): `lib/types.zap` could not use ERRNO of `lib/errno.zap`. The planted faults of that loop survived because no case used an included enum as a type, not because the loop was dead; the older tests noticed it
 [x] (DONE 2026-12-20) The parser has the code for a list `{ … }` three times (`parse_init_value`, the initializer of a declarator, struct literals): one function (found 2026-12-20)
 [x] (DONE 2026-12-20) The initializer of a constant array or struct is only checked when the code generator needs its data: a wrong value in an unused constant is not reported (found 2026-12-20)

@@ -1311,3 +1311,17 @@ MEMORY {
 SEGMENTS {
     ZEROPAGE: load = ZP, type = zp;
 }
+
+;; case private-enum-member-used-elsewhere  rule: MODIF-4
+.include "hidden.zap"
+byte n
+proc main()
+    n = Hidden.B
+end
+;; error 4:9: 'HIDDEN' is not exported by hidden.zap (#NOEXPORT)
+;; file hidden.zap
+.module "hidden"
+enum Hidden #NOEXPORT
+    A
+    B
+end

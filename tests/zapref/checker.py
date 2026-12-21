@@ -269,7 +269,9 @@ class Checker:
     def count_rows(self, initial: t.Expr, element: Kind, rest: list[int]) -> int:
         """Every row is full, except in a string."""
         if isinstance(initial, t.Text):
-            return -(-(len(initial.codes) + 1) // prod(rest))
+            if rest:
+                raise Rejected("ARR-3", initial.place, "a string alone gives only the size of an array with one dimension")
+            return len(initial.codes) + 1
         if not isinstance(initial, t.List) or not initial.values:
             raise Rejected("ARR-6", initial.place, "an array needs a list of values")
         rows = not rest or self.is_row(initial.values[0], element)
@@ -827,6 +829,10 @@ class Checker:
         if nested and is_struct(kind.element) and len(value.values) != first:
             nested = False                                  # all structs in the order of the memory
         count, part = (first, kind.row) if nested else (prod(kind.sizes), kind.element)
+        if nested and isinstance(part, ArrayKind) and len(part.sizes) > 1:
+            for v in value.values:
+                if isinstance(v, t.Text):
+                    raise Rejected("ARR-19", v.place, "a string in a list is one row, not several")
         if len(value.values) != count:
             raise Rejected("ARR-14" if nested else "ARR-4", value.place, f"{len(value.values)} value(s) for {count}")
         return [slot for k, v in enumerate(value.values) for slot in self.list_slots(part, v, k * part.size)]

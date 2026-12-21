@@ -118,3 +118,613 @@ proc main()
     pm^ += 1
 end
 ;; expect m = 5, where = 1003, list = {0, 201, 1}, auto = {byte 200, word 300}
+
+;; case constants-of-every-kind  rule: CONST-1, CONST-4, CONST-5
+; Scalars and pointers have no memory, arrays and structs have: @ gives their address.
+;; code * =0 ^_KB:
+;; code * =0 ^_KP:
+struct Point
+    byte x
+    word y
+end
+const byte KB = 7
+const word ^KP = $9000
+const byte KA[3] = {1, 2, 3}
+const Point KS = {4, 500}
+byte r1, r3
+word r2, r4, r5
+proc main()
+    const byte LOCAL = 9
+    const byte LA[2] = {5, 6}
+    byte ^p = @KA
+    r1 = KB + LOCAL
+    r2 = KP
+    r3 = p[2] + LA[1] + KS.x
+    r4 = KS.y
+    r5 = @KA[2] - @KA
+end
+;; expect r1 = 16, r2 = $9000, r3 = 13, r4 = 500, r5 = 2
+
+;; case constant-without-a-value  rule: CONST-1
+const byte K
+proc main()
+end
+;; error 1:12: CONST must have initializer (expression, list, or string)
+
+;; case constant-with-a-variable-as-its-value  rule: CONST-1, CONST-8
+byte v = 1
+const byte K = v
+proc main()
+end
+;; error 2:12: 'V' is not a const
+
+;; case assignment-to-a-constant  rule: CONST-2
+const byte K = 1
+proc main()
+    K = 2
+end
+;; error 3:5: Cannot assign to const variable 'K'
+
+;; case assignment-to-an-element-of-a-constant  rule: CONST-2
+const byte KA[3] = {1, 2, 3}
+proc main()
+    KA[1] = 5
+end
+;; error 3:5: Cannot assign to element of const array 'KA'
+
+;; case assignment-to-a-nested-field-of-a-constant  rule: CONST-2
+struct Inner
+    byte a
+end
+struct Outer
+    Inner in
+end
+const Outer KO = {{1}}
+proc never()
+    KO.in.a = 2
+end
+proc main()
+end
+;; error 9:5: Cannot assign to field of const struct 'KO'
+
+;; case memory-behind-a-constant-pointer  rule: CONST-3
+;; writes $9000-$9003
+const byte ^SCREEN = $9000
+byte r
+proc main()
+    SCREEN^ = 1
+    SCREEN[3] = 4
+    r = (SCREEN + 3)^ + SCREEN^
+end
+;; expect r = 5
+
+;; case write-through-the-address-of-a-constant-array  rule: CONST-5
+const byte KA[3] = {1, 2, 3}
+proc main()
+    (@KA + 1)^ = 0
+end
+;; error 3:5: Cannot write through pointer to const 'KA'
+
+;; case write-to-a-constant-array-through-a-pointer  rule: CONST-6
+; Nothing checks where a pointer variable points.  The constant array is in the program, not among the variables.
+;; writes $2000-$BFFF
+const byte KA[3] = {1, 2, 3}
+byte r
+proc main()
+    byte ^p = @KA
+    p[1] = 9
+    r = KA[1]
+end
+;; expect r = 9
+
+;; case forms-of-constant-expressions  rule: CONST-7, CONST-9
+; Declared later, too: constants, enums and structs.
+const word K = 'A' + KB * 2 + Mode.TWO + sizeof(Pair) + low($1234) + high($1234) + loww($12345678) / $100 + highw($12345678) % 7 + (KB > 3) + (KB == 7 && 1)
+const byte KB = 6
+enum Mode
+    ONE = 1
+    TWO
+end
+struct Pair
+    word a
+    word b
+end
+word r
+proc main()
+    r = K
+end
+;; expect r = 245
+
+;; case constants-that-depend-on-each-other  rule: CONST-10
+const byte A = B + 1
+const byte B = A + 1
+proc main()
+end
+;; error 1:12: 'A' depends on itself: A -> B -> A
+
+;; case division-by-zero-in-a-constant  rule: CONST-14
+const byte K = 10 / (5 - 5)
+proc main()
+end
+;; error 1:12: Division by zero in constant expression
+
+;; case static-keeps-its-value  rule: STATIC-1, STATIC-6
+func byte count()
+    static volatile byte calls = 0
+    calls += 1
+    return calls
+end
+byte r
+proc main()
+    count() count()
+    r = count()
+end
+;; expect r = 3
+
+;; case static-is-initialized-behind-the-globals  rule: STATIC-2
+; Once, at the start, behind the global variables: s is 11 although g changes before the first call.
+byte g = 10
+byte r1, r2
+func byte read()
+    static byte s = g + 1
+    s += 1
+    return s
+end
+proc main()
+    g = 50
+    r1 = read()
+    r2 = read()
+end
+;; expect r1 = 12, r2 = 13
+
+;; case static-global  rule: STATIC-3
+static byte s = 1
+proc main()
+end
+;; error 1:13: STATIC modifier can only be used on local variables
+
+;; case static-const  rule: STATIC-5
+proc main()
+    static const byte s = 1
+end
+;; error 2:23: STATIC and CONST modifiers cannot be combined
+
+;; case every-part-of-a-declaration  rule: DECL-1, DECL-2, DECL-6
+; Several names in one declaration, each with its own ^, sizes and initializer; a fixed address is never removed.
+;; writes $9000-$9001
+;; code * >=1 \$9000
+volatile word fixed @ $9000 = 5 #keep
+byte a = 1, ^p = @a, arr[3] = {4, 5, 6}, b
+byte r
+proc main()
+    b = p^ + arr[2]
+    r = low(fixed)
+end
+;; expect b = 7, r = 5
+
+;; case local-of-another-routine  rule: DECL-3
+byte g = 1
+proc other()
+    byte mine = 2
+end
+proc main()
+    g = mine
+end
+;; error 6:9: Undefined variable 'MINE'
+
+;; case address-above-16-bits  rule: DECL-5
+byte a @ $10000
+proc main()
+end
+;; error 1:10: Address $10000 does not fit in 16 bits
+
+;; case variable-that-ends-behind-the-memory  rule: DECL-5
+word w @ $FFFF
+proc main()
+end
+;; error 1:10: 'W' has 2 bytes at $FFFF and ends behind $FFFF
+
+;; case declaration-behind-a-statement  rule: DECL-7
+proc main()
+    byte a = 1
+    a = 2
+    byte b
+end
+;; error 4:5: Local variable declarations must be placed before the first statement in a procedure
+
+;; case initializers-of-globals-in-their-order  rule: DECL-8, DECL-3
+; They are evaluated in the order of the declarations and can call functions.
+byte a = 1
+byte b = a + 1
+byte c = twice()
+func byte twice()
+    return b * 2
+end
+proc main()
+end
+;; expect a = 1, b = 2, c = 4
+
+;; case local-keeps-its-value-during-calls  rule: DECL-10
+byte r
+proc other()
+    byte x = 9
+    byte y = x + 1
+    r = y
+end
+proc main()
+    byte k = 5
+    other()
+    r += k
+end
+;; expect r = 15
+
+;; case value-on-every-path  rule: DECL-11
+byte r
+proc check(byte flag)
+    byte x
+    if flag
+        x = 10
+    else
+        x = 20
+    end
+    r = x
+end
+proc main()
+    check(0)
+end
+;; expect r = 20
+
+;; case value-on-one-path-only  rule: DECL-11
+byte r
+proc check(byte flag)
+    byte x
+    if flag
+        x = 10
+    end
+    r = x
+end
+proc main()
+    check(1)
+end
+;; error 7:9: Use of uninitialized variable 'X'
+
+;; case value-only-inside-of-a-while-loop  rule: DECL-11
+byte r
+proc main()
+    byte x
+    byte i = 0
+    while i < 3
+        x = i
+        i += 1
+    end
+    r = x
+end
+;; error 9:9: Use of uninitialized variable 'X'
+
+;; case value-inside-of-a-repeat-loop  rule: DECL-11
+byte r
+proc main()
+    byte x
+    repeat
+        x = 4
+    until x >= 4
+    r = x
+end
+;; expect r = 4
+
+;; case value-in-every-case-of-a-switch  rule: DECL-11
+byte r
+proc check(byte n)
+    byte x
+    switch n
+        case 0
+            x = 10
+            break
+        default
+            x = 30
+    end
+    r = x
+end
+proc main()
+    check(1)
+end
+;; expect r = 30
+
+;; case value-missing-without-default  rule: DECL-11
+byte r
+proc check(byte n)
+    byte x
+    switch n
+        case 0
+            x = 10
+    end
+    r = x
+end
+proc main()
+    check(0)
+end
+;; error 8:9: Use of uninitialized variable 'X'
+
+;; case branch-that-returns  rule: DECL-11
+; A branch that ends with return does not count.
+byte r
+proc check(byte flag)
+    byte x
+    if flag
+        return
+    else
+        x = 6
+    end
+    r = x
+end
+proc main()
+    check(0)
+end
+;; expect r = 6
+
+;; case what-counts-as-initialized  rule: DECL-12, DECL-14
+; Parameters, constants, a fixed address, the variable of a for loop and local arrays and structs; @v needs no value (but a write
+; through the pointer gives v none: it is not read).
+;; writes $9000
+struct Point
+    byte x
+end
+byte r
+proc check(byte p)
+    const byte K = 2
+    byte hw @ $9000
+    byte i
+    byte arr[2]
+    Point s
+    byte v
+    byte ^q = @v
+    q^ = 1
+    arr[0] = 3
+    s.x = 4
+    for i = 0 to 2
+    end
+    r = p + K + hw + i + arr[0] + s.x
+end
+proc main()
+    poke($9000, 7)
+    check(10)
+end
+;; expect r = 28
+
+;; case initializer-that-reads-a-later-local  rule: DECL-13
+proc main()
+    byte a = 1
+    byte b = a + c
+    byte c = 2
+end
+;; error 3:18: Undefined variable 'C'
+
+;; case local-named-in-an-asm-block  rule: DECL-15
+byte r
+proc main()
+    byte x
+    asm
+        lda #4
+        sta _MAIN$X
+    end
+    r = x
+end
+;; expect r = 4
+
+;; case value-of-a-return-and-of-a-literal  rule: DECL-16
+func byte f()
+    byte x
+    return x
+end
+proc main()
+    f()
+end
+;; error 3:12: Use of uninitialized variable 'X'
+
+;; case value-in-a-struct-literal  rule: DECL-16
+struct Point
+    byte x
+    byte y
+end
+Point g
+proc main()
+    byte x
+    g = {x, 1}
+end
+;; error 8:10: Use of uninitialized variable 'X'
+
+;; case zero-page-for-zp-variables  rule: DECL-17
+; Two bytes are free: the #ZP variables need four.
+;; flags -ZPSTART 254
+word a, b #ZP
+proc main()
+    a = 1
+    b = 2
+end
+;; error 1:1: Zero page full: '#ZP' variable 'B' (2 bytes) cannot fit — only 0 bytes free in ZP range $FE-$FF
+
+;; case zp-and-bss  rule: DECL-19
+byte a #ZP #BSS
+proc main()
+end
+;; error 1:6: #ZP and #BSS modifiers cannot be combined
+
+;; case zp-and-const  rule: DECL-19
+const byte a = 1 #ZP
+proc main()
+end
+;; error 1:12: #ZP/#BSS modifiers cannot be used on const variables (consts have no storage)
+
+;; case zp-and-address  rule: DECL-19
+byte a @ $90 #ZP
+proc main()
+end
+;; error 1:6: #ZP/#BSS modifiers cannot be used on fixed-address variables (@ address)
+
+;; case bss-for-a-pointer  rule: DECL-20
+byte ^p #BSS
+proc main()
+end
+;; error 1:7: #BSS modifier cannot be used on pointer scalars (pointer dereference requires zero-page indirect addressing)
+
+;; case bss-for-an-array-of-pointers  rule: DECL-20
+byte a = 5
+byte ^ps[2] #BSS
+byte r
+proc main()
+    ps[1] = @a
+    r = ps[1]^
+end
+;; expect r = 5
+
+;; case zp-variable-in-the-last-byte  rule: DECL-17
+; One byte is free, the #ZP variable gets it.
+;; flags -ZPSTART 255
+byte z = 5 #ZP
+proc main()
+    z += 1
+end
+;; expect z = 6
+
+;; case sizeof-of-an-expression-in-a-constant  rule: FN-6
+const word K = sizeof(1 + 2)
+proc main()
+end
+;; error 1:12: SIZEOF expects a struct name
+
+;; case sizeof-of-an-unknown-name-in-a-constant  rule: FN-6
+const word K = sizeof(nothing)
+proc main()
+end
+;; error 1:12: 'NOTHING' is not a defined struct
+
+;; case negative-address  rule: DECL-5
+byte a @ -1
+proc main()
+end
+;; error 1:10: Fixed variable address cannot be negative: -1
+
+;; case constant-array-as-a-value  rule: CONST-8
+const byte arr[2] = {1, 2}
+const byte K = arr
+proc main()
+end
+;; error 2:12: 'ARR' const has no value
+
+;; case volatile-const  rule: VOL-5
+volatile const byte K = 1
+proc main()
+end
+;; error 1:21: VOLATILE and CONST modifiers cannot be combined
+
+;; case rd-without-port  rule: PORT-6
+byte b #RD
+proc main()
+end
+;; error 1:6: #RD and #WR modifiers are only valid on PORT declarations
+
+;; case port-const  rule: PORT-2
+port const byte p @ $9000
+proc main()
+end
+;; error 1:17: PORT and CONST modifiers cannot be combined
+
+;; case port-static  rule: PORT-2
+proc main()
+    port static byte p = 1 @ $9000
+end
+;; error 2:22: PORT modifier can only be used on global variables
+
+;; case port-without-address  rule: PORT-1
+port byte p
+proc main()
+end
+;; error 1:11: PORT modifier requires address specification with @
+
+;; case port-array  rule: PORT-3
+port byte p[2] @ $9000
+proc main()
+end
+;; error 1:11: PORT modifier cannot be used on arrays
+
+;; case port-pointer  rule: PORT-3
+port byte ^p @ $9000
+proc main()
+end
+;; error 1:12: PORT modifier cannot be used on pointers
+
+;; case constant-with-an-address  rule: CONST-1, DECL-4
+const byte K = 1 @ $9000
+proc main()
+end
+;; error 1:12: CONST cannot have address
+
+;; case wr-without-port  rule: PORT-6
+byte b #WR
+proc main()
+end
+;; error 1:6: #RD and #WR modifiers are only valid on PORT declarations
+
+;; case constant-with-an-unknown-name  rule: CONST-8
+const byte K = Q
+proc main()
+end
+;; error 1:12: Undefined variable 'Q'
+
+;; case size-of-variables-in-constants  rule: CONST-7
+; SIZEOF() of a struct variable, global and local, is a constant.
+struct P
+    byte x
+    word y
+end
+P g
+byte of_global, of_local
+const byte GLOBAL_SIZE = sizeof(g)
+proc main()
+    P q
+    const byte LOCAL_SIZE = sizeof(q)
+    of_global = GLOBAL_SIZE
+    of_local = LOCAL_SIZE
+end
+;; expect of_global = 3, of_local = 3
+
+;; case size-of-a-byte-variable-in-a-constant  rule: CONST-7
+byte b
+const byte N = sizeof(b)
+proc main()
+end
+;; error 2:12: SIZEOF expects a struct type
+
+;; case size-of-a-pointer-in-a-constant  rule: CONST-7
+struct P
+    byte x
+end
+P ^ptr
+const byte N = sizeof(ptr)
+proc main()
+end
+;; error 5:12: SIZEOF expects a struct type
+
+;; case port-with-an-initializer  rule: PORT-4
+port byte p @ $9000 = 1
+proc main()
+end
+;; error 1:11: PORT variable cannot have initializer
+
+;; case low-without-an-argument-in-a-constant  rule: CONST-7
+const byte K = low()
+proc main()
+end
+;; error 1:12: LOW() expects exactly one argument
+
+;; case low-with-two-arguments-in-a-constant  rule: CONST-7
+const byte K = low(1, 2)
+proc main()
+end
+;; error 1:12: LOW() expects exactly one argument
+
+;; case bss-on-a-constant  rule: DECL-19
+const byte K = 1 #BSS
+proc main()
+end
+;; error 1:12: #ZP/#BSS modifiers cannot be used on const variables (consts have no storage)

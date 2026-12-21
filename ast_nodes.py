@@ -111,13 +111,11 @@ class Declarator(ASTNode):
     """Declarator for a single variable instance."""
     name: str
     is_pointer: bool = False              # True if this declarator has ^ (C-style per-declarator pointer)
-    array_size: "Expr | None" = None      # DEPRECATED: use array_sizes
     address: "Expr | None" = None         # None = bez @
     initializer: InitValue | None = None
     array_sizes: "list[Expr] | None" = None  # Multi-dimensional: [size1, size2, ...]
     line: int = 0
     col: int = 0
-    is_static: bool = False  # True for STATIC variables
     filename: str = ""
 
     def __repr__(self) -> str:
@@ -125,10 +123,7 @@ class Declarator(ASTNode):
         parts = ["^" + self.name if self.is_pointer else self.name]
 
         # Show array dimensions
-        sizes = self.array_sizes if self.array_sizes else (
-            [self.array_size] if self.array_size is not None else []
-        )
-        for size in sizes:
+        for size in self.array_sizes or []:
             parts.append(f"[{size}]")
 
         if self.address is not None:

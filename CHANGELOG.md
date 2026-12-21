@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A file below a folder `lib/NAME/` no longer gets the symbol NAME defined while it is read, and `work/lib` is no longer searched
   without `-I`: neither was documented.
 - A function `main()` in a module is the error "Modules may not define 'main'", like a procedure.
+- The value of a constant that uses a variable says "'V' is not a const" (it was "Undefined variable 'V'" for a declared variable), one
+  that uses a constant array "'ARR' const has no value"; an unknown type of a struct or union field is "Unknown type 'NAME'".
+- `sizeof()` of a global struct variable in a constant (`const byte N = sizeof(g)`) works as documented; it said "'G' is not a defined struct".
 - A string and a character literal end in their line, as in C: a line end inside of them is an error (`\n` is written for it).
 - Behind `#asm` only further modifiers and a comment can stand in the line of the head; other text was ignored.
 - An unknown type in a local declaration is reported as "Unknown type 'FOO'" (it was "Expected '=', got identifier" at the variable);

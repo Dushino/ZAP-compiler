@@ -1,5 +1,23 @@
 # Progress Tracker
 
+## Test base, step 10: declarations and initializers (2026-12-21)
+
+- **Cases for every rule of DECL, CONST, STATIC, ENUM, ARR, STRUCT, UNION and TYPE** (new file `tests/cases/enums.zap`, more in
+  `declarations.zap`, `arrays.zap`, `structs.zap`, `values.zap`, `initializers.zap`), and one for every reachable message of `sema.py`,
+  `symbols.py` and `initializers.py`.
+- Messages: a variable in the value of a constant ("'V' is not a const"), a constant array there ("'ARR' const has no value"), an unknown
+  type of a field ("Unknown type", as for variables; new `.err` of the old test `fail/union-unknown-type`).
+- Bug: `const byte N = sizeof(g)` with a global struct variable said "'G' is not a defined struct" (FN-6 allows it): the global variables
+  are analysed in the same loop as enums, structs and constants (`_analyze_global_decls()`), so a constant waits for the variable; this also
+  gives the messages above without the debug maps.
+- `byte a[][3] = "abcd"` stays an error as in C (a string alone gives only one size); the interpreter counted rows from it. A string in a
+  list is one row, never a block of rows (the interpreter accepted that).
+- The interpreter reads asm blocks line by line: ZAP conditions inside of them, `end` in one branch, conditions of ca65, `asm end`.
+- Simplified: one analyzer for structs and unions (`StructAnalyzer`, the enum branches were dead since `_enum_types()`), no
+  `StructFieldInfo.width`, `StructRegistry.is_union`, `Symbol.array_len`, `Declarator.array_size` and `Declarator.is_static` (duplicates),
+  no place of errors from the debug maps (`_attach_decl_error_context()`, the declarator knows its place), `natural_width()` (only the
+  width of a constant was used), no `getattr` for fields that every declaration has.
+
 ## Test base, step 9: preprocessor, modules, command line (2026-12-21)
 
 - **Cases for every rule of DIR, MOD and MODIF and for the options** (`tests/cases/directives.zap`, `tests/cases/modules.zap`): conditions,

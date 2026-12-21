@@ -16,7 +16,7 @@ from ast_nodes import (Program, ProcDecl, FuncDecl, IncbinDirective, StructDef, 
                        ForStmt, Identifier, RepeatUntilStmt, UnOp, WhileStmt)
 from constsubst import subst_const
 from symbols import GLOBAL_SCOPE, SymbolTable, ProcTable, FuncTable, StructRegistry, Symbol, SemType, StructInfo
-from sema import DeclarationAnalyzer, StructAnalyzer, UnionAnalyzer, EnumAnalyzer
+from sema import DeclarationAnalyzer, StructAnalyzer, EnumAnalyzer
 from sema_expr import ExprTypeChecker
 from sema_proc import ProcAnalyzer
 from sema_func import FuncAnalyzer
@@ -219,8 +219,9 @@ def prune_unused(program, analyzed_procs, analyzed_funcs, global_symtab):
         for d in decl.declarators:
             if d.address is not None:
                 _walk_expr(d.address, ctx, global_symtab)
-            if d.array_size is not None:
-                _walk_expr(d.array_size, ctx, global_symtab)
+            for size in d.array_sizes or []:
+                if size is not None:
+                    _walk_expr(size, ctx, global_symtab)
             if d.initializer is not None:
                 _walk_initializer(d.initializer, ctx, global_symtab)
             # Declarator's own symbol should be kept if referenced via init above
@@ -239,8 +240,9 @@ def prune_unused(program, analyzed_procs, analyzed_funcs, global_symtab):
                 for d in decl.declarators:
                     if d.address is not None:
                         _walk_expr(d.address, ctx, global_symtab)
-                    if d.array_size is not None:
-                        _walk_expr(d.array_size, ctx, global_symtab)
+                    for size in d.array_sizes or []:
+                        if size is not None:
+                            _walk_expr(size, ctx, global_symtab)
                     if d.initializer is not None:
                         _walk_initializer(d.initializer, ctx, global_symtab)
             for st in _routine_stmts(proc.ast):
@@ -265,8 +267,9 @@ def prune_unused(program, analyzed_procs, analyzed_funcs, global_symtab):
                 for d in decl.declarators:
                     if d.address is not None:
                         _walk_expr(d.address, ctx, global_symtab)
-                    if d.array_size is not None:
-                        _walk_expr(d.array_size, ctx, global_symtab)
+                    for size in d.array_sizes or []:
+                        if size is not None:
+                            _walk_expr(size, ctx, global_symtab)
                     if d.initializer is not None:
                         _walk_initializer(d.initializer, ctx, global_symtab)
             for st in _routine_stmts(func.ast):
@@ -1125,7 +1128,6 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
             is_const=False,
             const_value=None,
             is_array=True,
-            array_len=temp_size,
             array_dims=[temp_size],
             init=None,
             address=None,
@@ -1479,7 +1481,6 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
             is_const=False,
             const_value=None,
             is_array=False,
-            array_len=None,
             init=None,
             address=None,
             is_volatile=False,
@@ -1624,20 +1625,22 @@ def _collect_private_names(program, global_symtab, func_table) -> None:
 def _is_scalar_const(d) -> bool:
     """const byte / word / long / pointer without dimensions."""
     return (isinstance(d, Declaration) and d.is_const
-            and all(isinstance(x.initializer, ExprInit) and x.array_size is None and not x.array_sizes for x in d.declarators))
+            and all(isinstance(x.initializer, ExprInit) and not x.array_sizes for x in d.declarators))
 
 
-# Enums, struct definitions and scalar constants: they may refer to each other in any order.
-def _analyze_compile_time_decls(program, global_symtab, struct_registry, decl_an) -> None:
+# Enums, struct definitions, constants and global variables: they may refer to each other in any order.
+def _analyze_global_decls(program, global_symtab, struct_registry, decl_an) -> None:
     """Enum values and array sizes of fields may contain constants, constants may contain enum
-    members and SIZEOF().  Items that fail are tried again as long as others succeed; then the
-    first remaining one reports its error."""
+    members and SIZEOF() of types and of variables, sizes and addresses of variables contain constants.
+    Items that fail are tried again as long as others succeed; then the first remaining one reports
+    its error.  The initializers of variables are checked later (check_initializers)."""
     enum_an = EnumAnalyzer(global_symtab)
-    struct_an = StructAnalyzer(struct_registry, enum_symtab=global_symtab)
-    union_an = UnionAnalyzer(struct_registry, enum_symtab=global_symtab)
+    struct_an = StructAnalyzer(struct_registry, global_symtab)
     pending: list[tuple[Callable, Any]] = [(enum_an.analyze, d) for d in program.decls if isinstance(d, EnumDecl)]
-    pending += [((union_an if d.is_union else struct_an).analyze, d) for d in program.procs if isinstance(d, StructDef)]
-    pending += [(decl_an.analyze, replace(d, declarators=[x])) for d in program.decls if _is_scalar_const(d) for x in d.declarators]
+    pending += [(struct_an.analyze, d) for d in program.procs if isinstance(d, StructDef)]
+    declarations = [d for d in program.decls if isinstance(d, Declaration)]
+    pending += [(decl_an.analyze, replace(d, declarators=[x])) for d in declarations if _is_scalar_const(d) for x in d.declarators]
+    pending += [(decl_an.analyze, replace(d, declarators=[x])) for d in declarations if not _is_scalar_const(d) for x in d.declarators]
     while pending:
         failed: list[tuple[Callable, Any]] = []
         for analyze, node in pending:
@@ -1665,7 +1668,12 @@ def _names_in(node: Any) -> set[str]:
 def _check_circle(declarations: list) -> None:
     """declarations: those that could not be analysed.  Without a circle the first one reports what is missing."""
     by_name = {(d.declarators[0] if isinstance(d, Declaration) else d).name.upper(): d for d in declarations}
-    uses = {name: sorted((_names_in(d) & by_name.keys()) - {name} | ({name} if isinstance(d, Declaration) and name in _names_in(d) else set()))
+
+    def evaluated(d: Any) -> Any:
+        """The parts that need their values now: of a variable only its sizes and its address."""
+        return [(x.array_sizes, x.address) for x in d.declarators] if isinstance(d, Declaration) and not _is_scalar_const(d) else d
+
+    uses = {name: sorted((_names_in(evaluated(d)) & by_name.keys()) - {name} | ({name} if isinstance(d, Declaration) and name in _names_in(evaluated(d)) else set()))
             for name, d in by_name.items()}
     for first in by_name:
         path, seen = [(first, iter(uses[first]))], {first}
@@ -1719,12 +1727,8 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         struct_registry,
         func_table,
         global_symtab=None,
-        debug_info=getattr(program, "debug", None),
     )
-    _analyze_compile_time_decls(program, global_symtab, struct_registry, decl_an)
-    for d in program.decls:
-        if not isinstance(d, EnumDecl) and not _is_scalar_const(d):
-            decl_an.analyze(d)
+    _analyze_global_decls(program, global_symtab, struct_registry, decl_an)
 
     # --- debug info ---
     debug = getattr(program, "debug", None) or {}
@@ -1870,7 +1874,6 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
                         is_const=False,
                         const_value=None,
                         is_array=False,
-                        array_len=None,
                         init=None,
                         address=None,
                         proc_name="",

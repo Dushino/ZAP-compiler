@@ -452,7 +452,6 @@ def build_local_symtab(
             is_const=False,
             const_value=None,
             is_array=False,
-            array_len=None,
             init=None,
             address=None,
             is_volatile=False,

@@ -6,7 +6,8 @@
 
 import os
 from dataclasses import dataclass, field
-from typing import Iterator, Protocol
+from math import prod
+from typing import Iterator, Protocol, cast
 from errors import SemanticError
 
 
@@ -17,38 +18,11 @@ class StructFieldInfo:
     base_type: str        # "byte", "word", or struct name
     is_pointer: bool
     offset: int           # Byte offset from struct start
-    array_sizes: list[int] | None = None  # For arrays: [size1, size2, ...]
+    array_sizes: list[int]  # For arrays: [size1, size2, ...], empty for other fields
     # Port modifiers on the field: None = unspecified, True/False explicit
-    is_port: bool = False
-    port_rd: bool | None = None
-    port_wr: bool | None = None
-
-    @property
-    def width(self) -> int:
-        """Width of this field in bytes"""
-        # Normalise to uppercase — sema.py stores base_type in uppercase ("BYTE", "WORD", …)
-        base = self.base_type.upper()
-        # Calculate element width
-        if self.is_pointer:
-            elem_width = 2
-        elif base == "BYTE":
-            elem_width = 1
-        elif base == "WORD":
-            elem_width = 2
-        elif base == "LONG":
-            elem_width = 4
-        else:
-            # For struct types, will be calculated by StructRegistry
-            elem_width = 0  # Will be looked up
-        
-        # If it's an array, multiply by total elements
-        if self.array_sizes:
-            total_elements = 1
-            for size in self.array_sizes:
-                total_elements *= size
-            return elem_width * total_elements
-        
-        return elem_width
+    is_port: bool
+    port_rd: bool | None
+    port_wr: bool | None
 
 
 @dataclass(frozen=True)
@@ -57,11 +31,11 @@ class StructInfo:
     name: str
     fields: list[StructFieldInfo]
     size: int  # Total size in bytes (sum of fields for structs; max for unions)
-    is_union: bool = False           # True when defined with 'union' keyword
-    # Optional default port modifiers for this struct type
-    is_port_default: bool = False
-    port_rd_default: bool | None = None
-    port_wr_default: bool | None = None
+    is_union: bool                   # True when defined with 'union' keyword
+    # Default port modifiers for this struct type
+    is_port_default: bool
+    port_rd_default: bool | None
+    port_wr_default: bool | None
 
     def get_field(self, field_name: str) -> StructFieldInfo | None:
         """Get field by name"""
@@ -103,11 +77,6 @@ class StructRegistry:
         info: StructInfo | None = None if base in ("BYTE", "WORD", "LONG") else self.lookup(base)
         return SemType(base, f.is_pointer, is_struct=info is not None, struct_info=info)
 
-    def is_union(self, name: str) -> bool:
-        """Return True if the named type is a union (not a struct)."""
-        info = self._structs.get(name.upper())
-        return info is not None and info.is_union
-
 
 @dataclass(frozen=True)
 class SemType:
@@ -122,7 +91,7 @@ class SemType:
         """Compute width in bytes for this semantic type."""
         if self.is_pointer:
             return 2
-        if self.is_struct and self.struct_info:
+        if self.struct_info is not None:    # (exactly the structs and unions have it)
             return self.struct_info.size
         base_lower: str = self.base.lower() if isinstance(self.base, str) else ""
         if base_lower == "byte":
@@ -142,7 +111,7 @@ class SemType:
     @property
     def is_long(self) -> bool:
         """True only for a LONG value (never for long^ or a struct)."""
-        return not self.is_pointer and not self.is_struct and self.base.upper() == "LONG"
+        return not self.is_pointer and self.base.upper() == "LONG"
 
     # Scale of pointer arithmetic: size of the element a pointer points to (1 for non-pointers).
     @property
@@ -161,7 +130,6 @@ class Symbol:
     is_const: bool
     const_value: int | None    
     is_array: bool
-    array_len: int | None   # DEPRECATED: use array_dims for multi-dim support
     init: object | None     # InitValue from AST
     address: int | None = None   # fixed address for HW ports
     is_volatile: bool = False       # true → reads cannot be optimized away
@@ -173,7 +141,6 @@ class Symbol:
     port_wr: bool = False           # #WR - port writable
     # Declaration modifiers
     is_keep: bool = False           # #KEEP - don't dead-strip this symbol
-    noexport: bool = False          # #NOEXPORT - do not export this symbol from .module
     export: bool = False            # #EXPORT - force export even from non-module
     force_zp: bool = False          # #ZP - must be placed in zero-page segment
     force_bss: bool = False         # #BSS - must be placed in BSS segment (never auto-ZP)
@@ -203,35 +170,17 @@ class Symbol:
         prefix = "__" if self.is_generated else "_"
         return f"{prefix}{self.name.upper()}"
     
+    # Size of an array in bytes.
     def get_total_array_size(self) -> int:
-        """Calculate total size in bytes for array (including element type width)"""
-        if not self.is_array:
-            return 0
-        
-        # Get element size based on type
-        element_width: int = self.type.width
-        
-        # Multiply by all dimension sizes
-        total: int = element_width
-        if self.array_dims:
-            # Check for any None values (should be resolved during semantic analysis)
-            if any(d is None for d in self.array_dims):
-                # Inferred dimension not resolved - can't calculate size
-                return 0
-            for dim in self.array_dims:
-                total *= dim
-        elif self.array_len:
-            # Backward compatibility with 1D array_len
-            total *= self.array_len
-        
-        return total
+        """Only for arrays: sema has replaced a [] by the size of the initializer."""
+        return self.type.width * prod(cast(list[int], self.array_dims))
 
 
 # Variables, constants and functions marked #NOEXPORT in a .module file belong to that file.
 def check_exported(private: dict[str, str], name: str, node) -> None:
     """private: name → file that owns it.  Nodes made by the compiler have no file name."""
     owner: str | None = private.get(name.upper())
-    used_in: str = getattr(node, "filename", "") or ""
+    used_in: str | None = getattr(node, "filename", None)
     if owner and used_in and used_in != owner:
         raise SemanticError(f"'{name}' is not exported by {os.path.basename(owner)} (#NOEXPORT)", node=node)
 
@@ -254,7 +203,7 @@ class SymbolTable:
     @staticmethod
     def _key(name: str) -> str:
         """Normalize symbol names for case-insensitive lookup."""
-        return name.upper() if isinstance(name, str) else name
+        return name.upper()
 
     def define(self, sym: Symbol, node=None) -> None:
         """Register a symbol and enforce definition constraints."""
@@ -307,12 +256,12 @@ class SymbolLookup(Protocol):
 class ProcSymbol:
     """Procedure signature and visibility metadata."""
     name: str
-    param_count: int = 0
-    required_params: int = 0  # params without defaults
-    param_types: list[SemType] = field(default_factory=list)  # per-parameter SemType for width validation
-    owner_file: str | None = None    # file where this proc was defined
-    exported: bool = True            # whether this proc is visible outside its owner file
-    interrupt: bool = False          # interrupt handler (#INTERRUPT), cannot be called
+    param_count: int
+    required_params: int             # params without defaults
+    param_types: list[SemType]       # per-parameter SemType for width validation
+    owner_file: str | None           # file where this proc was defined
+    exported: bool                   # whether this proc is visible outside its owner file
+    interrupt: bool                  # interrupt handler (#INTERRUPT), cannot be called
 
 
 class ProcTable:
@@ -384,9 +333,9 @@ class FuncSymbol:
     """Function signature metadata used during semantic checks."""
     name: str
     ret_type: SemType
-    param_count: int = 0
-    required_params: int = 0  # params without defaults
-    param_types: list[SemType] = field(default_factory=list)  # per-parameter SemType for width validation
+    param_count: int
+    required_params: int             # params without defaults
+    param_types: list[SemType]       # per-parameter SemType for width validation
 
 
 class FuncTable:

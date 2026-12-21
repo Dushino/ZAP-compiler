@@ -452,3 +452,26 @@ proc main()
     end
 end
 ;; error 10:25: FOR step must be a value, not a struct
+
+;; case negative-constant-below-a-byte  rule: TYPE-5
+byte b = -129
+proc main()
+end
+;; error 1:10: Constant value -129 does not fit in BYTE (-128 to 255)
+
+;; case negative-constant-below-a-word  rule: TYPE-5
+word w = -32769
+proc main()
+end
+;; error 1:10: Constant value -32769 does not fit in WORD (-32768 to 65535)
+
+;; case run-time-values-wrap-around  rule: TYPE-8
+byte b = 250
+word w = 65535
+long l = $FFFFFFFF
+proc main()
+    b += 10
+    w += 2
+    l += 3
+end
+;; expect b = 4, w = 1, l = 2

@@ -194,8 +194,18 @@ The order follows the risk: first where there is no model today.
       pointer is in the zero page. Dead code removed: the line maps of the errors (the identity since the preprocessor keeps the lines),
       `compile_source()`, unused branches of the configuration parser. `check_directives.py` and `namecombo.py` stay as matrices for
       `make certify` (step 20); the cases cover their rules.
-- [ ] **10. Declarations and initializers** (`sema.py`, `symbols.py`): all types × global / local / static / const × scalar /
-      array / nested / string / struct; too few, too many, too large.
+- [x] **10. Declarations and initializers** (`sema.py`, `symbols.py`): all types × global / local / static / const × scalar /
+      array / nested / string / struct; too few, too many, too large. (2026-12-21)
+      *Result:* all rules of TYPE, CONST, STATIC, ENUM, DECL, ARR, STRUCT and UNION have cases (152 new ones, the new file
+      `tests/cases/enums.zap`, more in `declarations`, `arrays`, `structs`, `values`, `initializers`, `calls`, `modules`); every reachable
+      message of `sema.py`, `symbols.py` and `initializers.py` has a case. Planted faults in the three files: 471 of 487 noticed (8 harmless ones with their reason in harmless.lst), before the
+      step 543 of 723; the rest are the procedure table and the `::` lookup of default values, which belong to step 13. Found:
+      `const byte N = sizeof(g)` with a global struct variable was rejected (the global variables are analysed in the loop of the
+      constants now), a variable or a constant array in the value of a constant had a misleading message, an unknown type of a field gave
+      "Expected type", the interpreter counted the rows of `byte a[][3] = "abcd"` (an error as in C), accepted a string as a block of
+      rows and did not carry out ZAP conditions inside of asm blocks. Dead code
+      removed: the enum branches of the struct analyzer (one analyzer for structs and unions), the places of errors from the debug maps,
+      five unused or duplicated fields of the symbols and the declarators.
 - [ ] **11. Expressions and conversions** (`sema_expr.py`, `constfold.py`, `codegen_expr.py`): the matrices of
       `generated_tests/combo` move onto the interpreter; constant and variable operands must give the same.
 - [ ] **12. Control flow** (`codegen_loops.py`, `switch`): limits of every counter type, steps, `break` / `continue`, nesting.

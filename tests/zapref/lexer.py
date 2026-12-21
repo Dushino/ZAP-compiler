@@ -280,9 +280,39 @@ class Lexer:
 
     # The lines of an assembler block; `end` stays.
     def read_asm(self) -> None:
-        """Nothing in them is changed."""
-        place = self.place()
-        end = re.compile(r"^[ \t]*end[ \t]*(;.*)?$", re.I | re.M).search(self.text, self.at)
-        if not end:
-            raise Rejected("BLOCK-5", place, "the asm block has no end")
-        self.tokens.append(Token("asm", self.skip(end.start() - self.at), place))
+        """The rest of the current line is the first one.  BLOCK-3, BLOCK-4: .ifdef, .ifndef, .else, .endif, .define and .undef belong to
+        ZAP also here; a line of a part that is not compiled is left out, and the first `end` of a compiled part ends the block (it stays
+        for the parser).  Everything else is not changed."""
+        place, lines = self.place(), []
+        while True:
+            if self.at >= len(self.text):
+                raise Rejected("BLOCK-5", place, "the asm block has no end")
+            stop = self.text.find("\n", self.at)
+            line = self.text[self.at:len(self.text) if stop < 0 else stop]
+            code = line.partition(";")[0].strip()
+            directive = re.fullmatch(r"\.(\w+)\b\s*(.*)", code)
+            name = directive[1].upper() if directive else ""
+            assembler = bool(self.conditions) and self.conditions[-1].get("asm", False)
+            if name.startswith("IF") and name not in ("IFDEF", "IFNDEF"):     # a condition of the assembler: it stays, with its .else
+                self.conditions.append({"place": self.place(), "active": self.active, "else": False, "asm": True})
+                if self.active:
+                    lines.append(line)
+            elif name in ("ELSE", "ELSEIF", "ENDIF") and assembler:
+                if name == "ENDIF":
+                    self.conditions.pop()
+                if self.active:
+                    lines.append(line)
+            elif name in PREPROCESSOR:
+                at = self.place(self.at + line.index("."))
+                words = directive[2].split() if directive else []
+                if self.active or name in CONDITIONS:
+                    if name == "DEFINE" and len(words) > 1:         # also a macro of the assembler: the line stays for it
+                        lines.append(line)
+                    self.preprocess(name, (words[0].upper() if words else ""), at)
+            elif self.active and code.upper() == "END":
+                self.skip(line.upper().index("END"))
+                break
+            elif self.active:
+                lines.append(line)
+            self.skip(len(line) + (stop >= 0))
+        self.tokens.append(Token("asm", "\n".join(lines), place))

@@ -322,3 +322,246 @@ proc main()
     p2 = {first(), 1}
 end
 ;; expect p1 = {byte $90, word 3}, p2 = {byte 5, word 1}
+
+;; case fields-without-gaps  rule: STRUCT-1, STRUCT-3, STRUCT-8
+struct Rec
+    byte a
+    word b
+    long c
+end
+Rec s = {1, $0302, $07060504}
+byte r1, r2
+proc main()
+    byte ^p = @s
+    r1 = p[2]
+    r2 = p[6]
+    s.b = $0908
+    r2 += p[1]
+end
+;; expect r1 = 3, r2 = 15
+
+;; case struct-of-255-bytes  rule: STRUCT-2
+struct Big
+    byte a[255]
+end
+Big b
+byte r
+proc main()
+    b.a[254] = 1
+    r = b.a[254]
+end
+;; expect r = 1
+
+;; case struct-of-256-bytes  rule: STRUCT-2
+struct Big
+    byte a[256]
+end
+proc main()
+end
+;; error 1:1: Struct 'BIG' is 256 bytes - maximum struct size is 255 bytes
+
+;; case field-of-an-unknown-type  rule: STRUCT-3
+struct Rec
+    Nothing n
+end
+proc main()
+end
+;; error 2:5: Unknown type 'NOTHING'
+
+;; case pointer-fields  rule: STRUCT-5, STRUCT-3
+struct Point
+    byte x
+    byte y
+end
+struct Holder
+    byte ^p
+    Point ^sp
+end
+byte data[4] = {1, 2, 3, 4}
+Point pt = {7, 8}
+Holder h
+byte r
+proc main()
+    h.p = @data
+    h.sp = @pt
+    r = h.p^ + h.p[2] + (h.p + 3)^ + h.sp^.y
+end
+;; expect r = 16
+
+;; case nested-lists-and-run-time-values  rule: STRUCT-6, STRUCT-7
+; A nested struct has its own list; the values are computed in the width of their field.
+struct Inner
+    word w
+end
+struct Outer
+    byte b
+    Inner in
+end
+byte k = 200
+proc main()
+    Outer o = {k + 100, {k + 100}}
+    g = o
+end
+Outer g
+;; expect g = {44, 44, 1}
+
+;; case too-few-values-for-a-struct  rule: STRUCT-6
+struct Rec
+    byte a
+    byte b
+end
+Rec r = {1}
+proc main()
+end
+;; error 5:5: Struct 'REC' has 2 field(s) but 1 value(s) provided
+
+;; case unknown-field  rule: STRUCT-8
+struct Rec
+    byte a
+end
+Rec s
+byte r
+proc main()
+    r = s.b
+end
+;; error 7:11: Struct 'REC' has no field 'B'
+
+;; case array-field-with-a-string  rule: STRUCT-11
+struct Named
+    byte name[4]
+    byte n
+end
+Named x = {"ab", 2}
+proc main()
+end
+;; expect x = {97, 98, 0, 0, 2}
+
+;; case array-field-with-a-wrong-list  rule: STRUCT-11
+struct Rec
+    byte a[2]
+end
+Rec x = {{1, 2, 3}}
+proc main()
+end
+;; error 4:10: Array initializer size mismatch: 3 value(s) for 2 element(s)
+
+;; case fields-of-elements  rule: STRUCT-12
+struct Point
+    byte x
+    byte y
+end
+Point items[3] = {{1, 2}, {3, 4}, {5, 6}}
+byte i = 2
+byte r
+proc main()
+    items[i].x += items[1].y
+    r = items[i].x
+end
+;; expect r = 9
+
+;; case array-of-structs-as-a-whole  rule: STRUCT-13
+struct Point
+    byte x
+end
+Point a[2], b[2]
+proc main()
+    a = b
+end
+;; error 6:5: Array-of-struct assignment is not supported; use a loop or pointer copy
+
+;; case field-of-a-result  rule: STRUCT-16
+; The function is called once for every use.
+struct Point
+    byte x
+    byte y
+end
+byte calls = 0
+func Point make(byte v)
+    calls += 1
+    return {v, v + 1}
+end
+byte r
+proc main()
+    r = make(3).y + make(10).x
+end
+;; expect r = 14, calls = 2
+
+;; case union-of-256-bytes  rule: UNION-6
+union U
+    byte a[256]
+end
+proc main()
+end
+;; error 1:1: Union 'U' is 256 bytes - maximum union size is 255 bytes
+
+;; case union-field-twice  rule: UNION-6
+union U
+    byte a
+    word a
+end
+proc main()
+end
+;; error 3:10: Duplicate field 'A' in union 'U'
+
+;; case port-union  rule: UNION-7
+;; writes $9000-$9001
+port union Reg #RD #WR
+    word w
+    byte b[2]
+end
+Reg dev @ $9000
+byte r
+proc main()
+    dev.w = $1234
+    r = dev.b[1]
+end
+;; expect r = $12
+
+;; case port-union-that-can-only-be-read  rule: UNION-7, PSTRUCT-1
+port union Reg #RD
+    word w
+    byte b[2]
+end
+Reg dev @ $9000
+proc main()
+    dev.w = 1
+end
+;; error 7:9: Write to read-only port
+
+;; case union-of-255-bytes  rule: UNION-6
+union U
+    byte a[255]
+    word w
+end
+byte n
+proc main()
+    n = sizeof(U)
+end
+;; expect n = 255
+
+;; case pointer-field-has-two-bytes  rule: STRUCT-1, STRUCT-3
+; Also a pointer to a struct that is defined later and one to the struct itself.
+struct Node
+    Node ^next
+    Leaf ^leaf
+    byte tag
+end
+struct Leaf
+    byte x
+end
+byte n
+Node first = {0, 0, 7}
+proc main()
+    n = sizeof(Node)
+end
+;; expect n = 5, first = {0, 0, 0, 0, 7}
+
+;; case size-of-an-array-of-structs-in-a-constant  rule: FN-6
+struct P
+    byte x
+end
+P many[2]
+const byte N = sizeof(many)
+proc main()
+end
+;; error 5:12: SIZEOF expects a struct type

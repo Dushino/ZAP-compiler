@@ -163,7 +163,7 @@ def evaluate_targets_once(routines: list, checker: Callable, writes: WriteAnalys
             count += 1
             name = f"_ONCE_{count}"
             table._symbols[table._key(name)] = Symbol(
-                name=name, type=t, is_const=False, const_value=None, is_array=False, array_len=None, init=None,
+                name=name, type=t, is_const=False, const_value=None, is_array=False, init=None,
                 proc_name=routine.ast.name)
             return name
 

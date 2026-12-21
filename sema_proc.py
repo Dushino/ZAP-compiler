@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 from ast_nodes import CallStmt, Declaration, FuncDecl, Parameter, ProcDecl, ReturnStmt
 from ast_walker import walk_stmt
-from symbols import StructFieldInfo, Symbol, SymbolTable, ProcTable, ProcSymbol, ScopedSymbolTable, SymbolLookup
+from symbols import StructRegistry, StructFieldInfo, Symbol, SymbolTable, ProcTable, ProcSymbol, ScopedSymbolTable, SymbolLookup
 from errors import SemanticError
 from sema import DeclarationAnalyzer
 from sema_shared import (
@@ -172,10 +172,9 @@ class ProcAnalyzer:
         # Analyze local variable declarations.
         decl_an = DeclarationAnalyzer(
             local_symtab,
-            self.struct_registry,
+            cast(StructRegistry, self.struct_registry),
             self.func_table,
             global_symtab=global_symtab,
-            debug_info=self.debug,
         )
         for d in proc.locals:
             decl_an.analyze(d)

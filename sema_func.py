@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 from ast_nodes import Declaration, FuncDecl, Parameter, ReturnStmt
 from sema_types import ExprType
-from symbols import StructFieldInfo, Symbol, SymbolTable, ScopedSymbolTable, SymbolLookup, SemType, FuncTable, FuncSymbol
+from symbols import StructRegistry, StructFieldInfo, Symbol, SymbolTable, ScopedSymbolTable, SymbolLookup, SemType, FuncTable, FuncSymbol
 from errors import SemanticError
 from sema import DeclarationAnalyzer
 from sema_expr import ExprTypeChecker
@@ -84,10 +84,9 @@ class FuncAnalyzer:
         # Analyze local variable declarations.
         decl_an = DeclarationAnalyzer(
             local_symtab,
-            self.struct_registry,
+            cast(StructRegistry, self.struct_registry),
             self.func_table,
             global_symtab=global_symtab,
-            debug_info=self.debug,
         )
         for d in func.locals:
             decl_an.analyze(d)

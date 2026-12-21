@@ -36,9 +36,9 @@ Source file (.zap)
      │
      ▼
 4. Semantic Analysis
-   ├── EnumAnalyzer     sema.py             ┐ enums, structs / unions and scalar constants in
-   ├── StructAnalyzer   sema.py             ┘ any order (_analyze_compile_time_decls)
-   ├── DeclarationAnalyzer sema.py          Resolves global variable/const/array/port declarations
+   ├── EnumAnalyzer     sema.py             ┐ enums, structs / unions, constants and global
+   ├── StructAnalyzer   sema.py             │ variables in any order (_analyze_global_decls)
+   ├── DeclarationAnalyzer sema.py          ┘ global variable/const/array/port declarations
    ├── ProcAnalyzer     sema_proc.py        Registers and type-checks procedure bodies
    ├── FuncAnalyzer     sema_func.py        Registers and type-checks function bodies;
    │                                        validates return type against declaration

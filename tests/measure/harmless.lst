@@ -92,3 +92,21 @@ module_names.py | _renamed_key | return (names.get(key[0].upper(), key[0]), *key
     The same as the line above.
 module_system.py | ModuleSystem.parse_file | new_procs.append(replace(p, name=new_name, keep=True, noexport=True)) | True -> False
     #KEEP of a constructor (the reference says it has one): the start code calls it, so it stays without the modifier as well.
+symbols.py | StructFieldInfo | @dataclass(frozen=True) | True -> False
+    Frozen only forbids changes; nothing changes a field description or uses it as a key.
+symbols.py | StructInfo | @dataclass(frozen=True) | True -> False
+    Frozen only forbids changes; nothing changes a struct description or uses it as a key.
+symbols.py | SemType | @dataclass(frozen=True) | True -> False
+    Frozen only forbids changes; nothing changes a type or uses it as a key (dataclasses.replace makes new ones).
+symbols.py | Symbol | port_rd: bool = False           # #RD - port readable | False -> True
+    Read only for port symbols (`is_port`), and only the declaration analyzer makes them, with both values.
+symbols.py | Symbol | port_wr: bool = False           # #WR - port writable | False -> True
+    Read only for port symbols (`is_port`), and only the declaration analyzer makes them, with both values.
+symbols.py | Symbol | is_keep: bool = False           # #KEEP - don't dead-strip this symbol | False -> True
+    Only declarations have #KEEP, the declaration analyzer passes it. The other global symbols are the RETBUF_ buffers of struct
+    results: in ZAP_EXPORTS a data label changes nothing, asm_flow uses the list for code that may be entered from outside.
+symbols.py | Symbol | export: bool = False            # #EXPORT - force export even from non-module | False -> True
+    Only declarations have #EXPORT, the declaration analyzer passes it. The other global symbols are the RETBUF_ buffers of struct
+    results: in ZAP_EXPORTS a data label changes nothing, asm_flow uses the list for code that may be entered from outside.
+sema.py | _const_sizeof | registry: StructRegistry = cast(StructRegistry, struct_registry or _from_global_symtab(symtab, 'struct_registry')) | without operand 1 of 'or'
+    There is one registry of structs: a caller passes the same one that the global symbol table has.

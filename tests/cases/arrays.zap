@@ -161,3 +161,271 @@ proc main()
     s = items[(ba[1] >> 60000 | 1)].at.x
 end
 ;; expect r = 10, s = 14
+
+;; case elements-of-every-type  rule: ARR-1, ARR-7
+struct Point
+    byte x
+    word y
+end
+union Both
+    word w
+    byte b[2]
+end
+byte bs[2] = {1, 2}
+word ws[2] = {300, 400}
+long ls[2] = {70000, 5}
+byte ^ps[2] = {@bs[0], @bs[1]}
+Point pts[2] = {{1, 2}, {3, 4}}
+Both us[2] = {{$1234}, {$5678}}
+byte r1, r3, r4
+word r2
+long r5
+proc main()
+    bs[1] = 7
+    r1 = bs[1] + ps[0]^
+    r2 = ws[1] - ws[0]
+    r3 = pts[1].x + low(pts[1].y)
+    r4 = us[1].b[1]
+    r5 = ls[0] + ls[1]
+end
+;; expect r1 = 8, r2 = 100, r3 = 7, r4 = $56, r5 = 70005
+
+;; case size-zero  rule: ARR-2
+byte a[0]
+proc main()
+end
+;; error 1:6: Array dimension must be positive
+
+;; case size-from-a-variable  rule: ARR-2
+byte n = 3
+byte a[n]
+proc main()
+end
+;; error 2:6: 'N' is not a const
+
+;; case too-few-values  rule: ARR-4
+byte a[3] = {1, 2}
+proc main()
+end
+;; error 1:8: Array initializer size mismatch: 2 value(s) for 3 element(s)
+
+;; case too-many-values  rule: ARR-4
+byte a[2] = {1, 2, 3}
+proc main()
+end
+;; error 1:8: Array initializer size mismatch: 3 value(s) for 2 element(s)
+
+;; case one-number-for-an-array  rule: ARR-6
+byte a[10] = 0
+proc main()
+end
+;; error 1:6: Invalid array initializer
+
+;; case long-index  rule: ARR-9
+byte a[3]
+long l = 1
+byte r
+proc main()
+    r = a[l]
+end
+;; error 5:11: Array index must be BYTE or WORD, use LOWW() for a LONG value
+
+;; case pointer-index  rule: ARR-9
+byte a[3]
+byte ^p = @a
+byte r
+proc main()
+    r = a[p]
+end
+;; error 5:11: Array index must be BYTE or WORD, not a pointer
+
+;; case constant-index-of-a-long-type  rule: ARR-9
+; The value of a constant decides: 70000 - 69999 is 1.
+byte a[3] = {4, 5, 6}
+const long BIG = 70000
+byte r
+proc main()
+    r = a[BIG - 69999]
+end
+;; expect r = 5
+
+;; case constant-index-outside  rule: ARR-10
+byte a[3]
+byte r
+proc main()
+    r = a[3]
+end
+;; error 4:11: Array index 3 is out of bounds for array dimension 0 with size 3
+
+;; case negative-constant-index  rule: ARR-10
+byte a[3]
+byte r
+proc main()
+    r = a[-1]
+end
+;; error 4:11: Array index cannot be negative: -1
+
+;; case order-of-the-dimensions  rule: ARR-11, ARR-13
+; The last index changes first; one list for every row, or all values in a row.
+byte g[2][3] = {{1, 2, 3}, {4, 5, 6}}
+byte flat[2][3] = {1, 2, 3, 4, 5, 6}
+byte r1, r2, r3
+proc main()
+    byte ^p = @g
+    r1 = p[4]
+    r2 = flat[1][2]
+    r3 = g[1][0]
+end
+;; expect r1 = 5, r2 = 6, r3 = 4
+
+;; case array-of-65536-bytes  rule: ARR-12
+byte a[65536]
+proc main()
+end
+;; error 1:6: Array 'A' has 65536 bytes, more than fit into memory
+
+;; case array-behind-the-memory  rule: ARR-12
+byte a[2] @ $FFFF
+proc main()
+end
+;; error 1:13: 'A' has 2 bytes at $FFFF and ends behind $FFFF
+
+;; case first-size-left-out  rule: ARR-15, ARR-3
+; The size of the first dimension comes from the list: three rows.
+byte rows[][2] = {{1, 2}, {3, 4}, {5, 6}}
+byte r
+word n
+proc main()
+    r = rows[2][1]
+    n = @rows[2][1] - @rows
+end
+;; expect r = 6, n = 5
+
+;; case second-size-left-out  rule: ARR-15
+byte rows[2][] = {{1, 2}, {3, 4}}
+proc main()
+end
+;; error 1:6: Only the size of the first dimension can be left out
+
+;; case row-of-an-array  rule: ARR-16
+byte grid[3][2] = {{1, 2}, {3, 4}, {5, 6}}
+byte r
+proc main()
+    byte ^row = grid[2]
+    r = row[1]
+end
+;; expect r = 6
+
+;; case string-for-a-word-array  rule: ARR-21
+word w[3] = "ab"
+proc main()
+end
+;; error 1:13: String only allowed for byte array
+
+;; case size-with-a-call  rule: ARR-2
+func byte f()
+    return 2
+end
+byte a[f()]
+proc main()
+end
+;; error 4:6: Constant expression required
+
+;; case array-without-a-size-and-a-list  rule: ARR-3
+byte a[]
+proc main()
+end
+;; error 1:6: Array size required
+
+;; case size-from-a-flat-list  rule: ARR-3
+byte a[] = {5, 6, 7}
+byte n
+proc main()
+    n = a[2]
+end
+;; expect n = 7
+
+;; case size-from-a-flat-list-limits-the-index  rule: ARR-3, ARR-10
+byte a[] = {5, 6, 7}
+proc main()
+    a[3] = 1
+end
+;; error 3:7: Array index 3 is out of bounds for array dimension 0 with size 3
+
+;; case rows-from-a-flat-list  rule: ARR-3, ARR-13
+byte m[][2] = {1, 2, 3, 4}
+byte n
+proc main()
+    n = m[1][1]
+end
+;; expect n = 4
+
+;; case rows-from-a-flat-list-limit-the-index  rule: ARR-3, ARR-10
+byte m[][2] = {1, 2, 3, 4}
+proc main()
+    m[2][0] = 1
+end
+;; error 3:7: Array index 2 is out of bounds for array dimension 0 with size 2
+
+;; case flat-list-without-full-rows  rule: ARR-4
+; The number of rows is rounded up, then every row needs all of its values.
+byte m[][2] = {1, 2, 3}
+proc main()
+end
+;; error 2:6: Array initializer size mismatch: 3 value(s) for 4 element(s)
+
+;; case dimension-of-one  rule: ARR-2
+byte a[1] = {9}
+byte n
+proc main()
+    n = a[0]
+end
+;; expect n = 9
+
+;; case string-for-pointers  rule: ARR-21
+byte ^p[] = "abc"
+proc main()
+end
+;; error 1:13: String only allowed for byte array
+
+;; case string-for-rows-without-their-number  rule: ARR-3, ARR-15
+; A string alone gives only the size of an array with one dimension, as in C; rows need a list: {"ab"}.
+byte a[][3] = "ab"
+proc main()
+end
+;; error 2:6: Array size required
+
+;; case string-for-a-block-of-rows  rule: ARR-19
+; A string is a row (the last dimension), not a block of several rows.
+byte cube[2][2][3] = {"ab", {"c", "d"}}
+proc main()
+end
+;; error 2:23: Initializer of an array must be a list
+
+;; case string-that-fills-the-array  rule: ARR-17, ARR-18
+byte a[3] = "ab"
+proc main()
+end
+;; expect a = {97, 98, 0}
+
+;; case string-without-room-for-its-zero  rule: ARR-18
+byte a[3] = "abc"
+proc main()
+end
+;; error 1:6: String length 3 + 1 = 4 exceeds array size 3
+
+;; case size-with-a-complement  rule: ARR-2, CONST-12
+; A size has 16 bits: ~$FFF0 is 15.
+byte a[~$FFF0]
+proc main()
+    a[15] = 1
+end
+;; error 4:7: Array index 15 is out of bounds for array dimension 0 with size 15
+
+;; case array-of-65535-bytes  rule: ARR-12
+; The largest array without an address (only compiled: it does not fit beside the program).
+;; compile
+byte a[65535]
+proc main()
+    a[65534] = 1
+end

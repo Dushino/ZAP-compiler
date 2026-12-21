@@ -2903,6 +2903,7 @@ byte weights[2][3] = {
 byte flat[2][3] = {1, 2, 3, 4, 5, 6}        ; the same values
 byte rows[][3] = {{1, 2, 3}, {4, 5, 6}}     ; only the first size can be left out
 byte text[2][3] = "abcd"                    ; a string fills the array in memory order, the rest is 0
+byte lines[][3] = {"ab", "cd"}              ; 2 rows; a string alone needs all sizes, as in C
 const byte names[][6] = {"one", "two", "three"}     ; a string for every row, the rest of a row is 0
 ```
 
@@ -2911,7 +2912,8 @@ const byte names[][6] = {"one", "two", "three"}     ; a string for every row, th
   [array fields](#array-fields) of structs. Only a string may be shorter than the array; it needs a place for its
   terminating 0.
 - Lists and values cannot be mixed in one list: `{{1, 2}, 3, 4}`. Strings and lists can: `{"ab", {1, 2, 3}}`.
-- In an array of `byte` a string is a row of characters. In an array of `word` or of pointers it is the address of the text:
+- In an array of `byte` a string is a row of characters, never a block of several rows: `{"ab", {"c", "d"}}` for a
+  `byte cube[2][2][3]` is an error. In an array of `word` or of pointers it is the address of the text:
   `byte ^names[2] = {"one", "two"}`. Such a table needs only as much memory as the texts, plus 2 bytes for each of them.
 
 #### Partial Subscripting

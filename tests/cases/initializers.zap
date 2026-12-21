@@ -330,3 +330,118 @@ proc main()
     guard = pointers[0]^
 end
 ;; expect bytes = {5, 6, 2, 10}, words = {1000, 1005, 3}, longs = {1000, 100005}, guard = 6, behind = 85
+
+;; case string-as-one-element  rule: ARR-21
+byte a[2] = {"A", 1}
+proc main()
+end
+;; error 1:14: A string cannot be one element of a BYTE array (one character is 'A')
+
+;; case list-for-a-scalar-field  rule: STRUCT-6
+struct P
+    byte x
+    byte y
+end
+P pt = {{1}, 2}
+proc main()
+end
+;; error 5:9: Initializer of a scalar must be an expression
+
+;; case number-for-an-array-field  rule: STRUCT-11
+struct S
+    byte a[2]
+end
+S st = {5}
+proc main()
+end
+;; error 4:9: Initializer of an array must be a list
+
+;; case list-for-a-scalar  rule: ARR-6
+byte b = {1}
+proc main()
+end
+;; error 1:6: List initializer for scalar
+
+;; case string-for-a-scalar  rule: ARR-21, CHAR-3
+byte b = "x"
+proc main()
+end
+;; error 1:6: String initializer for scalar
+
+;; case empty-list  rule: ARR-3
+byte a[] = {}
+proc main()
+end
+;; error 1:12: Array initializer must have at least one element
+
+;; case number-for-a-union-field  rule: UNION-3, STRUCT-6
+; A union in a list has its own list, like a nested struct.
+union U
+    byte b
+    word w
+end
+struct S
+    U u
+    byte c
+end
+S st = {5, 1}
+proc main()
+end
+;; error 10:9: Initializer of union 'U' must be a list
+
+;; case union-field-with-two-values  rule: UNION-3
+; The message points to the inner list.
+union U
+    byte b
+    word w
+end
+struct S
+    U u
+    byte c
+end
+S st = {{1, 2}, 3}
+proc main()
+end
+;; error 10:9: Union 'U' takes one value, for its first field or for a named one { .FIELD = value }
+
+;; case named-value-for-an-array-of-unions  rule: UNION-5
+; A name belongs to the list of one union, not to the list of an array.
+union U
+    byte b
+    word w
+end
+U a[2] = {.b = 1}
+proc main()
+end
+;; error 6:10: Only a value for a union can name its field
+
+;; case named-value-for-a-pointer-to-a-union  rule: UNION-5
+union U
+    byte b
+    word w
+end
+U ^p[1] = {{.b = 1}}
+proc main()
+end
+;; error 5:12: Only a value for a union can name its field
+
+;; case named-value-for-a-byte-field  rule: UNION-5
+struct S
+    byte x
+    byte y
+end
+S st = {{.x = 1}, 2}
+proc main()
+end
+;; error 5:9: Only a value for a union can name its field
+
+;; case list-for-a-pointer-to-a-struct  rule: STRUCT-6
+; A pointer is a scalar, also one to a struct.
+struct P
+    byte x
+    byte y
+end
+P ^ptr = {1, 2}
+proc main()
+end
+;; error 6:4: List initializer for scalar

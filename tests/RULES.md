@@ -516,7 +516,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Array Initialization](../docs/ZAP_LANGUAGE_REFERENCE.md#array-initialization)
 
-- **ARR-3** (+) With `[]` the size is the number of values in the list.
+- **ARR-3** (+-) With `[]` the size is the number of values in the list; with several dimensions the number of rows of a list of rows or of a list of all values. A string alone gives only the size of an array with one dimension, as in C.
 - **ARR-4** (-) With a size the list has exactly as many values.
 - **ARR-5** (+) The values can be computed at run time.
 - **ARR-6** (-) One number is no initializer for an array: `byte a[10] = 0`.
@@ -545,7 +545,7 @@ The sign behind the number says what the tests have to show:
 
 - **ARR-17** (+) A string initializes an array of `byte`: its characters, a 0 behind them, and 0 up to the end of the array.
 - **ARR-18** (-) A string with its 0 has to fit into the array or row.
-- **ARR-19** (+) In a list for an array of `byte` with several dimensions a string is a row; strings and lists can be mixed.
+- **ARR-19** (+-) In a list for an array of `byte` with several dimensions a string is a row (of the last size), not a block of rows; strings and lists can be mixed. A string alone fills all dimensions in the order of the memory.
 - **ARR-20** (+) In a list for `word` or pointers a string is the address of its text.
 - **ARR-21** (-) A string is only for `byte` arrays, not for a scalar or an array of another type.
 

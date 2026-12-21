@@ -1406,7 +1406,6 @@ class CodeGen:
             is_const=False,
             const_value=None,
             is_array=False,
-            array_len=None,
             init=None,
             address=None,
             is_volatile=False,
@@ -3952,10 +3951,6 @@ class CodeGen:
             else:
                 # Some dimensions were inferred - can't do stride calculation
                 return []
-        elif sym.array_len:
-            # 1D array (backward compat)
-            return [sym.array_len]
-        
         return []
 
     def _calculate_element_width(self, sym: Symbol) -> int:
@@ -5336,7 +5331,7 @@ class CodeGen:
                 asym: Symbol = self.current_symtab.lookup(base.name)
                 size = self._calculate_element_width(asym)
                 if asym.is_array:
-                    dims = list(asym.array_dims or [asym.array_len])
+                    dims = list(cast(list[int], asym.array_dims))
                     label, pointer, off, terms = self._analyse_location(base)
                 else:
                     dims = [None]

@@ -290,6 +290,8 @@ class Parser:
             elif self.cur.type == TOK_IDENT and self.cur.value.upper() in self.struct_names:
                 field_type_name = self.cur.value
                 self.advance()
+            elif self.cur.type == TOK_IDENT:
+                self.error(f"Unknown type '{self.cur.value.upper()}'")       # (as for variables, STRUCT-3)
             else:
                 self.error(
                     f"Expected type in {kind_name} field, got "
@@ -859,9 +861,6 @@ class Parser:
                     array_sizes.append(None)        # [] → size from the initializer
                 _expect_sqb("]")  # closing ]
 
-            # For backward compatibility, keep array_size for single dimension
-            array_size = array_sizes[0] if len(array_sizes) == 1 else None
-
             init = None
             address = None
 
@@ -904,13 +903,11 @@ class Parser:
             return Declarator(
                 name=name,
                 is_pointer=_decl_is_ptr,
-                array_size=array_size,
                 address=address,
                 initializer=init,
                 array_sizes=array_sizes if array_sizes else None,
                 line=decl_line,
                 col=decl_col,
-                is_static=is_static,
                 filename=self.filename,
             )
 
