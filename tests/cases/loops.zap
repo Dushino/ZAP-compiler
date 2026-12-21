@@ -191,3 +191,172 @@ proc main()
     end
 end
 ;; expect passes = 4, i = 12
+
+;; case byte-array-beyond-a-page  rule: FOR-1, ARR-7
+byte ba[300]
+word i, sum
+proc main()
+    for i = 0 to 300
+        ba[i] = i * 7 + 3
+    end
+    sum = 0
+    for i = 0 to 300
+        sum += ba[i]
+    end
+end
+;; expect sum = 37602
+
+;; case word-array-with-a-byte-counter  rule: FOR-1, ARR-7
+word wa[200]
+byte i
+word sum
+proc main()
+    for i = 0 to 200
+        wa[i] = i * 300 + 1
+    end
+    sum = 0
+    for i = 0 to 200
+        sum += wa[i]
+    end
+end
+;; expect sum = 6424
+
+;; case neighbours-in-a-small-array  rule: ARR-7
+byte sb[10]
+byte d[9]
+byte i, s
+proc main()
+    for i = 0 to 10
+        sb[i] = i * 3
+    end
+    s = 0
+    for i = 0 to 9
+        d[i] = sb[i + 1] - sb[i]
+        s += sb[i + 1]
+    end
+end
+;; expect d = {3, 3, 3, 3, 3, 3, 3, 3, 3}, s = 135
+
+;; case long-elements-in-a-loop  rule: ARR-1, FOR-1
+long la[5]
+byte i
+long total
+proc main()
+    total = 0
+    for i = 0 to 5
+        la[i] = i * 100000
+        total += la[i]
+    end
+end
+;; expect la = {long 0, 100000, 200000, 300000, 400000}, total = long 1000000
+
+;; case counting-down-through-an-array  rule: FOR-3
+byte a[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
+byte i, s
+proc main()
+    s = 0
+    for i = 9 to 0 step -1
+        s += a[i]
+    end
+end
+;; expect s = 54
+
+;; case two-arrays-with-one-index  rule: ARR-7
+word src[150], dst[150]
+word i, last, sum
+proc main()
+    for i = 0 to 150
+        src[i] = i
+    end
+    sum = 0
+    for i = 0 to 150
+        dst[i] = src[i] + 1
+        sum += dst[i]
+    end
+    last = dst[149]
+end
+;; expect last = 150, sum = 11325
+
+;; case every-second-struct  rule: FOR-2, STRUCT-12
+struct T
+    byte x
+    word y
+    byte z
+end
+T ts[30]
+byte i
+word sum
+proc main()
+    sum = 0
+    for i = 0 to 30 step 2
+        ts[i].y = i * 10
+        sum += ts[i].y
+    end
+end
+;; expect sum = 2100
+
+;; case while-with-a-word-index  rule: WHILE-1, ARR-8
+byte ba[260]
+word i
+byte last, at_255
+proc main()
+    i = 0
+    while i < 260
+        ba[i] = low(i)
+        i += 1
+    end
+    last = ba[259]
+    at_255 = ba[255]
+end
+;; expect last = 3, at_255 = 255
+
+;; case call-in-a-loop-body  rule: ARR-7
+byte a[5] = {1, 2, 3, 4, 5}
+byte i
+func byte twice(byte x)
+    return x * 2
+end
+proc main()
+    for i = 0 to 5
+        a[i] = twice(a[i])
+    end
+end
+;; expect a = {2, 4, 6, 8, 10}
+
+;; case nested-loops-over-a-grid  rule: ARR-11
+byte g[4][5]
+byte i, j, corner
+word total
+proc main()
+    total = 0
+    for i = 0 to 4
+        for j = 0 to 5
+            g[i][j] = i * 10 + j
+            total += g[i][j]
+        end
+    end
+    corner = g[3][4]
+end
+;; expect corner = 34, total = 340
+
+;; case counter-changed-through-a-pointer  rule: FOR-11
+byte a[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+byte i
+byte ^pi = @i
+proc main()
+    for i = 0 to 10
+        a[i] = 1
+        pi^ = i + 1
+    end
+end
+;; expect a = {1, 0, 1, 0, 1, 0, 1, 0, 1, 0}
+
+;; case long-counter-as-an-index  rule: FOR-8, ARR-8
+long l
+byte a[5]
+proc main()
+    for l = 0 to 5
+        a[loww(l)] = low(l) + 1
+    end
+end
+;; expect a = {1, 2, 3, 4, 5}

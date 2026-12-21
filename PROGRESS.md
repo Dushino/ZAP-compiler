@@ -2,7 +2,9 @@
 
 ## Test base, step 12: control flow (from 2026-12-21)
 
-- Cases for every rule of IF, SWITCH, WHILE, FOR and ASSIGN (`statements.zap`, `loops.zap`).
+- Cases for every rule of IF, SWITCH, WHILE, FOR and ASSIGN (`statements.zap`, `loops.zap`), and 12 loops over arrays for the planner of
+  hidden pointers (pages, element sizes 1 / 2 / 4 / structs, offsets, two arrays, counting down, steps, while, calls, nested loops,
+  counters changed through a pointer, long counters). Planted faults in `codegen_loops.py` with the cases alone: 700 of 1560.
 - Bugs: two `default` without a statement between them were merged into one and accepted (the parser keeps a second one as a case of
   its own, sema reports it); `break` and `continue` outside of a loop were reported only by the code generator, so a routine that
   nobody calls was accepted (sema knows whether a loop or switch encloses them: `_Exits.breakable` / `continuable`).
