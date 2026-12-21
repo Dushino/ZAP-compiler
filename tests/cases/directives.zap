@@ -73,3 +73,19 @@ end
 ;; info 36:5: 8
 ;; warning 38:9: 9
 ;; expect a = 5, b = 9, c = 6, d = 5, e = 10
+
+;; case symbol-of-the-processor  rule: DIR-3
+;; only default, O1
+.ifdef 6502
+byte cpu = 1
+.else
+byte cpu = 2
+.endif
+.ifdef 65C02
+byte other = 3
+.else
+byte other = 4
+.endif
+proc main()
+end
+;; expect cpu = 2, other = 3

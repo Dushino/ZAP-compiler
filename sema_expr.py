@@ -4,9 +4,10 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
+from dataclasses import replace
 from typing import Literal, cast
 from symbols import FuncSymbol, SemType, Symbol, StructInfo, SymbolLookup, SymbolTable, FuncTable, find_enum, type_key
-from constfold import const_width, fold_expr
+from constfold import const_width, eval_binary, eval_unary, fitting_value, fold_expr, stored_value
 from constsubst import subst_const
 from errors import NotConstantError, SemanticError, warn_once
 from sema import const_literal
@@ -76,11 +77,58 @@ class ExprTypeChecker:
         except NotConstantError:
             return None
 
+    # Type of a constant: the smallest one that holds its value (-128..255 → BYTE).
+    @staticmethod
+    def _constant_type(value: IntLiteral) -> ExprType:
+        """A constant part of an expression counts by its value, not by the types of its operands."""
+        return ExprType(SemType({1: "BYTE", 2: "WORD", 4: "LONG"}[const_width(value)], False), ExprKind.VALUE, value)
+
     def check(self, expr, read_check_enabled: bool = True) -> ExprType:
-        """Type-check an expression and return its semantic type info."""
+        """Type-check an expression and return its semantic type info, with the value of a constant."""
+        result: ExprType = self._check(expr, read_check_enabled)
+        if result.constant is None and result.kind == ExprKind.VALUE and isinstance(expr, (Identifier, FieldAccess, CallExpr)):
+            try:
+                return replace(result, constant=const_literal(expr, self.symtab, self.struct_registry))
+            except NotConstantError:
+                pass
+        return result
+
+    # Types of two operands, constants by their value.
+    def _operands(self, expr: BinaryExpr, lt: ExprType, rt: ExprType) -> tuple[SemType, SemType]:
+        """A constant above 32 bits has no type; it is only possible inside of a constant expression."""
+        types: list[SemType] = []
+        for side, t, other in ((expr.left, lt, rt), (expr.right, rt, lt)):
+            if t.constant is not None and other.constant is None and not t.constant.complement and stored_value(t.constant.value, 4) is None:
+                fitting_value(t.constant.value, 4, side)
+            types.append(self._constant_type(t.constant).sem_type if t.constant is not None else t.sem_type)
+        return types[0], types[1]
+
+    # Type of a comparison, && and ||.
+    def _truth_type(self, expr: BinaryExpr, lt: ExprType, rt: ExprType) -> ExprType:
+        """0 or 1"""
+        self._operands(expr, lt, rt)
+        return ExprType(SemType("BYTE", False), ExprKind.VALUE)
+
+    # Type of an operation with numbers.
+    def _arithmetic_type(self, expr: BinaryExpr, lt: ExprType, rt: ExprType) -> ExprType:
+        """The operation itself is computed when both operands are constants."""
+        left, right = self._operands(expr, lt, rt)
+        if lt.constant is not None and rt.constant is not None:
+            value = eval_binary(expr.op, lt.constant, rt.constant, node=expr)
+            if value is not None:
+                return self._constant_type(value)
+            # None: / % >> of a negative number depend on the width of the expression, which is at least that of the operands.
+            # The operation is computed at run time, so its operands have at most 32 bits (EXPR-8).
+            for side, t in ((expr.left, lt), (expr.right, rt)):
+                if t.constant is not None and not t.constant.complement and stored_value(t.constant.value, 4) is None:
+                    fitting_value(t.constant.value, 4, side)
+        return ExprType(promote(left, right), ExprKind.VALUE)
+
+    # The work of check().
+    def _check(self, expr, read_check_enabled: bool) -> ExprType:
+        """One expression; its parts are checked with check()."""
         if isinstance(expr, IntLiteral):
-            # Smallest type that holds the two's complement bit pattern (-128..255 → BYTE)
-            return ExprType(SemType({1: "BYTE", 2: "WORD", 4: "LONG"}[const_width(expr)], False), ExprKind.VALUE)
+            return self._constant_type(expr)
 
         if isinstance(expr, StringLiteral):
             # String literals evaluate to a pointer to constant byte data
@@ -289,13 +337,13 @@ class ExprTypeChecker:
             if op in {
                 BinOp.ADD, BinOp.SUB, BinOp.MUL, BinOp.DIV, BinOp.MOD
             }:
-                if op in {BinOp.DIV, BinOp.MOD} and self._constant(expr.right) == 0:
+                if op in {BinOp.DIV, BinOp.MOD} and rt.constant is not None and rt.constant.value == 0:
                     raise SemanticError("Division by zero", node=expr.right)
                 
                 if lt.kind == ExprKind.ADDR or rt.kind == ExprKind.ADDR:
                     for side, t in ((expr.left, lt), (expr.right, rt)):
                         if t.kind == ExprKind.VALUE and op in {BinOp.ADD, BinOp.SUB}:
-                            self._check_not_long(side, t.sem_type, "Offset of a pointer")
+                            self._check_not_long(side, t, "Offset of a pointer")
                     if op == BinOp.ADD:
                         if lt.kind == ExprKind.ADDR and rt.kind == ExprKind.VALUE:
                             return ExprType(lt.sem_type, ExprKind.ADDR)
@@ -314,7 +362,7 @@ class ExprTypeChecker:
 
                     raise SemanticError("Invalid pointer arithmetic", node=expr)
 
-                return ExprType(promote(lt.sem_type, rt.sem_type), ExprKind.VALUE)
+                return self._arithmetic_type(expr, lt, rt)
 
             # relational
             if op in {
@@ -339,21 +387,22 @@ class ExprTypeChecker:
                         _is_zero = isinstance(non_ptr_node, IntLiteral) and non_ptr_node.value == 0
                         if not (_is_word or _is_zero):
                             raise SemanticError("Invalid pointer comparison", node=expr)
+                    return ExprType(SemType("BYTE", False), ExprKind.VALUE)
 
-                return ExprType(SemType("BYTE", False), ExprKind.VALUE)
+                return self._arithmetic_type(expr, lt, rt) if lt.constant and rt.constant else self._truth_type(expr, lt, rt)
 
             # logical
             if op in {BinOp.LAND, BinOp.LOR}:
                 # a pointer is true when it is not 0, as in C
-                return ExprType(SemType("BYTE", False), ExprKind.VALUE)
+                return self._arithmetic_type(expr, lt, rt) if lt.constant and rt.constant else self._truth_type(expr, lt, rt)
 
             # bitwise
             if op in {BinOp.BAND, BinOp.BOR, BinOp.BXOR, BinOp.LSHIFT, BinOp.RSHIFT}:
                 if lt.kind != ExprKind.VALUE or rt.kind != ExprKind.VALUE:
                     raise SemanticError("Bitwise operator requires values", node=expr)
-                if op in {BinOp.LSHIFT, BinOp.RSHIFT} and (self._constant(expr.right) or 0) < 0:
+                if op in {BinOp.LSHIFT, BinOp.RSHIFT} and rt.constant is not None and rt.constant.value < 0:
                     raise SemanticError("Negative shift count", node=expr)
-                return ExprType(promote(lt.sem_type, rt.sem_type), ExprKind.VALUE)
+                return self._arithmetic_type(expr, lt, rt)
 
         # unary operators
         if isinstance(expr, UnaryExpr):
@@ -390,10 +439,12 @@ class ExprTypeChecker:
             if t.kind != ExprKind.VALUE and t.kind != ExprKind.ADDR:
                 raise SemanticError("Unary operator requires value", node=expr)
             
+            if expr.op in {UnOp.BNOT, UnOp.NEG} and t.sem_type.is_pointer:
+                raise SemanticError(f"Operator '{expr.op.value}' cannot be used with a pointer", node=expr)
+            if t.constant is not None:
+                return self._constant_type(eval_unary(expr.op, t.constant, node=expr))
             # For bitwise NOT (~) and arithmetic negation (-), preserve the operand type
             if expr.op in {UnOp.BNOT, UnOp.NEG}:
-                if t.sem_type.is_pointer:
-                    raise SemanticError(f"Operator '{expr.op.value}' cannot be used with a pointer", node=expr)
                 return ExprType(t.sem_type, ExprKind.VALUE)
 
             # For logical NOT (!), return BYTE
@@ -543,19 +594,16 @@ class ExprTypeChecker:
     # An index is a BYTE or a WORD.
     def _check_index_type(self, index: Expr, read_check_enabled: bool) -> None:
         """A pointer or a struct would be used as its address."""
-        t: SemType = self.check(index, read_check_enabled=read_check_enabled).sem_type
-        if t.is_pointer or t.is_struct:
-            raise SemanticError(f"Array index must be BYTE or WORD, not a {'pointer' if t.is_pointer else 'struct'}", node=index)
+        t: ExprType = self.check(index, read_check_enabled=read_check_enabled)
+        if t.sem_type.is_pointer or t.sem_type.is_struct:
+            raise SemanticError(f"Array index must be BYTE or WORD, not a {'pointer' if t.sem_type.is_pointer else 'struct'}", node=index)
         self._check_not_long(index, t, "Array index")
 
     # An address has 16 bits: a distance in memory (index, offset of a pointer) is never LONG.
-    def _check_not_long(self, distance: Expr, t: SemType, what: str) -> None:
+    def _check_not_long(self, distance: Expr, t: ExprType, what: str) -> None:
         """t: its type.  The value of a constant decides, not the type it was declared with."""
-        if t.base != "LONG":
-            return
-        folded: Expr = fold_expr(subst_const(distance, cast(SymbolTable, self.symtab)))
-        if self.check(folded, read_check_enabled=False).sem_type.base == "LONG":
-            hint: str = f"{folded.value} is too large" if isinstance(folded, IntLiteral) else "use LOWW() for a LONG value"
+        if (self._constant_type(t.constant) if t.constant is not None else t).sem_type.base == "LONG":
+            hint: str = f"{t.constant.value} is too large" if t.constant is not None else "use LOWW() for a LONG value"
             raise SemanticError(f"{what} must be BYTE or WORD, {hint}", node=distance)
 
     # Constant index within the dimension it belongs to.

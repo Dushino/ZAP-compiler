@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+# The author of this software stands in solidarity with 🇺🇦 Ukraine.
+# We believe in a world where international borders are respected and human rights are upheld.
+# We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
+"""Compares the compiler with the reference interpreter (tests/zapref): two opinions about the same program.
+
+    python3 tests/check_reference.py                    all cases of tests/cases and the older tests
+    python3 tests/check_reference.py cases pass         only these: cases, pass, fail, or files
+    python3 tests/check_reference.py --all FILE.zap     also prints why a program cannot be compared
+    python3 tests/check_reference.py --random 200       random programs in all four variants (--seed N: the first number)
+
+A program is compiled (65C02 without optimisation; random programs in all variants), executed by the simulator and by the interpreter; then the values of all
+variables are compared, also the addresses in pointers.  A program that has to be rejected has to be rejected by both.
+Every difference is a mistake in one of them; the language reference decides."""
+import argparse
+import collections
+import contextlib
+import json
+import os
+import shlex
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+import run_cases as runner
+import zapref
+from zapref.memory import FIXED, AddressByte
+from zapref.programs import Generator, assemble
+
+TESTS = runner.ROOT / "tests"
+OUTSIDE = ("<cli>:", "Zero page", "Math stack overflow")       # errors that no rule of the language describes: options, limits of the compiler
+GROUPS = ("cases", "pass", "fail")
+
+
+@dataclass
+class Program:
+    """One program of any source."""
+    title: str
+    case: runner.Case
+    path: Path
+
+    @property
+    def symbols(self) -> list[str]:
+        """Of the option -D."""
+        flags = self.case.flags
+        return ["65C02", *(flags[k + 1] for k, flag in enumerate(flags[:-1]) if flag == "-D")]
+
+
+# A program that is a file of its own.
+def read_program(path: Path) -> Program:
+    """With the options and the limits of the older tests."""
+    flags = path.with_suffix(".flags")
+    case = runner.Case(path.stem, path, 1, files={path.name: path.read_text(encoding="utf-8", errors="surrogateescape").splitlines()})
+    case.flags = shlex.split(flags.read_text()) if flags.exists() else []
+    config = path.with_suffix(".json")
+    if config.exists():
+        case.cycles = json.loads(config.read_text()).get("max_cycles", case.cycles)
+    case.fails = "fail" in path.parts[len(TESTS.parts):]
+    return Program(str(path.relative_to(TESTS) if path.is_relative_to(TESTS) else path), case, path)
+
+
+# The programs that the user wants.
+def select(names: list[str]) -> list[Program]:
+    """Groups or files."""
+    found: list[Program] = []
+    for name in names or GROUPS:
+        if name == "cases":
+            found += [Program(case.title, case, case.path) for case in runner.select_cases([], runner.CASES)]
+        elif name in GROUPS:
+            found += [read_program(path) for path in sorted((TESTS / name).glob("*/*.zap")) if (path.with_suffix(".ref") if name == "pass" else path.with_suffix(".err")).exists()]
+        else:
+            found.append(read_program(Path(name).resolve()))
+    return found
+
+
+# Address of an object of the interpreter in the compiled program.
+def real_address(cell: AddressByte, addresses: dict[str, int]) -> int | None:
+    """None when it has no label, for example a string."""
+    name = cell.address.block.name
+    label = "_" + (name[len("the code of "):] if name.startswith("the code of ") else name.replace(".", "$"))
+    return addresses[label] + cell.address.offset & 0xFFFF if label in addresses else None
+
+
+# Compare the memory at the end.
+def differences(machine, ram: bytearray, addresses: dict[str, int], sizes: dict[str, int]) -> tuple[list[str], int]:
+    """Problems and the number of compared bytes."""
+    problems, compared = [], 0
+    places = []
+    for name, cells in machine.results().items():
+        try:
+            address, _size = runner.find_variable(name, addresses, sizes)
+        except runner.CaseError:
+            continue                                    # nothing uses it, or a constant without memory
+        places.append((name, address, dict(enumerate(cells))))
+    places.append(("the memory", 0, FIXED.cells))
+    for name, address, cells in places:
+        wrong = []
+        for k, cell in sorted(cells.items()):
+            if isinstance(cell, AddressByte):
+                target = real_address(cell, addresses)
+                want = None if target is None else target >> 8 * cell.part & 0xFF
+            else:
+                want = cell
+            if want is None:
+                continue
+            compared += 1
+            if ram[address + k & 0xFFFF] != want:
+                wrong.append((k, want, ram[address + k & 0xFFFF]))
+        if wrong:
+            k, want, got = wrong[0]
+            problems.append(f"{name}: {len(wrong)} byte(s) differ, byte {k} is ${got:02X}, the interpreter says ${want:02X}")
+    return problems, compared
+
+
+# Compile a program and execute it.
+def observe(case: runner.Case, variant: str, folder: Path, headers: Path) -> tuple[list[str], bytearray, dict[str, int], dict[str, int]]:
+    """Errors of the compiler, the linker or the simulator; the memory at the end, addresses and sizes of the variables."""
+    compiler, simulator = runner.LOADED
+    folder.mkdir(parents=True, exist_ok=True)
+    source, code = folder / next(iter(case.files)), folder / f"{variant}.s"
+    source.write_text("\n".join(next(iter(case.files.values()))) + "\n", encoding="utf-8", errors="surrogateescape")
+    status, output = runner.compile_case(compiler, [*runner.VARIANTS[variant], *case.flags, str(source), "-o", str(code)])
+    if status:
+        errors = [line for line in runner.message_lines(output, folder) if ": error: " in line]
+        return errors[:1] or [output.strip()[:200]], bytearray(), {}, {}
+    failed = runner.link_program(code, variant, headers)
+    if failed:
+        raise runner.CaseError(failed)
+    addresses, sizes = runner.read_variables(code.with_suffix(".dbg"))
+    cpu, _before, problems = runner.simulate(case, simulator, "6502" if "6502" in variant else "65C02", code.with_suffix(".com").read_bytes(), case.title)
+    if problems:
+        raise runner.CaseError(problems[0])
+    return [], cpu.memory.ram, addresses, sizes
+
+
+# Compare one program.
+def examine(program: Program, folder: Path, headers: Path) -> tuple[str, list[str], int]:
+    """(answer, explanations, compared bytes); the answer is same, DIFFERENT, or why there is nothing to compare."""
+    case = program.case
+    text = "\n".join(next(iter(case.files.values()))) + "\n"
+    machine, reason = None, None
+    try:
+        machine = zapref.run(text, next(iter(case.files)), program.symbols)
+    except zapref.NotYet as answer:
+        return "not yet", [str(answer)], 0
+    except (zapref.Rejected, zapref.Undefined) as answer:
+        reason = answer
+    errors, ram, addresses, sizes = observe(case, "default", folder, headers)
+    error = errors[0] if errors else ""
+    if any(sign in error for sign in OUTSIDE):
+        return "not the language", [error], 0
+    if isinstance(reason, zapref.Rejected):
+        if error:
+            same = error.split(":")[1:2] == [str(reason.place.line)]
+            return ("same", [str(reason)], 0) if same else ("other line", [f"{reason} (the compiler: {error})"], 0)
+        return "DIFFERENT", [f"accepted by the compiler, the interpreter: {reason}"], 0
+    if machine is None:
+        if "uninitialized variable" in error:
+            return "not yet", ["uninitialized variables (DECL-11)"], 0
+        return ("DIFFERENT", [f"rejected by the compiler: {error}, the interpreter: {reason}"], 0) if error else ("undefined", [str(reason)], 0)
+    if error:
+        return "DIFFERENT", [f"rejected by the compiler: {error}"], 0
+    problems, compared = differences(machine, ram, addresses, sizes)
+    return "DIFFERENT" if problems else "same" if compared else "nothing to compare", problems, compared
+
+
+# What is wrong with a defined program in one variant.
+def faults(text: str, variant: str, folder: Path, headers: Path) -> tuple[list[str], int]:
+    """Nothing when the interpreter does not accept it, so that a program can be made shorter."""
+    try:
+        machine = zapref.run(text)
+    except (zapref.NotYet, zapref.Rejected, zapref.Undefined):
+        return [], 0
+    case = runner.Case("random", Path("random.zap"), 1, files={"random.zap": text.splitlines()})
+    try:
+        errors, ram, addresses, sizes = observe(case, variant, folder, headers)
+    except runner.CaseError as problem:
+        return [str(problem)], 0
+    return ([f"rejected by the compiler: {errors[0]}"], 0) if errors else differences(machine, ram, addresses, sizes)
+
+
+# Leave out statements as long as a difference remains.
+def shorten(statements: list[str], variant: str, folder: Path, headers: Path) -> list[str]:
+    """Halves first, then single ones."""
+    size = len(statements) // 2
+    while size:
+        at = 0
+        while at < len(statements):
+            rest = statements[:at] + statements[at + size:]
+            if faults(assemble(rest), variant, folder, headers)[0]:
+                statements = rest
+            else:
+                at += size
+        size //= 2
+    return statements
+
+
+# One random program in all variants.
+def examine_random(seed: int, folder: Path, headers: Path) -> tuple[list[str], int, int]:
+    """(differences, compared bytes, wrong statements that were tried)"""
+    text, wrong = Generator(seed).program(40)
+    found, total = [], 0
+    for variant in runner.VARIANTS:
+        problems, compared = faults(text, variant, folder, headers)
+        total += compared
+        if problems:
+            body = [line.strip() for line in text[text.index("proc main()"):].splitlines()[1:-1]]
+            rest = shorten(body, variant, folder, headers)
+            found.append("\n        ".join([f"[{variant}] {faults(assemble(rest), variant, folder, headers)[0][0]}", *rest]))
+            break
+    for source, rule in wrong:
+        case = runner.Case("wrong", Path("wrong.zap"), 1, files={"wrong.zap": source.splitlines()})
+        try:
+            accepted = not observe(case, "default", folder, headers)[0]
+        except runner.CaseError:
+            accepted = True
+        if accepted:
+            found.append(f"accepted by the compiler: {source.splitlines()[-2].strip()}\n        the interpreter: {rule}")
+    return found, total, len(wrong)
+
+
+# Compare random programs.
+def check_random(count: int, seed: int, jobs: int, folder: Path) -> int:
+    """Exit code"""
+    total = tried = different = 0
+    for index, result, problem in runner.run_jobs(examine_random, [(seed + k, folder / f"r{k}", folder) for k in range(count)], jobs, 10 * runner.TIME_LIMIT):
+        found, compared, wrong = result or ([problem], 0, 0)
+        total, tried, different = total + compared, tried + wrong, different + bool(found)
+        for text in found:
+            print(f"seed {seed + index}: {text}", flush=True)
+    print(f"{'❌' if different else '✅'} {count} random programs, {total} bytes of variables compared, {tried} wrong statements tried, {different} programs with differences")
+    return int(different > 0)
+
+
+# Command line.
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Compare the compiler with the reference interpreter.")
+    parser.add_argument("program", nargs="*", help="cases, pass, fail, or files (default: all three groups)")
+    parser.add_argument("--all", action="store_true", help="print every program with its answer")
+    parser.add_argument("--random", type=int, metavar="COUNT", help="random programs instead of the tests")
+    parser.add_argument("--seed", type=int, default=1, help="number of the first random program (default: 1)")
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
+    parser.add_argument("--compiler", type=Path, default=runner.ROOT, metavar="DIR", help="directory of another compiler.py")
+    options = parser.parse_args()
+    programs = [] if options.random else select(options.program)
+    answers: dict[str, collections.Counter[str]] = {}
+    reasons: collections.Counter[str] = collections.Counter()
+    total = 0
+    with contextlib.ExitStack() as stack:
+        folder = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="zap_reference_")))
+        runner.LOADED = runner.load_compiler(options.compiler.resolve()), runner.load_simulator()
+        runner.make_headers(folder)
+        if options.random:
+            return check_random(options.random, options.seed, max(1, options.jobs), folder)
+        jobs = [(program, folder / str(k), folder) for k, program in enumerate(programs)]
+        for index, result, problem in runner.run_jobs(examine, jobs, max(1, options.jobs), runner.TIME_LIMIT):
+            program = programs[index]
+            answer, texts, compared = result or ("DIFFERENT", [problem], 0)
+            group = program.title.split("/")[0] if "/" in program.title else "cases" if ":" in program.title else "files"
+            answers.setdefault(f"{group}, {'rejected' if program.case.fails else 'executed'}", collections.Counter())[answer] += 1
+            total += compared
+            if answer == "not yet":
+                reasons[texts[0]] += 1
+            if options.all or answer == "DIFFERENT":
+                print(f"{answer}: {program.title}", *texts, sep="\n    ", flush=True)
+    for group, counts in sorted(answers.items()):
+        print(f"{group:<20}", ", ".join(f"{count} {answer}" for answer, count in counts.most_common()))
+    if reasons:
+        print("not yet:", ", ".join(f"{count} × {reason}" for reason, count in reasons.most_common(8)))
+    different = sum(counts["DIFFERENT"] for counts in answers.values())
+    print(f"{'❌' if different else '✅'} {len(programs)} programs, {total} bytes of variables compared, {different} different")
+    return int(different > 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -25,6 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A constant part of an expression with more than 32 bits is an error: `l + (1 << 40)` cut it without a message. The same holds for
+  the operands of a constant part whose value depends on the width (`-200 >> (5 << 1000)`, `-5 / 65536`): it is computed like a run-time
+  part, in the width of the expression, and counts by its widest operand. A number above 64 bits is reported with its number of bits.
+- **The name of an enum is a type**, as in C: `Mode m = Mode.SLOW`, parameters, results, arrays, pointers. It was one only for fields of
+  structs.
+- The reference says what was implemented: an index has 16 bits like the offset of a pointer, the name of an array is its address,
+  `~5 * 5` is -30, the address of a variable can stand behind its initializer, the symbols `6502` and `65C02`.
+
 - The reference says what is defined about the order of evaluation: as in C, only `&&` and `||`, the call behind its arguments and the order of
   the statements. The compiler has not changed.
 - Wrong forms of directives are errors: a second `.else`, `.elseif`, text behind `.else`, `.endif`, `.include "file"` and
@@ -61,6 +69,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`high(f())` with a function that returns a `byte` did not call the function.**
+- **`p = q` directly in front of `p = {p.y, p.x}` was left out** as a store that the next statement overwrites, although the literal reads it.
+- **`if low(f())` and `!!low(f())` with a `word` function tested the flags of the high byte.**
+- **A negative constant that does not fit into a `byte` counted as one**: `b >= -200` compared with 56, `-200 / b` was computed in 8 bits.
+- **A constant part counted by the types of its numbers, not by its value**: `f(b + 65536 / 11)` with a `word` parameter was an error, so was
+  `a[KL & 3]` with `const long KL`.
+- `(1 << 100) >> 99` was 0 instead of 2: constant shifts are exact now.
+- `x ^ !y` was an error.
+- `low(255 / (-5 | 1))` was 0 instead of 1: the argument of `low()`, `high()`, `loww()` and `highw()` has no target, the width of its
+  operands counts.
+- **An index of an array with at most 256 bytes was computed in 8 bits also when its low byte depends on the bits above it**:
+  `small[(b - 200) / 7 & 3]` with b = 5 read the element 0 instead of 2. An index has 16 bits.
+- `high(-5)` was 255, `la = -200 >> (5 << 1000)` was -200 instead of 0.
+- "Undefined variable" for `b = … sizeof(S) …` directly in front of another assignment to b.
+- **The distance of two pointers that are known only at run time was positive when it was negative**: `@wa[1] - p` with `p = @wa[5]`
+  was 32764, as in C it is -4 ($FFFC); constant addresses gave -4 already.
 - **Variables in the initial value of a local variable could be overwritten by a routine that the same value calls**: `word p[3] = {g(5, 6), n, m}`
   read the variables of `g` instead of `n` and `m`.
 - **A struct argument was overwritten when a later argument called the same routine**, also inside of another one: `add(a, add(b, 3))`

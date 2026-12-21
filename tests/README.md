@@ -84,6 +84,34 @@ The runner imports the simulator as a Python module. It finds it when it is inst
 (`../6502_cmd_line_simulator`) or in the directory of the variable `ZAP_SIMULATOR`. `tests/check_runner.py` makes 41 mistakes and checks that
 the runner reports all of them.
 
+## The reference interpreter
+
+`tests/zapref/` is a second implementation of ZAP in Python: it reads a program, checks it and executes it without the compiler.
+It is written from [the language reference](../docs/ZAP_LANGUAGE_REFERENCE.md) and the grammar only, so a mistake of the compiler
+does not hide itself in it. **Nothing of the compiler may be copied into it or imported by it.** Every error it reports names the rule of
+[RULES.md](RULES.md) that the program breaks.
+
+```bash
+cd tests; python3 -m zapref program.zap         # the variables at the end, or why there is no result
+python3 tests/check_reference.py                # every case and older test: the compiler against the interpreter
+python3 tests/check_reference.py cases --all    # also the programs that cannot be compared, with the reason
+python3 tests/check_reference.py --random 600   # random programs in all four variants, shortened when they differ
+```
+
+`check_reference.py` compiles a program, executes it in the simulator and in the interpreter and compares all variables by their names,
+also the addresses in pointers. A program that one of the two rejects has to be rejected by the other one, too, in the same line. A
+random program contains only statements whose result is defined; its statements that break a rule are tried alone, and the compiler
+has to reject them as well. A difference is a mistake in one of the two: the reference decides, or it has to be corrected.
+
+The interpreter answers with the values of the variables, or
+
+- `Rejected`: the program breaks a rule (with its number);
+- `Undefined`: the reference does not say what it does: a variable is read before it has a value, an access leaves its object, the
+  result depends on an address (where a variable is) or on the order of evaluation. Expressions with calls are evaluated in both
+  orders when one part changes what another one uses; different results are `Undefined`, as in C;
+- `NotYet`: a part of the language that it does not know yet (until step 7 of TEST_PLAN.md: `if`, loops, `switch`, modules;
+  assembler and interrupts are never interpreted).
+
 ## Size and speed
 
 `tests/metrics.lst` contains the size and the number of cycles of every program in the four variants, also of the older tests.

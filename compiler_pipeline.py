@@ -12,7 +12,7 @@ and post-processing (peephole, jump threading, label cleanup).
 """
 
 import re
-from ast_nodes import (Program, ProcDecl, FuncDecl, IncbinDirective, StructDef, EnumDecl, AsmBlock, Declaration, ExprInit,
+from ast_nodes import (Program, ProcDecl, FuncDecl, IncbinDirective, StructDef, EnumDecl, AsmBlock, Declaration, ExprInit, TypeNode,
                        ForStmt, Identifier, RepeatUntilStmt, UnOp, WhileStmt)
 from constsubst import subst_const
 from symbols import GLOBAL_SCOPE, SymbolTable, ProcTable, FuncTable, StructRegistry, Symbol, SemType, StructInfo
@@ -26,7 +26,7 @@ from dce import dce_block
 from asm_blocks import hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError, warn_once
 from ast_walker import (BUILTIN_CALLS, PART_BUILTINS, walk_expr, walk_stmt, walk_initializer, address_taken_names, asm_names, map_identifiers,
-                        stmt_bodies, stmt_exprs)
+                        stmt_bodies, stmt_exprs, transform_tree)
 from interrupts import TEMPS, InterruptContexts, save_fewer_registers
 from write_analysis import WriteAnalysis
 from compound_assign import evaluate_targets_once
@@ -1682,8 +1682,25 @@ def _check_circle(declarations: list) -> None:
                 path.append((name, iter(uses[name])))
 
 
+# The name of an enum is a type with its base type, as in C: `Mode m`, `Mode ^p`, parameters, results, fields.
+def _enum_types(program: Program) -> None:
+    """Replaced in the declarations before anything else sees them; statements stay the same objects."""
+    bases = {d.name.upper(): (d.base or "BYTE").upper() for d in program.decls if isinstance(d, EnumDecl)}
+    if not bases:
+        return
+
+    def base_type(node: Any) -> Any:
+        """The replacement of a TypeNode, or None."""
+        return replace(node, base=bases[node.base.upper()]) if isinstance(node, TypeNode) and node.base.upper() in bases else None
+
+    moved: list = []
+    program.decls = cast(list, transform_tree(program.decls, base_type, moved))
+    program.procs = cast(list, transform_tree(program.procs, base_type, moved))
+
+
 def compile_program(program: Program, *, target_6502: bool = False, command_line: str | None = None, defined_symbols: set[str] | None = None, enable_peephole: bool = False, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS", seg_code: str = "CODE", module_mode: bool = False, zp_start: int = 0) -> str:
     """Run the full compile pipeline from AST to assembly output."""
+    _enum_types(program)
     check_global_names(program)
     # #COPY: own copies of routines for the interrupt handlers that call them
     make_routine_copies(program)
@@ -1934,6 +1951,8 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
             for sym in routine.locals:
                 cg.check_constant_data(sym)
     cg.pure_asm_funcs = {cg.asm_symbol_name(af.ast.name).upper() for af in analyzed_funcs if getattr(af.ast, 'pure_asm', False)}
+    cg.flag_functions = {cg.asm_symbol_name(af.ast.name).upper() for af in analyzed_funcs if not getattr(af.ast, 'pure_asm', False)
+                         and af.ret_type.base.upper() == "BYTE" and not af.ret_type.is_pointer}
     # What code outside of this program can use.  The output is one assembler file without .export, so only
     # #KEEP and #EXPORT say that somebody unknown may call a routine or read a variable; a module that is
     # checked alone has unknown callers for all its exported names.

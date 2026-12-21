@@ -294,6 +294,7 @@ error: Constant value 300 (0x12C) does not fit in BYTE (0-255)
 error: Constant value -200 does not fit in BYTE (-128 to 255)
 error: Argument 1 of 'DRAW': constant value 300 (0x12C) does not fit in BYTE (0-255)
 error: POKE() value: constant value 300 (0x12C) does not fit in BYTE (0-255)
+error: Constant value with 71 bits does not fit in LONG
 error: Enum value 300 out of range for byte
 error: CASE label out of range for BYTE
 ```

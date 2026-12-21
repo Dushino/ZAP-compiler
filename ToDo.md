@@ -262,6 +262,58 @@ Decisions of the user:
 
 [x] (DONE 2026-12-20) `loopfuzz.py` wrote constants that do not fit into a BYTE element (`wrapping()`), seed 7
 
+Found while writing the reference interpreter (step 6, from 2026-12-20):
+
+[x] (DONE 2026-12-20, `tests/cases/expressions.zap:exclusive-or-with-not`) `c ^ !c` is an error ("Expected identifier or '(' in assignment target"): the list of operands that make `^` the exclusive or (grammar, parser) does not contain `!`; the reference (LEX-14) says "when an operand follows in the same line"
+
+[x] (DONE 2026-12-20, documented, `expressions.zap:statements-that-begin-with-a-parenthesis`) The reference says that the end of a line means nothing, but the `(` of a call and the value of `return` have to be in the same line (which is right: `b = c` with `(p + 1)^ = 9` below it would be a call); not documented
+
+[x] (DONE 2026-12-20, `ExprType.constant`, `expressions.zap:constant-part-of-an-argument`) **A constant part counts by the type of its operands, not by its value, in the checks of arguments and indices**: `make(300 + b2 - 65536 / 11)` with a WORD parameter is "cannot pass LONG", `@ba[KL & 3]` with `const long KL` "must be BYTE or WORD" (random programs, seeds 175 and 258)
+
+[x] (DONE 2026-12-20, `expressions.zap:constant-part-above-32-bits*`) **A constant part above 32 bits inside of a run-time expression is cut without a message**: `b == ($80000000 << 4)`, `(5 << 200) + b` (seeds 172, 226, 232, 321); as a whole value it is an error already
+
+[x] (DONE 2026-12-20, `calls.zap:high-of-a-byte-function`) **`high(count(5))` with a function that returns a BYTE does not call it** (random programs, seeds 5189, 5588): the value is 0, but the call has to happen
+
+[x] (DONE 2026-12-20, `flag_functions`, `calls.zap:truth-of-a-part-of-a-result`) **`ba[0] += !!(low(count(x)))` adds 0** (random program, seed 5318)
+
+[x] (DONE 2026-12-20, `_expr_reads_var()` looks into literals, `structs.zap:copy-and-then-a-literal-of-it`) **`p1 = pp^` and then `p1 = {low(p1.y), p1.x}` gives the values of p1 from before the copy** (random program, seed 5396)
+
+[x] (DONE 2026-12-20, `sema.natural_width()`) **`low(255 / (-5 | 1))` is 0 instead of 1**: the argument of low(), high(), loww() and highw() was computed in 16 bits; it has no target, so the width of
+its operands counts (random program, seed 9118). The same width is missing for the type of `-5 / 65536` (65535, a WORD), which was a LONG (seed 9472)
+
+[x] (DONE 2026-12-20, `expressions.zap:high-of-a-negative-constant`) **`high(-5)` was 255**: the value of the argument of low() and high() was shifted as a negative number of Python, not taken in its width (random programs, seeds 40223, 40425, 40752)
+
+[x] (DONE 2026-12-20, `expressions.zap:huge-count-of-a-constant`) **`la = -200 >> (5 << 1000)` was -200 instead of 0**: the count stayed a literal with more than 32 bits and the code used its low 32 bits (seed 40061)
+
+[x] (DONE 2026-12-20, `expressions.zap:sizeof-in-two-assignments`) **"Undefined variable 'ITEM'" at 1:1** for `b = … sizeof(Item) …` followed by another assignment to b: the removal of dead stores looked for the struct as a variable (seeds 40144, 40615)
+
+[x] (DONE 2026-12-20, `arrays.zap:index-with-a-division-of-a-borrow`, `constant-index-that-depends-on-the-width`) **An index of a small array was computed in
+8 bits also with / % >> or a comparison**: `small[(b - 200) / 7 & 3]` took the element of 61 / 7 instead of 65341 / 7; an index has 16 bits
+(`_is_byte_index()` asks `_low_byte_exact()`; random program, seed 60703)
+
+[x] (DONE 2026-12-20) A constant part whose value depends on the width (`-5 / 65536`) counts by its widest operand; the reference says so now
+(CONST-13). The type by value made the code compute `~100000 / 305419896` in 16 bits
+
+[x] (DONE 2026-12-20, `pointers.zap:negative-distance*`) **The distance of two pointers known only at run time was positive when it was negative**:
+`@wa[1] - p` with `p = @wa[5]` was 32764 instead of -4 ($FFFC), constant addresses gave -4 already
+
+[ ] `tw = (200 - 300) & b2`: since -100 counts as a BYTE, the code loads $FF into X and then 0 (`LDA #$9C / LDX #$FF / AND _B2 / LDX #$00`);
+`& byte` makes the high byte 0 anyway (2 bytes more in tests 318, 319, 321, accepted 2026-12-20)
+
+[x] (DONE 2026-12-20, `leafw()`, `lit_w()`) combo.py: its model computes the width of a constant part from the numbers in it, not from its value (`(c_b1 - c_w2) % b2`: -100 has 8 bits, EXPR-8)
+
+[x] (DONE 2026-12-20, `sema_expr._operands()`) A constant part with a negative result of `~` (`~$80000000 | n`) is reported as a number above 32 bits by the new check
+
+[x] (DONE 2026-12-20, `constfold._result()`, `expressions.zap:negative-constants-with-16-bits`) **A negative constant that does not fit into a BYTE counts as one**: `b2 >= -200` compares with 56, `-200 / b1` is computed in 8 bits (the width of 200 instead of that of the value; random programs, seeds 1135, 1246, 1270)
+
+[x] (DONE 2026-12-20, `expressions.zap:shift-there-and-back`) `(1 << 100) >> 99` is 0 instead of 2: shift counts of constants are cut at 64, the reference says that `<<` is exact
+
+[x] (DONE 2026-12-20, reference corrected, `arrays.zap:index-with-a-carry`) The reference says that an index is computed in the width of its operands; the compiler computes it in 16 bits like the offset of a pointer (`far[b3 + 150 - 1]` with b3 = 200 is far[349]). 16 bits are right, as in C: correct the reference
+
+[x] (DONE 2026-12-20, `declarations.zap:name-of-an-enum-as-a-type`) The name of an enum is a type only for fields of structs (`Mode m` as a variable or parameter: "Unknown type"); in C it is one everywhere
+
+[x] (DONE 2026-12-20, documented, cases in arrays, declarations, directives, calls) Not documented: the name of an array is its address (`a^`, `a + 1`, `p = a`), the address can also stand behind the initializer (`byte x = 5 @40002`), the symbols `6502` / `65C02`, the byte order mark of UTF-8, `byte memory[65536] @0`, what a constant expression with a negative result of `~` is (`~5 * 5` is -30, the bits of the width), what a default value that calls its own function is
+
 Contradictions and gaps in the documentation:
 
 [x] (DONE 2026-12-20) volatile: "in source order", but the order inside of an expression is not defined; `#EXPORT`: "accepted for compatibility" and "use it if you want the symbol to be visible"; enum values: "0-255" and "negative constants are accepted everywhere"; KNOWN_LIMITATIONS: "8-slot math stack", "Math stack overflow" (the limit is 16 waiting values, another message); grammar: only one unary operator, array parameters with a size, any expression as a statement, the rule for `^`

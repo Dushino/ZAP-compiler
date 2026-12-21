@@ -98,13 +98,13 @@ class Parser:
 
     # True when the '^' at the current position is the binary XOR operator, not a dereference.
     def _caret_is_xor(self) -> bool:
-        """XOR is followed by an operand (name, number, '(', '~', '@') on the same line;
+        """XOR is followed by an operand (name, number, '(', '~', '!', '@') on the same line;
         after ptr^ comes an operator, a delimiter or the next statement."""
         nxt: Token | None = self._peek_next()
         if nxt is None or nxt.line != self.cur.line:
             return False
         return (nxt.type in (TOK_IDENT, TOK_NUMBER, TOK_AT, TOK_LBRACE)
-                or (nxt.type == TOK_OP and nxt.value in ("~", "@")))
+                or (nxt.type == TOK_OP and nxt.value in ("~", "!", "@")))
 
     def _peek_next(self) -> Token | None:
         """Peek at the token after the current one without advancing"""
@@ -1076,9 +1076,7 @@ class Parser:
                     continue
                 # Also check if this might be binary XOR (a ^ b) rather than postfix deref
                 # If next token could start an expression operand on the same line, it's probably XOR
-                if next_tok and (next_tok.type in (TOK_IDENT, TOK_NUMBER, TOK_AT) or
-                                (next_tok.type == TOK_OP and next_tok.value in ("~", "@", "("))) and \
-                   next_tok.line == self.cur.line:
+                if self._caret_is_xor():
                     # This looks like binary XOR (a ^ b), don't consume the ^
                     break
                 # Otherwise, treat as postfix dereference

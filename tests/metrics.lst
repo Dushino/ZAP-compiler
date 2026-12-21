@@ -1,6 +1,11 @@
 ; Size in bytes / cycles of the programs of all tests, in the variants default, 6502, O1 and 6502-O1.
 ; Written by `python3 tests/run_cases.py --accept` and `python3 tests/measure/measure.py metrics --accept`.
+arrays:constant-index-that-depends-on-the-width              36/142 36/142 36/142 36/142
 arrays:copy-of-an-array                                      317/47296 324/47332 296/41797 301/41824
+arrays:index-with-a-carry                                    182/281 184/284 171/265 176/274
+arrays:index-with-a-division-of-a-borrow                     202/678 213/688 192/662 192/664
+arrays:index-with-a-large-shift-count                        128/384 128/384 77/300 77/300
+arrays:name-of-an-array-is-its-address                       177/388 179/392 171/378 174/384
 calls:address-with-a-call                                    206/359 218/371 173/303 181/311
 calls:all-kinds-of-waiting-arguments                         454/1461 502/1537 341/1170 349/1182
 calls:array-parameter                                        163/368 165/370 140/317 142/319
@@ -8,6 +13,7 @@ calls:call-inside-of-a-struct-literal                        520/3266 546/3322 4
 calls:called-through-asm                                     191/612 197/626 180/586 188/602
 calls:const-struct-argument-waits                            153/393 155/399 138/370 142/378
 calls:constant-parameter                                     60/137 66/144 39/83 44/88
+calls:high-of-a-byte-function                                42/67 44/69 36/60 40/64
 calls:long-struct-waits                                      389/22202 399/22344 370/21081 379/21220
 calls:nested-call-with-a-struct                              339/1989 355/2033 329/1926 342/1966
 calls:nested-struct-results                                  246/468 246/468 236/430 236/430
@@ -22,17 +28,30 @@ calls:recursion-swaps-fields                                 269/750 269/750 242
 calls:recursion-swaps-numbers                                338/3477 352/3496 322/3353 326/3346
 calls:short-struct-through-a-pointer                         206/503 214/515 198/480 206/492
 calls:struct-changed-by-the-next-argument                    160/371 174/385 153/354 158/358
+calls:truth-of-a-part-of-a-result                            86/151 90/153 82/139 86/141
 calls:two-bytes-through-a-pointer                            130/287 134/293 124/272 131/280
 calls:variables-beside-a-call                                123/256 125/258 107/220 109/222
 calls:words-beside-a-call                                    148/238 150/240 128/206 130/208
+declarations:address-behind-the-initializer                  35/52 35/52 35/52 35/52
 declarations:kept-local-variable                             7/15 7/15 7/15 7/15
 declarations:local-storage-modifier                          22/36 22/36 11/20 11/20
+declarations:name-of-an-enum-as-a-type                       160/612 168/621 145/594 150/599
 declarations:two-devices                                     42/62 42/62 40/60 40/60
 directives:behind-a-statement                                117/186 123/191 104/166 108/171
+directives:symbol-of-the-processor                           15/25 - 15/25 -
 directives:warning-first                                     11/20 11/20 11/20 11/20
 expressions:arguments-before-the-call                        91/226 95/232 80/184 84/190
+expressions:complement-of-constants                          45/64 47/66 39/58 41/60
+expressions:constant-part-of-an-argument                     71/108 73/110 62/94 64/96
+expressions:exclusive-or-with-not                            47/60 49/60 47/60 49/60
+expressions:high-of-a-negative-constant                      53/74 57/79 51/72 53/75
+expressions:huge-count-of-a-constant                         71/1695 77/1701 65/1686 69/1690
 expressions:left-side-first                                  103/165 107/169 103/165 107/169
+expressions:negative-constants-with-16-bits                  191/611 201/613 136/570 145/576
 expressions:right-side-only-when-needed                      82/117 87/121 76/117 79/119
+expressions:shift-there-and-back                             15/25 15/25 13/23 13/23
+expressions:sizeof-in-two-assignments                        45/52 46/52 35/47 35/47
+expressions:statements-that-begin-with-a-parenthesis         59/90 61/92 57/81 60/83
 initializers:constant-strings-as-rows                        95/472 99/476 85/317 85/317
 initializers:lists-of-computed-values                        267/391 281/405 211/306 213/308
 initializers:local-string-at-every-call                      96/1754 105/1768 88/1271 94/1277
@@ -173,7 +192,7 @@ pass/121-expr-contexts/121-expr-contexts                     218/1074 240/1100 1
 pass/122-const-correctness/122-const-correctness             36/49 44/57 36/49 38/51
 pass/133-long/133-long                                       433/3517 457/3535 405/3475 415/3481
 pass/134-enum-ops/134-enum-ops                               305/373 307/375 252/321 254/323
-pass/136-pointer-math/136-pointer-math                       361/748 376/758 352/739 358/743
+pass/136-pointer-math/136-pointer-math                       365/753 380/763 357/747 363/751
 pass/138-long-control-flow/138-long-control-flow             237/362 256/376 98/184 100/186
 pass/139-codegen-optimizations/139-codegen-optimizations     714/901 751/922 236/398 242/406
 pass/140-compound-assign/140-compound-assign                 512/695 526/701 184/314 188/320
@@ -240,7 +259,7 @@ pass/220-long-target-byte-mul/220-long-target-byte-mul       313/919 326/936 253
 pass/221-long-target-word-add/221-long-target-word-add       287/1016 312/1008 174/845 184/856
 pass/222-long-target-byte-bitwise/222-long-target-byte-bitwise 196/268 207/276 64/103 66/105
 pass/223-long-array-var-index/223-long-array-var-index       429/842 441/848 380/766 386/775
-pass/224-long-ptr-advanced/224-long-ptr-advanced             356/927 368/936 309/861 312/866
+pass/224-long-ptr-advanced/224-long-ptr-advanced             364/937 376/945 318/874 323/881
 pass/225-long-struct-compound/225-long-struct-compound       535/691 561/711 293/393 301/401
 pass/226-long-unary-neg/226-long-unary-neg                   393/707 403/713 285/561 291/567
 pass/227-lor-complex-operands/227-lor-complex-operands       108/150 119/160 98/139 100/141
@@ -278,9 +297,9 @@ pass/258-condition-jump-code/258-condition-jump-code         1350/1961 1428/1993
 pass/259-register-value-tracking/259-register-value-tracking 397/785 418/802 265/517 272/525
 pass/260-register-arguments/260-register-arguments           386/1187 399/1205 320/974 328/984
 pass/261-byte-memory-operands/261-byte-memory-operands       355/552 355/552 279/435 279/435
-pass/262-long-word-direct/262-long-word-direct               1321/1896 1350/1922 862/1263 876/1277
-pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high 342/872 351/880 288/799 293/788
-pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion 1187/1976 1242/2030 716/1259 730/1278
+pass/262-long-word-direct/262-long-word-direct               1325/1901 1354/1927 869/1273 881/1285
+pass/263-pointer-diff-long-const-high/263-pointer-diff-long-const-high 396/892 406/901 348/819 354/823
+pass/264-symmetric-addsub-promotion/symmetric-addsub-promotion 1195/1986 1250/2040 726/1275 740/1294
 pass/265-for-loop-rotation/for-loop-rotation                 669/22919 721/23117 539/17804 549/17253
 pass/266-compare-promotion/compare-promotion                 1492/8736 1599/8820 740/7739 754/7757
 pass/267-mixed-width-variables/mixed-width-variables         6133/72283 6663/72890 4907/70444 5016/71105
@@ -333,13 +352,13 @@ pass/313-repeat-until-constant/repeat-until-constant         301/689 316/691 266
 pass/314-constant-conditions/constant-conditions             177/457 181/457 151/417 151/417
 pass/315-declaration-order-addresses/declaration-order-addresses 556/929 580/947 490/790 506/805
 pass/316-constant-widths/constant-widths                     1058/7167 1135/7221 852/6816 878/6878
-pass/317-division-limits/division-limits                     582/27888 610/28000 546/27740 560/27719
-pass/318-constant-operands-targets-1/constant-operands-targets-1 4898/64720 5272/65278 4067/63220 4146/63786
-pass/319-constant-operands-targets-2/constant-operands-targets-2 8001/95590 8723/96034 5757/92338 5814/92336
+pass/317-division-limits/division-limits                     624/27924 653/28005 591/27720 606/27699
+pass/318-constant-operands-targets-1/constant-operands-targets-1 4902/64787 5274/65280 4067/63220 4148/63728
+pass/319-constant-operands-targets-2/constant-operands-targets-2 8005/95594 8725/96111 5757/92338 5814/92336
 pass/320-constant-operands-targets-3/constant-operands-targets-3 5643/64733 6129/65171 4497/63061 4555/62974
-pass/321-constant-operands-compare-1/constant-operands-compare-1 10228/75849 11363/76569 8441/73869 9006/74307
+pass/321-constant-operands-compare-1/constant-operands-compare-1 10218/75840 11352/76549 8441/73869 9006/74307
 pass/322-constant-operands-compare-2/constant-operands-compare-2 10963/99067 12231/100187 9307/96818 9887/97249
-pass/323-constant-operands-compare-3/constant-operands-compare-3 7087/58980 7896/59525 6290/57783 6728/58162
+pass/323-constant-operands-compare-3/constant-operands-compare-3 7069/59072 7878/59742 6278/57756 6718/58022
 pass/324-address-of-elements/address-of-elements             1120/1482 1158/1494 1037/1396 1052/1397
 pass/325-negative-constants/negative-constants               777/2517 820/2621 697/2333 704/2345
 pass/326-asm-function-flags/asm-function-flags               130/219 131/219 127/217 128/217
@@ -347,7 +366,7 @@ pass/327-asm-references/asm-references                       179/287 181/289 158
 pass/328-initialized-on-all-paths/initialized-on-all-paths   237/683 251/695 169/450 173/452
 pass/329-directive-forms/directive-forms                     31/45 31/45 31/45 31/45
 pass/330-ca65-conditionals/ca65-conditionals                 55/73 55/73 50/69 50/69
-pass/331-pointer-elements/pointer-elements                   1780/12029 1830/12093 1607/8787 1643/8820
+pass/331-pointer-elements/pointer-elements                   1826/12042 1877/12095 1657/8792 1694/8839
 pass/332-locals-across-branches/locals-across-branches       424/617 431/620 374/548 380/550
 pass/333-far-conditions/far-conditions                       2079/3090 2093/3104 692/1598 699/1604
 pass/334-registers-in-loops/registers-in-loops               766/25516 820/26401 641/17217 657/17851
@@ -391,7 +410,7 @@ pass/367-routine-addresses/routine-addresses                 1188/34871 1248/350
 pass/368-static-addresses/static-addresses                   2597/6681 2744/6860 2055/5225 2153/5420
 pass/369-initializer-scope/initializer-scope                 274/353 276/355 237/315 239/317
 pass/370-load-behind-asm/load-behind-asm                     261/645 263/647 255/615 255/615
-pass/371-pointer-results/pointer-results                     908/26836 960/27523 838/23308 876/24749
+pass/371-pointer-results/pointer-results                     912/26844 964/27528 843/23316 883/24759
 pass/372-large-array-index/large-array-index                 1855/3334 1904/3335 1697/3139 1722/3129
 pass/373-switch-table/switch-table                           963/5854 1066/6944 840/4942 842/5400
 pass/374-switch-ranges/switch-ranges                         1881/24578 1920/25381 1431/19381 1475/21481
@@ -420,6 +439,8 @@ pass/396-asm-initializes-local/asm-initializes-local         78/113 81/113 69/10
 pointers:distance-of-two-arrays                              50/67 52/67 46/62 47/62
 pointers:last-places-of-the-y-register                       560/77302 572/77866 487/69303 500/70469
 pointers:low-of-an-array-name                                55/73 56/73 45/61 46/61
+pointers:negative-distance                                   64/98 64/98 57/89 57/89
+pointers:negative-distance-of-structs                        202/1059 206/1063 196/1050 199/1050
 pointers:only-the-first-pointer-is-read                      90/64 95/68 74/61 77/63
 pointers:pointer-field-into-long                             117/242 124/246 92/211 99/218
 pointers:pointers-as-truth-values                            391/635 414/647 385/631 400/635
@@ -432,6 +453,7 @@ runner:two-files                                             119/884 125/890 104
 runner:values                                                129/377 131/379 126/375 128/377
 runner:warning                                               11/20 11/20 9/18 11/20
 structs:call-changes-the-target                              41/63 41/63 37/59 37/59
+structs:copy-and-then-a-literal-of-it                        142/228 144/230 130/216 132/218
 structs:element-with-a-call                                  206/964 212/972 194/941 199/947
 structs:elements-in-a-loop                                   270/18093 280/18310 243/14873 253/15388
 structs:elements-of-a-large-array                            427/1078 435/1078 404/1036 417/1051

@@ -42,7 +42,13 @@ def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
         # Constant folding: const op const
         if isinstance(l, IntLiteral) and isinstance(r, IntLiteral):
             folded = eval_binary(expr.op, l, r, node=expr)
-            return folded if folded is not None else replace(expr, left=l, right=r)
+            if folded is not None:
+                return folded
+        if isinstance(r, IntLiteral) and expr.op in (BinOp.LSHIFT, BinOp.RSHIFT) and r.value > 64:
+            # (computed at run time: every count from the width of the expression on gives 0, EXPR-17); the type stays the same
+            r = IntLiteral(64, width=const_width(r))
+        if isinstance(l, IntLiteral) and isinstance(r, IntLiteral):
+            return replace(expr, left=l, right=r)
         
         # Neutral element removal and algebraic simplifications
         op: BinOp = expr.op
@@ -77,9 +83,9 @@ def fold_expr(expr: Expr, node: Expr | None = None) -> Expr:
     return expr
 
 
-# Width of a constant in bytes: that of the operands for a folded negative value, else by value.
+# Width of a constant in bytes: by its value, for a negative result of ~ that of the operands.
 def const_width(lit: IntLiteral) -> int:
-    """Smallest of 1/2/4 bytes that holds the two's complement bit pattern."""
+    """Smallest of 1/2/4 bytes that holds the two's complement bit pattern: -128 has 8 bits, -200 has 16."""
     if lit.width is not None:
         return lit.width
     v = lit.value
@@ -111,6 +117,8 @@ def fitting_value(value: int, width: int, node: Expr | None = None, where: str =
         kind = {1: "BYTE", 2: "WORD"}.get(width, "LONG")
         top = (1 << 8 * width) - 1
         text = f"{value} does not fit in {kind} (-{top // 2 + 1} to {top})" if value < 0 else f"{value} (0x{value:X}) does not fit in {kind} (0-{top})"
+        if abs(value).bit_length() > 64:                # (a long number is of no help)
+            text = f"with {abs(value).bit_length()} bits does not fit in {kind}"
         raise SemanticError(f"{where}{'c' if where else 'C'}onstant value {text}", node=node)
     return stored
 
@@ -134,10 +142,10 @@ def eval_unary(op: UnOp, operand: IntLiteral, node: Expr | None = None) -> IntLi
 
 # Result of constant folding with the width of its operands.
 def _result(value: int, complement: bool, *operands: IntLiteral) -> IntLiteral:
-    """A value >= 0 counts by its size."""
-    if value >= 0:
+    """Only a negative result of ~ needs it, every other value counts by its size."""
+    if value >= 0 or not complement:
         return IntLiteral(value)
-    return IntLiteral(value, width=max(const_width(x) for x in operands), complement=complement)
+    return IntLiteral(value, width=max(const_width(x) for x in operands), complement=True)
 
 
 # Operations whose low result bits depend on the high bits of the operands.
@@ -162,6 +170,9 @@ def eval_binary(op: BinOp, left: IntLiteral, right: IntLiteral, node: Expr | Non
     # relations compare in the width of the wider side
     mask = (1 << (8 * (max(natural, width or 1) if op in _WIDTH_DEPENDENT else natural))) - 1
     a, b = (x.value & mask if x.value < 0 else x.value for x in (left, right))
+    if op in _WIDTH_DEPENDENT and min(left.value, right.value) < 0:
+        # (it depends on the width: it counts by its widest operand, CONST-13; ~ of it has the ones of that width, too)
+        return IntLiteral(_exact_binary(op, a, b, node), width=natural)
     return IntLiteral(_exact_binary(op, a, b, node))
 
 
@@ -219,7 +230,6 @@ def _exact_binary(op: BinOp, a: int, b: int, node: Expr | None) -> int:
             raise SemanticError("Negative shift count", node=node)
         if op == BinOp.RSHIFT:
             return a >> b
-        # a huge count must not build a huge number: the low 64 bits are 0 and the value does not fit anywhere in both cases
-        return a << min(b, 64)
+        return a << min(b, 1 << 16)         # (a huge count must not build a huge number; it fits nowhere in both cases)
 
     raise SemanticError(f"Unsupported binary op in constant fold: {op}", node=node)

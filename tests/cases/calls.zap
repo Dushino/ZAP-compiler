@@ -632,3 +632,41 @@ proc main()
     r = mix(fixed[1], mix(fixed[k], mix(fixed[0], 1000)))
 end
 ;; expect r = 1080
+
+;; case default-value-of-itself  rule: CALL-26
+func byte f(byte x = f())
+    return x
+end
+proc main()
+    byte a = f()
+end
+;; error 1:22: Default value of parameter 'X' of 'F' depends on itself
+
+;; case high-of-a-byte-function  rule: FN-2
+; The result is 0, but the function is called.
+word counter = 0
+byte r = 9
+func byte count(byte x)
+    counter += x
+    return x
+end
+proc main()
+    r = high(count(5))
+end
+;; warning 9:9: HIGH() of a BYTE expression is always 0
+;; expect counter = 5, r = 0
+
+;; case truth-of-a-part-of-a-result  rule: EXPR-14, FN-1
+; low() of a word function: its flags belong to the high byte.
+word counter = $0100
+byte ba[2] = {10, 20}
+byte r
+func word count(byte x)
+    counter += x
+    return counter
+end
+proc main()
+    ba[0] += !!(low(count($33)))
+    r = !low(count(0))
+end
+;; expect counter = $0133, ba = {11, 20}, r = 0

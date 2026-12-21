@@ -56,3 +56,151 @@ proc main()
     total += result
 end
 ;; expect total = 1032
+
+;; case exclusive-or-with-not  rule: LEX-14
+; Every operand in the same line makes ^ the exclusive or, also one that begins with !.
+byte c = 1, d = 6
+byte r1, r2, r3
+proc main()
+    r1 = c ^ !c                 ; 1 ^ 0
+    r2 = d ^ !!d                ; 6 ^ 1
+    r3 = 6 ^ -1                 ; a number cannot be dereferenced
+end
+;; expect r1 = 1, r2 = 7, r3 = $F9
+
+;; case statements-that-begin-with-a-parenthesis  rule: LEX-13
+; The ( of a call is in the line of the name, the value of return in that of return.
+byte a[4] = {1, 2, 3, 4}
+byte b, c = 7, d = 0
+byte ^p = @a
+proc leave()
+    d = 1
+    return
+    d = 2
+end
+proc main()
+    b = c
+    (p + 1)^ = 9
+    leave()
+end
+;; expect b = 7, a = {1, 9, 3, 4}, d = 1
+
+;; case constant-part-of-an-argument  rule: EXPR-8, CALL-6
+; 65536 / 11 is 5957: the constant part is a word, although one of its numbers is a long.
+const long KL = 70001
+byte b = 1
+byte ba[4] = {10, 20, 30, 40}
+word w
+word at
+func word f(word x)
+    return x
+end
+proc main()
+    w = f(b + 65536 / 11)
+    b = ba[KL & 3]
+    at = @ba[(KL & 3) + 1] - @ba[0]
+end
+;; expect w = 5958, b = 20, at = 2
+
+;; case constant-part-above-32-bits  rule: EXPR-8
+long l
+byte b
+proc main()
+    b = l == ($80000000 << 4)
+end
+;; error 4:25: Constant value 34359738368 (0x800000000) does not fit in LONG (0-4294967295)
+
+;; case constant-part-above-32-bits-in-a-sum  rule: EXPR-8
+long l
+proc main()
+    l = l + (1 << 40)
+end
+;; error 3:16: Constant value 1099511627776 (0x10000000000) does not fit in LONG (0-4294967295)
+
+;; case negative-constants-with-16-bits  rule: EXPR-6, EXPR-9
+; -200 does not fit into 8 bits, so it counts as $FF38; -5 is $FB.
+byte b1 = 100, b2 = 200, b3 = 56, b4 = 251
+byte r[6]
+word w
+proc main()
+    r[0] = b2 >= -200           ; 200 >= 65336
+    r[1] = b3 == -200           ; 56 == 65336
+    r[2] = b4 == -5             ; 251 == 251
+    r[3] = b4 == 300 - 305      ; the result counts, not its operands
+    r[4] = b1 > (0 - 300)       ; 100 > 65236
+    r[5] = high(b1 + (0 - 200)) ; 100 - 200 = $FF9C
+    w = -200 / b1               ; 65336 / 100
+end
+;; expect r = {0, 0, 1, 1, 0, $FF}, w = 653
+
+;; case complement-of-constants  rule: CONST-12
+; ~5 is -6 as in C, the bits of a negative result have the width of the place.
+const byte K = ~5 * 5
+byte b = ~5 * 5
+word w = ~5 * 5
+long l = ~5 * 5
+byte sum = ~5 + 10
+byte all = ~0 + 1
+word big = loww(~$0F | $12345678)
+proc main()
+end
+;; expect b = $E2, w = $FFE2, l = $FFFFFFE2, sum = 4, all = 0, big = $FFF8
+
+;; case shift-there-and-back  rule: CONST-11
+byte b = (1 << 100) >> 99
+byte c = (5 << 40) >> 41
+proc main()
+end
+;; expect b = 2, c = 2
+
+;; case high-of-a-negative-constant  rule: FN-1, FN-2, EXPR-6
+; -5 is a byte ($FB), -200 a word ($FF38).
+byte ba[4] = {1, 2, 3, 4}
+byte h, l
+word w
+proc main()
+    poke(@ba[high(-5) & 3], 9)
+    h = high(-5)
+    l = low(-5)
+    w = high(-200)
+end
+;; warning 6:14: HIGH() of a BYTE expression is always 0
+;; warning 7:9: HIGH() of a BYTE expression is always 0
+;; expect ba = {9, 2, 3, 4}, h = 0, l = 251, w = 255
+
+;; case huge-count-of-a-constant  rule: EXPR-8, CONST-13
+; -200 >> n depends on the width, so it is computed at run time: the count with more than 32 bits is an error.
+long la
+proc main()
+    la = -200 >> (5 << 1000)
+end
+;; error 4:21: Constant value with 1003 bits does not fit in LONG
+
+;; case division-by-a-constant-above-32-bits  rule: EXPR-8, CONST-13
+word w
+proc main()
+    w = -(200) / ($80000000 << 8 | 1)
+end
+;; error 3:34: Constant value 549755813889 (0x8000000001) does not fit in LONG (0-4294967295)
+
+;; case sizeof-in-two-assignments  rule: FN-6
+; The first assignment is overwritten; sizeof() names a type, not a variable.
+struct Item
+    byte kind
+    long total
+end
+byte grid[2] = {1, 9}
+byte b
+proc main()
+    b = grid[1] <= sizeof(Item) && grid[0]
+    b = grid[0] + sizeof(Item)
+end
+;; expect b = 6
+
+;; case complement-of-a-part-that-depends-on-the-width  rule: CONST-12, CONST-13
+; 65536 / -299 depends on the width, so it counts like 65536: 32 bits; ~0 in 32 bits does not fit into a word.
+word counter
+proc main()
+    counter = ~(65536 / ((0 - 300) | 1))
+end
+;; error 4:15: Constant value 4294967295 (0xFFFFFFFF) does not fit in WORD (0-65535)

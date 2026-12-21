@@ -77,3 +77,44 @@ end
 proc main()
 end
 ;; error 2:15: A field has no address of its own, its place is inside of the struct
+
+;; case address-behind-the-initializer  rule: DECL-4
+;; writes $0600-$0603
+byte x = 5 @$0600
+word w @$0602 = 1000
+byte r
+proc main()
+    r = peek($0600) + peek($0602)
+end
+;; expect x = {byte 5}, w = {word 1000}, r = 237
+
+;; case name-of-an-enum-as-a-type  rule: ENUM-11
+; As in C: variables, arrays, pointers, fields, parameters and results with the base type of the enum.
+enum Mode
+    OFF
+    SLOW
+    FAST = 200
+end
+enum word Place
+    NEAR = 300
+    FAR = 1000
+end
+struct Car
+    Mode mode
+    Place at
+end
+Mode m = Mode.SLOW
+Place where = Place.FAR
+Mode list[3] = {Mode.OFF, Mode.FAST, Mode.SLOW}
+Mode ^pm = @list[1]
+Car auto = {Mode.FAST, Place.NEAR}
+func Mode faster(Mode x, Place p = Place.NEAR)
+    Mode y = x + 1
+    return y + p / 100
+end
+proc main()
+    m = faster(m)
+    where += sizeof(Car)
+    pm^ += 1
+end
+;; expect m = 5, where = 1003, list = {0, 201, 1}, auto = {byte 200, word 300}

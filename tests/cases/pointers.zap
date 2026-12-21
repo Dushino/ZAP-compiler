@@ -184,3 +184,32 @@ proc main()
     end
 end
 ;; expect calls = 100
+
+;; case negative-distance  rule: PTR-4
+; As in C: @wa[2] - @wa[5] is -3, also when the pointers are only known at run time.
+word wa[6]
+long la[4]
+word d, e, f
+word ^p = @wa[5]
+proc main()
+    d = @wa[2] - @wa[5]
+    e = @la[0] - @la[3]
+    f = @wa[1] - p
+end
+;; expect d = 65533, e = 65533, f = 65532
+
+;; case negative-distance-of-structs  rule: PTR-4
+struct Trio
+    byte a
+    byte b
+    byte c
+end
+Trio t[10]
+Trio ^p = @t[7]
+Trio ^q = @t[2]
+word d, e
+proc main()
+    d = q - p
+    e = p - q
+end
+;; expect d = 65531, e = 5

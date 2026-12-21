@@ -222,7 +222,7 @@ long l
 proc main()
     l = 1 << 70
 end
-;; error 5:11: Constant value 18446744073709551616 (0x10000000000000000) does not fit in LONG (0-4294967295)
+;; error 5:11: Constant value with 71 bits does not fit in LONG
 
 ;; case whole-memory  rule: ARR-12
 ; The largest array, and only at the address 0.

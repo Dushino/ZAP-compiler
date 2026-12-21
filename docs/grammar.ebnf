@@ -78,7 +78,8 @@ declarator_list ::= declarator { "," declarator } ;
 declarator      ::= [ "^" ] IDENT
                     [ array_spec ]
                     [ address_spec ]
-                    [ initializer ] ;
+                    [ initializer ]
+                    [ address_spec ] ;        (* in front of or behind the initializer, not both *)
 
 array_spec      ::= "[" [ const_expression ] "]" { "[" [ const_expression ] "]" } ;  (* multi-dimensional *)
 address_spec    ::= "@" const_expression ;
@@ -346,7 +347,7 @@ expr_list       ::= expression { "," expression } ;
      determined by semantic analysis, not the grammar — just like C.
    - CARET DISAMBIGUATION: The parser uses lookahead to distinguish ^ (postfix pointer dereference)
      from ^ (binary XOR). If ^ is followed by . it is deref+field; if followed on the same line by IDENT, NUMBER,
-     "(", "~" or "@" it is treated as XOR; otherwise (also before "-") it is postfix dereference.
+     "(", "~", "!" or "@", or behind a number, it is treated as XOR; otherwise (also before "-") it is postfix dereference.
    - BUILTIN FUNCTIONS: LOW, HIGH, LOWW, HIGHW, SIZEOF, PEEK are expression-level built-ins
      parsed as function calls but handled inline by code generation (no JSR emitted).
    - BUILTIN STATEMENTS: POKE(addr, value) is a statement-level built-in that generates

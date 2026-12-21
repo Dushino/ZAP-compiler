@@ -139,8 +139,14 @@ end
 A semicolon always starts a comment; statements are not terminated by it.
 
 The end of a line does not end a statement either: a long expression goes on in the next line, and one line can have several
-statements. Only directives, `;` comments and the lines of an `asm` block end with the line, and a `^` at the end of a line is always a
-[dereference](#dereferencing).
+statements. Only directives, `;` comments and the lines of an `asm` block end with the line. Three things have to stand in one line,
+because the next line could begin a statement of its own:
+
+- the name of a routine and the `(` of its arguments: `b = c` with `(p + 1)^ = 9` in the next line are two statements;
+- `return` and its value;
+- the two sides of the exclusive or: a `^` at the end of a line is always a [dereference](#dereferencing).
+
+The source is a UTF-8 text, with or without a byte order mark.
 
 Block comments are written between `/*` and `*/` and may span several lines, but do not contain each other (not in `asm`
 blocks, which have only the comments of ca65):
@@ -574,6 +580,8 @@ END
 - Each member is a typed compile-time constant with the enum's base type (`byte` or `word`) — usable anywhere a `const` value is accepted.
 - Duplicate member names within the same enum are reported as a compile-time error.
 - Enums do not allocate runtime memory.
+- The name of an enum is a type, as in C: `Mode m = Mode.SLOW`, `Mode list[3]`, `Mode ^p`, a field, a parameter or the result of a function
+  has the base type of the enum.
 
 **Access — qualified syntax only:**
 
@@ -911,7 +919,7 @@ word DISPLAY_LIST_PTR @$D402
 byte PLAYER0_X @$D000       ; Atari GTIA register
 ```
 
-The address is a [constant expression](#constant-expressions).
+The address is a [constant expression](#constant-expressions). It can also stand behind the initializer: `byte x = 5 @$0600`.
 
 Fixed-address variables are always preserved (never optimized away) regardless of usage,
 and they are always volatile: every read and write in the source is performed (they are
@@ -1099,15 +1107,17 @@ its widest operand)**. Every operation in it is computed in W bits, modulo 2^W. 
 is then truncated to the target.
 
 - **Operands.** `byte` = 8, `word` and pointers = 16, `long` = 32 bits. A literal counts
-  by its value: 0–255 → 8, up to 65535 → 16, larger → 32. A negative number and the result
+  by its value: -128 to 255 → 8, -32768 to 65535 → 16, others → 32. A negative number and the result
   of `~` have ones in all higher bits, whatever W is: `l & ~$0F` clears 4 bits of a `long`.
 - **Constant parts** are computed by the compiler without overflow, and the result counts by
-  its value: `w = 200 + 100` as well as `if w == 200 + 100` use 300. See
-  [Constant Expressions](#constant-expressions).
+  its value: `w = 200 + 100` as well as `if w == 200 + 100` use 300. A constant part with more than 32 bits
+  (`l + (1 << 40)`) is an error. See [Constant Expressions](#constant-expressions).
 - **Operators.** The rule covers `+ - * / % & | ^ << >>` and unary `-` and `~`.
 - **Target.** The target is the variable, array element, struct field, parameter or return
   value that receives the result.
-- **Neutral contexts.** An `if` / `while` condition, an array index or the operand of
+- **Indices.** An array index and the offset of a pointer are addresses in memory, their target has 16 bits: `far[b + 1]` with a `byte` `b`
+  of 255 is `far[256]`.
+- **Neutral contexts.** An `if` / `while` condition or the operand of
   another expression have no target. There W is just the width of the widest operand.
 - **Comparisons.** `==`, `!=`, `<`, `<=`, `>`, `>=` compare in the width of their wider
   side. The narrower side is evaluated in that width.
@@ -1451,7 +1461,7 @@ Extract the low or high byte of a value.
 
 - Accepts any numeric expression (`byte`, `word`, `long`, or pointer).
 - Returns a `byte`.
-- For `byte` expressions, `high()` returns `0` (the compiler reports a warning).
+- For `byte` expressions, `high()` returns `0` (the compiler reports a warning); a call in the argument is executed all the same.
 - For `long` expressions: `low()` returns byte 0 (the least-significant byte), `high()` returns byte 1.
 - Works in constant expressions (e.g., array sizes, addresses, const initializers).
 - Works on struct fields, array elements, and dereferenced pointers.
@@ -2373,7 +2383,7 @@ end
 A default value is any expression that is valid as an argument: a constant, a global variable,
 a function call, an address. It is evaluated for every call that omits the argument, and its
 names always belong to the global scope, even when the caller has a local variable of the same
-name.
+name. It cannot call its own function without the argument: the value would depend on itself.
 
 ```zap
 const byte WIDTH = 40
@@ -2799,7 +2809,8 @@ end
 
 ### Array Address-Of Operator
 
-Get the address of an array or array element using the `@` operator:
+The name of an array is its address, as in C: `byte ^p = arr`, `arr + 1`, `arr^` (the first element), `f(arr)`. The `@` operator gives
+the address of an array, too, and that of an element:
 
 ```zap
 proc array_addressing()
@@ -2857,7 +2868,7 @@ Point map[5][10]             ; 2D array of structs
 ```
 
 A size is at least 1, and an array has at most 65535 bytes. An array with a [fixed address](#array-address-specification) must end at
-`$FFFF` at the latest.
+`$FFFF` at the latest; `byte memory[65536] @0` is the whole memory.
 
 #### Accessing Elements
 
@@ -3548,7 +3559,8 @@ end
 **Supported Math Operations**:
 - **`PTR + INT`** / **`INT + PTR`**: Moves the pointer forward by `INT` elements (scaled by `sizeof(type)`).
 - **`PTR - INT`**: Moves the pointer backward by `INT` elements (scaled by `sizeof(type)`).
-- **`PTR - PTR`**: Computes the difference between two pointers in elements. Both pointers must be of the same type. Returns a `WORD`.
+- **`PTR - PTR`**: Computes the difference between two pointers in elements. Both pointers must be of the same type. Returns a `WORD`;
+  a negative distance is its two's complement, as in C: `@wa[2] - @wa[5]` is -3 ($FFFD).
 
 `INT` is a `byte` or a `word`. A `long` offset is an error: write `ptr + loww(l)`.
 
@@ -3858,6 +3870,9 @@ ZAP supports several directives for conditional compilation, module management, 
 .endif
 ```
 
+The compiler defines the symbol `6502` or `65C02`, depending on the [processor](#compile-to-assembly): `.ifdef 6502`. A symbol consists of
+letters, digits and `_`.
+
 A symbol is only defined or not, it has no value. Every directive stands on a line of its own; a comment may
 follow it, and directives inside of comments are only text. There is no `.elseif`: put another `.ifdef` into the
 `.else` branch.
@@ -3974,11 +3989,12 @@ end
   place where it is used (`const byte A = 200 + 100` and `b = 200 + 100` with a `byte` `b` are errors).
 - A negative result is stored as two's complement; a `byte` takes -128 to 255, a `word`
   -32768 to 65535.
-- The result of `~` is an unsigned number in the width of the expression: `~$0F` is $F0 in a `byte` and $FFF0 in a `word`.
+- `~x` is `-x - 1`, as in C. A negative result of an expression with `~` is the unsigned number with the same bits in the width of the
+  expression: `~$0F` is $F0 in a `byte` and $FFF0 in a `word`, `~5 * 5` (-30) is $E2 in a `byte`.
   `~$0F | $12345678` is computed in 32 bits and does not fit into a `word`; `LOWW(~$0F | $12345678)` does.
 - All values are unsigned. `/`, `%`, `>>` and comparisons therefore work with the bit
   pattern of a negative number in the width of the expression: `(5 - 15) / 5` in a `word` is
-  65526 / 5.
+  65526 / 5. Such a part of a larger expression counts by its widest operand, not by its value: `-5 / 65536` is a `long`.
 - Division by zero is an error.
 - `<<` is exact, too: `1 << 40` and `1 << 100` do not fit into a `long`, `(1 << 40) & $FF` is 0.
 

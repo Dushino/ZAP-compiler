@@ -142,7 +142,17 @@ Bugs found in a step: `ToDo.md`, then solved before the next step begins.
       (`run_cases.py --rules`). The plan for part C is this list: 52 rules have their cases now. Reading the documentation in one go found
       9 bugs (a parameter `byte a[]` passed only the low byte of the address, `a = 5` with an array did nothing, …) and 15
       contradictions and gaps in the documentation; all are corrected except for three decisions in `ToDo.md`.
-- [ ] **6. Reference interpreter, part 1:** lexer, preprocessor, parser, types, constants, expressions, assignments.
+- [x] **6. Reference interpreter, part 1:** lexer, preprocessor, parser, types, constants, expressions, assignments. (2026-12-20)
+      *Result:* `tests/zapref/` (lexer with preprocessor, parser of the whole grammar, checker with the rule numbers, machine with
+      symbolic addresses; 2700 lines) and `tests/check_reference.py`. It knows structs, unions, pointers and calls already; the statements
+      for the control flow and modules come with step 7. Of the programs without them, all 142 older tests and 62 cases give the same values
+      in the compiler and in the interpreter (17 500 bytes); it rejects 196 of the older and 71 of the new programs that the compiler rejects,
+      in the same line. Random programs (`--random`) compare about 570 bytes of variables per program in all four variants and try the
+      statements that break a rule: the last 600 had no difference. Found on the way: 16 bugs of the compiler (`high(f())` did not call f,
+      `p = q` was removed in front of `p = {p.y, …}`, the flags of `low(f())`, an index of a small array in 8 bits with `/ % >>`, negative
+      distances of pointers, negative constants with 16 bits, constant parts with the type of their operands and above 32 bits, `high(-5)`,
+      `low()` of a constant in 16 bits, inexact shifts of constants, `x ^ !y`, the name of an enum as a type, "Undefined variable" with `sizeof`
+      in front of a dead store, …) and 15 gaps or mistakes of the reference, among them the width of indices and of constant parts.
 - [ ] **7. Reference interpreter, part 2:** statements, procedures, structs, unions, pointers, modules.
       *Done (6, 7):* it gives the `.ref` values of all old tests without ASM, `PEEK` / `POKE` of hardware and interrupts.
       Every difference is a bug in one of the two and is decided by the reference.

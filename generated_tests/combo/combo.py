@@ -33,12 +33,15 @@ Y = {'B': 'b2', 'W': 'w2', 'L': 'l2'}
 
 
 def lit_w(v):
-    """Width of an integer literal."""
-    return 1 if v < 256 else 2 if v < 65536 else 4
+    """Width of an integer literal: -128 to 255 has 8 bits, -32768 to 65535 16 bits."""
+    return 1 if -128 <= v < 256 else 2 if -32768 <= v < 65536 else 4
 
 
 def leafw(e):
-    """Widest operand of an expression."""
+    """Widest operand of an expression.  A constant part counts by its value (EXPR-8), a negative result of ~ by its operands."""
+    value = const_exact(e) if e[0] in ('un', 'bin') else None
+    if value is not None and not (value < 0 and complemented(e)) and not width_dependent(e):
+        return lit_w(value)
     if e[0] == 'v':
         return WID[VARS[e[1]][0]]
     if e[0] == 'c':
@@ -48,9 +51,20 @@ def leafw(e):
     return max(leafw(e[2]), leafw(e[3]))
 
 
+def width_dependent(e):
+    """/ % >> of a negative constant: such a part counts by its widest operand (CONST-13)."""
+    if e[0] != 'bin':
+        return e[0] == 'un' and width_dependent(e[2])
+    if e[1] in ('/', '%', '>>') and min(const_exact(e[2]) or 0, const_exact(e[3]) or 0) < 0:
+        return True
+    return width_dependent(e[2]) or width_dependent(e[3])
+
+
 def ev(e, w):
-    """Model value of e evaluated in w bytes."""
+    """Model value of e evaluated in w bytes.  A constant part is exact (EXPR-8) and then taken in the width."""
     m = (1 << (8 * w)) - 1
+    if e[0] in ('un', 'bin') and const_exact(e) is not None:
+        return const_in_width(e, w) & m
     if e[0] == 'v':
         return VARS[e[1]][1] & m
     if e[0] == 'c':
@@ -157,9 +171,9 @@ def const_fits(e):
     the compiler keeps the exact value, the model would compute it modulo 2^W."""
     if e[0] not in ('un', 'bin'):
         return True
-    v, w = const_exact(e), 8 * leafw(e)
-    if v is not None and v >= 1 << w:
-        return False
+    v = const_exact(e)
+    if v is not None and not -(1 << 31) <= v < 1 << 32:
+        return False                            # (above 32 bits: an error of the compiler, see EXPR-8)
     return all(const_fits(x) for x in e[2:])
 
 
@@ -180,7 +194,7 @@ def const_exprs():
             out.append(B(op, c, V('s') if tx == 'B' else ('c', 1)))
         else:
             out += [B(op, c, V(X[tx])), B(op, V(X[tx]), c), B(op, c, ('v', X[tx], 'K'))]
-    return [e for i, e in enumerate(out) if e not in out[:i]]
+    return [e for i, e in enumerate(out) if e not in out[:i] and const_fits(e)]     # (also the negated ones)
 
 
 def text(e, top=True):
@@ -287,13 +301,16 @@ def expected(ctx, e):
 def const_in_width(e, w):
     """Value of a constant expression computed in w bytes: exact, but / % >> work with the bit pattern of a negative number."""
     if e[0] in 'vc':
-        return const_exact(e)
+        value = const_exact(e)
+        assert value is not None
+        return value
     if e[0] == 'un':
         a = const_in_width(e[2], w)
         return -a if e[1] == '-' else ~a
     a, b = const_in_width(e[2], w), const_in_width(e[3], w)
-    if e[1] in ('/', '%', '>>'):
-        a, b = (x & ((1 << (8 * w)) - 1) if x < 0 else x for x in (a, b))
+    if e[1] in ('/', '%', '>>'):                # in the width of the expression, at least in that of the operands
+        wide = min(max(w, leafw(e[2]), leafw(e[3])), 4)
+        a, b = (x & ((1 << (8 * wide)) - 1) if x < 0 else x for x in (a, b))
     return eval(f"a {e[1].replace('/', '//')} b")
 
 

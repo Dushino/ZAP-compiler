@@ -7,7 +7,7 @@
 from errors import SemanticError, NotConstantError
 from math import prod
 from typing import Any, cast
-from constfold import const_value, eval_binary, eval_unary, fitting_value, stored_value
+from constfold import const_value, const_width, eval_binary, eval_unary, fitting_value, stored_value
 from initializers import first_dimension, init_slots
 from symbols import SemType, Symbol, SymbolTable, StructRegistry, StructInfo, StructFieldInfo, ScopedSymbolTable, find_enum, type_key
 from ast_nodes import (
@@ -95,11 +95,26 @@ def const_literal(expr, symtab=None, struct_registry=None, width: int | None = N
             arg = expr.args[0]
             if name == "SIZEOF":
                 return IntLiteral(_const_sizeof(arg, symtab, struct_registry, expr))
-            value = eval_const_expr(arg, symtab, struct_registry)
+            width = natural_width(arg, symtab, struct_registry)                     # (no target)
+            value = eval_const_expr(arg, symtab, struct_registry, width) & (1 << 8 * width) - 1  # the bits of a negative number
             shift, mask = {"LOW": (0, 0xFF), "HIGH": (8, 0xFF), "LOWW": (0, 0xFFFF), "HIGHW": (16, 0xFFFF)}[name]
             return IntLiteral((value >> shift) & mask)
 
     raise NotConstantError("Constant expression required", node=expr)
+
+
+# Width of an expression without a target, in bytes: that of its widest operand.
+def natural_width(expr, symtab=None, struct_registry=None) -> int:
+    """A constant part counts by its value (EXPR-8), the bits of a negative result of ~ by those of its operands."""
+    try:
+        return const_width(const_literal(expr, symtab, struct_registry))
+    except (NotConstantError, SemanticError):
+        pass
+    if isinstance(expr, BinaryExpr):
+        return max(natural_width(expr.left, symtab, struct_registry), natural_width(expr.right, symtab, struct_registry))
+    if isinstance(expr, UnaryExpr):
+        return natural_width(expr.expr, symtab, struct_registry)
+    return 1
 
 
 # Constant expression as a number.

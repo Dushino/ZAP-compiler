@@ -1,0 +1,153 @@
+# The author of this software stands in solidarity with 🇺🇦 Ukraine.
+# We believe in a world where international borders are respected and human rights are upheld.
+# We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
+"""Values that are known before the program runs (reference, "Constant Expressions")."""
+from typing import TYPE_CHECKING
+
+from . import tree as t
+from .kinds import PointerKind, StructKind, size_of_value
+from .report import Rejected
+
+if TYPE_CHECKING:
+    from .checker import Checker
+
+MAX_SHIFT = 1 << 16     # bits; a longer result fits nowhere
+
+
+# Operations whose result depends on the width when a number is negative.
+BY_PATTERN = frozenset(("/", "%", ">>"))
+
+
+# Width of the widest operand of a constant expression, in bytes.
+def widest_operand(checker: "Checker", e: t.Expr) -> int:
+    """Every constant part counts by its value (EXPR-6, EXPR-8): `-100 - 100` has an operand of 8 bits, but 16 bits itself."""
+    match e:
+        case t.Unary(op="!") | t.Binary(op="==" | "!=" | "<" | ">" | "<=" | ">=" | "&&" | "||"):
+            return 1
+        case t.Unary(op="~"):
+            return natural_size(checker, e.operand)
+        case t.Unary():
+            return max(natural_size(checker, e.operand), size_of_value(exact(checker, e, 1)))
+        case t.Binary():
+            return max(natural_size(checker, e.left), natural_size(checker, e.right))
+    return size_of_value(exact(checker, e, 1))
+
+
+# Value of a constant expression in a width of `size` bytes.
+def exact(checker: "Checker", e: t.Expr, size: int) -> int:
+    """Without overflow: the caller checks whether it fits.  The width matters for ~ and for the bit pattern of a negative
+    number in / % >> and comparisons.  checker.check(e) has accepted the expression."""
+    def pattern(x: t.Expr, width: int) -> int:
+        """The unsigned number with the bits of a negative one; an expression has at most 32 bits."""
+        value = exact(checker, x, width)
+        return value if value >= 0 else value % (1 << 8 * min(width, 4))
+
+    match e:
+        case t.Number():
+            return e.value
+        case t.Name() | t.Field():
+            return checker.named_value(e)
+        case t.Unary(op="-"):
+            return -exact(checker, e.operand, size)
+        case t.Unary(op="~"):
+            return ~exact(checker, e.operand, size)
+        case t.Unary(op="!"):
+            return int(not exact(checker, e.operand, natural_size(checker, e.operand)))
+        case t.Call(name="SIZEOF"):
+            return checker.size_of_name(e)
+        case t.Call():
+            argument = e.args[0]
+            assert argument is not None
+            width = natural_size(checker, argument)
+            value = exact(checker, argument, width) % (1 << 8 * min(width, 4))     # the bits of a negative number
+            return {"LOW": value & 0xFF, "HIGH": value >> 8 & 0xFF, "LOWW": value & 0xFFFF, "HIGHW": value >> 16 & 0xFFFF}[e.name]
+        case t.Binary(op="&&" | "||"):
+            left = exact(checker, e.left, natural_size(checker, e.left)) != 0
+            if left == (e.op == "||"):
+                return int(left)
+            return int(exact(checker, e.right, natural_size(checker, e.right)) != 0)
+        case t.Binary(op="==" | "!=" | "<" | ">" | "<=" | ">="):
+            width = max(natural_size(checker, e.left), natural_size(checker, e.right))
+            return compare(e.op, pattern(e.left, width), pattern(e.right, width))
+        case t.Binary():
+            kind = checker.kinds.get(e)
+            if isinstance(kind, PointerKind):           # a constant pointer moves by elements
+                pointer, offset = (e.left, e.right) if isinstance(checker.kinds[e.left], PointerKind) else (e.right, e.left)
+                distance = exact(checker, offset, 2) * kind.target.size
+                return exact(checker, pointer, 2) + (distance if e.op == "+" else -distance)
+            left, right = exact(checker, e.left, size), exact(checker, e.right, size)
+            if e.op in ("<<", ">>") and right < 0:
+                raise Rejected("EXPR-18", e.right.place, "a negative shift count")
+            if e.op in ("/", "%") and not right:
+                raise Rejected("CONST-14", e.right.place, "division by zero")
+            if e.op in BY_PATTERN:                      # in the width of the expression, at least in that of the operands
+                width = max(size, widest_operand(checker, e))
+                left, right = pattern(e.left, width), pattern(e.right, width)
+            return {"+": lambda: left + right, "-": lambda: left - right, "*": lambda: left * right, "/": lambda: left // right,
+                    "%": lambda: left % right, "&": lambda: left & right, "|": lambda: left | right, "^": lambda: left ^ right,
+                    "<<": lambda: left << min(right, MAX_SHIFT), ">>": lambda: left >> min(right, MAX_SHIFT)}[e.op]()
+    raise AssertionError(f"not a constant: {e}")
+
+
+# Result of a comparison of two unsigned numbers.
+def compare(op: str, left: int, right: int) -> int:
+    """0 or 1"""
+    return int({"==": left == right, "!=": left != right, "<": left < right, ">": left > right, "<=": left <= right, ">=": left >= right}[op])
+
+
+# Bytes that a constant part of an expression needs.
+def natural_size(checker: "Checker", e: t.Expr) -> int:
+    """EXPR-8: it counts by its value; the bits of a negative result of ~ have the width of the operands."""
+    width = min(widest_operand(checker, e), 4)
+    value = exact(checker, e, width)
+    if value < 0 and is_complement(e, checker, width) or depends_on_width(checker, e):
+        return width                    # its bits depend on the width: it counts like its widest operand (CONST-13)
+    return size_of_value(value)
+
+
+# True when / % >> of a negative number is a part of a constant expression.
+def depends_on_width(checker: "Checker", e: t.Expr) -> bool:
+    """CONST-13: such a value is computed in the width of the expression, at run time like any other part."""
+    match e:
+        case t.Binary(op="/" | "%" | ">>") if min(exact(checker, e.left, 4), exact(checker, e.right, 4)) < 0:
+            return True
+        case t.Binary(op="==" | "!=" | "<" | ">" | "<=" | ">=" | "&&" | "||"):
+            return False                # (computed in the width of its wider side, whatever the expression around it is)
+        case t.Binary():
+            return depends_on_width(checker, e.left) or depends_on_width(checker, e.right)
+        case t.Unary():
+            return depends_on_width(checker, e.operand)
+    return False
+
+
+# True for a negative result of ~ (CONST-12): it stands for the unsigned number with its bits.
+def is_complement(e: t.Expr, checker: "Checker | None" = None, width: int = 4) -> bool:
+    """Only negative values count; an operation keeps the mark when its operand had it and the result is negative.  Without
+    a checker the sign is not looked at."""
+    if checker is not None and exact(checker, e, width) >= 0:
+        return False
+    match e:
+        case t.Unary(op="~"):
+            return True
+        case t.Binary(op="+" | "-" | "*" | "&" | "|" | "^" | "<<"):
+            return is_complement(e.left, checker, width) or is_complement(e.right, checker, width)
+    return False
+
+
+# Value of a constant expression for a place with `size` bytes.
+def fitting(checker: "Checker", e: t.Expr, size: int) -> int:
+    """An error when it does not fit (TYPE-6); a negative one becomes its two's complement (TYPE-4)."""
+    width = min(max(size, widest_operand(checker, e)), 4)
+    value = exact(checker, e, width)
+    if value < 0 and is_complement(e, checker, width):
+        value %= 1 << 8 * width
+    if size_of_value(value) > size:
+        shown = str(value) if value.bit_length() < 1000 else f"with {value.bit_length()} bits"
+        raise Rejected("TYPE-6", e.place, f"the value {shown} does not fit into {size} byte(s)")
+    return value % (1 << 8 * size)
+
+
+# True for a value of a struct.
+def is_struct(kind: object) -> bool:
+    """Also of a union."""
+    return isinstance(kind, StructKind)

@@ -300,3 +300,25 @@ proc main()
     sum = hw[2].a * 10 + hw[2].b
 end
 ;; expect sum = 54
+
+;; case copy-and-then-a-literal-of-it  rule: STRUCT-15, STRUCT-14
+; The first assignment is needed: the literal reads its result.
+struct Point
+    byte x
+    word y
+end
+Point p1 = {1, 500}
+Point p2 = {2, 600}
+Point list[2] = {{3, 400}, {5, 700}}
+Point ^pp = @list[0]
+byte b
+func byte first()
+    return p2.x
+end
+proc main()
+    p1 = pp^
+    p1 = {low(p1.y), p1.x}
+    p2 = list[1]
+    p2 = {first(), 1}
+end
+;; expect p1 = {byte $90, word 3}, p2 = {byte 5, word 1}

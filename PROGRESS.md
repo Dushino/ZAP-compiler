@@ -1,5 +1,21 @@
 # Progress Tracker
 
+## Test base, step 6: reference interpreter, part 1 (2026-12-20)
+
+- **`tests/zapref/`**: a second implementation of ZAP, written from the reference and the grammar only: `lexer.py` (with the preprocessor),
+  `parser.py` (the whole grammar), `checker.py` (names, types, constants, initializers, places; every error with its rule number),
+  `constants.py`, `memory.py` (an address is an object and an offset, not a number) and `machine.py`. Parts whose order is not
+  defined are evaluated in both orders when one of them changes what another one uses.
+- **`tests/check_reference.py`** compares the compiler with it: cases, older tests (all variables by their names, also pointers) and
+  random programs in four variants with a reducer (`zapref/programs.py`).
+- Bugs of the compiler found with it: `high(f())`, the removed store in front of a literal that reads it (`_expr_reads_var()` did not look
+  into literals), the flags of `low(f())` behind `JSR` (`flag_functions`), the width of negative constants (`constfold._result()`), constant parts
+  by value and above 32 bits (`ExprType.constant`, computed bottom-up in `sema_expr.check()`), exact shifts, `^ !`, directives behind
+  statements, the argument of `low()` in 16 bits, negative distances of pointers at run time (`_emit_word_div_const()` divides with the sign).
+- The name of an enum is a type (`compiler_pipeline._enum_types()` replaces it by the base type in all declarations).
+- An index of a small array is computed in 8 bits only when its low byte does not depend on the bits above it (`_low_byte_exact()`).
+- `generated_tests/combo/combo.py`: the model computes constant parts exactly and counts them by their value (`leafw()`, `width_dependent()`).
+
 ## Decisions after step 5: pointers and struct literals as in C (2026-12-20)
 
 - `~p`, `-p` of a pointer are errors; pointers are truth values in `&&` and `||`, too (`sema_expr.py`).

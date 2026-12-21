@@ -41,8 +41,8 @@ The sign behind the number says what the tests have to show:
 
 ### [Program Structure](../docs/ZAP_LANGUAGE_REFERENCE.md#program-structure)
 
-- **LEX-13** (+) The end of a line means nothing for statements and declarations: an expression can go on in the next line, a line can have several statements. Directives, `;` comments and `asm` blocks end with the line.
-- **LEX-14** (+) `^` behind a value is the exclusive or when an operand follows in the same line, else a dereference.
+- **LEX-13** (+) The end of a line means nothing for statements and declarations: an expression can go on in the next line, a line can have several statements. Directives, `;` comments and `asm` blocks end with the line; the `(` of a call and the value of `return` stand in the line of the name or `return`.
+- **LEX-14** (+) `^` behind a value is the exclusive or when an operand follows in the same line, else a dereference; behind a number it is always the exclusive or.
 
 ### [Data Types](../docs/ZAP_LANGUAGE_REFERENCE.md#data-types)
 
@@ -113,8 +113,8 @@ The sign behind the number says what the tests have to show:
 - **CONST-9** (+) Constants, enums and structs can be used before they are declared.
 - **CONST-10** (-) Constants that depend on each other are an error.
 - **CONST-11** (+-) The result is exact, without overflow (`200 + 100` is 300) and then has to fit into its place; `<<` is exact, too.
-- **CONST-12** (+) The result of `~` is an unsigned number in the width of the expression: `~$0F` is $F0 in a `byte` and $FFF0 in a `word`.
-- **CONST-13** (+) `/`, `%`, `>>` and comparisons work with the bit pattern of a negative number in the width of the expression: `(5 - 15) / 5` in a `word` is 65526 / 5.
+- **CONST-12** (+) `~x` is -x - 1; a negative result of an expression with `~` is the unsigned number with these bits in the width of the expression: `~$0F` is $F0 in a `byte` and $FFF0 in a `word`.
+- **CONST-13** (+) `/`, `%`, `>>` and comparisons work with the bit pattern of a negative number in the width of the expression: `(5 - 15) / 5` in a `word` is 65526 / 5. Such a part of a larger expression counts by its widest operand.
 - **CONST-14** (-) Division by zero in a constant expression is an error.
 
 ## STATIC — Static local variables
@@ -167,6 +167,7 @@ The sign behind the number says what the tests have to show:
 - **ENUM-8** (+-) A member is used only as `Name.MEMBER`, so different enums can have the same member names.
 - **ENUM-9** (+) A member has the base type of its enum and can be used wherever a constant can: initializers, array sizes, `case`, arithmetic, comparisons.
 - **ENUM-10** (+) Enums need no memory.
+- **ENUM-11** (+) The name of an enum is a type with its base type: variables, arrays, pointers, fields, parameters and results.
 
 ## MODIF — Declaration modifiers
 
@@ -230,7 +231,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Fixed-Address Variables](../docs/ZAP_LANGUAGE_REFERENCE.md#fixed-address-variables)
 
-- **DECL-4** (+) `@ address` puts a variable at this address; the address is a constant expression.
+- **DECL-4** (+) `@ address` puts a variable at this address, in front of or behind the initializer; the address is a constant expression.
 - **DECL-5** (-) The address has 16 bits, and the variable must end inside of the memory.
 - **DECL-6** (+) A variable with a fixed address is never removed.
 
@@ -274,10 +275,10 @@ The sign behind the number says what the tests have to show:
 
 - **EXPR-3** (+) An expression is computed in the width of its target or of its widest operand, whichever is larger, modulo 2^W; then it is cut to the target.
 - **EXPR-4** (+) The target is the variable, element, field, parameter or return value that receives the result.
-- **EXPR-5** (+) Without a target (condition, index, operand of another expression) the width is that of the widest operand.
-- **EXPR-6** (+) A literal counts by its value: up to 255 it has 8 bits, up to 65535 16 bits, above 32 bits.
+- **EXPR-5** (+) Without a target (condition, operand of another expression) the width is that of the widest operand. An index and the offset of a pointer have a target with 16 bits.
+- **EXPR-6** (+) A literal counts by its value: from -128 to 255 it has 8 bits, from -32768 to 65535 16 bits, else 32 bits.
 - **EXPR-7** (+) A negative number and the result of `~` have ones in all higher bits: `l & ~$0F` clears 4 bits of a `long`.
-- **EXPR-8** (+) A constant part is computed without overflow and counts by its value: `w == 200 + 100` compares with 300.
+- **EXPR-8** (+-) A constant part is computed without overflow and counts by its value: `w == 200 + 100` compares with 300. It has at most 32 bits.
 - **EXPR-9** (+) A comparison is computed in the width of its wider side; `b + a > 255` with two `byte` variables is computed in 8 bits.
 - **EXPR-25** (+) Pointer arithmetic has 16 bits, whatever the target is.
 - **EXPR-10** (+) Carry and borrow reach the high bytes in a wider target: with `byte` `a` = 100 and `b` = 200 `w = a - b` is $FF9C.
@@ -458,6 +459,7 @@ The sign behind the number says what the tests have to show:
 - **CALL-8** (-) Behind a parameter with a default value every parameter needs one.
 - **CALL-9** (+) A default value is any expression that is valid as an argument; it is evaluated at every call that omits the argument.
 - **CALL-10** (+) The names in a default value belong to the global scope, also when the caller has a local variable of the same name.
+- **CALL-26** (-) A default value cannot call its own function without the argument.
 
 ### [Skipping Arguments](../docs/ZAP_LANGUAGE_REFERENCE.md#skipping-arguments)
 
@@ -526,7 +528,7 @@ The sign behind the number says what the tests have to show:
 ### [Multidimensional Arrays](../docs/ZAP_LANGUAGE_REFERENCE.md#multidimensional-arrays)
 
 - **ARR-11** (+) An array can have any number of dimensions; the last index changes first in memory.
-- **ARR-12** (+-) An array has at most 65535 bytes; with a fixed address it ends at $FFFF at the latest.
+- **ARR-12** (+-) An array has at most 65535 bytes; with a fixed address it ends at $FFFF at the latest, and at the address 0 it can have 65536 bytes.
 - **ARR-13** (+) A list has one list for every element of the first dimension, or all values in the order of the memory.
 - **ARR-14** (-) Every inner list has exactly as many values as its row; lists and values cannot be mixed.
 - **ARR-15** (+-) Only the first size can be left out.
@@ -629,12 +631,12 @@ The sign behind the number says what the tests have to show:
 
 ### [Dereferencing](../docs/ZAP_LANGUAGE_REFERENCE.md#dereferencing)
 
-- **PTR-2** (+-) `p^` reads and writes the data behind a pointer; `^` behind something else is an error.
+- **PTR-2** (+-) `p^` reads and writes the data behind a pointer or the name of an array, which is its address; `^` behind something else is an error.
 
 ### [Pointer Arithmetic](../docs/ZAP_LANGUAGE_REFERENCE.md#pointer-arithmetic)
 
 - **PTR-3** (+) `p + n`, `n + p` and `p - n` move by n elements.
-- **PTR-4** (+-) `p - q` is the distance in elements, a `word`; both pointers have the same type.
+- **PTR-4** (+-) `p - q` is the distance in elements, a `word`, negative when q is behind p; both pointers have the same type.
 - **PTR-5** (-) The offset is a `byte` or a `word`, not a `long`.
 - **PTR-6** (-) `p + q`, `* / %` and `& | ^ << >>` with a pointer are errors, and so are `~p` and `-p`.
 
@@ -707,7 +709,7 @@ The sign behind the number says what the tests have to show:
 
 - **DIR-1** (+) `.ifdef` / `.ifndef` … `.else` … `.endif` compile a part when a symbol is defined or not; they can be nested.
 - **DIR-2** (+-) `.define` defines a symbol, also a second time is an error; `.undef` removes it.
-- **DIR-3** (+) `-D SYMBOL` defines a symbol as well.
+- **DIR-3** (+) `-D SYMBOL` defines a symbol as well; the symbol `6502` or `65C02` is defined by the compiler.
 - **DIR-4** (-) A symbol has no value; every directive stands alone on its line, only a comment can follow.
 - **DIR-5** (+) Directives in comments are only text.
 - **DIR-6** (-) `.else`, `.endif` without `.ifdef`, a second `.else` and a missing `.endif` are errors.
@@ -770,7 +772,7 @@ The sign behind the number says what the tests have to show:
 
 ### [ASCII Only in Code and Strings](../docs/KNOWN_LIMITATIONS.md#ascii-only-in-code-and-strings)
 
-- **PROG-9** (+-) The source is UTF-8; characters above 127 are possible only in comments.
+- **PROG-9** (+-) The source is UTF-8, with or without a byte order mark; characters above 127 are possible only in comments.
 
 ### [Leading Underscore Forbidden](../docs/KNOWN_LIMITATIONS.md#leading-underscore-forbidden)
 

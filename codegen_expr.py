@@ -128,6 +128,7 @@ class CodeGen:
         self.func_param_specs: dict[str, list[tuple[str, int, object, SemType]]] = func_param_specs or {}
         # Labels of functions written completely in assembler (#ASM), upper case; set by the pipeline
         self.pure_asm_funcs: set[str] = set()
+        self.flag_functions: set[str] = set()       # functions whose BYTE result leaves the flags of A (see _set_flags_from_a)
         # Label of a function with a LONG result, upper case → its name; set by the pipeline
         self.long_functions: dict[str, str] = {}
         self.func_return_buffers: dict[str, tuple[str, StructInfo]] = func_return_buffers or {}
@@ -690,23 +691,8 @@ class CodeGen:
     # ---------------------------------------------------------------------------
 
     def _expr_reads_var(self, expr, name: str) -> bool:
-        """Return True if expr reads the variable `name` anywhere in its tree."""
-        from ast_nodes import Identifier, BinaryExpr, UnaryExpr, SubscriptExpr, DerefExpr, FieldAccess, CallExpr
-        if isinstance(expr, Identifier):
-            return expr.name == name
-        if isinstance(expr, BinaryExpr):
-            return self._expr_reads_var(expr.left, name) or self._expr_reads_var(expr.right, name)
-        if isinstance(expr, UnaryExpr):
-            return self._expr_reads_var(expr.expr, name)
-        if isinstance(expr, SubscriptExpr):
-            return self._expr_reads_var(expr.array, name) or self._expr_reads_var(expr.index, name)
-        if isinstance(expr, DerefExpr):
-            return self._expr_reads_var(expr.pointer, name)
-        if isinstance(expr, FieldAccess):
-            return self._expr_reads_var(expr.object, name)
-        if isinstance(expr, CallExpr):
-            return any(self._expr_reads_var(a, name) for a in expr.args if a is not None)
-        return False
+        """Return True if expr reads the variable `name` anywhere in its tree, also in the values of a struct literal."""
+        return name.upper().lstrip(":") in self._names_in(expr)
 
     # True if evaluating expr may read variable `name` without mentioning it.
     def _expr_may_read_indirectly(self, expr, name: str) -> bool:
@@ -723,6 +709,10 @@ class CodeGen:
             """True for a call, ptr^, ptr^.field or ptr[i] anywhere in e."""
             if isinstance(e, (CallExpr, DerefExpr)):
                 return True
+            if isinstance(e, (StructLiteral, ListInit)):
+                return any(map(walk, e.values))
+            if isinstance(e, ExprInit):
+                return walk(e.expr)
             if isinstance(e, BinaryExpr):
                 return walk(e.left) or walk(e.right)
             if isinstance(e, UnaryExpr):
@@ -815,7 +805,7 @@ class CodeGen:
         if isinstance(expr, DerefExpr):
             return self._expr_reads_port(expr.pointer)
         if isinstance(expr, CallExpr):
-            return any(self._expr_reads_port(a) for a in expr.args if a is not None)
+            return expr.name.upper() != "SIZEOF" and any(self._expr_reads_port(a) for a in expr.args if a is not None)   # (its argument is a type)
         return False
 
     def _elim_dead_stores(self, stmts: list) -> list:
@@ -4168,14 +4158,14 @@ class CodeGen:
             self.emit("\tLDX #$00")
             self.emit(f"\tSTX {operand}")
 
-    def _try_eval_const(self, expr: Expr) -> "int | None":
+    def _try_eval_const(self, expr: Expr, width: int | None = None) -> "int | None":
         """Try to evaluate expr as a compile-time integer constant.
         Returns the integer value if successful, or None if expr is not a constant.
         Uses the semantic constant evaluator which resolves const identifiers, enum
         members, LOW/HIGH/SIZEOF calls, and arithmetic on any of the above.
-        """
+        width: of the place in bytes, for / % >> of a negative number (an index has 2)."""
         try:
-            return const_literal(expr, self.current_symtab, self.struct_registry).value
+            return const_literal(expr, self.current_symtab, self.struct_registry, width).value
         except Exception:
             return None
 
@@ -4318,12 +4308,25 @@ class CodeGen:
 
     # True when `expr` is a BYTE-typed (non-pointer) value usable directly as an 8-bit index.
     def _is_byte_index(self, expr: Expr) -> bool:
-        """Check the semantic type of an index expression."""
+        """A BYTE index whose low byte does not depend on the bits above it: an index has 16 bits (EXPR-5)."""
         try:
             t: SemType = self.tc_check(expr).sem_type
         except SemanticError:
             return False
-        return t.base == "BYTE" and not t.is_pointer and not t.is_struct
+        return t.base == "BYTE" and not t.is_pointer and not t.is_struct and self._low_byte_exact(expr)
+
+    # True when an expression computed in 8 bits gives the low byte of its value in 16 bits.
+    @staticmethod
+    def _low_byte_exact(expr: Expr) -> bool:
+        """+ - * & | ^ << keep it; / % >> and comparisons only with operands that do not overflow: (b - 200) / 7."""
+        if isinstance(expr, BinaryExpr):
+            exact: bool = CodeGen._low_byte_exact(expr.left) and CodeGen._low_byte_exact(expr.right)
+            if expr.op in (BinOp.ADD, BinOp.SUB, BinOp.MUL, BinOp.BAND, BinOp.BOR, BinOp.BXOR, BinOp.LSHIFT, BinOp.LAND, BinOp.LOR):
+                return exact
+            return exact and not CodeGen._expr_may_overflow(expr.left) and not CodeGen._expr_may_overflow(expr.right)
+        if isinstance(expr, UnaryExpr) and expr.op in (UnOp.NEG, UnOp.BNOT, UnOp.NOT):
+            return CodeGen._low_byte_exact(expr.expr) and (expr.op != UnOp.NOT or not CodeGen._expr_may_overflow(expr.expr))
+        return True
 
     # Memory operand of an index that a single LDX / LDY can load (A untouched), or None.
     def _index_operand(self, index: Expr | None, scale: int) -> str | None:
@@ -5345,7 +5348,7 @@ class CodeGen:
                     if d is None:
                         self._raise_error("Multi-dimensional array dimensions must be known")
                     scale *= d
-                n: int | None = self._try_eval_const(index)
+                n: int | None = self._try_eval_const(index, 2)        # (EXPR-5: an index has 16 bits)
                 if n is not None:
                     off += n * scale
                 else:
@@ -6244,27 +6247,49 @@ class CodeGen:
             self._emit_alu_ax(BinOp.BAND, [f"#${(n - 1) & 0xFF:02X}", f"#${(n - 1) >> 8:02X}"], wide)
         return True
 
-    # Divide the WORD in A/X by a constant (result in A/X): shifts for powers of two, else DIV16_8.
+    # Divide the WORD in A/X by a constant with its sign (result in A/X): shifts for powers of two, else DIV16_8.
     def _emit_word_div_const(self, n: int) -> None:
-        """Used for pointer differences (distance in elements)."""
+        """Used for pointer differences (distance in elements): as in C, a negative distance stays negative, @wa[2] - @wa[5] is -3."""
         if n <= 1:
             return
+        self.used_temps.add("TMP3")
         if n & (n - 1) == 0:
             self.emit("\tSTA TMP3")
             self.emit("\tSTX TMP3+1")
             for _ in range(n.bit_length() - 1):
-                self.emit("\tLSR TMP3+1")
+                self.emit("\tLDA TMP3+1")
+                self.emit("\tCMP #$80")                 # the sign into the carry
+                self.emit("\tROR TMP3+1")
                 self.emit("\tROR TMP3")
             self.emit("\tLDA TMP3")
             self.emit("\tLDX TMP3+1")
-            self.used_temps.add("TMP3")
             return
         self.math_routines_needed.add("DIV16_8")
+        positive, done = self.new_label("positive"), self.new_label("divided")
         self.emit("\tSTA MATH0")
         self.emit("\tSTX MATH0+1")
         self.emit(f"\tLDA #${n & 0xFF:02X}")
         self.emit("\tSTA MATH1")
+        self.emit("\tTXA")
+        self.emit(f"\tBPL {positive}")
+        for target in ("MATH0", "TMP3"):                # negative: -(-x / n)
+            if target == "TMP3":
+                self.emit("\tJSR DIV16_8")
+                self.emit("\tSTA TMP3")
+                self.emit("\tSTX TMP3+1")
+            self.emit("\tSEC")
+            self.emit("\tLDA #$00")
+            self.emit(f"\tSBC {target}")
+            self.emit(f"\tSTA {target}")
+            self.emit("\tLDA #$00")
+            self.emit(f"\tSBC {target}+1")
+            self.emit(f"\tSTA {target}+1")
+        self.emit("\tLDA TMP3")
+        self.emit("\tLDX TMP3+1")
+        self.emit(f"\tJMP {done}")
+        self.emit(f"{positive}:")
         self.emit("\tJSR DIV16_8")
+        self.emit(f"{done}:")
 
     # Evaluate an operand of a MATH0/MATH1 operation: width > 2 → MATH0, else A (/X).
     def _gen_math_operand(self, expr: Expr, t: ExprType, width: int) -> None:
@@ -6841,6 +6866,8 @@ class CodeGen:
         first: int = {"LOW": 0, "HIGH": 1, "LOWW": 0, "HIGHW": 2}[name_upper]
         if name_upper in ("LOW", "HIGH"):
             if first >= width:
+                if self._expr_has_calls(arg) or self._expr_reads_port(arg):
+                    self._gen_own_width(arg, arg_t.sem_type)    # (its calls happen, its accesses to hardware, too)
                 self.emit("\tLDA #$00")                 # HIGH() of a BYTE
             elif isinstance(arg, Identifier) and not self.current_symtab.lookup(arg.name).is_array:
                 self.emit(f"\tLDA {self._label_plus(self.current_symtab.lookup(arg.name).asm_name(), first)}")
@@ -8617,8 +8644,9 @@ class CodeGen:
     # Make Z and N reflect A when the code emitted so far does not guarantee it.
     def _set_flags_from_a(self) -> None:
         """A BYTE value is followed by BEQ / BNE here or, for a function result, in the caller
-        (`JSR _F / BEQ`; a function written in assembler by the user, #ASM, need not end with
-        the flags of A).  With -O1 regopt removes the CMP when the flags are not used."""
+        (`JSR _F / BEQ`, only for a function that returns a BYTE: low(f()) of a WORD function has the flags of its high
+        byte; a function written in assembler by the user, #ASM, need not end with the flags of A).  With -O1 regopt
+        removes the CMP when the flags are not used."""
         for line in reversed(self.code):
             code: str = line.split(";", 1)[0].strip()
             if not code or "=" in code and not code.endswith(":"):
@@ -8627,8 +8655,7 @@ class CodeGen:
             operand = operand.strip()
             from_a: bool = (op in {"LDA", "ADC", "SBC", "AND", "ORA", "EOR", "TXA", "TYA", "PLA"}
                             or op in {"ASL", "LSR", "ROL", "ROR", "INC", "DEC"} and operand in ("", "A")
-                            or op == "JSR" and operand.startswith("_") and not operand.startswith("__")
-                            and operand not in self.pure_asm_funcs)
+                            or op == "JSR" and operand.upper() in self.flag_functions)
             if not from_a:
                 self.emit("\tCMP #$00")
             return
