@@ -90,13 +90,17 @@ enums:negative-value                                         19/30 19/30 19/30 1
 enums:one-member-name-in-two-enums                           15/25 15/25 15/25 15/25
 enums:values-from-constants-declared-later                   19/30 19/30 19/30 19/30
 expressions:arguments-before-the-call                        91/226 95/232 80/184 84/190
+expressions:comparison-of-constants-above-32-bits            15/25 15/25 13/23 13/23
 expressions:complement-of-a-constant-as-a-condition          71/80 88/90 45/68 47/70
 expressions:complement-of-constants                          45/64 47/66 39/58 41/60
 expressions:constant-part-of-an-argument                     71/108 73/110 62/94 64/96
+expressions:constant-with-sizeof-and-a-wide-divisor          154/3031 173/3049 146/3021 155/3029
 expressions:exclusive-or-with-not                            47/60 49/60 47/60 49/60
-expressions:high-of-a-negative-constant                      53/74 57/79 51/72 53/75
+expressions:expression-with-1000-operators                   15/25 15/25 15/25 15/25
+expressions:high-of-a-negative-constant                      51/72 57/79 51/72 53/75
 expressions:huge-count-of-a-constant                         71/1695 77/1701 65/1686 69/1690
 expressions:left-side-first                                  103/165 107/169 103/165 107/169
+expressions:low-and-high-words-of-a-long                     62/92 62/92 52/77 52/77
 expressions:negative-constants-with-16-bits                  191/611 201/613 136/570 145/576
 expressions:parenthesis-behind-an-element-in-one-line        67/103 67/103 62/97 62/97
 expressions:right-side-only-when-needed                      82/117 87/121 76/117 79/119
@@ -165,7 +169,7 @@ modules:internal-name-that-a-local-has                       30/53 30/53 26/47 2
 modules:internal-name-that-is-a-symbol                       23/43 23/43 23/43 23/43
 modules:kept-routine-called-from-outside                     29/69 29/69 25/57 25/57
 modules:limits-of-the-zero-page-start                        15/30 15/30 15/30 15/30
-modules:members-and-sizes-of-a-module-beside-this-one        25/46 25/46 22/42 22/42
+modules:members-and-sizes-of-a-module-beside-this-one        22/42 22/42 22/42 22/42
 modules:module-directive-with-a-comment-behind-it            15/32 15/32 15/32 15/32
 modules:module-with-a-private-name                           26/70 28/72 26/70 28/72
 modules:noexport-outside-of-a-module                         24/38 24/38 24/38 24/38

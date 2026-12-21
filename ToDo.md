@@ -321,7 +321,7 @@ Contradictions and gaps in the documentation:
 
 [ ] Places found by planted faults that no test checks (2026-12-20), besides the list of `measure.py faults`: a bound `to ps[i].n` with a struct pointer (`LoopCodegen._stable`), the upper limit of a loop that counts down (`_for_range`, `rng.top`), the range of a branch (`_branch_threading`, `displacement`), a store in front of the read of a volatile variable (`regopt._live_before`), `a[f()] += b[i]` when f changes b (`compound_assign.value_of`) (steps 12, 14, 15)
 [ ] (the dead block in `CodeGen._gen_assign` is removed, 2026-12-20) `LoopCodegen._step_of` allows only a BYTE variable as a step, a WORD one gives correct and not slower code in all tests: allow it?
-[ ] Constant arithmetic above 32 bits in a comparison: `if l == $FFFFFFFF + 1` compares with the low 32 bits (true for l = 0) (step 11)
+[x] (DONE before step 11, checked 2026-12-21: "Constant value 4294967296 (0x100000000) does not fit in LONG", `expressions.zap` has the comparison) Constant arithmetic above 32 bits in a comparison: `if l == $FFFFFFFF + 1` compares with the low 32 bits (true for l = 0) (step 11)
 [x] Numbers with leading zeros (`007`) end with a Python exception: "1:1: error: ValueError: invalid literal for int() with base 0". They are decimal — DONE 2026-12-20 (pass/394)
 [x] `a%10`, `low(w)%10`, `m[0]%10` without spaces are an error, `%10` is taken as a binary number also behind an operand; `a%2` works (the general form of the item about `a %10`) — DONE 2026-12-20 (pass/394)
 [ ] The optimiser still analyses the whole program in every round (13 s for 876 lines). When it matters: analyse only the routines that changed, the summaries of the others stay valid
@@ -384,7 +384,7 @@ Found in step 9 (preprocessor, modules, command line, from 2026-12-21):
 
 [x] (DONE 2026-12-21, `modules.zap:function-main-in-a-module`) A function `main` in a module was not MOD-2, only a conflict with the main() of the program (in the file of the program)
 
-[ ] **A sum of 20 000 terms gives "Expression too long or nested too deeply" at 1:1** (a RecursionError in a left-deep tree); PROG-8 says that an expression can have any number of operands (step 11: fix it or state the limit, and give the place)
+[x] (DONE 2026-12-21: at most 1000 binary operators, "Expression has more than 1000 operators" at the expression, PROG-8, the reference interpreter knows it; the type check remembers its results, a sum of 1000 terms needs 11 s instead of 18 s) **A sum of 20 000 terms gives "Expression too long or nested too deeply" at 1:1** (a RecursionError in a left-deep tree); PROG-8 says that an expression can have any number of operands (step 11: fix it or state the limit, and give the place)
 
 [ ] `program.exports` (module_system.build_program) is used only with `--module -O1`: names that unknown callers may use; no case shows what -O1 does differently for them (planted faults in the flag `visible` survive) (step 13)
 
@@ -405,12 +405,17 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
 [ ] Survivors of step 10 that belong to later steps: the flags of ports and port structs in `_analyze_declarator()` (step 15), the
     defaults of `Symbol.zp_priority` and `Symbol.in_zeropage` for symbols that the compiler makes (step 15), `FuncTable.defines()` and the
     `::name` lookup of default values in `ScopedSymbolTable` (step 13)
-[ ] **Random program `check_reference.py --random 1 --seed 2323`: variant default only, BA[2] is $03, the interpreter says $00**, in the
+[x] (DONE 2026-12-21: `subst_const()` replaces SIZEOF() and LOW/HIGH/LOWW/HIGHW() of constants by their values, `expressions.zap:constant-with-sizeof-and-a-wide-divisor`) **Random program `check_reference.py --random 1 --seed 2323`: variant default only, BA[2] is $03, the interpreter says $00**, in the
     statement `spot((Place.NEAR >> 7))^ = ((sizeof(p1) / ($80000000 | 1)) % ((l4 << 7) | 1))` inside of a repeat loop; also with the
-    compiler of commit aafa0be4, so not from step 10 (step 11: reduce it first)
+    compiler of commit aafa0be4, so not from step 10. Reduced: `r = sizeof(p1) / $80000001` with a BYTE r is 3 in all variants (0 with a
+    LONG target or with `3` instead of sizeof): the constant is evaluated in the width of the target, $80000001 is cut to $01 (CONST-13)
 [ ] `measure.py faults` gave different numbers for the same sources (444 of 480 with harmless 8, 467 of 487 with harmless 1, 472 of 489)
     after a run beside `make tests` had built its reference: delete `tests/measure/out/reference.pickle` then; find out why the number of
     faults and the harmless ones change between runs (never run the measuring tool beside other tests)
+[x] (DONE 2026-12-21: `check_stored_value()` type-checks every value, `expressions.zap:low-word-of-a-small-constant-as-an-argument`) `loww(7)` as an argument or in an initializer was rejected only by the code generator ("LOWW() requires a LONG argument"); after `subst_const()` folded it, not at all (random programs 3003 … 3288)
+[x] (DONE 2026-12-21: `_check_value()` of conditions and bounds, `expressions.zap:constant-condition-above-32-bits`) `if ($FFFFFFFF * 100) >> 1` was accepted, a constant part has at most 32 bits (EXPR-8, random program 3084)
+[ ] The code generator is still quadratic in a long chain `a + b + c + …`: `_gen_expr_node()` and `_unsigned_operand()` substitute and fold
+    every part again at every level, `_contains_address()` walks it again (a sum of 1000 terms: 11 s); remember the folded parts by id
 [ ] `ProcTable` keeps several procedures of one name, but `module_names.py` makes every name unique before: the lookup by file and the export checks look dead (step 13)
 
 [x] (DONE 2026-12-21, `modules.zap:enum-of-an-included-module-as-a-type`) My simplification of the exported types left out the enums (they are declarations, not top-level items): `lib/types.zap` could not use ERRNO of `lib/errno.zap`. The planted faults of that loop survived because no case used an included enum as a type, not because the loop was dead; the older tests noticed it

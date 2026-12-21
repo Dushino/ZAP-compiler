@@ -4,6 +4,7 @@
 """Parser for docs/grammar.ebnf: every method reads one rule of the grammar.
 
 Written from the grammar only: nothing here may be copied from the compiler."""
+from dataclasses import fields, is_dataclass
 from typing import NoReturn
 
 from . import tree as t
@@ -15,6 +16,7 @@ TYPES = frozenset(("BYTE", "WORD", "LONG"))
 LEVELS = (("||",), ("&&",), ("|",), ("^",), ("&",), ("==", "!=", "<", ">", "<=", ">="), ("<<", ">>"), ("+", "-"), ("*", "/", "%"))
 COMPOUND = frozenset(op + "=" for op in ("+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"))
 MAX_NESTING = 500
+MAX_OPERATORS = 1000      # binary operators in one expression (PROG-8)
 
 
 class Parser:
@@ -23,6 +25,7 @@ class Parser:
     def __init__(self, tokens: list[Token]) -> None:
         """The last token is `end`."""
         self.tokens, self.at, self.depth = tokens, 0, 0
+        self.outer = 0                  # expressions inside of the expression that is read: parentheses, arguments, indices
 
     @property
     def now(self) -> Token:
@@ -337,9 +340,20 @@ class Parser:
 
     # expression
     def expression(self, lists: bool = False, level: int = 0) -> t.Expr:
-        """lists: a list { … } is possible as the whole value."""
+        """lists: a list { … } is possible as the whole value; every value of a list is an expression of its own."""
         if lists and self.sees("{"):
             return self.list()
+        if level == 0:
+            place = self.now.place
+            self.outer += 1
+            try:
+                found = self.expression(level=-1)
+            finally:
+                self.outer -= 1
+            if not self.outer and operators(found) > MAX_OPERATORS:
+                raise Rejected("PROG-8", place, f"an expression has at most {MAX_OPERATORS} operators")
+            return found
+        level = max(level, 0)
         if level == len(LEVELS):
             return self.unary()
         left = self.expression(level=level + 1)
@@ -442,3 +456,17 @@ class Parser:
             self.depth -= 1
             return value
         self.fail("a value expected")
+
+
+# Number of binary operators of an expression, without recursion.
+def operators(expr: t.Expr) -> int:
+    """Also those of its arguments and indices."""
+    count, todo = 0, [expr]
+    while todo:
+        node = todo.pop()
+        if isinstance(node, (list, tuple)):
+            todo.extend(node)
+        elif is_dataclass(node):
+            count += isinstance(node, t.Binary)
+            todo.extend(getattr(node, f.name) for f in fields(node))
+    return count

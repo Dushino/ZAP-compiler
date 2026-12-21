@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 from symbols import Symbol, SymbolTable, SemType, StructFieldInfo
 from errors import SemanticError, NotConstantError
+from constfold import fitting_value
 
 
 # Name of the procedure or function in `@name`; None for anything else.
@@ -599,9 +600,8 @@ def check_stored_value(value, t: SemType, symtab, check, where: str = "") -> boo
     """A struct is stored only in a struct of the same type, a constant has to fit into the place, an address does not fit
     into a BYTE, a struct literal { … } has the form of an initializer of its type.  Other numbers are cut to the width of the place; callers that
     do not allow it check that themselves.  Returns True for a constant.
-    check: type check of one expression; where: beginning of the messages ("Argument 1 of 'F': ")."""
+    check: type check of one expression, called for every value; where: beginning of the messages ("Argument 1 of 'F': ")."""
     from ast_nodes import StringLiteral, StructLiteral
-    from constfold import fitting_value
     from initializers import init_slots
     from sema import eval_const_expr
     registry = getattr(getattr(symtab, "parent", symtab), "struct_registry", None)
@@ -609,7 +609,6 @@ def check_stored_value(value, t: SemType, symtab, check, where: str = "") -> boo
         if isinstance(value, StructLiteral) and registry is not None:
             try:
                 for _offset, slot_t, expr in init_slots(value.initializer, t, [], registry):
-                    check(expr)
                     check_stored_value(expr, slot_t, symtab, check)
             except SemanticError as e:
                 e.filename = e.filename or value.filename or None       # (a nested list does not know its file)
@@ -619,12 +618,12 @@ def check_stored_value(value, t: SemType, symtab, check, where: str = "") -> boo
         if value_t.is_pointer or value_t.base.upper() != t.base.upper():
             raise SemanticError(f"{where or 'Type mismatch: '}expected {shown_type(t)}, got {shown_type(value_t)}", node=value)
         return False
+    value_t = check(value).sem_type             # the rules of the operators hold for a constant, too: LOWW(7) is an error
     try:
         fitting_value(eval_const_expr(value, symtab, registry, width=t.width), t.width, value, where)
         return True
     except NotConstantError:
         pass
-    value_t = check(value).sem_type
     if value_t.is_struct and not value_t.is_pointer:
         raise SemanticError(f"{where or 'Type mismatch: '}expected {shown_type(t)}, got {shown_type(value_t)}", node=value)
     if t.width == 1:
@@ -845,10 +844,12 @@ def validate_body_exprs(
             _raise_with_stmt_info(e, debug, stmt)
 
     def _check_value(expr, stmt, what: str) -> None:
-        """Type check of a condition or bound: it cannot be a struct."""
-        t: SemType = validate_expr_fn(expr, stmt).sem_type
+        """Type check of a condition or bound: it cannot be a struct, and a constant has at most 32 bits (EXPR-8)."""
+        found = validate_expr_fn(expr, stmt)
         try:
-            check_is_value(t, expr, what)
+            check_is_value(found.sem_type, expr, what)
+            if found.constant is not None and not found.constant.complement:
+                fitting_value(found.constant.value, 4, expr)
         except SemanticError as e:
             _raise_with_stmt_info(e, debug, stmt)
 

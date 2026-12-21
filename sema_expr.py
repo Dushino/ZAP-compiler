@@ -5,7 +5,7 @@
 
 
 from dataclasses import replace
-from typing import Literal, cast
+from typing import Any, Literal, cast
 from symbols import FuncSymbol, SemType, Symbol, StructInfo, SymbolLookup, SymbolTable, FuncTable, find_enum, type_key
 from constfold import const_width, eval_binary, eval_unary, fitting_value, fold_expr, stored_value
 from constsubst import subst_const
@@ -44,6 +44,9 @@ class ExprTypeChecker:
         self.symtab: SymbolLookup = symtab
         self.func_table: FuncTable = func_table
         self.struct_registry = struct_registry
+        # Results of check() by id of the expression and of the symbol table, with both objects (their ids stay unique while
+        # they are kept here): a long chain a + b + c + … is asked for at every level, which made it quadratic
+        self._known: dict[tuple[int, int, bool], tuple[Any, Any, "ExprType"]] = {}
 
     # Literal, named constant or enum member.
     def _is_constant(self, expr: Expr) -> bool:
@@ -85,12 +88,17 @@ class ExprTypeChecker:
 
     def check(self, expr, read_check_enabled: bool = True) -> ExprType:
         """Type-check an expression and return its semantic type info, with the value of a constant."""
+        key = (id(expr), id(self.symtab), read_check_enabled)
+        known = self._known.get(key)
+        if known is not None:
+            return known[2]
         result: ExprType = self._check(expr, read_check_enabled)
         if result.constant is None and result.kind == ExprKind.VALUE and isinstance(expr, (Identifier, FieldAccess, CallExpr)):
             try:
-                return replace(result, constant=const_literal(expr, self.symtab, self.struct_registry))
+                result = replace(result, constant=const_literal(expr, self.symtab, self.struct_registry))
             except NotConstantError:
                 pass
+        self._known[key] = (expr, self.symtab, result)
         return result
 
     # Types of two operands, constants by their value.

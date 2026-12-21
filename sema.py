@@ -232,8 +232,7 @@ class DeclarationAnalyzer:
 
     # Check of every value of one initializer (type, array bounds, undefined names, calls ...).
     def _check_initializer(self, d: Declarator, t: SemType, dims: list[int] | None) -> None:
-        """A value is stored like the right side of an assignment to its element or field; check_stored_value
-        checks the types of every value that is not a constant (the evaluator checks a constant)."""
+        """A value is stored like the right side of an assignment to its element or field (check_stored_value)."""
         init = d.initializer
         if not isinstance(init, (ExprInit, ListInit)):
             return

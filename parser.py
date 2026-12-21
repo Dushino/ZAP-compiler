@@ -11,12 +11,27 @@ locations (line/col) for every statement and declaration so that later
 phases can map errors back to the original source.
 """
 
+from dataclasses import fields, is_dataclass
 from typing import NoReturn, Callable, cast
 from tokenizer import Tokenizer, Token
 from token_types import *
 from ast_nodes import *
 from errors import SyntaxError, print_error
 from write_analysis import find_exits, find_rti
+
+# Number of binary operators in an expression, without recursion.
+def _operator_count(expr) -> int:
+    """Also those of arguments, indices and lists inside of it."""
+    count, todo = 0, [expr]
+    while todo:
+        node = todo.pop()
+        if isinstance(node, list):
+            todo.extend(node)
+        elif is_dataclass(node):
+            count += isinstance(node, BinaryExpr)
+            todo.extend(getattr(node, f.name) for f in fields(node))
+    return count
+
 
 class Parser:
     """Parse ZAP source text into an AST program."""
@@ -39,6 +54,7 @@ class Parser:
         self.pos = 0
         # Debug maps
         self.nesting: int = 0               # depth of the expression that is parsed
+        self.expr_level: int = 0            # parse_expr() inside of parse_expr(): arguments, indices, parentheses
         self.current_proc_name: str | None = None
         self.handler_blocks: list[Token] | None = None  # ASM blocks of the procedure with #INTERRUPT that is being parsed
         # Statement source: id(node) -> (filename, line, col, line_text)
@@ -1251,10 +1267,21 @@ class Parser:
         return node
 
     def parse_expr(self):
-        """Parse a full expression using precedence climbing."""
-        return self.parse_logic_or()
+        """Parse a full expression using precedence climbing.  The number of binary operators of an outermost
+        expression is limited: every one of them is a level of recursion in the later passes."""
+        start: Token = self.cur
+        self.expr_level += 1
+        try:
+            expr = self.parse_logic_or()
+        finally:
+            self.expr_level -= 1
+        if not self.expr_level and _operator_count(expr) > self._MAX_OPERATORS:
+            raise SyntaxError(f"Expression has more than {self._MAX_OPERATORS} operators: store a part of it in a variable",
+                              line=start.line, col=start.col)
+        return expr
 
     _MAX_NESTING: int = 500     # parentheses and unary operators inside of each other
+    _MAX_OPERATORS: int = 1000  # binary operators in one expression, see parse_expr()
 
     def parse_factor(self):
         """One operand; the depth is limited, because it is followed by recursion."""

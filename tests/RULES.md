@@ -772,7 +772,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Expression Nesting Depth Limited](../docs/KNOWN_LIMITATIONS.md#expression-nesting-depth-limited)
 
-- **PROG-8** (+-) An expression can have any number of operands; only values that wait for their right operand are limited, and the nesting of parentheses.
+- **PROG-8** (+-) An expression has at most 1000 binary operators (also in its arguments and indices); values that wait for their right operand and the nesting of parentheses are limited, too.
 
 ### [ASCII Only in Code and Strings](../docs/KNOWN_LIMITATIONS.md#ascii-only-in-code-and-strings)
 

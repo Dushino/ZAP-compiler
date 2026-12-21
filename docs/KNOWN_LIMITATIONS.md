@@ -335,7 +335,7 @@ Each case value must be unique within the same switch statement.
 
 ### Expression Nesting Depth Limited
 
-An expression can have any number of operands, but at most 16 values can wait for their right operand at the same time ("Expression too complex: … values wait for the right operand at the same time"), and parentheses can be nested 500 times.
+An expression can have at most 1000 binary operators, also counted in its arguments and indices ("Expression has more than 1000 operators"); at most 16 values can wait for their right operand at the same time ("Expression too complex: … values wait for the right operand at the same time"), and parentheses can be nested 500 times.
 
 **Workaround:** Break complex expressions into temporary variables:
 ```zap

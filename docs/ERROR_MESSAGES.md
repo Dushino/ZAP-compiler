@@ -710,9 +710,10 @@ error: Math stack overflow: requires more than 8 slots. Simplify the expression.
 ```
 error: Expression too complex: 20 values wait for the right operand at the same time, the limit is 16. Store a part of it in a variable.
 error: Expression is nested too deeply
+error: Expression has more than 1000 operators: store a part of it in a variable
 error: Expression too long or nested too deeply: store a part of it in a variable
 ```
-**Cause**: A left operand waits on the CPU stack while the right one is computed: `a - (b - (c - d))` keeps two values. Long chains such as `a + b + c + …` need none. Parentheses and unary operators can be nested 500 times.
+**Cause**: A left operand waits on the CPU stack while the right one is computed: `a - (b - (c - d))` keeps two values. Long chains such as `a + b + c + …` need none. Parentheses and unary operators can be nested 500 times. An expression has at most 1000 binary operators, also counted in its arguments and indices: every operator is a level of recursion in the compiler. The last message appears when the compiler runs out of its recursion nevertheless.
 **Fix**: Store a part of the expression in a variable.
 
 ---

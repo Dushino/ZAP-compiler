@@ -1,5 +1,17 @@
 # Progress Tracker
 
+## Test base, step 11: expressions and conversions (from 2026-12-21)
+
+- Bug: a constant expression with `sizeof()` or `low()` was computed in the width of its value, so `r = sizeof(p) / $80000001` gave 3
+  (the divisor was cut to 16 bits by `_gen_mul_div_const`); `subst_const()` replaces SIZEOF() and LOW / HIGH / LOWW / HIGHW() of constants
+  by their values, the folding then computes the whole expression (found by the random program 2323 of `check_reference.py`).
+- Bugs: `loww(7)` and `highw(1000)` as an argument or in an initializer were rejected only by the code generator (`check_stored_value()`
+  skipped the type check of a constant; it checks every value now); a constant condition or bound above 32 bits was accepted
+  (`if ($FFFFFFFF * 100) >> 1`, EXPR-8). FN-4 has its cases.
+- An expression has at most 1000 binary operators ("Expression has more than 1000 operators" at the expression, `parser.parse_expr()`); a
+  sum of 20000 terms ended with "Expression too long or nested too deeply" at 1:1. The type check remembers its results by node
+  (`ExprTypeChecker.check()`), the reference interpreter its constant values (`zapref.constants.remembered()`); both were quadratic.
+
 ## Test base, step 10: declarations and initializers (2026-12-21)
 
 - **Cases for every rule of DECL, CONST, STATIC, ENUM, ARR, STRUCT, UNION and TYPE** (new file `tests/cases/enums.zap`, more in

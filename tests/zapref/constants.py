@@ -2,7 +2,7 @@
 # We believe in a world where international borders are respected and human rights are upheld.
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 """Values that are known before the program runs (reference, "Constant Expressions")."""
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from . import tree as t
 from .kinds import PointerKind, StructKind, size_of_value
@@ -33,8 +33,25 @@ def widest_operand(checker: "Checker", e: t.Expr) -> int:
     return size_of_value(exact(checker, e, 1))
 
 
+# Results of the functions below for one checker: name, id of the expression, width → (expression, value).
+def remembered(checker: "Checker", name: str, e: t.Expr, size: int, compute) -> Any:
+    """A long chain a + b + c + … asks for every part at every level; the expression is kept with its value, so its id
+    stays unique."""
+    known: dict = checker.__dict__.setdefault("constant_values", {})
+    key = (name, id(e), size)
+    if key not in known:
+        known[key] = (e, compute())
+    return known[key][1]
+
+
 # Value of a constant expression in a width of `size` bytes.
 def exact(checker: "Checker", e: t.Expr, size: int) -> int:
+    """See _exact()."""
+    return remembered(checker, "exact", e, size, lambda: _exact(checker, e, size))
+
+
+# The work of exact().
+def _exact(checker: "Checker", e: t.Expr, size: int) -> int:
     """Without overflow: the caller checks whether it fits.  The width matters for ~ and for the bit pattern of a negative
     number in / % >> and comparisons.  checker.check(e) has accepted the expression."""
     def pattern(x: t.Expr, width: int) -> int:
@@ -97,6 +114,12 @@ def compare(op: str, left: int, right: int) -> int:
 
 # Bytes that a constant part of an expression needs.
 def natural_size(checker: "Checker", e: t.Expr) -> int:
+    """See _natural_size()."""
+    return remembered(checker, "natural", e, 0, lambda: _natural_size(checker, e))
+
+
+# The work of natural_size().
+def _natural_size(checker: "Checker", e: t.Expr) -> int:
     """EXPR-8: it counts by its value; the bits of a negative result of ~ have the width of the operands."""
     width = min(widest_operand(checker, e), 4)
     value = exact(checker, e, width)
@@ -107,6 +130,12 @@ def natural_size(checker: "Checker", e: t.Expr) -> int:
 
 # True when / % >> of a negative number is a part of a constant expression.
 def depends_on_width(checker: "Checker", e: t.Expr) -> bool:
+    """See _depends_on_width()."""
+    return remembered(checker, "depends", e, 0, lambda: _depends_on_width(checker, e))
+
+
+# The work of depends_on_width().
+def _depends_on_width(checker: "Checker", e: t.Expr) -> bool:
     """CONST-13: such a value is computed in the width of the expression, at run time like any other part."""
     match e:
         case t.Binary(op="/" | "%" | ">>") if min(exact(checker, e.left, 4), exact(checker, e.right, 4)) < 0:

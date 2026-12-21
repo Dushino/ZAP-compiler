@@ -14,6 +14,7 @@ the full expression at compile time.
 from dataclasses import replace
 
 from ast_nodes import (
+    CallExpr,
     Identifier,
     Expr,
     IntLiteral,
@@ -61,6 +62,15 @@ def subst_const(expr: Expr, symtab: SymbolTable) -> Expr:
         enum_def = find_enum(symtab, expr.object.name, expr.object)
         if enum_def and expr.field.upper() in enum_def['members']:
             return IntLiteral(enum_def['members'][expr.field.upper()])
+
+    # SIZEOF(), and LOW() / HIGH() / LOWW() / HIGHW() of a constant: their values, so that a constant expression with
+    # them is folded like one with numbers (it was computed in the width of its value: sizeof(p) / $80000001 was 3)
+    if isinstance(expr, CallExpr) and expr.name.upper() in {"SIZEOF", "LOW", "HIGH", "LOWW", "HIGHW"}:
+        from sema import const_literal
+        try:
+            return const_literal(expr, symtab)
+        except SemanticError:
+            return expr
 
     # UNARY
     if isinstance(expr, UnaryExpr):
