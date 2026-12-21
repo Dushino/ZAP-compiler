@@ -8,6 +8,24 @@
 - Bugs: two `default` without a statement between them were merged into one and accepted (the parser keeps a second one as a case of
   its own, sema reports it); `break` and `continue` outside of a loop were reported only by the code generator, so a routine that
   nobody calls was accepted (sema knows whether a loop or switch encloses them: `_Exits.breakable` / `continuable`).
+- Measuring tool (decided by the user: the generated programs count): `tests/programs/` holds 184 programs, every n-th program of the
+  13 matrices and 60 of loopfuzz.py (`make_programs.py`), without expected values; the measuring tool (`--suite cases`, alone `--suite
+  programs`) and `check_reference.py programs` compile them in 4 variants and compare all variables with the reference interpreter
+  (350 000 bytes, about 30 s). Planted faults in `codegen_loops.py`: 857 of 1560 instead of 700, in a sample of `codegen_expr.py`
+  215 of 293 instead of 188.
+- Code of `switch`: 26 cases (`statements.zap`) for ranges of values (from 0, in any order, behind an addition that clears the
+  carry), jump tables (8 and 14 values, gaps, in a page of a WORD, 128 places, 129 places where the doubled index would not fit),
+  WORD selectors in one and several pages, LONG and computed LONG selectors, elements and `p^` as selectors, constants, negative
+  labels, only `default`, a chain of more than 127 bytes, the order of moved cases (fall-through, empty last case, `break` behind a
+  `switch`). Planted faults in the functions of `switch`: all 207 noticed (6 equivalent ones in harmless.lst). `_gen_switch`
+  computes the operands of a WORD / LONG selector in place only for those (`_selector_in_place()`), also for constants (shorter
+  code); an always true condition of `_match_chain` is removed. Found: the cost of a jump table ignores ranges (ToDo).
+- Limits of the counters: 11 cases (`loops.zap`) for the number of passes in one, two and three bytes, the last value at the top of
+  the type and counting down to 0, bounds in variables from 0 and down to 0 (0 passes, pages, 65536), byte loops between
+  variables, a word counter up to a multiple of 256, counters between variables across 65536, a LONG bound of a WORD counter,
+  steps across pages. Cases for the planner of hidden pointers: the pointer of an outer loop in an inner one, steps above 255
+  and in a variable over a large array, a row, a base pointer and a struct element that change during the loop.
+  Planted faults in `codegen_loops.py`: 981 of 1560 noticed (before the step 676).
 
 ## Test base, step 11: expressions and conversions (2026-12-21)
 

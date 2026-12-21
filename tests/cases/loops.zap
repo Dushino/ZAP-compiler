@@ -192,6 +192,294 @@ proc main()
 end
 ;; expect passes = 4, i = 12
 
+;; case passes-of-constant-bounds  rule: FOR-1, FOR-10
+; The body does not read the variable: the loop counts the remaining passes; behind it the variable has its value.
+byte i
+word w1, w2
+word nb, nw1, nw2
+proc main()
+    nb = 0
+    for i = 0 to 255
+        nb += 1
+    end
+    nw1 = 0
+    for w1 = 0 to 256
+        nw1 += 1
+    end
+    nw2 = 0
+    for w2 = 1 to 1002
+        nw2 += 1
+    end
+end
+;; expect nb = 255, i = 255, nw1 = 256, w1 = 256, nw2 = 1001, w2 = 1002
+
+;; case passes-in-two-and-three-bytes  rule: FOR-1, FOR-10
+;; cycles 12000000
+long l1, l2
+long n1, n2
+proc main()
+    n1 = 0
+    for l1 = 0 to 65536
+        n1 += 1
+    end
+    n2 = 0
+    for l2 = 5 to 65542
+        n2 += 1
+    end
+end
+;; expect n1 = 65536, l1 = 65536, n2 = 65537, l2 = 65542
+
+;; case last-value-at-the-top-of-the-type  rule: FOR-2, FOR-10
+; The last step lands on the largest value of the type, or on 0 when counting down; the body reads the variable or not.
+byte i, j
+word w, v
+long l, m
+word ni, nw, nl, si, sw
+long sl
+proc main()
+    ni = 0
+    for i = 10 to 255 step 49
+        ni += 1
+    end
+    si = 0
+    for j = 10 to 255 step 49
+        si += j
+    end
+    nw = 0
+    for w = $FF00 to $FFF0 step $10
+        nw += 1
+    end
+    sw = 0
+    for v = $FF00 to $FFF0 step $10
+        sw += v & $FF
+    end
+    nl = 0
+    for l = $FFFFFF00 to $FFFFFFC0 step $40
+        nl += 1
+    end
+    sl = 0
+    for m = $FFFFFF00 to $FFFFFFC0 step $40
+        sl += m & $FFF
+    end
+end
+;; expect ni = 5, i = 255, si = 540, j = 255, nw = 15, w = $FFF0, sw = 1680, v = $FFF0, nl = 3, l = $FFFFFFC0, sl = $2DC0, m = $FFFFFFC0
+
+;; case counting-down-to-zero  rule: FOR-3, FOR-10
+byte i, j
+word w, v
+long l, m
+word ni, nw, nl, si, sw
+long sl
+proc main()
+    ni = 0
+    for i = 250 to 0 step -50
+        ni += 1
+    end
+    si = 0
+    for j = 250 to 0 step -50
+        si += j
+    end
+    nw = 0
+    for w = 1200 to 0 step -300
+        nw += 1
+    end
+    sw = 0
+    for v = 1200 to 0 step -300
+        sw += v
+    end
+    nl = 0
+    for l = $30000 to 0 step -$10000
+        nl += 1
+    end
+    sl = 0
+    for m = $30000 to 0 step -$10000
+        sl += m
+    end
+end
+;; expect ni = 5, i = 0, si = 750, j = 0, nw = 4, w = 0, sw = 3000, v = 0, nl = 3, l = 0, sl = $60000, m = 0
+
+;; case from-zero-up-to-a-variable  rule: FOR-1, FOR-10
+; The number of passes comes from the bound; it is 0 when the bound is 0.
+word wends[6] = {0, 1, 255, 256, 257, 1000}
+long lends[6] = {0, 2, $100, $101, $1FF, $10000}
+byte k
+word w, nw, wn
+long l, nl, ln
+proc main()
+    nw = 0
+    for k = 0 to 6
+        wn = wends[k]
+        for w = 0 to wn
+            nw += 1
+        end
+    end
+    nl = 0
+    for k = 0 to 6
+        ln = lends[k]
+        for l = 0 to ln
+            nl += 1
+        end
+    end
+end
+;; expect nw = 1769, w = 1000, nl = 66562, l = $10000
+;; cycles 6000000
+
+;; case from-a-variable-down-to-zero  rule: FOR-3, FOR-10
+word wstarts[5] = {0, 1, 255, 256, 300}
+long lstarts[5] = {0, 1, $100, $10001, $FF}
+byte k
+word w, nw, ws
+long l, nl, ls
+proc main()
+    nw = 0
+    for k = 0 to 5
+        ws = wstarts[k]
+        for w = ws to 0 step -1
+            nw += 1
+        end
+    end
+    nl = 0
+    for k = 0 to 5
+        ls = lstarts[k]
+        for l = ls to 0 step -1
+            nl += 1
+        end
+    end
+end
+;; expect nw = 812, w = 0, nl = 66049, l = 0
+;; cycles 6000000
+
+;; case byte-counter-and-byte-bound  rule: FOR-1, FOR-3, FOR-10
+; Bounds in variables; without a pass the variable keeps its start.
+byte ends[4] = {0, 3, 4, 200}
+byte starts[4] = {5, 6, 255, 4}
+byte k, i, j, n, up, down, zero, top
+byte first_up, first_down
+proc main()
+    up = 0
+    first_up = 0
+    for k = 0 to 4
+        n = ends[k]
+        for i = 3 to n
+            up += 1
+        end
+        if k == 0
+            first_up = i
+        end
+    end
+    down = 0
+    first_down = 0
+    for k = 0 to 4
+        n = starts[k]
+        for j = n to 5 step -1
+            down += 1
+        end
+        if k == 3
+            first_down = j
+        end
+    end
+    zero = 0
+    for k = 0 to 4
+        n = ends[k]
+        for i = 0 to n
+            zero += 1
+        end
+    end
+    top = 0
+    for k = 0 to 4
+        n = ends[k]
+        for i = n to 0 step -1
+            top += 1
+        end
+    end
+end
+;; expect up = 198, first_up = 3, i = 0, down = 251, first_down = 4, j = 4, zero = 207, top = 207
+
+;; case word-counter-up-to-a-multiple-of-256  rule: FOR-1, FOR-10
+; The body reads the variable: only a carry into the high byte can end the loop.
+word w, v
+long sum, sum2
+byte arr[512]
+byte a0, a255, a256, a511
+proc main()
+    sum = 0
+    for w = 0 to 512
+        sum += w
+        arr[w] = high(w) + 1
+    end
+    sum2 = 0
+    for v = $0300 to $0400
+        sum2 += v
+    end
+    a0 = arr[0]
+    a255 = arr[255]
+    a256 = arr[256]
+    a511 = arr[511]
+end
+;; expect sum = 130816, w = 512, sum2 = 229248, v = $0400, a0 = 1, a255 = 1, a256 = 2, a511 = 2
+
+;; case counters-between-variables  rule: FOR-1, FOR-3, FOR-10
+; Step 1 or -1 between two variables, across a page and across 65536; without a pass the variable keeps its start.
+word a = 250, b = 260, same = 5
+long la = $FFFE, lb = $10002
+word w, v, s
+long l, m
+word sw, sv, ss
+long sl, sm
+proc main()
+    sw = 0
+    for w = a to b
+        sw += w
+    end
+    sv = 0
+    for v = b to a step -1
+        sv += v
+    end
+    ss = 0
+    for s = same to same
+        ss += 1
+    end
+    sl = 0
+    for l = la to lb
+        sl += l
+    end
+    sm = 0
+    for m = lb to la step -1
+        sm += m
+    end
+end
+;; expect sw = 2545, w = 260, sv = 2555, v = 250, ss = 0, s = 5, sl = 262142, l = $10002, sm = 262146, m = $FFFE
+
+;; case word-counter-with-a-long-bound  rule: FOR-9
+long bound = 300
+word w, sum
+proc main()
+    sum = 0
+    for w = 0 to bound
+        sum += w
+    end
+end
+;; expect sum = 44850, w = 300
+
+;; case steps-across-pages  rule: FOR-2, FOR-4
+word w, v, sw, sv, wstep = 300
+long l, sl, lstep = 70000
+proc main()
+    sw = 0
+    for w = 100 to 2000 step 300
+        sw += w
+    end
+    sv = 0
+    for v = 100 to 2000 step wstep
+        sv += v
+    end
+    sl = 0
+    for l = 0 to 200000 step lstep
+        sl += l
+    end
+end
+;; expect sw = 7000, w = 2200, sv = 7000, v = 2200, sl = 210000, l = 210000
+
 ;; case byte-array-beyond-a-page  rule: FOR-1, ARR-7
 byte ba[300]
 word i, sum
@@ -360,3 +648,150 @@ proc main()
     end
 end
 ;; expect a = {1, 2, 3, 4, 5}
+
+;; case outer-pointer-in-an-inner-loop  rule: ARR-7, FOR-1
+; The inner loop reads the elements of the outer index: the pointer of the outer loop can serve it.
+word big[300]
+word i
+byte j
+long sum
+proc main()
+    for i = 0 to 300
+        big[i] = i
+    end
+    sum = 0
+    for i = 0 to 299 step 3
+        for j = 0 to 3
+            sum += big[i] + big[i + 1] + j
+        end
+    end
+end
+;; expect sum = 89700
+
+;; case large-steps-over-a-large-array  rule: ARR-8, FOR-2
+; Steps above 255 and steps in a variable carry into the high byte of the pointer.
+byte area[1000]
+byte ^p = @area
+word w, s = 300
+word sa, sp, sv, sq
+proc main()
+    for w = 0 to 1000
+        area[w] = low(w)
+    end
+    sa = 0
+    for w = 0 to 1000 step 300
+        sa += area[w]
+    end
+    sp = 0
+    for w = 0 to 1000 step 300
+        sp += p[w]
+    end
+    sv = 0
+    w = 0
+    while w < 1000
+        sv += area[w]
+        w += 257
+    end
+    sq = 0
+    w = 0
+    while w < 1000
+        sq += p[w]
+        w += s
+    end
+end
+;; expect sa = 264, sp = 264, sv = 6, sq = 264
+
+;; case row-changed-in-the-loop  rule: ARR-11, FOR-11
+; The row of an element changes during the loop: the address has to follow it.
+word grid[3][100]
+byte r, i, k
+word n
+long s1, s2, s3
+proc main()
+    n = 0
+    for r = 0 to 3
+        for i = 0 to 100
+            grid[r][i] = n
+            n += 1
+        end
+    end
+    r = 0
+    s1 = 0
+    for i = 0 to 100
+        s1 += grid[r][i]
+        if i == 49
+            r = 2
+        end
+    end
+    k = 0
+    s2 = 0
+    for i = 0 to 100
+        s2 += grid[k + 1][i]
+        if i == 49
+            k = 1
+        end
+    end
+    s3 = 0
+    r = 1
+    for i = 0 to 100
+        s3 += grid[r][i]
+    end
+end
+;; expect s1 = 14950, s2 = 19950, s3 = 14950
+
+;; case pointer-changed-in-the-loop  rule: ARR-7, PTR-3
+; The base pointer of the elements changes during the loop.
+word first[200], second[200]
+word ^p
+byte i
+long s
+proc main()
+    for i = 0 to 200
+        first[i] = 1
+        second[i] = 100
+    end
+    p = @first
+    s = 0
+    for i = 0 to 200
+        s += p[i]
+        if i == 99
+            p = @second
+        end
+    end
+end
+;; expect s = 10100
+
+;; case element-of-a-changing-struct  rule: STRUCT-12, ARR-7
+; The field array of the element k of a struct array, or of the struct behind a pointer; k and the pointer change.
+struct Row
+    byte tag
+    word vals[100]
+end
+Row rows[2]
+Row ^pr
+byte i, k
+long s1, s2
+proc main()
+    for k = 0 to 2
+        for i = 0 to 100
+            rows[k].vals[i] = k * 1000 + i
+        end
+    end
+    k = 0
+    s1 = 0
+    for i = 0 to 100
+        s1 += rows[k].vals[i]
+        if i == 9
+            k = 1
+        end
+    end
+    pr = @rows[0]
+    s2 = 0
+    for i = 0 to 100
+        s2 += pr^.vals[i]
+        if i == 89
+            pr = @rows[1]
+        end
+    end
+end
+;; expect s1 = 94950, s2 = 14950

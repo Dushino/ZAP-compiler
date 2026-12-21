@@ -99,6 +99,7 @@ python3 tests/check_reference.py                # every case and older test: the
 python3 tests/check_reference.py cases --all    # also the programs that cannot be compared, with the reason
 python3 tests/check_reference.py --random 600   # random programs in all four variants, shortened when they differ
 python3 tests/check_reference.py --matrix const  # the programs of a matrix of generated_tests/combo in all four variants
+python3 tests/check_reference.py programs       # only the programs of tests/programs (about 30 s)
 ```
 
 `check_reference.py` compiles a program, executes it in the simulator and in the interpreter and compares all variables by their names,
@@ -153,6 +154,13 @@ statement. All tests that run this line are tried until one of them notices it. 
 a missing test, or a change without consequences. Those are listed in `tests/measure/harmless.lst` with the reason and do not count
 any more. `--suite cases` and `--suite old` measure only one of the two formats.
 
+`tests/programs/` holds a fixed choice of generated programs: every n-th program of the 13 matrices of `generated_tests/combo` and 60
+programs of `generated_tests/flow/loopfuzz.py` (184 programs, written by `tests/programs/make_programs.py`; only programs that the
+interpreter executes are kept). They have no expected values: the reference interpreter computes them (on a memory with zeros, as the
+generators expect), and the program is compiled in all four variants. They belong to `--suite cases`, because their result comes
+from the reference and not from the compiler; `--suite programs` measures them alone. `check_reference.py` runs them as a group of
+its own. Write them again only when a generator changes.
+
 ## Directory Structure
 
 ```
@@ -163,6 +171,8 @@ tests/
 ├── run_tests.py   Runner of pass/ and fail/
 ├── metrics.lst    Recorded size and speed of all programs
 ├── measure/       Coverage, planted faults, messages without a test
+├── programs/      Generated programs judged by the reference interpreter (make_programs.py)
+├── zapref/        The reference interpreter; check_reference.py compares it with the compiler
 ├── pass/          Tests that SHOULD compile, link, and produce expected output
 │   └── NNN-descriptive-name/
 │       ├── NNN-descriptive-name.zap    Test source

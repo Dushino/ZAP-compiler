@@ -18,10 +18,23 @@ codegen_expr.py | CodeGen._for_end_operand | if end_width == 4: | 4 -> 5
     The variable was declared by _predeclare_for_loop_temps() already; this declaration only finds it.
 codegen_expr.py | CodeGen._for_end_operand | if end_width == 4: | opposite condition
     The variable was declared by _predeclare_for_loop_temps() already; this declaration only finds it.
+codegen_expr.py | CodeGen._gen_switch._match_chain | if count > 1 and lo != shift: | 1 -> 2
+    A test covers one value or a range of at least _RANGE_MIN (3) values: count > 1 and count > 2 are the same.
+codegen_expr.py | CodeGen._gen_switch._match_chain | self.emit(f"\tCMP #${(count if count > 1 else lo - shift) & 0xFF:02X}") | 1 -> 2
+    A test covers one value or a range of at least _RANGE_MIN (3) values: count > 1 and count > 2 are the same.
+codegen_expr.py | CodeGen._gen_switch._match_chain | self.emit(f"\t{'BCC' if count > 1 else 'BEQ'} {lbl}") | 1 -> 2
+    A test covers one value or a range of at least _RANGE_MIN (3) values: count > 1 and count > 2 are the same.
+codegen_expr.py | CodeGen._gen_switch._match_chain | carry = False | False -> True
+    _case_ranges() puts the ranges first: no range follows a single value, so the carry behind it is never read.
+codegen_expr.py | CodeGen._gen_jump_table | if span > 128 or 2 * span + self._TABLE_CODE[self.is_65c02] > 4 * len(lows) + 3: | 3 -> 4
+    Both sides are odd (2 × span + an odd size of the code, 4 × values + 3): "> 4 × values + 4" is the same test.
 codegen_expr.py | CodeGen._initialized_data | if t.base != "BYTE" or t.is_pointer: | without operand 2 of 'or'
     The semantic analysis rejects a string for any other type ("String only allowed for byte array").
 codegen_expr.py | CodeGen._label_plus | return f"{label}+{off}" if off > 0 else f"{label}-{-off}" | Gt -> GtE
     The offset 0 has returned above.
+codegen_expr.py | CodeGen._movable_cases | return frozenset(lbl for k, lbl in enumerate(labels) if leaves(k) and (k == 0 or leaves(k - 1))) | without operand 1 of 'or'
+    Only the first case can change: it comes first behind the chain either way, and branch inversion makes both forms of the
+    last test (movable or not) the same code.
 codegen_expr.py | CodeGen._small_array_layout | if not dims or any(d is None or d <= 0 for d in dims): | without operand 1 of 'or'
     An array has at least one dimension.
 codegen_expr.py | CodeGen._walk | self.emit("\tINY" if k > at else "\tDEY") | Gt -> GtE

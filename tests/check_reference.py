@@ -5,7 +5,7 @@
 """Compares the compiler with the reference interpreter (tests/zapref): two opinions about the same program.
 
     python3 tests/check_reference.py                    all cases of tests/cases and the older tests
-    python3 tests/check_reference.py cases pass         only these: cases, pass, fail, or files
+    python3 tests/check_reference.py cases pass         only these: cases, programs, pass, fail, or files
     python3 tests/check_reference.py --all FILE.zap     also prints why a program cannot be compared
     python3 tests/check_reference.py --random 200       random programs in all four variants (--seed N: the first number)
     python3 tests/check_reference.py --matrix const     the programs of a matrix of generated_tests/combo in all four variants
@@ -97,6 +97,8 @@ def select(names: list[str]) -> list[Program]:
     """Groups or files."""
     found: list[Program] = []
     for name in names or GROUPS:
+        if name == "programs":
+            continue                                    # (check_programs())
         if name == "cases":
             found += [Program(case.title, case, case.path) for case in runner.select_cases([], runner.CASES)]
         elif name in GROUPS:
@@ -345,7 +347,7 @@ def examine_matrix(title: str, text: str, entries: list[tuple[str, str]], folder
         for problem in problems:
             where = problem.split(":")[0]
             byte = problem.split("byte ")[1].split(" ")[0] if where == "RES" and "byte " in problem else ""
-            entry = f" ({entries[int(byte) // 4][0]}: {entries[int(byte) // 4][1]})" if byte.isdigit() else ""
+            entry = f" ({entries[int(byte) // 4][0]}: {entries[int(byte) // 4][1]})" if byte.isdigit() and int(byte) // 4 < len(entries) else ""
             found.append(f"{title} [{variant}] {problem}{entry}")
     return found, total
 
@@ -367,10 +369,25 @@ def check_matrix(name: str, jobs: int, folder: Path) -> int:
     return int(different > 0)
 
 
+# The programs of tests/programs (a choice of the matrices and of loopfuzz.py) in all variants.
+def check_programs(jobs: int, folder: Path) -> int:
+    """Number of programs with differences."""
+    files = sorted((TESTS / "programs").glob("*.zap"))
+    arguments = [(path.stem, path.read_text(encoding="utf-8"), [], folder / f"p{k}", folder) for k, path in enumerate(files)]
+    total = different = 0
+    for _index, result, problem in runner.run_jobs(examine_matrix, arguments, jobs, 10 * runner.TIME_LIMIT):
+        found, compared = result or ([problem], 0)
+        total, different = total + compared, different + bool(found)
+        for text in found:
+            print(text, flush=True)
+    print(f"{'❌' if different else '✅'} {len(files)} programs of tests/programs in 4 variants, {total} bytes of variables compared, {different} with differences")
+    return different
+
+
 # Command line.
 def main() -> int:
     parser = argparse.ArgumentParser(description="Compare the compiler with the reference interpreter.")
-    parser.add_argument("program", nargs="*", help="cases, pass, fail, or files (default: all three groups)")
+    parser.add_argument("program", nargs="*", help="cases, programs, pass, fail, or files (default: all four groups)")
     parser.add_argument("--all", action="store_true", help="print every program with its answer")
     parser.add_argument("--random", type=int, metavar="COUNT", help="random programs instead of the tests")
     parser.add_argument("--seed", type=int, default=1, help="number of the first random program (default: 1)")
@@ -406,7 +423,12 @@ def main() -> int:
     if reasons:
         print("not yet:", ", ".join(f"{count} × {reason}" for reason, count in reasons.most_common(8)))
     different = sum(counts["DIFFERENT"] for counts in answers.values())
-    print(f"{'❌' if different else '✅'} {len(programs)} programs, {total} bytes of variables compared, {different} different")
+    if programs or not options.program:
+        print(f"{'❌' if different else '✅'} {len(programs)} programs, {total} bytes of variables compared, {different} different")
+    if not options.program or "programs" in options.program:
+        with tempfile.TemporaryDirectory(prefix="zap_reference_") as other:
+            runner.make_headers(Path(other))
+            different += check_programs(max(1, options.jobs), Path(other))
     return int(different > 0)
 
 

@@ -253,6 +253,1019 @@ proc main()
 end
 ;; expect sum = 4
 
+;; case byte-ranges-and-single-values  rule: SWITCH-4
+; Three and more values of one case in a row are tested as one range, beside single values.
+byte i
+word s1, s2, s3, s4, sd
+proc main()
+    s1 = 0
+    s2 = 0
+    s3 = 0
+    s4 = 0
+    sd = 0
+    for i = 0 to 40
+        switch i
+            case 0
+            case 1
+            case 2
+                s1 += i
+                break
+            case 5
+            case 6
+            case 7
+            case 8
+                s2 += i
+                break
+            case 20
+                s3 += i
+                break
+            case 30
+            case 31
+            case 32
+                s4 += i
+                break
+            default
+                sd += i
+        end
+    end
+end
+;; expect s1 = 3, s2 = 26, s3 = 20, s4 = 93, sd = 638
+
+;; case byte-ranges-in-any-order  rule: SWITCH-4
+byte i
+word sa, sb, sd
+proc main()
+    sa = 0
+    sb = 0
+    sd = 0
+    for i = 0 to 60
+        switch i
+            case 10
+            case 11
+            case 12
+                sa += i
+                break
+            case 44
+            case 40
+            case 42
+            case 41
+            case 43
+                sb += i
+                break
+            default
+                sd += i
+        end
+    end
+end
+;; expect sa = 33, sb = 210, sd = 1527
+
+;; case neighbouring-values-of-other-cases  rule: SWITCH-4
+byte i
+word r
+proc main()
+    r = 0
+    for i = 0 to 12
+        switch i
+            case 1
+            case 2
+                r += 1
+                break
+            case 3
+            case 4
+            case 5
+                r += 10
+                break
+            case 6
+                r += 100
+                break
+            case 7
+            case 8
+            case 9
+                r += 1000
+        end
+    end
+end
+;; expect r = 3132
+
+;; case fall-through-into-the-last-case  rule: SWITCH-5
+byte i
+word r
+proc main()
+    r = 0
+    for i = 0 to 4
+        switch i
+            case 1
+                r += 1
+            case 2
+                r += 10
+                break
+        end
+    end
+end
+;; expect r = 21
+
+;; case default-falls-into-a-case  rule: SWITCH-6
+byte i
+word r
+proc main()
+    r = 0
+    for i = 0 to 5
+        switch i
+            case 1
+                r += 1
+                break
+            default
+                r += 10
+            case 3
+                r += 100
+        end
+    end
+end
+;; expect r = 431
+
+;; case table-of-close-values  rule: SWITCH-4
+; Fourteen values close together: a table of addresses on both processors; gaps and values outside go to default.
+byte i
+word r, d
+proc main()
+    r = 0
+    d = 0
+    for i = 0 to 25
+        switch i
+            case 3
+                r += 1
+                break
+            case 4
+                r += 2
+                break
+            case 5
+            case 6
+                r += 4
+                break
+            case 7
+                r += 8
+                break
+            case 9
+                r += 16
+                break
+            case 10
+                r += 32
+                break
+            case 11
+                r += 64
+                break
+            case 13
+                r += 128
+                break
+            case 14
+                r += 256
+                break
+            case 15
+                r += 512
+                break
+            case 17
+                r += 1024
+                break
+            case 18
+                r += 2048
+            case 19
+                r += 4096
+                break
+            default
+                d += i
+        end
+    end
+end
+;; expect r = 12291, d = 149
+;; code main =1 \bJMP \(
+
+;; case close-values-from-zero  rule: SWITCH-4
+; Nine values from 0: a table on the 65C02, a chain on the 6502.
+byte i
+word r, d
+proc main()
+    r = 0
+    d = 0
+    for i = 0 to 13
+        switch i
+            case 0
+                r += 1
+                break
+            case 1
+                r += 2
+                break
+            case 2
+                r += 4
+                break
+            case 3
+                r += 8
+                break
+            case 4
+                r += 16
+                break
+            case 6
+                r += 32
+                break
+            case 7
+                r += 64
+                break
+            case 8
+                r += 128
+                break
+            case 9
+                r += 256
+                break
+            default
+                d += i
+        end
+    end
+end
+;; expect r = 511, d = 38
+
+;; case word-values-in-several-pages  rule: SWITCH-1
+word tests[11] = {5, 300, 301, 302, 303, 515, 1000, $FFFF, 261, 44, $FF05}
+word w
+byte k
+word r, d
+proc main()
+    r = 0
+    d = 0
+    for k = 0 to 11
+        w = tests[k]
+        switch w
+            case 5
+                r += 1
+                break
+            case 300
+            case 301
+            case 302
+                r += 2
+                break
+            case 515
+                r += 4
+                break
+            case 1000
+                r += 8
+                break
+            case -1
+                r += 16
+                break
+            case 44
+                r += 32
+                break
+            default
+                d += 1
+        end
+    end
+end
+;; expect r = 67, d = 3
+
+;; case word-values-in-one-page  rule: SWITCH-1
+; All values with the same high byte: the selector is compared in its memory (element, variable, behind a pointer).
+word tests[6] = {$0310, $0311, $0410, $0210, $0312, $0300}
+word w
+word ^pw = @w
+byte k
+word r, q, z
+proc main()
+    r = 0
+    q = 0
+    z = 0
+    for k = 0 to 6
+        switch tests[k]
+            case $0310
+                r += 1
+                break
+            case $0312
+                r += 10
+                break
+            case $0300
+                r += 100
+        end
+        w = tests[k]
+        switch w
+            case $0410
+                q += 1
+                break
+            case $0400
+                q += 10
+        end
+        switch pw^
+            case $0210
+                z += 1
+                break
+            case $0211
+                z += 10
+        end
+    end
+end
+;; expect r = 111, q = 1, z = 1
+
+;; case long-values  rule: SWITCH-1
+long tests[7] = {5, $10005, $1000005, $1010005, -1, $FFFFFF05, 70000}
+long l
+byte k
+word r, q
+proc main()
+    r = 0
+    q = 0
+    for k = 0 to 7
+        l = tests[k]
+        switch l
+            case 5
+                r += 1
+                break
+            case $10005
+                r += 2
+                break
+            case $1000005
+                r += 4
+                break
+            case -1
+                r += 8
+                break
+            case 70000
+                r += 16
+                break
+        end
+        switch l + 1
+            case 6
+                q += 1
+                break
+            case 0
+                q += 2
+                break
+            case $1010006
+                q += 4
+                break
+        end
+        switch tests[k]
+            case $FFFFFF05
+                q += 8
+                break
+            case $1010005
+                q += 16
+        end
+    end
+end
+;; expect r = 31, q = 31
+
+;; case pointer-values  rule: SWITCH-1
+const byte ^SCREEN = $0400
+byte ^p
+byte r
+proc main()
+    r = 0
+    p = SCREEN
+    switch p
+        case $0400
+            r += 1
+        case 0
+            r += 10
+            break
+        case $0500
+            r += 100
+    end
+end
+;; expect r = 11
+
+;; case negative-labels  rule: SWITCH-2
+; A negative label has the bits of its value in the width of the expression.
+byte b = 255, c = 128
+word w = $FFFE
+long l = $FFFFFFFF
+byte r
+proc main()
+    r = 0
+    switch b
+        case -1
+            r += 1
+    end
+    switch c
+        case -128
+            r += 2
+    end
+    switch w
+        case -2
+            r += 4
+    end
+    switch l
+        case -1
+            r += 8
+    end
+end
+;; expect r = 15
+
+;; case switch-with-only-default  rule: SWITCH-6
+byte b = 1
+word w = 2
+long l = 3
+byte r
+proc main()
+    r = 0
+    switch b
+        default
+            r += 1
+    end
+    switch w
+        default
+            r += 10
+    end
+    switch l
+        default
+            r += 100
+    end
+end
+;; expect r = 111
+
+;; case long-chain-of-word-values  rule: SWITCH-1
+; Twenty values of one page that are not close: a chain of more than 127 bytes behind the test of the page; the values between
+; them go to default.
+word w
+word r, d
+proc main()
+    r = 0
+    d = 0
+    for w = $01F0 to $0310
+        switch w
+            case $0200
+            case $0207
+            case $020E
+            case $0215
+            case $021C
+            case $0223
+            case $022A
+            case $0231
+            case $0238
+            case $023F
+            case $0246
+            case $024D
+            case $0254
+            case $025B
+            case $0262
+            case $0269
+            case $0270
+            case $0277
+            case $027E
+            case $0285
+                r += 1
+                break
+            case $0305
+                r += 100
+                break
+            default
+                d += 1
+        end
+    end
+end
+;; expect r = 120, d = 267
+
+;; case table-of-close-values-in-a-page  rule: SWITCH-4
+word w
+word r, d
+proc main()
+    r = 0
+    d = 0
+    for w = $04FE to $0512
+        switch w
+            case $0501
+                r += 1
+                break
+            case $0502
+                r += 2
+                break
+            case $0503
+                r += 4
+                break
+            case $0504
+                r += 8
+                break
+            case $0505
+                r += 16
+                break
+            case $0506
+                r += 32
+                break
+            case $0507
+                r += 64
+                break
+            case $0508
+                r += 128
+                break
+            case $0509
+                r += 256
+                break
+            case $050A
+                r += 512
+                break
+            case $050B
+                r += 1024
+                break
+            case $050C
+                r += 2048
+                break
+            case $050D
+                r += 4096
+                break
+            case $050E
+                r += 8192
+                break
+            case $04FF
+                d += 100
+                break
+            default
+                d += 1
+        end
+    end
+end
+;; expect r = 16383, d = 105
+;; code main =1 \bJMP \(
+
+;; case return-from-a-switch  rule: SWITCH-4
+func byte kind(byte v)
+    switch v
+        case 1
+            return 10
+        case 2
+        case 3
+        case 4
+            return 20
+        default
+            return 30
+    end
+    return 0
+end
+byte r
+proc main()
+    r = kind(1) + kind(3) + kind(9) + kind(4)
+end
+;; expect r = 80
+
+;; case one-range-of-values  rule: SWITCH-4
+; The only test is a range; the carry of an addition in front of it must not matter.
+byte v, one = 1, s
+byte r
+proc main()
+    r = 0
+    for v = 9 to 14
+        s = v + one
+        switch v
+            case 10
+            case 11
+            case 12
+                r += v
+                break
+            default
+                r += 100
+        end
+    end
+end
+;; expect r = 233
+
+;; case one-range-from-zero  rule: SWITCH-4
+byte v, r
+proc main()
+    r = 0
+    for v = 0 to 5
+        switch v
+            case 0
+            case 1
+            case 2
+                r += 1
+                break
+            default
+                r += 10
+        end
+    end
+end
+;; expect r = 23
+
+;; case element-as-the-selector  rule: SWITCH-1, SWITCH-5
+byte codes[6] = {5, 1, 2, 3, 7, 4}
+byte k, r
+proc main()
+    r = 0
+    for k = 0 to 6
+        switch codes[k]
+            case 5
+                r += 1
+                break
+            case 1
+            case 2
+            case 3
+                r += 10
+        end
+    end
+end
+;; expect r = 31
+
+;; case the-last-case-without-break  rule: SWITCH-5
+byte v, r
+proc main()
+    r = 0
+    for v = 0 to 5
+        switch v
+            case 1
+                r += 1
+                break
+            case 2
+                r += 10
+                break
+            case 3
+                r += 100
+        end
+    end
+end
+;; expect r = 111
+
+;; case an-empty-last-case  rule: SWITCH-4
+byte v, r
+proc main()
+    r = 0
+    for v = 0 to 4
+        switch v
+            case 1
+                r += 1
+                break
+            case 2
+        end
+    end
+end
+;; expect r = 1
+
+;; case break-behind-a-switch  rule: WHILE-3
+; A switch inside of a loop: a break inside of it leaves the switch, a break behind it the loop.
+byte i, r
+proc main()
+    r = 0
+    for i = 0 to 10
+        switch i
+            case 3
+                r += 1
+                break
+        end
+        if i == 5
+            break
+        end
+    end
+end
+;; expect r = 1, i = 5
+
+;; case fourteen-values-over-21-places  rule: SWITCH-4
+byte v
+word r
+proc main()
+    r = 0
+    for v = 0 to 23
+        switch v
+            case 0
+            case 3
+            case 6
+            case 9
+            case 12
+            case 15
+            case 18
+                r += 1
+                break
+            case 1
+            case 4
+            case 7
+            case 10
+            case 13
+            case 16
+            case 20
+                r += 10
+                break
+            default
+                r += 100
+        end
+    end
+end
+;; expect r = 977
+
+;; case constant-selector  rule: SWITCH-1
+const long BIG = 70000
+const word MID = $0310
+byte r
+proc main()
+    r = 0
+    switch BIG
+        case 70000
+            r += 1
+            break
+        case 5
+            r += 2
+    end
+    switch MID
+        case $0310
+            r += 10
+            break
+        case $0311
+            r += 20
+    end
+end
+;; expect r = 11
+
+;; case table-of-128-values  rule: SWITCH-4
+; 128 values from 0 to 127 in two alternating cases: a table, its index still fits into a byte when doubled.
+byte v
+word r
+proc main()
+    r = 0
+    for v = 0 to 131
+        switch v
+            case 0
+                r += 1
+                break
+            case 1
+            case 3
+            case 5
+            case 7
+            case 9
+            case 11
+            case 13
+            case 15
+            case 17
+            case 19
+            case 21
+            case 23
+            case 25
+            case 27
+            case 29
+            case 31
+            case 33
+            case 35
+            case 37
+            case 39
+            case 41
+            case 43
+            case 45
+            case 47
+            case 49
+            case 51
+            case 53
+            case 55
+            case 57
+            case 59
+            case 61
+            case 63
+            case 65
+            case 67
+            case 69
+            case 71
+            case 73
+            case 75
+            case 77
+            case 79
+            case 81
+            case 83
+            case 85
+            case 87
+            case 89
+            case 91
+            case 93
+            case 95
+            case 97
+            case 99
+            case 101
+            case 103
+            case 105
+            case 107
+            case 109
+            case 111
+            case 113
+            case 115
+            case 117
+            case 119
+            case 121
+            case 123
+            case 125
+            case 127
+                r += 2
+                break
+            case 2
+            case 4
+            case 6
+            case 8
+            case 10
+            case 12
+            case 14
+            case 16
+            case 18
+            case 20
+            case 22
+            case 24
+            case 26
+            case 28
+            case 30
+            case 32
+            case 34
+            case 36
+            case 38
+            case 40
+            case 42
+            case 44
+            case 46
+            case 48
+            case 50
+            case 52
+            case 54
+            case 56
+            case 58
+            case 60
+            case 62
+            case 64
+            case 66
+            case 68
+            case 70
+            case 72
+            case 74
+            case 76
+            case 78
+            case 80
+            case 82
+            case 84
+            case 86
+            case 88
+            case 90
+            case 92
+            case 94
+            case 96
+            case 98
+            case 100
+            case 102
+            case 104
+            case 106
+            case 108
+            case 110
+            case 112
+            case 114
+            case 116
+            case 118
+            case 120
+            case 122
+            case 124
+            case 126
+                r += 4
+                break
+            default
+                r += 16
+        end
+    end
+end
+;; expect r = 429
+
+;; case values-over-129-places  rule: SWITCH-4
+; From 0 to 128 the doubled index does not fit into a byte any more: no table, 128 must not land on the case of 0.
+byte v
+word r
+proc main()
+    r = 0
+    for v = 0 to 131
+        switch v
+            case 0
+                r += 1
+                break
+            case 1
+            case 3
+            case 5
+            case 7
+            case 9
+            case 11
+            case 13
+            case 15
+            case 17
+            case 19
+            case 21
+            case 23
+            case 25
+            case 27
+            case 29
+            case 31
+            case 33
+            case 35
+            case 37
+            case 39
+            case 41
+            case 43
+            case 45
+            case 47
+            case 49
+            case 51
+            case 53
+            case 55
+            case 57
+            case 59
+            case 61
+            case 63
+            case 65
+            case 67
+            case 69
+            case 71
+            case 73
+            case 75
+            case 77
+            case 79
+            case 81
+            case 83
+            case 85
+            case 87
+            case 89
+            case 91
+            case 93
+            case 95
+            case 97
+            case 99
+            case 101
+            case 103
+            case 105
+            case 107
+            case 109
+            case 111
+            case 113
+            case 115
+            case 117
+            case 119
+            case 121
+            case 123
+            case 125
+                r += 2
+                break
+            case 2
+            case 4
+            case 6
+            case 8
+            case 10
+            case 12
+            case 14
+            case 16
+            case 18
+            case 20
+            case 22
+            case 24
+            case 26
+            case 28
+            case 30
+            case 32
+            case 34
+            case 36
+            case 38
+            case 40
+            case 42
+            case 44
+            case 46
+            case 48
+            case 50
+            case 52
+            case 54
+            case 56
+            case 58
+            case 60
+            case 62
+            case 64
+            case 66
+            case 68
+            case 70
+            case 72
+            case 74
+            case 76
+            case 78
+            case 80
+            case 82
+            case 84
+            case 86
+            case 88
+            case 90
+            case 92
+            case 94
+            case 96
+            case 98
+            case 100
+            case 102
+            case 104
+            case 106
+            case 108
+            case 110
+            case 112
+            case 114
+            case 116
+            case 118
+            case 120
+            case 122
+            case 124
+            case 126
+                r += 4
+                break
+            case 128
+                r += 8
+                break
+            default
+                r += 16
+        end
+    end
+end
+;; expect r = 435
+
 ;; case while-tests-first  rule: WHILE-1
 byte n = 0, passes = 0, never = 0
 proc main()

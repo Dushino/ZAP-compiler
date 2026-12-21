@@ -7409,7 +7409,7 @@ class CodeGen:
             carry: bool = False             # set: behind the test of a range (BCS)
             tests: list[tuple[int, int, str]] = self._case_ranges(items)
             for n, (lo, count, lbl) in enumerate(tests):
-                if lbl in movable and n == len(tests) - 1 and miss is not None:
+                if lbl in movable and n == len(tests) - 1:     # (only with a miss, see the BYTE selector)
                     # CMP / BEQ case / JMP miss / case: becomes CMP / BNE miss (branch inversion)
                     if count > 1 and lo != shift:
                         if not carry:
@@ -7446,46 +7446,38 @@ class CodeGen:
         for v, lbl in values:
             groups.setdefault(v >> 8, []).append((v & 0xFF, lbl))
 
-        # Addressable, non-volatile WORD / LONG selector: compare straight from memory
-        # (LONG always; WORD when there is one group — no X load needed)
-        mem_ops: list[str] | None = None
-        if width == 4 or (width == 2 and len(groups) == 1):
-            ops_spec = self._wide_operand_bytes(expr, width)
-            if ops_spec is not None and not ops_spec[0][0].startswith("#"):
-                regs = self._setup_wide_indices([ops_spec[1]])
-                if regs is not None:
-                    mem_ops = [o.replace("{R}", regs[0]) for o in ops_spec[0]]
-
         moved: str | None = None            # the case behind the chain
         if width == 1:
             # BYTE: selector in A
             self._gen_store_value(sel_ctx, expr, self.tc_check(expr))
             moved = _match_chain(values, nomatch, movable=self._movable_cases(stmt, case_labels))
-        elif width == 2 and mem_ops is None:
-            # WORD / pointer: selector in A (low) / X (high); one CPX per distinct high byte
-            self._gen_store_value(sel_ctx, expr, self.tc_check(expr))
-            for hi, items in groups.items():
-                nxt: str = self.new_label("switch_next")
-                self.emit(f"\tCPX #${hi:02X}")
-                self._emit_far_branch("BNE", nxt)
-                _match_chain(items, None, nxt)
-                self.emit(f"{nxt}:")
-            self.emit(f"\tJMP {nomatch}")
         else:
-            # WORD / LONG from memory (variable, or MATH0 for a computed LONG evaluated
-            # once): per group the upper bytes are tested, then the low byte is in A
-            if mem_ops is None:
+            # LONG always, WORD when there is one group (no X load needed): compared where it is
+            mem_ops = self._selector_in_place(expr, width) if width == 4 or len(groups) == 1 else None
+            if width == 2 and mem_ops is None:
+                # WORD / pointer: selector in A (low) / X (high); one CPX per distinct high byte
                 self._gen_store_value(sel_ctx, expr, self.tc_check(expr))
-                mem_ops = ["MATH0", "MATH0+1", "MATH0+2", "MATH0+3"]
-            for upper, items in groups.items():
-                nxt = self.new_label("switch_next")
-                for k in range(width - 1, 0, -1):
-                    self.emit(f"\tLDA {mem_ops[k]}")
-                    self.emit(f"\tCMP #${(upper >> (8 * (k - 1))) & 0xFF:02X}")
+                for hi, items in groups.items():
+                    nxt: str = self.new_label("switch_next")
+                    self.emit(f"\tCPX #${hi:02X}")
                     self._emit_far_branch("BNE", nxt)
-                self.emit(f"\tLDA {mem_ops[0]}")
-                _match_chain(items, None, nxt)
-                self.emit(f"{nxt}:")
+                    _match_chain(items, None, nxt)
+                    self.emit(f"{nxt}:")
+            else:
+                # WORD / LONG in place (or MATH0 for a computed LONG evaluated once): per group the
+                # upper bytes are tested, then the low byte is in A
+                if mem_ops is None:
+                    self._gen_store_value(sel_ctx, expr, self.tc_check(expr))
+                    mem_ops = ["MATH0", "MATH0+1", "MATH0+2", "MATH0+3"]
+                for upper, items in groups.items():
+                    nxt = self.new_label("switch_next")
+                    for k in range(width - 1, 0, -1):
+                        self.emit(f"\tLDA {mem_ops[k]}")
+                        self.emit(f"\tCMP #${(upper >> (8 * (k - 1))) & 0xFF:02X}")
+                        self._emit_far_branch("BNE", nxt)
+                    self.emit(f"\tLDA {mem_ops[0]}")
+                    _match_chain(items, None, nxt)
+                    self.emit(f"{nxt}:")
             self.emit(f"\tJMP {nomatch}")
 
         self.break_stack.append(end_label)
@@ -7496,6 +7488,15 @@ class CodeGen:
                 self.gen_stmt(st)
         self.emit(f"{end_label}:")
         self.break_stack.pop()
+
+    # Operands of the bytes of a WORD / LONG selector of a SWITCH where it is (variable, element, constant), or None.
+    def _selector_in_place(self, expr: Expr, width: int) -> list[str] | None:
+        """The index register of an element is loaded here."""
+        ops_spec = self._wide_operand_bytes(expr, width)
+        if ops_spec is None:
+            return None
+        regs = self._setup_wide_indices([ops_spec[1]])
+        return None if regs is None else [o.replace("{R}", regs[0]) for o in ops_spec[0]]
 
     _BRANCH_NEGATED: dict[str, str] = {"BEQ": "BNE", "BNE": "BEQ", "BCC": "BCS", "BCS": "BCC",
                                        "BMI": "BPL", "BPL": "BMI", "BVS": "BVC", "BVC": "BVS"}
