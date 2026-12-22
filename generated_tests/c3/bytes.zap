@@ -21,7 +21,7 @@ proc main()
     byte y = 7
     byte i = 1
     byte j = 2
-    byte^ bp = @a1
+    byte ^bp = @a1
     word w
     r[0] = x + y + 3 + x                        ; 14h
     r[1] = low(gw) + high(gw) + low(gl)         ; 34+12+44 = 8A

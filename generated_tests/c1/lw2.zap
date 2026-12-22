@@ -17,7 +17,7 @@ end
 proc main()
     word w = $ABCD
     byte b = $EE
-    word^ p = @w
+    word ^p = @w
     gs.wf = $4321
     r0 = $FFFFFFFF
     r0 = b + 1          ; byte binary: EF (byte wrap) or 0EF

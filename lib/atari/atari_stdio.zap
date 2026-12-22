@@ -19,7 +19,7 @@
 ;   proc cls()                                      -- clear screen
 ;   proc graphics(byte mode)                        -- switch display mode via S: CIO
 ;   proc putchar(byte ch)                           -- print one character
-;   proc puts(byte^ str)                            -- print null-terminated string
+;   proc puts(byte ^str)                            -- print null-terminated string
 ;   proc crlf()                                     -- newline + scroll
 ;   proc gotoxy(byte x, byte y)                     -- move cursor
 ;   proc cursor_on()                                -- show cursor (inverse video)
@@ -35,21 +35,21 @@
 ;   func byte getchar()                             -- wait for key press
 ;   func byte getc()                                -- alias for getchar
 ;   func byte getcblink()                           -- wait with blinking cursor
-;   func byte gets(byte^ buf, byte max_len)         -- read edited input line
+;   func byte gets(byte ^buf, byte max_len)         -- read edited input line
 ;   proc delay(byte delay)                          -- wait N vertical blanks
 ;
 ; Exports (file I/O — CIO based):
-;   func byte  fopen  (FILE^ fd, byte^ filename, byte mode)   IMPLEMENTED
-;   func ERRNO fclose (FILE^ fd)                              IMPLEMENTED
-;   func word  fwrite (FILE^ fd, byte^ buffer, word size)     IMPLEMENTED
-;   func byte  fread  (FILE^ fd, byte^ buffer, word size)     IMPLEMENTED
-;   func byte  fgetc  (FILE^ fd)                              IMPLEMENTED
-;   func BOOL  feof   (FILE^ fd)                              IMPLEMENTED
-;   func ERRNO ferror (FILE^ fd)                              IMPLEMENTED
-;   func ERRNO rename (byte^ oldname, byte^ newname)          IMPLEMENTED
-;   func ERRNO remove (byte^ filename)                        IMPLEMENTED
-;   func ERRNO fputc  (FILE^ fd, byte ch)                     IMPLEMENTED
-;   func ERRNO fputs  (FILE^ fd, byte^ str)                   IMPLEMENTED
+;   func byte  fopen  (FILE ^fd, byte ^filename, byte mode)   IMPLEMENTED
+;   func ERRNO fclose (FILE ^fd)                              IMPLEMENTED
+;   func word  fwrite (FILE ^fd, byte ^buffer, word size)     IMPLEMENTED
+;   func byte  fread  (FILE ^fd, byte ^buffer, word size)     IMPLEMENTED
+;   func byte  fgetc  (FILE ^fd)                              IMPLEMENTED
+;   func BOOL  feof   (FILE ^fd)                              IMPLEMENTED
+;   func ERRNO ferror (FILE ^fd)                              IMPLEMENTED
+;   func ERRNO rename (byte ^oldname, byte ^newname)          IMPLEMENTED
+;   func ERRNO remove (byte ^filename)                        IMPLEMENTED
+;   func ERRNO fputc  (FILE ^fd, byte ch)                     IMPLEMENTED
+;   func ERRNO fputs  (FILE ^fd, byte ^str)                   IMPLEMENTED
 ;   func byte  fscanf (...)                                   TODO
 ;
 ; Exports (hardware / CIO):
@@ -598,7 +598,7 @@ end
 /*
     set FD error code
 */
-proc set_fderror(FILE^ file, byte error_code) #NOEXPORT
+proc set_fderror(FILE ^file, byte error_code) #NOEXPORT
     if file != NULL
         file^.error = error_code
     end
@@ -684,7 +684,7 @@ end
 /*
     fopen - open file
 */
-func byte fopen(FILE^ fd, byte^ filename, byte mode)    
+func byte fopen(FILE ^fd, byte ^filename, byte mode)    
     byte id, rv
 
     if fd == NULL        
@@ -710,7 +710,7 @@ end
 /*
     fclose - close file    
 */
-func ERRNO fclose(FILE^ fd)
+func ERRNO fclose(FILE ^fd)
     byte rv
 
     if fd == NULL
@@ -728,7 +728,7 @@ end
 /*
     ferror - check for error
 */
-func ERRNO ferror(FILE^ fd)
+func ERRNO ferror(FILE ^fd)
     if fd == NULL
         return ERRNO.NONEXISTENT_DEV
     end 
@@ -740,7 +740,7 @@ end
 /*
     feof - check for end of file
 */
-func BOOL feof(FILE^ fd)
+func BOOL feof(FILE ^fd)
 
     if fd == NULL
         return ERRNO.NONEXISTENT_DEV
@@ -753,7 +753,7 @@ end
 /*
     rename - rename file    
 */
-func ERRNO rename(const byte^ oldname, const byte^ newname)
+func ERRNO rename(const byte ^oldname, const byte ^newname)
     const byte max_len = 32
     byte names[max_len+1]
     byte len, rv
@@ -783,7 +783,7 @@ end
 /*
     remove - remove file
 */
-func ERRNO remove(byte^ filename)
+func ERRNO remove(byte ^filename)
     byte rv
     byte id
 
@@ -802,7 +802,7 @@ end
 /*
     fread - read from file
 */
-func byte fread(FILE^ fd, byte ^buffer, word size)
+func byte fread(FILE ^fd, byte ^buffer, word size)
     byte rv
 
     if fd == NULL
@@ -820,7 +820,7 @@ end
 /*
     fwrite - write to file
 */
-func word fwrite(FILE^ fd, byte ^buffer, word size)
+func word fwrite(FILE ^fd, byte ^buffer, word size)
     byte rv
 
     if fd == NULL
@@ -839,7 +839,7 @@ end
     Uses cio_char as a 1-byte buffer so CIO writes the character
     to memory (works even on EOF, where A is unreliable).
 */
-func byte fgetc(FILE^ fd)
+func byte fgetc(FILE ^fd)
     byte rv
 
     if fd == NULL
@@ -862,7 +862,7 @@ end
 /*
     fputc - put character to file
 */
-func ERRNO fputc(FILE^ fd, byte ch)
+func ERRNO fputc(FILE ^fd, byte ch)
     byte rv
 
     if fd == NULL
@@ -880,7 +880,7 @@ end
 /*
     fputs - put string to file
 */
-func ERRNO fputs(FILE^ fd, const byte ^str)
+func ERRNO fputs(FILE ^fd, const byte ^str)
     byte rv
 
     if fd == NULL

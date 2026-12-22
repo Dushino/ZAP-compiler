@@ -463,11 +463,11 @@ def _is_routine_address(expr, symtab) -> bool:
 
 # Name of a type in a message.
 def shown_type(t: SemType) -> str:
-    """BYTE, BYTE^, struct 'POINT'"""
+    """BYTE, BYTE ^, struct 'POINT', struct 'POINT' ^: the ^ of a pointer as in `byte ^p`"""
     if t.base == "STRUCT_LITERAL":
         return "a list { … }"
     name = f"struct '{t.base.upper()}'" if t.is_struct else t.base.upper()
-    return name + "^" if t.is_pointer else name
+    return name + " ^" if t.is_pointer else name
 
 
 # Check of a value that is stored in a place of type t: assignment, argument, result, initializer.

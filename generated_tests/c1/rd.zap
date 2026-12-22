@@ -18,7 +18,7 @@ proc main()
     byte j = 255
     word w
     long l
-    byte^ pa[3]
+    byte ^pa[3]
     byte x = 99
 
     gb[255] = $AB

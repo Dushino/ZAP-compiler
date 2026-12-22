@@ -122,7 +122,7 @@ Output assembly (.s)    ca65 format
 Types exist in three forms:
 
 ### AST Level — `TypeNode` (`ast_nodes.py`)
-Syntactic type as written in source: base name string + `is_pointer` flag. Examples: `byte`, `word^`, `MyStruct`.
+Syntactic type as written in source: base name string + `is_pointer` flag. Examples: `byte`, `word ^`, `MyStruct`.
 
 ### Semantic Level — `SemType` (`symbols.py`)
 ```python

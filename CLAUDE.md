@@ -110,7 +110,7 @@ Run the matching one after changing code generation (all 4 variants, results com
 | `argcombo.py [filter]` | every argument in every kind of call, with garbage in X and Y (~4 min) |
 | `mulcombo.py` | products with constants from 0 to 600 and special values (~1 min) |
 | `../memblock/memcheck.py [seed]` | `memcpy` / `memset` of lib/string.zap: both directions, overlapping, lengths around 256, against a model |
-| `ptrcombo.py [filter]` | every pointer source × sink for byte^ / word^ / long^ / struct^ |
+| `ptrcombo.py [filter]` | every pointer source × sink for byte ^ / word ^ / long ^ / struct ^ |
 | `indexcombo.py [filter]` | every form of an index (BYTE, WORD, LOWW of a LONG) × every place with an index × use, index values 13, 201, 299 (~9 min) |
 | `../names/namecombo.py [filter]` | one name for two things: every pair of kinds × private / public × includes or the same module (~2 min); run after changing `module_names.py` or `module_system.py` |
 | `switchcombo.py [seed] [count]` | random `switch` statements (jump tables, groups, default, fall-through, every selector) against a model |

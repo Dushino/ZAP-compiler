@@ -15,7 +15,9 @@ TOP = re.compile(r'^\s*(proc|func|struct|union|enum|constructor)\b', re.I)
 OPEN = re.compile(r'^\s*(proc|func|struct|union|enum|constructor|if|while|for|switch|asm)\b', re.I)
 DECL = re.compile(r'^\s*((const|static|volatile|port)\s+)*(byte|word|long|[A-Z][A-Za-z0-9_]*)\s*\^*\s*[A-Za-z_]\w*\s*(\[|=|@|;|,|#|$)', re.I)
 STMT = re.compile(r'^\s*(return|break|continue|if|while|for|repeat|switch|until|else|end)\b', re.I)
-BAD = re.compile(r'error|invalid|wrong|not allowed|illegal|not supported|❌|rejected|✗|forbidden|fail', re.I)
+# A comment that says that its code is wrong: it begins with such a word, or it contains ERROR, error:, ❌ or ✗ ("read-only field
+# (write is a compile error)" describes a correct declaration)
+BAD = re.compile(r'^;\s*(?i:error|invalid|wrong|not allowed|illegal|not supported|rejected|forbidden|fails?)\b|\bERROR\b|(?i:error):|❌|✗')
 
 
 def split(src):

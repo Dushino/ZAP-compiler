@@ -854,15 +854,28 @@ Rules and notes (general modifiers):
 
 #### Pointer Types
 
-`^` is written before each variable name, not before the type (C-style, per-declarator):
+`^` is written between the type and the name, in front of the name (C-style, per-declarator). The same form holds in every
+place where a pointer is declared: variables, constants, struct fields, parameters and function results:
 
 ```zap
-byte ^ptr             ; Pointer to byte
-word ^addr            ; Pointer to word
-Point ^p              ; Pointer to struct
-byte ^p1, ^p2         ; Two independent byte pointers
-byte ^ptr, plain      ; ptr is a pointer, plain is a plain byte
+struct Point
+    byte x
+    Point ^next           ; field: pointer to a struct
+end
+byte ^ptr                 ; pointer to byte
+word ^addr                ; pointer to word
+Point ^p                  ; pointer to struct
+byte ^p1, ^p2             ; two independent byte pointers
+byte ^ptr2, plain         ; ptr2 is a pointer, plain is a plain byte
+const byte ^SCREEN = $BC40    ; constant pointer
+
+func byte ^skip(byte ^s)      ; parameter and result
+    return s + 1
+end
 ```
+
+A `^` in front of the type (`^byte p`) is an error everywhere: "The '^' of a pointer belongs to its name: write 'byte ^p'".
+Messages show the type of a pointer the same way, without the name: `BYTE ^`, `struct 'POINT' ^`.
 
 See [Pointers](#pointers) section for detailed information.
 
@@ -1043,8 +1056,7 @@ byte ^arr1[10], ^arr2[20]  ; Two pointer arrays
 ```
 
 This mirrors C's `type *name` style: the `^` belongs to the name, not the type, so `byte ^p1, p2` declares `p1` as a pointer and `p2` as a plain byte.
-
-An old form, `^byte p`, is still accepted for a local variable: it is the same as `byte ^p` and applies to the first name only. It is not possible for a global variable; write `byte ^p`.
+A `^` in front of the type (`^byte p`) is an error, see [Pointer Types](#pointer-types).
 
 ### Storage Modifiers: `#ZP` and `#BSS`
 
@@ -3515,7 +3527,8 @@ end
 
 ### Pointer Declaration
 
-`^` is written before each variable name (C-style, per-declarator). Multiple pointers can be declared on one line:
+`^` is written before each variable name (C-style, per-declarator), in the same way for constants, struct fields, parameters
+and function results (`func byte ^f()`), see [Pointer Types](#pointer-types). Multiple pointers can be declared on one line:
 
 ```zap
 byte ^ptr              ; Pointer to byte

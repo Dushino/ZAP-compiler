@@ -6,7 +6,7 @@ proc main()
     byte b = 200
     word w300 = 300
     word wn = $FF9C
-    word^ p = @wa[2]
+    word ^p = @wa[2]
     word t
     if a + b == w300
         rb[0] = 1

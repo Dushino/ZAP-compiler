@@ -15,24 +15,73 @@ proc main()
 end
 ;; error 3:12: The distance of the two pointers is no whole number of elements
 
-;; case old-form-of-a-local-pointer  rule: PTR-1
-; `^byte p` in a routine is `byte ^p`, for the first name only
-byte x = 5
-byte r1, r2
-proc main()
-    ^byte p, q
-    p = @x
-    q = 7
-    r1 = p^
-    r2 = q
+;; case pointer-in-every-place  rule: PTR-1
+; the ^ stands between the type and the name: variables, fields, parameters, results; every name of a declaration has its own
+struct Node
+    byte value
+    Node ^next
 end
-;; expect r1 = 5, r2 = 7
+byte data[3] = {7, 8, 9}
+Node a, b
+byte got1 = 0, got2 = 0, got3 = 0
+func byte ^second(byte ^p)
+    return p + 1
+end
+proc main()
+    byte ^q
+    byte ^r, n
+    q = second(@data)
+    got1 = q^
+    a.next = @b
+    b.value = 5
+    got2 = a.next^.value
+    r = @data
+    n = 7
+    got3 = r[2] + n
+end
+;; expect got1 = 8, got2 = 5, got3 = 16
+
+;; case old-form-of-a-local-pointer  rule: PTR-1
+proc main()
+    ^byte p
+end
+;; error 2:5: The '^' of a pointer belongs to its name: write 'byte ^p'
 
 ;; case old-form-of-a-global-pointer  rule: PTR-1
 ^byte p
 proc main()
 end
-;; error 1:1: Expected declaration, PROC, FUNC, STRUCT, or UNION
+;; error 1:1: The '^' of a pointer belongs to its name: write 'byte ^p'
+
+;; case old-form-of-a-constant-pointer  rule: PTR-1
+const ^word P = $0600
+proc main()
+end
+;; error 1:7: The '^' of a pointer belongs to its name: write 'byte ^p'
+
+;; case old-form-of-a-pointer-field  rule: PTR-1
+struct Pair
+    byte a
+    ^Pair next
+end
+proc main()
+end
+;; error 3:5: The '^' of a pointer belongs to its name: write 'byte ^p'
+
+;; case old-form-of-a-pointer-parameter  rule: PTR-1
+proc f(^byte p)
+end
+proc main()
+end
+;; error 1:8: The '^' of a pointer belongs to its name: write 'byte ^p'
+
+;; case old-form-of-a-pointer-result  rule: PTR-1
+func ^byte f()
+    return 0
+end
+proc main()
+end
+;; error 1:6: The '^' of a pointer belongs to its name: write 'byte ^p'
 
 ;; case distance-of-two-arrays  rule: PTR-4, ADDR-1
 ; Only the linker knows it.

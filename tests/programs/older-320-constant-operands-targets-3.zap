@@ -30,9 +30,9 @@ long el[86]
 byte bb[386]
 word bw[236]
 long bl[166]
-byte^ qb
-word^ qw
-long^ ql
+byte ^qb
+word ^qw
+long ^ql
 byte iv
 byte gb
 word gw

@@ -17,9 +17,9 @@ word wa[8]
 P3 pa[4]
 
 proc main()
-    word^ wp = @wa
-    word^ wq = @wa
-    P3^ pp = @pa
+    word ^wp = @wa
+    word ^wq = @wa
+    P3 ^pp = @pa
     word w = $FFFF
     wp = wp + 3
     d0 = wp - @wa           ; 0003

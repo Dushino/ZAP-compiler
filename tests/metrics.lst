@@ -434,11 +434,11 @@ pointers:low-of-an-array-name                                55/73 56/73 45/61 4
 pointers:negative-distance                                   64/98 64/98 57/89 57/89
 pointers:negative-distance-of-structs                        202/1059 206/1063 196/1050 199/1050
 pointers:number-plus-pointer-and-pointer-minus-number        84/216 84/216 80/210 84/216
-pointers:old-form-of-a-local-pointer                         31/49 33/51 27/43 29/45
 pointers:only-the-first-pointer-is-read                      90/64 95/68 74/61 77/63
 pointers:pointer-at-a-fixed-address                          33/51 37/56 33/51 37/56
 pointers:pointer-field-into-long                             117/242 124/246 92/211 99/218
 pointers:pointer-fields-and-pointer-arrays-copied-and-compared 665/1028 695/1044 560/903 578/924
+pointers:pointer-in-every-place                              108/161 118/171 93/139 97/143
 pointers:pointer-moved-by-byte-differences                   184/272 189/274 167/249 170/251
 pointers:pointer-result-indexed                              40/65 40/65 40/65 40/65
 pointers:pointers-as-truth-values                            391/635 414/647 385/631 400/635

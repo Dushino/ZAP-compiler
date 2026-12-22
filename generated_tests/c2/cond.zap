@@ -27,8 +27,8 @@ proc main()
     word wz = 0
     long l = $FF000000
     long lz = 0
-    byte^ p = @a
-    byte^ np = 0
+    byte ^p = @a
+    byte ^np = 0
     P p1
     P p2
     byte k

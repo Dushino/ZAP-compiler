@@ -635,7 +635,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Pointer Declaration](../docs/ZAP_LANGUAGE_REFERENCE.md#pointer-declaration)
 
-- **PTR-1** (+-) `byte ^p` is a pointer to a `byte`, also to `word`, `long`, structs and unions; `^` belongs to the name. The old form `^byte p` is possible for a local variable only, and only for its first name.
+- **PTR-1** (+-) `byte ^p` is a pointer to a `byte`, also to `word`, `long`, structs and unions. The `^` stands between the type and the name in every place: variables, constants, fields, parameters and results (`func byte ^f()`); in a declaration of several names every pointer has its own `^`. `^byte p` is an error.
 
 ### [Dereferencing](../docs/ZAP_LANGUAGE_REFERENCE.md#dereferencing)
 

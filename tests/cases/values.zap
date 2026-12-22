@@ -276,7 +276,7 @@ proc main()
     byte i
     ph = here
 end
-;; error 10:10: Type mismatch: expected struct 'POINT'^, got struct 'POINT'
+;; error 10:10: Type mismatch: expected struct 'POINT' ^, got struct 'POINT'
 
 ;; case number-into-struct  rule: STRUCT-14
 struct Point
@@ -304,7 +304,7 @@ proc main()
     byte i
     here = ph
 end
-;; error 10:12: Type mismatch: expected struct 'POINT', got struct 'POINT'^
+;; error 10:12: Type mismatch: expected struct 'POINT', got struct 'POINT' ^
 
 ;; case list-into-byte  rule: STRUCT-9
 struct Point

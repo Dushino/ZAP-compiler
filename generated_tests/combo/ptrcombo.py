@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pointer matrix: every pointer source x every sink for byte^ / word^ / long^ / struct^.
+"""Pointer matrix: every pointer source x every sink for byte ^ / word ^ / long ^ / struct ^.
 
 A pointer is a 16-bit value whatever it points to, so each case must move exactly two bytes.
 Every sink is checked for the value (byte offset of the pointer from the data array) and for

@@ -8,8 +8,8 @@ proc main()
     byte b = 200
     word w = 1000
     long l = 100000
-    word^ p = @wa
-    word^ q
+    word ^p = @wa
+    word ^q
     rw[0] = (a - b) + w             ; 1000 - 100 = 900 = 0384
     rw[1] = w + (a - b)             ; 0384
     rl[0] = l + (a - b)             ; 100000 - 100 = 99900 = 0001863C

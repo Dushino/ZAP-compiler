@@ -23,9 +23,9 @@ long el[15]
 byte bb[315]
 word bw[165]
 long bl[95]
-byte^ qb
-word^ qw
-long^ ql
+byte ^qb
+word ^qw
+long ^ql
 byte iv
 byte gb
 word gw

@@ -127,6 +127,15 @@ class Parser:
             return self.tokens[next_pos]
         return None
 
+    # `^byte p`, the old form of a pointer declaration, is an error (PTR-1).
+    def _reject_caret_before_type(self) -> None:
+        """At the beginning of a declaration, a field, a parameter, a result or a statement: a '^' in front of a type or a struct
+        name.  Everywhere the '^' stands between the type and the name."""
+        nxt: Token | None = self._peek_next()
+        if (self.cur.type == TOK_OP and self.cur.value == "^" and nxt is not None
+                and (nxt.type == TOK_TYPE or nxt.type == TOK_IDENT and nxt.value.upper() in self.struct_names)):
+            self.error("The '^' of a pointer belongs to its name: write 'byte ^p'")
+
     # True when the current token (or the one behind it) is the dot of a field.
     def _is_field_dot(self, ahead: int = 0) -> bool:
         """`.error "text"` in the line below `a = f(5)` is a directive: nothing else has a string behind the name."""
@@ -239,6 +248,7 @@ class Parser:
                     self.error(f"Unknown type '{self.cur.value}'")
                 self.error(f"Expected declaration, PROC, FUNC, STRUCT, or UNION, got identifier '{self.cur.value}'")
             else:
+                self._reject_caret_before_type()
                 self.error("Expected declaration, PROC, FUNC, STRUCT, or UNION")
         program = Program(decls, procs)
         program.debug = {
@@ -298,10 +308,7 @@ class Parser:
             if self.cur.type == TOK_TYPEMOD and self.cur.value.upper() == "PORT":
                 field_port_prefix = True
                 self.advance()
-            if self.cur.type == TOK_OP and self.cur.value == "^":
-                is_pointer = True
-                self.advance()
-
+            self._reject_caret_before_type()
             if self.cur.type == TOK_TYPE:
                 field_type_name: str = self.cur.value
                 self.advance()
@@ -632,6 +639,7 @@ class Parser:
         self.expect(TOK_KEYWORD, "FUNC")
         
         # return type: can be TYPE (byte/word) or STRUCT_NAME
+        self._reject_caret_before_type()
         ret_type_tok: Token = self.cur
         if self.cur.type == TOK_TYPE:
             self.advance()
@@ -722,7 +730,7 @@ class Parser:
         if self.cur.type == TOK_TYPEMOD and self.cur.value.upper() == "CONST":
             is_const = True
             self.advance()
-        
+        self._reject_caret_before_type()
         type_tok: Token = self.cur
         if self.cur.type == TOK_TYPE:
             self.advance()
@@ -813,11 +821,7 @@ class Parser:
             self.advance()
 
         # C-style per-declarator pointers: ^ goes with each declarator name, not the type.
-        # Legacy prefix form (^type name) is accepted but applies only to the first declarator.
-        _prefix_caret_pending: bool = False
-        if self.cur.type == TOK_OP and self.cur.value == "^":
-            _prefix_caret_pending = True
-            self.advance()
+        self._reject_caret_before_type()
 
         # type (built-in or struct name)
         type_tok: Token = self.cur
@@ -844,11 +848,8 @@ class Parser:
 
         def parse_declarator() -> Declarator:
             """Parse a single declarator including arrays, init, and address."""
-            nonlocal _prefix_caret_pending
             # Per-declarator ^ (C-style): "byte ^ptr1, ^ptr2" makes each independently a pointer.
-            # Legacy prefix form "^byte ptr1" sets _prefix_caret_pending for the first declarator only.
-            _decl_is_ptr: bool = _prefix_caret_pending
-            _prefix_caret_pending = False  # consumed; subsequent declarators must use their own ^
+            _decl_is_ptr: bool = False
             if self.cur.type == TOK_OP and self.cur.value == "^":
                 _decl_is_ptr = True
                 self.advance()
@@ -1621,6 +1622,7 @@ class Parser:
         """Parse a single statement or directive inside a procedure/function."""
         if self.cur.type == TOK_EOF:
             self.error("Expected END, got end of file")
+        self._reject_caret_before_type()
         nxt: Token | None = self._peek_next()
         if self.cur.type == TOK_IDENT and nxt is not None and nxt.type == TOK_IDENT and self.cur.value.upper() not in self.struct_names:
             self.error(f"Unknown type '{self.cur.value.upper()}'")      # (a statement never begins with two names: a declaration)

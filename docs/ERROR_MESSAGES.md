@@ -282,6 +282,13 @@ error: FOR step cannot be 0
 **Cause**: The step is a constant with the value 0, the loop would never reach its end. The value of a variable is not checked.
 **Fix**: Use another step, or a `while` loop.
 
+### The ^ of a pointer belongs to its name
+```
+error: The '^' of a pointer belongs to its name: write 'byte ^p'
+```
+**Cause**: A `^` in front of the type: `^byte p`, a field `^Node next`, a parameter `proc f(^byte s)`, a result `func ^byte f()`.
+**Fix**: Write the `^` in front of the name, in every place: `byte ^p`, `Node ^next`, `proc f(byte ^s)`, `func byte ^f()`.
+
 ### A pointer has no fields
 ```
 error: A pointer has no fields: write '^' in front of '.'
@@ -545,7 +552,7 @@ error: Duplicate CASE label
 ```
 error: Type mismatch: expected BYTE, got struct 'POINT'
 error: Type mismatch: expected struct 'POINT', got struct 'SIZE'
-error: Type mismatch: expected struct 'POINT'^, got struct 'POINT'
+error: Type mismatch: expected struct 'POINT' ^, got struct 'POINT'
 error: Argument 1 of 'DRAW': expected struct 'POINT', got BYTE
 ```
 **Cause**: A struct is assigned, passed, returned or used as an initial value where a number or a pointer is needed, or the other way round, or it has another struct type. (Numbers of different width are converted.)

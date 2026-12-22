@@ -17,7 +17,7 @@ struct Obj
     byte id
     Pt pos
     long score
-    byte^ name
+    byte ^name
 end
 Sprite sprites[8]
 Rec3 recs[85]           ; 255 bytes: still indexed (size 3, odd)

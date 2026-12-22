@@ -102,17 +102,19 @@ class Parser:
         return found
 
     # True at the beginning of a variable declaration.
-    def at_declaration(self, local: bool = False) -> bool:
-        """A statement cannot begin with two names or with `name ^ name`.  local: in a routine, where `^byte p` is the old form of
-        `byte ^p` (DECL-1)."""
-        if self.sees(*PREFIXES, *TYPES) or local and self.sees("^"):
+    def at_declaration(self) -> bool:
+        """A statement cannot begin with two names or with `name ^ name`.  `^byte p` is taken as a declaration so that type_name()
+        rejects it (PTR-1)."""
+        if self.sees(*PREFIXES, *TYPES, "^"):
             return True
         behind = self.ahead()
         return self.now.kind == "name" and (behind.kind == "name" or behind.kind == "sign" and behind.value == "^" and self.ahead(2).kind == "name")
 
     # base_type
     def type_name(self) -> t.TypeName:
-        """Without ^."""
+        """Without ^: everywhere the ^ of a pointer stands between the type and the name (PTR-1)."""
+        if self.sees("^"):
+            self.fail("the ^ of a pointer belongs to its name: byte ^p", "PTR-1")
         place = self.now.place
         word = self.accept(*TYPES)
         return t.TypeName(place, word.value if word else self.name())
@@ -123,11 +125,10 @@ class Parser:
         prefixes: set[str] = set()
         while (word := self.accept(*PREFIXES)):
             prefixes.add(word.value)
-        old_style = self.accept("^")                    # ^byte p: only for locals (at_declaration), only the first name
         base = self.type_name()
         found: list[t.Variable] = []
         while True:
-            pointer = bool(self.accept("^")) or bool(old_style) and not found
+            pointer = bool(self.accept("^"))
             place = self.now.place
             variable = t.Variable(place, self.name(), t.TypeName(base.place, base.name, pointer), self.sizes(), prefixes=frozenset(prefixes))
             if self.accept("@"):
@@ -212,7 +213,7 @@ class Parser:
             self.expect("END")
             return t.Routine(place, name, result, params, modifiers, [], [], text)
         variables: list[t.Variable] = []
-        while self.at_declaration(local=True):
+        while self.at_declaration():
             variables += self.declaration()
         body = self.statements("END")
         self.expect("END")
@@ -241,7 +242,7 @@ class Parser:
         """The word is not read."""
         found: list[t.Statement] = []
         while not self.sees(*ends):
-            if self.at_declaration(local=True):
+            if self.at_declaration():
                 self.fail("all declarations come before the first statement", "DECL-7")
             found.append(self.statement())
         return found

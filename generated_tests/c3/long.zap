@@ -26,7 +26,7 @@ proc main()
     word w = $FFFF
     byte i = 3
     byte k = 0
-    word^ wp = @wa
+    word ^wp = @wa
     s.v = $0A0B0C0D
     s.w = $0102
     la[3] = $10000000

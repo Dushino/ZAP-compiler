@@ -142,14 +142,14 @@ function parseEnums(lines) {
 
 // Extract names from a declarator list string (after the type).
 // Handles C-style per-declarator ^: "^ptr1, ^ptr2, plain" → [{name:'ptr1',caret:true}, ...]
-// prefixCaret: true when the legacy "^TYPE" prefix form was used (applies ^ to first decl only).
-function parseDeclaratorList(rest, prefixCaret) {
+// caretBehindType: "byte^ p" is "byte ^p" written with other spaces: the ^ belongs to the first name.
+function parseDeclaratorList(rest, caretBehindType) {
     const result = [];
     let first = true;
     for (const rawDecl of rest.split(',')) {
         const dm = rawDecl.trim().match(/^(\^?)(\w+)/);
         if (!dm) { first = false; continue; }
-        result.push({ name: dm[2], isPointer: dm[1] === '^' || (first && prefixCaret) });
+        result.push({ name: dm[2], isPointer: dm[1] === '^' || (first && caretBehindType) });
         first = false;
     }
     return result;
@@ -157,18 +157,17 @@ function parseDeclaratorList(rest, prefixCaret) {
 
 // Parse all variable declarations.
 // Returns Map<varName, {typeName, isPointer}>
-// Handles: TYPE varname, TYPE^ varname, ^TYPE varname, type ^n1, ^n2, type n1, ^n2 ...
+// Handles: TYPE varname, TYPE ^varname, TYPE ^n1, ^n2, TYPE n1, ^n2 ... (^TYPE is an error of the language)
 function parseVarDecls(lines) {
     const vars = new CIMap();
     for (const raw of lines) {
         const code = stripDeclModifiers(stripLineComment(raw).trim());
-        // Match: [^]TYPE[^] rest_of_declarators  (prefix ^ is legacy; suffix ^ is old style)
-        const m = code.match(/^(\^?)(\w+)(\^?)\s+(.+)/);
+        // Match: TYPE[^] rest_of_declarators  ("byte^ p" is "byte ^p" with other spaces)
+        const m = code.match(/^(\w+)(\^?)\s+(.+)/);
         if (!m) continue;
-        const type = m[2];
+        const type = m[1];
         if (ZAP_KEYWORDS.has(type.toLowerCase())) continue;
-        const prefixCaret = m[1] === '^' || m[3] === '^';
-        for (const { name, isPointer } of parseDeclaratorList(m[4], prefixCaret)) {
+        for (const { name, isPointer } of parseDeclaratorList(m[3], m[2] === '^')) {
             if (ZAP_KEYWORDS.has(name.toLowerCase())) continue;
             vars.set(name, { typeName: type, isPointer });
         }
@@ -176,22 +175,23 @@ function parseVarDecls(lines) {
     return vars;
 }
 
-// Parse parameter list string into [{type, name, defaultVal?}]
-// Handles both "byte^ name" and "byte ^name" pointer styles, plus "word n = 0" defaults.
+// Parse parameter list string into [{type, name, defaultVal?}]; the type of a pointer is "byte ^"
+// Handles "byte ^name", also written with other spaces ("byte^ name", "byte ^ name"), "const byte x" and "word n = 0" defaults.
 function parseParams(paramStr) {
     if (!paramStr.trim()) return [];
     return paramStr.split(',').map(p => {
-        // type[^] [^]name [= defaultVal]
-        const pm = p.trim().match(/^(\w+)(\^?)\s+(\^?)(\w+)(?:\s*=\s*(\S+))?/);
+        // [const] type[^] [^]name [= defaultVal]
+        const pm = p.trim().match(/^(?:const\s+)?(\w+)\s*(\^?)\s*(\^?)(\w+)(?:\s*=\s*(\S+))?/i);
         if (!pm) return null;
-        const type = pm[1] + (pm[2] || pm[3] ? '^' : '');
+        const type = pm[1] + (pm[2] || pm[3] ? ' ^' : '');
         return { type, name: pm[4], defaultVal: pm[5] };
     }).filter(Boolean);
 }
 
-// Format a single parameter for display: "byte^ str" or "word adr = 0"
+// Format a single parameter for display as it is written in ZAP: "byte ^str" or "word adr = 0"
 function formatParam(p) {
-    return p.defaultVal ? `${p.type} ${p.name} = ${p.defaultVal}` : `${p.type} ${p.name}`;
+    const decl = p.type.endsWith(' ^') ? `${p.type}${p.name}` : `${p.type} ${p.name}`;
+    return p.defaultVal ? `${decl} = ${p.defaultVal}` : decl;
 }
 
 // Build a snippet insert string for a call: name(${1:p1}, ${2:p2}) or name() if no params.
@@ -241,33 +241,33 @@ function parseAllSymbols(lines) {
         }
 
         // func rettype name(params)
-        const funcM = code.match(/^func\s+(\w+)\s+(\w+)\s*\(([^)]*)\)/i);
+        const funcM = code.match(/^func\s+(\w+)(\s*\^\s*|\s+)(\w+)\s*\(([^)]*)\)/i);
         if (funcM) {
-            seen.set(funcM[2], { kind: 'func', name: funcM[2], retType: funcM[1], params: parseParams(funcM[3]) });
+            seen.set(funcM[3], { kind: 'func', name: funcM[3], retType: funcM[1] + (funcM[2].includes('^') ? ' ^' : ''), params: parseParams(funcM[4]) });
             continue;
         }
 
-        // const [^]TYPE[^] [^]name1, [^]name2 ...  (C-style per-declarator ^)
-        const constM = code.match(/^const\s+(\^?)(\w+)(\^?)\s+(.+)/i);
+        // const TYPE [^]name1, [^]name2 ...  (C-style per-declarator ^)
+        const constM = code.match(/^const\s+(\w+)(\^?)\s+(.+)/i);
         if (constM) {
-            const baseType = constM[2];
-            const pfx = constM[1] === '^' || constM[3] === '^';
-            for (const { name, isPointer } of parseDeclaratorList(constM[4], pfx)) {
-                const typeLabel = isPointer ? baseType + '^' : baseType;
+            const baseType = constM[1];
+            const pfx = constM[2] === '^';
+            for (const { name, isPointer } of parseDeclaratorList(constM[3], pfx)) {
+                const typeLabel = isPointer ? baseType + ' ^' : baseType;
                 if (!seen.has(name)) seen.set(name, { kind: 'const', name, type: typeLabel });
             }
             continue;
         }
 
-        // [^]TYPE[^] [^]name1, [^]name2 ...  (variable of any type, incl byte/word/long)
-        const varM = code.match(/^(\^?)(\w+)(\^?)\s+(.+)/);
-        if (varM && !ZAP_FLOW_KW.has(varM[2].toLowerCase())) {
-            const baseType = varM[2];
-            const pfx = varM[1] === '^' || varM[3] === '^';
-            const decls = parseDeclaratorList(varM[4], pfx);
+        // TYPE [^]name1, [^]name2 ...  (variable of any type, incl byte/word/long)
+        const varM = code.match(/^(\w+)(\^?)\s+(.+)/);
+        if (varM && !ZAP_FLOW_KW.has(varM[1].toLowerCase())) {
+            const baseType = varM[1];
+            const pfx = varM[2] === '^';
+            const decls = parseDeclaratorList(varM[3], pfx);
             for (const { name, isPointer } of decls) {
                 if (ZAP_KEYWORDS.has(name.toLowerCase())) break; // first name is a keyword → not a declaration
-                const typeLabel = isPointer ? baseType + '^' : baseType;
+                const typeLabel = isPointer ? baseType + ' ^' : baseType;
                 if (!seen.has(name)) seen.set(name, { kind: 'var', name, type: typeLabel });
             }
         }
@@ -317,7 +317,7 @@ function findDefinitionLocation(word, linesWithSource) {
             return new vscode.Location(vscode.Uri.file(file), new vscode.Position(lineNum, wordCol(text, word)));
 
         // func TYPE name(
-        const funcM = code.match(/^func\s+\w+\s+(\w+)\s*\(/i);
+        const funcM = code.match(/^func\s+\w+(?:\s*\^\s*|\s+)(\w+)\s*\(/i);
         if (funcM && funcM[1].toLowerCase() === wl)
             return new vscode.Location(vscode.Uri.file(file), new vscode.Position(lineNum, wordCol(text, word)));
 
@@ -337,18 +337,18 @@ function findDefinitionLocation(word, linesWithSource) {
             return new vscode.Location(vscode.Uri.file(file), new vscode.Position(lineNum, wordCol(text, word)));
 
         // const TYPE [^]name1, [^]name2 ... (C-style per-declarator ^)
-        const constM = code.match(/^const\s+(\^?)(\w+)(\^?)\s+(.+)/i);
+        const constM = code.match(/^const\s+(\w+)(\^?)\s+(.+)/i);
         if (constM) {
-            const pfx = constM[1] === '^' || constM[3] === '^';
-            if (parseDeclaratorList(constM[4], pfx).some(d => d.name.toLowerCase() === wl))
+            const pfx = constM[2] === '^';
+            if (parseDeclaratorList(constM[3], pfx).some(d => d.name.toLowerCase() === wl))
                 return new vscode.Location(vscode.Uri.file(file), new vscode.Position(lineNum, wordCol(text, word)));
         }
 
-        // [^]TYPE[^] [^]name1, [^]name2 ... (variable declaration — all primitive and struct types)
-        const varM = code.match(/^(\^?)(\w+)(\^?)\s+(.+)/);
-        if (varM && !ZAP_FLOW_KW.has(varM[2].toLowerCase())) {
-            const pfx = varM[1] === '^' || varM[3] === '^';
-            const decls = parseDeclaratorList(varM[4], pfx);
+        // TYPE [^]name1, [^]name2 ... (variable declaration — all primitive and struct types)
+        const varM = code.match(/^(\w+)(\^?)\s+(.+)/);
+        if (varM && !ZAP_FLOW_KW.has(varM[1].toLowerCase())) {
+            const pfx = varM[2] === '^';
+            const decls = parseDeclaratorList(varM[3], pfx);
             if (decls.length > 0 && !ZAP_KEYWORDS.has(decls[0].name.toLowerCase())
                     && decls.some(d => d.name.toLowerCase() === wl))
                 return new vscode.Location(vscode.Uri.file(file), new vscode.Position(lineNum, wordCol(text, word)));
@@ -548,12 +548,12 @@ function buildDocumentSymbols(document) {
         }
 
         // --- func RETTYPE NAME(...) ---
-        const funcM = code.match(/^func\s+(\w+)\s+(\w+)\s*\(([^)]*)\)/i);
+        const funcM = code.match(/^func\s+(\w+)(\s*\^\s*|\s+)(\w+)\s*\(([^)]*)\)/i);
         if (funcM) {
             const endLine = findBlockEnd(lines, i);
-            const params  = parseParams(funcM[3]);
-            const detail  = `${funcM[1]} (${params.map(formatParam).join(', ')})`;
-            const sym = makeSymbol(funcM[2], detail, vscode.SymbolKind.Function, lines, i, endLine);
+            const params  = parseParams(funcM[4]);
+            const detail  = `${funcM[1]}${funcM[2].includes('^') ? ' ^' : ''} (${params.map(formatParam).join(', ')})`;
+            const sym = makeSymbol(funcM[3], detail, vscode.SymbolKind.Function, lines, i, endLine);
             params.forEach(p => sym.children.push(
                 makeSymbol(p.name, p.type, vscode.SymbolKind.TypeParameter, lines, i, i)
             ));
@@ -561,27 +561,27 @@ function buildDocumentSymbols(document) {
         }
 
         // --- const TYPE [^]name1, [^]name2 ... ---
-        const constM = code.match(/^const\s+(\^?)(\w+)(\^?)\s+(.+)/i);
+        const constM = code.match(/^const\s+(\w+)(\^?)\s+(.+)/i);
         if (constM) {
-            const baseType = constM[2];
-            const pfx = constM[1] === '^' || constM[3] === '^';
-            for (const { name, isPointer } of parseDeclaratorList(constM[4], pfx)) {
-                const typeLabel = isPointer ? baseType + '^' : baseType;
+            const baseType = constM[1];
+            const pfx = constM[2] === '^';
+            for (const { name, isPointer } of parseDeclaratorList(constM[3], pfx)) {
+                const typeLabel = isPointer ? baseType + ' ^' : baseType;
                 symbols.push(makeSymbol(name, `const ${typeLabel}`, vscode.SymbolKind.Constant, lines, i, i));
             }
             i++; continue;
         }
 
-        // --- global variable [^]TYPE[^] [^]name1, [^]name2 ... ---
-        const varM = code.match(/^(\^?)(\w+)(\^?)\s+(.+)/);
-        if (varM && !ZAP_FLOW_KW.has(varM[2].toLowerCase())) {
-            const baseType = varM[2];
-            const pfx = varM[1] === '^' || varM[3] === '^';
-            const decls = parseDeclaratorList(varM[4], pfx);
+        // --- global variable TYPE [^]name1, [^]name2 ... ---
+        const varM = code.match(/^(\w+)(\^?)\s+(.+)/);
+        if (varM && !ZAP_FLOW_KW.has(varM[1].toLowerCase())) {
+            const baseType = varM[1];
+            const pfx = varM[2] === '^';
+            const decls = parseDeclaratorList(varM[3], pfx);
             if (decls.length > 0 && !ZAP_KEYWORDS.has(decls[0].name.toLowerCase())) {
                 for (const { name, isPointer } of decls) {
                     if (ZAP_KEYWORDS.has(name.toLowerCase())) continue;
-                    const typeLabel = isPointer ? baseType + '^' : baseType;
+                    const typeLabel = isPointer ? baseType + ' ^' : baseType;
                     symbols.push(makeSymbol(name, typeLabel, vscode.SymbolKind.Variable, lines, i, i));
                 }
             }

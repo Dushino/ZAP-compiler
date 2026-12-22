@@ -3675,7 +3675,7 @@ class CodeGen:
 
     def _load_sym_base_addr(self, sym: 'Symbol') -> None:
         """Load the base address for a subscript operation into A/X.
-        For pointer parameters (byte^, word^, long^, struct^) this loads the
+        For pointer parameters (byte ^, word ^, long ^, struct ^) this loads the
         runtime VALUE stored in the pointer variable (indirect base address).
         For regular arrays this loads the compile-time static address of the array.
         """
@@ -3901,10 +3901,10 @@ class CodeGen:
         """Calculate the width of each element accessed via subscript, in bytes.
 
         Two distinct cases for pointer symbols:
-        - Array of pointers (byte^ arr[N]): each stored element IS a pointer → 2 bytes.
-        - Pointer variable (byte^ dst): subscript steps through pointed-to elements,
-          so element width is the size of the pointed-to type (1 for byte^, 2 for word^,
-          4 for long^, struct size for struct^).
+        - Array of pointers (byte ^arr[N]): each stored element IS a pointer → 2 bytes.
+        - Pointer variable (byte ^dst): subscript steps through pointed-to elements,
+          so element width is the size of the pointed-to type (1 for byte ^, 2 for word ^,
+          4 for long ^, struct size for struct ^).
         """
         if sym.type.is_pointer:
             if sym.is_array:

@@ -1,5 +1,20 @@
 # Progress Tracker
 
+## One form of pointers, check of the documentation (2026-12-22)
+
+- Decision of the user: the old form `^byte p` is removed, and a pointer is written the same way in every place. The parser
+  rejects a `^` in front of a type in declarations (global, local, constant), struct fields (they accepted it), parameters and
+  results with one message (`_reject_caret_before_type()`); the interpreter the same (`type_name()`, PTR-1). Cases for every
+  place and one with the right form in every place; PTR-1, the reference, grammar.ebnf, ERROR_MESSAGES.md, CHANGELOG.
+- Messages show a pointer type as `BYTE ^` / `struct 'POINT' ^` (`shown_type()`), the declarations of the documentation, the
+  library, the examples, the generated programs (combo.py) and the VS Code extension are written `byte ^p` (671 places; the
+  code of the library is the same, the programs written again are the same). The extension knew the old form and showed
+  parameters as `byte^ str`: now `byte ^str`, also for results `func byte ^f()`; its AI prompt described pointers as `^byte`.
+- Check of the documentation: every block compiles (check_docs.py, 0 failures), the documented messages exist
+  (check_messages.py), the 7 errors that are documented in commented lines without their context were compiled in a complete
+  program: all are real. check_docs.py counted a comment like "(write is a compile error)" as a remark that its code is wrong:
+  only a comment that begins with such a word or contains ERROR, `error:`, ❌ or ✗ counts now (the known false "ACCEPTED" is gone).
+
 ## Test base, step 20: `make certify` (2026-12-22)
 
 - `tests/certify.py` (`make certify`, `QUICK=1`, `CHECKS="…"`, `--list`) runs every check one after the other and prints the six

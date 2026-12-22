@@ -25,7 +25,7 @@ proc main()
     byte e
     byte i
     byte k
-    byte^ p
+    byte ^p
     byte arr[8]
     word w
 

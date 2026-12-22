@@ -613,7 +613,7 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
 [ ] Branches that only the older tests reached and no case reaches (step 19): `asm_flow.LoopPass._decided` (1016 -> 1062, test 258),
     `asm_flow.LoopPass._store_from` (1322, test 341), `interrupts.private_labels` (156, test 367), the tail call of
     `peephole_optimize()` with a comment between JSR and RTS (900 -> 901, test 305): find what reaches them, or prove them dead
-[ ] `generated_tests/docs/check_docs.py` counts the port struct of ZAP_LANGUAGE_REFERENCE.md:3309 as "ACCEPTED although documented as
+[x] (DONE 2026-12-22: a comment marks its code wrong only when it begins with such a word or contains ERROR, error:, ❌ or ✗) `generated_tests/docs/check_docs.py` counts the port struct of ZAP_LANGUAGE_REFERENCE.md:3309 as "ACCEPTED although documented as
     error": its comments say what would be a compile error, the declarations are right (the same at HEAD; the check should look for
     `ERROR` behind a statement, not for "error" in any comment)
 [ ] `_gen_jump_table()` compares a table with a chain of single values (4 bytes each), but `_case_ranges()` makes a chain of
@@ -644,6 +644,10 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
     gets the same message. `_analyze_global_decls` reports the first item that failed, and `_check_circle` does not see the
     types of fields. Report the error of an item that waits for no other failed one, and a circle of structs as a circle (CONST-10)
 [x] (DONE 2026-12-22) `measure.py`: `version_of` still reads `tests/pass` and `tests/fail`, the docstring names the suite `old` (both gone in step 19)
+[x] (DONE 2026-12-22: `_reject_caret_before_type()` in declarations, fields, parameters, results and statements; interpreter `type_name()`; one spelling `byte ^p` in docs, library, generators, extension; messages show `BYTE ^`) **Remove the old pointer form `^byte p`** (decision of the user 2026-12-22): the compiler accepts it for local variables and
+    for struct fields (the documentation and the interpreter know only locals), a global gives "Expected declaration …". One
+    message in all three places, PTR-1, the reference, grammar.ebnf and the text of the VS Code extension (ai-completion.js
+    describes pointers as `^byte`) follow; only the cases of PTR-1 use it (also nothing in the other projects of ~/src)
 [ ] Condition 4 of chapter 2 (step 20): planted faults that no test notices. `make certify QUICK=1` (seed 198001, 40 faults): 31 of
     39 noticed, 7 "nothing changed" (asm_flow `_known_tests` 984, ast_walker `walk_stmt` 262, codegen `gen_vars_block` 3322,
     `_gen_low_arithmetic` 5896, `_emit_call_args` 7783, compiler_pipeline 1917, compound_assign `_Target.place` 62), 1 "not run"

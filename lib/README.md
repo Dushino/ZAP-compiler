@@ -76,15 +76,15 @@ Full signatures, semantics, and examples live in [docs/STDLIB.md](../docs/STDLIB
 
 | Symbol     | Kind | Signature |
 |------------|------|-----------|
-| `memchr`   | func | `byte^ memchr(byte^ ptr, const byte val, const word len)` |
-| `memcmp`   | func | `byte memcmp(byte^ ptr1, byte^ ptr2, const word len)` |
-| `memcpy`   | proc | `memcpy(byte^ dst, byte^ src, const word len)` |
-| `memset`   | proc | `memset(byte^ dst, const byte val, const word len)` |
-| `strlen`   | func | `byte strlen(byte^ ptr, const byte max=255)` |
-| `strncat`  | proc | `strncat(byte^ dst, byte^ src, byte max=255)` |
-| `strnchr`  | func | `byte^ strnchr(byte^ ptr, const byte val, const byte max)` |
-| `strncmp`  | func | `byte strncmp(byte^ str1, byte^ str2, const byte max)` |
-| `strncpy`  | proc | `strncpy(byte^ dst, byte^ src, const byte max)` |
+| `memchr`   | func | `byte ^memchr(byte ^ptr, const byte val, const word len)` |
+| `memcmp`   | func | `byte memcmp(byte ^ptr1, byte ^ptr2, const word len)` |
+| `memcpy`   | proc | `memcpy(byte ^dst, byte ^src, const word len)` |
+| `memset`   | proc | `memset(byte ^dst, const byte val, const word len)` |
+| `strlen`   | func | `byte strlen(byte ^ptr, const byte max=255)` |
+| `strncat`  | proc | `strncat(byte ^dst, byte ^src, byte max=255)` |
+| `strnchr`  | func | `byte ^strnchr(byte ^ptr, const byte val, const byte max)` |
+| `strncmp`  | func | `byte strncmp(byte ^str1, byte ^str2, const byte max)` |
+| `strncpy`  | proc | `strncpy(byte ^dst, byte ^src, const byte max)` |
 
 ### stdio.zap — Shared Print Helpers (all platforms)
 

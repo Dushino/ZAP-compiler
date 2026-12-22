@@ -3,7 +3,7 @@ const byte K2 = 2
 byte  gb[256]
 word  gw[128]
 long  gl[8]
-byte^ gp[4]
+byte ^gp[4]
 byte  big[300]
 byte r[40] @40000
 

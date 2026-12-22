@@ -17,7 +17,7 @@ proc main()
     byte i
     byte j
     byte k
-    byte^ p
+    byte ^p
     for i = 0 to 16
         a[i] = i
         b[i] = i + $40

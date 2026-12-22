@@ -168,8 +168,8 @@ While typing any identifier, VS Code automatically shows a completion list of al
 | Variable | `byte rv` |
 | Variable (struct) | `FILE fd` |
 | Constant | `const byte FILE_HANDLE_MAX` |
-| Procedure | `proc fopen(byte^ fd, byte^ name, byte mode)` |
-| Function | `func byte strlen(byte^ str)` |
+| Procedure | `proc fopen(byte ^fd, byte ^name, byte mode)` |
+| Function | `func byte strlen(byte ^str)` |
 | Struct type | `struct FILE` |
 | Enum type | `enum ICAX1_Mode` |
 
@@ -197,7 +197,7 @@ Fields:
 
 **Procedure:**
 ```zap-syntax
-proc fopen(byte^ fd, byte^ name, byte mode)
+proc fopen(byte ^fd, byte ^name, byte mode)
 ```
 
 **Function with defaults:**
@@ -248,14 +248,14 @@ When you type `(` after a procedure or function name, a tooltip shows the full s
 ```zap-syntax
 rv = fopen(
 ;  ┌──────────────────────────────────────────┐
-;  │ proc fopen(byte^ fd, byte^ name, byte mode) │
+;  │ proc fopen(byte ^fd, byte ^name, byte mode) │
 ;  │             ^^^^^^^^                        │
 ;  └──────────────────────────────────────────┘
 ```
 
 After the first comma:
 ```
-;  proc fopen(byte^ fd, byte^ name, byte mode)
+;  proc fopen(byte ^fd, byte ^name, byte mode)
 ;                        ^^^^^^^^^
 ```
 
@@ -306,12 +306,12 @@ The outline shows a full tree of the current file's symbols:
 ▶ FILE                    struct
 ▶ ICAX1_Mode              enum
 ▶ CONSTRUCTOR             proc  ()
-▶ puts                    proc  (byte^ str)
-▶ fopen                   proc  (byte^ fd, byte^ name, byte mode)
+▶ puts                    proc  (byte ^str)
+▶ fopen                   proc  (byte ^fd, byte ^name, byte mode)
     fd                      TypeParameter
     name                    TypeParameter
     mode                    TypeParameter
-▶ strlen                  func  byte (byte^ str)
+▶ strlen                  func  byte (byte ^str)
     str                     TypeParameter
 ```
 

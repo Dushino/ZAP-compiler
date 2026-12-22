@@ -11,7 +11,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 Every program of the tests compiles in **four variants** (default 65C02, `-6502`, `-O1`, and `-6502 -O1`) to catch regressions across
 the full matrix of supported targets. There are two kinds:
 
-- the **cases** in `tests/cases/` (1135): many small programs in one file with the expected result next to the source, written from
+- the **cases** in `tests/cases/` (1140): many small programs in one file with the expected result next to the source, written from
   the numbered rules of `tests/RULES.md`, see [Cases](#cases);
 - the **programs** in `tests/programs/` (291): generated and long systematic programs without expected values in the file, judged by
   the reference interpreter, see [Measuring the tests](#measuring-the-tests).

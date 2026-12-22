@@ -360,7 +360,7 @@ def program(entries, title):
     lines.append(f"byte eb[{n}]\nword ew[{n}]\nlong el[{n}]")
     # large arrays (> 256 bytes: pointer-based element access) and pointers into them
     lines.append(f"byte bb[{n + 300}]\nword bw[{n + 150}]\nlong bl[{n + 80}]")
-    lines.append("byte^ qb\nword^ qw\nlong^ ql\nbyte iv")
+    lines.append("byte ^qb\nword ^qw\nlong ^ql\nbyte iv")
     lines.append("byte gb\nword gw\nlong gl")
     leafy = any(len(v) > 2 and v[2] not in 'Kk' for _, e in entries for v in all_vars(e))
     if leafy:

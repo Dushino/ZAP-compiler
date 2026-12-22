@@ -46,7 +46,7 @@ Hover over any identifier to see:
 While typing a call, a tooltip appears showing the full signature with the current parameter highlighted. Updates live as you type `,` to move to the next argument.
 
 ```text
-rv = fopen(      ; shows: proc fopen(byte^ fd, byte^ name, byte mode)
+rv = fopen(      ; shows: proc fopen(byte ^fd, byte ^name, byte mode)
                  ;                   ^^^^^^^^^  highlighted
 ```
 
@@ -73,7 +73,7 @@ The **Outline** panel (View → Open View → Outline) shows the full symbol tre
 ▼ ICAX1_Mode          enum
     Read                = 4
     Write               = 8
-▼ fopen               byte^ fd, byte^ name, byte mode
+▼ fopen               byte ^fd, byte ^name, byte mode
     fd
     name
     mode
@@ -167,7 +167,7 @@ Type modifiers: `CONST`, `STATIC`, `VOLATILE` (shared with an interrupt handler 
 Inline assembler: `ASM … END` (embedded ca65 syntax highlighting)
 
 ### Data Types
-`BYTE`, `WORD`, `LONG`, pointer types with `^`
+`BYTE`, `WORD`, `LONG`, structs; a pointer has `^` in front of its name in every place: `byte ^p`, a field `Node ^next`, a parameter `byte ^s`, a result `func byte ^find()`
 
 ### Declaration Modifiers
 `#RD`, `#WR` — port access direction (`port byte JOY @$D300 #RD`); `#PORT` suffix is deprecated

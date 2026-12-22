@@ -1903,14 +1903,14 @@ __MATH1:      .res 4    ; second operand
 | Declared type | Return expression | Result |
 |---|---|---|
 | Scalar (BYTE/WORD/LONG) | Any scalar or pointer | Allowed (widening/narrowing) |
-| Pointer (e.g. `byte^`) | Scalar WORD or pointer | Allowed (pointers are WORD-compatible) |
+| Pointer (e.g. `byte ^`) | Scalar WORD or pointer | Allowed (pointers are WORD-compatible) |
 | Struct `S` | Same struct `S` | Allowed |
 | Struct `S` | Different struct `T` | **Error** |
 | Struct `S` | Scalar | **Error** |
 | Scalar | Struct | **Error** |
 | Any `func` | Missing expression | **Error** |
 
-Pointers are treated as WORD for type-compatibility purposes, so `func word f()` can `return ptr` and `func byte^ g()` can `return some_word`. Struct returns require exact name match (no structural equivalence).
+Pointers are treated as WORD for type-compatibility purposes, so `func word f()` can `return ptr` and `func byte ^g()` can `return some_word`. Struct returns require exact name match (no structural equivalence).
 
 ### How Arrays Are Accessed
 

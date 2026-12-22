@@ -10,17 +10,17 @@
 ;   Functions that scan memory accept an explicit length or max limit.
 ;
 ; Exports (functions):
-;   func byte^  memchr  (byte^ ptr, const byte val, const word len)
-;   func byte   memcmp  (byte^ ptr1, byte^ ptr2, const word len)
-;   func byte   strlen  (byte^ ptr, const byte max=255)
-;   func byte   strncmp (byte^ str1, byte^ str2, const byte max)
-;   func byte^  strnchr (byte^ ptr, const byte val, const byte max)
+;   func byte ^memchr  (byte ^ptr, const byte val, const word len)
+;   func byte   memcmp  (byte ^ptr1, byte ^ptr2, const word len)
+;   func byte   strlen  (byte ^ptr, const byte max=255)
+;   func byte   strncmp (byte ^str1, byte ^str2, const byte max)
+;   func byte ^strnchr (byte ^ptr, const byte val, const byte max)
 ;
 ; Exports (procedures):
-;   proc memcpy  (byte^ dst, byte^ src, const word len)
-;   proc memset  (byte^ dst, const byte val, const word len)
-;   proc strncat (byte^ dst, byte^ src, const byte max)
-;   proc strncpy (byte^ dst, byte^ src, const byte max)
+;   proc memcpy  (byte ^dst, byte ^src, const word len)
+;   proc memset  (byte ^dst, const byte val, const word len)
+;   proc strncat (byte ^dst, byte ^src, const byte max)
+;   proc strncpy (byte ^dst, byte ^src, const byte max)
 ;
 ; Return value convention for comparison functions:
 ;   0 = equal,  1 = first argument is larger,  2 = second is larger
@@ -38,7 +38,7 @@
 /*
     Returns a pointer to the first occurrence of a value in a block of memory
 */
-func byte^ memchr(byte^ ptr, const byte val, const word len)
+func byte ^memchr(byte ^ptr, const byte val, const word len)
     byte i
 
     for i=0 to len
@@ -58,7 +58,7 @@ end
         1 = first is bigger
         2 = second is bigger
 */
-func byte memcmp(byte^ ptr1, byte^ ptr2, const word len)
+func byte memcmp(byte ^ptr1, byte ^ptr2, const word len)
     byte a1, a2
     word i
 
@@ -81,7 +81,7 @@ end
 /*
     Copy memory from source to destination        
 */
-proc memcpy(byte^ dst, byte^ src, const word len)
+proc memcpy(byte ^dst, byte ^src, const word len)
     ; Overlap-safe: dst >= src copies backwards (from the end), dst < src forwards.
     ; Whole pages: 13.75 cycles per byte forwards (unrolled 4x), 16 backwards; the rest 18 and 16.
     asm
@@ -196,7 +196,7 @@ end
 /*
     Fill memory with byte value
 */
-proc memset(byte^ dst, const byte val, const word len)
+proc memset(byte ^dst, const byte val, const word len)
     ; Whole pages: 8.75 cycles per byte (unrolled 4x); the rest backwards: 11.
     asm
         lda _MEMSET$VAL
@@ -232,9 +232,9 @@ end
 /*
     Appends one string to the end of another
 */
-proc strncat(byte^ dst, byte^ src, byte max=255)
+proc strncat(byte ^dst, byte ^src, byte max=255)
     byte i, m, v
-    byte^ ptr
+    byte ^ptr
 
     m = strlen(dst)
     dst += m
@@ -257,7 +257,7 @@ end
 /*
     Returns a pointer to the first occurrence of a character in a string
 */
-func byte^ strnchr(byte^ ptr, const byte val, const byte max)
+func byte ^strnchr(byte ^ptr, const byte val, const byte max)
     byte i, v
 
     for i=0 to max
@@ -277,7 +277,7 @@ end
 /*
     Compares the ASCII values of a specified number of characters in two strings to determine which string has a higher value
 */
-func byte strncmp(byte^ str1, byte^ str2, const byte max)
+func byte strncmp(byte ^str1, byte ^str2, const byte max)
     byte a1, a2
     byte i
 
@@ -300,7 +300,7 @@ end
 /*
     Copies a number of characters from one string into the memory of another string
 */
-proc strncpy(byte^ dst, byte^ src, const byte max)
+proc strncpy(byte ^dst, byte ^src, const byte max)
     byte i, v
 
     for i = 0 to max
@@ -318,7 +318,7 @@ end
 /*
     Return the length of a string
 */
-func byte strlen(byte^ ptr, const byte max=255)
+func byte strlen(byte ^ptr, const byte max=255)
 
     byte i, val
 

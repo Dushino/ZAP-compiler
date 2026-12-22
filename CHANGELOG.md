@@ -25,6 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **One form of a pointer in every place**: `^` stands between the type and the name in variables, constants, struct fields,
+  parameters and function results (`byte ^p`, `Node ^next`, `proc f(byte ^s)`, `func byte ^f()`). The old form `^byte p`
+  (accepted for local variables and struct fields) is an error everywhere: "The '^' of a pointer belongs to its name: write
+  'byte ^p'". Messages show a pointer type the same way: `BYTE ^`, `struct 'POINT' ^`.
+- A struct that contains itself, also through another struct, is reported as a circle (`'NODE' depends on itself: NODE -> NODE`),
+  and the error of a struct inside of another one at its own place.
 - `sizeof()` of a pointer to a struct or of an array of structs is an error, as the reference says (it gave the size of the struct).
 - A `switch` without `case` and `default` is allowed, as in the grammar and in C: its value is evaluated, nothing else happens.
 - `.include` inside of a routine is an error, like `.incbin` and `.module` there; the declarations of an included file are always global.

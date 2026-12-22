@@ -3,7 +3,7 @@ byte src[16] = "HELLO WORLD"
 byte dst[16]
 byte result @40000 = 0
 
-proc my_strcpy(byte^ d, byte^ s)
+proc my_strcpy(byte ^d, byte ^s)
     while s^ != 0
         d^ = s^
         d = d + 1
@@ -12,7 +12,7 @@ proc my_strcpy(byte^ d, byte^ s)
     d^ = 0
 end
 
-func byte my_strlen(byte^ s)
+func byte my_strlen(byte ^s)
     byte n = 0
     while s^ != 0
         n = n + 1
@@ -21,7 +21,7 @@ func byte my_strlen(byte^ s)
     return n
 end
 
-proc my_memset(byte^ d, byte v, byte n)
+proc my_memset(byte ^d, byte v, byte n)
     while n != 0
         d^ = v
         d = d + 1

@@ -150,7 +150,7 @@ end
 
 ### Struct `FILE`
 
-Represents an open file handle. Pass `FILE^` pointers to all file I/O functions.
+Represents an open file handle. Pass `FILE ^` pointers to all file I/O functions.
 
 ```zap
 struct FILE
@@ -180,7 +180,7 @@ C `string.h`-inspired memory and string manipulation routines. All strings are n
 
 ### Functions
 
-#### `func byte^ memchr(byte^ ptr, const byte val, const word len)`
+#### `func byte ^memchr(byte ^ptr, const byte val, const word len)`
 
 Scans `len` bytes starting at `ptr` for the first occurrence of `val`.
 
@@ -201,7 +201,7 @@ end
 
 ---
 
-#### `func byte memcmp(byte^ ptr1, byte^ ptr2, const word len)`
+#### `func byte memcmp(byte ^ptr1, byte ^ptr2, const word len)`
 
 Compares `len` bytes of two memory blocks numerically.
 
@@ -209,7 +209,7 @@ Compares `len` bytes of two memory blocks numerically.
 
 ---
 
-#### `func byte strlen(byte^ ptr, const byte max=255)`
+#### `func byte strlen(byte ^ptr, const byte max=255)`
 
 Returns the length of a null-terminated string, up to `max` characters.
 
@@ -222,7 +222,7 @@ byte len = strlen(@mystr)
 
 ---
 
-#### `func byte strncmp(byte^ str1, byte^ str2, const byte max)`
+#### `func byte strncmp(byte ^str1, byte ^str2, const byte max)`
 
 Compares up to `max` characters of two strings.
 
@@ -230,7 +230,7 @@ Compares up to `max` characters of two strings.
 
 ---
 
-#### `func byte^ strnchr(byte^ ptr, const byte val, const byte max)`
+#### `func byte ^strnchr(byte ^ptr, const byte val, const byte max)`
 
 Searches up to `max` characters of string `ptr` for `val`. Stops at null terminator.
 
@@ -240,7 +240,7 @@ Searches up to `max` characters of string `ptr` for `val`. Stops at null termina
 
 ### Procedures
 
-#### `proc memcpy(byte^ dst, byte^ src, const word len)`
+#### `proc memcpy(byte ^dst, byte ^src, const word len)`
 
 Copies `len` bytes from `src` to `dst`. Overlapping regions are copied correctly (backwards when `dst > src`).
 Whole pages of 256 bytes take about 14 cycles per byte forwards and 16 backwards, the rest 18 and 17; one call with its
@@ -248,7 +248,7 @@ arguments costs about 90 cycles more forwards and 160 backwards. A separate rout
 
 ---
 
-#### `proc memset(byte^ dst, const byte val, const word len)`
+#### `proc memset(byte ^dst, const byte val, const word len)`
 
 Fills `len` bytes starting at `dst` with `val`: about 9 cycles per byte in whole pages, 11 for the rest; one call costs about 70 cycles more.
 
@@ -258,13 +258,13 @@ memset(@screen_buf, 0, 1000)   ; clear 1000 bytes
 
 ---
 
-#### `proc strncat(byte^ dst, byte^ src, byte max=255)`
+#### `proc strncat(byte ^dst, byte ^src, byte max=255)`
 
 Appends up to `max` bytes from `src` to the end of null-terminated string `dst`. Locates the end of `dst` with `strlen` first.
 
 ---
 
-#### `proc strncpy(byte^ dst, byte^ src, const byte max)`
+#### `proc strncpy(byte ^dst, byte ^src, const byte max)`
 
 Copies up to `max` characters from `src` to `dst`. Stops at (and includes) the null terminator.
 
@@ -432,7 +432,7 @@ Converts ATASCII to screen codes internally via `ascii_to_screen()`.
 
 ---
 
-#### `proc puts(byte^ str)`
+#### `proc puts(byte ^str)`
 
 Prints a null-terminated string to the screen by calling `putchar()` for each character.
 
@@ -592,7 +592,7 @@ Same as `getchar()` but shows a blinking cursor while waiting. The cursor blinks
 
 ---
 
-#### `func byte gets(const byte^ buffer, const byte max_len)`
+#### `func byte gets(const byte ^buffer, const byte max_len)`
 
 Reads a line of input from the keyboard into `buffer` (up to `max_len` characters), with full editing support:
 
@@ -628,7 +628,7 @@ The `CIO()` function reads the status from the Y register after `jsr $E456`. All
 
 ---
 
-#### `func byte fopen(FILE^ fd, byte^ filename, byte mode)`
+#### `func byte fopen(FILE ^fd, byte ^filename, byte mode)`
 
 Opens a file or device.
 
@@ -653,7 +653,7 @@ end
 
 ---
 
-#### `func ERRNO fclose(FILE^ fd)`
+#### `func ERRNO fclose(FILE ^fd)`
 
 Closes an open file and frees its IOCB channel.
 
@@ -661,7 +661,7 @@ Closes an open file and frees its IOCB channel.
 
 ---
 
-#### `func byte fread(FILE^ fd, byte^ buffer, word size)`
+#### `func byte fread(FILE ^fd, byte ^buffer, word size)`
 
 Reads up to `size` bytes from the open file into `buffer` using CIO `GetChr`.
 
@@ -670,7 +670,7 @@ Reads up to `size` bytes from the open file into `buffer` using CIO `GetChr`.
 
 ---
 
-#### `func word fwrite(FILE^ fd, byte^ buffer, word size)`
+#### `func word fwrite(FILE ^fd, byte ^buffer, word size)`
 
 Writes `size` bytes from `buffer` to the open file using CIO `PutChr`.
 
@@ -679,7 +679,7 @@ Writes `size` bytes from `buffer` to the open file using CIO `PutChr`.
 
 ---
 
-#### `func byte fgetc(FILE^ fd)`
+#### `func byte fgetc(FILE ^fd)`
 
 Reads a single byte from the open file. Uses `cio_char` as a 1-byte buffer passed to CIO (the accumulator is unreliable on EOF).
 
@@ -702,7 +702,7 @@ end
 
 ---
 
-#### `func ERRNO fputc(FILE^ fd, byte ch)`
+#### `func ERRNO fputc(FILE ^fd, byte ch)`
 
 Writes a single byte to the open file. Uses `cio_char` as a 1-byte buffer passed to CIO `PutChr` with length 1.
 
@@ -710,7 +710,7 @@ Writes a single byte to the open file. Uses `cio_char` as a 1-byte buffer passed
 
 ---
 
-#### `func ERRNO fputs(FILE^ fd, const byte^ str)`
+#### `func ERRNO fputs(FILE ^fd, const byte ^str)`
 
 Writes a null-terminated string to the open file using CIO `PutChr` with `strlen(str)` as buffer length.
 
@@ -718,7 +718,7 @@ Writes a null-terminated string to the open file using CIO `PutChr` with `strlen
 
 ---
 
-#### `func BOOL feof(FILE^ fd)`
+#### `func BOOL feof(FILE ^fd)`
 
 Returns `BOOL.TRUE` if the end-of-file flag is set in the `FILE` struct. Only read operations (`fread`, `fgetc`) set this flag.
 
@@ -726,7 +726,7 @@ Returns `BOOL.TRUE` if the end-of-file flag is set in the `FILE` struct. Only re
 
 ---
 
-#### `func ERRNO ferror(FILE^ fd)`
+#### `func ERRNO ferror(FILE ^fd)`
 
 Returns the last error code stored in `fd^.error`.
 
@@ -734,7 +734,7 @@ Returns the last error code stored in `fd^.error`.
 
 ---
 
-#### `func ERRNO rename(const byte^ oldname, const byte^ newname)`
+#### `func ERRNO rename(const byte ^oldname, const byte ^newname)`
 
 Renames a file using CIO Rename command. Concatenates `oldname,newname` into a single buffer (max 32 characters) as required by Atari DOS.
 
@@ -742,7 +742,7 @@ Renames a file using CIO Rename command. Concatenates `oldname,newname` into a s
 
 ---
 
-#### `func ERRNO remove(byte^ filename)`
+#### `func ERRNO remove(byte ^filename)`
 
 Deletes a file using CIO Delete command.
 

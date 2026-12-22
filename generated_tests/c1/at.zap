@@ -5,7 +5,7 @@ func byte pick(byte v)
 end
 proc main()
     byte x = 99
-    byte^ p
+    byte ^p
     p = @x
     r = pick(1)
     r = p^
@@ -13,7 +13,7 @@ proc main()
 end
 proc main2()
     byte y = 5
-    byte^ q = @y
+    byte ^q = @y
     r = pick(3)
     r = q^
 end

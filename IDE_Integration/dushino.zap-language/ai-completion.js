@@ -12,7 +12,7 @@ const ZAP_SYSTEM_PROMPT = `You are a code completion engine for the ZAP! program
 ZAP! is a high-level language that compiles to 6502/65C02 assembly for Atari 8-bit computers.
 
 Language syntax:
-- Types: byte (8-bit), word (16-bit), long (32-bit). Pointers use ^ prefix on type: ^byte, ^word.
+- Types: byte (8-bit), word (16-bit), long (32-bit). A pointer has ^ in front of its name, in every place: "byte ^p", "Point ^next" (field), "proc f(byte ^s)", "func byte ^find()"; "^byte p" is an error. p^ is the data, @x the address.
 - Variables: "byte x = 0", "word count", "long total = 0", "byte arr[10]"
 - Constants: "const byte MAX = 255", "const word SCREEN = $E000"
 - Procedures: "proc name(byte param1, word param2) ... end"
