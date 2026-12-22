@@ -4229,7 +4229,7 @@ class CodeGen:
             if c is not None:
                 const_off += c * st
             elif self._is_byte_index(idx):
-                idx, c = self.loops.split_index(idx, st, sym)
+                idx, c = self.loops.split_index(idx, st, sym, stride - width if len(dims) > 1 else None)
                 const_off += c * st
                 var_terms.append((idx, st))
             else:
@@ -4679,11 +4679,11 @@ class CodeGen:
             return [[o.replace("{R}", reg) for o in ops] for (ops, _), reg in zip(operands, regs)], False
         others: list[tuple[Expr, int]] = []
         for ops, index in operands:
-            if index is None or index[0] is walker[0]:
+            if index is None or self._same_index(index, walker):
                 continue
             if ops[0].startswith("("):
                 return None                 # elements of another size, both need Y
-            if not any(index[0] is o[0] and index[1] == o[1] for o in others):
+            if not any(self._same_index(index, o) for o in others):
                 others.append(index)
         if len(others) > 1 or others and self._expr_has_calls(others[0][0]):
             return None
@@ -4692,7 +4692,7 @@ class CodeGen:
         self._emit_index_to_reg(*walker, "Y")
         texts: list[list[str]] = []
         for ops, index in operands:
-            if index is None or index[0] is not walker[0]:
+            if index is None or not self._same_index(index, walker):
                 texts.append([o.replace("{R}", "X") for o in ops])
             else:                           # Y moves, so every byte has the operand of the first one
                 first: str = ops[0].replace("{R}", "Y").split("@")[0]
@@ -4728,19 +4728,20 @@ class CodeGen:
             return n is not None and 0 < n < 256 and self._multiplies_inline(n, False, False) and self._is_plain_index_expr(index.left)
         return index.op in self._WIDE_ALU and self._direct_operand(index.right) is not None and self._is_plain_index_expr(index.left)
 
+    # True when two (index, scale) of operands give the same register value: the same expression, or the same ordinary variable.
+    def _same_index(self, a: tuple[Expr, int], b: tuple[Expr, int]) -> bool:
+        """Two occurrences of `i` are different objects (a[i] = a[i] - b[i + d])."""
+        key = self._index_cache_key(*a)
+        return a[0] is b[0] and a[1] == b[1] or key is not None and key == self._index_cache_key(*b)
+
     # Assign index registers (Y first, then X) to up to two distinct index specs; emit their loads.
     def _setup_wide_indices(self, specs: list[tuple[Expr, int] | None], first: str = "Y") -> list[str] | None:
         """Returns the register name per spec ('' when not indexed) or None if > 2 distinct
         indices are needed or the second one would destroy the first.  The first register (Y, or X for a
         shift in memory: then only one index) is computed first."""
-        def same(a: tuple[Expr, int], b: tuple[Expr, int]) -> bool:
-            """The same expression, or the same ordinary variable."""
-            key = self._index_cache_key(*a)
-            return a[0] is b[0] and a[1] == b[1] or key is not None and key == self._index_cache_key(*b)
-
         distinct: list[tuple[Expr, int]] = []
         for sp in specs:
-            if sp is not None and not any(same(sp, d) for d in distinct):
+            if sp is not None and not any(self._same_index(sp, d) for d in distinct):
                 distinct.append(sp)
             elif sp is not None and self._expr_has_calls(sp[0]):
                 return None     # a[f()] op= e is a[f()] = a[f()] op e: two calls
@@ -4759,7 +4760,7 @@ class CodeGen:
             if sp is None:
                 out.append("")
             else:
-                match = next(d for d in distinct if same(sp, d))
+                match = next(d for d in distinct if self._same_index(sp, d))
                 out.append(regs[id(match)])
         return out
 

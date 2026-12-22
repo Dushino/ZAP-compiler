@@ -711,7 +711,8 @@ def main() -> int:
     if options.accept:
         print(*metrics.totals(recorded, measured), sep="\n")
         names = {case.title for case in select_cases([], options.cases.resolve())}
-        kept = {name: values for name, values in recorded.items() if name in names or ":" not in name}      # (without `:` the older tests)
+        files = {path.stem for path in options.cases.resolve().glob("**/*.zap")}
+        kept = {name: values for name, values in recorded.items() if name in names or name.split(":")[0] not in files}  # older tests, programs
         for name, values in measured.items():
             kept[name] = {**kept.get(name, {}), **values}
         metrics.save(kept, record)

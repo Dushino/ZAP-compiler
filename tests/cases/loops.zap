@@ -1361,3 +1361,655 @@ proc main()
     end
 end
 ;; expect s = 22350, i = 300
+
+;; case byte-array-with-a-jumping-word-index  rule: FOR-11, ARR-7
+; A hidden pointer to the page of a large BYTE array follows a WORD index that jumps over pages: by more than 255,
+; by an expression, behind a pointer, and with a second variable in the index.
+byte bb[700]
+byte ^p
+byte j
+word i
+word s1, s2, s3, s4
+proc main()
+    for i = 0 to 700
+        bb[i] = low(i) + high(i) * 7
+    end
+    s1 = 0
+    i = 3
+    while i < 700
+        s1 += bb[i]
+        i += 260
+    end
+    s2 = 0
+    i = 1
+    while i < 700
+        s2 += bb[i]
+        i = i * 2 + 1
+    end
+    p = @bb[0]
+    s3 = 0
+    i = 2
+    while i < 700
+        s3 += p[i]
+        i += 300
+    end
+    j = 5
+    s4 = 0
+    i = 0
+    while i < 690
+        s4 += bb[i + j] + bb[i + j]
+        i += 257
+    end
+end
+;; expect s1 = 42, s2 = 508, s3 = 159, s4 = 78
+
+;; case index-variable-twice-in-an-address  rule: ARR-7, ARR-8
+; The variable of the loop is twice in the address of an element: no hidden pointer can follow it.
+byte bb[700]
+byte m[20][20]
+word i
+byte k, j
+word s1, s2, s3
+proc main()
+    for i = 0 to 700
+        bb[i] = low(i) + high(i) * 7
+    end
+    for k = 0 to 20
+        for j = 0 to 20
+            m[k][j] = k * 20 + j
+        end
+    end
+    s1 = 0
+    for i = 0 to 340
+        s1 += bb[i + i]
+    end
+    s2 = 0
+    for k = 0 to 20
+        s2 += m[k][k]
+    end
+    s3 = 0
+    i = 0
+    while i < 300
+        s3 += bb[i + i + 1]
+        i += 1
+    end
+end
+;; expect s1 = 40788, s2 = 2198, s3 = 35192
+
+;; case offsets-of-another-index-variable  rule: ARR-7, FOR-11
+; The offset of a WORD array follows j, not the variable of the loop: its page changes inside of the loop.
+word wbig[400]
+word i, j
+word s
+proc main()
+    for i = 0 to 400
+        wbig[i] = i * 5
+    end
+    s = 0
+    j = 120
+    for i = 0 to 20
+        s += wbig[j] + wbig[j]
+        j += 1
+    end
+end
+;; expect s = 25900
+
+;; case row-at-a-fixed-address-changed-by-poke  rule: VOL-6, FN-10
+; A variable with an address is volatile (VOL-6): POKE to its address changes the row of the following passes.
+byte row @ $0610
+byte m[4][100]
+byte i, r
+word s
+proc main()
+    for r = 0 to 4
+        for i = 0 to 100
+            m[r][i] = r * 37 + i
+        end
+    end
+    s = 0
+    row = 0
+    for i = 0 to 100
+        s += m[row][i]
+        if i == 49
+            poke($0610, 2)
+        end
+    end
+end
+;; expect s = 8650
+;; writes $0610
+
+;; case negative-constant-in-the-index-of-a-small-array  rule: ARR-7, ARR-8
+; In a FOR loop the constant of i - c goes into the address of an element of a small array and i * size into the index
+; register. That is right only while the offset of i stays below 256, and with a second variable index the whole sum.
+byte m[12][20]
+word sw[100]
+byte i, j, k
+word s1, s2, s3, s4, s5
+proc main()
+    for i = 0 to 12
+        for j = 0 to 20
+            m[i][j] = i + j * 3
+        end
+    end
+    for i = 0 to 100
+        sw[i] = i * 7
+    end
+    s1 = 0
+    j = 19
+    for i = 3 to 13
+        s1 += m[i - 3][j]
+    end
+    s2 = 0
+    for i = 3 to 13
+        s2 += m[i - 3][19]
+    end
+    s3 = 0
+    for i = 120 to 140
+        s3 += sw[i - 120]
+    end
+    s4 = 0
+    for i = 100 to 120
+        s4 += sw[i - 90]
+    end
+    s5 = 0
+    k = 11
+    for i = 19 to 39
+        s5 += m[k][i - 19]
+    end
+end
+;; expect s1 = 615, s2 = 615, s3 = 1330, s4 = 2730, s5 = 790
+
+;; case element-in-the-index-of-an-element  rule: ARR-7
+; idx[i] inside of the index of another element is followed by a hidden pointer as well.
+word idx[200]
+byte vals[300]
+byte i
+word w, s
+proc main()
+    for i = 0 to 200
+        idx[i] = i * 3 / 2
+    end
+    for w = 0 to 300
+        vals[w] = low(w) + 1
+    end
+    s = 0
+    for i = 0 to 200
+        s += vals[idx[i]]
+    end
+end
+;; expect s = 22320
+
+;; case elements-in-front-of-the-first-one  rule: ARR-7, STRUCT-3
+; A hidden pointer serves several elements around the index; the first access in the loop is not the lowest one, and
+; elements more than 256 bytes apart cannot share it.
+struct Rgb
+    byte r
+    byte g
+    byte b
+end
+Rgb c[150]
+word w[300]
+byte i, k
+word j, s1, s2
+long s3
+proc main()
+    for i = 0 to 150
+        c[i].r = i
+        c[i].g = i * 2
+        c[i].b = i + 100
+    end
+    for j = 0 to 300
+        w[j] = j * 11
+    end
+    s1 = 0
+    for i = 0 to 149
+        s1 += c[i + 1].r + c[i].g
+    end
+    s2 = 0
+    for i = 0 to 50
+        s2 += c[i + 90].r + c[i + 90].g + c[i].b
+    end
+    k = 3
+    s3 = 0
+    for j = 0 to 290 step k
+        s3 += w[j + 1] + w[j]
+    end
+end
+;; expect s1 = 27851, s2 = 20328, s3 = 308363
+
+;; case offsets-in-two-loops-over-a-small-array  rule: ARR-7
+; The inner and the outer loop have offsets of the same size for different variables.
+word sw[100]
+byte i, j
+word s
+proc main()
+    for i = 0 to 100
+        sw[i] = i * 9
+    end
+    s = 0
+    for i = 0 to 10
+        for j = 0 to 20
+            s += sw[j] + sw[j + 1]
+        end
+        s += sw[i] + sw[i + 2]
+    end
+end
+;; expect s = 36990
+
+;; case byte-counter-that-wraps-with-a-large-step  rule: FOR-2, FOR-7, FOR-10
+; 250 + 10 is 4 in a BYTE: the loop goes on behind the wrap, as in C, until break; no hidden pointer can follow i.
+word w[256]
+word k
+byte i, n
+word s
+proc main()
+    for k = 0 to 256
+        w[k] = k * 3
+    end
+    s = 0
+    n = 0
+    for i = 250 to 255 step 10
+        s += w[i] + w[i]
+        n += 1
+        if n == 3
+            break
+        end
+    end
+end
+;; expect s = 1608, n = 3, i = 14
+
+;; case volatile-row-changed-by-an-interrupt  rule: VOL-3, VOL-1
+; The row of m[vrow][i] is read again in every pass: the interrupt changes it while the loop waits. The
+; loop goes round its row until then; it begins long before the interrupt in every variant.
+volatile byte vrow
+byte m[2][256]
+word irq_vector @$FFFE
+byte i, x
+proc tick() #interrupt
+    vrow = 1
+end
+proc main()
+    i = 0
+    repeat
+        m[0][i] = 0
+        m[1][i] = 5
+        i += 1
+    until i == 0
+    vrow = 0
+    irq_vector = @tick
+    asm
+        cli
+    end
+    repeat
+        x = m[vrow][i]
+        i += 1
+    until x != 0
+end
+;; expect x = 5, vrow = 1
+;; irq 40000
+;; writes $FFFE-$FFFF
+
+;; case last-page-with-elements-of-three-bytes  rule: FOR-1, ARR-7
+; A WORD loop up to a multiple of 256 tests the high byte only after a carry; the hidden pointer to elements of 3 bytes
+; moves in every pass all the same.
+struct Rgb
+    byte r
+    byte g
+    byte b
+end
+Rgb c[520]
+word i
+long s
+proc main()
+    for i = 0 to 520
+        c[i].g = low(i)
+        c[i].b = high(i)
+    end
+    s = 0
+    for i = 0 to 512
+        s += c[i].g + c[i].b + low(i)
+    end
+end
+;; expect s = 130816
+
+;; case counter-at-a-fixed-address-changed-by-poke  rule: VOL-6, FN-10
+; A variable with an address is volatile (VOL-6): no hidden pointer follows it, POKE to its address moves the index.
+word fi @ $0620
+byte bb[700]
+word k
+long s
+proc main()
+    for k = 0 to 700
+        bb[k] = low(k) + high(k) * 7
+    end
+    s = 0
+    fi = 0
+    while fi < 700
+        s += bb[fi]
+        fi += 1
+        if fi == 10
+            poke($0620, 200)
+        end
+    end
+end
+;; expect s = 65635
+;; writes $0620-$0621
+
+;; case volatile-counter-is-read-for-every-access  rule: VOL-1, VOL-3
+; No hidden pointer follows a volatile index: every access of vi in the source (vi = 0, vi < 700, bb[vi],
+; vi += 1) accesses its high byte once.
+volatile word vi
+byte bb[700]
+word s, i
+proc main()
+    for i = 0 to 700
+        bb[i] = 1
+    end
+    s = 0
+    vi = 0
+    while vi < 700
+        s += bb[vi]
+        vi += 1
+    end
+end
+;; expect s = 700
+;; code main =4 \b_VI\+1$
+
+;; case addresses-of-elements-in-a-loop  rule: ARR-16, PTR-1
+; @bb[i], @w[k] and the row m[k] are addresses, not values: they need the address, not a read of the element.
+byte bb[700]
+word w[300]
+byte m[20][16]
+word i
+byte k, j
+byte ^p
+word ^q
+long s1, s2
+word s3
+proc main()
+    for i = 0 to 700
+        bb[i] = low(i) + high(i) * 7
+    end
+    for i = 0 to 300
+        w[i] = i * 13
+    end
+    for k = 0 to 20
+        for j = 0 to 16
+            m[k][j] = k + j
+        end
+    end
+    s1 = 0
+    for i = 0 to 600
+        p = @bb[i]
+        s1 += p^
+    end
+    s2 = 0
+    for k = 0 to 250
+        q = @w[k]
+        s2 += q^ + w[k]
+    end
+    s3 = 0
+    for k = 0 to 20
+        p = m[k]
+        s3 += p[3] + m[k][5]
+    end
+end
+;; expect s1 = 70340, s2 = 809250, s3 = 540
+
+;; case index-that-wraps-at-16-bits-in-a-small-array  rule: EXPR-5, ARR-8
+; i + 6 and i + 32767 are computed in 16 bits and wrap to the first elements, also in large arrays: the constant
+; part of the address and the index register must not pass 2^16.
+byte bb[40]
+word w[20]
+word big[300]
+byte lb[600]
+word i
+word s1, s2, s3
+proc main()
+    for i = 0 to 40
+        bb[i] = low(i) * 3 + 1
+    end
+    for i = 0 to 20
+        w[i] = i * 100 + 7
+    end
+    for i = 0 to 300
+        big[i] = i * 11 + 3
+    end
+    for i = 0 to 600
+        lb[i] = low(i) + 2
+    end
+    s1 = 0
+    for i = 65530 to 65535
+        s1 += bb[i + 6] + w[i + 6]
+    end
+    s2 = 0
+    for i = 32769 to 32780
+        s2 += bb[i + 32767]
+    end
+    s3 = 0
+    for i = 65530 to 65535
+        s3 += big[i + 6] + lb[i + 6]
+    end
+end
+;; expect s1 = 1070, s2 = 176, s3 = 145
+
+;; case word-counter-with-a-byte-end  rule: FOR-1, FOR-3, ARR-7
+; From 0 up to a BYTE variable, or from it down: the high byte of i stays 0, the elements are those of the
+; first page.
+byte bb[600]
+word i
+byte n
+word s1, s2
+proc main()
+    for i = 0 to 600
+        bb[i] = low(i) + high(i) * 50
+    end
+    n = 200
+    s1 = 0
+    for i = 0 to n
+        s1 += bb[i]
+    end
+    s2 = 0
+    for i = n to 0 step -1
+        s2 += bb[i]
+    end
+end
+;; expect s1 = 19900, s2 = 20100
+
+;; case offsets-of-two-variables-with-the-same-scale  rule: ARR-7, FOR-1
+; Both loops have an offset for elements of two bytes: that of the outer loop does not serve j.
+word wa[100]
+word wb[100]
+byte i, j
+long s
+proc main()
+    for i = 0 to 100
+        wa[i] = i * 3
+        wb[i] = i * 7 + 1
+    end
+    s = 0
+    for i = 0 to 10
+        for j = 0 to 50
+            s += wa[i] + wb[j]
+        end
+    end
+end
+;; expect s = 93000
+
+;; case counter-up-to-a-wider-end  rule: FOR-1, FOR-10
+; A BYTE variable never reaches the end 300 and a WORD variable never reaches 70000: the loops run until
+; break, also through the values 44 and 4464 (the low bytes of the ends).
+byte i
+word j, n, k1, k2
+long m
+proc main()
+    n = 300
+    k1 = 0
+    for i = 0 to n
+        k1 += 1
+        if k1 == 400
+            break
+        end
+    end
+    m = 70000
+    k2 = 0
+    for j = 0 to m
+        k2 += 1
+        if k2 == 5000
+            break
+        end
+    end
+end
+;; expect k1 = 400, i = 143, k2 = 5000, j = 4999
+
+;; case word-index-that-goes-down-by-more-than-a-page  rule: ARR-7, FOR-11
+; i -= 260 changes the high byte by more than 1; the subtraction leaves the carry set.
+byte bb[700]
+word i
+long s
+proc main()
+    for i = 0 to 700
+        bb[i] = low(i) ^ high(i)
+    end
+    s = 0
+    i = 690
+    repeat
+        s += bb[i] + bb[i + 3]
+        i -= 260
+    until i < 260
+end
+;; expect s = 710, i = 170
+
+;; case counter-behind-a-loop-that-does-not-run  rule: FOR-1, FOR-10
+; The body does not read i, so i counts the passes; when n is 0 the loop does not run and i keeps the start.
+word i, n, c, k
+proc main()
+    i = 77
+    n = 0
+    c = 0
+    for i = 0 to n
+        c += 1
+    end
+    k = i
+    n = 5
+    for i = 0 to n
+        c += 2
+    end
+end
+;; expect k = 0, i = 5, c = 10
+
+;; case negative-constant-at-the-end-of-a-small-array  rule: ARR-7, ARR-11
+; w[i - 1] up to i = 128 and m[i - 3][j] up to the last element: i * 2 and i * 6 + j * 2 reach 256, one more
+; than the index register holds.
+word w[128]
+word m[40][3]
+byte i, j
+word s1, s2
+proc main()
+    for i = 0 to 128
+        w[i] = i * 5 + 1
+    end
+    for i = 0 to 40
+        for j = 0 to 3
+            m[i][j] = i * 10 + j
+        end
+    end
+    s1 = 0
+    for i = 1 to 129
+        s1 += w[i - 1]
+    end
+    j = 2
+    s2 = 0
+    for i = 3 to 43
+        s2 += m[i - 3][j]
+    end
+end
+;; expect s1 = 40768, s2 = 7880
+
+;; case negative-constant-in-the-index-of-a-zero-page-array  rule: DECL-17, ARR-7
+; zb - 200 is below the zero page: the index is computed.
+byte zb[40] #ZP
+byte i
+word s
+proc main()
+    for i = 0 to 40
+        zb[i] = i + 1
+    end
+    s = 0
+    for i = 200 to 240
+        s += zb[i - 200]
+    end
+end
+;; expect s = 820
+
+;; case same-element-on-both-sides-next-to-a-hidden-pointer  rule: ARR-7, ASSIGN-1
+; Both ws[b] are one index in X while Y walks through wb[b + d] behind a hidden pointer (wb is large).
+word ws[20]
+word wb[300]
+byte b, d
+word s, n1, n2
+proc main()
+    for b = 0 to 40
+        wb[b] = b * 100
+    end
+    for b = 0 to 20
+        ws[b] = 5000
+    end
+    d = 7
+    for b = 3 to 14
+        ws[b] = ws[b] - wb[b + d]
+    end
+    s = 0
+    for b = 3 to 14
+        s += ws[b]
+    end
+    n1 = ws[2]
+    n2 = ws[14]
+end
+;; expect s = 38500, n1 = 5000, n2 = 5000
+;; code main =2 \bSBC \(
+
+;; case negative-constant-that-fits-into-the-address  rule: ARR-7, ARR-8, STRUCT-1
+; The constant of i - c goes into the address when the offsets stay below 256: a field of an element, a row of a small 2-D
+; array whose last element is near enough, and not for i + i - c (i twice).
+struct T
+    byte x
+    word y
+    byte z
+end
+T tt[30]
+byte m[5][20]
+byte bb[40]
+byte i, j
+word s1, s2, s3, s4
+proc main()
+    for i = 0 to 30
+        tt[i].y = i * 10
+    end
+    for i = 0 to 5
+        for j = 0 to 20
+            m[i][j] = i * 20 + j
+        end
+    end
+    for i = 0 to 40
+        bb[i] = i
+    end
+    s1 = 0
+    for i = 6 to 30
+        s1 += tt[i - 6].y
+    end
+    s2 = 0
+    j = 7
+    for i = 2 to 7
+        s2 += m[i - 2][j]
+    end
+    s3 = 0
+    for i = 3 to 20
+        s3 += bb[i + i - 3]
+    end
+    s4 = 0
+    for i = 3 to 15
+        s4 += tt[i + i - 3].y
+    end
+end
+;; expect s1 = 2760, s2 = 235, s3 = 323, s4 = 1680

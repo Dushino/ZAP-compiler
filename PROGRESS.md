@@ -40,6 +40,25 @@
   a large volatile array, a loop that starts at the name of an array, an `asm` block that changes the counter. Two checks of
   `codegen_loops.py` that can never hold are removed (`_step_of()` for a variable that is no counter, `_in_call()` for a missing
   argument). Planted faults in `codegen_loops.py`: 1118 of 1555 noticed (1560 before the two checks were removed; 676 before the step).
+- Bugs found with the survivors: a small 2-D array with a negative constant in an index gave a wrong element (`m[i - 3][j]`:
+  `split_index()` checked only `i × scale < 256`, but the offset of several indices is added in 8 bits; it gets the offset of the
+  last element now); an index that wraps at 16 bits (`bb[i + 6]` with `i = 65530 …`, EXPR-5) gave a range error of ld65 (`_BB+65286,Y`):
+  `_known_location()` and the fixed pages of `_use_offsets()` are not used when the offset passes $FF00; two occurrences of one
+  index variable were two indices for the byte-wise code next to a hidden pointer (`ws[b] = ws[b] - wb[b + d]`: `_place_operands()`
+  compared them as objects, `_setup_wide_indices()` also as variables; one `_same_index()` for both, the code of such a statement is
+  less than half as long). `run_cases.py --accept` removed the `programs:` lines of `tests/metrics.lst`; the 249 programs are
+  recorded now (a fault that makes their code larger or slower is noticed). Tried and taken back: `_gen_countdown()` without
+  `i = start` when the setup counts from the end: a loop that the entry test skips must leave the start value in i (FOR-10).
+- 25 more cases (`loops.zap`, `statements.zap`): `break` and `continue` behind an inner loop, a word index that jumps over a byte
+  array, one index variable twice in an address, offsets of another index variable, rows and counters at a fixed address changed by
+  `poke`, negative constants in small, 2-D and zero-page arrays, an element in the index of an element, elements in front of the first
+  one, offsets in two loops, a byte counter that wraps with a large step, a volatile row changed by an interrupt while the loop runs,
+  a volatile counter read for every access, the last page with elements of three bytes, addresses of elements, indices that wrap at
+  16 bits, word counters with a byte end and up to a wider end, a counter behind a loop that does not run, offsets of two variables
+  with the same scale, a word index that goes down by more than a page, the same element on both sides next to a hidden pointer,
+  negative constants that fit into the address (a field of an element, a near row of a 2-D array, the counter twice).
+  54 equivalent faults are in `tests/measure/harmless.lst` with the reason. Planted faults in `codegen_loops.py`: 1267 of 1517
+  noticed (84 %), 250 change nothing in the code; with the harmless ones no fault changes the code without being noticed.
 
 ## Test base, step 11: expressions and conversions (2026-12-21)
 

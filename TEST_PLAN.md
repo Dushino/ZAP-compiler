@@ -219,7 +219,18 @@ The order follows the risk: first where there is no model today.
       was cubic for long constants; for step 14: a constant pointer moves by bytes, an array field as a value copies its bytes,
       `(p + 1)[1]` is a syntax error. Simplified: one analysis of the array behind a chain of indices, the kinds of pointer arithmetic
       and comparison, one SIZEOF check, the type check remembers its results.
-- [ ] **12. Control flow** (`codegen_loops.py`, `switch`): limits of every counter type, steps, `break` / `continue`, nesting.
+- [x] **12. Control flow** (`codegen_loops.py`, `switch`): limits of every counter type, steps, `break` / `continue`, nesting. (2026-12-22)
+      *Result:* every rule of IF, SWITCH, WHILE, FOR and ASSIGN has cases; `loops.zap` (82 cases) covers the limits of BYTE, WORD and
+      LONG counters (passes in one to three bytes, bounds in variables, 0 and 65536 passes, steps across pages, wider ends, loops that
+      do not run) and the planner of hidden pointers and offsets (rows, steps, nesting, calls, volatile data, interrupts, 2-D and
+      zero-page arrays, indices that wrap at 16 bits). `tests/programs` (249 programs of the matrices, of loopfuzz.py and loopmix.py,
+      judged by the interpreter, decided by the user) counts in the measuring tool, with size and speed in `tests/metrics.lst`.
+      Planted faults: the functions of `switch` 207 of 207 (26 cases), `codegen_loops.py` 1267 of 1517 (676 before the step; 54
+      equivalent ones in harmless.lst, 250 change nothing in the code: in ToDo). Found: two `default` were merged, `break` / `continue`
+      outside of a loop were accepted in a routine nobody calls, loopmix.py wrote values that do not fit (all 936 programs rejected),
+      a small 2-D array with a negative constant gave a wrong element, an index that wraps at 16 bits gave a range error of ld65,
+      `run_cases.py --accept` removed the lines of the programs, one index variable twice was two indices next to a hidden pointer
+      (now half the code), the cost of a jump table ignores ranges (ToDo). Two checks that can never hold are removed.
 - [ ] **13. Procedures and functions** (`sema_proc.py`, `sema_func.py`): arguments, defaults, return types, recursion warning.
 - [ ] **14. Structs, unions, arrays, pointers:** every way to an element × every use.
 - [ ] **15. Storage, ASM, interrupts** (`#ZP`, `#BSS`, `volatile`, `port`, `#ASM`, `#INTERRUPT`, `#COPY`): values by hand;

@@ -1398,6 +1398,89 @@ proc main()
 end
 ;; expect w_sum = 12, r_sum = 12, f_sum = 7
 
+;; case break-and-continue-after-an-inner-loop  rule: WHILE-3, WHILE-4
+; The inner loop has ended: break and continue behind it belong to the loop or the switch around it.
+byte i, j, k, n, m, a, b, c, d, e
+proc main()
+    a = 0
+    for i = 1 to 6
+        for j = 1 to 3
+            a += 1
+        end
+        if i == 3
+            break
+        end
+        a += 10
+    end
+    b = 0
+    n = 0
+    while n < 6
+        n += 1
+        j = 0
+        while j < 2
+            j += 1
+            b += 1
+        end
+        if n == 2
+            continue
+        end
+        if n == 4
+            break
+        end
+        b += 10
+    end
+    c = 0
+    m = 0
+    repeat
+        m += 1
+        j = 0
+        repeat
+            j += 1
+            c += 1
+        until j == 2
+        if m == 1
+            continue
+        end
+        if m == 3
+            break
+        end
+        c += 10
+    until m == 9
+    d = 0
+    for k = 1 to 5
+        j = 0
+        while j < 3
+            j += 1
+            d += 1
+        end
+        if k & 1
+            continue
+        end
+        d += 100
+    end
+    e = 0
+    for i = 1 to 4
+        switch i
+            case 2
+                for j = 1 to 4
+                    e += 1
+                end
+                break
+            case 3
+                j = 0
+                repeat
+                    j += 1
+                    e += 1
+                until j == 2
+                continue
+            default
+                e += 10
+        end
+        e += 100
+    end
+end
+;; expect a = 26, b = 28, c = 16, d = 212, e = 215, n = 4, m = 3, k = 5, i = 4, j = 2
+
 ;; case break-outside-of-a-loop  rule: WHILE-5
 proc main()
     break

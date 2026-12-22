@@ -348,8 +348,9 @@ class LoopCodegen:
             small_steps = all(isinstance(k, int) and abs(k) * scale < 256 for _, k in writes[var] or [])
             wrong = any(not 0 < uses[lp.key][off] <= scale for lp, off in places)
             page = self._constant_page(st, var, scale, rng)
-            static = [page is not None and lp.base[0] is not None and not lp.base[3]
-                      and lp.base[0] not in self.cg.port_labels for lp, _ in places]
+            # (a sum that passes 2^16 with Y, i + c of EXPR-5, is no address: a pointer wraps with it)
+            static = [page is not None and lp.base[0] is not None and not lp.base[3] and off + 256 * page <= 0xFF00
+                      and lp.base[0] not in self.cg.port_labels for lp, off in places]
             if wrong or not small_steps or static.count(False) > min(len(group) + 1, _MAX_POINTERS - len(result)):
                 result += group
                 continue
@@ -689,9 +690,11 @@ class LoopCodegen:
         return None
 
     # i + c as an index of a small array in a FOR loop: (i, c) when the sum needs no computation.
-    def split_index(self, index: Expr, scale: int, array: Symbol) -> tuple[Expr, int]:
+    def split_index(self, index: Expr, scale: int, array: Symbol, last: int | None = None) -> tuple[Expr, int]:
         """The address must be the same as that of the computed index for all elements of the array, but
-        the index register holds only 8 bits of i * scale."""
+        the index register holds only 8 bits of i * scale.  last: offset of the last element when the
+        other indices are added to i * scale in 8 bits (several dimensions); with c < 0 the sum is greater
+        by -c * scale than the offset of the element."""
         if not self._limits or not isinstance(index, BinaryExpr):
             return index, 0
         folded = self._folded(index)
@@ -700,7 +703,7 @@ class LoopCodegen:
             if count == 1 and not rest:
                 c = (const & 0xFFFF ^ 0x8000) - 0x8000      # with the sign
                 if c >= 0 and rng.top + c < 256 or c < 0 and rng.low + c >= 0 and rng.top * scale < 256 and not (
-                        array.in_zeropage or array.force_zp):
+                        array.in_zeropage or array.force_zp) and (last is None or last - c * scale < 256):
                     return name, c
         return index, 0
 
@@ -775,6 +778,8 @@ class LoopCodegen:
                 off += 256 * high
                 if label.startswith("$"):
                     label, off = f"${int(label[1:], 16) + off & 0xFFFF:04X}", 0
+                elif off > 0xFF00:          # i + c passes 2^16 (EXPR-5): label+off is no address
+                    continue
                 return index, "absy", label, off
             if isinstance(pointer, Identifier) and not off and not high:
                 psym: Symbol = self.cg.current_symtab.lookup(pointer.name)
@@ -1281,6 +1286,7 @@ class LoopCodegen:
         del cg.code[mark:mark + len(setup)]
         used = any(re.search(rf"(?<![\w$]){re.escape(i)}(?![\w$])", line.split(";", 1)[0]) for line in cg.code[assigned:body])
         cg.code[body:body] = setup
+        # (with a test at the entry i = start is the value behind a loop that does not run)
         if isinstance(passes, int) and not used:
             del cg.code[before:assigned]
         cg._forget_cached_positions(before)

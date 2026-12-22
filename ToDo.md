@@ -442,6 +442,38 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     `--suite cases`): 857 of 1560 noticed with them; the rest needs cases (step 12, before step 19).
     Later the same day: 1038 with 26 planner cases, 1066 with 249 programs (loopmix.py included), 1118 of 1555 with 10 more cases
     (every line runs now; 314 change nothing, 123 change the code without a wrong result: classify them)
+    End of step 12 (2026-12-22): **1267 of 1517 noticed**, 54 equivalent in harmless.lst, none changes the code unnoticed; **250 change
+    nothing** in the code of the cases and programs. Left for later (before step 19): `_for_range` 26 (the ranges of counters with
+    negative or variable ends), `_known_location` 18, `_serves` 16, `_in_expr` 14, `location` 12, `gen_for` 12, `_stable` 11
+    (`address`), `_is_free` 11, `_cannot_wrap` 10, `_without_index` 9, `_value_bytes` 8, `_use_offsets` 8, `_sum_width` /
+    `_store_address` / `_split` / `_plan_loop` 7, `_step_of` / `_high_operand` 6, 55 in 22 more functions: limits that no case reaches
+    (write a case) or conditions that the callers make redundant (prove it, then harmless.lst or remove)
+[x] (DONE 2026-12-22: recorded with `measure.py metrics --suite cases --accept`; 91 of the 123 survivors are noticed with them) The 249 programs of `tests/programs` have no size and speed in `tests/metrics.lst` (they came after the last `make metrics ACCEPT=1`):
+    a planted fault that makes their code larger or slower is counted as "code changed" (part of the 123 survivors in `codegen_loops.py`)
+[x] (DONE 2026-12-22: `split_index(…, last)` checks the offset of the last element plus -c × scale, `loops.zap:negative-constant-in-the-index-of-a-small-array`, `…-at-the-end-of-a-small-array`) **Wrong element of a small 2-D array** (found in step 12 while classifying the survivors of `split_index()`): `byte m[12][20]`,
+    `j = 19`, `for i = 3 to 13` / `s += m[i - 3][j]` gives a wrong sum. `split_index()` moves `-3` into the constant offset and checks
+    only `i * 20 < 256`, but the offset `i * 20 + j` of several variable indices is computed in 8 bits and passes 255 (12 * 20 + 19)
+[x] (DONE 2026-12-22: lines of the files of the cases are replaced, all others kept) `run_cases.py --accept` removes every line of `tests/metrics.lst` with a `:` that is no case, also the `programs:` lines that
+    `make metrics ACCEPT=1` wrote (found in step 12): keep everything that does not belong to a file of the cases
+[x] (DONE 2026-12-22: `_known_location()` and the fixed pages of `_use_offsets()` are not used when the offset passes $FF00, a pointer wraps with the sum; `loops.zap:index-that-wraps-at-16-bits-in-a-small-array`) **Range error of ld65 for an index that wraps at 16 bits** (found in step 12): `word i`, `for i = 65530 to 65535` /
+    `s += bb[i + 6]` with a small array gives `LDA _BB+65286,Y`: `_known_location()` adds 256 × the constant high byte of i to the
+    offset without wrapping it to 16 bits (EXPR-5: the index is computed modulo 2^16, so the element is bb[0 … 4])
+[x] (DONE 2026-12-22: cases `counter-behind-a-loop-that-does-not-run`, `word-counter-with-a-byte-end`, `counter-up-to-a-wider-end`,
+    `offsets-of-two-variables-with-the-same-scale`, `word-index-that-goes-down-by-more-than-a-page`, the volatile row waits; the
+    equivalent ones are in `tests/measure/harmless.lst`) Faults of `codegen_loops.py` that change the code without a wrong result
+    (step 12, 18 of 1562):
+    - `_gen_countdown()` keeps `i = start` when the setup counts from the end (`for i = 0 to n` with a body that does not read i):
+      not superfluous, the test at the entry skips a loop that does not run and i keeps the start (FOR-10); only the older test 354
+      had such a loop
+    - `split_index()` checks `rng.top + c < 256` for c >= 0: stricter than needed, it serves BYTE indices only (i + c < 2^16)
+    - `rng.high` of a WORD counter with BYTE bounds (`for i = 0 to n`, `for i = n to 0 step -1`), the end test of a WORD counter
+      with a LONG end, offsets of two variables with the same scale, `i -= 260` behind a hidden pointer: no case
+    - `volatile-row-changed-by-an-interrupt` is interrupted before the loop (the IRQ waits for CLI): let the loop wait for it
+[x] (DONE 2026-12-22: one `_same_index()` for both, `loops.zap:same-element-on-both-sides-next-to-a-hidden-pointer`, loopmix-216 54 bytes shorter) **Same index compared by identity** (found in step 12, the last two survivors of `split_index()` that change the code):
+    `_place_operands()` takes two indices as one only when they are the same object, `_setup_wide_indices()` also when they are the
+    same ordinary variable. `ws[b] = ws[b] - wb[b + d]` in a FOR loop (wb behind a hidden pointer) needs one index for both `ws[b]`,
+    but the two `b` are different objects: no byte-wise code, a value in TMP1 and on the stack (tests/programs/loopmix-216). A planted
+    fault that makes `split_index()` return the counter object also for a plain index gives better code. One comparison for both
 [ ] `_gen_jump_table()` compares a table with a chain of single values (4 bytes each), but `_case_ranges()` makes a chain of
     runs much shorter: `case 0` / `case 1` … `case 126` (one body) / `case 127` gives a table of 256 bytes instead of three tests
     (found in step 12; code size only, the result is right). Count the ranges in the cost first

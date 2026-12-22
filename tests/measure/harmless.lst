@@ -49,6 +49,139 @@ codegen_expr.py | CodeGen.gen_stmt | if self.current_func_return_struct and self
     Both attributes are set together in gen_func().
 codegen_expr.py | CodeGen.gen_vars_block | if not getattr(sym, 'shared_slot', None) and sym.type.struct_info: | without operand 2 of 'and'
     The list contains only variables with a struct type, and they have a struct_info.
+codegen_loops.py | LoopCodegen._plan_loop | walk_stmt(st, on_asm=has_asm.append) | delete the statement
+    An ASM block counts as a write of every variable (may_write()): _writes() gives None and no base is stable, so no pointer is
+    planned without this early return either.
+codegen_loops.py | LoopCodegen._plan_loop | return [] | delete the statement
+    An ASM block counts as a write of every variable (may_write()): _writes() gives None and no base is stable, so no pointer is
+    planned without this early return either.
+codegen_loops.py | LoopCodegen._plan_loop | if rng is not None and rng.first is not None and rng.last is not None and rng.step: | without operand 2 of 'and'
+    _for_range() sets rng.last only together with rng.first and a step that is not 0.
+codegen_loops.py | LoopCodegen._plan_loop | if rng is not None and rng.first is not None and rng.last is not None and rng.step: | without operand 4 of 'and'
+    _for_range() sets rng.last only together with rng.first and a step that is not 0.
+codegen_loops.py | LoopCodegen._plan_loop | lp.gain += acc.weight * ((_GAIN_BYTE if scale == 1 else _GAIN_WIDE) + 10 * len(base[3])) | 10 -> 11
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._plan_loop | if lp.gain > 0: | Gt -> GtE
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._plan_loop | if lp.gain > 0: | 0 -> 1
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._plan_small | if acc.small is not None and isinstance(acc.small[0], Identifier) and 1 < acc.small[1] < 256: | 256 -> 257
+    A small array has at most 256 bytes: with elements of 256 bytes its only index is 0, and the offset i × 256 is 0 in 8 bits.
+codegen_loops.py | LoopCodegen._plan_small | if gain * passes > _COST_OFFSET: | Gt -> GtE
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._gain_of_offset | if scale & scale - 1: | 1 -> 2
+    For every scale > 1 both scale & (scale - 2) and scale & (scale - 1) are 0 exactly for a power of two.
+codegen_loops.py | LoopCodegen._gain_of_offset | product = 12 + sum(7 if bit == '1' else 2 for bit in bin(scale)[3:]) | 12 -> 13
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._gain_of_offset | product = 12 + sum(7 if bit == '1' else 2 for bit in bin(scale)[3:]) | 7 -> 8
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._gain_of_offset | product = 12 + sum(7 if bit == '1' else 2 for bit in bin(scale)[3:]) | Eq -> NotEq
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._gain_of_offset | product = 12 + sum(7 if bit == '1' else 2 for bit in bin(scale)[3:]) | opposite condition
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._gain_of_offset | product = 12 + sum(7 if bit == '1' else 2 for bit in bin(scale)[3:]) | 2 -> 3
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._gain_of_offset | product = 12 + sum(7 if bit == '1' else 2 for bit in bin(scale)[3:]) | 3 -> 4
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._gain_of_offset | others |= {1, 2} | 1 -> 2
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._gain_of_offset | others |= {1, 2} | 2 -> 3
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._gain_of_offset | cost += weight * (product + 3) | 3 -> 4
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._gain_of_offset | cost += weight * (min(2 * abs(step) * scale, 8) if in_register else _COST_OFFSET) | 8 -> 9
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._gain_of_offset | return computed * (product - (0 if in_register else 3)) - cost | 3 -> 4
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._cost_of_moves | elif step is None or isinstance(step, int) and abs(step) > 255: | without operand 1 of 'or'
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._cost_of_moves | elif step is None or isinstance(step, int) and abs(step) > 255: | Gt -> GtE
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._cost_of_moves | elif step is None or isinstance(step, int) and abs(step) > 255: | 255 -> 256
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._in_stmt | yield from self._in_expr(self._folded(st.expr), weight / 8) | 8 -> 9
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._in_stmt | yield replace(acc, weight=acc.weight * weight * 4) | 4 -> 5
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._is_counter | and not sym.is_const and not sym.is_volatile and not sym.is_port and sym.address is None) | without operand 4 of 'and'
+    Constants are replaced by their values before the code generation (constsubst.py); a constant array is no counter (operand 3).
+codegen_loops.py | LoopCodegen._is_counter | and not sym.is_const and not sym.is_volatile and not sym.is_port and sym.address is None) | without operand 6 of 'and'
+    A port always has an address (PORT-1): operand 7 excludes it.
+codegen_loops.py | LoopCodegen._writes.visit | visit(body, weight * (4 if isinstance(s, LOOPS) else 0.5)) | 4 -> 5
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._writes.visit | visit(body, weight * (4 if isinstance(s, LOOPS) else 0.5)) | opposite condition
+    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._stable | if sym.is_volatile or sym.is_port or sym.address is not None: | without operand 1 of 'or'
+    A volatile variable without a fixed address changes only through code that may_write() sees (statements, calls, pointers,
+    ASM blocks, interrupt handlers also in assembler); only hardware that got its address could change it, and the simulator has none.
+codegen_loops.py | LoopCodegen._stable | if sym.is_volatile or sym.is_port or sym.address is not None: | without operand 2 of 'or'
+    A port always has an address (PORT-1): operand 3 excludes it.
+codegen_loops.py | LoopCodegen.split_index | if not self._limits or not isinstance(index, BinaryExpr): | without operand 1 of 'or'
+    Without a FOR loop around, the loop below finds nothing and returns the same.
+codegen_loops.py | LoopCodegen.split_index | if not self._limits or not isinstance(index, BinaryExpr): | without operand 2 of 'or'
+    A plain index is a counter or another name: _split() gives count 1, constant 0 and the counter itself (the same variable,
+    which _same_index() compares by its name), or count 0 and returns the index unchanged. The test only saves the work.
+codegen_loops.py | LoopCodegen.split_index | return index, 0 | delete the statement
+    A plain index is a counter or another name: _split() gives count 1, constant 0 and the counter itself (the same variable,
+    which _same_index() compares by its name), or count 0 and returns the index unchanged. The test only saves the work.
+codegen_loops.py | LoopCodegen.split_index | if c >= 0 and rng.top + c < 256 or c < 0 and rng.low + c >= 0 and rng.top * scale < 256 and not ( | + <-> -
+    split_index() serves BYTE indices only (_is_byte_index()): i < 256 and 0 <= c < 32768 cannot pass 2^16, and an element in
+    the array has (i + c) × scale < 256, so the index register holds i × scale: rng.top + c < 256 is stricter than needed.
+codegen_loops.py | LoopCodegen.split_index | if c >= 0 and rng.top + c < 256 or c < 0 and rng.low + c >= 0 and rng.top * scale < 256 and not ( | Lt -> LtE
+    split_index() serves BYTE indices only (_is_byte_index()): i < 256 and 0 <= c < 32768 cannot pass 2^16, and an element in
+    the array has (i + c) × scale < 256, so the index register holds i × scale: rng.top + c < 256 is stricter than needed.
+codegen_loops.py | LoopCodegen.split_index | if c >= 0 and rng.top + c < 256 or c < 0 and rng.low + c >= 0 and rng.top * scale < 256 and not ( | without operand 2 of 'and'
+    split_index() serves BYTE indices only (_is_byte_index()): i < 256 and 0 <= c < 32768 cannot pass 2^16, and an element in
+    the array has (i + c) × scale < 256, so the index register holds i × scale: rng.top + c < 256 is stricter than needed.
+codegen_loops.py | LoopCodegen.split_index | if c >= 0 and rng.top + c < 256 or c < 0 and rng.low + c >= 0 and rng.top * scale < 256 and not ( | 256 -> 257
+    split_index() serves BYTE indices only (_is_byte_index()): i < 256 and 0 <= c < 32768 cannot pass 2^16, and an element in
+    the array has (i + c) × scale < 256, so the index register holds i × scale: rng.top + c < 256 is stricter than needed.
+codegen_loops.py | LoopCodegen.split_index | if c >= 0 and rng.top + c < 256 or c < 0 and rng.low + c >= 0 and rng.top * scale < 256 and not ( | without operand 1 of 'and' #2
+    split_index() serves BYTE indices only (_is_byte_index()): i < 256 and 0 <= c < 32768 cannot pass 2^16, and an element in
+    the array has (i + c) × scale < 256, so the index register holds i × scale: rng.top + c < 256 is stricter than needed.
+codegen_loops.py | LoopCodegen.split_index | if c >= 0 and rng.top + c < 256 or c < 0 and rng.low + c >= 0 and rng.top * scale < 256 and not ( | GtE -> Gt
+    With c = 0 the index has the value of i: computing it gives the same element.
+codegen_loops.py | LoopCodegen.split_index | if c >= 0 and rng.top + c < 256 or c < 0 and rng.low + c >= 0 and rng.top * scale < 256 and not ( | 0 -> 1
+    With c = 0 the index has the value of i: computing it gives the same element.
+codegen_loops.py | LoopCodegen.split_index | if c >= 0 and rng.top + c < 256 or c < 0 and rng.low + c >= 0 and rng.top * scale < 256 and not ( | Lt -> LtE #2
+    c = 0 reaches the second test only when rng.top >= 256, and then rng.top × scale < 256 is false.
+codegen_loops.py | LoopCodegen.split_index | if c >= 0 and rng.top + c < 256 or c < 0 and rng.low + c >= 0 and rng.top * scale < 256 and not ( | 0 -> 1 #2
+    c = 0 reaches the second test only when rng.top >= 256, and then rng.top × scale < 256 is false.
+codegen_loops.py | LoopCodegen._for_range | rng.top = min(limit, end if end is not None and end >= 0 else (1 << 8 * self._value_bytes(bounds[1])) - 1) - 1 | 1 -> 2 #2
+    rng.top only feeds split_index() (BYTE indices only): it changes rng.top × scale < 256 only below 129, but rng.low + c >= 0
+    with c < 0 needs a known start and the step 1, and then the exact range of the last lines replaces this one, or the end is
+    a variable and rng.top is 253 … 255 for a BYTE counter; rng.top + c < 256 is stricter than needed (see split_index()).
+codegen_loops.py | LoopCodegen._for_range | rng.top = min(limit, end if end is not None and end >= 0 else (1 << 8 * self._value_bytes(bounds[1])) - 1) - 1 | 1 -> 2 #3
+    rng.top only feeds split_index() (BYTE indices only): it changes rng.top × scale < 256 only below 129, but rng.low + c >= 0
+    with c < 0 needs a known start and the step 1, and then the exact range of the last lines replaces this one, or the end is
+    a variable and rng.top is 253 … 255 for a BYTE counter; rng.top + c < 256 is stricter than needed (see split_index()).
+codegen_loops.py | LoopCodegen._for_range | rng.top = min(limit, end if end is not None and end >= 0 else (1 << 8 * self._value_bytes(bounds[1])) - 1) - 1 | 1 -> 2 #4
+    rng.top only feeds split_index() (BYTE indices only): it changes rng.top × scale < 256 only below 129, but rng.low + c >= 0
+    with c < 0 needs a known start and the step 1, and then the exact range of the last lines replaces this one, or the end is
+    a variable and rng.top is 253 … 255 for a BYTE counter; rng.top + c < 256 is stricter than needed (see split_index()).
+codegen_loops.py | LoopCodegen._for_range | rng.top = min(limit, end if end is not None and end >= 0 else (1 << 8 * self._value_bytes(bounds[1])) - 1) - 1 | GtE -> Gt
+    With the end 0 and a positive step the body never runs.
+codegen_loops.py | LoopCodegen._for_range | rng.top = min(limit, end if end is not None and end >= 0 else (1 << 8 * self._value_bytes(bounds[1])) - 1) - 1 | 0 -> 1
+    With the end 0 and a positive step the body never runs.
+codegen_loops.py | LoopCodegen._for_range | rng.top = rng.first if rng.first is not None else min(limit, 1 << 8 * self._value_bytes(start_value)) - 1 | + <-> -
+    rng.top only feeds split_index() (BYTE indices only): it changes rng.top × scale < 256 only below 129, but rng.low + c >= 0
+    with c < 0 needs a known start and the step 1, and then the exact range of the last lines replaces this one, or the end is
+    a variable and rng.top is 253 … 255 for a BYTE counter; rng.top + c < 256 is stricter than needed (see split_index()).
+codegen_loops.py | LoopCodegen._for_range | rng.top = rng.first if rng.first is not None else min(limit, 1 << 8 * self._value_bytes(start_value)) - 1 | 1 -> 2
+    rng.top only feeds split_index() (BYTE indices only): it changes rng.top × scale < 256 only below 129, but rng.low + c >= 0
+    with c < 0 needs a known start and the step 1, and then the exact range of the last lines replaces this one, or the end is
+    a variable and rng.top is 253 … 255 for a BYTE counter; rng.top + c < 256 is stricter than needed (see split_index()).
+codegen_loops.py | LoopCodegen._for_range | rng.top = rng.first if rng.first is not None else min(limit, 1 << 8 * self._value_bytes(start_value)) - 1 | 8 -> 9
+    rng.top only feeds split_index() (BYTE indices only): it changes rng.top × scale < 256 only below 129, but rng.low + c >= 0
+    with c < 0 needs a known start and the step 1, and then the exact range of the last lines replaces this one, or the end is
+    a variable and rng.top is 253 … 255 for a BYTE counter; rng.top + c < 256 is stricter than needed (see split_index()).
+codegen_loops.py | LoopCodegen._for_range | rng.top = rng.first if rng.first is not None else min(limit, 1 << 8 * self._value_bytes(start_value)) - 1 | 1 -> 2 #2
+    rng.top only feeds split_index() (BYTE indices only): it changes rng.top × scale < 256 only below 129, but rng.low + c >= 0
+    with c < 0 needs a known start and the step 1, and then the exact range of the last lines replaces this one, or the end is
+    a variable and rng.top is 253 … 255 for a BYTE counter; rng.top + c < 256 is stricter than needed (see split_index()).
+codegen_loops.py | LoopCodegen._gen_countdown | cg.emit(f"\tLDA {source}") | delete the statement #3
+    Only for passes "end" of one byte, which come only behind the entry test n != 0 of gen_for(): it has just loaded n into A
+    (with -O1 the load goes anyway).
 compiler_pipeline.py | _format_assembly | if is_block_start(ln) and out and not in_asm_block and not _was_asm_cooldown: | without operand 1 of 'and'
     Only empty lines and divider comments of the output change.
 compiler_pipeline.py | _move_equates_up | if names.get(name, -1) > i: | 1 -> 2
