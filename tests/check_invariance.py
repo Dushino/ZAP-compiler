@@ -12,7 +12,7 @@ Every case of tests/cases that is executed and expects values is changed in ways
 program has to give them in all four variants, without reading a variable before it has a value and without writing outside of
 its variables:
 
-    zero-page      another start of the zero page (-ZPSTART): fewer variables there, other addresses
+    zero-page      another start of the zero page (-ZPSTART, --zpstart 0x82,180,…): fewer variables there, other addresses
     dead-code      variables and a routine with #keep in front of the program: other addresses and other numbers of the labels
     rename         every name of the program gets another one, also names that the compiler or the assembler use (for_end_1, tmp0,
                    a, lda); the labels in assembler follow (`_N`, `_MAIN$N`), its strings stay
@@ -47,7 +47,7 @@ from zapref.memory import AddressByte
 from zapref.parser import Parser
 
 SPECIAL = frozenset(("MAIN", "CONSTRUCTOR"))            # names with a meaning of their own (CALL-1, MOD-5)
-ZPSTART = "0xE0"                                        # 32 bytes of zero page instead of 126
+ZPSTARTS = ["0xE0"]                                     # starts of the zero page (--zpstart); 0xE0: 32 bytes instead of 126
 LONG = 100                                              # length of the names of long-names
 DEAD = """; dead code in front of the program (tests/check_invariance.py)
 byte zzdead_b = 1 #keep
@@ -186,12 +186,12 @@ def as_case(case: runner.Case, change: str, changed: Changed) -> runner.Case:
 # ---------------------------------------------------------------------------
 
 # Another start of the zero page.
-def zero_page(source: Source) -> Changed:
+def zero_page(source: Source, start: str = "0xE0") -> Changed:
     """Fewer variables in the zero page, all of them at other addresses."""
     flags = source.case.flags
     if "-ZPSTART" in flags or "-cfg" in flags:
         raise NotUsed("the case has its own zero page")
-    return Changed(dict(source.case.files), [*flags, "-ZPSTART", ZPSTART], {})
+    return Changed(dict(source.case.files), [*flags, "-ZPSTART", start], {})
 
 
 # Unused variables and an unused routine with #keep in front of the program.
@@ -487,6 +487,11 @@ def prepare(job: tuple[runner.Case, list[str], Path]) -> list[tuple[str, runner.
                     raise NotUsed("the interpreter cannot tell the values")
                 prepared.append((change, GREEDY[change](source, before, folder, slow), ""))
                 continue
+            if change == "zero-page":                   # one program for every start of the zero page
+                for start in ZPSTARTS:
+                    name = change if len(ZPSTARTS) == 1 else f"{change}-{start}"
+                    prepared.append((change, as_case(case, name, zero_page(source, start)), ""))
+                continue
             changed = as_case(case, change, CHANGES[change](source))
             if change in INTERPRETED and before is not None:
                 problem = same_values(before, interpret(changed, folder / change), case, changed)
@@ -510,11 +515,13 @@ def parse_arguments():
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="programs at the same time (default: number of CPUs)")
     parser.add_argument("--keep", type=Path, metavar="DIR", help="keep the changed programs and their code in this directory")
     parser.add_argument("--verbose", action="store_true", help="list the changes that are not used, with the reason")
+    parser.add_argument("--zpstart", default="0xE0", help="starts of the zero page for zero-page, with commas (default: 0xE0)")
     return parser.parse_args()
 
 
 def main() -> int:
     options = parse_arguments()
+    ZPSTARTS[:] = [start.strip() for start in options.zpstart.split(",") if start.strip()]
     changes = options.change or ALL
     started = time.time()
     try:
@@ -543,6 +550,7 @@ def main() -> int:
                         print(f"   {case.title}~{change}: {reason}")
         for program, results in runner.run_all(changed, max(1, options.jobs), runner.ROOT, folder, list(runner.VARIANTS)):
             change = program.name.rsplit("~", 1)[1]
+            change = "zero-page" if change.startswith("zero-page") else change
             problems = runner.describe(results)
             if change in ("zero-page", "dead-code", "literals") and any("ero page" in problem for problem in problems):
                 unused[change]["the zero page is too small"] = unused[change].get("the zero page is too small", 0) + 1

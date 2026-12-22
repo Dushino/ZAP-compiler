@@ -120,7 +120,7 @@ See [tests/README.md](tests/README.md) for more details on the test harness and 
 Tests are small **cases** in the files of `tests/cases/`, each with its expected result next to the source:
 
 ```
-;; case step-negative-constant  rule: FOR-6
+;; case step-negative-constant  rule: FOR-3
 byte n = 0
 proc main()
     byte i
@@ -130,7 +130,7 @@ proc main()
 end
 ;; expect n = 3
 
-;; case step-zero  rule: FOR-7
+;; case step-zero  rule: FOR-5
 byte i
 proc main()
     for i = 0 to 5 step 0
@@ -141,8 +141,7 @@ end
 
 Add at least one case for what the feature allows and one for what it forbids. Write the expected value down before you run the
 compiler: it comes from the rule in the language reference, not from the output. `make cases` runs all cases in a few seconds.
-The whole format is described in [tests/README.md](tests/README.md#cases). Nothing is added to the older tests in `tests/pass/` and
-`tests/fail/`.
+The whole format is described in [tests/README.md](tests/README.md#cases).
 
 #### For Bug Fixes — Add a Regression Test
 

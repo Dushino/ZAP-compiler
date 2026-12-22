@@ -314,7 +314,7 @@ def parse_arguments():
     parser = argparse.ArgumentParser(description="Measure the tests of the ZAP compiler.")
     parser.add_argument("command", nargs="?", default="table", choices=["table", "coverage", "messages", "metrics", "faults"])
     parser.add_argument("file", nargs="*", help="files of the compiler, for coverage and faults")
-    parser.add_argument("--suite", choices=["all", "cases", "programs", "old"], default="all")
+    parser.add_argument("--suite", choices=["all", "cases", "programs"], default="all")
     parser.add_argument("--count", type=int, default=300, help="number of faults, 0 for all (default: 300)")
     parser.add_argument("--seed", type=int, default=1, help="another seed chooses other faults")
     parser.add_argument("--match", metavar="TEXT", action="append", help="faults: only those with this text in their description (file | function | line | change)")

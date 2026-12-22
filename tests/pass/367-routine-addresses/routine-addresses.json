@@ -1,1 +1,0 @@
-{"max_cycles": 3000000, "verbose": false, "irq": [1201, 1602, 2003, 2404], "nmi": [1400, 2100, 3000], "dump_memory": ["0x9C40-0x9C7F"]}

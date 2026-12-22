@@ -1,4 +1,0 @@
-# Error Test - String Literals
-
-## Expected Error
-String length exceeds array size: "LONG_STRING" (11 chars) > array[3]

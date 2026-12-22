@@ -1,1 +1,0 @@
-6:13: error: Array index must be BYTE or WORD, use LOWW() for a LONG value

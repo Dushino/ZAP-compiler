@@ -1,1 +1,0 @@
-14:12: error: Type mismatch: expected struct 'POINT', got struct 'VEC'

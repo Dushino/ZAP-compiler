@@ -1,1 +1,0 @@
-4:1: error: 'ADVANCE' cannot be copied for the interrupt handler 'ON_IRQ' (#COPY): its ASM block defines 'done'

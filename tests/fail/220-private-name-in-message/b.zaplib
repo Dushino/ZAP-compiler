@@ -1,8 +1,0 @@
-.module "b"
-enum State #noexport
-    Busy
-end
-proc f()
-    x = State.Gone
-end
-byte x

@@ -294,9 +294,17 @@ The order follows the risk: first where there is no model today.
 
 ### Part E — Change over
 
-- [ ] **19. Retire the old tests.** For every old test: does the new base reach its branches and notice the faults that it
+- [x] **19. Retire the old tests.** For every old test: does the new base reach its branches and notice the faults that it
       notices? Yes: delete it. No: its idea becomes a case with a rule number. Then remove the loose `debug_*`, `test_*`
-      files of `generated_tests/`.
+      files of `generated_tests/`. (2026-12-22)
+      *Result:* 451 branches and 222 lines were reached only by older tests. The 42 long systematic older programs without
+      assembler are fixed programs of `tests/programs` (`older-*.zap`, judged by the interpreter); the ideas of the other older
+      tests with branches of their own became cases (found with a reducer that keeps the lines an older test needs for its
+      branches), the fail tests became error cases. The cases reach 269 of the 272 branches and all lines that were left (the
+      rest is in ToDo). Planted faults, the same 500 for both: the older tests noticed 356, the cases 391; the 3 that only the
+      older tests noticed have cases now. `tests/pass` (364), `tests/fail` (271) and `run_tests.py` are deleted; `make tests` runs
+      the cases and the programs; smallzp.py checks the programs, check_invariance.py the cases with small zero pages; 126 loose
+      files of `generated_tests/` and `scripts/` are deleted.
 - [ ] **20. `make tests` (every change) and `make certify` (before a release):** the second one runs the long matrices, random
       programs, planted faults and the conditions of chapter 2. CI runs the first on every push, the second every night.
       Update CLAUDE.md (the rule "update its `.ref` to match the new simulator output" goes away), tests/README.md,

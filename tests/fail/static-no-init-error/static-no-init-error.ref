@@ -1,3 +1,0 @@
-ERROR_PATTERN: "STATIC variable must have an initializer"
-ERROR_TYPE: Syntax Error - missing initializer
-SEVERITY: Fatal - compilation fails

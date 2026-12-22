@@ -1,2 +1,0 @@
-5:5: warning: FOR loop never ends: BYTE variable 'I' cannot reach the bound 256
-8:5: error: Undefined variable 'X'

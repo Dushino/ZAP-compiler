@@ -1,5 +1,0 @@
-.module "driver"
-byte state
-proc Constructor(word start)
-    state = low(start)
-end

@@ -29,7 +29,6 @@ APPOBJ 		=  $(APPOBJDIR)/$(APPNAME).o
 APPBINDIR 	=  $(APPDIR)/$(BINDIR)
 APPBIN 		:= $(APPBINDIR)/$(APPNAME)
 LIBDIR      =  lib
-TEST_REPORT_FILE = tests_report.txt
 
 ATARI_CPU = 6502
 ATARI_AS_OPTS = -I $(LIBDIR) -t none --cpu $(ATARI_CPU) -g
@@ -41,7 +40,7 @@ SBC_LD_OPTS = -Ln $(APPBINDIR)/$(APPNAME).lbl
 
 
 # Rules
-.PHONY:	all clean sbc atari tests test
+.PHONY:	all clean sbc atari tests
 
 
 all: atari 
@@ -79,11 +78,11 @@ compile_sbc:
 
 
 # All tests, several at the same time: `make tests`, `make tests JOBS=4`
+# The cases of tests/cases and the programs of tests/programs (compared with the reference interpreter), in all four variants
 tests: clean
 	@status=0; \
-	$(if $(TEST_DIRS),,$(RUN_CASES) || status=1;) \
-	python3 tests/run_tests.py $(if $(JOBS),--jobs $(JOBS)) --zc "$(ZC)" --ca65 "$(AS)" \
-		--ld65 "$(LD)" --da65 "$(DA)" --sim "$(SIM)" $(TEST_DIRS) || status=1; \
+	$(RUN_CASES) || status=1; \
+	python3 tests/check_reference.py $(if $(JOBS),--jobs $(JOBS)) programs || status=1; \
 	exit $$status
 
 
@@ -104,21 +103,6 @@ measure:
 	@python3 tests/measure/measure.py
 
 
-# Single directories: `make test pass/015-for-loop`, `make test pass/350-a tests/fail/181-b`
-# Additional goals after `test` are directories under tests/.
-ifeq ($(firstword $(MAKECMDGOALS)),test)
-TEST_DIRS := $(filter-out test tests,$(MAKECMDGOALS))
-
-# Prevent make from treating the extra arguments as real targets
-ifneq ($(strip $(TEST_DIRS)),)
-.PHONY: $(TEST_DIRS)
-$(TEST_DIRS):
-	@:
-endif
-endif
-
-test: tests
-
 # --------------------------------------------------------------------------
 # Cleanup rules
 clean:
@@ -128,16 +112,6 @@ clean:
 	find $(APPBINDIR)  -name '*.da65' -type f -delete 2>/dev/null | true
 	find $(APPSRC2DIR) -name '*.s' -type f -delete 2>/dev/null | true
 	find $(APPSRC2DIR) -name '*.inc' -type f -delete 2>/dev/null | true
-	find tests -name '$(TEST_REPORT_FILE)' -type f -delete 2>/dev/null | true
-	find tests/pass -name '*.s' -type f -delete 2>/dev/null | true
-	find tests/pass -name '*.o' -type f -delete 2>/dev/null | true
-	find tests/pass -name '*.com' -type f -delete 2>/dev/null | true
-	find tests/pass -name '*.cut' -type f -delete 2>/dev/null | true
-	find tests/pass -name '*.txt' -type f -delete 2>/dev/null | true
-	find tests/pass -name '*.da65' -type f -delete 2>/dev/null | true
-	find tests/fail -name '*.s' -type f -delete 2>/dev/null | true
-	find tests/fail -name '*.o' -type f -delete 2>/dev/null | true
-	find tests/fail -name '*.actual_err' -type f -delete 2>/dev/null | true
 	
 	
 	

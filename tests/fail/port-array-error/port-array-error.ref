@@ -1,3 +1,0 @@
-ERROR_PATTERN: "PORT modifier cannot be used on arrays"
-ERROR_TYPE: Syntax Error - invalid PORT target
-SEVERITY: Fatal - compilation fails

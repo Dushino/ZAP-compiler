@@ -65,7 +65,7 @@ echo   atari          - Build Atari binary
 echo   sbc            - Build SBC binary
 echo   run            - Build and run Atari binary in emulator
 echo   tests          - Run full test suite
-echo   test [paths]   - Test only some directories under tests/ (e.g., "test pass/015-for-loop")
+echo   test [cases]   - Run only some cases of tests/cases (e.g., "test loops" or "test loops:step*")
 echo   clean          - Clean build artifacts
 goto end
 
@@ -186,18 +186,20 @@ exit /b 0
 
 
 rem ======================================================================
-rem Target: tests, test (all tests or the given directories, see tests\run_tests.py)
+rem Target: tests, test (the cases, or some of them: "test loops", and the programs of tests\programs)
 rem ======================================================================
 :tests
 set "CASES_FAILED="
-if not "%~2"=="" goto old_tests
 %PY% tests\check_runner.py
 if errorlevel 1 set "CASES_FAILED=1"
-%PY% tests\run_cases.py
+%PY% tests\check_cli.py
 if errorlevel 1 set "CASES_FAILED=1"
-:old_tests
-%PY% tests\run_tests.py %2 %3 %4 %5 %6 %7 %8 %9
-if errorlevel 1 exit /b 1
+%PY% tests\run_cases.py %2 %3 %4 %5 %6 %7 %8 %9
+if errorlevel 1 set "CASES_FAILED=1"
+if not "%~2"=="" goto tests_end
+%PY% tests\check_reference.py programs
+if errorlevel 1 set "CASES_FAILED=1"
+:tests_end
 if defined CASES_FAILED exit /b 1
 exit /b 0
 
@@ -215,16 +217,6 @@ if exist "%APPBINDIR%\*.da65" del /Q "%APPBINDIR%\*.da65" 2>nul
 if exist "%APPSRC2DIR%\*.s" del /Q "%APPSRC2DIR%\*.s" 2>nul
 if exist "%APPSRC2DIR%\*.inc" del /Q "%APPSRC2DIR%\*.inc" 2>nul
 
-rem Clean test artifacts recursively in subdirectories
-for /R "tests\pass" %%f in (*.s) do del /Q "%%f" 2>nul
-for /R "tests\pass" %%f in (*.o) do del /Q "%%f" 2>nul
-for /R "tests\pass" %%f in (*.com) do del /Q "%%f" 2>nul
-for /R "tests\pass" %%f in (*.txt) do del /Q "%%f" 2>nul
-for /R "tests\pass" %%f in (*.cut) do del /Q "%%f" 2>nul
-for /R "tests\pass" %%f in (*.da65) do del /Q "%%f" 2>nul
-for /R "tests\fail" %%f in (*.s) do del /Q "%%f" 2>nul
-for /R "tests\fail" %%f in (*.o) do del /Q "%%f" 2>nul
-for /R "tests\fail" %%f in (*_actual.err) do del /Q "%%f" 2>nul
 
 echo Clean complete
 goto end

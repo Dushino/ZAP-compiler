@@ -12,7 +12,6 @@ usage: combo.py [filter-substring]
        combo.py --leaves [filter-substring]   operands that are calls, elements, dereferences, fields
        combo.py --const [filter-substring]    operands that are numbers and named constants
        combo.py --shift [--parts | --truth] [filter]   shifts whose count needs more than 8 bits
-       combo.py --suite [--const | --parts | --shift]   regenerate tests/pass/267-276 (318-..., 362, 390-...)
 """
 import itertools, os, re, subprocess, sys, concurrent.futures as cf
 
@@ -489,66 +488,10 @@ def run(name, variant):
     return mem
 
 
-# Expressions that exposed bugs (kept in the permanent suite besides every 4th one).
-REGRESSION = ['(b1 - b2) >> 1', '(w1 + b2) >> 1', '(b1 * b2) + l2', '(w1 * w2) + l2', '(b1 - w2) % l2',
-              '(b1 - w2) & b2', '(w1 * b2) / l2', '(b1 * b2) / w2', '(w1 + b2) / b2', '(b1 - b2) + l2',
-              '(b1 - b2) % l2', '(b1 - b2) & l2', '-b2', '~b2', '-w2', '~w2', 'b1 << 1', 'b1 << 8',
-              'b1 << s', 'w1 << s', 'b1 >> 1', 'b1 ^ w2', 'b1 * b2', 'b2 - b1', 'l1 + b2', 'b1 ^ l2']
-
-
-def suite(const=False, parts=False, shift=False):
-    """Write the permanent regression tests tests/pass/267.. (model-generated .ref); with const
-    tests/pass/318.. with constant operands, with parts 362 with LOW / HIGH / LOWW / HIGHW, with shift 390 with wide counts.
-
-    Subset: the REGRESSION expressions plus every 16th one, in every context; at most
-    CHUNK results per test so that each program fits below the result area ($9C40)."""
-    CHUNK = 120
-    ex = exprs()
-    pick = [e for i, e in enumerate(ex) if i % 16 == 0 or text(e) in REGRESSION]
-    groups = [('mixed-width-variables', ['scalar_B', 'scalar_W', 'scalar_L']),
-              ('mixed-width-elements-fields', ['elem_B', 'elem_W', 'elem_L', 'field_B', 'field_W', 'field_L']),
-              ('mixed-width-args-returns', ['arg_B', 'arg_W', 'arg_L', 'ret_B', 'ret_W', 'ret_L']),
-              ('mixed-width-compare', ['cmp_B', 'cmp_W', 'cmp_L', 'cmpr_B', 'cmpr_W', 'cmpr_L']),
-              ('mixed-width-large-arrays-pointers', ['big_B', 'big_W', 'big_L', 'vbig_B', 'vbig_W', 'vbig_L',
-                                                     'deref_B', 'deref_W', 'deref_L'])]
-    num = 267
-    if const:
-        num, pick = 318, const_exprs()[::40]
-        groups = [('constant-operands-targets', ['scalar_B', 'scalar_W', 'scalar_L', 'field_W', 'arg_L', 'ret_W']),
-                  ('constant-operands-compare', ['cmp_B', 'cmp_W', 'cmp_L', 'cmpr_W', 'if_X', 'ifn_X'])]
-    if parts:
-        num, pick = 362, [e for e in ex if leafw(e) == 4][::16] + [e for e in ex if leafw(e) == 2][::24]
-        groups = [('parts-of-expressions', ['low_B', 'low_X', 'high_W', 'loww_B', 'loww_W', 'loww_X', 'highw_W', 'highw_L'])]
-    if shift:
-        num, pick = 390, shift_exprs()[::11]
-        groups = [('shift-counts', ['scalar_B', 'scalar_W', 'scalar_L', 'cmp_W', 'if_X', 'low_B'])]
-    for gname, ctxs in groups:
-        entries = [(c, e) for c in ctxs for e in pick if valid(c, e)]
-        chunks = [entries[i:i + CHUNK] for i in range(0, len(entries), CHUNK)]
-        for ci, chunk in enumerate(chunks):
-            base = gname if len(chunks) == 1 else f"{gname}-{ci + 1}"
-            d = os.path.join(ROOT, 'tests/pass', f"{num}-{base}")
-            num += 1
-            os.makedirs(d, exist_ok=True)
-            used = sorted({c for c, _ in chunk})
-            src, exp = program(chunk, f"Test: {base} ({', '.join(used)}; {len(chunk)} results)")
-            with open(os.path.join(d, base + '.zap'), 'w') as fh:
-                fh.write(src)
-            with open(os.path.join(d, base + '.json'), 'w') as fh:
-                fh.write(json_for(len(chunk)))
-            with open(os.path.join(d, base + '.ref'), 'w') as fh:
-                for i in range(0, len(exp), 8):
-                    fh.write("%04X: %s\n" % (0x9C40 + i, ' '.join(f"{b:02X}" for b in exp[i:i + 8])))
-            print(os.path.basename(d), len(chunk), 'results')
-
-
 def main():
     shift = '--shift' in sys.argv
     if shift:
         VARS.update(COUNTS)
-    if sys.argv[1:2] == ['--suite']:
-        suite('--const' in sys.argv, '--parts' in sys.argv, shift)
-        return
     leaves = '--leaves' in sys.argv
     flt = next((a for a in sys.argv[1:] if not a.startswith('--')), '')
     os.makedirs(OUT, exist_ok=True)

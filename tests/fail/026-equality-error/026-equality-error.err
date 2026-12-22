@@ -1,1 +1,0 @@
-3:10: error: A string cannot be compared, it is the address of its text (one character is 'A')

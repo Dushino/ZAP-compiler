@@ -1,61 +1,69 @@
 #!/usr/bin/env python3
-"""All tests of tests/pass once more with a small zero page: some variables and pointers are then
-outside of it, other ones have to make room.  The results must be those of the .ref files.
+"""The programs of tests/programs once more with a small zero page: some variables and pointers are then outside of it, other
+ones have to make room.  The variables must still have the values of the reference interpreter.  The cases get the same with
+`python3 tests/check_invariance.py --change zero-page --zpstart 0x82,180,205,225,240`.
 
-usage: smallzp.py [compiler-dir]
+usage: smallzp.py [--jobs N] [PROGRAM …]       names of tests/programs without .zap, also with * and ?
 """
-import concurrent.futures as cf, glob, os, re, subprocess, sys, tempfile
+import argparse
+import fnmatch
+import os
+import sys
+import tempfile
+from pathlib import Path
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else REPO
-STARTS = ('0x82', '180', '205', '225', '240')
+ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT / "tests"))
+os.chdir(ROOT)
+import check_reference  # noqa: E402
+import run_cases as runner  # noqa: E402
+import zapref  # noqa: E402
+
+STARTS = ("0x82", "180", "205", "225", "240")
+VARIANTS = ("default", "6502-O1")
 
 
-# One test with one size of zero page: 'ok', 'full' (zero page overflow) or an error.
-def check(job):
-    n, zap, start, options, work = job
-    cpu, base = '6502' if '6502' in options else '65c02', os.path.join(work, str(n))
-
-    def sh(*cmd):
-        return subprocess.run(cmd, capture_output=True, text=True, cwd=REPO)
-
-    c = sh(sys.executable, ROOT + '/compiler.py', *options.split(), '-ZPSTART', start, zap, '-o', base + '.s')
-    if c.returncode:
-        return zap, start, options, 'full' if 'ero page' in c.stdout + c.stderr else (c.stdout + c.stderr)[-200:]
-    for cmd in (['ca65', '-I', 'lib', '-t', 'none', '--cpu', cpu, base + '.s', '-o', base + '.o'],
-                ['ca65', '-I', 'lib', '-t', 'none', '--cpu', cpu, 'lib/atari/exehdr.s', '-o', base + '_h.o'],
-                ['ld65', '-C', 'cfg/my_atari.cfg', base + '_h.o', base + '.o', '-o', base + '.com']):
-        c = sh(*cmd)
-        if c.returncode:
-            # (_P),y in an ASM block (of the test or of an included library) needs a pointer for which there is no place
-            full = 'Range error' in c.stderr and re.search(r'\(_\w+(\$\w+)?\),\s*y', open(base + '.s').read(), re.I)
-            return zap, start, options, 'full' if full else c.stderr[-200:]
-    sh('6502_simulator', '--cpu', cpu, '--config', zap[:-4] + '.json', '--dump-file', base + '.txt', base + '.com')
+# One program with one start of the zero page in one variant.
+def check(path: Path, start: str, variant: str, folder: Path, headers: Path) -> str:
+    """'ok', 'full' (the zero page is too small) or what is wrong."""
+    text = path.read_text(encoding="utf-8")
+    case = runner.Case(path.stem, path, 1, files={path.name: text.splitlines()}, flags=["-ZPSTART", start], cycles=100 * runner.MAX_CYCLES)
     try:
-        same = open(base + '.txt').read().split() == open(zap[:-4] + '.ref').read().split()
-    except OSError:
-        same = False
-    used = re.search(r'ZP usage: (\d+) of (\d+)', open(base + '.s').read())
-    for f in glob.glob(base + '[._]*'):
-        os.remove(f)
-    return zap, start, options, 'ok' if same and used and int(used[1]) <= int(used[2]) else 'DIFFERS'
+        errors, ram, addresses, sizes = check_reference.observe(case, variant, folder, headers, zeroed=True)
+    except runner.CaseError as error:
+        return "full" if "overflows memory area" in str(error) or "Range error" in str(error) else str(error)[:200]
+    if errors:
+        return "full" if "ero page" in errors[0] else errors[0][:200]
+    machine = zapref.run(text, path.name, zeroed=True, steps=check_reference.PROGRAM_STEPS)
+    problems, _compared = check_reference.differences(machine, ram, addresses, sizes)
+    return problems[0] if problems else "ok"
 
 
-def main():
-    tests = sorted(t for t in glob.glob(REPO + '/tests/pass/*/*.zap') if os.path.exists(t[:-4] + '.ref') and 'incbin' not in t)
-    tally, bad = {'ok': 0, 'full': 0}, 0
-    with tempfile.TemporaryDirectory() as work:
-        jobs = [(n, *j, work) for n, j in enumerate((t, s, o) for t in tests for s in STARTS for o in ('', '-6502 -O1'))]
-        with cf.ThreadPoolExecutor(os.cpu_count()) as ex:
-            for zap, start, options, result in ex.map(check, jobs):
-                if result in tally:
-                    tally[result] += 1
-                else:
-                    bad += 1
-                    print(f'{os.path.relpath(zap, REPO)} -ZPSTART {start} {options}: {result}', flush=True)
+def main() -> int:
+    parser = argparse.ArgumentParser(description="The programs of tests/programs with small zero pages.")
+    parser.add_argument("program", nargs="*")
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
+    options = parser.parse_args()
+    programs = [p for p in sorted((ROOT / "tests" / "programs").glob("*.zap"))
+                if not options.program or any(fnmatch.fnmatch(p.stem, pattern) for pattern in options.program)]
+    tally, bad = {"ok": 0, "full": 0}, 0
+    with tempfile.TemporaryDirectory(prefix="zap_smallzp_") as tmp:
+        folder = Path(tmp)
+        runner.make_headers(folder)
+        if runner.CAN_FORK:
+            runner.LOADED = runner.load_compiler(runner.ROOT), runner.load_simulator()
+        jobs = [(p, s, v, folder / f"{k}", folder) for k, (p, s, v) in enumerate((p, s, v) for p in programs for s in STARTS for v in VARIANTS)]
+        for index, result, problem in runner.run_jobs(check, jobs, options.jobs, 10 * runner.TIME_LIMIT):
+            path, start, variant = jobs[index][:3]
+            answer = result or problem
+            if answer in tally:
+                tally[answer] += 1
+            else:
+                bad += 1
+                print(f"{path.stem} -ZPSTART {start} [{variant}]: {answer}", flush=True)
     print(f"{len(jobs)} runs: {tally['ok']} ok, {tally['full']} zero page too small, {bad} wrong")
-    sys.exit(bad > 0)
+    return int(bad > 0)
 
 
-if __name__ == '__main__':
-    main()
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,5 +1,0 @@
-.module "hidden"
-byte counter #NOEXPORT
-proc open()
-    counter = 5
-end

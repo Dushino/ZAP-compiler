@@ -26,22 +26,15 @@ python3 compiler.py source.zap -o out.s
 # Compile for 6502 with peephole optimisation
 python3 compiler.py -6502 -O1 source.zap -o out.s
 
-# Run all tests (pass + fail), in parallel (JOBS=n limits the number of processes)
+# Run all tests: the cases and the programs of tests/programs, in parallel (JOBS=n limits the number of processes)
 make tests
 
-# Run only the small cases of tests/cases (a few seconds), or some of them
+# Run only the cases of tests/cases (a few seconds), or some of them
 make cases
 make cases CASES="initializers:string*"
 
-# Run only some test directories
-make test tests/pass/245-math
-make test "pass/35*" fail/181-procedure-returns-value
-
 # Clean all generated artefacts
 make clean
-
-# View the latest test report
-cat tests/tests_report.txt
 ```
 
 Compiler flags: `-6502` (target 6502 vs default 65c02), `-O1` (peephole optimisation), `-D SYMBOL` (preprocessor define), `-I dir` (include path), `-o file.s` (output), `--module` (module mode), `-cfg ld65.cfg` (linker config for ZP start), `-ZPSTART addr`.
@@ -50,21 +43,23 @@ Compiler flags: `-6502` (target 6502 vs default 65c02), `-O1` (peephole optimisa
 
 ## Test System
 
-### Cases (new format, for all new tests)
+### Cases
 `tests/cases/*.zap`: many small programs in one file, each with `;; case NAME  rule: ID` in front of it and `;; expect n = 3`,
-`;; error 4:9: message` or `;; warning …` lines. `tests/run_cases.py` runs them in 4 variants, `tests/check_runner.py` checks the runner.
+`;; error 4:9: message` or `;; warning …` lines (also `;; code`, `;; writes`, `;; irq`, `;; file`). `tests/run_cases.py` runs them in 4
+variants, `tests/check_runner.py` checks the runner.
 The format is described in `tests/README.md`. Write the expected value down **before** running the compiler, from the rule in the
 reference. The runner also reports variables that are read before they have a value and changes outside of the variables.
 The rules of the language have numbers in `tests/RULES.md`; a change of the language changes the reference, the rule and its cases.
 `python3 tests/run_cases.py --rules [AREA …]` prints the rules without a case. `tests/zapref/` is the reference interpreter, written from the
 documentation only (never copy or import anything of the compiler); `python3 tests/check_reference.py` compares it with the compiler
-(cases, older tests, the generated programs of `tests/programs`, `--random N` programs; `--profile loops|switch|flow` gives loops over
+(cases, the programs of `tests/programs`, `--random N` programs; `--profile loops|switch|flow` gives loops over
 large arrays, large switch statements or deep branches with calls more weight). Run it after changing the language, the checks or the code generation. `TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
 `python3 tests/check_invariance.py [--change NAME] [CASES]` (~2 min) changes every case that runs in ways that must not change its
 values (other names, also those of the compiler; another zero page; dead code; main in a procedure; the declarations in an included
 file, a module or in reverse order; constants and numbers as variables) and runs it in all 4 variants; run it after changing names,
 the placement of variables or the code generation. A name that the compiler invents for a hidden variable starts with `_` (a user's
 name cannot). The runner compiles a case without `-cfg` / `-ZPSTART` with `-cfg cfg/my_atari.cfg`, the configuration it links with.
+`--zpstart 0x82,180,205,225,240` gives the change `zero-page` several starts.
 `python3 tests/check_damage.py [--count N] [--seed S] [CASES]` (~15 s) deletes, doubles, exchanges or replaces tokens of the cases: an
 error with a place or code that ca65 / ld65 accept, never a Python exception; differences with the interpreter are listed. Run it
 after changing the parser or the checks.
@@ -73,35 +68,24 @@ without a test, `… faults --count 0 FILE` planted faults that nobody notices (
 choice of programs of the matrices, of loopfuzz.py and of loopmix.py judged by the interpreter; `tests/programs/make_programs.py` writes them again
 after a generator changed). Harmless ones go into `tests/measure/harmless.lst` with the reason.
 
-### Structure of the older tests (frozen, nothing is added to them)
-```
-tests/
-  pass/NNN-name/     ← should compile and produce correct output
-  fail/NNN-name/     ← should be rejected by the compiler
-```
+### Programs judged by the interpreter
+`tests/programs/*.zap` have no expected values: `check_reference.py programs` (part of `make tests`) compiles them in all 4 variants
+and compares every variable with the reference interpreter, on a memory with zeros. `make_programs.py` writes the programs of the
+matrices, loopfuzz.py and loopmix.py again after a generator changed; the files `older-NNN-name.zap` are the long programs of the
+retired older tests and are never written again.
 
-Each **pass** test has:
-- `*.zap` — source
-- `*.ref` — expected simulator memory dump (e.g. `0200: 28 00 00 00`)
-- `*.json` — simulator config (`max_cycles`, `dump_memory` address ranges, `irq` / `nmi` = cycles at which interrupts are requested)
-- `*.expect` — optional: lines of the generated code that are counted in every variant (`ROUTINE =n regex`, see tests/README.md)
+### Four variants per program
+Every case and program is compiled four ways; all four must pass:
 
-Each **fail** test has:
-- `*.zap` — source that must be rejected
-- `*.err` — expected error message prefix (must match exactly, including line/column)
-- `*.flags` — extra compiler flags (optional)
-
-### Four variants per test
-Every test is compiled four ways; all four must pass:
-
-| Variant suffix | Flags |
+| Variant | Flags |
 |---|---|
-| `_default` | *(none — 65c02, no opt)* |
-| `_6502` | `-6502` |
-| `_O1` | `-O1` |
-| `_6502_-O1` | `-6502 -O1` |
+| `default` | *(none — 65c02, no opt)* |
+| `6502` | `-6502` |
+| `O1` | `-O1` |
+| `6502-O1` | `-6502 -O1` |
 
-The runner (`tests/run_tests.py`): compile → assemble (ca65) → link (ld65, `cfg/my_atari.cfg`) → simulate (6502_simulator) → compare output against `.ref`. For fail tests it verifies the compiler rejects the file and the error message matches `.err`.
+The runner (`tests/run_cases.py`): compile → assemble (ca65) → link (ld65, `cfg/my_atari.cfg`) → simulate (the 6502 simulator, in
+the same process) → compare the variables with `;; expect`; for an error case the messages, with line and column.
 
 ### Matrices checked against a model
 Run the matching one after changing code generation (all 4 variants, results computed in Python):
@@ -129,11 +113,10 @@ Run the matching one after changing code generation (all 4 variants, results com
 model of combo.py, in all 4 variants (`expressions`, `const`, `leaves`, `truth`, `truth-1`, `truth-2`, `truth-leaves`, `parts`,
 `parts-leaves`, `parts-const`, `shift`, `shift-parts`, `shift-truth`); run them after changing expressions or constants.
 `generated_tests/exprpos/exprpos.py` compiles 43 expression shapes in every place where the grammar allows an expression and lists what is rejected or has a different value there.
-`combo.py --suite` regenerates tests/pass/267–276, `combo.py --suite --const` 318–323, `combo.py --suite --parts` 362, `combo.py --suite --shift` 390–392, `suite2.py` 292–307.
 `generated_tests/directives/check_directives.py [filter]` (~10 s) runs every directive in every form (comments, case, ASM blocks, wrong use, as a member name) and checks that the extension and the website colour the same ones. Run it after changing `preprocessor.py`, the directives in `parser.py` or the grammars.
 `generated_tests/docs/check_docs.py [file.md]` compiles every ```` ```zap ```` block of the documentation and checks command lines and local links; `check_messages.py` compares docs/ERROR_MESSAGES.md with the sources. Run both after changing the language or the documentation.
 In the documentation, a syntax form with placeholders is a ```` ```zap-syntax ```` block (coloured on the website, not compiled); assembly is ```` ```asm ````. A code block inside a numbered list is indented by 3 spaces with a blank line before it (kramdown removes the indentation of the item from a block right below it).
-`tests/pass/382-volatile-accesses` (its `.expect` file) checks in `make tests` that volatile accesses stay in the code.
+`ports.zap:every-volatile-access-stays` (its `;; code` lines) checks in `make tests` that volatile accesses stay in the code.
 
 Run after changing `regopt.py`, `asm_flow.py` or `asm_model.py` (in `generated_tests/flow/`):
 `asmfuzz.py [seed] [count]` (random assembly before and after, run in an emulator; ~400 programs/s,
@@ -144,16 +127,15 @@ loops over arrays against a model in Python, ~3/s), `loopmix.py` (every combinat
 elements in one statement, ~8 min) and `check_loops.py`.
 Run after changing temporaries, slots, runtime routines or `interrupts.py`: `irqfuzz.py [seed] [count]`
 (programs interrupted at random instructions, ~1/s).
-Size and cycles of all tests are recorded in `tests/metrics.lst`: a program that gets larger or slower fails in `make tests`. `make metrics`
-shows the sums and the largest differences, `make metrics ACCEPT=1` records new values; do it only when the loss is intended and say it in the report.
-Run after changing what is placed in zero page: `smallzp.py` (all pass tests with zero pages of
-different sizes, ~5 min).
+Size and cycles of the cases and programs are recorded in `tests/metrics.lst`: a case that gets larger or slower fails in `make tests`.
+`make metrics` also measures the programs and shows the sums and the largest differences, `make metrics ACCEPT=1` records new values; do it only when the loss is intended and say it in the report.
+Run after changing what is placed in zero page: `smallzp.py` (the programs of tests/programs with zero pages of
+different sizes against the interpreter) and `tests/check_invariance.py --change zero-page --zpstart 0x82,180,205,225,240`.
 
 ### Rules for new tests
-- New regression tests are cases in `tests/cases/`.
-- All existing pass tests must still pass; all fail tests must still fail with the exact error message, line, and column.
-- After changing a pass test, update its `.ref` to match the new simulator output.
-- Temporary/development files go in `generated_tests/`, not in the project root.
+- New regression tests are cases in `tests/cases/`, with a rule number and expected values written from the rule.
+- A case that expects an error states the complete message with line and column.
+- Temporary/development files go in the scratchpad of the session or in `generated_tests/`, not in the project root.
 
 ---
 

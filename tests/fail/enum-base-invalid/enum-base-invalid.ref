@@ -1,4 +1,0 @@
-# Error Test - Invalid enum base type
-
-## Expected Error
-Enum base type 'LONG' is not supported

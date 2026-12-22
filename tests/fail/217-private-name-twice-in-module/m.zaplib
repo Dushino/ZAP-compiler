@@ -1,5 +1,0 @@
-.module "m"
-enum State #noexport
-    Idle
-end
-byte  state = 3 #noexport

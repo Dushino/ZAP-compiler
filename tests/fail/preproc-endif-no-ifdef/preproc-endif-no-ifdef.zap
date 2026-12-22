@@ -1,3 +1,0 @@
-.endif
-proc main()
-end

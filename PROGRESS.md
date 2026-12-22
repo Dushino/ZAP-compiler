@@ -22,6 +22,16 @@
 - The reducer (in the scratchpad of the session) deletes lines of an older test while its branches stay reached; with one branch
   as the target it shows the statement that a case needs.
 - Interpreter: `loww()` / `highw()` of an address (in a long it is the low word, the high word is 0) was "depends on an address".
+- Planted faults, the same 500 over all files: the older tests noticed 356 (71 %), the cases 391 (79 %). The 3 that only the older
+  tests noticed have cases now: a local long array with more than 8 bytes of computed values, `vp[i]` behind a volatile pointer with
+  an index that is not 1, `b + high(w)`; each notices its fault (checked in a copy of the compiler).
+- Deleted: `tests/pass` (364 tests), `tests/fail` (271), `tests/run_tests.py`, their 366 lines in `tests/metrics.lst`, the suite
+  `old` of the measuring tool, the groups `pass` / `fail` of check_reference.py, the writers `combo.py --suite` and `suite2.py`,
+  126 loose files of `generated_tests/` (debug_*, test_*, scripts of the older runner), `scripts/`, `test_parc.bat` and two scripts
+  of `.tools/` that used the older runner. `make tests` / `make.bat tests` run the cases and the programs of tests/programs.
+  `smallzp.py` runs the programs with five starts of the zero page against the interpreter; `check_invariance.py --zpstart` gives
+  the cases several starts. CLAUDE.md, tests/README.md and CONTRIBUTING.md describe the new base only (the examples of
+  CONTRIBUTING.md had wrong rule numbers).
 
 ## Test base, step 18: damaged programs (from 2026-12-22)
 

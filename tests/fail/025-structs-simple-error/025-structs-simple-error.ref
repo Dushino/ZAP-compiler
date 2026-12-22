@@ -1,3 +1,0 @@
-ERROR_PATTERN: "Struct 'POINT' has no field 'Z'"
-ERROR_TYPE: Semantic Error - Non-existent struct field
-SEVERITY: Fatal - compilation fails

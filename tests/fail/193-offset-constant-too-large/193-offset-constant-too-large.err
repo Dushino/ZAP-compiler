@@ -1,1 +1,0 @@
-8:16: error: Offset of a pointer must be BYTE or WORD, 70000 is too large

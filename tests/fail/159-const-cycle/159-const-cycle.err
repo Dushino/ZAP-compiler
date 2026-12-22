@@ -1,1 +1,0 @@
-2:12: error: 'A' depends on itself: A -> B -> A

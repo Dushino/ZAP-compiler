@@ -1,5 +1,0 @@
-ERROR_EXPECTED: Yes - duplicate parameter declaration
-ERROR_PATTERN: "Duplicate parameter 'X' in procedure"
-ERROR_TYPE: Syntax Error - duplicate parameter name
-SEVERITY: Fatal - compilation fails
-MESSAGE_QUALITY: Human-readable, specific, actionable

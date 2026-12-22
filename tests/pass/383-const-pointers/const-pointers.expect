@@ -1,5 +1,0 @@
-# Data behind constant pointers are at known addresses: no pointer in TMP0 (every variant)
-READS =0 TMP0
-READS =16 ^\s*(LDA|STA|STZ|LDX|STX)\s+\$06[0-9A-F]{2}$
-# the loop over B[k] (word index) moves a hidden pointer, the loop over B[j + 300] uses $092C,Y
-READS =1 ^\s*STA\s+\$092C,Y$

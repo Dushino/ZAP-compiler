@@ -1,4 +1,0 @@
-# Error Test - read from write-only field
-
-## Expected Error
-Read from write-only port

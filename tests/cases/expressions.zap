@@ -1233,3 +1233,13 @@ proc main()
 end
 ;; expect got7 = $FFFFFFFF, got9 = $0000ABCD
 ;; writes $9C40-$9C47
+
+;; case high-byte-of-a-word-as-an-operand  rule: FN-1, EXPR-3
+; HIGH() of a word variable is its second byte, also as the operand of a byte sum (found by a planted fault)
+word w = $1234
+byte b = 5
+byte r
+proc main()
+    r = b + high(w)
+end
+;; expect r = $17

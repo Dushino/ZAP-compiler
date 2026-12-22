@@ -1,4 +1,0 @@
-# Error Test - Function Call Argument Mismatch
-
-## Expected Error
-Function 'ADD' expects 2 parameters, but 1 were provided

@@ -1188,3 +1188,15 @@ proc main()
     r[2] = lp^ <= $01020304
 end
 ;; expect r = {1, 1, 0}
+
+;; case byte-index-behind-a-volatile-pointer  rule: VOL-7, PTR-15
+; the index variable goes into Y, not the scale 1 (found by a planted fault that only the older test 382 noticed, by the size)
+byte arr[8] = {10, 11, 12, 13, 14, 15, 16, 17}
+volatile byte ^vp
+byte i = 3
+byte r
+proc main()
+    vp = @arr
+    r = vp[i]
+end
+;; expect r = 13

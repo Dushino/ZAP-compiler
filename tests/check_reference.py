@@ -4,8 +4,8 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 """Compares the compiler with the reference interpreter (tests/zapref): two opinions about the same program.
 
-    python3 tests/check_reference.py                    all cases of tests/cases and the older tests
-    python3 tests/check_reference.py cases pass         only these: cases, programs, pass, fail, or files
+    python3 tests/check_reference.py                    all cases of tests/cases and the programs of tests/programs
+    python3 tests/check_reference.py cases              only these: cases, programs, or files
     python3 tests/check_reference.py --all FILE.zap     also prints why a program cannot be compared
     python3 tests/check_reference.py --random 200       random programs in all four variants (--seed N: the first number)
     python3 tests/check_reference.py --random 200 --profile loops    more weight on loops over arrays (also switch, flow)
@@ -34,7 +34,7 @@ from zapref.programs import LOCALS, PROFILES, STEPS, Generator, assemble
 TESTS = runner.ROOT / "tests"
 OUTSIDE = ("<cli>:", "Zero page", "Math stack overflow",       # errors that no rule of the language describes: options, limits of the compiler
            "cannot wait on the stack")                         # (EXPR-23: which values wait depends on what the compiler finds out about the calls)
-GROUPS = ("cases", "pass", "fail")
+GROUPS = ("cases",)                     # (and the programs of tests/programs, check_programs())
 PROGRAM_STEPS = 200_000                 # statements of the interpreter for a program of a matrix or of tests/programs
 
 
@@ -67,20 +67,19 @@ class Program:
 
     @property
     def zeroed(self) -> bool:
-        """The older tests were written for a simulator that starts with zeros, the cases for a memory with random bytes."""
-        return self.title.startswith(("pass/", "fail/"))
+        """The programs of tests/programs are written for a memory with zeros, the cases for a memory with random bytes."""
+        return self.path.parent == TESTS / "programs"
 
 
 # A program that is a file of its own.
 def read_program(path: Path) -> Program:
-    """With the options and the limits of the older tests."""
+    """With the options of a .flags file and the limit of cycles of a .json file next to it, when there are such files."""
     flags = path.with_suffix(".flags")
     case = runner.Case(path.stem, path, 1, files={path.name: path.read_text(encoding="utf-8", errors="surrogateescape").splitlines()})
     case.flags = shlex.split(flags.read_text()) if flags.exists() else []
     config = path.with_suffix(".json")
     if config.exists():
         case.cycles = json.loads(config.read_text()).get("max_cycles", case.cycles)
-    case.fails = "fail" in path.parts[len(TESTS.parts):]
     return Program(str(path.relative_to(TESTS) if path.is_relative_to(TESTS) else path), case, path, True)
 
 
@@ -103,8 +102,6 @@ def select(names: list[str]) -> list[Program]:
             continue                                    # (check_programs())
         if name == "cases":
             found += [Program(case.title, case, case.path) for case in runner.select_cases([], runner.CASES)]
-        elif name in GROUPS:
-            found += [read_program(path) for path in sorted((TESTS / name).glob("*/*.zap")) if (path.with_suffix(".ref") if name == "pass" else path.with_suffix(".err")).exists()]
         else:
             found.append(read_program(Path(name).resolve()))
     return found
@@ -338,7 +335,7 @@ def matrix_programs(name: str) -> list[tuple[str, str, list[tuple[str, str]]]]:
 # One program of a matrix in all variants.
 def examine_matrix(title: str, text: str, entries: list[tuple[str, str]], folder: Path, headers: Path) -> tuple[list[str], int]:
     """(differences, compared bytes); a difference in res names its expression.  A program that the interpreter does not run is a
-    difference, too: nothing would be compared.  The memory starts with zeros, as combo.py expects (like the older tests)."""
+    difference, too: nothing would be compared.  The memory starts with zeros, as combo.py expects."""
     try:
         zapref.run(text, zeroed=True, steps=PROGRAM_STEPS)
     except (zapref.NotYet, zapref.Rejected, zapref.Undefined) as reason:
@@ -390,7 +387,7 @@ def check_programs(jobs: int, folder: Path) -> int:
 # Command line.
 def main() -> int:
     parser = argparse.ArgumentParser(description="Compare the compiler with the reference interpreter.")
-    parser.add_argument("program", nargs="*", help="cases, programs, pass, fail, or files (default: all four groups)")
+    parser.add_argument("program", nargs="*", help="cases, programs, or files (default: cases and programs)")
     parser.add_argument("--all", action="store_true", help="print every program with its answer")
     parser.add_argument("--random", type=int, metavar="COUNT", help="random programs instead of the tests")
     parser.add_argument("--seed", type=int, default=1, help="number of the first random program (default: 1)")

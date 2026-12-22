@@ -1,4 +1,0 @@
-{
-    "max_cycles": 10000,
-    "dump_memory": ["0x9C40-0x9C47"]
-}

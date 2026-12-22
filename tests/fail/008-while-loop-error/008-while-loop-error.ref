@@ -1,9 +1,0 @@
-# Error Test - WHILE Loop Syntax
-
-## Expected Error
-Parser encounters unknown identifier 'DO' after while condition — ZAP does not use 'DO' keyword.
-The parser expects an assignment or statement, not an identifier after the condition.
-
-ERROR_PATTERN: "Expected '=', got identifier"
-ERROR_TYPE: Syntax Error - unexpected token after while condition
-SEVERITY: Fatal - compilation fails

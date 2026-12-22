@@ -1,3 +1,0 @@
-ERROR_PATTERN: "Expected identifier or '\\(' in assignment target"
-ERROR_TYPE: Syntax Error - Missing NEXT for for loop
-SEVERITY: Fatal - compilation fails

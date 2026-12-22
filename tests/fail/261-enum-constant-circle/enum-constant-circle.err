@@ -1,1 +1,0 @@
-4:1: error: 'MODE' depends on itself: MODE -> LAST -> SPEED -> MODE

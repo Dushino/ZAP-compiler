@@ -1,3 +1,0 @@
-ERROR_PATTERN: "STATIC and CONST modifiers cannot be combined"
-ERROR_TYPE: Syntax Error - conflicting modifiers
-SEVERITY: Fatal - compilation fails

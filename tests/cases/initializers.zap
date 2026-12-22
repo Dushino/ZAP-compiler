@@ -516,3 +516,15 @@ proc main()
     rn[4] = CA[1]
 end
 ;; expect l2 = {long -1, $10203}, lb = {long -1, -2, 6, -3}, rl = -5, rn = {255, 3, 7, 255, 128}
+
+;; case local-long-array-with-computed-values  rule: DECL-9, EXPR-7
+; more than 8 bytes of values that are not constant are computed, not copied from data (from the older test 278)
+long r[3]
+proc main()
+    byte i = 2
+    long lx[3] = {i, -i, i * 300}
+    r[0] = lx[0]
+    r[1] = lx[1]
+    r[2] = lx[2]
+end
+;; expect r = {2, -2, 600}

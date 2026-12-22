@@ -1,4 +1,0 @@
-.module "a"
-enum State #noexport
-    Gone
-end

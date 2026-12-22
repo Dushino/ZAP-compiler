@@ -1,1 +1,0 @@
-8:12: error: Offset of a pointer must be BYTE or WORD, use LOWW() for a LONG value
