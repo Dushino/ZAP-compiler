@@ -147,6 +147,21 @@ against the same `;; expect` (`;; code` is left out, a change may move instructi
 The interpreter checks a change first: a change that it rejects, or after which it computes other values, is not used (`--verbose`
 lists them with the reason); `unconst` and `literals` keep only the constants and numbers for which it computes the same values.
 
+## Damaged programs
+
+```bash
+python3 tests/check_damage.py                       # every case, 8 damaged programs of each one (about 15 s)
+python3 tests/check_damage.py --count 30 --seed 5 loops
+python3 tests/check_damage.py --verbose             # also the programs that both reject in different lines
+```
+
+`check_damage.py` deletes, doubles or exchanges a token of a case, or replaces it by another token of the file (the same seed gives
+the same programs). The compiler has to reject a damaged program with an error at a place of the source, or write code that ca65
+and ld65 accept (default and `-6502 -O1`); it never ends with a Python exception (`file:1:1: error: KeyError: …`) and never hangs.
+The interpreter is asked, too: a program that only one of them accepts is a difference. A ca65 error in a line of an `asm` block of
+the program is the user's assembler, which the compiler copies as it is. Both rejecting in different lines is listed only with
+`--verbose`: a syntax error can be found one token earlier or later.
+
 ## Size and speed
 
 `tests/metrics.lst` contains the size and the number of cycles of every program in the four variants, also of the older tests.

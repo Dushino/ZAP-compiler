@@ -31,8 +31,9 @@ sema_routine.py (the on_call_stmt and on_return_stmt callbacks, or a new callbac
 """
 
 from dataclasses import dataclass, field
-from typing import Callable, NoReturn
+from typing import Callable, Iterator, NoReturn
 from symbols import Symbol, SymbolTable, SemType, StructFieldInfo
+from sema_types import ExprKind
 from errors import SemanticError, NotConstantError
 from constfold import fitting_value
 from ast_walker import initializer_exprs
@@ -148,69 +149,48 @@ def check_uninitialized(
 
     symtab must support .lookup(name) returning a Symbol with proc_name, is_array.
     """
+    for node in read_names(expr):
+        try:
+            sym = symtab.lookup(node.name)
+        except Exception:
+            continue
+        if sym.proc_name != routine_name or sym.is_array or is_considered_initialized(sym):
+            continue
+        if sym.name.upper() not in initialized:
+            raise SemanticError(f"Use of uninitialized variable '{sym.name}'", node=node)
+
+
+# The names whose values an expression reads.
+def read_names(expr) -> Iterator:
+    """Identifiers; not behind `@`, and not a name in front of a field: a struct variable (initialized, DECL-12) or an enum
+    (E.MEMBER reads nothing).  The values of struct literals are read."""
     from ast_nodes import (
         Identifier, UnaryExpr, BinaryExpr, SubscriptExpr, FieldAccess,
         DerefExpr, CallExpr, StructLiteral, ListInit, UnOp,
     )
-
-    def walk(node) -> None:
-        if isinstance(node, Identifier):
-            try:
-                sym = symtab.lookup(node.name)
-            except Exception:
-                return
-            if sym.proc_name != routine_name:
-                return
-            if sym.is_array:
-                return
-            if is_considered_initialized(sym):
-                return
-            if sym.name.upper() not in initialized:
-                raise SemanticError(
-                    f"Use of uninitialized variable '{sym.name}'", node=node
-                )
-            return
-        if isinstance(node, UnaryExpr):
-            # Address-of (&var) does not read the variable's value.
-            if node.op == UnOp.ADDROF:
-                return
-            walk(node.expr)
-            return
-        if isinstance(node, BinaryExpr):
-            walk(node.left)
-            walk(node.right)
-            return
-        if isinstance(node, SubscriptExpr):
-            # The base address of an array is always valid, a pointer variable is read.
-            walk(node.array)
-            walk(node.index)
-            return
-        if isinstance(node, FieldAccess):
-            # A name in front of a field is a struct variable (initialized, DECL-12) or an enum (E.MEMBER reads nothing);
-            # p^.field has a DerefExpr there
-            if not isinstance(node.object, Identifier):
-                walk(node.object)
-            return
-        if isinstance(node, DerefExpr):
-            walk(node.pointer)
-            return
-        if isinstance(node, CallExpr):
-            for a in node.args:
-                if a is not None:
-                    walk(a)
-            return
-        if isinstance(node, StructLiteral):
-            def walk_init(val) -> None:
-                if isinstance(val, ListInit):
-                    for item in val.values:
-                        walk_init(item)
-                    return
-                walk(val)
-            for v in node.values:
-                walk_init(v)
-            return
-
-    walk(expr)
+    if isinstance(expr, Identifier):
+        yield expr
+    elif isinstance(expr, UnaryExpr):
+        if expr.op != UnOp.ADDROF:                      # (@var does not read the value)
+            yield from read_names(expr.expr)
+    elif isinstance(expr, BinaryExpr):
+        yield from read_names(expr.left)
+        yield from read_names(expr.right)
+    elif isinstance(expr, SubscriptExpr):               # (the base address of an array is always valid, a pointer variable is read)
+        yield from read_names(expr.array)
+        yield from read_names(expr.index)
+    elif isinstance(expr, FieldAccess):                 # (p^.field has a DerefExpr there)
+        if not isinstance(expr.object, Identifier):
+            yield from read_names(expr.object)
+    elif isinstance(expr, DerefExpr):
+        yield from read_names(expr.pointer)
+    elif isinstance(expr, CallExpr):
+        for a in expr.args:
+            if a is not None:
+                yield from read_names(a)
+    elif isinstance(expr, (StructLiteral, ListInit)):
+        for v in expr.values:
+            yield from read_names(v)
 
 
 def mark_initialized_from_lhs(
@@ -316,11 +296,17 @@ def _const_storage(node, symtab, type_of) -> tuple[Symbol, bool] | None:
 
 
 def _const_storage_of_address(expr, symtab, type_of) -> tuple[Symbol, bool] | None:
-    """(constant, True) when expr is the address of (a part of) a constant."""
-    from ast_nodes import UnaryExpr, UnOp
+    """(constant, True) when expr is the address of (a part of) a constant: `@c`, also the name of a constant array (ARR-23)."""
+    from ast_nodes import Identifier, UnaryExpr, UnOp
     if isinstance(expr, UnaryExpr) and expr.op == UnOp.ADDROF:
         found = _const_storage(expr.expr, symtab, type_of)
         return (found[0], True) if found else None
+    if isinstance(expr, Identifier):
+        try:
+            sym = symtab.lookup(expr.name)
+        except KeyError:
+            return None
+        return (sym, True) if sym.is_array and (sym.is_const or sym.is_read_only) else None
     return None
 
 
@@ -572,6 +558,18 @@ def check_default_values(tc, params, param_types: list, routine: str) -> None:
 # ---------------------------------------------------------------------------
 
 # True for the name of an array (array variable, array field, row of a multidimensional array).
+# Whether two values can be compared when one of them is an address (PTR-10).
+def address_comparable(left, left_node, right, right_node) -> bool:
+    """An address (pointer, array, array field, string: kind ADDR) is compared with an address, a WORD or the number 0; also the
+    variable of a FOR loop with its bound."""
+    from ast_nodes import IntLiteral
+    from sema_types import ExprKind
+    if ExprKind.ADDR not in (left.kind, right.kind):
+        return True
+    other, node = (right, right_node) if left.kind == ExprKind.ADDR else (left, left_node)
+    return other.kind == ExprKind.ADDR or other.sem_type.base == "WORD" or isinstance(node, IntLiteral) and node.value == 0
+
+
 def is_array_name(expr, t, symtab) -> bool:
     """Such an expression is an address, but not the value of a pointer variable."""
     from ast_nodes import FieldAccess, Identifier, SubscriptExpr
@@ -733,8 +731,8 @@ def validate_body_exprs(
         except SemanticError as e:
             raise_with_stmt_info(e, stmt)
 
-    def _check_value(expr, stmt, what: str) -> None:
-        """Type check of a condition or bound: it cannot be a struct, and a constant has at most 32 bits (EXPR-8)."""
+    def _check_value(expr, stmt, what: str):
+        """Type check of a condition or bound: it cannot be a struct, and a constant has at most 32 bits (EXPR-8).  Its ExprType."""
         found = validate_expr_fn(expr, stmt)
         try:
             check_is_value(found.sem_type, expr, what)
@@ -742,6 +740,7 @@ def validate_body_exprs(
                 fitting_value(found.constant.value, 4, expr)
         except SemanticError as e:
             raise_with_stmt_info(e, stmt)
+        return found
 
     def _check_uninit(expr, stmt) -> None:
         """check_uninitialized with stmt source-location attached on error."""
@@ -809,21 +808,27 @@ def validate_body_exprs(
 
         elif isinstance(st, ForStmt):
             _check_const_write(st.var, st)
-            loop_t: SemType = validate_expr_fn(st.var, st, read_check_enabled=False).sem_type
+            var_info = validate_expr_fn(st.var, st, read_check_enabled=False)
+            loop_t: SemType = var_info.sem_type
+            if is_array_name(st.var, var_info, symtab) or loop_t.is_struct and not loop_t.is_pointer:     # FOR-8
+                raise SemanticError("FOR loop variable must be a number or a pointer", node=st.var)
             _check_stored(st.start, loop_t, st)          # (types the start)
             _check_uninit(st.start, st)
-            _check_value(st.end, st, "FOR bound")
-            _check_uninit(st.end, st)
-            if st.step is not None:
-                _check_value(st.step, st, "FOR step")
-                _check_uninit(st.step, st)
-            # Mark the loop variable as initialized before entering the body.
+            # The start is assigned first: the bound, the step and the body can read the variable (FOR-6)
             try:
                 loop_sym = symtab.lookup(st.var.name)
                 if loop_sym.proc_name == routine_name:
                     initialized.add(loop_sym.name.upper())
             except Exception:
                 pass
+            end_info = _check_value(st.end, st, "FOR bound")
+            if not address_comparable(var_info, st.var, end_info, st.end):        # (the loop compares them, PTR-10)
+                raise_with_stmt_info(SemanticError("Invalid pointer comparison", node=st.end), st)
+            _check_uninit(st.end, st)
+            if st.step is not None:
+                if _check_value(st.step, st, "FOR step").kind == ExprKind.ADDR:          # (sema_types)
+                    raise_with_stmt_info(SemanticError("FOR step must be a number, not an address", node=st.step), st)
+                _check_uninit(st.step, st)
             _check_body(st.body, initialized, _Exits())
             check_for_bounds(st, loop_t, symtab)
 

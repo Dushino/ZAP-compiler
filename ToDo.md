@@ -547,6 +547,64 @@ Found in step 17 (changes that must not change the result, 2026-12-22):
     segment ZEROPAGE (126 free from $82), ld65 rejects the program ("Segment 'ZEROPAGE' overflows memory area 'ZP'"). Found by
     `check_invariance.py --change literals` (`statements:table-of-128-values`). The rest has to go into BSS (or an error with a place,
     never code that ld65 rejects)
+
+Found in step 18 (damaged programs, `tests/check_damage.py --count 20`, 18 480 programs: no exception, no hang, every error with a
+place, all accepted code assembled; 8 differences with the interpreter, 2026-12-22):
+
+[x] (DONE 2026-12-22: the compiler is right: the base type stands in front of the name (`enum word E`), a second name is the first member, LEX-13; the interpreter guessed a type from two names in one line, now only `byte` / `word` / `long` there; `enums.zap:members-in-the-line-of-the-name`)
+    **`enum Light Light` is accepted**: a second name behind the name of an enum is its base type, which has to be `byte` or `word`
+    (ENUM-1, ENUM-2); the compiler accepts any name there in silence (also `enum E E`)
+[x] (DONE 2026-12-22: `DeclarationAnalyzer` defines a local before its initializer is checked; `_reads_itself()` keeps the message of fail/034 for a scalar or pointer; a struct copies itself, `@w` is allowed; DECL-13 and the reference say it; 4 cases in `declarations.zap`)
+    **A local variable is not visible in its own initializer**: with a global `c`, `byte c = c + 1` in a routine silently uses the
+    global (the interpreter, as in C: the local, read before it has a value); `Pt s = s` copies the global struct. Without a global,
+    `Pt s = s` is "Undefined variable 'S'" (as in C a struct copies itself; DECL-12: a local struct counts as initialized). Decided
+    as in C: the local is visible from its own initializer on; a scalar read there keeps the message "Undefined variable 'C'" of the
+    frozen fail/034 until step 19. The rule is in no document: write it down (DECL-3)
+[x] (DONE 2026-12-22: "FOR loop variable must be a number or a pointer" for an array or a struct, FOR-8 (+-); `loops.zap:array-as-the-variable-of-a-loop`, `struct-as-…`)
+    **`for grid = 0 to 100` with an array `grid` is accepted** (FOR-8: the variable of a loop is a number or a pointer)
+[x] (DONE 2026-12-22: the compiler is right: ASSIGN-1, `w += img` is `w = w + img`, a number plus an address (PTR-6 forbids `p + q`, `*` …); the interpreter checks and executes it as `w + img` now, TYPE-9 for a byte; `statements.zap:address-added-to-a-word`, `…-to-a-byte`)
+    **`w += img` with a word `w` and an array `img` is accepted**, the interpreter says PTR-6 ("a number is necessary, not byte ^"):
+    check PTR-6 and what `w = w + img` and `w += @img` do in both
+[x] (DONE 2026-12-22: the old form `^byte p` exists in the compiler only for locals (the frozen pass/246 uses it); the interpreter allows it only there now; PTR-1 and the reference describe it; `pointers.zap:old-form-of-a-local-pointer`, `…-global-pointer`. Question for the user at step 19: drop the old form together with test 246?)
+    **The interpreter accepts `byte p^` and `^ byte^p` as global declarations** (the compiler: "Expected declaration, PROC, FUNC,
+    STRUCT, or UNION"): a `^` behind the name or in front of the type
+With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
+
+[x] (DONE 2026-12-22: "A pointer has no fields: write '^' in front of '.'" for a pointer variable and a pointer field; `structs.zap:field-behind-a-pointer-field-without-a-caret`, `…-variable-…`)
+    **`first.next.n` with a pointer field `next` is accepted and reads wrong bytes** (26 or 28 instead of 2): a field behind a
+    pointer needs `^` (STRUCT-8; the interpreter: "struct NODE ^ has no fields")
+[x] (DONE 2026-12-22: `_const_storage_of_address()` takes the name of a constant array as its address; `declarations.zap:write-through-the-name-of-a-constant-array`, `write-behind-…`)
+    **`(KA + 1)^ = 0` with the name of a constant array is accepted** (CONST-5 forbids `(@KA + 1)^ = 0`; the name is the same
+    address, ARR-23)
+[x] (DONE 2026-12-22: "Invalid character 'w' in number" at the character, as the interpreter, LEX-8 (+-); the frozen fail/068 and 113 keep their messages; `lexer.zap:letters-behind-a-number`, `digit-behind-a-binary-number`)
+    **A number with letters directly behind it is accepted**: `0b101word w4 = 123` is read as `0b101` and a new declaration (as in
+    C an error; the interpreter: LEX-8 "this character does not belong to the number"), also `…long`
+[x] (DONE 2026-12-22: "FOR step must be a number, not an address"; `loops.zap:address-as-a-step`)
+    **An address as the step of a FOR loop is accepted**: `step w` with an array `w` (the interpreter: PTR-6, a number is necessary)
+[x] (DONE 2026-12-22: one `address_comparable()` for comparisons and FOR bounds: "Invalid pointer comparison", also a pointer up to a small number; FOR-9 (+-); `loops.zap:string-as-the-bound-of-a-byte`, `pointer-up-to-a-small-number`)
+    **An address as the bound of a loop over a byte is accepted**: `for i = 0 to "x"` (PTR-10: a pointer is compared with pointers,
+    words and 0)
+[x] (DONE 2026-12-22: checked as the expression and generated with its result dropped; a `peek()` nobody uses still reads (also with -O1); the interpreter checks and executes it as an expression; `calls.zap:built-in-functions-as-statements`, `peek-as-a-statement-reads`)
+    **A built-in function as a statement is "Undefined function 'LOW'"** (also SIZEOF, PEEK): CALL-3 allows a call as a statement,
+    its result is not used; the interpreter accepts it but ends with a KeyError when it executes it
+[x] (DONE 2026-12-22: the variable counts as initialized behind the start; FOR-6 and the reference say the order; `loops.zap:variable-of-the-loop-in-its-bound-and-step`, `local-variable-of-the-loop-in-its-bound`)
+    **`for i = 0 to i` is "Use of uninitialized variable 'I'"**: the start is assigned before the bound is evaluated (both do so:
+    `for i = 0 to i + 3` with i = 5 runs 3 times), so the bound and the step can read the variable of the loop
+[x] (DONE 2026-12-22: a union without fields (rejected before) gives no exception in its list)
+    The interpreter ends with StopIteration for a union with a field `byte b[]` (no size) and a list for it
+[x] (DONE 2026-12-22: an element has the direction of its array in `check_port()`; `ports.zap:read-of-an-element-of-a-write-only-port-union`)
+    The interpreter accepts reading an element of an array field of a `port union … #WR` (`r = dev.b[1]`); a scalar field is
+    rejected (PSTRUCT-1)
+[x] (DONE 2026-12-22: a call in parentheses is no call statement; `calls.zap:call-in-parentheses-as-a-statement`)
+    The interpreter accepts a statement in parentheses without `^`: `(low(r))` followed by `r = 2` (the compiler: "Expected '^'
+    after parenthesized expression in assignment target")
+[x] (DONE 2026-12-22: "too large for the memory", not counted as a failure)
+    `check_damage.py`: an ld65 error "overflows memory area" is a program that does not fit into the memory of the configuration
+    (an array of 65 520 bytes is allowed, ARR-12), not a fault of the code: count it apart
+[x] (DONE 2026-12-22: the parser rejects them without `port` or `#PORT`, the interpreter, too; `ports.zap:direction-of-an-ordinary-union`, `…-struct`)
+    **`#RD` / `#WR` behind the name of an ordinary struct or union are accepted** (found with the damaged case
+    `ports:read-of-an-element-of-a-write-only-port-union`, `port` deleted): PORT-6 says they need `port`; the compiler ignores them in
+    silence, the interpreter applies them to the fields
 [ ] `generated_tests/docs/check_docs.py` counts the port struct of ZAP_LANGUAGE_REFERENCE.md:3309 as "ACCEPTED although documented as
     error": its comments say what would be a compile error, the declarations are right (the same at HEAD; the check should look for
     `ERROR` behind a statement, not for "error" in any comment)

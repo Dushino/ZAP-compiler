@@ -252,10 +252,10 @@ class Parser:
         return program
 
 
-    def _parse_structlike_body(self, kind_name: str) -> tuple:
+    def _parse_structlike_body(self, kind_name: str, port_prefix: bool = False) -> tuple:
         """Parse the shared body of struct/union definitions after the name has been consumed.
         Returns (name, fields, is_port, port_rd, port_wr, noexport, export, start_line, start_col).
-        `kind_name` is "struct" or "union" — used only in error messages.
+        `kind_name` is "struct" or "union" — used only in error messages.  port_prefix: `port` stands in front of it.
         """
         start_line: int = self.cur.line
         start_col: int = self.cur.col
@@ -285,6 +285,8 @@ class Parser:
             else:
                 self.error(f"Unsupported {kind_name} modifier '{val}'")
             self.advance()
+        if (port_rd or port_wr) and not (is_port or port_prefix):       # PORT-6
+            raise SyntaxError("#RD and #WR modifiers are only valid on PORT declarations", line=start_line, col=start_col)
 
         fields = []
         seen_names: set[str] = set()
@@ -389,7 +391,7 @@ class Parser:
         sl, sc = self.cur.line, self.cur.col  # position of 'struct' keyword
         self.expect(TOK_KEYWORD, "STRUCT")
         name, fields, is_port, port_rd, port_wr, noexport, export, _, _ = \
-            self._parse_structlike_body("struct")
+            self._parse_structlike_body("struct", port_prefix)
         is_port = is_port or port_prefix
         return StructDef(
             name, fields,
@@ -404,7 +406,7 @@ class Parser:
         sl, sc = self.cur.line, self.cur.col  # position of 'union' keyword
         self.expect(TOK_KEYWORD, "UNION")
         name, fields, is_port, port_rd, port_wr, noexport, export, _, _ = \
-            self._parse_structlike_body("union")
+            self._parse_structlike_body("union", port_prefix)
         is_port = is_port or port_prefix
         return StructDef(
             name, fields,
@@ -1335,6 +1337,8 @@ class Parser:
 
 
         if self.cur.type == TOK_NUMBER:
+            if self.cur.error:                  # (LEX-8: a letter behind the number, reported where the number is a value)
+                raise SyntaxError(self.cur.error, line=self.cur.line, col=self.cur.error_col)
             val: str = self.cur.value
             num_line: int = self.cur.line
             num_col: int = self.cur.col

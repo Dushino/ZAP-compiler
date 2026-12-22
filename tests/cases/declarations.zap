@@ -866,13 +866,44 @@ end
 ;; error 4:14: Use of uninitialized variable 'A'
 
 ;; case local-in-its-own-initializer  rule: DECL-13
-; The local is not known yet in its own initializer (in C it would be known without a value: rejected as well).
+; As in C the local is known in its own initializer, without a value yet (the message is the one of the older test fail/034).
 byte r
 proc main()
     byte b = b + 1
     r = b
 end
 ;; error 4:14: Undefined variable 'B'
+
+;; case local-hides-a-global-in-its-own-initializer  rule: DECL-13, LEX-4
+; As in C the initializer means the local, not the global of the same name.
+byte c = 5
+byte r
+proc main()
+    byte c = c + 1
+    r = c
+end
+;; error 5:14: Undefined variable 'C'
+
+;; case struct-copied-into-itself  rule: DECL-13, DECL-12
+; A local struct counts as initialized: it can be its own initializer, as in C (it reads its own bytes, so it is only compiled).
+struct Pt
+    byte x
+    byte y
+end
+proc main()
+    Pt s = s
+end
+;; compile
+
+;; case address-of-a-local-in-its-own-initializer  rule: DECL-13, ADDR-1
+; `@w` reads nothing: w holds its own address, poke() writes its low byte.
+byte r
+proc main()
+    word w = @w
+    poke(w, 7)
+    r = low(w)
+end
+;; expect r = 7
 
 ;; case local-declared-below-an-initializer  rule: DECL-13, DECL-3
 ; A name below is not known yet, as in C.
@@ -1028,6 +1059,21 @@ proc main()
     CM[1][2] = 5
 end
 ;; error 3:5: Cannot assign to element of const array 'CM'
+
+;; case write-through-the-name-of-a-constant-array  rule: CONST-5, ARR-23
+; the name of an array is its address, as @KA
+const byte KA[3] = {1, 2, 3}
+proc main()
+    (KA + 1)^ = 0
+end
+;; error 4:5: Cannot write through pointer to const 'KA'
+
+;; case write-behind-the-name-of-a-constant-array  rule: CONST-5, ARR-23
+const byte KA[3] = {1, 2, 3}
+proc main()
+    KA^ = 1
+end
+;; error 3:5: Cannot write through pointer to const 'KA'
 
 ;; case write-through-a-moved-address-of-a-constant  rule: CONST-2, PTR-7
 const byte CA[4] = {1, 2, 3, 4}

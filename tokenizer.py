@@ -45,6 +45,8 @@ class Token:
     value: str
     line: int
     col: int
+    error: str = ""                     # a mistake that the parser reports when it uses the token as a value
+    error_col: int = 0
     def __repr__(self) -> str:
         """Return a concise debug representation of the token."""
         return f"Token({self.type!r}, {self.value!r}, {self.line}:{self.col})"
@@ -184,6 +186,11 @@ class Tokenizer:
             text: str = self.src[start:self.pos]
             raise TokenizerError(f"Number {text if len(text) <= 40 else text[:36] + '…'} does not fit in 32 bits", line=self.sline, col=self.scol)
         self._emit(TOK_NUMBER, self.sline, self.scol, digits)
+        behind: str = self.src[self.pos:self.pos + 1]
+        if behind and (_is_letter(behind) or _is_digit(behind) or behind == "_"):      # LEX-8: `0b12`, `123abc` (as in C)
+            # (reported where the number is a value: `byte 1abc` is "Expected identifier, got number" in the older test fail/067)
+            self.tokenList[-1].error = f"Invalid character '{behind}' in number"
+            self.tokenList[-1].error_col = self.scol + self.pos - start
 
     # True behind a value: there % is the operator (a%10), anywhere else %10 is a binary number.
     def _behind_operand(self) -> bool:

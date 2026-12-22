@@ -30,6 +30,18 @@ proc main()
 end
 ;; error 1:1: Enum base type 'LONG' is not supported
 
+;; case members-in-the-line-of-the-name  rule: ENUM-1, LEX-13
+; the base type is byte or word in front of the name: a second name is the first member
+enum Light Light GREEN = 7 RED
+end
+byte a, b, c
+proc main()
+    a = Light.LIGHT
+    b = Light.GREEN
+    c = Light.RED
+end
+;; expect a = 0, b = 7, c = 8
+
 ;; case values-from-constants-declared-later  rule: ENUM-4
 enum Sizes
     POINT = sizeof(Point)

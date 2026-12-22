@@ -468,12 +468,26 @@ class DeclarationAnalyzer:
             force_zp=force_zp,
             force_bss=force_bss,
         )
-        # Initializers of globals are checked when all functions are known (check_initializers).  A local is not known in its
-        # own initializer yet: "Undefined variable" (DECL-13, the older test fail/034 expects it)
+        # Initializers of globals are checked when all functions are known (check_initializers).  As in C a local is known in
+        # its own initializer and hides a global of its name there (DECL-13)
+        self.symtab.define(sym, node=d)
         if self.global_symtab is not None:
+            self._reads_itself(d, sym)
             self._check_initializer(d, sem_type, cast(list[int], array_dims))
 
-        self.symtab.define(sym, node=d)
+    # A local scalar or pointer that its own initializer reads.
+    @staticmethod
+    def _reads_itself(d: Declarator, sym: Symbol) -> None:
+        """It has no value yet (DECL-13); an array or a struct counts as initialized (DECL-12).  The message is the one that the older
+        test fail/034 expects (`byte c = a + b + c`)."""
+        from ast_walker import initializer_exprs
+        from sema_shared import read_names
+        if sym.is_array or sym.is_const or sym.address is not None or sym.type.is_struct and not sym.type.is_pointer:
+            return
+        for value in initializer_exprs(d.initializer):
+            for node in read_names(value):
+                if node.name.upper() == sym.name.upper():
+                    raise SemanticError(f"Undefined variable '{node.name}'", node=node)
 
     # Value of a scalar constant as it is stored.
     def _scalar_constant(self, d: Declarator, expr: Expr, t: SemType, symtab) -> int:

@@ -65,6 +65,9 @@ values (other names, also those of the compiler; another zero page; dead code; m
 file, a module or in reverse order; constants and numbers as variables) and runs it in all 4 variants; run it after changing names,
 the placement of variables or the code generation. A name that the compiler invents for a hidden variable starts with `_` (a user's
 name cannot). The runner compiles a case without `-cfg` / `-ZPSTART` with `-cfg cfg/my_atari.cfg`, the configuration it links with.
+`python3 tests/check_damage.py [--count N] [--seed S] [CASES]` (~15 s) deletes, doubles, exchanges or replaces tokens of the cases: an
+error with a place or code that ca65 / ld65 accept, never a Python exception; differences with the interpreter are listed. Run it
+after changing the parser or the checks.
 `make measure` prints what the tests are worth; `python3 tests/measure/measure.py coverage FILE` lists branches without a test, `… messages` messages
 without a test, `… faults --count 0 FILE` planted faults that nobody notices (`--suite cases` = the cases and `tests/programs`, a fixed
 choice of programs of the matrices, of loopfuzz.py and of loopmix.py judged by the interpreter; `tests/programs/make_programs.py` writes them again

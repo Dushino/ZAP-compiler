@@ -283,8 +283,14 @@ The order follows the risk: first where there is no model today.
       (`RETBUF_F`) had names that a user can give to a variable, which was then overwritten (now `_FOR_END_1`, `_RETBUF_F`). The
       runners compiled without `-cfg` but linked with `cfg/my_atari.cfg`: 140 globals gave code that ld65 rejects; the cases are
       compiled with the configuration now.
-- [ ] **18. Damaged programs:** delete, double and exchange tokens of valid programs. The compiler must report an error with a
-      position or write code that ca65 accepts; no Python exception.
+- [x] **18. Damaged programs:** delete, double and exchange tokens of valid programs. The compiler must report an error with a
+      position or write code that ca65 accepts; no Python exception. (2026-12-22)
+      *Result:* `tests/check_damage.py` deletes, doubles, exchanges or replaces a token of every case and asks the interpreter,
+      too. 93 871 damaged programs (seeds 1 to 3): never a Python exception, a hang, an error without a place or code that ca65
+      rejects. The differences with the interpreter found 11 bugs of the compiler (among them `first.next.n` without `^`, which
+      read wrong bytes, an array or struct as the variable of a loop, letters behind a number, writes through the name of a
+      constant array, a local that did not hide a global in its own initializer, `#RD` / `#WR` at an ordinary struct) and 8 of
+      the interpreter; all are fixed with cases. Both rejecting in different lines (about 5 %) is the order of their checks.
 
 ### Part E — Change over
 

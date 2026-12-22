@@ -231,6 +231,8 @@ class Machine:
                 assert address is not None and value is not None
                 where, what = self.together([address, value], [lambda: self.value(address), lambda: self.converted(BYTE, value)])
                 self.memory.store(self.behind(where, BYTE), what)
+            case t.CallStatement(call=call) if call not in self.checker.infos:     # CALL-3: LOW(), PEEK() … as a statement
+                self.value(call)
             case t.CallStatement(call=call):
                 self.evaluate_call(call)
             case t.Return():
@@ -340,6 +342,9 @@ class Machine:
         if isinstance(kind, PointerKind):
             (spot, old), distance = self.together([target, value], [place_and_value, lambda: self.value(value, 2)])
             result = self.moved(old, distance, kind, -1 if statement.op == "-" else 1)
+        elif isinstance(given := self.checker.decayed(value), PointerKind):         # `w += p`: the address moved by w elements, as `w + p`
+            (spot, old), address = self.together([target, value], [place_and_value, lambda: self.value(value)])
+            result = self.moved(address, old, given, 1)
         else:
             given = self.checker.kinds[value]
             size = max(kind.size, given.size if isinstance(given, NumberKind) else 2)

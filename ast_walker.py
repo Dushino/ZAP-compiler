@@ -342,8 +342,8 @@ def walk_initializer(
 
 # Built-in functions that neither write memory nor call user code.
 PART_BUILTINS: frozenset[str] = frozenset({'LOW', 'HIGH', 'LOWW', 'HIGHW', 'SIZEOF'})   # a part of a value, or a constant
-_PURE_BUILTINS: frozenset[str] = PART_BUILTINS | {'PEEK'}
-BUILTIN_CALLS: frozenset[str] = _PURE_BUILTINS | {'POKE'}       # no routine is called for them
+PURE_BUILTINS: frozenset[str] = PART_BUILTINS | {'PEEK'}
+BUILTIN_CALLS: frozenset[str] = PURE_BUILTINS | {'POKE'}       # no routine is called for them
 
 
 # Names (upper-case) of variables used as the root of an @ operand in a routine.
@@ -419,7 +419,7 @@ def stmts_may_write(name: str, stmts: list, pointers: bool, calls: Callable[[str
 
     def _on_call(node) -> None:
         callee = node.name.upper()
-        if callee not in _PURE_BUILTINS and (pointers if callee == "POKE" else calls(node.name)):
+        if callee not in PURE_BUILTINS and (pointers if callee == "POKE" else calls(node.name)):
             found[0] = True
 
     def _on_unary(node) -> None:

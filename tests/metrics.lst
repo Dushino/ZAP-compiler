@@ -34,6 +34,7 @@ builtins:poke-writes-one-byte                                42/65 50/73 42/65 4
 calls:address-with-a-call                                    206/359 218/371 173/303 181/311
 calls:all-kinds-of-waiting-arguments                         454/1461 502/1537 341/1170 349/1182
 calls:array-parameter                                        163/368 165/370 140/317 142/319
+calls:built-in-functions-as-statements                       66/99 70/103 49/80 53/84
 calls:call-inside-of-a-struct-literal                        520/3266 546/3322 478/3169 491/3182
 calls:called-through-asm                                     191/612 197/626 180/586 188/602
 calls:const-struct-argument-waits                            153/393 155/399 138/370 142/378
@@ -77,6 +78,7 @@ calls:variables-beside-a-call                                123/256 125/258 107
 calls:word-and-address-arguments-for-a-pointer-parameter     66/141 70/149 62/137 66/145
 calls:words-beside-a-call                                    148/238 150/240 128/206 130/208
 declarations:address-behind-the-initializer                  35/52 35/52 35/52 35/52
+declarations:address-of-a-local-in-its-own-initializer       23/38 25/41 23/38 25/41
 declarations:branch-that-returns                             30/49 31/49 13/23 14/23
 declarations:bss-for-an-array-of-pointers                    35/54 37/56 29/46 31/48
 declarations:constants-of-every-kind                         67/88 71/92 66/88 70/92
@@ -124,6 +126,7 @@ enums:complement-in-the-width-of-the-base-type               19/30 19/30 17/28 1
 enums:local-pointer-named-like-an-enum                       11/20 11/20 11/20 11/20
 enums:members-above                                          11/20 11/20 11/20 11/20
 enums:members-as-constants                                   60/77 61/77 60/77 61/77
+enums:members-in-the-line-of-the-name                        17/28 19/30 17/28 19/30
 enums:negative-value                                         19/30 19/30 19/30 19/30
 enums:one-member-name-in-two-enums                           15/25 15/25 15/25 15/25
 enums:values-from-constants-declared-later                   19/30 19/30 19/30 19/30
@@ -270,6 +273,7 @@ loops:large-steps-in-a-row-of-a-large-array                  452/41336 476/41380
 loops:large-steps-over-a-large-array                         348/29395 370/29409 281/21041 291/21051
 loops:last-page-with-elements-of-three-bytes                 274/214561 296/223297 214/168921 226/175108
 loops:last-value-at-the-top-of-the-type                      316/2027 336/2055 236/1409 244/1421
+loops:local-variable-of-the-loop-in-its-bound                42/82 46/86 20/45 22/47
 loops:long-counter-as-an-index                               33/166 35/168 29/130 30/132
 loops:long-elements-in-a-loop                                185/9749 202/9812 179/9696 183/9716
 loops:loop-left-by-break                                     27/138 31/140 22/104 26/106
@@ -310,6 +314,7 @@ loops:two-arrays-with-one-index                              146/20241 152/20259
 loops:two-distant-elements-of-a-large-array                  243/51318 253/51734 215/41486 216/41688
 loops:value-behind-the-loop                                  41/131 44/133 31/85 31/85
 loops:variable-changed-in-the-body                           25/132 29/136 22/95 22/95
+loops:variable-of-the-loop-in-its-bound-and-step             49/126 51/128 26/75 28/77
 loops:variable-step-counts-upwards                           80/275 89/283 74/253 74/245
 loops:volatile-array-in-a-loop                               172/62773 188/66079 149/53157 155/54073
 loops:volatile-counter-is-read-for-every-access              108/68113 118/69519 99/55001 105/57105
@@ -741,6 +746,7 @@ pointers:low-of-an-array-name                                55/73 56/73 45/61 4
 pointers:negative-distance                                   64/98 64/98 57/89 57/89
 pointers:negative-distance-of-structs                        202/1059 206/1063 196/1050 199/1050
 pointers:number-plus-pointer-and-pointer-minus-number        84/216 84/216 80/210 84/216
+pointers:old-form-of-a-local-pointer                         31/49 33/51 27/43 29/45
 pointers:only-the-first-pointer-is-read                      90/64 95/68 74/61 77/63
 pointers:pointer-at-a-fixed-address                          33/51 37/56 33/51 37/56
 pointers:pointer-field-into-long                             117/242 124/246 92/211 99/218
@@ -1016,6 +1022,7 @@ runner:static-of-a-routine                                   39/97 41/99 31/72 3
 runner:two-files                                             119/884 125/890 104/856 108/859
 runner:values                                                129/377 131/379 126/375 128/377
 runner:warning                                               11/20 11/20 9/18 11/20
+statements:address-added-to-a-word                           101/159 105/163 91/141 93/143
 statements:an-empty-last-case                                33/125 38/129 30/98 31/98
 statements:break-and-continue-after-an-inner-loop            259/1326 292/1365 203/908 211/914
 statements:break-behind-a-switch                             35/188 40/192 30/132 30/132

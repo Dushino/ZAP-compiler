@@ -361,6 +361,8 @@ class Checker:
     def complete_struct(self, info: StructInfo) -> None:
         """STRUCT-1: one after the other without gaps; UNION-1: all at the beginning."""
         node, kind = info.node, info.kind
+        if not node.port and "PORT" not in node.modifiers and node.modifiers & {"RD", "WR"}:     # (#PORT: the old form, PORT-8)
+            raise Rejected("PORT-6", node.place, "#RD and #WR need port")
         offset = 0
         fields: dict[str, tuple[int, Kind]] = {}
         for part in node.fields:
@@ -544,6 +546,8 @@ class Checker:
                     raise Rejected("FN-8", call.place, "poke() has an address and a value")
                 self.check_address(address, "FN-8")
                 self.check_argument(None, value, BYTE, "FN-8")
+            case t.CallStatement(call=call) if call.name in BUILTIN:          # CALL-3: LOW(), PEEK() … as a statement, an expression
+                self.check(call)
             case t.CallStatement(call=call):
                 self.check_call(call, as_statement=True)
             case t.Return():
@@ -685,6 +689,9 @@ class Checker:
             if statement.op not in ("+", "-"):
                 raise Rejected("ASSIGN-4", statement.place, "a pointer can only be moved")
             self.check_offset(value)
+        elif statement.op == "+" and isinstance(self.decayed(value), PointerKind):     # ASSIGN-1: `w += p` is `w = w + p` (PTR-6)
+            if kind.size == 1:
+                raise Rejected("TYPE-9", value.place, "an address does not fit into a byte")
         else:
             self.check_number(value)
             if statement.op in ("/", "%") and self.is_zero(value):
@@ -730,7 +737,10 @@ class Checker:
 
     # Access to a port in the wrong direction.
     def check_port(self, e: t.Expr, only: str, missing: str) -> None:
-        """PORT-5, PSTRUCT-1 to 3: the modifier of the field, else of the instance, else of the struct."""
+        """PORT-5, PSTRUCT-1 to 3: the modifier of the field, else of the instance, else of the struct.  An element has the
+        direction of its array."""
+        while isinstance(e, t.Index):
+            e = e.base
         name, part = (e, None) if isinstance(e, t.Name) else (e.base, e.name) if isinstance(e, t.Field) and isinstance(e.base, t.Name) else (None, None)
         info = self.infos.get(name) if name is not None else None
         if not isinstance(info, VariableInfo):
@@ -849,7 +859,7 @@ class Checker:
             return [slot for (at, part), v in zip(parts, value.values) for slot in self.list_slots(part, v, at)]
         if len(value.values) != 1:
             raise Rejected("UNION-3", value.place, "a union has one value")
-        name = value.field or next(iter(kind.fields))
+        name = value.field or next(iter(kind.fields), "")      # (no field: the union itself was rejected already)
         if name not in kind.fields:
             raise Rejected("UNION-3", value.place, f"there is no field {name}")
         _at, part = kind.fields[name]

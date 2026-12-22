@@ -208,3 +208,32 @@ proc main()
     r = u.HW
 end
 ;; error 7:11: Read from write-only port
+
+;; case read-of-an-element-of-a-write-only-port-union  rule: PSTRUCT-1, UNION-2
+; an element of an array field has the direction of the field
+port union Reg #WR
+    word w
+    byte b[2]
+end
+Reg dev @ $9000
+byte r
+proc main()
+    r = dev.b[1]
+end
+;; error 9:9: Read from write-only port
+
+;; case direction-of-an-ordinary-union  rule: PORT-6
+union Reg #WR
+    word w
+end
+proc main()
+end
+;; error 1:7: #RD and #WR modifiers are only valid on PORT declarations
+
+;; case direction-of-an-ordinary-struct  rule: PORT-6
+struct S #RD
+    byte a
+end
+proc main()
+end
+;; error 1:8: #RD and #WR modifiers are only valid on PORT declarations

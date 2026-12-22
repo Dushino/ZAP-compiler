@@ -1534,6 +1534,27 @@ proc main()
 end
 ;; expect third = 3, first = 1
 
+;; case address-added-to-a-word  rule: ASSIGN-1, PTR-6
+; `w += arr` is `w = w + arr`: the address of the array moved by w elements
+word arr[4]
+word w = 3, v = 3, base, dw, dv
+proc main()
+    base = @arr
+    w += arr
+    v = v + arr
+    dw = w - base
+    dv = v - base
+end
+;; expect dw = 6, dv = 6
+
+;; case address-added-to-a-byte  rule: ASSIGN-1, TYPE-9
+byte img[4]
+byte b = 1
+proc main()
+    b += img
+end
+;; error 4:5: An address does not fit into a BYTE, use LOW() or HIGH()
+
 ;; case pointer-times-assigned  rule: ASSIGN-4
 byte ^p
 proc main()

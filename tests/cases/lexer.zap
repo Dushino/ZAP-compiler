@@ -261,6 +261,19 @@ proc main()
 end
 ;; expect r1 = 7, r2 = 6, r3 = 3, r4 = 7, r5 = 2
 
+;; case letters-behind-a-number  rule: LEX-8
+; as in C: `0b101word` is no number followed by a new declaration
+word w1 = 0b101word w2 = 5
+proc main()
+end
+;; error 2:16: Invalid character 'w' in number
+
+;; case digit-behind-a-binary-number  rule: LEX-8
+byte b = 0b12
+proc main()
+end
+;; error 1:13: Invalid character '2' in number
+
 ;; case hexadecimal-without-digits  rule: LEX-8
 byte a = $
 proc main()

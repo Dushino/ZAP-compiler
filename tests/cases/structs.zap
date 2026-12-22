@@ -415,6 +415,30 @@ proc main()
 end
 ;; error 5:5: Struct 'REC' has 2 field(s) but 1 value(s) provided
 
+;; case field-behind-a-pointer-field-without-a-caret  rule: STRUCT-8
+struct Node
+    byte n
+    Node ^next
+end
+Node last = {2, 0}
+Node first = {1, @last}
+byte r
+proc main()
+    r = first.next.n
+end
+;; error 9:20: A pointer has no fields: write '^' in front of '.'
+
+;; case field-behind-a-pointer-variable-without-a-caret  rule: STRUCT-8
+struct Node
+    byte n
+end
+Node x = {2}
+Node ^p = @x
+proc main()
+    p.n = 3
+end
+;; error 7:7: A pointer has no fields: write '^' in front of '.'
+
 ;; case unknown-field  rule: STRUCT-8
 struct Rec
     byte a

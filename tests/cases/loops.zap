@@ -90,6 +90,73 @@ proc main()
 end
 ;; expect n1 = 5, n2 = 6, n3 = 8, n4 = 4
 
+;; case array-as-the-variable-of-a-loop  rule: FOR-8
+word grid[3]
+proc main()
+    for grid = 0 to 3
+    end
+end
+;; error 3:9: FOR loop variable must be a number or a pointer
+
+;; case struct-as-the-variable-of-a-loop  rule: FOR-8
+struct Pt
+    byte x
+end
+Pt s
+proc main()
+    for s = 0 to 3
+    end
+end
+;; error 6:9: FOR loop variable must be a number or a pointer
+
+;; case address-as-a-step  rule: FOR-9, PTR-6
+word w[4]
+byte i
+proc main()
+    for i = 0 to 3 step w
+    end
+end
+;; error 4:25: FOR step must be a number, not an address
+
+;; case string-as-the-bound-of-a-byte  rule: FOR-9, PTR-10
+byte i
+proc main()
+    for i = 0 to "x"
+    end
+end
+;; error 3:18: Invalid pointer comparison
+
+;; case pointer-up-to-a-small-number  rule: FOR-8, PTR-10
+; the loop compares its variable with the bound: a pointer only with pointers, words and 0
+byte ^p
+proc main()
+    for p = 0 to 100
+    end
+end
+;; error 4:18: Invalid pointer comparison
+
+;; case variable-of-the-loop-in-its-bound-and-step  rule: FOR-6
+; the start is assigned first, then the bound and the step are evaluated
+byte i = 5, n = 0
+proc main()
+    for i = 1 to i + 3 step i
+        n += 1
+    end
+end
+;; expect n = 3
+
+;; case local-variable-of-the-loop-in-its-bound  rule: FOR-6, DECL-11
+byte r
+proc main()
+    byte i
+    byte n = 0
+    for i = 0 to i + 2
+        n += 1
+    end
+    r = n
+end
+;; expect r = 2
+
 ;; case step-and-default-step  rule: FOR-2
 byte i, with_step, without_step
 proc main()

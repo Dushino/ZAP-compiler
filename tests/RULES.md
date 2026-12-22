@@ -47,7 +47,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Data Types](../docs/ZAP_LANGUAGE_REFERENCE.md#data-types)
 
-- **LEX-8** (+) Numbers are decimal (`42`), hexadecimal (`$2A`, `0x2A`) or binary (`%101010`, `0b101010`).
+- **LEX-8** (+-) Numbers are decimal (`42`), hexadecimal (`$2A`, `0x2A`) or binary (`%101010`, `0b101010`). A letter, digit or `_` directly behind a number is an error (`0b12`, `123abc`).
 - **LEX-9** (+) Zeros at the beginning of a number do not matter: `007` is 7.
 - **LEX-10** (+-) A number has at most 32 bits.
 
@@ -256,7 +256,7 @@ The sign behind the number says what the tests have to show:
 
 - **DECL-11** (+-) A local scalar or pointer has to get a value on every path before it is read: `if` / `else`, `switch`, loops, `break`, `continue` and `return` are followed.
 - **DECL-12** (+) Constants, parameters, variables with a fixed address, the variable of a `for` loop and local arrays and structs count as initialized.
-- **DECL-13** (-) The initializer of a local variable can only read what was initialized before it.
+- **DECL-13** (-) The initializer of a local variable can only read what was initialized before it. As in C the local is known in its own initializer and hides a global of its name there; a scalar or pointer has no value yet, an array or a struct counts as initialized (DECL-12).
 - **DECL-14** (+) `@x` does not need a value of `x`.
 - **DECL-15** (+) An `asm` block that names a local variable (`_PROC$NAME`) counts as an assignment to it.
 - **DECL-16** (-) The value of `return` and the values in a struct literal are checked, too.
@@ -425,10 +425,10 @@ The sign behind the number says what the tests have to show:
 - **FOR-3** (+) With a negative constant step the loop runs while i > b.
 - **FOR-4** (+) A step in a variable or expression always counts upwards.
 - **FOR-5** (-) The constant step 0 is an error.
-- **FOR-6** (+) The bound and the step are evaluated once, before the first pass: changing their variables in the body does not change the number of passes.
+- **FOR-6** (+) The bound and the step are evaluated once, before the first pass and behind the assignment of the start (they can read the variable): changing their variables in the body does not change the number of passes.
 - **FOR-7** (-) A loop with constant bounds whose variable cannot reach the bound gives a warning (`for i = 0 to 256` with a `byte`), unless the body contains `break` or `return`.
-- **FOR-8** (+) The variable can be a `byte`, `word`, `long` or pointer; a pointer moves by elements.
-- **FOR-9** (+) The bound and the step can be any expression, also `p^`, and have up to 32 bits.
+- **FOR-8** (+-) The variable can be a `byte`, `word`, `long` or pointer; a pointer moves by elements. An array or a struct is an error.
+- **FOR-9** (+-) The bound and the step can be any expression, also `p^`, and have up to 32 bits. The step is a number, not an address; the bound is compared with the variable as in PTR-10.
 - **FOR-10** (+) Behind the loop the variable has the value that ended it, behind `break` the value of that pass: `for i = 0 to 10 step 3` leaves 12.
 - **FOR-11** (+) A change of the variable in the body has an effect on the following passes.
 
@@ -635,7 +635,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Pointer Declaration](../docs/ZAP_LANGUAGE_REFERENCE.md#pointer-declaration)
 
-- **PTR-1** (+) `byte ^p` is a pointer to a `byte`, also to `word`, `long`, structs and unions; `^` belongs to the name.
+- **PTR-1** (+-) `byte ^p` is a pointer to a `byte`, also to `word`, `long`, structs and unions; `^` belongs to the name. The old form `^byte p` is possible for a local variable only, and only for its first name.
 
 ### [Dereferencing](../docs/ZAP_LANGUAGE_REFERENCE.md#dereferencing)
 

@@ -38,6 +38,14 @@ This tells you:
 
 These occur when the compiler cannot understand the raw text of your source file.
 
+### Invalid character in number
+```
+error: Invalid character 'w' in number
+```
+**Cause**: A letter, a digit that does not belong to the kind of the number (`0b12`), or `_` stands directly behind a number:
+`0b101word`, `123abc`, `$12xy`.
+**Fix**: Put a space or an operator between the number and the next word, or correct the number.
+
 ### Unknown character
 ```
 error: Unknown character: ?
@@ -273,6 +281,28 @@ error: FOR step cannot be 0
 ```
 **Cause**: The step is a constant with the value 0, the loop would never reach its end. The value of a variable is not checked.
 **Fix**: Use another step, or a `while` loop.
+
+### A pointer has no fields
+```
+error: A pointer has no fields: write '^' in front of '.'
+```
+**Cause**: `p.field` or `s.next.field` with a pointer `p` or a pointer field `next`: the struct is behind the pointer.
+**Fix**: Write `p^.field` and `s.next^.field`.
+
+### FOR step must be a number
+```
+error: FOR step must be a number, not an address
+```
+**Cause**: The step of a `for` loop is an address: the name of an array, a pointer or a string. A pointer as the variable moves by
+elements, its step is a number, too.
+**Fix**: Use a number.
+
+### FOR loop variable must be a number or a pointer
+```
+error: FOR loop variable must be a number or a pointer
+```
+**Cause**: The variable of a `for` loop is the name of an array or a struct.
+**Fix**: Count with a `byte`, `word`, `long` or a pointer, and use it as an index.
 
 ### Enum member is used before it has a value
 ```

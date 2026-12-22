@@ -102,9 +102,10 @@ class Parser:
         return found
 
     # True at the beginning of a variable declaration.
-    def at_declaration(self) -> bool:
-        """A statement cannot begin with two names or with `name ^ name`."""
-        if self.sees(*PREFIXES, *TYPES, "^"):
+    def at_declaration(self, local: bool = False) -> bool:
+        """A statement cannot begin with two names or with `name ^ name`.  local: in a routine, where `^byte p` is the old form of
+        `byte ^p` (DECL-1)."""
+        if self.sees(*PREFIXES, *TYPES) or local and self.sees("^"):
             return True
         behind = self.ahead()
         return self.now.kind == "name" and (behind.kind == "name" or behind.kind == "sign" and behind.value == "^" and self.ahead(2).kind == "name")
@@ -122,7 +123,7 @@ class Parser:
         prefixes: set[str] = set()
         while (word := self.accept(*PREFIXES)):
             prefixes.add(word.value)
-        old_style = self.accept("^")                    # ^byte p
+        old_style = self.accept("^")                    # ^byte p: only for locals (at_declaration), only the first name
         base = self.type_name()
         found: list[t.Variable] = []
         while True:
@@ -157,7 +158,7 @@ class Parser:
         """The commas are optional."""
         place = self.expect("ENUM").place
         base = "BYTE"
-        if self.sees(*TYPES) or self.now.kind == "name" and self.ahead().kind == "name" and self.ahead().place.line == self.now.place.line:
+        if self.sees(*TYPES):                           # (a name is the name of the enum, a second one its first member: LEX-13)
             base = self.type_name().name
         name, modifiers = self.name(), self.modifiers()
         members: list[tuple[str, t.Expr | None, Place]] = []
@@ -211,7 +212,7 @@ class Parser:
             self.expect("END")
             return t.Routine(place, name, result, params, modifiers, [], [], text)
         variables: list[t.Variable] = []
-        while self.at_declaration():
+        while self.at_declaration(local=True):
             variables += self.declaration()
         body = self.statements("END")
         self.expect("END")
@@ -240,7 +241,7 @@ class Parser:
         """The word is not read."""
         found: list[t.Statement] = []
         while not self.sees(*ends):
-            if self.at_declaration():
+            if self.at_declaration(local=True):
                 self.fail("all declarations come before the first statement", "DECL-7")
             found.append(self.statement())
         return found
@@ -290,14 +291,14 @@ class Parser:
     # assignment, call_stmt
     def assignment(self) -> t.Statement:
         """Both begin with a postfix expression."""
-        place = self.now.place
+        place, first = self.now.place, self.now
         target = self.postfix()
         if self.accept("="):
             return t.Assign(place, target, "", self.expression(lists=True))
         if self.now.kind == "sign" and self.now.value in COMPOUND:
             self.at += 1
             return t.Assign(place, target, self.tokens[self.at - 1].value[:-1], self.expression())
-        if isinstance(target, t.Call):
+        if isinstance(target, t.Call) and not (first.kind == "sign" and first.value == "("):     # (a call in parentheses is no statement)
             return t.CallStatement(place, target)
         self.fail("= expected")
 

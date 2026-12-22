@@ -1,5 +1,24 @@
 ; Pointers: arithmetic, distances, pointers in fields.
 
+;; case old-form-of-a-local-pointer  rule: PTR-1
+; `^byte p` in a routine is `byte ^p`, for the first name only
+byte x = 5
+byte r1, r2
+proc main()
+    ^byte p, q
+    p = @x
+    q = 7
+    r1 = p^
+    r2 = q
+end
+;; expect r1 = 5, r2 = 7
+
+;; case old-form-of-a-global-pointer  rule: PTR-1
+^byte p
+proc main()
+end
+;; error 1:1: Expected declaration, PROC, FUNC, STRUCT, or UNION
+
 ;; case distance-of-two-arrays  rule: PTR-4, ADDR-1
 ; Only the linker knows it.
 byte first[10], second[300]

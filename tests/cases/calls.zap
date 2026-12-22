@@ -744,6 +744,43 @@ proc main()
 end
 ;; error 3:5: Undefined function 'INIT'
 
+;; case built-in-functions-as-statements  rule: CALL-3, FN-9
+; their result is not used; the arguments are evaluated
+struct Pt
+    byte x
+end
+byte r = 0
+word w = $1234
+byte a[2] = {5, 6}
+func word f()
+    r += 1
+    return 3
+end
+proc main()
+    low(w)
+    high(f())
+    sizeof(Pt)
+    peek(@a + r)
+end
+;; expect r = 1
+
+;; case peek-as-a-statement-reads  rule: CALL-3, FN-9
+; a register of the hardware that is read only for the effect of the read
+proc main()
+    peek($D010)
+end
+;; compile
+;; code main =1 LDA \$D010
+
+;; case call-in-parentheses-as-a-statement  rule: CALL-3, PTR-7
+; a statement that begins with ( is the target (p + n)^ = x
+byte r
+proc main()
+    (low(r))
+    r = 2
+end
+;; error 5:5: Expected '^' after parenthesized expression in assignment target
+
 ;; case function-call-as-an-expression-and-a-statement  rule: CALL-3
 ; The call has the type of the function; as a statement its result is thrown away, but the function runs.
 word counter = 0

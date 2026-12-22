@@ -1,5 +1,29 @@
 # Progress Tracker
 
+## Test base, step 18: damaged programs (from 2026-12-22)
+
+- New tool `tests/check_damage.py`: a token of every case is deleted, doubled, exchanged with the next one or replaced by another
+  token of the file; the compiler has to give an error with a place or code that ca65 and ld65 accept (default and -6502 -O1), never
+  a Python exception or a hang, and the interpreter is asked whether it accepts the program, too. No exception, no hang, no error
+  without a place and no code that ca65 rejects were found; the differences with the interpreter:
+- Bugs of the compiler: a field behind a pointer field without `^` (`first.next.n`) was accepted and read wrong bytes ("A pointer
+  has no fields: write '^' in front of '.'"); `(KA + 1)^ = 0` with the name of a constant array was accepted (CONST-5); a number with
+  letters behind it (`0b101word w4 = 1`) was a number and a new declaration ("Invalid character 'w' in number", LEX-8); an array or
+  a struct as the variable of a FOR loop, an address as its step and a pointer bound of a byte counter were accepted (FOR-8, FOR-9,
+  one `address_comparable()` with the comparisons); `low(x)`, `peek(a)` … as a statement were "Undefined function" (CALL-3: checked
+  as an expression, a `peek()` nobody uses still reads); `for i = 0 to i` was "uninitialized" although the start is assigned first
+  (FOR-6); as in C a local is known in its own initializer and hides a global there (`byte c = c + 1` silently used the global;
+  DECL-13; the message of the frozen fail/034 stays); `#RD` / `#WR` behind the name of an ordinary struct or union were ignored
+  (PORT-6). The error of a number with letters behind it is reported where the number is a value, so that `byte 1abc` keeps the
+  message of the frozen fail/067.
+- Bugs of the interpreter: `^byte p` (the old form of the compiler, for locals only, now in PTR-1) was accepted as a global; an
+  enum took a second name in its line as a base type; `w += img` was rejected although it is `w = w + img` (ASSIGN-1); a union
+  without fields ended in StopIteration; an element of an array field of a `#WR` port union could be read; `(low(r))` was a call
+  statement; a built-in function as a statement ended in a KeyError; `#RD` at an ordinary struct was applied (PORT-6).
+- 93 871 damaged programs (`--count 20`, and `--count 40` with the seeds 2 and 3): 0 failures; about 5 % are rejected by both in
+  different lines (the order of their checks), an array of 65 520 bytes does not fit into the RAM of the configuration (ARR-12
+  allows it; counted apart). make tests, check_reference.py (1655 programs), check_invariance.py (3898 programs) without differences.
+
 ## Test base, step 17: changes that must not change the result (from 2026-12-22)
 
 - New tool `tests/check_invariance.py`: every case that runs and expects values is changed in ways that must not change these

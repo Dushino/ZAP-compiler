@@ -966,6 +966,10 @@ proc unsafe()
 end
 ```
 
+As in C, a local variable is known in its own initializer and hides a global variable of the same name there. A `byte`,
+`word`, `long` or pointer has no value yet in it: `byte c = c + 1` is an error ("Undefined variable 'C'"), also when a global
+`c` exists. An array or a struct counts as initialized, and `@x` reads nothing: `word w = @w` is allowed.
+
 The compiler tracks initialization through control flow:
 
 ```zap
@@ -1039,6 +1043,8 @@ byte ^arr1[10], ^arr2[20]  ; Two pointer arrays
 ```
 
 This mirrors C's `type *name` style: the `^` belongs to the name, not the type, so `byte ^p1, p2` declares `p1` as a pointer and `p2` as a plain byte.
+
+An old form, `^byte p`, is still accepted for a local variable: it is the same as `byte ^p` and applies to the first name only. It is not possible for a global variable; write `byte ^p`.
 
 ### Storage Modifiers: `#ZP` and `#BSS`
 
@@ -2022,7 +2028,7 @@ end
 while `i < end`. With a constant negative step it runs while `i > end`. A step held in a
 variable is always treated as positive. A constant step of 0 is an error ("FOR step cannot
 be 0"); a step in a variable is not checked: with the value 0 the loop does not end. The `to` bound and the step are evaluated once,
-before the first iteration: changing the bound or step variable inside the loop does not
+before the first iteration and after the start is assigned (`for i = 1 to i + 3` runs to 4): changing the bound or step variable inside the loop does not
 change the number of passes. The loop variable must not wrap around past 0 or past its
 maximum: `for i = 250 to 255 step 10` with a `byte` `i` does not stop, and neither does
 `for i = 0 to 256` (use a `word` variable for 256 iterations). When the bounds are constants
@@ -2031,7 +2037,7 @@ Behind the loop the variable has the value that ended it, or that of the pass wi
 is 12. A change of the variable in the body has an effect on the following passes.
 To include a specific last value, set `to` one step past it (e.g., `for i = 0 to 10` includes 9 with step 1; `for i = 0 to 110 step 10` includes 100).
 
-**Data types:** The loop variable may be `byte`, `word`, `long`, or a pointer. The `to` bound and `step` are widened to match the loop variable type.
+**Data types:** The loop variable may be `byte`, `word`, `long`, or a pointer; the name of an array or a struct is an error. The `to` bound and `step` are widened to match the loop variable type. The step is a number, also for a pointer (it moves by elements); the bound is compared with the variable like in `<`: an address only with a pointer or a `word`.
 
 **LONG bounds:** The loop variable, `to`-bound, and `step` may all be `long`. The compiler allocates 4-byte temporaries for the bounds automatically.
 

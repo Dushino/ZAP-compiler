@@ -41,7 +41,7 @@ from label_cleanup import label_references
 from regopt import VOLATILE_MARK
 from write_analysis import WriteAnalysis
 from initializers import Slot, init_slots
-from ast_walker import BUILTIN_CALLS, PART_BUILTINS, expr_key, walk_expr
+from ast_walker import BUILTIN_CALLS, PART_BUILTINS, PURE_BUILTINS, expr_key, walk_expr
 from sema import const_literal
 from sema_shared import case_label_value, routine_operand
 from sema_expr import ExprTypeChecker, pointer_subscript
@@ -8166,6 +8166,13 @@ class CodeGen:
                     self.emit(f"\tSTA ${addr:04X}")
                 else:
                     self._gen_poke(addr_expr, val_expr)
+                return
+            if stmt.name.upper() in PURE_BUILTINS:     # CALL-3: LOW(), PEEK() … as a statement, the result is not used
+                call = CallExpr(stmt.name, stmt.args, stmt.line, stmt.col, stmt.filename)
+                prev: bool = self._volatile_access
+                self._volatile_access = True            # (a PEEK nobody uses still reads: a register of the hardware)
+                self._gen_own_width(call, self.tc_check(call).sem_type)
+                self._volatile_access = prev
                 return
 
             # Pass arguments to callee parameters (simple ABI via memory)

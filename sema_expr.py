@@ -12,7 +12,7 @@ from constsubst import subst_const
 from errors import NotConstantError, SemanticError, warn_once
 from sema import const_literal
 from sema_types import ExprKind, ExprType
-from sema_shared import is_array_name, port_access_allowed, routine_operand
+from sema_shared import address_comparable, is_array_name, port_access_allowed, routine_operand
 from ast_nodes import (
     Expr, IntLiteral, StringLiteral, Identifier, DerefExpr, CallExpr,
     BinaryExpr, UnaryExpr, BinOp, UnOp, SubscriptExpr, FieldAccess, StructLiteral
@@ -284,10 +284,8 @@ class ExprTypeChecker:
                 if isinstance(expr.left, StringLiteral) or isinstance(expr.right, StringLiteral):
                     raise SemanticError("A string cannot be compared, it is the address of its text (one character is 'A')", node=expr)
 
-                # an address (pointer, array, array field, string) is ADDR; the other side is an address, a WORD or the number 0
                 if ExprKind.ADDR in (lt.kind, rt.kind):
-                    other, node = (rt, expr.right) if lt.kind == ExprKind.ADDR else (lt, expr.left)
-                    if other.kind != ExprKind.ADDR and other.sem_type.base != "WORD" and not (isinstance(node, IntLiteral) and node.value == 0):
+                    if not address_comparable(lt, expr.left, rt, expr.right):
                         raise SemanticError("Invalid pointer comparison", node=expr)
                     return ExprType(SemType("BYTE", False), ExprKind.VALUE)
 
@@ -420,6 +418,8 @@ class ExprTypeChecker:
             
             # For deref field access (ptr^.field), object is a DerefExpr which is LVALUE of struct type
             # For direct field access (obj.field), object can be LVALUE or VALUE of struct type
+            if obj_type.sem_type.is_pointer and not is_array_name(expr.object, obj_type, self.symtab):     # (STRUCT-8)
+                raise SemanticError("A pointer has no fields: write '^' in front of '.'", node=expr)
             if obj_type.kind not in (ExprKind.VALUE, ExprKind.LVALUE):
                 raise SemanticError("Field access requires struct value or lvalue", node=expr)
             

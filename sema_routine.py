@@ -9,7 +9,8 @@ its result and the RETURN that it needs at the top of its body."""
 
 from dataclasses import dataclass, replace
 from typing import cast
-from ast_nodes import CallStmt, Declaration, FuncDecl, ProcDecl, ReturnStmt
+from ast_nodes import CallExpr, CallStmt, Declaration, FuncDecl, ProcDecl, ReturnStmt
+from ast_walker import PURE_BUILTINS
 from symbols import (StructRegistry, Symbol, SymbolTable, ProcTable, ProcSymbol, ScopedSymbolTable, SymbolLookup, SemType,
                      FuncTable, FuncSymbol)
 from errors import SemanticError
@@ -130,10 +131,13 @@ class RoutineAnalyzer:
         def on_call_stmt(st: CallStmt, initialized: set[str]) -> None:
             """The routine and the number of the arguments, their widths, types and values (the checks of the widths and of
             POKE type every argument)."""
-            callee = self._check_call(st)
-            validate_poke_types(tc, st)
-            if callee is not None:
-                validate_call_arg_widths(tc, st, callee.param_types, callee.name)
+            if st.name.upper() in PURE_BUILTINS:          # CALL-3: as a statement the result of LOW(), PEEK() … is not used
+                validate_expr(CallExpr(st.name, st.args, st.line, st.col, st.filename), st)
+            else:
+                callee = self._check_call(st)
+                validate_poke_types(tc, st)
+                if callee is not None:
+                    validate_call_arg_widths(tc, st, callee.param_types, callee.name)
             for a in st.args:                   # (None: a skipped argument)
                 try:
                     check_uninitialized(a, tc.symtab, name, initialized)
