@@ -1,5 +1,17 @@
 # Progress Tracker
 
+## Test base, step 15: storage, asm, interrupts (from 2026-12-22)
+
+- 42 cases in three new files: `interrupts.zap` (every IRQ rule: registers kept with values in A, X and Y while the handler
+  changes them, the decimal mode switched off on the 6502, own temporaries of the handler during a division of the program,
+  copies with their own static variables and asm variables, the warnings and errors of handlers and copies), `ports.zap` (every
+  PORT and PSTRUCT rule, volatile parts and pointers: VOL-2, VOL-7) and `asm.zap` (ASM-1 to 5, a segment in a block, BLOCK-2).
+  Before: IRQ 1 of 16, PSTRUCT 1 of 6, ASM 2 of 6, PORT 4 of 8 rules had cases.
+- Bugs: a field with `#RD` of a port struct could not be read through an instance with `#WR` (the instance was read-checked
+  before the field; a field modifier wins, PSTRUCT-3); a port field with `#RD` / `#WR` of an ordinary struct was not checked at all
+  (PSTRUCT-6). One `port_access_allowed()` for reads and writes; for a field without a modifier the instance is still reported at
+  its name, as the older test fail/136 expects.
+
 ## Test base, step 14: structs, unions, arrays, pointers (from 2026-12-22)
 
 - Bug: a constant pointer moved by bytes (`const word ^SCREEN = $0400` / `SCREEN + 1` was $0401, also `SCREEN + i`, `SCREEN - 2`,

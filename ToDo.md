@@ -511,6 +511,12 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     rejected. The interpreter rejects them (TYPE-9), as in C no arithmetic but + and - with a function address exists. Decided as
     in C and the interpreter: every value computed from the address of a routine is an address, its bytes are taken with
     low() / high()
+[x] (DONE 2026-12-22: the instance is read-checked only for a field without a modifier, at its name as the older test fail/136 expects; `ports.zap:direction-of-an-instance`) **A field with #RD of a port struct cannot be read through an instance with #WR** (found in step 15 with the cases of PSTRUCT-3):
+    `port struct Dev` / `byte B #RD`, `port Dev D2 @$0640 #WR`, `r = D2.B` says "Read from write-only port"; the reference says
+    that a modifier of the field always wins over the direction of the instance, and the interpreter accepts it
+[x] (DONE 2026-12-22: one `port_access_allowed()` for reads and writes, `ports.zap:write-to-a-read-only-port-field-of-a-struct`, `read-of-a-write-only-port-field-of-a-struct`) **A port field with #RD or #WR in an ordinary struct is not checked** (found in step 15 with the cases of PSTRUCT-6):
+    `struct Unit` / `port byte HW #RD`, `Unit u @$0660`, `u.HW = 1` is accepted (the interpreter: PSTRUCT-1); the checks of writes
+    and reads look at the fields only when the instance is a port
 [ ] `_gen_jump_table()` compares a table with a chain of single values (4 bytes each), but `_case_ranges()` makes a chain of
     runs much shorter: `case 0` / `case 1` … `case 126` (one body) / `case 127` gives a table of 256 bytes instead of three tests
     (found in step 12; code size only, the result is right). Count the ranges in the cost first

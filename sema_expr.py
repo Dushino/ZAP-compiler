@@ -12,7 +12,7 @@ from constsubst import subst_const
 from errors import NotConstantError, SemanticError, warn_once
 from sema import const_literal
 from sema_types import ExprKind, ExprType
-from sema_shared import is_array_name, routine_operand
+from sema_shared import is_array_name, port_access_allowed, routine_operand
 from ast_nodes import (
     Expr, IntLiteral, StringLiteral, Identifier, DerefExpr, CallExpr,
     BinaryExpr, UnaryExpr, BinOp, UnOp, SubscriptExpr, FieldAccess, StructLiteral
@@ -415,8 +415,8 @@ class ExprTypeChecker:
                     # Return value with enum base type
                     return ExprType(SemType(enum_def['base'], False), ExprKind.VALUE)
 
-            # Check the object type
-            obj_type: ExprType = self.check(expr.object, read_check_enabled=read_check_enabled)
+            # Check the object type (no read of a port instance: the direction of the field decides, PSTRUCT-3)
+            obj_type: ExprType = self.check(expr.object, read_check_enabled=False)
             
             # For deref field access (ptr^.field), object is a DerefExpr which is LVALUE of struct type
             # For direct field access (obj.field), object can be LVALUE or VALUE of struct type
@@ -434,6 +434,8 @@ class ExprTypeChecker:
             field_info = struct_info.get_field(expr.field.upper())
             if not field_info:
                 raise SemanticError(f"Struct '{base_type_name}' has no field '{expr.field}'", node=expr)
+            if read_check_enabled and field_info.port_rd is None and field_info.port_wr is None:
+                self.check(expr.object, read_check_enabled=True)       # (the direction of the instance holds, at its name)
             
             # Create field type, preserving struct information if the field is a struct
             field_sem_type = SemType(field_info.base_type, field_info.is_pointer)
@@ -461,15 +463,8 @@ class ExprTypeChecker:
             except (AttributeError, KeyError):
                 base_sym = None
 
-            if base_sym is not None and getattr(base_sym, 'is_port', False) and read_check_enabled:
-                # Field-level override: if any field-level modifier is present, treat unspecified as False
-                if field_info.port_rd is not None or field_info.port_wr is not None:
-                    allowed = bool(field_info.port_rd)
-                else:
-                    # Fall back to symbol-level flags (already resolved with declaration/struct defaults)
-                    allowed = getattr(base_sym, 'port_rd', False)
-                if not allowed:
-                        raise SemanticError("Read from write-only port", node=expr)
+            if base_sym is not None and read_check_enabled and not port_access_allowed(base_sym, field_info, write=False):
+                raise SemanticError("Read from write-only port", node=expr)
 
             return ExprType(field_sem_type, ExprKind.LVALUE)
 

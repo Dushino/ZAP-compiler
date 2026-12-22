@@ -1,0 +1,320 @@
+; Interrupt handlers (#INTERRUPT) and the routines that they call (#COPY): rules IRQ-1 to IRQ-16.
+; An interrupt is requested at the cycle of `;; irq`; it waits for CLI. Every program waits for its handler.
+
+;; case handler-keeps-the-registers  rule: IRQ-1
+; The handler changes A and Y and leaves by RETURN: the program finds its values in A, X and Y again.
+volatile byte done = 0
+byte ra, rx, ry
+byte hits = 0
+byte arr[4] = {0, 0, 0, 0}
+byte k = 2
+word irq_vector @$FFFE
+proc tick() #interrupt
+    arr[k] += 1
+    hits += 1
+    done = $80
+    return
+end
+proc main()
+    irq_vector = @tick
+    asm
+        LDA #$11
+        LDX #$22
+        LDY #$33
+        CLI
+    @wait:
+        BIT _DONE
+        BPL @wait
+        STA _RA
+        STX _RX
+        STY _RY
+    end
+end
+;; expect ra = $11, rx = $22, ry = $33, hits = 1, arr = {0, 0, 1, 0}
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case handler-switches-the-decimal-mode-off  rule: IRQ-2
+; The program runs in decimal mode when the interrupt comes; the handler adds binary.
+volatile byte done = 0
+volatile byte a = 5
+byte sum
+word irq_vector @$FFFE
+proc tick() #interrupt
+    sum = a + a
+    done = $80
+end
+proc main()
+    irq_vector = @tick
+    asm
+        SED
+        CLI
+    @wait:
+        BIT _DONE
+        BPL @wait
+        CLD
+    end
+end
+;; expect sum = 10
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case handler-has-its-own-temporaries  rule: IRQ-3
+; The interrupt comes while the program divides in a loop; the handler divides, too, with its own temporaries.
+volatile byte done = 0
+volatile byte k = 100
+word s = 0
+word h = 0
+byte i
+word irq_vector @$FFFE
+proc tick() #interrupt
+    h += k * 5 / 3
+    done = 1
+end
+proc main()
+    irq_vector = @tick
+    asm
+        CLI
+    end
+    for i = 0 to 200
+        s += i * 7 / 3
+    end
+    repeat
+    until done
+end
+;; expect s = 46367, h = 166
+;; irq 3000
+;; writes $FFFE-$FFFF
+
+;; case handler-with-a-parameter  rule: IRQ-4
+proc vbi(byte x) #interrupt
+end
+proc main()
+end
+;; error 1:15: Interrupt handler 'VBI' cannot have parameters
+
+;; case function-as-a-handler  rule: IRQ-6
+func byte vbi() #interrupt
+    return 1
+end
+proc main()
+end
+;; error 1:17: #INTERRUPT is only for procedures: an interrupt handler has no result
+
+;; case main-as-a-handler  rule: IRQ-6
+proc main() #interrupt
+end
+;; error 1:13: 'MAIN' cannot be an interrupt handler
+
+;; case handler-stays-without-a-call  rule: IRQ-7
+byte hits
+proc tick() #interrupt
+    hits += 1
+end
+proc main()
+end
+;; code * =1 ^_TICK:
+;; compile
+
+;; case rti-in-a-handler  rule: IRQ-8
+proc vbi() #interrupt
+    asm
+        RTI
+    end
+end
+proc main()
+end
+;; error 3:9: RTI in a procedure with #INTERRUPT: the compiler restores the registers and adds RTI itself (leave the procedure with 'return', or write it completely in assembler: #INTERRUPT #ASM)
+
+;; case rts-in-a-handler  rule: IRQ-8
+proc vbi() #interrupt
+    asm
+        RTS
+    end
+end
+proc main()
+end
+;; warning 3:9: RTS leaves a procedure with #INTERRUPT without restoring the registers (use 'return', or write it completely in assembler: #INTERRUPT #ASM)
+;; compile
+
+;; case jump-out-of-a-handler  rule: IRQ-8
+proc vbi() #interrupt
+    asm
+        JMP $E462
+    end
+end
+proc main()
+end
+;; warning 3:9: JMP $E462 leaves a procedure with #INTERRUPT without restoring the registers (use 'return', or write it completely in assembler: #INTERRUPT #ASM)
+;; compile
+
+;; case rts-of-a-subroutine-inside-of-a-handler  rule: IRQ-9
+; The block calls its own subroutine: its RTS does not leave the handler, no warning.
+volatile byte hits = 0
+word irq_vector @$FFFE
+proc tick() #interrupt
+    asm
+        JSR @bump
+        JMP @done
+    @bump:
+        INC _HITS
+        RTS
+    @done:
+    end
+end
+proc main()
+    irq_vector = @tick
+    asm
+        CLI
+    end
+    repeat
+    until hits
+end
+;; expect hits = 1
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case handler-in-assembler  rule: IRQ-10, ASM-4
+; With #ASM the body is the whole handler, its RTI included.
+volatile byte hits = 0
+word irq_vector @$FFFE
+proc tick() #interrupt #asm
+    INC _HITS
+    RTI
+end
+proc main()
+    irq_vector = @tick
+    asm
+        CLI
+    end
+    repeat
+    until hits
+end
+;; expect hits = 1
+;; code tick =1 \bRTI$
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case routine-of-the-handler-and-of-the-program  rule: IRQ-11
+byte g
+func byte triple(byte x)
+    return x * 3
+end
+proc vbi() #interrupt
+    g = triple(2)
+end
+proc main()
+    g = triple(3)
+end
+;; warning 2:1: 'TRIPLE' is called by the interrupt handler 'VBI' and by the main program: an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
+;; compile
+
+;; case copy-for-the-handler  rule: IRQ-12
+; The handler calls its own copy, with its own static variable; the program's calls are not disturbed.
+volatile byte done = 0
+word total = 0
+word htotal = 0
+byte i
+word irq_vector @$FFFE
+func word scaled(byte a, byte b) #copy
+    static byte calls = 0
+    word s = 0
+    byte n
+    calls += 1
+    for n = 0 to b
+        s += a
+    end
+    return s
+end
+proc tick() #interrupt
+    htotal = scaled(3, 7)
+    done = 1
+end
+proc main()
+    irq_vector = @tick
+    asm
+        CLI
+    end
+    for i = 0 to 40
+        total += scaled(10, 20)
+    end
+    repeat
+    until done
+end
+;; expect total = 8000, htotal = 21, scaled.calls = 40
+;; code tick =1 \bJSR _SCALED__TICK$
+;; irq 5000
+;; writes $FFFE-$FFFF
+
+;; case copy-needed-on-the-way  rule: IRQ-13
+; OUTER is copied, but its copy calls INNER, which the program calls through OUTER as well; INNER has a variable.
+byte g
+proc inner(byte x)
+    byte t = x * 2
+    g += t
+end
+proc outer() #copy
+    inner(3)
+end
+proc vbi() #interrupt
+    outer()
+end
+proc main()
+    outer()
+end
+;; warning 3:1: 'INNER' is called by the interrupt handler 'VBI' and by the main program: an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
+;; compile
+
+;; case asm-block-of-a-copy  rule: IRQ-14
+; In the copy for the handler _TWICE$X and _TWICE$Y are the variables of the copy.
+volatile byte done = 0
+byte r1, r2
+word irq_vector @$FFFE
+func byte twice(byte x) #copy
+    byte y
+    asm
+        LDA _TWICE$X
+        ASL A
+        STA _TWICE$Y
+    end
+    return y
+end
+proc tick() #interrupt
+    r2 = twice(21)
+    done = 1
+end
+proc main()
+    irq_vector = @tick
+    asm
+        CLI
+    end
+    r1 = twice(5)
+    repeat
+    until done
+end
+;; expect r1 = 10, r2 = 42
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case copy-of-a-routine-with-a-label  rule: IRQ-15
+byte g
+proc advance() #copy
+    asm
+    done:
+        INC _G
+    end
+end
+proc on_irq() #interrupt
+    advance()
+end
+proc main()
+    advance()
+end
+;; error 2:1: 'ADVANCE' cannot be copied for the interrupt handler 'ON_IRQ' (#COPY): its ASM block defines 'done'
+
+;; case copy-of-a-handler  rule: IRQ-16
+proc vbi() #interrupt #copy
+end
+proc main()
+end
+;; error 1:23: #COPY is not for an interrupt handler: nothing calls it

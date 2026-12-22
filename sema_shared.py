@@ -237,15 +237,21 @@ def mark_initialized_from_lhs(
 # Port-write checking
 # ---------------------------------------------------------------------------
 
-def check_port_write(lhs, symtab) -> None:
-    """Raise SemanticError if lhs is a write to a read-only port variable.
+# May a port be read or written there?  The modifier of a field wins over the direction of the instance (PSTRUCT-1 to 3),
+# also for a port field of an ordinary struct (PSTRUCT-6).
+def port_access_allowed(sym, field_info, write: bool) -> bool:
+    """sym: the variable; field_info: the field that is accessed, or None.  Anything that is no port is allowed."""
+    if field_info is not None and (field_info.port_rd is not None or field_info.port_wr is not None):
+        return bool(field_info.port_wr if write else field_info.port_rd)
+    if not getattr(sym, 'is_port', False):
+        return True
+    return bool(getattr(sym, 'port_wr' if write else 'port_rd', False))
 
-    Resolves the base identifier of lhs in symtab.  If the symbol is a port
-    variable with write disabled (#RD-only), raises with source location from
-    debug attached.  Field-level port modifiers take precedence over the
-    symbol-level modifier.
-    """
-    from typing import Any
+
+# Error for a write to a port that is only read.
+def check_port_write(lhs, symtab) -> None:
+    """The variable at the root of lhs, and the field when lhs is one."""
+    from ast_nodes import FieldAccess
     base_name = get_base_ident(lhs)
     if base_name is None:
         return
@@ -253,26 +259,10 @@ def check_port_write(lhs, symtab) -> None:
         sym = symtab.lookup(base_name)
     except Exception:
         return
-    if sym is None or not getattr(sym, 'is_port', False):
-        return
-
-    # Field-level modifiers override the symbol-level direction.
-    field_name: str | None = None
-    from ast_nodes import FieldAccess
-    if isinstance(lhs, FieldAccess):
-        field_name = lhs.field
-
-    allowed: bool = True
-    if field_name and sym.type.is_struct and sym.type.struct_info:
-        field_info: StructFieldInfo | None = sym.type.struct_info.get_field(field_name.upper())
-        if field_info and (field_info.port_wr is not None or field_info.port_rd is not None):
-            allowed = bool(field_info.port_wr)
-        else:
-            allowed = bool(getattr(sym, 'port_wr', False))
-    else:
-        allowed = bool(getattr(sym, 'port_wr', False))
-
-    if not allowed:
+    field_info = None
+    if isinstance(lhs, FieldAccess) and sym.type.struct_info is not None:
+        field_info = sym.type.struct_info.get_field(lhs.field.upper())
+    if not port_access_allowed(sym, field_info, write=True):
         raise SemanticError("Write to read-only port", node=lhs)
 
 
