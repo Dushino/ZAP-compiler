@@ -8,6 +8,7 @@
     python3 tests/check_reference.py cases pass         only these: cases, programs, pass, fail, or files
     python3 tests/check_reference.py --all FILE.zap     also prints why a program cannot be compared
     python3 tests/check_reference.py --random 200       random programs in all four variants (--seed N: the first number)
+    python3 tests/check_reference.py --random 200 --profile loops    more weight on loops over arrays (also switch, flow)
     python3 tests/check_reference.py --matrix const     the programs of a matrix of generated_tests/combo in all four variants
 
 A program is compiled (65C02 without optimisation; random programs in all variants), executed by the simulator and by the interpreter; then the values of all
@@ -28,7 +29,7 @@ from pathlib import Path
 import run_cases as runner
 import zapref
 from zapref.memory import FIXED, AddressByte
-from zapref.programs import LOCALS, STEPS, Generator, assemble
+from zapref.programs import LOCALS, PROFILES, STEPS, Generator, assemble
 
 TESTS = runner.ROOT / "tests"
 OUTSIDE = ("<cli>:", "Zero page", "Math stack overflow",       # errors that no rule of the language describes: options, limits of the compiler
@@ -263,9 +264,9 @@ def shorten(statements: list[str], variant: str, folder: Path, headers: Path) ->
 
 
 # One random program in all variants.
-def examine_random(seed: int, folder: Path, headers: Path) -> tuple[list[str], int, int]:
-    """(differences, compared bytes, wrong statements that were tried)"""
-    text, wrong = Generator(seed).program(40)
+def examine_random(seed: int, folder: Path, headers: Path, profile: str = "all") -> tuple[list[str], int, int]:
+    """(differences, compared bytes, wrong statements that were tried); profile: see zapref.programs.PROFILES."""
+    text, wrong = Generator(seed, profile).program(PROFILES[profile])
     found, total = [], 0
     for variant in runner.VARIANTS:
         problems, compared = faults(text, variant, folder, headers)
@@ -287,15 +288,16 @@ def examine_random(seed: int, folder: Path, headers: Path) -> tuple[list[str], i
 
 
 # Compare random programs.
-def check_random(count: int, seed: int, jobs: int, folder: Path) -> int:
+def check_random(count: int, seed: int, jobs: int, folder: Path, profile: str = "all") -> int:
     """Exit code"""
     total = tried = different = 0
-    for index, result, problem in runner.run_jobs(examine_random, [(seed + k, folder / f"r{k}", folder) for k in range(count)], jobs, 10 * runner.TIME_LIMIT):
+    for index, result, problem in runner.run_jobs(examine_random, [(seed + k, folder / f"r{k}", folder, profile) for k in range(count)], jobs,
+                                                  10 * runner.TIME_LIMIT):
         found, compared, wrong = result or ([problem], 0, 0)
         total, tried, different = total + compared, tried + wrong, different + bool(found)
         for text in found:
             print(f"seed {seed + index}: {text}", flush=True)
-    print(f"{'❌' if different else '✅'} {count} random programs, {total} bytes of variables compared, {tried} wrong statements tried, {different} programs with differences")
+    print(f"{'❌' if different else '✅'} {count} random programs ({profile}), {total} bytes of variables compared, {tried} wrong statements tried, {different} programs with differences")
     return int(different > 0)
 
 
@@ -391,6 +393,8 @@ def main() -> int:
     parser.add_argument("--all", action="store_true", help="print every program with its answer")
     parser.add_argument("--random", type=int, metavar="COUNT", help="random programs instead of the tests")
     parser.add_argument("--seed", type=int, default=1, help="number of the first random program (default: 1)")
+    parser.add_argument("--profile", choices=sorted(PROFILES), default="all",
+                        help="parts of the language with more weight in random programs: loops, switch, flow (default: all)")
     parser.add_argument("--matrix", choices=sorted(MATRICES), help="the programs of a matrix of generated_tests/combo")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--compiler", type=Path, default=runner.ROOT, metavar="DIR", help="directory of another compiler.py")
@@ -404,7 +408,7 @@ def main() -> int:
         runner.LOADED = runner.load_compiler(options.compiler.resolve()), runner.load_simulator()
         runner.make_headers(folder)
         if options.random:
-            return check_random(options.random, options.seed, max(1, options.jobs), folder)
+            return check_random(options.random, options.seed, max(1, options.jobs), folder, options.profile)
         if options.matrix:
             return check_matrix(options.matrix, max(1, options.jobs), folder)
         jobs = [(program, folder / str(k), folder) for k, program in enumerate(programs)]

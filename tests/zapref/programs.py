@@ -2,7 +2,11 @@
 # We believe in a world where international borders are respected and human rights are upheld.
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 """Random programs from the parts of the language that the interpreter knows: expressions, assignments, calls, and since step 7
-if, switch, while, repeat, for, break and continue, local variables without a value."""
+if, switch, while, repeat, for, break and continue, local variables without a value.
+
+Profiles (step 16) give some parts more weight: "loops" (loops over large arrays with byte and word counters, the hidden
+pointers of codegen_loops.py; earlier loopfuzz.py), "switch" (large switch statements: jump tables, ranges, sparse labels,
+fall-through, every selector; earlier switchcombo.py), "flow" (deeper branches and loops with calls; earlier fuzz.py)."""
 import random
 
 from . import NotYet, Rejected, Undefined, run
@@ -45,7 +49,8 @@ byte ba[5] = {10, 20, 30, 40, 250}
 word wa[4] = {1000, 2, 65535, 256}
 long la[3] = {1, 70000, $80000001}
 byte grid[3][4] = {{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}}
-word far[200]
+word far[200] = {{FAR}}
+byte big[600] = {{BIG}}
 Point p1 = {1, 500}, p2 = {250, 40000}
 Point list[4] = {{1, 2}, {3, 400}, {5, 60000}, {255, 8}}
 Item one = {4, 90000, {6, 700}, {1, 2, 3}, @wa[1]}
@@ -88,6 +93,7 @@ proc set(Point p, byte k)
     list[k & 3] = p
 end
 """
+HEAD = HEAD.replace("{FAR}", ", ".join(str(k * 331 % 65536) for k in range(200))).replace("{BIG}", ", ".join(str(k * 37 % 256) for k in range(600)))
 BYTES = ["b1", "b2", "b3", "b4", "p1.x", "p2.x", "one.kind", "one.at.x", "mix.b[1]", "ba[0]", "grid[1][2]"]
 WORDS = ["w1", "w2", "w3", "w4", "p1.y", "p2.y", "one.at.y", "mix.w[1]", "wa[3]", "counter"]
 LONGS = ["l1", "l2", "l3", "l4", "one.total", "mix.l", "la[1]"]
@@ -98,14 +104,16 @@ ARITHMETIC = ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"]
 LOCALS = ["byte lb", "word lw", "long ll"]          # without a value: a statement that reads them first breaks DECL-11
 STEPS = 6_000                                       # statements of the interpreter: a longer program does not end (and needs too many cycles)
 COMPARISONS = ["==", "!=", "<", ">", "<=", ">="]
+PROFILES = {"all": 40, "loops": 12, "switch": 20, "flow": 30}     # profile → statements of main()
 
 
 class Generator:
     """One program for every seed."""
 
-    def __init__(self, seed: int) -> None:
-        """The same seed gives the same program."""
+    def __init__(self, seed: int, profile: str = "all") -> None:
+        """The same seed gives the same program; profile: see PROFILES."""
         self.random = random.Random(seed)
+        self.profile = profile
 
     # One of some texts.
     def pick(self, *texts: str) -> str:
@@ -124,6 +132,11 @@ class Generator:
             return str(self.random.randrange(limit))
         mask = {2: 1, 3: 1, 4: 3, 5: 3}.get(limit, 127)
         return f"({self.number(depth - 1)} & {mask})" if self.chance(0.7) else self.pick("b3", "b4", "KZ", f"b3 + {self.random.randrange(limit)} - 1")
+
+    # An expression that can stand at the end of a statement: one that ends with ^ would be an exclusive or with the next one (LEX-14).
+    def closed(self, text: str) -> str:
+        """In parentheses when it ends with a dereference."""
+        return f"({text})" if text.rstrip().endswith("^") else text
 
     # A place in memory with a number: variable, element, field, data behind a pointer.
     def place(self, depth: int) -> str:
@@ -190,7 +203,12 @@ class Generator:
     # One statement.
     def statement(self, nesting: int = 0, loop: bool = False) -> str:
         """In one line, also with a body (LEX-13).  nesting: of the loops and branches around it; loop: inside of a loop."""
-        if nesting < 2 and self.chance(0.2 if nesting else 0.3):
+        if self.profile == "loops" and nesting < 2 and self.chance(0.6 if nesting == 0 else 0.25):
+            return self.array_loop(nesting)
+        if self.profile == "switch" and nesting < 2 and self.chance(0.5 if nesting == 0 else 0.2):
+            return self.big_switch(nesting, loop)
+        deep = 3 if self.profile == "flow" else 2
+        if nesting < deep and self.chance((0.45 if self.profile == "flow" else 0.2) if nesting else (0.6 if self.profile == "flow" else 0.3)):
             return self.control(nesting, loop)
         if loop and self.chance(0.15):
             return f"if ({self.condition(2)}) {self.pick('break', 'continue')} end"
@@ -198,13 +216,13 @@ class Generator:
             return self.local_statement()
         depth, k = self.random.choice((1, 2, 2, 3, 3, 4)), self.random.randrange(20)
         if k < 10:
-            return f"{self.place(2)} = {self.number(depth)}"
+            return f"{self.place(2)} = {self.closed(self.number(depth))}"
         if k < 14:
             op = self.random.choice(ARITHMETIC)
             right = f"({self.number(depth)} | 1)" if op in "/%" else f"{self.number(depth - 1)} & 31" if op in ("<<", ">>") and self.chance(0.7) else self.number(depth)
-            return f"{self.place(2)} {op}= {right}"
+            return f"{self.place(2)} {op}= {self.closed(right)}"
         if k < 16:
-            return f"{self.pick('p1', 'p2', f'list[{self.index(4, 1)}]', 'pp^', 'one.at', 'items[0].at')} = {self.point(depth)}"
+            return f"{self.pick('p1', 'p2', f'list[{self.index(4, 1)}]', 'pp^', 'one.at', 'items[0].at')} = {self.closed(self.point(depth))}"
         if k == 16:
             return self.pick(f"pb = {self.address(depth)}", "pb += 1", "pb -= 1", "pw = @wa[2]", "pw = one.link", f"pp = @list[{self.index(4, 1)}]", "pp = pp + 1", "pbs[0] = pb",
                              "one.link = @wa[3]", "one = items[1]", "items[0] = one", "ba = table", "mix = {.w = {w1, w2}}", f"mix = {{{self.number(depth)}}}")
@@ -218,8 +236,8 @@ class Generator:
     def local_statement(self) -> str:
         """Assignments to them and reads of them; also the counters of the loops are read."""
         local = self.pick("lb", "lw", "ll")
-        return self.pick(f"{local} = {self.number(2)}", f"{local} += {self.number(1)}", f"{self.pick(*BYTES)} = {local} + {self.number(1)}",
-                         f"{self.place(1)} = {local}", f"if ({self.condition(1)}) {local} = {self.number(1)} end", f"w1 = {self.pick('c0', 'c1', 'v0', 'q0')} + {local}")
+        return self.pick(f"{local} = {self.closed(self.number(2))}", f"{local} += {self.closed(self.number(1))}",
+                         f"{self.pick(*BYTES)} = {local} + {self.closed(self.number(1))}", f"{self.place(1)} = {local}", f"if ({self.condition(1)}) {local} = {self.number(1)} end", f"w1 = {self.pick('c0', 'c1', 'v0', 'q0')} + {local}")
 
     # A body of some statements.
     def body(self, nesting: int, loop: bool) -> str:
@@ -258,6 +276,111 @@ class Generator:
         clauses = " ".join(f"case {label} {self.body(nesting, loop) if self.chance(0.8) else ''}{' break' if self.chance(0.6) else ''}" for label in labels)
         default = f" default {self.body(nesting, loop)}" if self.chance(0.5) else ""
         return f"switch {value} {clauses}{default} end"
+
+    # A loop over a large array (profile "loops"): counters of byte and word, offsets, steps, reads and writes of elements.
+    def array_loop(self, nesting: int) -> str:
+        """The counter belongs to the nesting (c0 / c1 byte, v0 / v1 word): nothing else in the body changes it."""
+        c, v = f"c{nesting}", f"v{nesting}"
+        k = self.random.randrange(9)
+        if k == 6 and nesting == 0:     # a LONG counter across 65536: its low word is the index (ARR-9)
+            start = self.pick("0", "65530", "65534", "131070", "l3")
+            return f"for q0 = {start} to {start} + {self.random.randint(1, 12)}{self.pick('', ' step 3')} big[loww(q0) & 511] += {self.closed(self.number(1))} end"
+        if k == 7:              # arrays of structs: fields of elements
+            return (f"for {c} = 0 to 4 list[{c}].x += {self.closed(self.number(1))} list[{c}].y = list[{c}].y + {c}"
+                    f" {self.pick('', f'items[{c} & 1].at.y += list[{c}].x')} end")
+        if k == 8:              # a pointer that walks, and peek / poke with the counter
+            first, length = self.random.randint(0, 300), self.random.randint(1, 250)
+            if self.chance(0.5):
+                return f"for r0 = @big + {first} to @big + {first + length} r0^ += {self.closed(self.number(1))} end"
+            return f"for {c} = 0 to {min(length, 255)} poke(@big + {first} + {c}, peek(@big + {first + 1} + {c}) + 1) end"
+        if k == 0:              # byte counter over big[600], with offsets
+            start, end = self.random.randint(0, 40), self.random.randint(0, 250)
+            step = self.pick("", "", " step 2", " step 3", " step -1", " step -2")
+            if "-" in step:
+                start, end = max(start, end) + 5, min(start, end)
+            return f"for {c} = {start} to {end}{step} {self.element_body(c, nesting)} end"
+        if k == 1:              # word counter over big[600]
+            start = self.random.randint(0, 300)
+            end = start + self.random.randint(0, 290)
+            step = self.pick("", " step 2", " step 7", " step 257", " step w3")
+            return f"for {v} = {start} to {end}{step} {self.element_body(v, nesting, word=True)} end"
+        if k == 2:              # byte or word counter over the words of far[200]
+            counter = self.pick(c, v)
+            start, end = self.random.randint(0, 100), self.random.randint(100, 199)
+            return f"for {counter} = {start} to {end}{self.pick('', ' step 3', ' step 50')} far[{counter}] += {self.closed(self.number(1))} {self.pick('', f'v1 = far[{counter}]', f'w1 += far[{counter}]')} end"
+        if k == 3:              # while with the counter moved in the body, also by more than one element
+            add = self.random.randint(1, 3)
+            return (f"{c} = {self.random.randint(0, 5)} while {c} < {self.random.randint(5, 240)} big[{c}] = big[{c}] + {self.closed(self.number(1))}"
+                    f" {self.element_body(c, nesting)} {c} += {add} end")
+        if k == 4:              # repeat with a word index that goes down
+            start = self.random.randint(300, 599)
+            return (f"{v} = {start} repeat big[{v}] ^= {self.closed(self.number(1))} {v} -= {self.random.randint(1, 260)}"
+                    f" until {v} < {self.random.randint(1, 299)}")
+        # two arrays in one loop, and a row of the grid
+        return f"for {c} = 0 to {self.random.randint(1, 4)} grid[{c} & 1][{c}] = ba[{c}] + wa[{c} & 3] big[{c} + 400] = low(far[{c} + 3]) end"
+
+    # The body of a loop over big: elements around the counter, other statements and break / continue.
+    def element_body(self, counter: str, nesting: int, word: bool = False) -> str:
+        """The offsets keep the elements inside of the array: big has 600 elements."""
+        limit = 600 - 300 if word else 600 - 256
+        parts = []
+        for _ in range(self.random.randint(1, 3)):
+            off = self.random.randint(0, 40)
+            k = self.random.randrange(7)
+            if k == 0:
+                parts.append(f"big[{counter} + {off}] = {self.closed(self.number(1))}")
+            elif k == 1:
+                parts.append(f"{self.pick(*BYTES)} = big[{counter} + {off}] + big[{counter}]")
+            elif k == 2:
+                parts.append(f"big[{counter}] += {self.pick('1', 'b3', 'big[' + counter + ' + 1]')}")
+            elif k == 3:
+                parts.append(f"w1 += big[{counter} + {min(off, limit)}]")
+            elif k == 4 and nesting == 0:
+                parts.append(self.array_loop(nesting + 1))
+            elif k == 5:
+                parts.append(f"if ({self.condition(1)}) {self.pick('break', 'continue')} end")
+            else:
+                parts.append(self.statement(nesting + 1, True))
+        return " ".join(parts)
+
+    # A large switch statement (profile "switch"): a range of labels for a jump table, or sparse ones; every selector.
+    def big_switch(self, nesting: int, loop: bool) -> str:
+        """Labels are unique and fit the selector (SWITCH-2); some cases fall through into the next one, some share a body."""
+        width = self.random.choice((1, 1, 2, 4))
+        selector = self.pick(*{1: [f"low({self.number(2)})", self.pick(*BYTES), f"{self.pick(*BYTES)} & 15", f"ba[{self.index(5, 1)}]",
+                                   f"fb({self.pick(*BYTES)})"],
+                               2: [self.pick(*WORDS), f"{self.pick(*WORDS)} - 250", f"wa[{self.index(4, 1)}]", "count(1)"],
+                               4: [self.pick(*LONGS), f"{self.pick(*LONGS)} + 65530"]}[width])
+        top = (1 << 8 * width) - 1
+        if self.chance(0.6):
+            first = self.random.choice([n for n in (0, 1, 3, 200, 250, 255, 300, 65530, 65536, 100000) if n <= top])
+            numbers = [first + n for n in range(self.random.randint(3, 20)) if (n == 0 or self.chance(0.85)) and first + n <= top]
+        else:
+            numbers = self.random.sample([n for n in (0, 1, 2, 7, 9, 100, 200, 255, 256, 257, 300, 1000, 65535, 65536, 70000) if n <= top],
+                                         self.random.randint(2, 7))
+        labels = [str(n) for n in numbers]
+        clauses = []
+        for n, label in enumerate(labels):
+            shared = n + 1 < len(labels) and self.chance(0.1)          # (SWITCH-4: this label shares the body below)
+            body = "" if shared else " ".join(self.case_statement(nesting, loop) for _ in range(self.random.randint(0, 2)))
+            if not shared and nesting == 0 and self.chance(0.06):
+                body += " " + self.big_switch(nesting + 1, loop)
+            clauses.append(f"case {label} {body}{' break' if not shared and self.chance(0.7) else ''}")
+        if self.chance(0.6):            # (SWITCH-6: also in the middle)
+            clauses.insert(self.random.randint(0, len(clauses)), f"default {self.case_statement(nesting, loop)}{' break' if self.chance(0.5) else ''}")
+        return f"switch {selector} {' '.join(clauses)} end"
+
+    # A short statement for the body of a case: assignments and calls that are valid in most cases.
+    def case_statement(self, nesting: int, loop: bool) -> str:
+        """Small expressions, so that one wrong statement does not cost the whole switch."""
+        k = self.random.randrange(6)
+        if k < 3:
+            return f"{self.place(1)} = {self.closed(self.number(1))}"
+        if k == 3:
+            return f"{self.place(1)} {self.pick('+', '-', '^', '|')}= {self.closed(self.number(1))}"
+        if k == 4:
+            return self.pick("count(1)", "w1 += 1", "c2 += 1", f"fb({self.pick(*BYTES)})")
+        return self.control(nesting + 1, loop) if nesting < 1 else f"{self.pick(*BYTES)} = {self.closed(self.number(1))}"
 
     # A program whose statements are all defined, and statements that break a rule.
     def program(self, count: int) -> tuple[str, list[tuple[str, str]]]:

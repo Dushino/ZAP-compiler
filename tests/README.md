@@ -98,6 +98,7 @@ cd tests; python3 -m zapref program.zap         # the variables at the end, or w
 python3 tests/check_reference.py                # every case and older test: the compiler against the interpreter
 python3 tests/check_reference.py cases --all    # also the programs that cannot be compared, with the reason
 python3 tests/check_reference.py --random 600   # random programs in all four variants, shortened when they differ
+python3 tests/check_reference.py --random 300 --profile switch   # profiles: loops, switch, flow (more weight on these parts)
 python3 tests/check_reference.py --matrix const  # the programs of a matrix of generated_tests/combo in all four variants
 python3 tests/check_reference.py programs       # only the programs of tests/programs (about 30 s)
 ```

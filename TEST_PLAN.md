@@ -255,7 +255,7 @@ The order follows the risk: first where there is no model today.
 - [x] **15. Storage, ASM, interrupts** (`#ZP`, `#BSS`, `volatile`, `port`, `#ASM`, `#INTERRUPT`, `#COPY`): values by hand;
       `irqfuzz.py` and `smallzp.py` stay. (2026-12-22)
       *Result:* every rule of STATIC, VOL, PORT, PSTRUCT, MODIF, ASM, IRQ and BLOCK has cases (IRQ had 1 of 16, PSTRUCT 1 of 6, ASM
-      2 of 6, PORT 4 of 8); new files `interrupts.zap`, `ports.zap`, `asm.zap` with 60 cases, values by hand with interrupts during
+      2 of 6, PORT 4 of 8); new files `interrupts.zap`, `ports.zap`, `asm.zap` and 51 cases, values by hand with interrupts during
       the work of the program (registers, decimal mode, own temporaries, copies with own static and asm variables, two handlers,
       handlers in assembler); new rule IRQ-17 (a routine ending with RTI or a JMP to the system is a handler). Found: a field with
       #RD could not be read through a #WR instance, a port field of an ordinary struct was not checked, calls in initializers of
@@ -265,8 +265,14 @@ The order follows the risk: first where there is no model today.
 
 ### Part D — Programs nobody thought of
 
-- [ ] **16. Random programs over the whole language** against the interpreter, in all 4 variants, with a reducer that makes
-      a failing program as short as possible. `fuzz.py`, `loopfuzz.py` and `switchcombo.py` become profiles of it.
+- [x] **16. Random programs over the whole language** against the interpreter, in all 4 variants, with a reducer that makes
+      a failing program as short as possible. `fuzz.py`, `loopfuzz.py` and `switchcombo.py` become profiles of it. (2026-12-22)
+      *Result:* `check_reference.py --random N --profile all|loops|switch|flow`; the profiles of `tests/zapref/programs.py` cover
+      what loopfuzz.py (byte, word and long counters over large arrays, offsets, steps, structs, pointers, peek / poke, nesting,
+      break / continue) and switchcombo.py (ranges for jump tables, sparse labels, every selector, shared bodies, fall-through,
+      default in the middle) checked against their own models, and deep branches with calls; fuzz.py stays for `asm` routines,
+      which the interpreter does not run. 2000 programs in 4 variants: 0 differences, 9.2 million bytes compared, about 16 000
+      statements that both reject.
 - [ ] **17. Changes that must not change the result:** rename variables, move code into a procedure or a module, replace a
       constant by a variable, add dead code, another `-ZPSTART`. Needs no model, so it also works for ASM.
 - [ ] **18. Damaged programs:** delete, double and exchange tokens of valid programs. The compiler must report an error with a

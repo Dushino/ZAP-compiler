@@ -58,7 +58,8 @@ reference. The runner also reports variables that are read before they have a va
 The rules of the language have numbers in `tests/RULES.md`; a change of the language changes the reference, the rule and its cases.
 `python3 tests/run_cases.py --rules [AREA …]` prints the rules without a case. `tests/zapref/` is the reference interpreter, written from the
 documentation only (never copy or import anything of the compiler); `python3 tests/check_reference.py` compares it with the compiler
-(cases, older tests, the generated programs of `tests/programs`, `--random N` programs). Run it after changing the language, the checks or the code generation. `TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
+(cases, older tests, the generated programs of `tests/programs`, `--random N` programs; `--profile loops|switch|flow` gives loops over
+large arrays, large switch statements or deep branches with calls more weight). Run it after changing the language, the checks or the code generation. `TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
 `make measure` prints what the tests are worth; `python3 tests/measure/measure.py coverage FILE` lists branches without a test, `… messages` messages
 without a test, `… faults --count 0 FILE` planted faults that nobody notices (`--suite cases` = the cases and `tests/programs`, a fixed
 choice of programs of the matrices, of loopfuzz.py and of loopmix.py judged by the interpreter; `tests/programs/make_programs.py` writes them again

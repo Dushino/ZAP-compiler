@@ -1,5 +1,21 @@
 # Progress Tracker
 
+## Test base, step 16: random programs over the whole language (from 2026-12-22)
+
+- The generator of random programs (`tests/zapref/programs.py`) has profiles: `loops` (FOR / WHILE / REPEAT with byte, word and
+  long counters over the new arrays `big[600]` and `far[200]`, offsets and steps, rows, arrays of structs, walking pointers,
+  peek / poke with counters, nested loops, break / continue; earlier loopfuzz.py), `switch` (switch statements with up to 20
+  labels: ranges for jump tables, sparse labels, labels that fit the selector, byte / word / long selectors from variables,
+  elements, expressions and calls, shared bodies, fall-through, default also in the middle, nested switches; earlier
+  switchcombo.py) and `flow` (branches and loops nested three deep with calls; earlier fuzz.py). `check_reference.py --random N
+  --profile NAME`; the reducer of differing programs stays. A statement that ends with a dereference gets parentheses (`x = (p^)`),
+  else the next one on the line would be an exclusive or with it (LEX-14). fuzz.py stays for the `asm` routines, which the
+  interpreter does not run.
+- 1200 programs (300 of every profile, seeds 1000–1299) in all four variants: 0 differences, 5.5 million bytes of variables
+  compared; 11 831 statements that the interpreter rejects were rejected by the compiler as well. With long counters, arrays of
+  structs, walking pointers, peek / poke in loops, calls as selectors and default in the middle: 800 more (seeds 5000–5399 of
+  `loops` and `switch`), 0 differences.
+
 ## Test base, step 15: storage, asm, interrupts (from 2026-12-22)
 
 - 42 cases in three new files: `interrupts.zap` (every IRQ rule: registers kept with values in A, X and Y while the handler
