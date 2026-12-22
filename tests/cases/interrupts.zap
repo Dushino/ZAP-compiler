@@ -517,3 +517,83 @@ proc main()
 end
 ;; code tick =1 \bJSR _SCALED__TICK$
 ;; compile
+
+;; case handler-in-assembler-without-interrupt  rule: IRQ-17, IRQ-3
+; VBI ends with RTI and nobody calls it: WORK runs in the interrupt and gets its own temporaries for the division.
+volatile byte done = 0
+volatile byte k = 100
+word s = 0
+word h = 0
+byte i
+word irq_vector @$FFFE
+proc work()
+    h += k * 5 / 3
+    done = 1
+end
+proc vbi() #asm
+    PHA
+    TXA
+    PHA
+    TYA
+    PHA
+    CLD
+    JSR _WORK
+    PLA
+    TAY
+    PLA
+    TAX
+    PLA
+    RTI
+end
+proc main()
+    irq_vector = @vbi
+    asm
+        CLI
+    end
+    for i = 0 to 200
+        s += i * 7 / 3
+    end
+    repeat
+    until done
+end
+;; expect s = 46367, h = 166
+;; code work >=1 __IRQ1_
+;; irq 3000
+;; writes $FFFE-$FFFF
+
+;; case handler-that-jumps-to-the-system  rule: IRQ-17
+; A JMP to the operating system ends a handler as well.
+volatile byte k = 100
+word h, w
+proc work()
+    h += k * 5 / 3
+end
+proc vbi() #asm
+    JSR _WORK
+    JMP $E462
+end
+proc main()
+    w = @vbi
+    h = k * 7 / 3
+end
+;; code work >=1 __IRQ1_
+;; compile
+
+;; case unnamed-labels-in-a-handler  rule: IRQ-8, IRQ-9
+; Jumps to unnamed labels and to * stay in the block, the RTS belongs to a subroutine of it: no warning.
+byte g
+proc vbi() #interrupt
+    asm
+        LDA _G
+        BEQ :+
+        JMP :+
+    :
+        JSR :+
+        JMP *+4
+    :
+        RTS
+    end
+end
+proc main()
+end
+;; compile

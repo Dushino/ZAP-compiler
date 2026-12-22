@@ -199,6 +199,7 @@ interrupts:copy-for-the-handler                              180/21757 205/21943
 interrupts:copy-for-the-second-of-two-handlers               156/5224 176/5238 130/5155 138/5161
 interrupts:handler-has-its-own-temporaries                   231/108243 252/109065 217/105827 228/106237
 interrupts:handler-in-assembler                              27/2035 29/2037 27/2035 29/2037
+interrupts:handler-in-assembler-without-interrupt            240/108265 256/109077 228/105856 236/106260
 interrupts:handler-keeps-the-registers                       76/2079 91/2085 76/2079 81/2087
 interrupts:handler-switches-the-decimal-mode-off             44/2056 47/2054 44/2056 47/2054
 interrupts:rts-of-a-subroutine-inside-of-a-handler           40/2071 47/2083 34/2050 37/2054

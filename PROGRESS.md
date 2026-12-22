@@ -20,6 +20,9 @@
 - 6 cases for the paths of `routine_copies.py` (a chain of copies, a routine whose address the program uses, the second of two
   handlers (IRQ and NMI) gets the copy, a taken name gets a number, a routine that nobody calls belongs to the program, a JSR of an
   `#asm` routine); each one notices its planted fault. `routine_copies.py`: 74 of 106 planted faults noticed (57 before).
+- New rule IRQ-17 (documented in ADVANCED_TOPICS only): a routine without `#interrupt` that nobody calls and that ends with `rti` or a
+  `jmp` to the system is a handler; 3 cases (a handler in assembler with its own temporaries for what it calls, a JMP to the
+  system, unnamed labels and `*` in a handler without a warning), each one notices its planted fault in `write_analysis.py`.
 
 ## Test base, step 14: structs, unions, arrays, pointers (from 2026-12-22)
 

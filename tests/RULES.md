@@ -217,6 +217,7 @@ The sign behind the number says what the tests have to show:
 - **IRQ-14** (+) In the `asm` blocks of a copy `_NAME$x` is the variable of the copy.
 - **IRQ-15** (-) A routine whose `asm` block defines a label or an equate cannot be copied.
 - **IRQ-16** (-) A handler cannot have `#copy`.
+- **IRQ-17** (+) A routine without `#interrupt` that nobody calls and that ends with `rti` or with a `jmp` to the operating system is a handler, too: what it calls has its own variables and temporaries.
 
 ## DECL — Declarations
 

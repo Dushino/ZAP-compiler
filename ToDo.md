@@ -522,6 +522,11 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
 [x] (DONE 2026-12-22: `ast_walker.initializer_statements()` for `routine_copies._called()` and `WriteAnalysis._statements()`, also for the warning and the contexts of the handlers; `interrupts.zap:copy-for-a-call-in-an-initializer`, `shared-routine-called-in-an-initializer`) **A call in the initializer of a local is not seen by #COPY** (found in step 15, survivor of `routine_copies._called()`): it reads
     `decl.init`, but a declarator has `initializer`; `proc tick() #interrupt` / `word t = scaled(3, 7)` calls the original
     `_SCALED`, which the program calls as well: no copy, no warning (check also the calls that the warning counts)
+[ ] Survivors of step 15 (2026-12-22): `write_analysis.py` 79 of 138 noticed before the cases of handlers in assembler (`may_write()`
+    with variables whose address is taken and recursive routines, `is_private()`, `unstable` / `seen_by_handlers`: a variable that a
+    handler changes without `volatile` has no guarantee (ADVANCED_TOPICS), so a case could only test an optimisation; the loops with
+    taken addresses and recursion still need cases), `interrupts.py` 106 of 130 (`private_labels()`, the sizes in TEMPS, `rename()`;
+    see the variance of the measuring tool above), `asm_blocks.py` 20 of 22 (an unterminated block)
 [ ] `_gen_jump_table()` compares a table with a chain of single values (4 bytes each), but `_case_ranges()` makes a chain of
     runs much shorter: `case 0` / `case 1` … `case 126` (one body) / `case 127` gives a table of 256 bytes instead of three tests
     (found in step 12; code size only, the result is right). Count the ranges in the cost first

@@ -252,8 +252,16 @@ The order follows the risk: first where there is no model today.
       field as a value read its bytes (`st.a == p`; now its address, one pass `array_field_addresses()`), `(p + 1)[i]` was a syntax
       error (now `(p + 1 + i)^` as in C), `@CW` of a constant pointer was accepted, a value computed from the address of a routine
       fitted into a byte (as in C and the interpreter it is an address). ptrcombo.py and storecombo.py unchanged.
-- [ ] **15. Storage, ASM, interrupts** (`#ZP`, `#BSS`, `volatile`, `port`, `#ASM`, `#INTERRUPT`, `#COPY`): values by hand;
-      `irqfuzz.py` and `smallzp.py` stay.
+- [x] **15. Storage, ASM, interrupts** (`#ZP`, `#BSS`, `volatile`, `port`, `#ASM`, `#INTERRUPT`, `#COPY`): values by hand;
+      `irqfuzz.py` and `smallzp.py` stay. (2026-12-22)
+      *Result:* every rule of STATIC, VOL, PORT, PSTRUCT, MODIF, ASM, IRQ and BLOCK has cases (IRQ had 1 of 16, PSTRUCT 1 of 6, ASM
+      2 of 6, PORT 4 of 8); new files `interrupts.zap`, `ports.zap`, `asm.zap` with 60 cases, values by hand with interrupts during
+      the work of the program (registers, decimal mode, own temporaries, copies with own static and asm variables, two handlers,
+      handlers in assembler); new rule IRQ-17 (a routine ending with RTI or a JMP to the system is a handler). Found: a field with
+      #RD could not be read through a #WR instance, a port field of an ordinary struct was not checked, calls in initializers of
+      locals were not seen by #COPY, the warning and the contexts of handlers (the handler called the original of a copied routine).
+      Planted faults: `routine_copies.py` 74 of 106 (57 before), the port checks 122 of 124, `asm_blocks.py` 20 of 22; the write
+      analysis and the contexts have survivors in ToDo. irqfuzz.py 150 programs, loopfuzz.py, loopmix.py and check_loops.py unchanged.
 
 ### Part D — Programs nobody thought of
 
