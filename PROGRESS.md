@@ -17,6 +17,9 @@
   the locals are statements in front of the body for both (`ast_walker.initializer_statements()`, `initializer_exprs()` instead
   of a copy in sema_shared). Planted faults before: `interrupts.py` 113 of 130, `routine_copies.py` 57 of 110, `asm_blocks.py`
   20 of 22, `write_analysis.py` 91 of 137, the port checks 122 of 124.
+- 6 cases for the paths of `routine_copies.py` (a chain of copies, a routine whose address the program uses, the second of two
+  handlers (IRQ and NMI) gets the copy, a taken name gets a number, a routine that nobody calls belongs to the program, a JSR of an
+  `#asm` routine); each one notices its planted fault. `routine_copies.py`: 74 of 106 planted faults noticed (57 before).
 
 ## Test base, step 14: structs, unions, arrays, pointers (from 2026-12-22)
 

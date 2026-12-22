@@ -411,7 +411,9 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     LONG target or with `3` instead of sizeof): the constant is evaluated in the width of the target, $80000001 is cut to $01 (CONST-13)
 [ ] `measure.py faults` gave different numbers for the same sources (444 of 480 with harmless 8, 467 of 487 with harmless 1, 472 of 489)
     after a run beside `make tests` had built its reference: delete `tests/measure/out/reference.pickle` then; find out why the number of
-    faults and the harmless ones change between runs (never run the measuring tool beside other tests)
+    faults and the harmless ones change between runs (never run the measuring tool beside other tests). Seen again in step 15:
+    `interrupts.py` 113 of 130 noticed, after a change of `routine_copies.py` / `write_analysis.py` 106 of 130 (twice, alone), although
+    the code of the interrupt cases is the same; faults like the size of MATH_STACK in TEMPS went from noticed to "nothing changed"
 [x] (DONE 2026-12-21: `check_stored_value()` type-checks every value, `expressions.zap:low-word-of-a-small-constant-as-an-argument`) `loww(7)` as an argument or in an initializer was rejected only by the code generator ("LOWW() requires a LONG argument"); after `subst_const()` folded it, not at all (random programs 3003 … 3288)
 [x] (DONE 2026-12-21: `_check_value()` of conditions and bounds, `expressions.zap:constant-condition-above-32-bits`) `if ($FFFFFFFF * 100) >> 1` was accepted, a constant part has at most 32 bits (EXPR-8, random program 3084)
 [x] (DONE 2026-12-22: `const_literal()` and `subst_const()` know constant pointers (`pointee_of_constant()`), `pointers.zap:constant-pointer-moves-by-elements`, `data-behind-a-constant-pointer`, `constant-pointers-in-a-list`) **`SCREEN + 1` with `const word ^SCREEN = $0400` is $0401** (PTR-3: a pointer moves by elements, $0402; the interpreter agrees):

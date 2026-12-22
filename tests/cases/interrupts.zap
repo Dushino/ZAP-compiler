@@ -369,3 +369,151 @@ proc main()
 end
 ;; warning 2:1: 'TRIPLE' is called by the interrupt handler 'VBI' and by the main program: an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
 ;; compile
+
+;; case chain-of-copies  rule: IRQ-12, IRQ-13
+; The copy of OUTER for the handler calls the copy of INNER; the program keeps both originals.
+volatile byte done = 0
+word total = 0
+word htotal = 0
+byte i
+word irq_vector @$FFFE
+func word inner(byte a) #copy
+    word s = 0
+    byte n
+    for n = 0 to a
+        s += a
+    end
+    return s
+end
+func word outer(byte a) #copy
+    return inner(a) + 1
+end
+proc tick() #interrupt
+    htotal = outer(5)
+    done = 1
+end
+proc main()
+    irq_vector = @tick
+    asm
+        CLI
+    end
+    for i = 0 to 30
+        total += outer(10)
+    end
+    repeat
+    until done
+end
+;; expect total = 3030, htotal = 26
+;; code tick =1 \bJSR _OUTER__TICK$
+;; code outer__tick =1 \bJSR _INNER__TICK$
+;; irq 3000
+;; writes $FFFE-$FFFF
+
+;; case copy-of-a-routine-whose-address-the-program-uses  rule: IRQ-12, ADDR-8
+; The program may call SCALED through its address: the handler gets a copy.
+word w
+word htotal
+func word scaled(byte a) #copy
+    return a * 3
+end
+proc tick() #interrupt
+    htotal = scaled(3)
+end
+proc main()
+    w = @scaled
+end
+;; code tick =1 \bJSR _SCALED__TICK$
+;; compile
+
+;; case copy-for-the-second-of-two-handlers  rule: IRQ-12
+; The program does not call SCALED: the first handler keeps the original, the second one gets a copy.
+volatile byte done = 0
+word h1, h2
+word irq_vector @$FFFE
+word nmi_vector @$FFFA
+func word scaled(byte a) #copy
+    word s = 0
+    byte n
+    for n = 0 to a
+        s += 3
+    end
+    return s
+end
+proc on_irq() #interrupt
+    h1 = scaled(4)
+    done += 1
+end
+proc on_nmi() #interrupt
+    h2 = scaled(5)
+    done += 1
+end
+proc main()
+    irq_vector = @on_irq
+    nmi_vector = @on_nmi
+    asm
+        CLI
+    end
+    repeat
+    until done == 2
+end
+;; expect h1 = 12, h2 = 15
+;; code on_irq =1 \bJSR _SCALED$
+;; code on_nmi =1 \bJSR _SCALED__ON_NMI$
+;; irq 2000
+;; nmi 5000
+;; writes $FFFA-$FFFB, $FFFE-$FFFF
+
+;; case name-of-a-copy-that-is-taken  rule: IRQ-12
+; A routine has the name of the copy already: the copy is numbered.
+word w, htotal
+func word scaled(byte a) #copy
+    return a * 3
+end
+func word scaled__tick(byte a)
+    return a
+end
+proc tick() #interrupt
+    htotal = scaled(3)
+end
+proc main()
+    w = scaled(1) + scaled__tick(2)
+end
+;; code tick =1 \bJSR _SCALED__TICK2$
+;; compile
+
+;; case copy-for-a-routine-that-nobody-calls  rule: IRQ-12
+; SPARE is never called: it can be called from outside, so it belongs to the program, and the handler gets a copy of SCALED.
+word w, htotal
+func word scaled(byte a) #copy
+    return a * 3
+end
+proc spare() #keep
+    w = scaled(1)
+end
+proc tick() #interrupt
+    htotal = scaled(3)
+end
+proc main()
+end
+;; code tick =1 \bJSR _SCALED__TICK$
+;; compile
+
+;; case copy-for-a-call-from-an-assembler-routine  rule: IRQ-12, ASM-2
+; The program reaches SCALED through the JSR of an #ASM routine.
+word w, htotal
+func word scaled(byte a) #copy
+    return a * 3
+end
+proc via_asm() #asm
+    LDA #2
+    JSR _SCALED
+    RTS
+end
+proc tick() #interrupt
+    htotal = scaled(3)
+end
+proc main()
+    via_asm()
+end
+;; code tick =1 \bJSR _SCALED__TICK$
+;; compile
