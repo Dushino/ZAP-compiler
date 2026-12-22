@@ -1,10 +1,12 @@
 ; Size in bytes / cycles of the programs of all tests, in the variants default, 6502, O1 and 6502-O1.
 ; Written by `python3 tests/run_cases.py --accept` and `python3 tests/measure/measure.py metrics --accept`.
+arrays:address-of-an-array-field                             55/73 56/73 55/73 56/73
 arrays:array-field-as-an-address                             117/157 125/163 104/143 108/147
 arrays:array-field-as-an-argument-and-a-result               154/244 159/248 141/228 147/232
 arrays:constant-index-of-a-long-type                         27/40 27/40 27/40 27/40
 arrays:constant-index-that-depends-on-the-width              36/142 36/142 36/142 36/142
 arrays:copy-of-an-array                                      317/47296 324/47332 296/41797 301/41824
+arrays:copy-of-an-array-of-pointers-to-structs               61/82 63/82 59/81 60/81
 arrays:dimension-of-one                                      17/28 17/28 17/28 17/28
 arrays:elements-of-every-type                                210/280 218/288 201/270 205/274
 arrays:first-size-left-out                                   35/115 37/117 35/115 37/117
@@ -74,6 +76,7 @@ declarations:address-behind-the-initializer                  35/52 35/52 35/52 3
 declarations:branch-that-returns                             30/49 31/49 13/23 14/23
 declarations:bss-for-an-array-of-pointers                    35/54 37/56 29/46 31/48
 declarations:constants-of-every-kind                         67/88 71/92 66/88 70/92
+declarations:element-behind-a-pointer-field-of-a-constant    40/57 40/57 40/57 40/57
 declarations:every-part-of-a-declaration                     55/79 59/83 53/77 57/81
 declarations:forms-of-constant-expressions                   13/23 15/25 13/23 15/25
 declarations:initializers-of-globals-in-their-order          30/54 30/54 23/45 23/45
@@ -92,6 +95,7 @@ declarations:value-in-every-case-of-a-switch                 35/51 36/51 13/23 1
 declarations:value-inside-of-a-repeat-loop                   21/33 21/33 11/20 11/20
 declarations:value-on-every-path                             33/49 34/49 13/23 14/23
 declarations:what-counts-as-initialized                      76/125 78/128 65/97 68/100
+declarations:write-behind-a-constant-pointer-in-a-constant-array 33/46 35/49 33/46 35/49
 declarations:write-to-a-constant-array-through-a-pointer     29/42 29/42 29/42 29/42
 declarations:zp-variable-in-the-last-byte                    13/25 13/25 13/25 13/25
 directives:asm-block-inside-of-a-condition                   15/25 15/25 15/25 15/25
@@ -703,11 +707,14 @@ pointers:address-binds-after-dereference-index-and-field     85/102 89/102 79/95
 pointers:address-in-a-word-and-in-a-pointer                  29/47 33/52 26/43 30/48
 pointers:addresses-in-constant-data                          85/90 91/90 79/87 82/87
 pointers:array-of-pointers                                   46/71 46/71 46/71 46/71
+pointers:comparison-of-pointers-to-structs                   67/75 71/75 63/71 65/71
 pointers:constant-pointer-moves-by-elements                  109/159 111/161 94/138 96/140
 pointers:constant-pointers-in-a-list                         33/43 33/43 33/43 33/43
+pointers:constant-pointers-inside-of-sums                    21/33 23/35 21/33 23/35
 pointers:data-at-a-computed-address                          100/144 100/144 88/127 88/127
 pointers:data-behind-a-constant-pointer                      126/156 132/158 117/144 121/146
 pointers:distance-of-two-arrays                              50/67 52/67 46/62 47/62
+pointers:element-behind-the-result-of-a-function             55/107 59/112 55/107 59/112
 pointers:index-behind-a-computed-address                     102/209 104/212 100/207 102/210
 pointers:last-places-of-the-y-register                       560/77302 572/77866 487/69303 500/70469
 pointers:local-variable-hides-a-routine                      26/41 30/46 26/41 30/46
@@ -725,6 +732,7 @@ pointers:pointers-compared-with-addresses-words-and-zero     135/162 144/162 127
 pointers:routine-whose-address-is-used-stays                 20/25 20/25 20/25 20/25
 pointers:structs-in-an-array-field                           163/255 163/255 156/247 156/247
 pointers:truth-and-peek-of-a-pointer-to-a-struct             38/53 41/55 38/53 41/55
+pointers:truth-of-a-routine-address                          36/41 38/41 36/41 38/41
 pointers:variables-in-asm-blocks                             18/30 18/30 18/30 18/30
 programs:const-arg_L-20                                      3777/50109 4233/50784 2955/49005 3066/49032
 programs:const-arg_W-9                                       2148/16298 2272/16309 2098/15632 2205/15748

@@ -17,6 +17,20 @@
   pointers and constant data (also low and high bytes), addresses as constants, array sizes and case labels, routines whose
   address is used, locals hiding routines, variables in asm blocks, data at computed addresses, arrays of pointers, pointers to
   pointers, pointers at fixed addresses; constant pointers, array fields as addresses, indices behind parentheses.
+- Bugs found with planted faults: `@CW` of a constant pointer was accepted (ADDR-2; the check of `@` asked for the kind VALUE, a
+  constant pointer has ADDR; in memory are only constant arrays and structs); a value computed from the address of a routine fitted
+  into a BYTE (`@helper * 2`, `@helper & 255`, `@helper - @main`; as in C and the interpreter every such value is an address, its
+  bytes are taken with low() / high(); TYPE-9 and the documentation say so). Simplified: `pointee_of_constant()` for every pointer
+  name, `_array_shape()` without the branch that no base reaches, one branch for fields in `_const_storage()`.
+- 24 more cases: sizes of array fields (variable, unknown name, 0), unclosed indices and missing field names in targets and
+  expressions, a LONG index of a pointer, the comparison of two pointers to structs, the address of a scalar constant and of a
+  constant pointer, constant pointers inside of sums and distances, writes to constants through elements of arrays of pointers,
+  rows, moved addresses and `(@KS)^.x`, writes behind constant pointers and pointer fields of constants, `f()[i]` as a target,
+  computed routine addresses in a byte, `@nothing`, `@st.a`, a copy of an array of pointers to structs.
+- 6 more cases: a routine address on the right of an operator, negated (also the interpreter now takes `-@f` and `~@f` for
+  addresses, TYPE-9), a comparison and `!` of a routine address (truth values fit into a byte), `p ^ q = 1` (an exclusive or is no
+  target), a struct compared with a number and with a pointer to a struct. 42 equivalent faults of step 14 in harmless.lst
+  (positions of tokens, flags that the later passes treat alike, symbol tables that every caller has, constants used by value).
 
 ## Test base, step 13: procedures and functions (from 2026-12-22)
 

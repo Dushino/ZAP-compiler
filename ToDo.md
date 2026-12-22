@@ -498,10 +498,19 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     type check of the start of FOR besides `_check_stored()`, `build_init_set()` skipping symbols of other routines, optional
     callbacks of `validate_body_exprs()`
 [ ] Survivors of `sema_shared.py` for later steps: the write and read checks of ports in assignments and FOR variables
-    (`check_port_write()`, `read_check_enabled` of targets, the element of a port array in `get_base_ident()`; step 15),
+    (`check_port_write()`, `read_check_enabled` of targets, the element of a port array in `get_base_ident()`; step 15), a variable
+    with a fixed address that is not volatile changes the code without a failing case (`_analyze_declarator()`, VOL-6; step 15),
     `_const_storage()` and `_const_storage_of_address()` (writes through pointers to constants; step 14), `check_stored_value()`
     with struct literals and nested lists, `check_array_assignment()` with a pointer to a struct, `routine_operand()` and
     `_is_routine_address()` (`@routine` with an offset, in tables of other routines; step 14)
+[x] (DONE 2026-12-22: in memory are only constant arrays and structs, `pointers.zap:address-of-a-constant-pointer-to-a-struct`) **`@CW` of a constant pointer is accepted** (found in step 14, survivor of `sema_expr.py`): `const word ^CW = $0600` /
+    `w = @CW` compiles; a named constant has no address (ADDR-2), the interpreter rejects it. The check of `@` asked for the kind VALUE,
+    a constant pointer has the kind ADDR
+[x] (DONE 2026-12-22: `_is_routine_address()` follows + - * / % & | ^ << >> and - ~, not comparisons, && / || and !; the interpreter treats - and ~ the same; TYPE-9 and ERROR_MESSAGES; `pointers.zap:computed-routine-address-in-a-byte`, `routine-address-on-the-right-of-an-operator`, `negated-routine-address-in-a-byte`, `truth-of-a-routine-address`) **A value computed from the address of a routine fits into a BYTE** (found in step 14, survivor of `_is_routine_address()`):
+    `b = @helper * 2`, `@helper & 255`, `@helper >> 8`, `@helper - @main`, `-@helper` are accepted; only `@helper ± n` is
+    rejected. The interpreter rejects them (TYPE-9), as in C no arithmetic but + and - with a function address exists. Decided as
+    in C and the interpreter: every value computed from the address of a routine is an address, its bytes are taken with
+    low() / high()
 [ ] `_gen_jump_table()` compares a table with a chain of single values (4 bytes each), but `_case_ranges()` makes a chain of
     runs much shorter: `case 0` / `case 1` … `case 126` (one body) / `case 127` gives a table of 256 bytes instead of three tests
     (found in step 12; code size only, the result is right). Count the ranges in the cost first

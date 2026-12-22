@@ -1007,6 +1007,8 @@ class Checker:
             self.constant.add(e)
         if e.op == "!":
             return BYTE
+        if e.operand in self.addresses:             # TYPE-9: computed from the address of a routine, still an address
+            self.addresses.add(e)
         if isinstance(kind, PointerKind):
             raise Rejected("PTR-6", e.place, f"{e.op} needs a number, not a pointer")
         return kind

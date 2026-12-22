@@ -209,12 +209,64 @@ parser.py | Parser.parse_lvalue | next_tok.line == self.cur.line: | without oper
     This is the target of an assignment: a ^ in front of an operand is an error there in any case.
 parser.py | Parser.parse_program | while self.cur.type != TOK_EOF and not (self.cur.type == TOK_KEYWORD and self.cur.value == "END"): | without operand 2 of 'and' #4
     The first pass only collects names: it goes on with the next token in any case.
+parser.py | Parser._lvalue_postfixes | if self.cur.type == TOK_OP and self.cur.value == "]": | without operand 1 of 'and'
+    ']' is always an operator token.
+parser.py | Parser._lvalue_postfixes | if self.cur.type == TOK_OP and self.cur.value == "]": | without operand 2 of 'and'
+    ']' is always an operator token.
+parser.py | Parser._lvalue_postfixes | if self._is_field_dot(1): | 1 -> 2
+    Without the look-ahead, ^ is taken as a dereference and .field as a field of it: the same tree.
+parser.py | Parser._lvalue_postfixes | node = FieldAccess(DerefExpr(node, line=ptr_line, col=ptr_col, filename=self.filename), field_name, is_deref=True, line=field_line, col=field_col, filename=self.filename) | True -> False
+    The type check, the checks of constants and the code generator treat p^.field the same with either flag.
+parser.py | Parser._expr_postfixes | if self.cur.type == TOK_OP and self.cur.value == "]": | without operand 1 of 'and'
+    ']' is always an operator token.
+parser.py | Parser._expr_postfixes | if self.cur.type == TOK_OP and self.cur.value == "]": | without operand 2 of 'and'
+    ']' is always an operator token.
+parser.py | Parser._index_behind_parenthesis | if not (self.cur.type == TOK_OP and self.cur.value == "]"): | without operand 1 of 'and'
+    ']' is always an operator token.
+parser.py | Parser._index_behind_parenthesis | if not (self.cur.type == TOK_OP and self.cur.value == "]"): | without operand 2 of 'and'
+    ']' is always an operator token.
+parser.py | Parser._lvalue_postfixes | if self.cur.type == TOK_OP and self.cur.value == "[": | without operand 1 of 'and'
+    '[' and '^' are always operator tokens.
+parser.py | Parser._lvalue_postfixes | if self.cur.type == TOK_OP and self.cur.value == "^": | without operand 1 of 'and'
+    '[' and '^' are always operator tokens.
+parser.py | Parser._expr_postfixes | if self.cur.type == TOK_OP and self.cur.value == "[": | without operand 1 of 'and'
+    '[' and '^' are always operator tokens.
+parser.py | Parser._expr_postfixes | if self.cur.type == TOK_OP and self.cur.value == "^": | without operand 1 of 'and'
+    '[' and '^' are always operator tokens.
 preprocessor.py | Preprocessor._directive | return True | True -> False
     The line is in an inactive part, where no line is kept.
 regopt.py | _Optimizer._sink_ldx | value = seg.state(i + 1).reg.get('X') if i + 1 < len(seg.ins) else None | + <-> - #2
     The LDX is the last instruction of the segment: the loop that uses the value has nothing to do.
 regopt.py | _Optimizer.run | for _round in range(500): | 500 -> 501
     The limit of the rounds is never reached.
+sema.py | const_sizeof | registry: StructRegistry = cast(StructRegistry, struct_registry or _from_global_symtab(symtab, 'struct_registry')) | without operand 1 of 'or'
+    The registry of the global symbol table is the one that every caller passes.
+sema.py | const_literal | if isinstance(expr, Identifier) and symtab is not None: | without operand 2 of 'and'
+    Every caller that can meet a name passes a symbol table (the global one knows all names).
+sema.py | const_literal | if isinstance(expr, FieldAccess) and isinstance(expr.object, Identifier) and symtab is not None: | without operand 3 of 'and'
+    Every caller that can meet a name passes a symbol table (the global one knows all names).
+sema.py | const_literal | if expr.op in (BinOp.ADD, BinOp.SUB) and sizes != (None, None): | without operand 1 of 'and'
+    Other operators with a pointer are rejected by the type check before (PTR-6), also in constant declarations.
+sema.py | pointee_of_constant | if isinstance(expr, Identifier) and symtab is not None: | without operand 2 of 'and'
+    Every caller that can meet a name passes a symbol table (the global one knows all names).
+sema.py | _constant_pointer_arithmetic | if (left - right) % sizes[0]: | + <-> -
+    A distance that is no whole number of elements is undefined (PTR-4, the interpreter says so); the compiler then
+    computes it at run time instead of folding it.
+sema.py | _constant_pointer_arithmetic | if (left - right) % sizes[0]: | 0 -> 1
+    A distance that is no whole number of elements is undefined (PTR-4, the interpreter says so); the compiler then
+    computes it at run time instead of folding it.
+sema.py | _constant_pointer_arithmetic | return IntLiteral((left - right) // sizes[0] & 0xFFFF) | 0 -> 1
+    Both pointers of a distance have the same type (PTR-4): sizes[0] == sizes[1].
+sema.py | pointee_of_constant | if isinstance(expr, BinaryExpr) and expr.op in (BinOp.ADD, BinOp.SUB): | without operand 2 of 'and'
+    Other operators with a pointer are rejected by the type check before (PTR-6).
+sema_expr.py | ExprTypeChecker.is_array_field | return False | False -> True #2
+    An expression with an error is reported by the check of its statement, wrapped in @ or not.
+sema_expr.py | ExprTypeChecker.check | return known[2] | delete the statement
+    The cache of results: the type is computed again.
+sema_expr.py | ExprTypeChecker._check | return ExprType(SemType("WORD", False), ExprKind.VALUE) | False -> True #2
+    SIZEOF() is a constant: its value is used, not its type (check_stored_value(), folding).
+sema_expr.py | ExprTypeChecker._check | return ExprType(SemType(enum_def['base'], False), ExprKind.VALUE) | False -> True
+    An enum member is a constant: its value is used, not its type (subst_const() replaces it before the code).
 sema_routine.py | RoutineAnalyzer._check_call | raise SemanticError(message, node=call.args[n] or call if given > n and kind == "Function" else call) | Gt -> GtE
     The message is raised only for given < required <= n or given > n: given == n never reaches it.
 sema_shared.py | check_for_bounds.constant | return eval_const_expr(expr, symtab, width=4) | 4 -> 5
@@ -224,6 +276,62 @@ sema_shared.py | check_for_bounds | endless: bool = step > 0 and end >= limit | 
 sema_shared.py | check_for_bounds | if start is not None and not endless and end >= 0: | without operand 2 of 'and'
     With end >= limit the count of passes leads to start + passes * step >= end >= limit, or the loop does not run and
     start < limit <= end is impossible: endless stays true.
+sema_shared.py | routine_operand | if not isinstance(operand, Identifier) or tables is None or not any(t.defines(operand.name) for t in tables): | without operand 2 of 'or'
+    The routine tables are set (global_symtab.routines) before any expression with @ is checked.
+sema_shared.py | array_field_addresses.rewrite | if isinstance(n, UnaryExpr) and n.op == UnOp.ADDROF or isinstance(n, CallExpr) and n.name.upper() == "SIZEOF": | without operand 2 of 'and'
+    SIZEOF has a struct name, never an array field; another unary operator than @ on an array field (an address) is
+    rejected either way.
+sema_shared.py | array_field_addresses.rewrite | if isinstance(n, UnaryExpr) and n.op == UnOp.ADDROF or isinstance(n, CallExpr) and n.name.upper() == "SIZEOF": | without operand 2 of 'or'
+    SIZEOF has a struct name, never an array field; another unary operator than @ on an array field (an address) is
+    rejected either way.
+sema_shared.py | array_field_addresses.rewrite | if isinstance(n, UnaryExpr) and n.op == UnOp.ADDROF or isinstance(n, CallExpr) and n.name.upper() == "SIZEOF": | Eq -> NotEq #2
+    SIZEOF has a struct name, never an array field; another unary operator than @ on an array field (an address) is
+    rejected either way.
+sema_shared.py | array_field_addresses.rewrite | if isinstance(n, UnaryExpr) and n.op == UnOp.ADDROF or isinstance(n, CallExpr) and n.name.upper() == "SIZEOF": | without operand 2 of 'and' #2
+    SIZEOF has a struct name, never an array field; another unary operator than @ on an array field (an address) is
+    rejected either way.
+sema_shared.py | array_field_addresses.rewrite | if (isinstance(n, SubscriptExpr) and f.name == "array" or isinstance(n, FieldAccess) and f.name == "object" | without operand 1 of 'and'
+    Only SubscriptExpr has a field "array" and only FieldAccess one "object"; an index that is an array field is an
+    address, rejected as an index either way.
+sema_shared.py | array_field_addresses.rewrite | if (isinstance(n, SubscriptExpr) and f.name == "array" or isinstance(n, FieldAccess) and f.name == "object" | without operand 2 of 'and'
+    Only SubscriptExpr has a field "array" and only FieldAccess one "object"; an index that is an array field is an
+    address, rejected as an index either way.
+sema_shared.py | array_field_addresses.rewrite | if (isinstance(n, SubscriptExpr) and f.name == "array" or isinstance(n, FieldAccess) and f.name == "object" | without operand 1 of 'and' #2
+    Only SubscriptExpr has a field "array" and only FieldAccess one "object"; an index that is an array field is an
+    address, rejected as an index either way.
+sema_shared.py | array_field_addresses.rewrite | if (isinstance(n, SubscriptExpr) and f.name == "array" or isinstance(n, FieldAccess) and f.name == "object" | without operand 2 of 'or'
+    Only SubscriptExpr has a field "array" and only FieldAccess one "object"; an index that is an array field is an
+    address, rejected as an index either way.
+sema_shared.py | array_field_addresses.rewrite | if (isinstance(n, SubscriptExpr) and f.name == "array" or isinstance(n, FieldAccess) and f.name == "object" | Eq -> NotEq #2
+    Only SubscriptExpr has a field "array" and only FieldAccess one "object"; an index that is an array field is an
+    address, rejected as an index either way.
+sema_shared.py | array_field_addresses.rewrite | if (isinstance(n, SubscriptExpr) and f.name == "array" or isinstance(n, FieldAccess) and f.name == "object" | without operand 2 of 'and' #2
+    Only SubscriptExpr has a field "array" and only FieldAccess one "object"; an index that is an array field is an
+    address, rejected as an index either way.
+sema_shared.py | array_field_addresses.rewrite | or isinstance(n, AssignStmt) and f.name == "lhs"): | without operand 1 of 'and'
+    Only AssignStmt has a field "lhs".
+sema_shared.py | array_field_addresses.rewrite | if any(a is not b for a, b in zip(items, value)): | IsNot -> Is
+    A new list with the same elements is the same expression.
+sema_shared.py | _const_storage | through = base_sym.type.is_pointer and not base_sym.is_array | without operand 1 of 'and'
+    A subscript of a scalar that is no pointer is rejected by the type check before.
+sema_shared.py | _const_storage | through = base is not None and base.sem_type.is_pointer and base.kind != ExprKind.ADDR | without operand 1 of 'and'
+    type_of() of a base never fails any more (base None is impossible), and a base that is no pointer has the kind ADDR
+    (an array or a row).
+sema_shared.py | _const_storage | through = base is not None and base.sem_type.is_pointer and base.kind != ExprKind.ADDR | without operand 2 of 'and'
+    type_of() of a base never fails any more (base None is impossible), and a base that is no pointer has the kind ADDR
+    (an array or a row).
+sema_shared.py | _const_storage_of_address | if isinstance(expr, UnaryExpr) and expr.op == UnOp.ADDROF: | without operand 2 of 'and'
+    Every other unary operator on an address is rejected by the type check before.
+sema_shared.py | check_stored_value | if isinstance(value, StructLiteral) and registry is not None: | without operand 2 of 'and'
+    The registry exists whenever a struct type exists.
+sema_shared.py | check_stored_value | e.filename = e.filename or value.filename or None       # (a nested list does not know its file) | without operand 1 of 'or'
+    The values of one struct literal are in its file: the file of the error and of the literal are the same.
+sema_shared.py | check_stored_value | e.filename = e.filename or value.filename or None       # (a nested list does not know its file) | without operand 3 of 'or'
+    The values of one struct literal are in its file: the file of the error and of the literal are the same.
+sema_shared.py | check_stored_value | return False | False -> True
+    The result True means a checked constant; callers skip only the width check, which a struct has not.
+sema_shared.py | check_stored_value | return False | False -> True #2
+    The result True means a checked constant; callers skip only the width check, which a struct has not.
 tokenizer.py | Tokenizer.__init__ | self.pline = 1 | 1 -> 2
     The position of the last character: only the end token of an empty file uses the first value, and a case cannot be empty.
 tokenizer.py | Tokenizer.__init__ | self.pcol = 1 | 1 -> 2

@@ -6,13 +6,13 @@
 
 from dataclasses import replace
 from typing import Any, Literal, cast
-from symbols import FuncSymbol, SemType, Symbol, StructInfo, SymbolLookup, SymbolTable, FuncTable, find_enum, type_key
+from symbols import FuncSymbol, SemType, Symbol, StructInfo, StructFieldInfo, SymbolLookup, SymbolTable, FuncTable, find_enum, type_key
 from constfold import const_width, eval_binary, eval_unary, fitting_value, fold_expr, stored_value
 from constsubst import subst_const
 from errors import NotConstantError, SemanticError, warn_once
 from sema import const_literal
 from sema_types import ExprKind, ExprType
-from sema_shared import routine_operand
+from sema_shared import is_array_name, routine_operand
 from ast_nodes import (
     Expr, IntLiteral, StringLiteral, Identifier, DerefExpr, CallExpr,
     BinaryExpr, UnaryExpr, BinOp, UnOp, SubscriptExpr, FieldAccess, StructLiteral
@@ -316,8 +316,10 @@ class ExprTypeChecker:
                     return ExprType(SemType("WORD", False), ExprKind.VALUE)     # code has no element type
                 # everything else that can be addressed is in memory: variables, elements, fields, p^
                 operand_t: ExprType = self.check(expr.expr)
-                in_memory = operand_t.sem_type.is_struct and not operand_t.sem_type.is_pointer     # a const struct
-                if self._is_constant(expr.expr) and operand_t.kind == ExprKind.VALUE and not isinstance(expr.expr, IntLiteral) and not in_memory:
+                # constant arrays and structs are in memory; a scalar constant, also a pointer, is only a value
+                in_memory = (operand_t.sem_type.is_struct and not operand_t.sem_type.is_pointer
+                             or is_array_name(expr.expr, operand_t, self.symtab))
+                if self._is_constant(expr.expr) and not isinstance(expr.expr, IntLiteral) and not in_memory:
                     raise SemanticError("A constant has no address (only constant arrays and structs are in memory)", node=expr)
                 if not isinstance(expr.expr, (Identifier, SubscriptExpr, FieldAccess, DerefExpr)):
                     raise SemanticError("Cannot take address of this expression", node=expr)
@@ -492,17 +494,16 @@ class ExprTypeChecker:
     # The array that a chain of indices begins with.
     def _array_shape(self, expr: SubscriptExpr, read_check_enabled: bool) -> tuple[int, list[int], bool, bool]:
         """(number of indices up to expr, dimensions of the array, its elements are pointers, it is a field of a struct).
-        No dimensions for anything else (a string)."""
+        The base is the name of an array or pointer, or an array field: the parser makes (e)[i] into (e + i)^, and
+        f()[i] and the element of a pointer field are pointer elements (pointer_subscript())."""
         depth, base = 0, expr
         while isinstance(base, SubscriptExpr):
             depth, base = depth + 1, base.array
         if isinstance(base, Identifier):
             sym: Symbol = self.symtab.lookup(base.name)
             return depth, list(sym.array_dims or []), sym.is_array and sym.type.is_pointer, False     # (p[i] of a pointer p: its data)
-        if isinstance(base, FieldAccess):
-            info = self.struct_registry.lookup(self.check(base.object, read_check_enabled=read_check_enabled).sem_type.base)
-            field = info.get_field(base.field) if info is not None else None
-            if field is not None:
-                return depth, list(field.array_sizes), field.is_pointer, True
-        return depth, [], False, False
+        field_access = cast(FieldAccess, base)
+        info = cast(StructInfo, self.struct_registry.lookup(self.check(field_access.object, read_check_enabled=read_check_enabled).sem_type.base))
+        field = cast(StructFieldInfo, info.get_field(field_access.field))     # (the check of the field has found it)
+        return depth, list(field.array_sizes), field.is_pointer, True
 

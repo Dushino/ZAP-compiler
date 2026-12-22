@@ -293,10 +293,8 @@ def _const_storage(node, symtab, type_of) -> tuple[Symbol, bool] | None:
             except KeyError:
                 return None
             return (sym, False) if sym.is_const or sym.is_read_only else None
-        if isinstance(node, FieldAccess) and not node.is_deref:
-            node = node.object
-        elif isinstance(node, FieldAccess):
-            pointer = node.object.pointer if isinstance(node.object, DerefExpr) else node.object
+        if isinstance(node, FieldAccess):
+            node = node.object                  # (p^.x has a DerefExpr there)
         elif isinstance(node, DerefExpr):
             pointer = node.pointer
         elif isinstance(node, SubscriptExpr):
@@ -476,13 +474,26 @@ def check_is_value(t: SemType, expr, what: str) -> None:
         raise SemanticError(f"{what} must be a value, not a struct", node=expr)
 
 
-# Is the expression the address of a routine, also with an offset?
+# Operators whose result is a truth value (0 or 1), not computed from the value of their operands.
+def _truth_operators() -> frozenset:
+    """Comparisons and && / ||."""
+    from ast_nodes import BinOp
+    return frozenset({BinOp.EQ, BinOp.NE, BinOp.LT, BinOp.GT, BinOp.LE, BinOp.GE, BinOp.LAND, BinOp.LOR})
+
+
+_TRUTH_OPERATORS = _truth_operators()
+
+
+# Is the expression computed from the address of a routine?
 def _is_routine_address(expr, symtab) -> bool:
-    """Its type is WORD, not a pointer.  The difference of two addresses is a number."""
-    from ast_nodes import BinaryExpr, BinOp, UnaryExpr, UnOp
-    if isinstance(expr, BinaryExpr) and expr.op in (BinOp.ADD, BinOp.SUB):
-        return _is_routine_address(expr.left, symtab) != _is_routine_address(expr.right, symtab)
-    return isinstance(expr, UnaryExpr) and expr.op == UnOp.ADDROF and routine_operand(expr.expr, symtab) is not None
+    """Its type is WORD, not a pointer (ADDR-5), but it stays an address (TYPE-9), whatever is computed with it: as in C,
+    a function address has no arithmetic but + and -.  Its bytes are taken with low() / high() / loww() / highw()."""
+    from ast_nodes import BinaryExpr, UnaryExpr, UnOp
+    if isinstance(expr, BinaryExpr) and expr.op not in _TRUTH_OPERATORS:
+        return _is_routine_address(expr.left, symtab) or _is_routine_address(expr.right, symtab)
+    if isinstance(expr, UnaryExpr) and expr.op in (UnOp.NEG, UnOp.BNOT):
+        return _is_routine_address(expr.expr, symtab)       # (!x is a truth value)
+    return isinstance(expr, UnaryExpr) and routine_operand(expr.expr, symtab) is not None
 
 
 # Name of a type in a message.

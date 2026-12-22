@@ -565,3 +565,72 @@ const byte N = sizeof(many)
 proc main()
 end
 ;; error 5:12: SIZEOF expects a struct type
+
+;; case variable-as-the-size-of-an-array-field  rule: ARR-2, STRUCT-3
+byte n = 3
+struct Box
+    byte a[n]
+end
+proc main()
+end
+;; error 3:10: Invalid array size in struct field 'A': 'N' is not a const
+
+;; case unknown-name-as-the-size-of-an-array-field  rule: ARR-2, STRUCT-3
+struct Box
+    byte a[nothing]
+end
+proc main()
+end
+;; error 2:10: Invalid array size in struct field 'A': Undefined variable 'NOTHING'
+
+;; case zero-as-the-size-of-an-array-field  rule: ARR-2, STRUCT-3
+struct Box
+    word w[0]
+end
+proc main()
+end
+;; error 2:10: Invalid array size in struct field 'W': Array dimension must be positive
+
+;; case field-name-missing-in-a-target  rule: STRUCT-8
+struct Pt
+    byte x
+end
+Pt s
+proc main()
+    s. = 1
+end
+;; error 6:8: Expected field name after '.'
+
+;; case field-name-missing-behind-a-pointer  rule: STRUCT-8, PTR-2
+struct Pt
+    byte x
+end
+Pt ^p
+proc main()
+    p^. = 1
+end
+;; error 6:9: Expected field name after '.'
+
+;; case struct-compared-with-a-number  rule: STRUCT-9
+struct Pt
+    byte x
+end
+Pt s
+byte r
+proc main()
+    r = 5 == s
+end
+;; error 7:11: Struct comparison requires both operands to be struct values
+
+;; case pointer-to-a-struct-compared-with-a-struct  rule: STRUCT-9, PTR-9
+struct Pt
+    byte x
+end
+Pt s
+Pt ^p
+byte r
+proc main()
+    p = @s
+    r = p == s
+end
+;; error 9:11: Struct comparison requires both operands to be struct values

@@ -598,3 +598,128 @@ proc main()
     r = (w)[1]
 end
 ;; error 4:12: Cannot dereference non-pointer
+
+;; case unclosed-index-behind-a-parenthesis  rule: PTR-15
+byte ^p
+proc main()
+    (p + 1)[2 = 3
+end
+;; error 3:15: Expected ']' after subscript
+
+;; case comparison-of-pointers-to-structs  rule: PTR-9
+; Two pointers to structs are compared as addresses, not as the structs behind them.
+struct Pt
+    byte x
+end
+Pt arr[2]
+Pt ^p, ^q
+byte same, other
+proc main()
+    p = @arr[0]
+    q = @arr[1]
+    same = p == @arr[0]
+    other = p == q
+end
+;; expect same = 1, other = 0
+
+;; case address-of-a-scalar-constant  rule: ADDR-2
+const byte K = 5
+word w
+proc main()
+    w = @K
+end
+;; error 4:9: A constant has no address (only constant arrays and structs are in memory)
+
+;; case address-of-a-constant-pointer-to-a-struct  rule: ADDR-2
+; A constant pointer is a scalar constant, not a struct in memory.
+struct Pt
+    byte x
+end
+const Pt ^CP = $0600
+word w
+proc main()
+    w = @CP
+end
+;; error 8:9: A constant has no address (only constant arrays and structs are in memory)
+
+;; case constant-pointers-inside-of-sums  rule: PTR-3, PTR-4
+; A moved pointer stays a pointer, a distance is a number.
+const word ^SCREEN = $0400
+const word ^ROW2 = SCREEN + 40
+word ^q
+word d
+proc main()
+    q = (SCREEN - 2) + 1
+    d = (ROW2 - SCREEN) + 1
+end
+;; expect q = $03FE, d = 41
+
+;; case element-behind-the-result-of-a-function  rule: PTR-8, PTR-15
+; f()[i] is a target: the function is called, the element behind its result is written.
+byte buf[3] = {1, 2, 3}
+byte calls = 0
+func byte ^data()
+    calls += 1
+    return @buf
+end
+proc main()
+    data()[1] = 9
+    data()^ = 8
+end
+;; expect buf = {8, 9, 3}, calls = 2
+
+;; case computed-routine-address-in-a-byte  rule: TYPE-9, ADDR-5
+; A value computed from the address of a routine is still an address; low() and high() take its bytes.
+byte b
+proc helper()
+end
+proc main()
+    b = low(@helper) + high(@helper)
+    b = @helper * 2
+end
+;; error 7:17: An address does not fit into a BYTE, use LOW() or HIGH()
+
+;; case address-of-an-unknown-name  rule: ADDR-1, DECL-3
+word w
+proc main()
+    w = @nothing
+end
+;; error 3:10: Undefined variable 'NOTHING'
+
+;; case routine-address-on-the-right-of-an-operator  rule: TYPE-9, ADDR-5
+byte b
+proc helper()
+end
+proc main()
+    b = 2 * @helper
+end
+;; error 5:11: An address does not fit into a BYTE, use LOW() or HIGH()
+
+;; case negated-routine-address-in-a-byte  rule: TYPE-9, ADDR-5
+byte b
+proc helper()
+end
+proc main()
+    b = -@helper
+end
+;; error 5:9: An address does not fit into a BYTE, use LOW() or HIGH()
+
+;; case exclusive-or-in-front-of-an-assignment  rule: LEX-14
+; p ^ q is the exclusive or (an operand follows in the line), which is no target.
+byte ^p
+byte q
+proc main()
+    p ^ q = 1
+end
+;; error 5:7: Expected '=', got '^'
+
+;; case truth-of-a-routine-address  rule: TYPE-9, EXPR-14
+; !x is a truth value, also for an address: it fits into a byte.
+byte b, r
+proc helper()
+end
+proc main()
+    b = !@helper
+    r = @helper != 0
+end
+;; expect b = 0, r = 1

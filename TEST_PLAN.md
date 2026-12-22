@@ -243,7 +243,15 @@ The order follows the risk: first where there is no model today.
       Found: a LONG argument for a pointer parameter was accepted (CALL-6), an uninitialized pointer to a struct could be
       read (DECL-11), the recursion warning named an internal variable; decided: `byte b = b + 1` stays "Undefined variable"
       (the older test fail/034 expects it; as in C rejected as well).
-- [ ] **14. Structs, unions, arrays, pointers:** every way to an element × every use.
+- [x] **14. Structs, unions, arrays, pointers:** every way to an element × every use. (2026-12-22)
+      *Result:* every rule of ARR, STRUCT, UNION, PTR and ADDR has cases (ADDR had 3 of 10, PTR 11 of 15; 53 new cases in
+      `pointers.zap`, `arrays.zap`, `structs.zap`, `declarations.zap`), new rule ARR-23. Planted faults: `sema.py` 320 of 329,
+      `sema_shared.py` 407 of 425, `sema_expr.py` 364 of 388, `constsubst.py` 27 of 27, `initializers.py` 89 of 89, the new
+      parser functions 76 of 80 (58 equivalent ones in harmless.lst; the rest belongs to step 15: ports, volatile variables with an
+      address). Found: a constant pointer moved by bytes (`SCREEN + 1`, also with variables, in constants and distances), an array
+      field as a value read its bytes (`st.a == p`; now its address, one pass `array_field_addresses()`), `(p + 1)[i]` was a syntax
+      error (now `(p + 1 + i)^` as in C), `@CW` of a constant pointer was accepted, a value computed from the address of a routine
+      fitted into a byte (as in C and the interpreter it is an address). ptrcombo.py and storecombo.py unchanged.
 - [ ] **15. Storage, ASM, interrupts** (`#ZP`, `#BSS`, `volatile`, `port`, `#ASM`, `#INTERRUPT`, `#COPY`): values by hand;
       `irqfuzz.py` and `smallzp.py` stay.
 

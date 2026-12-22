@@ -80,7 +80,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Expression Width and Promotion](../docs/ZAP_LANGUAGE_REFERENCE.md#expression-width-and-promotion)
 
-- **TYPE-9** (-) An address, the value of a pointer and a string do not fit into a `byte`.
+- **TYPE-9** (-) An address, the value of a pointer and a string do not fit into a `byte`; a value computed from the address of a routine is an address, too (its bytes are taken with `low()` / `high()`).
 
 ## CHAR — Characters and strings
 

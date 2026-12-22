@@ -499,7 +499,7 @@ error: An address does not fit into a BYTE, use LOW() or HIGH()
 error: A string is an address, it does not fit into a BYTE (one character is 'A')
 error: Argument 1 of 'DRAW': an address does not fit into a BYTE, use LOW() or HIGH()
 ```
-**Cause**: The value of a pointer, the address of a variable or a routine, or a string is stored into a `byte`.
+**Cause**: The value of a pointer, the address of a variable or a routine, or a string is stored into a `byte`. A value computed from the address of a routine (`@f * 2`, `@f & 255`, `@f - @g`) is still an address.
 **Fix**: A character has single quotes: `b = 'A'`. Use `low(@name)` and `high(@name)` for the parts of an address, or a `word`.
 
 ### SWITCH errors

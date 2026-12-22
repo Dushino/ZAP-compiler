@@ -1013,3 +1013,57 @@ proc main()
     r = 1 + v
 end
 ;; error 4:13: Use of uninitialized variable 'V'
+
+;; case element-of-a-constant-array-of-pointers  rule: CONST-2
+byte a, b
+const byte ^CP[2] = {@a, @b}
+proc main()
+    CP[1] = @a
+end
+;; error 4:5: Cannot assign to element of const array 'CP'
+
+;; case element-of-a-row-of-a-constant-array  rule: CONST-2, ARR-11
+const byte CM[3][4] = {{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}}
+proc main()
+    CM[1][2] = 5
+end
+;; error 3:5: Cannot assign to element of const array 'CM'
+
+;; case write-through-a-moved-address-of-a-constant  rule: CONST-2, PTR-7
+const byte CA[4] = {1, 2, 3, 4}
+proc main()
+    (@CA + 1)^ = 5
+end
+;; error 3:5: Cannot write through pointer to const 'CA'
+
+;; case write-behind-a-constant-pointer-in-a-constant-array  rule: CONST-3, CONST-6
+; Only the pointer is constant: the data behind it is written.
+byte a = 1
+byte b = 2
+const byte ^CP[2] = {@a, @b}
+proc main()
+    CP[1]^ = 7
+end
+;; expect b = 7
+
+;; case element-behind-a-pointer-field-of-a-constant  rule: CONST-3, PTR-15
+; The constant struct holds a pointer: its data is not constant.
+struct Holder
+    byte ^p
+end
+byte buf[3] = {1, 2, 3}
+const Holder CH = {@buf}
+proc main()
+    CH.p[1] = 9
+end
+;; expect buf = {1, 9, 3}
+
+;; case write-through-the-address-of-a-constant-struct  rule: CONST-2, PTR-7
+struct Pt
+    byte x
+end
+const Pt KS = {1}
+proc main()
+    (@KS)^.x = 2
+end
+;; error 6:5: Cannot write through pointer to const 'KS'

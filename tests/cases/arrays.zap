@@ -514,3 +514,57 @@ proc main()
     b = st.a
 end
 ;; error 7:12: An address does not fit into a BYTE, use LOW() or HIGH()
+
+;; case unclosed-index-in-an-expression  rule: ARR-7
+byte cells[4]
+byte r
+proc main()
+    r = cells[1
+end
+;; error 5:1: Expected ']' after subscript
+
+;; case unclosed-index-in-a-target  rule: ARR-7
+byte cells[4]
+proc main()
+    cells[1 = 5
+end
+;; error 3:13: Expected ']' after subscript
+
+;; case long-index-of-a-pointer  rule: ARR-9, PTR-15
+byte ^p
+long l
+byte r
+proc main()
+    r = p[l]
+end
+;; error 5:11: Array index must be BYTE or WORD, use LOWW() for a LONG value
+
+;; case address-of-an-array-field  rule: ARR-23, ADDR-1
+; @st.a and st.a are the same address.
+struct S
+    byte k
+    byte a[3]
+end
+S st = {1, {7, 8, 9}}
+byte ^p
+byte r, same
+proc main()
+    p = @st.a
+    r = p[2]
+    same = @st.a == st.a
+end
+;; expect r = 9, same = 1
+
+;; case copy-of-an-array-of-pointers-to-structs  rule: ARR-22, PTR-12
+struct Pt
+    byte x
+end
+Pt pa, pb
+Pt ^a[2] = {@pa, @pb}
+Pt ^b[2]
+byte r
+proc main()
+    b = a
+    r = b[1] == @pb
+end
+;; expect r = 1

@@ -106,13 +106,14 @@ def const_literal(expr, symtab=None, struct_registry=None, width: int | None = N
 # Size of the element when expr is a constant pointer, or a constant pointer moved by a number; None for anything else.
 def pointee_of_constant(expr, symtab) -> int | None:
     """Only the root matters: `(SCREEN + i) + 1` is a pointer although i is not constant.  The difference of two
-    pointers is a number (PTR-4)."""
+    pointers is a number (PTR-4).  A pointer variable or an array of pointers gives a size, too: such a sum is no
+    constant, and subst_const() leaves it to the code generator."""
     if isinstance(expr, Identifier) and symtab is not None:
         try:
             sym = symtab.lookup(expr.name, node=expr)
         except SemanticError:
             return None
-        return sym.type.pointee_size if sym.is_const and sym.type.is_pointer and not sym.is_array else None
+        return sym.type.pointee_size if sym.type.is_pointer else None
     if isinstance(expr, BinaryExpr) and expr.op in (BinOp.ADD, BinOp.SUB):
         left, right = pointee_of_constant(expr.left, symtab), pointee_of_constant(expr.right, symtab)
         if expr.op == BinOp.SUB:
