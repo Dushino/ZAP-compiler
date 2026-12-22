@@ -414,14 +414,16 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     faults and the harmless ones change between runs (never run the measuring tool beside other tests)
 [x] (DONE 2026-12-21: `check_stored_value()` type-checks every value, `expressions.zap:low-word-of-a-small-constant-as-an-argument`) `loww(7)` as an argument or in an initializer was rejected only by the code generator ("LOWW() requires a LONG argument"); after `subst_const()` folded it, not at all (random programs 3003 … 3288)
 [x] (DONE 2026-12-21: `_check_value()` of conditions and bounds, `expressions.zap:constant-condition-above-32-bits`) `if ($FFFFFFFF * 100) >> 1` was accepted, a constant part has at most 32 bits (EXPR-8, random program 3084)
-[ ] **`SCREEN + 1` with `const word ^SCREEN = $0400` is $0401** (PTR-3: a pointer moves by elements, $0402; the interpreter agrees):
+[x] (DONE 2026-12-22: `const_literal()` and `subst_const()` know constant pointers (`pointee_of_constant()`), `pointers.zap:constant-pointer-moves-by-elements`, `data-behind-a-constant-pointer`, `constant-pointers-in-a-list`) **`SCREEN + 1` with `const word ^SCREEN = $0400` is $0401** (PTR-3: a pointer moves by elements, $0402; the interpreter agrees):
     a constant pointer is folded as a number in several places (`subst_const()`, `_try_eval_const()`); case for step 14:
-    `const word ^SCREEN = $0400` / `q = SCREEN + 1` expects $0402
-[ ] **`st.a == p` with an array field `st.a` reads the bytes of `st`** instead of comparing the address of the field (the interpreter: 1)
+    `const word ^SCREEN = $0400` / `q = SCREEN + 1` expects $0402. Checked in step 14: also `SCREEN + i` with a variable,
+    `SCREEN - 2`, `const word ^ROW2 = SCREEN + 40`, a pointer to a struct and `(SCREEN + 1) + 1` move by bytes; the difference
+    of two constant pointers is not divided by the size of the element
+[x] (DONE 2026-12-22: `array_field_addresses()` writes `@st.a` for an array field in a value place, in bodies, locals and global initializers; `ExprTypeChecker.is_array_field()`; ARR-23; `arrays.zap:array-field-as-an-address` and two more) **`st.a == p` with an array field `st.a` reads the bytes of `st`** instead of comparing the address of the field (the interpreter: 1)
     (also `p = st.a` and `w = st.a` copy the bytes of the field; the type check and every value path of the code generator have to
     treat an array field like the name of an array, best by one pass that writes `@st.a`; case for step 14: `S st` with `byte a[2]`,
     `p = @st`, `same = st.a == p` expects 1)
-[ ] `(p + 1)[1]` is rejected by the parser ("Expected identifier or '(' in assignment target"); the interpreter and C allow an index behind
+[x] (DONE 2026-12-22: the parser makes `(e)[i]` into `(e + i)^` (PTR-15), in expressions and targets; `pointers.zap:index-behind-a-computed-address`) `(p + 1)[1]` is rejected by the parser ("Expected identifier or '(' in assignment target"); the interpreter and C allow an index behind
     any address in parentheses (step 14); `_array_shape()` has a branch for it
 [ ] Survivors of `sema_expr.py` that belong to later steps (362 of 396 noticed, 2026-12-21): the read checks of port fields and of
     `ptr^.field` of a port (step 15), the visibility of a private routine behind `@` (`_check_routine_visible`, step 13), the branch of

@@ -537,6 +537,10 @@ The sign behind the number says what the tests have to show:
 - **ARR-15** (+-) Only the first size can be left out.
 - **ARR-16** (+) Fewer indices than dimensions give the address of the row: `byte ^row = grid[1]`.
 
+### [Array Address-Of Operator](../docs/ZAP_LANGUAGE_REFERENCE.md#array-address-of-operator)
+
+- **ARR-23** (+) The name of an array is its address, also that of an array field (`st.a`, `p^.a`): it is assigned to a pointer or a `word`, compared, moved and passed; an address does not fit into a `byte`.
+
 ### [Array Assignment](../docs/ZAP_LANGUAGE_REFERENCE.md#array-assignment)
 
 - **ARR-22** (+-) `a = b` copies all elements; both are arrays of `byte`, `word` or `long` with the same type and the same number of elements. Nothing else can be assigned to the name of an array or to a row.
@@ -674,7 +678,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Pointers as Arrays](../docs/ZAP_LANGUAGE_REFERENCE.md#pointers-as-arrays)
 
-- **PTR-15** (+) `p[i]` is `(p + i)^`, for reading and writing; also with a pointer in a field or in an array.
+- **PTR-15** (+) `p[i]` is `(p + i)^`, for reading and writing; also with a pointer in a field or in an array, and behind any address in parentheses: `(p + 1)[i]`.
 
 ## MOD — Modules
 

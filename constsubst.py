@@ -65,6 +65,15 @@ def subst_const(expr: Expr, symtab: SymbolTable) -> Expr:
 
     # BINARY
     if isinstance(expr, BinaryExpr):
+        from sema import const_literal, pointee_of_constant
+        sizes = [pointee_of_constant(side, symtab) for side in (expr.left, expr.right)]
+        if expr.op in (BinOp.ADD, BinOp.SUB) and sizes != [None, None]:
+            # a constant pointer moves by elements (PTR-3): the value of the whole, or the pointer stays with its type
+            try:
+                return const_literal(expr, symtab)
+            except SemanticError:
+                left, right = (side if size is not None else subst_const(side, symtab) for side, size in zip((expr.left, expr.right), sizes))
+                return replace(expr, left=left, right=right)
         return replace(expr, left=subst_const(expr.left, symtab), right=subst_const(expr.right, symtab))
 
     # literal or other node — return as-is; also p^: a constant pointer replaced by its number would lose its type (a number

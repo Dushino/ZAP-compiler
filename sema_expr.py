@@ -61,6 +61,17 @@ class ExprTypeChecker:
             return isinstance(expr, FieldAccess)    # EnumName.Member
         return False
 
+    # True for an array field without an index (st.a, p^.a, arr[i].a): as a value it is its address, like the name of an array.
+    def is_array_field(self, expr) -> bool:
+        """The check of a field gives ADDR only for an array field.  An expression with an error is no array field here:
+        the check of its statement reports the error."""
+        if not isinstance(expr, FieldAccess):
+            return False
+        try:
+            return self.check(expr, read_check_enabled=False).kind == ExprKind.ADDR
+        except SemanticError:
+            return False
+
     # Error for a routine hidden in its module (#NOEXPORT).
     def _check_routine_visible(self, name: str, node: Expr) -> None:
         """The same rules as for a call."""

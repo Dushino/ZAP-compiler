@@ -1019,6 +1019,8 @@ class Parser:
             if self.cur.type != TOK_RBRACE:
                 self.error("Expected ')' after expression")
             self.advance()  # consume )
+            if self.cur.type == TOK_OP and self.cur.value == "[":
+                return self._lvalue_postfixes(self._index_behind_parenthesis(inner), paren_line, paren_col)
             # Option A: REQUIRE ^ immediately after (expr)
             if not (self.cur.type == TOK_OP and self.cur.value == "^"):
                 self.error("Expected '^' after parenthesized expression in assignment target")
@@ -1045,7 +1047,11 @@ class Parser:
         name_col: int = self.cur.col
         node = Identifier(self.cur.value, line=name_line, col=name_col, filename=self.filename)
         self.advance()
+        return self._lvalue_postfixes(node, name_line, name_col)
 
+    # Postfixes of an assignment target: a call behind a name, [index], ^, ^.field and .field, in any order.
+    def _lvalue_postfixes(self, node, name_line: int, name_col: int):
+        """name_line / name_col: place of a call statement."""
         while True:
             # name(...): a call statement, or f()^ = …, f()[i] = …, f()^.field = …
             if self.cur.type == TOK_LBRACE and isinstance(node, Identifier):
@@ -1343,54 +1349,9 @@ class Parser:
             return StringLiteral(val, line=str_line, col=str_col, filename=self.filename)
 
         if self.cur.type == TOK_IDENT:
-            name: str = self.cur.value
-            name_line: int = self.cur.line
-            name_col: int = self.cur.col
-            node = Identifier(name, line=name_line, col=name_col, filename=self.filename)
+            node = Identifier(self.cur.value, line=self.cur.line, col=self.cur.col, filename=self.filename)
             self.advance()
-
-            while True:
-                # function call as expression: ident(...)
-                # '(' must be on the same line as the identifier to avoid
-                # consuming a '(' that starts a new statement (e.g. (ptr+1)^ = val)
-                if self.cur.type == TOK_LBRACE and self.cur.line == name_line and isinstance(node, Identifier):
-                    node = CallExpr(name, self._parse_call_args(), line=name_line, col=name_col, filename=self.filename)
-                    continue  # allow postfix .field / [idx] on call result
-                if self.cur.type == TOK_OP and self.cur.value == "[":
-                    br_line: int = self.cur.line
-                    br_col: int = self.cur.col
-                    self.advance()
-                    idx = self.parse_expr()
-                    if self.cur.type == TOK_OP and self.cur.value == "]":
-                        self.advance()
-                    else:
-                        self.error("Expected ']' after subscript")
-                    node = SubscriptExpr(node, idx, line=br_line, col=br_col, filename=self.filename)
-                    continue
-                # Check for caret as postfix dereference
-                # Only consume it if the next token is NOT an identifier or number (which would indicate binary XOR)
-                if self.cur.type == TOK_OP and self.cur.value == "^":
-                    if self._caret_is_xor():
-                        break       # binary XOR (a ^ b), don't consume the ^
-                    # Otherwise treat as postfix dereference
-                    deref2_line: int = self.cur.line
-                    deref2_col: int = self.cur.col
-                    self.advance()
-                    node = DerefExpr(node, line=deref2_line, col=deref2_col, filename=self.filename)
-                    continue
-                # Field access: obj.field
-                if self._is_field_dot():
-                    dotline: int = self.cur.line
-                    dotcol: int = self.cur.col
-                    self.advance()
-                    field_line: int = self.cur.line
-                    field_col: int = self.cur.col
-                    field_name: str = self.cur.value
-                    self.expect(TOK_IDENT)
-                    node = FieldAccess(node, field_name, is_deref=False, line=field_line, col=field_col, filename=self.filename)
-                    continue
-                break
-            return node
+            return self._expr_postfixes(node)
 
         if self.cur.type == TOK_LCURLY:
             lst = self._parse_list()
@@ -1400,6 +1361,8 @@ class Parser:
             self.advance()
             node = self.parse_expr()
             self.expect(TOK_RBRACE)
+            if self.cur.type == TOK_OP and self.cur.value == "[":
+                return self._expr_postfixes(self._index_behind_parenthesis(node))
             # Check for postfix ^ (dereference) after parenthesized expression
             # Distinguishes (ptr+1)^ (deref) from (a) ^ b (XOR):
             #   - deref: ^ is followed by non-value token (., =, ==, !=, etc.) or EOL
@@ -1425,6 +1388,64 @@ class Parser:
         self.error(f"Expected expression, got {self._readable_token(self.cur.type, self.cur.value)}")
 
             
+    # (e)[i] is (e + i)^ (PTR-15): an index behind any address in parentheses, as in C.
+    def _index_behind_parenthesis(self, inner: Expr) -> DerefExpr:
+        """The current token is '['."""
+        line, col = self.cur.line, self.cur.col
+        self.advance()
+        index = self.parse_expr()
+        if not (self.cur.type == TOK_OP and self.cur.value == "]"):
+            self.error("Expected ']' after subscript")
+        self.advance()
+        address = BinaryExpr(inner, BinOp.ADD, index, line=line, col=col, filename=self.filename)
+        return DerefExpr(address, line=line, col=col, filename=self.filename)
+
+    # Postfixes of a primary expression: a call behind a name on its line, [index], ^ and .field, in any order.
+    def _expr_postfixes(self, node):
+        """The '(' of a call must be on the line of the name: (ptr+1)^ = val on the next line starts a statement."""
+        while True:
+            # function call as expression: ident(...)
+            # '(' must be on the same line as the identifier to avoid
+            # consuming a '(' that starts a new statement (e.g. (ptr+1)^ = val)
+            if self.cur.type == TOK_LBRACE and self.cur.line == node.line and isinstance(node, Identifier):
+                node = CallExpr(node.name, self._parse_call_args(), line=node.line, col=node.col, filename=self.filename)
+                continue  # allow postfix .field / [idx] on call result
+            if self.cur.type == TOK_OP and self.cur.value == "[":
+                br_line: int = self.cur.line
+                br_col: int = self.cur.col
+                self.advance()
+                idx = self.parse_expr()
+                if self.cur.type == TOK_OP and self.cur.value == "]":
+                    self.advance()
+                else:
+                    self.error("Expected ']' after subscript")
+                node = SubscriptExpr(node, idx, line=br_line, col=br_col, filename=self.filename)
+                continue
+            # Check for caret as postfix dereference
+            # Only consume it if the next token is NOT an identifier or number (which would indicate binary XOR)
+            if self.cur.type == TOK_OP and self.cur.value == "^":
+                if self._caret_is_xor():
+                    break       # binary XOR (a ^ b), don't consume the ^
+                # Otherwise treat as postfix dereference
+                deref2_line: int = self.cur.line
+                deref2_col: int = self.cur.col
+                self.advance()
+                node = DerefExpr(node, line=deref2_line, col=deref2_col, filename=self.filename)
+                continue
+            # Field access: obj.field
+            if self._is_field_dot():
+                dotline: int = self.cur.line
+                dotcol: int = self.cur.col
+                self.advance()
+                field_line: int = self.cur.line
+                field_col: int = self.cur.col
+                field_name: str = self.cur.value
+                self.expect(TOK_IDENT)
+                node = FieldAccess(node, field_name, is_deref=False, line=field_line, col=field_col, filename=self.filename)
+                continue
+            break
+        return node
+
     def parse_if(self) -> IfStmt:
         """Parse an IF/ELSEIF/ELSE statement chain."""
         start_line: int = self.cur.line

@@ -55,6 +55,40 @@ def routine_operand(operand, symtab) -> str | None:
 # Debug / source-location helpers
 # ---------------------------------------------------------------------------
 
+# The names of array fields used as values become their addresses: st.a → @st.a, as the name of an array (ARR-16).
+def array_field_addresses(node, tc, moved: list):
+    """node: statements, a declaration or an expression; tc: type checker of its scope.  Not behind @, in front of an index,
+    as the object of a field, as the target of an assignment and in SIZEOF.  moved collects (old, new) of the changed nodes
+    (stmt_src).  Unchanged parts stay the same objects."""
+    from dataclasses import fields, replace
+    from ast_nodes import AssignStmt, CallExpr, FieldAccess, SubscriptExpr, UnaryExpr, UnOp
+    from ast_walker import transform_tree
+
+    def address(e):
+        """@e for an array field, else e."""
+        return UnaryExpr(UnOp.ADDROF, e, line=e.line, col=e.col, filename=e.filename) if tc.is_array_field(e) else e
+
+    def rewrite(n):
+        """The node with its array fields in value places replaced, or None."""
+        if isinstance(n, UnaryExpr) and n.op == UnOp.ADDROF or isinstance(n, CallExpr) and n.name.upper() == "SIZEOF":
+            return None
+        changes = {}
+        for f in fields(n):
+            if (isinstance(n, SubscriptExpr) and f.name == "array" or isinstance(n, FieldAccess) and f.name == "object"
+                    or isinstance(n, AssignStmt) and f.name == "lhs"):
+                continue
+            value = getattr(n, f.name)
+            if isinstance(value, list):
+                items = [address(v) for v in value]
+                if any(a is not b for a, b in zip(items, value)):
+                    changes[f.name] = items
+            elif (one := address(value)) is not value:
+                changes[f.name] = one
+        return replace(n, **changes) if changes else None
+
+    return transform_tree(node, rewrite, moved)
+
+
 # Raise e at the place of the statement when it has none of its own.
 def raise_with_stmt_info(e: SemanticError, stmt) -> NoReturn:
     """An error raised without a node has no file and no line.  (The parser gives every node its place.)"""

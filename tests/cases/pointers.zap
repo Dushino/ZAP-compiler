@@ -345,3 +345,256 @@ proc main()
 end
 ;; expect not_null = 0, first = 9
 
+
+;; case constant-pointer-moves-by-elements  rule: PTR-3, PTR-4
+; A constant pointer is a pointer: it moves by elements with constants and variables, the distance counts elements.
+struct Pt
+    byte x
+    byte y
+    byte z
+end
+const word ^SCREEN = $0400
+const Pt ^PTS = $0500
+const word ^ROW2 = SCREEN + 40
+word ^q, q2, q3, q4, q5
+Pt ^pp
+word d, d2
+byte i = 3
+proc main()
+    q = SCREEN + i
+    q2 = SCREEN - 2
+    q3 = ROW2
+    pp = PTS + 2
+    q4 = (SCREEN + 1) + 1
+    q5 = 2 + SCREEN
+    d = ROW2 - SCREEN
+    d2 = q - SCREEN
+end
+;; expect q = $0406, q2 = $03FC, q3 = $0450, pp = $0506, q4 = $0404, q5 = $0404, d = 40, d2 = 3
+
+;; case data-behind-a-constant-pointer  rule: PTR-3, PTR-7, PTR-15
+; The words at $0610 … are reached through a constant pointer, moved and indexed; comparisons see the moved address.
+const word ^CELLS = $0610
+word ^q = $0612
+byte same, other
+word a, b
+proc main()
+    (CELLS + 1)^ = 300
+    CELLS[2] = 400
+    CELLS^ = 100
+    a = CELLS[1] + (CELLS + 2)^
+    b = CELLS^
+    same = CELLS + 1 == q
+    other = CELLS + 2 == q
+end
+;; expect a = 700, b = 100, same = 1, other = 0
+;; writes $0610-$0615
+
+;; case constant-pointers-in-a-list  rule: PTR-3, ADDR-6
+const word ^SCREEN = $0400
+const word ^ROWS[3] = {SCREEN, SCREEN + 40, SCREEN + 80}
+word ^r1, r2
+proc main()
+    r1 = ROWS[1]
+    r2 = ROWS[2]
+end
+;; expect r1 = $0450, r2 = $04A0
+
+;; case address-binds-after-dereference-index-and-field  rule: ADDR-3
+; @p^ is the address of the data behind p: the value of p; @arr[1] and @s.y are the addresses of an element and a field.
+struct Pt
+    byte x
+    byte y
+end
+byte cells[4] = {1, 2, 3, 4}
+Pt s
+byte ^p
+byte r1, r2, r3
+proc main()
+    p = @cells[1]
+    r1 = @p^ == p
+    r2 = @cells[1] == @cells + 1
+    r3 = @s.y == @s.x + 1
+end
+;; expect r1 = 1, r2 = 1, r3 = 1
+
+;; case address-in-a-word-and-in-a-pointer  rule: ADDR-4, PTR-11
+byte g = 0
+word w
+byte ^p
+proc main()
+    w = @g
+    p = w
+    p^ = 5
+end
+;; expect g = 5
+
+;; case addresses-in-constant-data  rule: ADDR-6
+; Addresses without a computed index, also moved, are values of constant arrays.
+byte a
+byte arr[4]
+const word ^T[3] = {@a, @arr + 2, @arr[1]}
+byte r1, r2, r3
+proc main()
+    r1 = T[0] == @a
+    r2 = T[1] == @arr[2]
+    r3 = T[2] == @arr + 1
+end
+;; expect r1 = 1, r2 = 1, r3 = 1
+
+;; case low-and-high-of-addresses-in-constant-data  rule: ADDR-6
+; The bytes of an address are values of a constant array (the reference interpreter does not know addresses as numbers).
+byte b
+const byte L[2] = {low(@b), high(@b)}
+word w
+byte r
+proc main()
+    w = L[1]
+    w = w << 8 | L[0]
+    r = w == @b
+end
+;; expect r = 1
+
+;; case address-as-a-scalar-constant  rule: ADDR-7
+byte g
+const word A = @g
+proc main()
+end
+;; error 2:12: Constant expression required
+
+;; case address-as-the-size-of-an-array  rule: ADDR-7
+byte g
+byte arr[@g]
+proc main()
+end
+;; error 2:6: Constant expression required
+
+;; case address-as-a-case-label  rule: ADDR-7
+byte g
+word w
+proc main()
+    switch w
+        case @g
+            w = 1
+    end
+end
+;; error 5:14: CASE label must be constant
+
+;; case routine-whose-address-is-used-stays  rule: ADDR-8
+; Nobody calls helper, but its address is taken: it stays in the program.
+word w
+proc helper()
+    byte t
+    t = 1
+end
+proc main()
+    w = @helper
+end
+;; code * =1 ^_HELPER:
+
+;; case local-variable-hides-a-routine  rule: ADDR-9
+proc draw()
+end
+byte r
+proc main()
+    byte draw = 0
+    byte ^p = @draw
+    p^ = 7
+    r = draw
+end
+;; expect r = 7
+
+;; case variables-in-asm-blocks  rule: ADDR-10
+byte g
+proc main()
+    byte loc
+    loc = 5
+    asm
+        LDA _MAIN$LOC
+        CLC
+        ADC #1
+        STA _G
+    end
+end
+;; expect g = 6
+
+;; case data-at-a-computed-address  rule: PTR-7
+struct Pt
+    byte x
+    byte y
+end
+byte cells[4] = {1, 2, 3, 4}
+Pt pts[2] = {{1, 2}, {3, 4}}
+byte ^p = @cells
+Pt ^ps = @pts
+byte r1, r2
+proc main()
+    (p + 2)^ = 9
+    r1 = (p + 2)^ + (p + 3)^
+    (ps + 1)^.y = 8
+    r2 = (ps + 1)^.x + pts[1].y
+end
+;; expect cells = {1, 2, 9, 4}, r1 = 13, r2 = 11
+
+;; case computed-address-as-a-target  rule: PTR-7
+byte ^p
+proc main()
+    (p + 1) = 5
+end
+;; error 3:13: Expected '^' after parenthesized expression in assignment target
+
+;; case array-of-pointers  rule: PTR-12
+byte a = 1
+byte b = 2
+byte ^ptrs[2] = {@a, @b}
+byte r
+proc main()
+    ptrs[1]^ = 9
+    r = ptrs[0]^ + b
+end
+;; expect b = 9, r = 10
+
+;; case pointer-to-a-pointer  rule: PTR-12
+byte ^^p
+proc main()
+end
+;; error 1:7: Expected identifier, got '^'
+
+;; case pointer-at-a-fixed-address  rule: PTR-13
+; The pointer is outside of the zero page: it is copied into it for every access.
+byte a = 0
+byte ^fp @ $0620
+proc main()
+    fp = @a
+    fp^ = 3
+end
+;; expect a = 3
+;; writes $0620-$0621
+
+;; case index-behind-a-computed-address  rule: PTR-15, PTR-7
+; (e)[i] is (e + i)^, as in C: read, written and with a field.
+struct Pt
+    byte x
+    byte y
+end
+byte cells[6] = {1, 2, 3, 4, 5, 6}
+Pt pts[3] = {{1, 2}, {3, 4}, {5, 6}}
+byte ^p = @cells
+Pt ^ps = @pts
+byte r1, r2, r3
+proc main()
+    r1 = (p + 1)[2]
+    (p + 2)[1] = 9
+    r2 = (ps + 1)[1].y
+    (ps)[0].x = 7
+    r3 = (p + 1)[2] + pts[0].x
+end
+;; expect r1 = 4, cells = {1, 2, 3, 9, 5, 6}, r2 = 6, r3 = 16
+
+;; case index-behind-a-number-in-parentheses  rule: PTR-15, PTR-2
+word w = 5
+byte r
+proc main()
+    r = (w)[1]
+end
+;; error 4:12: Cannot dereference non-pointer

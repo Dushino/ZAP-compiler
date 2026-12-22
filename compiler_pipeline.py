@@ -19,6 +19,7 @@ from symbols import GLOBAL_SCOPE, SymbolTable, ProcTable, FuncTable, StructRegis
 from sema import DeclarationAnalyzer, StructAnalyzer, EnumAnalyzer
 from sema_expr import ExprTypeChecker
 from sema_routine import RoutineAnalyzer
+from sema_shared import array_field_addresses
 from codegen_expr import CodeGen
 from codegen_loops import LoopPointer
 from dce import dce_block
@@ -1762,9 +1763,16 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
                 raise _declaration_error(f"{kind} '{p.name}' conflicts with .define symbol", "proc_src", p.name, p)
 
     global_symtab.routines = (proc_table, func_table)
-    # Initializers of globals (they may call functions and use addresses of routines, which are known now)
-    for d in program.decls:
+    # Initializers of globals (they may call functions and use addresses of routines, which are known now); an array field
+    # used as a value is its address (array_field_addresses()), also in the symbol, from which the code generator takes it
+    global_tc = ExprTypeChecker(global_symtab, func_table, struct_registry)
+    for k, d in enumerate(program.decls):
         if isinstance(d, Declaration):
+            d = program.decls[k] = cast(Declaration, array_field_addresses(d, global_tc, []))
+            for x in d.declarators:
+                sym = global_symtab.lookup(x.name)
+                if sym.init is not None:
+                    sym.init = x.initializer
             decl_an.check_initializers(d)
 
     # Check for collision with built-in keywords (POKE, PEEK, LOW, HIGH, etc.)
@@ -1783,6 +1791,10 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         if isinstance(p, (ProcDecl, FuncDecl)):
             analyzed = routine_an.analyze(p)
             (analyzed_procs if isinstance(p, ProcDecl) else analyzed_funcs).append(analyzed)
+    stmt_src = debug.get("stmt_src")
+    for old, new in routine_an.moved:           # statements with array fields as values (array_field_addresses())
+        if stmt_src is not None and id(old) in stmt_src:
+            stmt_src[id(new)] = stmt_src[id(old)]
 
     # --- codegen ---
     # reuse func_table from analysis (already has all functions registered)

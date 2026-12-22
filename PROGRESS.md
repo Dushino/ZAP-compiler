@@ -1,5 +1,23 @@
 # Progress Tracker
 
+## Test base, step 14: structs, unions, arrays, pointers (from 2026-12-22)
+
+- Bug: a constant pointer moved by bytes (`const word ^SCREEN = $0400` / `SCREEN + 1` was $0401, also `SCREEN + i`, `SCREEN - 2`,
+  `const word ^ROW2 = SCREEN + 40`, pointers to structs, `(SCREEN + 1) + 1`; the distance of two constant pointers was not divided).
+  `const_literal()` scales by `pointee_of_constant()`, `subst_const()` substitutes such a sum only when it is constant and leaves
+  the pointer with its type otherwise.
+- Bug: an array field used as a value (`st.a == p`, `p = st.a`, `w = st.a`) read the bytes of the field. One pass,
+  `array_field_addresses()`, writes `@st.a` for an array field in every value place (not behind `@`, in front of an index, as a
+  target or in SIZEOF), in routine bodies, local declarations and global initializers (also in the symbol, from which the code
+  generator takes the initial value); `ExprTypeChecker.is_array_field()`. New rule ARR-23 (the name of an array, also of an array
+  field, is its address), reference updated.
+- `(p + 1)[i]` was a syntax error; as in C and PTR-15 the parser makes `(e)[i]` into `(e + i)^`, in expressions and targets (the
+  postfixes of expressions are one method, `_expr_postfixes()`, those of targets `_lvalue_postfixes()`).
+- Cases for every rule of ADDR and PTR (ADDR 3 of 10 and PTR 11 of 15 had them): `@` after `^`, `[ ]` and `.`, addresses in words,
+  pointers and constant data (also low and high bytes), addresses as constants, array sizes and case labels, routines whose
+  address is used, locals hiding routines, variables in asm blocks, data at computed addresses, arrays of pointers, pointers to
+  pointers, pointers at fixed addresses; constant pointers, array fields as addresses, indices behind parentheses.
+
 ## Test base, step 13: procedures and functions (from 2026-12-22)
 
 - 28 cases (`calls.zap`) for the 18 rules of CALL that had none: the start at `main` (missing, with a parameter or a default

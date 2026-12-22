@@ -80,6 +80,9 @@ def const_literal(expr, symtab=None, struct_registry=None, width: int | None = N
         return eval_unary(expr.op, sub(expr.expr), node=expr)
 
     if isinstance(expr, BinaryExpr):
+        sizes = (pointee_of_constant(expr.left, symtab), pointee_of_constant(expr.right, symtab))
+        if expr.op in (BinOp.ADD, BinOp.SUB) and sizes != (None, None):
+            return _constant_pointer_arithmetic(expr, sub(expr.left).value, sub(expr.right).value, sizes)
         value = eval_binary(expr.op, sub(expr.left), sub(expr.right), node=expr, width=width)
         if value is not None:
             return value
@@ -98,6 +101,36 @@ def const_literal(expr, symtab=None, struct_registry=None, width: int | None = N
             return IntLiteral((value >> shift) & mask)
 
     raise NotConstantError("Constant expression required", node=expr)
+
+
+# Size of the element when expr is a constant pointer, or a constant pointer moved by a number; None for anything else.
+def pointee_of_constant(expr, symtab) -> int | None:
+    """Only the root matters: `(SCREEN + i) + 1` is a pointer although i is not constant.  The difference of two
+    pointers is a number (PTR-4)."""
+    if isinstance(expr, Identifier) and symtab is not None:
+        try:
+            sym = symtab.lookup(expr.name, node=expr)
+        except SemanticError:
+            return None
+        return sym.type.pointee_size if sym.is_const and sym.type.is_pointer and not sym.is_array else None
+    if isinstance(expr, BinaryExpr) and expr.op in (BinOp.ADD, BinOp.SUB):
+        left, right = pointee_of_constant(expr.left, symtab), pointee_of_constant(expr.right, symtab)
+        if expr.op == BinOp.SUB:
+            return left if right is None else None
+        return left if right is None else right
+    return None
+
+
+# p + n, n + p, p - n of a constant pointer (PTR-3: by elements) and p - q (PTR-4: the distance in elements, a word).
+def _constant_pointer_arithmetic(expr, left: int, right: int, sizes: tuple[int | None, int | None]) -> IntLiteral:
+    """sizes: element sizes of the pointer operands (pointee_of_constant()); an address has 16 bits."""
+    if sizes[0] is not None and sizes[1] is not None:       # (p + q is rejected by the type check)
+        if (left - right) % sizes[0]:
+            raise NotConstantError("The distance of the two pointers is no whole number of elements", node=expr)
+        return IntLiteral((left - right) // sizes[0] & 0xFFFF)
+    if sizes[0] is not None:
+        return IntLiteral((left + right * sizes[0] if expr.op == BinOp.ADD else left - right * sizes[0]) & 0xFFFF)
+    return IntLiteral(left * cast(int, sizes[1]) + right & 0xFFFF)
 
 
 # Constant expression as a number.

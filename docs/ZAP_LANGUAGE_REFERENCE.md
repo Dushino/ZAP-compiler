@@ -2817,7 +2817,8 @@ end
 
 ### Array Address-Of Operator
 
-The name of an array is its address, as in C: `byte ^p = arr`, `arr + 1`, `arr^` (the first element), `f(arr)`. The `@` operator gives
+The name of an array is its address, as in C: `byte ^p = arr`, `arr + 1`, `arr^` (the first element), `f(arr)`. The same holds for an
+array field of a struct: `st.a` is `@st.a`, and `p = st.a` or `st.a == p` compare addresses. The `@` operator gives
 the address of an array, too, and that of an element:
 
 ```zap
@@ -3538,7 +3539,7 @@ ptr^ = 99           ; x now = 99
 ### Pointers as Arrays
 
 `p[i]` is the same as `(p + i)^`: the element i of the array whose address is in `p`, for reading and writing. The pointer can also be
-a field or an element (`s.p[i]`, `table[k][i]`). The index is a `byte` or a `word`.
+a field or an element (`s.p[i]`, `table[k][i]`), or any address in parentheses (`(p + 1)[i]`, as in C). The index is a `byte` or a `word`.
 
 ### Pointer Arithmetic
 

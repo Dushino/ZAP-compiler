@@ -7,9 +7,9 @@
 One analyzer for both kinds: a procedure differs only in its RETURN (no value) and a function in the type of
 its result and the RETURN that it needs at the top of its body."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import cast
-from ast_nodes import CallStmt, FuncDecl, ProcDecl, ReturnStmt
+from ast_nodes import CallStmt, Declaration, FuncDecl, ProcDecl, ReturnStmt
 from symbols import (StructRegistry, Symbol, SymbolTable, ProcTable, ProcSymbol, ScopedSymbolTable, SymbolLookup, SemType,
                      FuncTable, FuncSymbol)
 from errors import SemanticError
@@ -17,7 +17,7 @@ from sema import DeclarationAnalyzer
 from sema_expr import ExprTypeChecker
 from sema_types import ExprType
 from sema_shared import (
-    raise_with_stmt_info, build_local_symtab, build_init_set, validate_body_exprs, check_stored_value,
+    array_field_addresses, raise_with_stmt_info, build_local_symtab, build_init_set, validate_body_exprs, check_stored_value,
     check_uninitialized, validate_poke_types, resolve_param_types, validate_call_arg_widths, check_default_values,
 )
 
@@ -50,6 +50,7 @@ class RoutineAnalyzer:
         self.funcs = funcs
         self.global_symtab = global_symtab
         self.struct_registry = struct_registry
+        self.moved: list = []           # (old, new) statements rewritten by array_field_addresses(): for stmt_src
 
     # Type of the result of a function: a struct or a number / pointer.
     def return_type(self, func: FuncDecl) -> SemType:
@@ -106,11 +107,17 @@ class RoutineAnalyzer:
                              f"{'function' if is_func else 'procedure'} '{name}'")
         decl_an = DeclarationAnalyzer(local_symtab, self.struct_registry, self.funcs,
                                       global_symtab=self.global_symtab)
-        for d in routine.locals:
-            decl_an.analyze(d)
         scoped = ScopedSymbolTable(self.global_symtab)              # locals first, then globals
         scoped.local = local_symtab
+        locals_: list = []
+        for d in routine.locals:                # (an initializer sees the locals above it)
+            d = cast(Declaration, array_field_addresses(d, ExprTypeChecker(scoped, self.funcs, self.struct_registry), self.moved))
+            decl_an.analyze(d)
+            locals_.append(d)
         tc = ExprTypeChecker(scoped, self.funcs, self.struct_registry)
+        body = array_field_addresses(routine.body, tc, self.moved)
+        if body is not routine.body or any(a is not b for a, b in zip(locals_, routine.locals)):
+            routine = replace(routine, body=body, locals=locals_)
         ret_type: SemType | None = self.return_type(routine) if isinstance(routine, FuncDecl) else None
 
         def validate_expr(expr, stmt, read_check_enabled: bool = True) -> ExprType:

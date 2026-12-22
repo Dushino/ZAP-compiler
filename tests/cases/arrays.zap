@@ -452,3 +452,65 @@ proc main()
 end
 ;; error 6:10: Array index 2 is out of bounds for struct field dimension 0 with size 2
 
+
+;; case array-field-as-an-address  rule: ARR-23, PTR-9
+; Like the name of an array, an array field without an index is its address: compared, assigned, moved.
+struct S
+    byte a[2]
+    word w[3]
+end
+S st = {{7, 8}, {100, 200, 300}}
+byte ^p
+byte ^p2
+word ^pw
+word w
+byte same, first, second
+word third
+proc main()
+    p = @st
+    same = st.a == p
+    p2 = st.a
+    w = st.a
+    first = p2^
+    second = (st.a + 1)^
+    pw = st.w + 2
+    third = pw^
+end
+;; expect same = 1, first = 7, second = 8, third = 300
+
+;; case array-field-as-an-argument-and-a-result  rule: ARR-23, CALL-14
+struct S
+    byte a[2]
+    byte k
+end
+S st = {{7, 8}, 9}
+S arr[2] = {{{1, 2}, 3}, {{4, 5}, 6}}
+S ^ps = @st
+byte r1, r2, r3, r4, r5
+func byte second(byte ^q)
+    return q[1]
+end
+func byte ^field_of(S ^s)
+    return s^.a
+end
+byte ^g = st.a
+proc main()
+    byte ^l = arr[1].a
+    r1 = second(st.a)
+    r2 = second(ps^.a)
+    r3 = field_of(@arr[0])^
+    r4 = g[1] + l^
+    r5 = st.a == @st.a[0]
+end
+;; expect r1 = 8, r2 = 8, r3 = 1, r4 = 12, r5 = 1
+
+;; case array-field-in-a-byte  rule: ARR-23, TYPE-9
+struct S
+    byte a[2]
+end
+S st
+byte b
+proc main()
+    b = st.a
+end
+;; error 7:12: An address does not fit into a BYTE, use LOW() or HIGH()
