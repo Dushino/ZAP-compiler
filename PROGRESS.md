@@ -39,6 +39,11 @@
   `_check_circle` sees the types of fields: "'NODE' depends on itself: NODE -> NODE" (STRUCT-3, reference).
 - Interpreter: modifiers that are not made for an enum, a struct or a field are errors (MODIF-7); "values wait for the right
   operand" is a limit of the compiler, not of the language (like the math stack).
+- First full run (136 minutes, 57 of 59 checks): condition 4 (251 of 297 planted faults noticed) and a failure of the test tools in
+  check_damage. The tools looked for the `-I lib` of a case in three ways, check_damage and check_invariance inside the temporary
+  folder, so the interpreter did not find lib/string.zap; now `run_cases.include_folders()` resolves it like `case_flags()` for the
+  compiler. The case had been left out of check_invariance; there the changes `rename` and `long-names` renamed `memcpy` of the
+  library: the names of files included from outside of a case stay (`outside_files()`).
 
 ## Test base, step 19: retire the older tests (from 2026-12-22)
 

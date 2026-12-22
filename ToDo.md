@@ -648,13 +648,23 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
     for struct fields (the documentation and the interpreter know only locals), a global gives "Expected declaration …". One
     message in all three places, PTR-1, the reference, grammar.ebnf and the text of the VS Code extension (ai-completion.js
     describes pointers as `^byte`) follow; only the cases of PTR-1 use it (also nothing in the other projects of ~/src)
+[x] (DONE 2026-12-22: `run_cases.include_folders()` in check_damage, check_invariance and check_reference) **`-I` of a case for the interpreter is looked for in three ways** (found 2026-12-22 by the first full `make certify`, damage seed
+    198005: `modules:memcpy-and-memset-of-the-library #2` "accepted by the compiler only", the interpreter: "the file string.zap does
+    not exist"): `check_damage.interpreter()` and `check_invariance.interpret()` take `-I lib` inside the temporary folder,
+    `check_reference.Program.folders` from the working folder, the compiler gets `runner.case_flags()` (the folder of the case when it
+    is there, otherwise the working folder). One function of the runner for all of them
+[x] (DONE 2026-12-22: `outside_files()`, `Source.fixed`; 4511 changed programs instead of 4506) `check_invariance.py`: the changes `rename` and `long-names` also rename the names that a case uses from a file of the library
+    (`memcpy` of lib/string.zap through `-I lib`): "Undefined function". Unnoticed until now, because the interpreter did not find
+    the file (item above) and the case was left out as "the interpreter rejects the case". Names of files that a case includes from
+    outside of it stay
 [ ] Condition 4 of chapter 2 (step 20): planted faults that no test notices. `make certify QUICK=1` (seed 198001, 40 faults): 31 of
     39 noticed, 7 "nothing changed" (asm_flow `_known_tests` 984, ast_walker `walk_stmt` 262, codegen `gen_vars_block` 3322,
     `_gen_low_arithmetic` 5896, `_emit_call_args` 7783, compiler_pipeline 1917, compound_assign `_Target.place` 62), 1 "not run"
     (codegen `_gen_assign` 7281). Second quick run (seed 198041): 34 of 40; not run: codegen `_is_plain_index_expr` 4672,
     `_gen_rshift` 6547, parser `parse_declaration` 831; nothing changed: codegen `_expr_may_read_indirectly` 705, codegen_loops
     `_for_range` 1055, compiler_pipeline `_liveness_block` 821. Every night another sample of 300: a case for each, or a proof
-    that it changes nothing (harmless.lst)
+    that it changes nothing (harmless.lst). First full run (seed 198081, 300 faults): 251 of 297 noticed (85 %), not run 6,
+    nothing changed 33, code changed 7, harmless 3; the list is in tests/measure/out/certify/faults.txt of that night
 [ ] A program with thousands of nested statements needs minutes (9000 nested `if`: about 3 minutes; found in step 20 while
     looking for a way to reach the RecursionError): find the quadratic part. No limit of the nesting of statements is documented
 [ ] The code generator is still quadratic in a long chain `a + b + c + …`: `_gen_expr_node()` and `_unsigned_operand()` substitute and fold

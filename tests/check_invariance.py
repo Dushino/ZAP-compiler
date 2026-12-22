@@ -88,6 +88,7 @@ class Source:
     tokens: dict[str, list[Token]]                      # file → its tokens for both processors
     asm: dict[str, set[int]]                            # file → lines of assembler, which use the labels of variables
     words: set[str]                                     # every word of the files in upper case: a new name is none of them
+    fixed: set[str]                                     # the words of the files that it includes from outside (lib): they stay
 
 
 @dataclass
@@ -112,6 +113,21 @@ def defined(case: runner.Case) -> list[str]:
     return [case.flags[k + 1] for k, flag in enumerate(case.flags[:-1]) if flag == "-D"]
 
 
+# Texts of the files that a case includes from outside of it, through -I (the library).
+def outside_files(case: runner.Case) -> dict[str, str]:
+    """Name → text, also the files that they include."""
+    folders = [Path(case.flags[k + 1]) for k, flag in enumerate(case.flags[:-1]) if flag == "-I"]
+    texts: dict[str, str] = {}
+    waiting = [case.text(lines) for lines in case.files.values()]
+    while waiting:
+        for name in re.findall(r'^\s*\.include\s+"([^"]+)"', waiting.pop(), re.M | re.I):
+            path = next((folder / name for folder in folders if (folder / name).is_file()), None)
+            if name not in case.files and name not in texts and path:
+                texts[name] = path.read_text(encoding="utf-8", errors="replace")
+                waiting.append(texts[name])
+    return texts
+
+
 # Tokens and words of a case.
 def read_source(case: runner.Case) -> Source:
     """The tokens of both processors: `.ifdef 6502` can hide parts from one of them."""
@@ -130,7 +146,8 @@ def read_source(case: runner.Case) -> Source:
         tokens[name] = [found[place] for place in sorted(found)]
         words |= {word.upper() for word in re.findall(r"\w+", text)}
         asm[name] = {line for k, t in enumerate(tokens[name][:-1]) if t.kind == "asm" for line in range(t.place.line, tokens[name][k + 1].place.line)}
-    return Source(case, tokens, asm, words)
+    fixed = {word.upper() for text in outside_files(case).values() for word in re.findall(r"\w+", text)}
+    return Source(case, tokens, asm, words | fixed, fixed)
 
 
 # Labels of variables and routines in assembler: `_N`, `_MAIN$N`.
@@ -212,7 +229,7 @@ def dead_code(source: Source) -> Changed:
 # Names of a program that can be changed.
 def program_names(source: Source) -> list[str]:
     """Variables, constants, routines, parameters, structs, fields, enums and their members; not main(), not the built-in functions."""
-    return sorted({t.value for file in source.tokens.values() for t in file if t.kind == "name" and t.value not in BUILTIN | SPECIAL})
+    return sorted({t.value for file in source.tokens.values() for t in file if t.kind == "name" and t.value not in BUILTIN | SPECIAL | source.fixed})
 
 
 # Change every name with a function that gives the new one.
@@ -350,8 +367,7 @@ def interpret(case: runner.Case, folder: Path) -> Values | str | None:
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(case.text(lines), encoding="utf-8", errors="surrogateescape")
     first = next(iter(case.files))
-    flags = case.flags
-    folders = [str(folder / flags[k + 1]) for k, flag in enumerate(flags[:-1]) if flag == "-I"]
+    folders = runner.include_folders(case, folder)
     try:
         machine = zapref.run(case.text(case.files[first]), str(folder / first), ["65C02", *defined(case)], False, folders)
     except zapref.NotYet:

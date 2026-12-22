@@ -490,6 +490,13 @@ def case_flags(case: Case, folder: Path) -> list[str]:
     return flags if "-cfg" in flags or "-ZPSTART" in flags else [*flags, "-cfg", str(LINKER_CONFIG)]
 
 
+# The folders of the option -I of a case, as the compiler gets them.
+def include_folders(case: Case, folder: Path) -> list[str]:
+    """In the folder of the case when it is there (a `;; file`), otherwise in the working folder (lib)."""
+    flags = case_flags(case, folder)
+    return [flags[k + 1] for k, flag in enumerate(flags[:-1]) if flag == "-I"]
+
+
 # Assemble and link a program of the compiler.
 def link_program(code_file: Path, variant: str, headers: Path, *include: str) -> str:
     """Messages of the failed tool.  The results are next to the code: .com and .dbg."""

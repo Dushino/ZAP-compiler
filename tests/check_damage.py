@@ -139,7 +139,7 @@ def from_asm_block(failed: str, code: Path, damaged: Damaged) -> bool:
 def interpreter(damaged: Damaged, source: Path) -> zapref.Rejected | str | None:
     """The rejection, "accepted", or None when it cannot tell (assembler)."""
     flags = damaged.case.flags
-    folders = [str(source.parent / flags[k + 1]) for k, flag in enumerate(flags[:-1]) if flag == "-I"]
+    folders = runner.include_folders(damaged.case, source.parent)
     symbols = ["65C02", *(flags[k + 1] for k, flag in enumerate(flags[:-1]) if flag == "-D")]
     try:
         zapref.check(damaged.text, str(source), symbols, folders, "--module" in flags)

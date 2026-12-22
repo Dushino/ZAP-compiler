@@ -47,12 +47,6 @@ class Program:
     path: Path
     in_place: bool = False          # compiled where it is, next to the files that it includes
 
-    @property
-    def folders(self) -> list[str]:
-        """Of the option -I."""
-        flags = self.case.flags
-        return [flags[k + 1] for k, flag in enumerate(flags[:-1]) if flag == "-I"]
-
     # The source file to compile.
     def source(self, folder: Path) -> Path:
         """The file itself, or the files of a case written into the folder."""
@@ -176,7 +170,7 @@ def examine(program: Program, folder: Path, headers: Path) -> tuple[str, list[st
     folder.mkdir(parents=True, exist_ok=True)
     source = program.source(folder)
     text = case.text(next(iter(case.files.values())))
-    folders = runner.case_flags(runner.Case("", source, 0, flags=program.folders), source.parent)
+    folders = runner.include_folders(case, source.parent)
     if case.compile_only or "--module" in case.flags:
         return compare_check(program, text, source, folder, folders)
     machine, reason = None, None
