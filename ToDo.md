@@ -605,12 +605,14 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
     **`#RD` / `#WR` behind the name of an ordinary struct or union are accepted** (found with the damaged case
     `ports:read-of-an-element-of-a-write-only-port-union`, `port` deleted): PORT-6 says they need `port`; the compiler ignores them in
     silence, the interpreter applies them to the fields
-[ ] **Step 19 (2026-12-22, in progress)**: branches that only older tests reach become cases; left after part 1: the interrupt tests
-    343, 346, 347, 359, 367 (assembler, handwritten values), the pointer moves 302-305 (undefined by the language: a pointer leaves
-    its array; a defined case for their code paths), 379 (needs `-I lib`), 357, 335, 349, 258, 358, 330, 334, 368, 344, the fail tests
-    with their own branches (111, printw/putxw/printb, enum-brace-style, 011 …), then the comparison of the planted faults, then the
-    deletion of tests/pass and tests/fail with the Makefile, CI, run_tests.py, check_reference groups, measure suite `old`,
-    metrics.lst, smallzp.py and the `--suite` writers of combo.py and suite2.py
+[ ] **Step 19 (2026-12-22, in progress)**: part 2 done: cases for the ideas of the other older tests with branches of their own (24 fail tests converted, the
+    interrupt programs 343, 346, 347, 359 with values derived by hand, the pointer moves 302-305 as defined programs, the library
+    case for 379 …); the cases reach 269 of the 272 branches and all 116 lines that only the older tests reached. Left: the
+    comparison of the planted faults, then the deletion of tests/pass and tests/fail with the Makefile, CI, run_tests.py, the
+    check_reference groups, the measure suite `old`, metrics.lst, smallzp.py and the `--suite` writers of combo.py and suite2.py
+[ ] Branches that only the older tests reached and no case reaches (step 19): `asm_flow.LoopPass._decided` (1016 -> 1062, test 258),
+    `asm_flow.LoopPass._store_from` (1322, test 341), `interrupts.private_labels` (156, test 367), the tail call of
+    `peephole_optimize()` with a comment between JSR and RTS (900 -> 901, test 305): find what reaches them, or prove them dead
 [ ] `generated_tests/docs/check_docs.py` counts the port struct of ZAP_LANGUAGE_REFERENCE.md:3309 as "ACCEPTED although documented as
     error": its comments say what would be a compile error, the declarations are right (the same at HEAD; the check should look for
     `ERROR` behind a statement, not for "error" in any comment)

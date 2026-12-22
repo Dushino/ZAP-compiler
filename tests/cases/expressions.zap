@@ -1096,3 +1096,140 @@ proc main()
     r[6] = 7
 end
 ;; expect r = {1, 0, 1, 1, 0, 0, 7}, passes = 4, lv = 1
+
+;; case comparisons-of-computed-values-with-calls  rule: EXPR-9, EXPR-23
+; a constant on the left of an element, calls on both sides of a loop condition, shifted values in a function
+; (from the older test 358)
+byte n = 5
+byte ba[8] = {1, 2, 3, 4, 5, 255, 7, 8}
+byte r0, passes, loops
+func byte f8(byte x)
+    return x
+end
+func word f16(word x)
+    if (x >> 1) + n > (x >> 2) + 100
+    end
+    return x
+end
+proc main()
+    r0 = 0
+    if 255 != ba[n]
+        r0 = 1
+    end
+    passes = 0
+    while passes + f8(3) < f8(20) - passes
+        passes += 1
+    end
+    loops = 0
+    repeat
+        loops += 1
+        passes -= 3
+    until f16(passes) * 2 <= f16(5) + 1
+end
+;; expect r0 = 0, passes = 3, loops = 2
+
+;; case nine-values-waiting  rule: PROG-8
+; from the older test 183-math-stack-overflow
+; Nine intermediate results wait at the same time, MATH_STACK has room for eight.
+long a = 5
+long r
+
+proc main()
+    r = (a + 1) ^ ((a + 2) * ((a + 3) ^ ((a + 4) * ((a + 5) ^ ((a + 6) * ((a + 7) ^ ((a + 8) * (a + 9))))))))
+    r = (a + 1) ^ ((a + 2) * ((a + 3) ^ ((a + 4) * ((a + 5) ^ ((a + 6) * ((a + 7) ^ ((a + 8) * ((a + 9) ^ (a + 10)))))))))
+end
+;; error 8:5: Math stack overflow: requires more than 8 slots. Simplify the expression.
+
+;; case eight-values-waiting-and-a-comparison  rule: PROG-8
+; from the older test 184-math-stack-overflow-compare
+; Eight intermediate results wait, the comparison needs two more bytes.
+long a = 5
+long r
+long w = 3
+
+proc main()
+    r = (a + 1) ^ ((a + 2) * ((a + 3) ^ ((a + 4) * ((a + 5) ^ ((a + 6) * ((a + 7) ^ ((a + 8) * ((w + 1) * 3 > (w - 1) * 5))))))))
+end
+;; error 8:5: Math stack overflow: requires more than 8 slots. Simplify the expression.
+
+;; case parentheses-nested-too-deeply  rule: PROG-8
+; from the older test 266-expression-too-deep
+; Parentheses and unary operators can be nested 500 times.
+word w
+proc main()
+    w = (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((w)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+end
+;; error 5:509: Expression is nested too deeply
+
+;; case operator-at-the-end-of-a-line-before-end  rule: LEX-13
+; from the older test 075-expressions-error
+proc main()
+    byte a = 1 + ; invalid expression (trailing operator)
+end
+;; error 4:1: Expected expression, got keyword 'END'
+
+;; case operator-at-the-end-before-end  rule: LEX-13
+; from the older test 056-expressions-complex-error
+proc main()
+  byte x = 1 +
+end
+;; error 4:1: Expected expression, got keyword 'END'
+
+;; case and-assignments-then-comparisons  rule: ASSIGN-1, EXPR-9
+; &= on a long and a word, then compared; a long at a fixed address with an initial value compared with a word constant
+; (from the older tests 133, 232, 233)
+long c @ $9C50 = 50000
+byte r[3]
+proc main()
+    long l = 1000
+    word w = 100
+    l &= $FF
+    r[0] = 0
+    if l == $E8
+        r[0] = 1
+    end
+    w &= $0F
+    r[1] = 0
+    if w == 4
+        r[1] = 1
+    end
+    r[2] = 0
+    if c > 40000
+        r[2] = 1
+        c = 0
+    end
+end
+;; expect r = {1, 1, 1}
+;; writes $9C50-$9C53
+
+;; case products-with-zero  rule: EXPR-3, EXPR-1
+; (from the older tests 290, 393)
+byte a = 200
+byte b = 100
+byte c = 201
+word w2, w3
+func byte f()
+    return 3
+end
+proc main()
+    w2 = (a * 0 + a + b) / 2
+    w3 = c * 0
+end
+;; expect w2 = 150, w3 = 0
+
+;; case long-element-into-a-long-at-a-fixed-address  rule: VOL-6, EXPR-3
+; (from the older test 254)
+long r7 @ $9C40
+long r9 @ $9C44
+long bl[70]
+long got7, got9
+proc main()
+    byte i = 1
+    bl[1] = $ABCD
+    r7 = $FFFFFFFF
+    r9 = bl[i]
+    got7 = r7
+    got9 = r9
+end
+;; expect got7 = $FFFFFFFF, got9 = $0000ABCD
+;; writes $9C40-$9C47

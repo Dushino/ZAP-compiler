@@ -447,3 +447,19 @@ proc main()
 end
 ;; compile
 ;; warning 8:13: #PORT is deprecated: write 'port struct OLDS'
+
+;; case reads-of-a-port-struct-stay  rule: PORT-5, VOL-6
+; the first read is no dead store (from the older test 211)
+port struct CHIP_T
+    byte R1
+    byte R2
+end
+CHIP_T chip @$4211
+proc main()
+    byte tmp
+    tmp = chip.R1
+    tmp = chip.R2
+end
+;; compile
+;; code main =1 ^\s*LDA\s+_CHIP$
+;; code main =1 ^\s*LDA\s+_CHIP\+1$

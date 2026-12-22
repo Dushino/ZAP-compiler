@@ -207,3 +207,10 @@ proc main()
 end
 ;; expect r = $42
 ;; writes $D400
+
+;; case sizeof-of-a-type-word  rule: FN-6
+; from the older test sizeof-non-struct-error
+proc main()
+  byte x = SIZEOF(byte)
+end
+;; error 3:19: Expected expression, got type 'BYTE'

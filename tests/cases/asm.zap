@@ -75,3 +75,39 @@ proc main()
 end
 ;; expect r = 9
 ;; code main >=1 \.segment "CODE"
+
+;; case assembler-in-loops-and-ca65-conditionals  rule: BLOCK-3, BLOCK-7
+; asm blocks inside loops change X or Y, an empty block, a block with a symbol and a condition of ca65 (from the older tests
+; 330, 334, 381)
+byte r1, r2, r3
+proc with_asm()
+    byte i
+    r2 = 0
+    for i = 0 to 6
+        asm
+            ldy #17
+        end
+        r2 += i
+    end
+end
+proc main()
+    byte i
+    asm
+    end
+    r1 = 0
+    for i = 0 to 4
+        asm
+            ldx #3
+        end
+        r1 += i
+    end
+    asm
+VALUE = 3
+        .if .not .definedmacro(foo)
+        lda #VALUE
+        sta _R3
+        .endif
+    end
+    with_asm()
+end
+;; expect r1 = 6, r2 = 15, r3 = 3

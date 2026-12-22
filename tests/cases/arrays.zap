@@ -615,3 +615,45 @@ proc main()
     r2 = pa[1]^
 end
 ;; expect r1 = 1, r2 = 99
+
+;; case word-array-with-an-odd-number-of-columns  rule: ARR-11, FOR-1
+; the stride of a row is 3 words (from the older test 255)
+const byte ROWS = 4
+const byte COLS = 3
+word wm[4][3]
+proc main()
+    byte i
+    byte j
+    for i = 0 to ROWS
+        for j = 0 to COLS
+            wm[i][j] = i * $100 + j
+        end
+    end
+end
+;; expect wm = {0, 1, 2, 256, 257, 258, 512, 513, 514, 768, 769, 770}
+
+;; case long-constant-as-an-index  rule: ARR-9
+; from the older test 190-index-constant-too-large
+const long FAR = 70000
+byte ^p
+byte b
+proc main()
+    b = p[FAR]
+end
+;; error 6:11: Array index must be BYTE or WORD, 70000 is too large
+
+;; case constant-two-dimensional-array-as-a-pointer-argument  rule: ARR-16, CONST-5
+; (from the older test 395)
+const byte c_a[2][2] = {{1, 2}, {3, 4}}
+byte total
+proc keep(byte ^from, byte n)
+    byte i
+    total = 0
+    for i = 0 to n
+        total += from[i]
+    end
+end
+proc main()
+    keep(@c_a, 4)
+end
+;; expect total = 10

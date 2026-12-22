@@ -789,3 +789,402 @@ proc main()
     wsum = pts[1].y
 end
 ;; expect r = {$44, 1, 0}, w2 = 149, wsum = 259
+
+;; case pointers-to-structs-in-every-place  rule: PTR-7, PTR-10, STRUCT-8
+; pointers to structs in pointer fields, pointer arrays and nested fields, behind pointers, as arguments, results and conditions
+; (from the older tests 302-305, whose pointers left their arrays, which the language does not define); a store that the next
+; one overwrites is left out only when the next value cannot read the variable
+struct SS_T
+    word x
+end
+struct HH
+    SS_T ^f
+    SS_T ^fa[4]
+end
+struct NN_T
+    byte n1
+    HH inn
+    byte n2
+end
+SS_T a[12]
+SS_T ^gp, ^gq, ^lq
+word qw
+long ql
+HH k, hs[4], ks[4]
+HH ^hp, ^kp1
+NN_T ns[4], mm
+NN_T ^np, ^mp
+byte i = 1
+word d[5]
+byte r[8]
+func byte one()
+    return 1
+end
+func byte mul(byte x)
+    return x * 2
+end
+func byte gbad(HH ^p)
+    if p^.f == gp
+        return 1
+    end
+    return 0
+end
+func SS_T ^fn()
+    return @a[4]
+end
+proc arg2(byte x, SS_T ^p)
+    d[4] = p - @a[0]
+end
+func SS_T ^r27()
+    SS_T ^lp
+    lp = 0
+    lp = ns[i].inn.fa[1]
+    return lp
+end
+proc main()
+    byte n
+    for n = 0 to 12
+        a[n].x = 100 + n
+    end
+    gp = @a[2]
+    gq = 0
+    gq = gp + one() + i
+    d[0] = gq - @a[0]
+    np = @ns[2]
+    np^.inn.fa[1] = @a[7]
+    lq = 0
+    lq = np^.inn.fa[i]
+    d[1] = lq - @a[0]
+    hs[1].f = @a[9]
+    qw = 0
+    qw = hs[i].f
+    r[0] = qw == @a[9]
+    hp = @hs[0]
+    hs[0].fa[1] = @a[3]
+    ql = 0
+    ql = hp^.fa[1]
+    r[1] = loww(ql) == @a[3]
+    k.f = @a[5]
+    r[2] = gbad(@k)
+    ks[1].f = gp
+    r[3] = gbad(@ks[1])
+    kp1 = @ks[2]
+    kp1^.f = 0
+    r[4] = gbad(@ks[2])
+    mp = @mm
+    mp^.inn.fa[i] = gp + mul(i) + 1
+    d[2] = mm.inn.fa[1] - @a[0]
+    arg2(i, gp + i + 1)
+    ns[1].inn.fa[1] = @a[6]
+    d[3] = r27() - @a[0]
+    np^.inn.f = gq
+    r[5] = 0
+    if np^.inn.f != gq
+        r[5] = 1
+    end
+    r[6] = 0
+    if a[1].x == 101
+        r[6] = 1
+    end
+    switch fn()
+    end
+    r[7] = 0
+    if gp + 1 + i
+        r[7] = 1
+    end
+end
+;; expect d = {4, 7, 5, 6, 4}, r = {1, 1, 0, 1, 0, 0, 1, 1}
+
+;; case pointer-fields-and-pointer-arrays-copied-and-compared  rule: PTR-10, STRUCT-8, ARR-12
+; pointer fields copied between nested structs and structs behind pointers, large arrays of pointers, a chain of comparisons of
+; fields, words and pointer elements, a pointer sum in a long, pointers returned as words (from the older tests 302-305)
+struct SS_T
+    word x
+end
+struct HH
+    SS_T ^f
+    SS_T ^fa[4]
+end
+struct NN_T
+    byte n1
+    HH inn
+    byte n2
+end
+SS_T a[12]
+SS_T ^gp, ^gq
+word gq1 = $5AA5
+long ql, tl, pl
+HH k, hs[4]
+HH ^kp, ^hp
+NN_T nn, mm
+NN_T ^np, ^mp
+SS_T ^pa[4]
+SS_T ^qa[4]
+SS_T ^bigqa[200]
+SS_T ^bigpa[200]
+byte i = 1
+byte r[7]
+word d[3]
+func byte guards()
+    byte bad = 0
+    if mm.n1 != $77 || mm.n2 != $88 || gq1 != $5AA5 || qa[0] != 0 || qa[2] != 0 || bigqa[2] != 0 || bigqa[0] != 0 || pa[1] != gp
+        bad = 1
+    end
+    return bad
+end
+proc gset(HH ^p)
+    p^.f = @a[6]
+end
+func SS_T ^r27()
+    return hs[i].f
+end
+func word r28()
+    return hp^.fa[1]
+end
+proc main()
+    gp = @a[2]
+    mm.n1 = $77
+    mm.n2 = $88
+    qa[0] = 0
+    qa[2] = 0
+    bigqa[0] = 0
+    bigqa[2] = 0
+    pa[1] = gp
+    r[0] = guards()
+    pa[1] = @a[3]
+    r[1] = guards()
+    gset(@nn.inn)
+    kp = @k
+    kp^.f = nn.inn.f
+    d[0] = k.f - @a[0]
+    np = @nn
+    mp = @mm
+    mp^.inn.f = np^.inn.f
+    d[1] = mm.inn.f - @a[0]
+    bigpa[3] = @a[3]
+    bigpa[150] = @a[8]
+    d[2] = bigpa[150] - @a[0]
+    ql = 70000
+    tl = ql
+    r[2] = 0
+    if tl >= $10000
+        r[2] = 1
+    end
+    hs[1].f = @a[9]
+    r[3] = r27() == @a[9]
+    hp = @hs[0]
+    hs[0].fa[1] = @a[5]
+    r[4] = r28() == @a[5]
+    gq = 0
+    gq = @a
+    r[5] = gq == @a[0]
+    pl = gp + i + 1
+    r[6] = loww(pl) == @a[4]
+end
+;; expect r = {0, 1, 1, 1, 1, 1, 1}, d = {6, 6, 8}
+
+;; case addresses-in-constant-data-and-pointer-ranges  rule: ADDR-1, PTR-10, FOR-8
+; addresses and their low and high bytes in a constant array of structs, an address in a long, a pointer in a range of
+; addresses, a pointer as the variable of a loop between two addresses (from the older test 368)
+struct Entry
+    word adr
+    byte lo
+    byte hi
+    byte ^p
+end
+byte arr[10]
+word wa[300]
+byte ^p
+const byte rom[4] = {5, 6, 7, 8}
+word w2 = 3
+long l
+const Entry entries[2] = {{@wa[7], low(@wa[7]), high(@wa[7]), @rom[3]}, {17, 1, 2, @arr}}
+byte r[4]
+byte steps
+proc check(word x, word y)
+    r[0] = x == @wa[7]
+    r[3] = y
+end
+proc main()
+    check(entries[0].adr, w2)
+    l = @arr + 3
+    r[1] = loww(l) == @arr[3]
+    p = @arr[2]
+    r[2] = 0
+    if p < @arr[3] && p >= @arr[2]
+        r[2] = 1
+    end
+    steps = 0
+    for p = @arr[1] to @arr + 4
+        steps += 1
+    end
+end
+;; expect r = {1, 1, 1, 3}, steps = 3
+
+;; case pointer-moved-by-byte-differences  rule: EXPR-25, PTR-3
+; b - a and a - b are computed in 16 bits in the offset of a pointer and in a word condition (from the older test 264)
+word wv[300]
+byte a = 100, b = 200
+word w = 1000
+word ^p, ^q
+byte r[2]
+word d
+proc main()
+    p = @wv
+    q = p + (b - a)
+    d = q - p
+    q = q + (a - b)
+    r[0] = q == p
+    r[1] = 0
+    if (a - b) + w == 900
+        r[1] = 1
+    end
+end
+;; expect d = 100, r = {1, 1}
+
+;; case call-as-an-assignment-target  rule: PTR-8
+; from the older test 203-assign-to-call
+; A call is not an assignment target; a returned pointer is written through with f()^ = …
+byte buf[4]
+func byte ^slot()
+    return @buf[1]
+end
+proc main()
+    slot()^ = 1
+    slot() = @buf[2]
+end
+;; error 9:5: Left side of assignment is not assignable
+
+;; case long-constant-as-a-pointer-offset  rule: PTR-5
+; from the older test 193-offset-constant-too-large
+; The value of a constant decides, not the type it was declared with
+const long SMALL = 5
+const long FAR = 70000
+byte arr[10]
+byte ^p
+proc main()
+    p = @arr + SMALL
+    p = @arr + FAR
+end
+;; error 9:16: Offset of a pointer must be BYTE or WORD, 70000 is too large
+
+;; case address-of-an-element-behind-a-constant-pointer  rule: ADDR-1, CONST-3
+; (from the older test 383)
+const byte ^B = $0800
+word a
+proc main()
+    a = @B[5]
+end
+;; expect a = $0805
+
+;; case local-pointers-moved-and-read  rule: PTR-3, PTR-2
+; local pointers to structs, words, longs and bytes moved by elements; a local long array with a list of 64 values
+; (from the older tests 162, 163, 166)
+struct MyPt
+    byte x
+    byte y
+end
+MyPt sarr[3] = {{1, 2}, {3, 4}, {5, 6}}
+word earr[3] = {100, 200, 300}
+long larr[2] = {$55667788, $AABBCCDD}
+byte barr[3] = {$AA, $BB, $CC}
+byte rx, r1, rb
+long rl, r64
+proc main()
+    word ^wptr
+    MyPt ^sptr
+    long ^lptr
+    byte ^bptr
+    long larr64[64] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+                       16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+                       32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+                       48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63}
+    sptr = @sarr
+    sptr += 1
+    rx = sptr^.x
+    wptr = @earr
+    wptr += 1
+    r1 = 0
+    if wptr^ == 200
+        r1 = 1
+    end
+    lptr = @larr
+    lptr = lptr + 1
+    rl = lptr^
+    bptr = @barr
+    bptr = bptr + 2
+    rb = bptr^
+    r64 = larr64[63] + larr64[1]
+end
+;; expect rx = 3, r1 = 1, rl = $AABBCCDD, rb = $CC, r64 = 64
+
+;; case element-of-a-pointer-array-to-a-local  rule: PTR-1, ADDR-1
+; (from the older test 253)
+byte ^gp[4]
+byte got
+proc main()
+    byte i = 3
+    byte x = $5A
+    byte k
+    gp[i] = @x
+    for k = 0 to 6
+    end
+    got = gp[3]^
+end
+;; expect got = $5A
+
+;; case store-behind-a-pointer-element-chosen-by-a-call  rule: EXPR-23, PTR-7
+; the index is a call and the value is a call (from the older tests 299, 301)
+long ^ppl[3]
+long target
+word w = 40000
+byte calls
+func word fw(word x)
+    return x
+end
+func byte fi(byte x)
+    calls += 1
+    return x
+end
+proc main()
+    calls = 0
+    target = 7
+    ppl[1] = @target
+    ppl[fi(1)]^ = fw(w)
+end
+;; expect target = 40000, calls = 1
+
+;; case values-behind-pointers-into-their-own-struct  rule: PTR-7, EXPR-9
+; a word field copied into a long field of the same struct behind a pointer; a long pointer made from a word address
+; (from the older test 357)
+struct N
+    N ^next
+    word w
+    long l
+end
+N list[5]
+N ^first
+byte buf[16]
+byte r[3]
+proc main()
+    byte k
+    N ^p
+    long ^lp
+    word adr
+    first = @list[0]
+    list[0].next = @list[1]
+    list[1].next = @list[2]
+    list[2].w = 1234
+    p = first^.next
+    p = p^.next
+    p^.l = p^.w
+    r[0] = list[2].l == 1234
+    for k = 0 to 16
+        buf[k] = k + 1
+    end
+    adr = @buf
+    lp = adr + 4
+    r[1] = lp^ == $08070605
+    r[2] = lp^ <= $01020304
+end
+;; expect r = {1, 1, 0}

@@ -14,6 +14,14 @@
   (371), indices of every width (361), byte arguments of word parameters (337), constant conditions (314), the last element of a
   page (252), poke with a variable (205), static loop variables and enum values (389), port struct forms (281), copies with asm called
   by a handler (380). With them the cases reach 132 of the 272 branches that were left.
+- Part 2: cases for the ideas of all other older tests whose branches no case reached. The 24 fail tests with branches of their own became error cases with their messages (an
+  enum with braces, nine values waiting in the math stack, parentheses nested too deeply, a call as an assignment target …). The
+  interrupt programs 343, 346, 347 and 359 became cases with values derived by hand (also checked with the interpreter where it
+  runs: the main computation of 347); 359 gets its start values (the older tests expected memory with zeros). The pointer moves
+  302-305, whose pointers left their arrays, became two defined cases. The cases reach 269 of the 272 branches and all 116 lines.
+- The reducer (in the scratchpad of the session) deletes lines of an older test while its branches stay reached; with one branch
+  as the target it shows the statement that a case needs.
+- Interpreter: `loww()` / `highw()` of an address (in a long it is the low word, the high word is 0) was "depends on an address".
 
 ## Test base, step 18: damaged programs (from 2026-12-22)
 

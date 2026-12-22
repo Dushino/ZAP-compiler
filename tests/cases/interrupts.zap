@@ -653,3 +653,644 @@ end
 ;; expect errors = 0, hsum = 21, ticks = 121
 ;; irq 5000
 ;; writes $FFFE-$FFFF
+
+;; case code-of-handlers-in-assembler-with-own-variables  rule: IRQ-3, IRQ-17
+; from the older test 343: handlers in assembler call ZAP routines; a LONG result goes from one context to the other
+; Code called by an interrupt handler has its own local variables, temporaries and runtime
+; routines.  The interrupt is simulated: return address and flags on the stack, JMP to the handler.
+struct Point
+  word x
+  byte y
+end
+
+word r[16] @$9C40
+word ticks
+long total
+word hist[8]
+Point last
+word seed = 7
+
+; called only by the handler
+func long scaled(long x, word n)
+  long y
+  y = x * n
+  return y / 3
+end
+
+proc tick()
+  word i
+  byte k
+  long l = 1000
+  Point p
+  ticks += 1
+  for i = 0 to 8
+    hist[i] += i
+  end
+  for k = 1 to 4
+    l = scaled(l, k) + k
+  end
+  total += l
+  p.x = ticks * 5
+  p.y = 9
+  last = p
+end
+
+proc handler() #keep #asm
+    pha
+    txa
+    pha
+    tya
+    pha
+    jsr _TICK
+    pla
+    tay
+    pla
+    tax
+    pla
+    rti
+end
+
+; used by both sides: a LONG result goes from one context to the other
+func long triple(long x)
+  return x * 3
+end
+
+proc slow_tick()
+  seed = loww(triple(seed))
+end
+
+proc second_handler() #keep
+  asm
+    pha
+    txa
+    pha
+    tya
+    pha
+  end
+  slow_tick()
+  asm
+    pla
+    tay
+    pla
+    tax
+    pla
+    rti
+  end
+end
+
+word vector
+word vector2
+
+proc install() #asm
+    lda #<_HANDLER
+    sta _VECTOR
+    lda #>_HANDLER
+    sta _VECTOR+1
+    lda #<_SECOND_HANDLER
+    sta _VECTOR2
+    lda #>_SECOND_HANDLER
+    sta _VECTOR2+1
+    rts
+end
+
+; as if an interrupt came here
+proc interrupt() #asm
+    lda #>@back
+    pha
+    lda #<@back
+    pha
+    php
+    jmp (_VECTOR)
+@back:
+    rts
+end
+
+proc interrupt2() #asm
+    lda #>@back
+    pha
+    lda #<@back
+    pha
+    php
+    jmp (_VECTOR2)
+@back:
+    rts
+end
+
+func word work(word n)
+  word i
+  word s = 0
+  byte k = 3
+  long l = 5
+  Point p
+  p.x = 100
+  p.y = 1
+  for i = 0 to n
+    s += i * k
+    interrupt()
+    l = l * 3 + s
+    if (i & 3) == 0
+      interrupt2()
+    end
+    p.x += p.y
+  end
+  r[0] = p.x                        ; 100 + n
+  r[1] = loww(l)
+  r[2] = highw(l)
+  return s
+end
+
+proc main()
+  word k
+  for k = 0 to 8
+    hist[k] = 0
+  end
+  ticks = 0
+  total = 0
+  install()
+  r[3] = work(10)                   ; 3 * 45
+  r[4] = ticks                      ; 10
+  r[5] = loww(total)
+  r[6] = highw(total)
+  r[7] = hist[7]                    ; 70
+  r[8] = last.x + last.y            ; 59
+  r[9] = seed                       ; 7 * 27
+  r[10] = loww(triple(100000))      ; 300000 & 65535
+  r[11] = highw(triple(100000))     ; 4
+end
+;; expect r = {word 110, 33904, 5, 135, 10, 2270, 0, 70, 59, 189, 37856, 4, ...}
+;; warning 57:1: 'TRIPLE' is called by the interrupt handler 'SECOND_HANDLER' and by the main program: an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
+;; writes $9C40-$9C5F
+;; cycles 20000000
+
+;; case handlers-with-interrupt-keep-registers-and-flags  rule: IRQ-1, IRQ-2
+; from the older test 346: every handler leaves A, X, Y and the flags as they were; RETURN, loops, calls, 32 bits, assembler
+; #INTERRUPT: the compiler saves the registers that the procedure changes and ends it with RTI.
+; The interrupt is simulated: return address and flags on the stack, JMP to the handler.  Every
+; handler must leave A, X, Y and the flags as they were.  A 6502 does not clear the decimal mode
+; when an interrupt comes, a 65C02 does.
+struct Point
+    word x
+    byte y
+end
+
+byte r[32] @$9C40
+volatile word ticks
+volatile byte flag, level
+word total
+long sum
+byte buf[20]
+word big[300]
+Point last
+byte ra, rx, ry, rp
+byte bad
+
+func long scaled(long x, word n)
+    long y
+    y = x * n
+    return y / 3
+end
+
+proc on_empty() #interrupt
+end
+
+proc on_tick() #interrupt                   ; no register is changed
+    ticks += 1
+end
+
+proc on_flag() #INTERRUPT #KEEP             ; only A
+    byte more = 9                           ; an addition in decimal mode would give another result
+    flag = flag + more
+end
+
+proc on_return() #interrupt                 ; RETURN goes to the common end
+    byte i
+    if level == 0
+        return
+    end
+    for i = 0 to 20
+        if i == level
+            return
+        end
+        buf[i] += i
+    end
+    total = 999
+    return
+end
+
+proc on_words() #interrupt                  ; hidden pointers, two local variables
+    word i
+    Point p
+    for i = 250 to 270
+        big[i] = big[i] + i
+    end
+    p.x = big[269]
+    p.y = 7
+    last = p
+end
+
+proc on_long() #interrupt                   ; a call, 32 bits, runtime routines
+    word n
+    for n = 1 to 4
+        sum += scaled(sum + 1000, n)
+    end
+end
+
+proc on_asm() #interrupt                    ; an ASM block may change any register
+    byte k = 3
+    asm
+        ldx #5
+@l:     dex
+        bne @l
+        stx _ON_ASM$K
+    end
+    total += k + 1
+end
+
+proc on_x() #interrupt                      ; only X, which a 6502 saves through A
+    asm
+        ldx _FLAG
+        inx
+        stx _FLAG
+    end
+end
+
+proc on_raw() #interrupt #asm               ; completely in assembler, RTI belongs to the programmer
+    inc _LEVEL
+    rti
+end
+
+proc check()
+    if ra != $A5 || rx != $3C || ry != $C3 || (rp & $C9) != $49 && (rp & $C9) != $41
+        bad += 1
+    end
+end
+
+; flags at the interrupt: N = 0, V = 1, C = 1 (and D = 1 on the 6502), changed before the handler runs
+proc fire(byte n)
+    asm
+        .macro interrupt handler
+        .local back
+        lda #$41
+        .ifp02
+        ora #$08
+        .endif
+        tax
+        lda #>back
+        pha
+        lda #<back
+        pha
+        txa
+        pha
+        pha
+        plp
+        lda #$A5
+        ldx #$3C
+        ldy #$C3
+        clc
+        clv
+        jmp handler
+back:   sta _RA
+        stx _RX
+        sty _RY
+        php
+        pla
+        sta _RP
+        cld
+        .endmacro
+    end
+    switch n
+    case 0
+        asm
+            interrupt _ON_EMPTY
+        end
+        break
+    case 1
+        asm
+            interrupt _ON_TICK
+        end
+        break
+    case 2
+        asm
+            interrupt _ON_FLAG
+        end
+        break
+    case 3
+        asm
+            interrupt _ON_RETURN
+        end
+        break
+    case 4
+        asm
+            interrupt _ON_WORDS
+        end
+        break
+    case 5
+        asm
+            interrupt _ON_LONG
+        end
+        break
+    case 6
+        asm
+            interrupt _ON_ASM
+        end
+        break
+    case 7
+        asm
+            interrupt _ON_X
+        end
+        break
+    default
+        asm
+            interrupt _ON_RAW
+        end
+    end
+    check()
+end
+
+proc main()
+    byte i, k
+    ticks = 254
+    flag = 8
+    level = 0
+    total = 0
+    sum = 5
+    bad = 0
+    for i = 0 to 20
+        buf[i] = i
+    end
+    for i = 0 to 250
+        big[i + 49] = i * 3
+    end
+    for k = 0 to 4
+        for i = 0 to 9
+            fire(i)
+        end
+    end
+    r[0] = bad
+    r[1] = low(ticks)
+    r[2] = high(ticks)
+    r[3] = flag
+    r[4] = level
+    r[5] = low(total)
+    r[6] = high(total)
+    r[7] = buf[0]
+    r[8] = buf[1]
+    r[9] = buf[2]
+    r[10] = buf[3]
+    r[11] = low(last.x)
+    r[12] = high(last.x)
+    r[13] = last.y
+    r[14] = low(sum)
+    r[15] = high(sum)
+    r[16] = low(highw(sum))
+    r[17] = high(highw(sum))
+end
+;; expect r = {byte 0, 2, 1, $30, 4, 4, 0, 0, 3, 4, 3, $C8, 6, 7, $5E, $F7, 5, 0, ...}
+;; writes $9C40-$9C5F
+;; cycles 20000000
+
+;; case real-interrupts-during-calculations  rule: IRQ-1, IRQ-3
+; from the older test 347: IRQ and NMI requested by the simulator during long calculations; every one is accepted once
+; Interrupts requested by the simulator ("irq" and "nmi" in the .json file) during calculations of the
+; main program.  Every request is accepted exactly once, so the results do not depend on the place
+; where the program was interrupted.  Both handlers need local variables, temporaries and runtime
+; routines, and an NMI can come during the IRQ handler.  The requests of NMI are far enough from each
+; other (the handler takes up to 7300 cycles): an NMI handler that interrupts itself cannot work.
+struct Sample
+    word count
+    long sum
+end
+
+word r[20] @$9C40
+volatile word irqs
+volatile byte nmis
+long irq_sum
+long nmi_mix
+word history[40]
+Sample last
+byte small
+
+func long scaled(long x, word n)
+    long y
+    y = x * n
+    return y / 7
+end
+
+proc on_irq() #interrupt
+    word i
+    Sample s
+    irqs += 1
+    for i = 0 to 40
+        history[i] += i
+    end
+    irq_sum += scaled(100000, irqs)
+    irq_sum += irqs % 5
+    s.count = irqs
+    s.sum = irq_sum
+    last = s
+end
+
+proc on_nmi() #interrupt
+    byte k
+    long l
+    nmis += 1
+    l = nmis
+    for k = 0 to 4
+        l = l * 13 + k
+    end
+    nmi_mix ^= l
+    if nmis & 1
+        return
+    end
+    small += 1
+end
+
+proc install()
+    asm
+        lda #<_ON_IRQ
+        sta $FFFE
+        lda #>_ON_IRQ
+        sta $FFFF
+        lda #<_ON_NMI
+        sta $FFFA
+        lda #>_ON_NMI
+        sta $FFFB
+        cli
+    end
+end
+
+proc main()
+    word i
+    word w = 5
+    long a = 123456
+    long b = 0
+    byte c = 77
+    irqs = 0
+    nmis = 0
+    irq_sum = 0
+    nmi_mix = 0
+    small = 0
+    for i = 0 to 40
+        history[i] = 0
+    end
+    install()
+
+    for i = 1 to 40
+        a = a * 7 + i
+        b = a / (i + 2)
+        a = a - b % 1000
+        w = w * i + (w / 3) % 7
+        c = c * 3 / 2 + low(w)
+        a ^= (b << 3) + (w - c)
+    end
+    r[0] = loww(a)
+    r[1] = highw(a)
+    r[2] = loww(b)
+    r[3] = highw(b)
+    r[4] = w
+    r[5] = c
+
+    repeat                              ; the rest of the interrupts
+    until irqs == 12 && nmis == 9
+    r[6] = loww(irq_sum)
+    r[7] = highw(irq_sum)
+    r[8] = loww(nmi_mix)
+    r[9] = highw(nmi_mix)
+    r[10] = history[1]
+    r[11] = history[39]
+    r[12] = last.count
+    r[13] = loww(last.sum)
+    r[14] = small
+end
+;; expect r = {word 9479, 17301, 17886, 523, 56427, 144, 191, 17, 29527, 3, 12, 468, 12, 191, 4, ...}
+;; irq 4001, 9002, 14003, 19104, 24205, 29306, 34407, 39508, 44609, 49710, 49711, 61000
+;; nmi 3500, 14100, 25000, 37000, 49750, 61200, 74000, 88000, 101000
+;; writes $9C40-$9C67, $FFFA-$FFFF
+;; cycles 5000000
+
+;; case variables-only-a-handler-uses  rule: IRQ-3, STATIC-1
+; from the older test 359: locals, statics and globals of a handler keep their values from one interrupt to the next
+; Variables that only an interrupt handler uses (local, static and global ones) are kept in registers like those
+; of the main program; their values have to last from one interrupt to the next one, the main program gives
+; them the first value, and a routine called from both sides and a variable read by both sides stay as they were.
+word r[24] @$9C40
+volatile byte ticks
+word buf[300]
+byte level = 3          ; used only by the handler
+word total = 1000
+word position
+byte shown              ; written by the handler, read by the main program when it has finished
+word main_sum
+word both
+
+proc add_both()
+    both += 1
+end
+
+proc on_irq() #interrupt
+    static byte phase = 5
+    static word calls = 0
+    word i
+    byte k
+    for i = 0 to 300
+        buf[i] += i
+    end
+    for k = 0 to level
+        total += k
+        phase += 1
+    end
+    for position = 10 to 20
+        total += position
+    end
+    calls += phase
+    total += calls
+    level += 1
+    shown = phase
+    ticks += 1
+end
+
+proc main()
+    word i
+    word round
+    word sum
+    for i = 0 to 300
+        buf[i] = 0
+    end
+    ticks = 0
+    both = 0
+    asm
+        lda #<_ON_IRQ
+        sta $FFFE
+        lda #>_ON_IRQ
+        sta $FFFF
+        cli
+    end
+    round = 0
+    while ticks < 8
+        sum = 0
+        for i = 0 to 50
+            sum += i
+        end
+        main_sum = sum
+        round += 1
+        add_both()
+    end
+    r[0] = total
+    r[1] = position
+    r[2] = shown
+    r[3] = level
+    r[4] = main_sum
+    r[5] = both == round
+    sum = 0
+    for i = 0 to 300
+        sum += buf[i]
+    end
+    r[6] = sum
+    r[7] = ticks
+end
+;; expect r = {word 3074, 20, 57, 11, 1225, 1, 31120, 8, ...}
+;; irq 40000, 101007, 162014, 223021, 284028, 345035, 406042, 467049
+;; writes $9C40-$9C6F, $FFFE-$FFFF
+;; cycles 3000000
+
+;; case jsr-to-a-handler-in-assembler  rule: IRQ-5
+; from the older test 177-interrupt-jsr
+byte n
+
+proc vbi() #interrupt
+    n += 1
+end
+
+proc install()
+    asm
+        lda #<_VBI      ; the address may be used
+        sta $FFFA
+        jsr _VBI
+    end
+end
+
+proc main()
+    install()
+end
+;; error 8:1: 'VBI' is an interrupt handler (#INTERRUPT) and cannot be called (JSR in 'INSTALL')
+
+;; case local-named-in-assembler-next-to-handlers  rule: IRQ-3, BLOCK-6
+; a routine whose local an asm block names, in a program with a handler (from the older test 367)
+byte ticks
+word got
+proc on_irq() #interrupt
+    ticks += 1
+end
+func word call_twice(word x)
+    word result
+    result = x
+    asm
+        asl _CALL_TWICE$RESULT
+        rol _CALL_TWICE$RESULT+1
+    end
+    return result
+end
+proc main()
+    got = call_twice(300)
+end
+;; expect got = 600

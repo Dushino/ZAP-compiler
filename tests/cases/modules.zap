@@ -1397,3 +1397,48 @@ func byte open(byte x)
     bump()
     return twice(x) + count
 end
+
+;; case memcpy-and-memset-of-the-library  rule: MOD-8, MOD-4
+; lib/string.zap through -I: memcpy also with overlapping places in both directions, memset (from the older test 379)
+;; flags -I lib
+.include "string.zap"
+byte buf[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}
+byte a[12], b[12], c[12]
+proc main()
+    a = buf
+    memcpy(@a + 2, @a, 6)
+    b = buf
+    memcpy(@b, @b + 2, 6)
+    c = buf
+    memset(@c + 3, 170, 4)
+end
+;; expect a = {0, 1, 0, 1, 2, 3, 4, 5, 8, 9, 10, 11}, b = {2, 3, 4, 5, 6, 7, 6, 7, 8, 9, 10, 11}, c = {0, 1, 2, 170, 170, 170, 170, 7, 8, 9, 10, 11}
+
+;; case unknown-option-for-the-processor  rule: PROG-4
+; from the older test 149: the option for the 6502 is -6502
+;; flags --cpu 6502
+proc main()
+end
+;; error <cli>:1:1: Unknown option '--cpu' (use -6502 to compile for the 6502; the default is the 65C02)
+
+;; case private-name-in-a-message  rule: MODIF-4
+; from the older test 220: the message shows the name of the source, not the internal one
+.include "a.zaplib"
+.include "b.zaplib"
+proc main()
+end
+;; error b.zaplib:6:15: Enum 'STATE' has no member 'GONE'
+;; file a.zaplib
+.module "a"
+enum State #noexport
+    Gone
+end
+;; file b.zaplib
+.module "b"
+enum State #noexport
+    Busy
+end
+proc f()
+    x = State.Gone
+end
+byte x

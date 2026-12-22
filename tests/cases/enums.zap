@@ -259,3 +259,42 @@ proc main()
 end
 ;; expect total = 6, one_copy = 1
 ;; writes $0600-$060B
+
+;; case enum-with-braces  rule: ENUM-1
+; from the older test enum-brace-style
+; Brace-style enums are no longer supported
+
+enum MyBitmap {
+    BMP1 = 1,
+    BMP2 = 2
+}
+
+proc main()
+    ; use to avoid empty-file errors
+    return
+end
+;; error 4:15: Expected enum member name or END
+
+;; case store-of-a-call-overwritten-by-an-enum-member  rule: ENUM-3, EXPR-24
+; the first store is dead, but its call is made (from the older test 386)
+enum Cmd
+    Open = 3
+    Close = 12
+end
+byte calls, last_cmd, res
+func byte io(byte command)
+    calls += 1
+    last_cmd = command
+    return 99
+end
+func byte finish()
+    byte rv
+    rv = io(Cmd.Close)
+    rv = Cmd.Open
+    return rv
+end
+proc main()
+    calls = 0
+    res = finish()
+end
+;; expect res = 3, calls = 1, last_cmd = 12

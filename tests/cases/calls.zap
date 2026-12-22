@@ -1576,3 +1576,136 @@ proc main()
     r[4] = bits(g, 1)
 end
 ;; expect r = {144, 5, 200, 205, 1}
+
+;; case function-call-with-too-few-arguments  rule: CALL-4
+; from the older test 011-procedure-call-error
+func byte add(byte a, byte b)
+    byte res = a + b
+    return res
+end
+
+proc main()
+    byte x = add(30)    ; Wrong number of arguments: expects 2, got 1
+end
+;; error 8:14: Function 'ADD' expects 2 parameters, but 1 was provided
+
+;; case parameter-twice-in-main  rule: CALL-5
+; from the older test 002-byte-type-error
+proc main(byte x, byte x)
+  ; ERROR: Duplicate parameter 'x' 'x'
+end
+;; error 2:24: Duplicate parameter 'X' in procedure
+
+;; case parameter-twice  rule: CALL-5
+; from the older test 035-procedures-parameters-error
+proc test(byte a, byte a)
+end
+proc main()
+  test(1, 2)
+end
+;; error 2:24: Duplicate parameter 'A' in procedure
+
+;; case default-value-with-globals-behind-a-local-of-the-same-name  rule: CALL-9, LEX-4
+; the default value names the global g although the caller has a local g (from the older test 312)
+byte g = 9
+byte ^pg = @g
+word got
+proc a8(word i, word x = pg^ + g)
+    got = i + x
+end
+proc main()
+    byte g = 1
+    a8(11)
+    g += 1
+end
+;; expect got = 29
+
+;; case register-arguments-with-an-element-first-and-a-call-last  rule: CALL-15, EXPR-23
+; (from the older test 260)
+byte arr[4] = {0, 0, $55, 0}
+byte out[3]
+proc p3(byte a, byte b, byte c)
+    out[0] = a
+    out[1] = b
+    out[2] = c
+end
+func byte id(byte v)
+    return v
+end
+proc main()
+    byte x = $11
+    byte i = 2
+    p3(arr[i], x, id(9))
+end
+;; expect out = {$55, $11, 9}
+
+;; case default-argument-in-a-sum-with-a-variable-at-a-fixed-address  rule: CALL-7, VOL-6
+; (from the older test 079)
+byte result @ $9C40 = 18
+byte got
+func byte test2(byte a, byte b, byte c = 30)
+    return a + b + c
+end
+proc main()
+    result = result + test2(4, 5)
+    got = result
+end
+;; expect got = 57
+;; writes $9C40
+
+;; case fixed-address-variable-plus-a-call  rule: VOL-6, EXPR-23
+; (from the older test 261)
+byte hwreg @ $9C40 = $0F
+byte got
+func byte f3()
+    return 3
+end
+proc main()
+    got = hwreg + f3()
+end
+;; expect got = $12
+;; writes $9C40
+
+;; case address-of-a-parameter-written-through  rule: ADDR-1, CALL-15
+; (from the older test 288)
+byte got
+proc t3(byte i)
+    byte ^p = @i
+    p^ = 2
+    got = i
+end
+proc main()
+    t3(1)
+end
+;; expect got = 2
+
+;; case string-with-a-character-above-127-as-an-argument  rule: CHAR-9, CHAR-5
+; (from the older test 173)
+byte got
+func byte byte_at(byte ^ptr, byte idx)
+    return (ptr + idx)^
+end
+proc main()
+    got = byte_at("X\x9B", 1)
+end
+;; expect got = $9B
+
+;; case byte-and-long-sums-as-long-arguments  rule: CALL-6, EXPR-3
+; (from the older test 245)
+byte ok = 0
+proc checkl(long b1, long b2)
+    if b1 == b2
+        ok += 1
+    end
+end
+proc main()
+    byte b1, b2
+    long l1, l2
+    b1 = 1
+    b2 = 0
+    checkl(b1 + b2, 1)
+    l1 = $1fef5a1f
+    l2 = $8122FBF2
+    checkl(l1 + l2, $A1125611)
+end
+;; expect ok = 2

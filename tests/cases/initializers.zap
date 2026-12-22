@@ -445,3 +445,74 @@ P ^ptr = {1, 2}
 proc main()
 end
 ;; error 6:4: List initializer for scalar
+
+;; case struct-lists-with-computed-values-in-every-field  rule: STRUCT-6, STRUCT-15
+; a local struct with a list of computed values for a byte, word, long, pointer, array, nested struct and array of structs,
+; then a list assigned to it (from the older test 311)
+struct P
+    byte x
+    word y
+end
+struct ST
+    byte b
+    word w
+    long l
+    byte ^p
+    byte q[3]
+    P in
+    P arr[2]
+end
+byte b1 = 200
+byte b2 = 100
+word first_y, last_y, rw
+long first_l, rl
+byte first_q, rb, rp, rx
+byte rq[3]
+word rin
+func byte f(byte x)
+    return x + 1
+end
+proc show(word i, ST ^s)
+    rw = s^.w + i - 16
+end
+proc main()
+    ST s = {b1 + b2, b1 + b2, b1 + b2, @b1, {b1, ~b2, f(b1)}, {1, b1 * b2}, {{f(1), 2}, {3, -b1}}}
+    first_l = s.l
+    first_q = s.q[2]
+    first_y = s.arr[1].y
+    s = {b1 - b2, b2 - b1, b2 - b1, @b2, {1, f(2), 3}, {f(1), f(2)}, {{b2 + b1, 2}, {3, b1 << 2}}}
+    show(16, @s)
+    rb = s.b
+    rl = s.l
+    rp = s.p == @b2
+    rq[0] = s.q[0]
+    rq[1] = s.q[1]
+    rq[2] = s.q[2]
+    rin = s.in.x + s.in.y
+    rx = s.arr[0].x
+    last_y = s.arr[1].y
+end
+;; expect first_l = 300, first_q = 201, first_y = 65336, rb = 100, rw = 65436, rl = 4294967196, rp = 1, rq = {1, 3, 3}, rin = 5, rx = 44, last_y = 800
+
+;; case negative-values-in-lists  rule: EXPR-7, ARR-13
+; negative numbers have ones in all higher bits, also in lists of long arrays and constant byte arrays, and as a long result
+; (from the older tests 278, 279, 287, 325)
+const byte K = 3
+long l2[1][2] = {{-1, $10203}}
+long lb[4] = {-1, -2, K * 2, -K}
+const byte neg[3] = {-1, K, 3 + 4}
+const byte CA[2] = {-1, -128}
+long rl
+byte rn[5]
+func long fl()
+    return -5
+end
+proc main()
+    rl = fl()
+    rn[0] = neg[0]
+    rn[1] = neg[1]
+    rn[2] = neg[2]
+    rn[3] = CA[0]
+    rn[4] = CA[1]
+end
+;; expect l2 = {long -1, $10203}, lb = {long -1, -2, 6, -3}, rl = -5, rn = {255, 3, 7, 255, 128}

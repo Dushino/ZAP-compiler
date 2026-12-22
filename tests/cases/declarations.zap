@@ -1136,3 +1136,69 @@ proc main()
     r4 = loww(zl)
 end
 ;; expect zs = {10, 20}, r1 = 1, r2 = 6, r3 = 1, r4 = 4464
+
+;; case constant-that-uses-itself  rule: CONST-10
+; from the older test 262-const-uses-itself
+; The shortest circle.
+word w
+const word SIZE = SIZE + 1
+proc main()
+end
+;; error 4:12: 'SIZE' depends on itself: SIZE -> SIZE
+
+;; case local-variables-at-fixed-addresses  rule: DECL-4, VOL-6
+; local variables with a fixed address and an initial value: a number, members of enums of every base type, a word
+; (from the older tests 080, 085, 100, 101, 102, 103); one that nobody uses is kept and gets its value
+enum Color
+    BLUE
+end
+enum byte E
+    A
+    B
+end
+enum word Big
+    C = 65535
+end
+byte r1, r4
+word r2, r3
+proc main()
+    byte len @ $9C47 = 6
+    byte x @ $9C40 = E.B
+    byte blue @ $9C41 = Color.BLUE
+    word z @ $9C44 = Big.C
+    word dl @ $9C42 = $1000
+    byte color_bk @ $9C48
+    byte kept @ $9C49 = 3
+    color_bk = len + x + blue
+    r1 = color_bk
+    r2 = z
+    r3 = dl
+    r4 = peek($9C49)
+end
+;; expect r1 = 7, r2 = 65535, r3 = $1000, r4 = 3
+;; writes $9C40-$9C49
+
+;; case things-used-before-their-declaration  rule: CONST-1, ENUM-4
+; a field size from constants declared later, a function that uses a variable declared later (from the older test 315)
+struct ST
+    byte b[LAST]
+end
+const byte LAST = FIRST + 2
+const byte FIRST = 1
+func word inc(word x)
+    return x + delta
+end
+byte delta = 3
+ST s
+word w
+byte size, k
+func byte kind(byte ^q)
+    return 4
+end
+proc main()
+    s.b[2] = 5
+    w = inc(10)
+    size = sizeof(ST)
+    k = kind(@s.b[2])
+end
+;; expect w = 13, size = 3, k = 4

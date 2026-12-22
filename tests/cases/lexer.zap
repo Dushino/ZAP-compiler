@@ -735,3 +735,40 @@ end
 proc main()
 end
 byte a = 0x
+
+;; case keyword-as-a-name  rule: LEX-1
+; from the older test 124-keyword-as-ident
+proc main()
+    byte if = 1 ; 'if' is a keyword, not valid identifier
+end
+;; error 3:10: Expected identifier, got keyword 'IF'
+
+;; case local-names-like-types  rule: LEX-4, LEX-5
+; a local array named like a struct, a local struct with the name of its type (from the older test 344)
+struct Node
+    byte v
+    word w
+end
+enum Color
+    RED, GREEN, BLUE
+end
+byte r1
+word r2
+proc fields()
+    byte node[4]
+    node[2] = 6
+    r1 = node[2]
+end
+func word two()
+    Node first = {1, 100}
+    Node ^p = @first
+    Node node = {2, 200}
+    byte shade
+    shade = Color.BLUE
+    return p^.w + node.w + shade
+end
+proc main()
+    fields()
+    r2 = two()
+end
+;; expect r1 = 6, r2 = 302

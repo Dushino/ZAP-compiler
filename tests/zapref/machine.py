@@ -616,6 +616,8 @@ class Machine:
             return self.memory.load(self.behind(value, BYTE))
         if isinstance(value, Address) and e.name in ("LOW", "HIGH"):
             return AddressByte(value, int(e.name == "HIGH"))
+        if isinstance(value, Address) and e.name in ("LOWW", "HIGHW"):    # an address has 16 bits: in a long it is the low word
+            return value if e.name == "LOWW" else 0
         number = self.number(value)
         return {"LOW": number & 0xFF, "HIGH": number >> 8 & 0xFF, "LOWW": number & 0xFFFF, "HIGHW": number >> 16 & 0xFFFF}[e.name]
 

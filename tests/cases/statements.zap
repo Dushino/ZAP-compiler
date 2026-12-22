@@ -1716,3 +1716,183 @@ proc main()
     r[5] = 9
 end
 ;; expect r = {1, 5, 4, 5, 7, 9}
+
+;; case call-in-an-empty-if-at-the-end-of-a-routine  rule: IF-1, EXPR-24
+; the condition is evaluated also when the body is empty; the call is the last thing that the routine does (from the older
+; test 305)
+byte calls = 0
+func byte count()
+    calls += 1
+    return 0
+end
+proc tail()
+    if count() != 0
+    end
+end
+proc main()
+    tail()
+    tail()
+end
+;; expect calls = 2
+
+;; case repeat-without-until  rule: WHILE-2
+;; noeol
+;; error 7:13: Expected UNTIL to close REPEAT block
+; from the older test repeat-no-until-error: the file ends in the body (without a line end, so that its end is fixed)
+proc main()
+  byte x = 0
+  repeat
+    x = x + 1
+
+;; case compound-assignments-of-locals  rule: ASSIGN-1, ASSIGN-4
+; -= and <<= of a local long, += of a local pointer into a local array (from the older test 140)
+byte r[3]
+long rl
+proc main()
+    byte b = 10
+    long l = 65536
+    byte arr[4] = {1, 2, 3, 4}
+    byte ^ptr
+    r[0] = 0
+    if b == 12
+        r[0] = 1
+    end
+    l -= 1
+    l <<= 1
+    r[1] = 0
+    if l == 131070
+        r[1] = 1
+    end
+    ptr = @arr
+    ptr += 2
+    r[2] = ptr^
+    rl = l
+end
+;; expect r = {0, 1, 3}, rl = 131070
+
+;; case conditions-as-jumps  rule: EXPR-22, IF-1, WHILE-1
+; && stops at the first false part, ! of an ||, a chain of 17 alternatives, && in a loop condition, truth values as results
+; (from the older test 258)
+byte ga[4] = {0, 0, 0, 1}
+byte order[4]
+byte n
+byte r[6]
+word rw
+func byte t(byte v)
+    order[n] = v
+    n += 1
+    return v
+end
+func byte isbig(word w)
+    return w > 1000 && w < 5000
+end
+func word wb(byte a, byte b)
+    return a < b || a == 7
+end
+proc main()
+    byte a = 5
+    byte b = 0
+    byte k
+    byte i
+    n = 0
+    r[0] = 0
+    if t(0) && t(1)
+        r[0] = 1
+    end
+    r[1] = 0
+    if !(a == 4 || b == 1)
+        r[1] = 1
+    end
+    k = 17
+    r[2] = 0
+    if k == 1 || k == 2 || k == 3 || k == 4 || k == 5 || k == 6 || k == 7 || k == 8 || k == 9 || k == 10 || k == 11 || k == 12 || k == 13 || k == 14 || k == 15 || k == 16 || k == 17
+        r[2] = 1
+    end
+    i = 0
+    while i < 10 && ga[i & 3] == 0
+        i += 1
+    end
+    r[3] = i
+    r[4] = isbig(3000)
+    r[5] = isbig(200)
+    rw = wb(7, 3)
+end
+;; expect r = {0, 1, 1, 3, 1, 0}, n = 1, rw = 1, order = {byte 0, ...}
+
+;; case stores-that-change-nothing-in-loops  rule: WHILE-1, ASSIGN-1
+; the same value stored again in a loop, a store in a branch, a condition of two parts (from the older test 341)
+word g = 0
+word r10, wfinal
+proc twice(byte ^q, word n)
+    g += n
+end
+proc in_loops()
+    byte i = 0
+    word w
+    w = 7
+    while i < 3
+        w = 7
+        g += w
+        i += 1
+    end
+    while i <= 9
+        if i > 4
+            w = 8
+        end
+        i += 1
+    end
+    r10 = w
+    i = 255
+    while i > 0 && w <= 300
+        w += 50
+    end
+    wfinal = w
+end
+proc main()
+    byte b = 0
+    twice(@b, 5)
+    in_loops()
+end
+;; expect g = 26, r10 = 8, wfinal = 308
+
+;; case while-loops-with-calls-and-alternatives  rule: WHILE-1, EXPR-22
+; (from the older test 340)
+word n1, n2, w0
+byte n3
+func byte less(word x, word y)
+    return x < y
+end
+proc evaluations()
+    word i = 0
+    while less(i, 5)
+        i += 1
+    end
+    n1 = i
+    while i == 2 || less(i, 6)
+        i += 1
+    end
+    n2 = i
+end
+proc jumps()
+    byte i = 0
+    n3 = 0
+    while i < 10
+        if i == 3 || i == 7
+            n3 += 1
+        end
+        i += 1
+    end
+end
+proc long_body(byte n)
+    word w = 3
+    while w
+        w -= 1
+    end
+    w0 = w
+end
+proc main()
+    evaluations()
+    jumps()
+    long_body(1)
+end
+;; expect n1 = 5, n2 = 6, n3 = 2, w0 = 0

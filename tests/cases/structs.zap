@@ -707,3 +707,93 @@ proc main()
     s = sum(l2)
 end
 ;; expect r = {1, 1}, s = 35471
+
+;; case union-without-fields  rule: UNION-6
+; from the older test 234-empty-union
+; The same for a union, also when nothing uses it.
+union Nothing
+end
+proc main()
+end
+;; error 3:1: Union 'NOTHING' has no fields
+
+;; case struct-without-fields  rule: STRUCT-2
+; from the older test 233-empty-struct
+; A struct without fields has the size 0: elements of an array would have one address.
+struct Point
+    byte x
+end
+struct Nothing
+end
+Nothing n
+proc main()
+end
+;; error 6:1: Struct 'NOTHING' has no fields
+
+;; case field-behind-a-byte-pointer  rule: STRUCT-8
+; from the older test 031-structs-pointers-error
+struct Point
+  byte x
+  byte y
+end
+
+proc main()
+  Point p
+  byte ^bp = @p
+  bp^.x = 10
+end
+;; error 10:7: 'BYTE' is not a defined struct
+
+;; case union-defined-twice  rule: LEX-3
+; from the older test union-duplicate-name
+; Test: union name must be unique
+union UFoo
+    byte a
+    word b
+end
+
+union UFoo
+    byte x
+end
+
+proc main()
+end
+;; error 8:1: Union definition error: Union 'UFOO' already defined as a union
+
+;; case store-behind-a-pointer-to-the-struct-that-is-read  rule: STRUCT-8, PTR-7
+; the field is read by its name and written through a pointer to the same struct (from the older test 335)
+struct S
+    byte a
+    word w
+end
+S st = {3, 1000}
+byte ra
+proc by_struct_pointer()
+    S ^p = @st
+    byte i
+    for i = 0 to 3
+        p^.a = st.a + 1
+    end
+end
+proc main()
+    by_struct_pointer()
+    ra = st.a
+end
+;; expect ra = 6
+
+;; case pointer-field-of-an-element-behind-a-loop  rule: STRUCT-8, FOR-10
+; the counter of the loop selects the element whose pointer field is set (from the older test 256)
+struct Obj
+    byte ^name
+end
+Obj objs[4]
+byte nm = $4E
+byte got
+proc main()
+    byte i
+    for i = 0 to 3
+    end
+    objs[i].name = @nm
+    got = objs[3].name^
+end
+;; expect got = $4E

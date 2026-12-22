@@ -2227,3 +2227,126 @@ proc main()
     end
 end
 ;; expect i = 6, n = 6
+
+;; case index-behind-a-loop-and-after-an-assignment  rule: FOR-10, ARR-8
+; the index register of the loop is not used for the next element once the variable changes (from the older test 257)
+byte a[20] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19}
+byte r[2]
+byte last
+proc main()
+    byte i
+    for i = 0 to 3
+    end
+    r[0] = a[i]
+    i = i + 1
+    r[1] = a[i]
+    repeat
+        i += 1
+    until i > 5
+    last = i
+end
+;; expect r = {3, 4}, last = 6
+
+;; case volatile-bound-read-once  rule: VOL-3, FOR-6
+; (from the older test 280)
+volatile byte flag = 3
+byte n
+proc main()
+    byte i
+    n = 0
+    for i = 0 to flag
+        n += 1
+    end
+end
+;; expect n = 3
+
+;; case global-counter-left-by-return-and-by-break  rule: FOR-10, CALL-17
+; (from the older test 354)
+byte b, c = 7, after_early, after_loop
+proc early()
+    for b = 0 to 20
+        if c == 7
+            return
+        end
+    end
+end
+proc main()
+    early()
+    after_early = b
+    for b = 3 to 20
+        if b == 5
+            break
+        end
+    end
+    after_loop = b
+end
+;; expect after_early = 0, after_loop = 5
+
+;; case loops-that-do-not-run-and-searches  rule: FOR-1, FOR-10
+; a loop whose start is not below its bound, a search that returns from the loop or behind it, a word loop over 255
+; (from the older test 265)
+byte big[300]
+byte trips, found, missing
+word jsum
+func byte find(byte v)
+    byte i
+    for i = 0 to 200
+        if big[i] == v
+            return i
+        end
+    end
+    return $FF
+end
+proc main()
+    byte i, z
+    word j, k
+    for k = 0 to 200
+        big[k] = k + 1
+    end
+    z = 0
+    trips = 0
+    for i = 5 to z
+        trips += 1
+    end
+    found = find(78)
+    missing = find(250)
+    jsum = 0
+    for j = 250 to 260
+        jsum += j
+    end
+end
+;; expect trips = 0, found = 77, missing = $FF, jsum = 2545
+
+;; case index-register-after-a-branch-in-a-loop-down  rule: FOR-3, ARR-8
+; (from the older test 336)
+word gw0 = 300
+byte ab[16] = {0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
+proc after_if()
+    byte lb0 = 128
+    byte i = 0
+    byte ^pb = @ab
+    for i = 5 to 0 step -1
+        if !pb[(lb0 & 15)]
+            gw0 = (pb[i] ^ 0)
+        end
+    end
+end
+proc main()
+    after_if()
+end
+;; expect gw0 = 2
+
+;; case word-loop-and-decimal-mode-in-assembler  rule: FOR-8, BLOCK-7
+; the decimal mode that an asm block sets at the end changes nothing that was computed (from the older test 355)
+word count
+proc main()
+    word i
+    count = 0
+    for i = 0 to 300
+        count += 1
+    end
+    asm
+        sed
+    end
+end
+;; expect count = 300

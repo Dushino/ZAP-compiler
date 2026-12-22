@@ -453,3 +453,12 @@ end
 proc main()
 end
 ;; error 3:1: Unclosed .ifdef/.ifndef (missing .endif)
+
+;; case error-directive  rule: DIR-9
+; from the older test 111-error-directive
+.error "This is an error"
+
+proc main()
+
+end
+;; error 2:1: This is an error
