@@ -193,6 +193,7 @@ initializers:union-at-run-time                               464/892 510/938 426
 initializers:union-constants                                 64/163 66/165 59/126 59/126
 initializers:union-fields                                    135/177 161/203 126/165 128/167
 interrupts:asm-block-of-a-copy                               69/2088 76/2094 63/2071 66/2075
+interrupts:copy-for-a-call-in-an-initializer                 180/21558 201/21740 129/13015 134/13023
 interrupts:copy-for-the-handler                              180/21757 205/21943 136/13224 141/13232
 interrupts:handler-has-its-own-temporaries                   231/108243 252/109065 217/105827 228/106237
 interrupts:handler-in-assembler                              27/2035 29/2037 27/2035 29/2037

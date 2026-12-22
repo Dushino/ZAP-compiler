@@ -11,6 +11,12 @@
   before the field; a field modifier wins, PSTRUCT-3); a port field with `#RD` / `#WR` of an ordinary struct was not checked at all
   (PSTRUCT-6). One `port_access_allowed()` for reads and writes; for a field without a modifier the instance is still reported at
   its name, as the older test fail/136 expects.
+- Bug: a call in the initializer of a local of a handler was not seen (`routine_copies._called()` read `decl.init`, a declarator
+  has `initializer`; `WriteAnalysis` walked only the body): the handler called the original of a `#copy` routine that the program
+  used at the same time, without a warning, and the code it reached was not known to run in the interrupt. The initializers of
+  the locals are statements in front of the body for both (`ast_walker.initializer_statements()`, `initializer_exprs()` instead
+  of a copy in sema_shared). Planted faults before: `interrupts.py` 113 of 130, `routine_copies.py` 57 of 110, `asm_blocks.py`
+  20 of 22, `write_analysis.py` 91 of 137, the port checks 122 of 124.
 
 ## Test base, step 14: structs, unions, arrays, pointers (from 2026-12-22)
 

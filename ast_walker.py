@@ -275,6 +275,27 @@ def walk_stmt(
         return
 
 
+# The expressions of an initializer, nested lists included; a string and no initializer have none.
+def initializer_exprs(init) -> list:
+    """ExprInit gives its expression, a plain expression itself."""
+    from ast_nodes import ExprInit, ListInit, StringInit
+    if init is None or isinstance(init, StringInit):
+        return []
+    if isinstance(init, ListInit):
+        return [e for v in init.values for e in initializer_exprs(v)]
+    return [init.expr if isinstance(init, ExprInit) else init]
+
+
+# The initializers of local declarations as assignments, in their order: they run in front of the body at every call.
+def initializer_statements(declarations) -> list:
+    """For the analyses that walk statements (calls, names).  A static local gets its value once, at the start of the
+    program: its initializer is left out."""
+    from ast_nodes import AssignStmt, Identifier
+    return [AssignStmt(Identifier(d.name, line=d.line, col=d.col, filename=d.filename), e, line=d.line, col=d.col, filename=d.filename)
+            for decl in declarations if not getattr(decl, "is_static", False)
+            for d in getattr(decl, "declarators", ()) for e in initializer_exprs(d.initializer)]
+
+
 def walk_initializer(
     init,
     *,

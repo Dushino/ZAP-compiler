@@ -35,6 +35,7 @@ from typing import Callable, NoReturn
 from symbols import Symbol, SymbolTable, SemType, StructFieldInfo
 from errors import SemanticError, NotConstantError
 from constfold import fitting_value
+from ast_walker import initializer_exprs
 
 
 # Name of the procedure or function in `@name`; None for anything else.
@@ -392,18 +393,9 @@ def build_init_set(params, local_tbl, symtab, routine_name: str) -> set[str]:
     those above it (DeclarationAnalyzer).  local_tbl: the parameters and locals of the routine."""
     init_set: set[str] = {param.name.upper() for param in params}
     for sym in local_tbl:
-        for expr in _initializer_exprs(sym.init):
+        for expr in initializer_exprs(sym.init):
             check_uninitialized(expr, symtab, routine_name, init_set)
     return init_set
-
-
-# Expressions of an initializer, nested lists included.
-def _initializer_exprs(init) -> list:
-    """None and a string are returned as they are: check_uninitialized() finds nothing in them."""
-    from ast_nodes import ExprInit, ListInit
-    if isinstance(init, ListInit):
-        return [e for v in init.values for e in _initializer_exprs(v)]
-    return [init.expr if isinstance(init, ExprInit) else init]
 
 
 # ---------------------------------------------------------------------------

@@ -318,3 +318,54 @@ end
 proc main()
 end
 ;; error 1:23: #COPY is not for an interrupt handler: nothing calls it
+
+;; case copy-for-a-call-in-an-initializer  rule: IRQ-12
+; The call in the initializer of a local of the handler goes to the copy, too.
+volatile byte done = 0
+word total = 0
+word htotal = 0
+byte i
+word irq_vector @$FFFE
+func word scaled(byte a, byte b) #copy
+    word s = 0
+    byte n
+    for n = 0 to b
+        s += a
+    end
+    return s
+end
+proc tick() #interrupt
+    word t = scaled(3, 7)
+    htotal = t
+    done = 1
+end
+proc main()
+    irq_vector = @tick
+    asm
+        CLI
+    end
+    for i = 0 to 40
+        total += scaled(10, 20)
+    end
+    repeat
+    until done
+end
+;; expect total = 8000, htotal = 21
+;; code tick =1 \bJSR _SCALED__TICK$
+;; irq 5000
+;; writes $FFFE-$FFFF
+
+;; case shared-routine-called-in-an-initializer  rule: IRQ-11
+byte g
+func byte triple(byte x)
+    return x * 3
+end
+proc vbi() #interrupt
+    byte t = triple(2)
+    g = t
+end
+proc main()
+    g = triple(3)
+end
+;; warning 2:1: 'TRIPLE' is called by the interrupt handler 'VBI' and by the main program: an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
+;; compile

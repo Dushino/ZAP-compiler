@@ -25,7 +25,7 @@ import re
 
 from ast_nodes import AsmBlock, AssignStmt, FieldAccess, ForStmt, Identifier, ReturnStmt, SubscriptExpr
 from ast_walker import (
-    BUILTIN_CALLS, address_taken_names, asm_names, stmt_bodies, stmts_may_write, walk_stmt,
+    BUILTIN_CALLS, address_taken_names, asm_names, initializer_statements, stmt_bodies, stmts_may_write, walk_stmt,
 )
 from symbols import Symbol
 
@@ -165,7 +165,8 @@ class WriteAnalysis:
     def _statements(routine) -> list:
         """The same for procedures and functions."""
         ast = routine.ast
-        return ast.body + [AsmBlock(ast.asm_body)] if getattr(ast, "pure_asm", False) else ast.body
+        own = initializer_statements(ast.locals) + ast.body        # (the initializers of locals run in front of the body)
+        return own + [AsmBlock(ast.asm_body)] if getattr(ast, "pure_asm", False) else own
 
     # Names of the routines called in statements, also from ASM blocks.
     @staticmethod

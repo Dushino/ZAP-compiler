@@ -22,7 +22,7 @@ from dataclasses import replace
 from typing import Any, Callable
 
 from ast_nodes import AsmBlock, CallExpr, CallStmt, FuncDecl, Identifier, ProcDecl, UnaryExpr, UnOp
-from ast_walker import asm_names, transform_tree, walk_expr, walk_stmt
+from ast_walker import asm_names, initializer_statements, transform_tree, walk_stmt
 from errors import SemanticError
 
 # a label or an equate at the start of a line of an ASM block (cheap local labels @x are allowed)
@@ -81,14 +81,9 @@ def _called(r, addressed: set[str] | None = None) -> set[str]:
         """@routine: called from wherever its address goes (an interrupt vector: by the processor)."""
         if e.op == UnOp.ADDROF and isinstance(e.expr, Identifier) and addressed is not None:
             addressed.add(e.expr.name.upper())
-    for st in r.body:
+    for st in initializer_statements(r.locals) + r.body:        # (the initializers of locals run at every call)
         walk_stmt(st, on_call_stmt=lambda n: names.add(n.name.upper()), on_call_expr=lambda n: names.add(n.name.upper()),
                   on_unary_expr=on_unary, on_asm=on_asm)
-    for d in r.locals:
-        for decl in getattr(d, 'declarators', []):
-            init = getattr(decl, 'init', None)
-            if init is not None and hasattr(init, 'expr'):
-                walk_expr(init.expr, on_call_expr=lambda n: names.add(n.name.upper()))
     return names
 
 

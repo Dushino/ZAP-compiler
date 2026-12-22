@@ -517,6 +517,9 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
 [x] (DONE 2026-12-22: one `port_access_allowed()` for reads and writes, `ports.zap:write-to-a-read-only-port-field-of-a-struct`, `read-of-a-write-only-port-field-of-a-struct`) **A port field with #RD or #WR in an ordinary struct is not checked** (found in step 15 with the cases of PSTRUCT-6):
     `struct Unit` / `port byte HW #RD`, `Unit u @$0660`, `u.HW = 1` is accepted (the interpreter: PSTRUCT-1); the checks of writes
     and reads look at the fields only when the instance is a port
+[x] (DONE 2026-12-22: `ast_walker.initializer_statements()` for `routine_copies._called()` and `WriteAnalysis._statements()`, also for the warning and the contexts of the handlers; `interrupts.zap:copy-for-a-call-in-an-initializer`, `shared-routine-called-in-an-initializer`) **A call in the initializer of a local is not seen by #COPY** (found in step 15, survivor of `routine_copies._called()`): it reads
+    `decl.init`, but a declarator has `initializer`; `proc tick() #interrupt` / `word t = scaled(3, 7)` calls the original
+    `_SCALED`, which the program calls as well: no copy, no warning (check also the calls that the warning counts)
 [ ] `_gen_jump_table()` compares a table with a chain of single values (4 bytes each), but `_case_ranges()` makes a chain of
     runs much shorter: `case 0` / `case 1` … `case 126` (one body) / `case 127` gives a table of 256 bytes instead of three tests
     (found in step 12; code size only, the result is right). Count the ranges in the cost first
