@@ -35,6 +35,7 @@ TESTS = runner.ROOT / "tests"
 OUTSIDE = ("<cli>:", "Zero page", "Math stack overflow",       # errors that no rule of the language describes: options, limits of the compiler
            "cannot wait on the stack")                         # (EXPR-23: which values wait depends on what the compiler finds out about the calls)
 GROUPS = ("cases", "pass", "fail")
+PROGRAM_STEPS = 200_000                 # statements of the interpreter for a program of a matrix or of tests/programs
 
 
 @dataclass
@@ -339,12 +340,12 @@ def examine_matrix(title: str, text: str, entries: list[tuple[str, str]], folder
     """(differences, compared bytes); a difference in res names its expression.  A program that the interpreter does not run is a
     difference, too: nothing would be compared.  The memory starts with zeros, as combo.py expects (like the older tests)."""
     try:
-        zapref.run(text, zeroed=True, steps=100_000)
+        zapref.run(text, zeroed=True, steps=PROGRAM_STEPS)
     except (zapref.NotYet, zapref.Rejected, zapref.Undefined) as reason:
         return [f"{title}: the interpreter does not run it: {reason}"], 0
     found, total = [], 0
     for variant in runner.VARIANTS:
-        problems, compared = faults(text, variant, folder, headers, steps=100_000, zeroed=True)
+        problems, compared = faults(text, variant, folder, headers, steps=PROGRAM_STEPS, zeroed=True)
         total += compared
         for problem in problems:
             where = problem.split(":")[0]

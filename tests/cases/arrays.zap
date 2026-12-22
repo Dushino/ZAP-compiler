@@ -568,3 +568,50 @@ proc main()
     r = b[1] == @pb
 end
 ;; expect r = 1
+
+;; case indices-of-every-width  rule: ARR-8, PTR-15
+; a word index with a long constant, low words of longs, a comparison, a byte part of a word, peek() behind a page (from the
+; older test 361)
+const long FIVE = 5
+byte small[10] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}
+word ws[10] = {100, 101, 102, 103, 104, 105, 106, 107, 108, 109}
+byte row[4] = {40, 41, 42, 43}
+byte ^pa[3]
+word adr
+word w = 2
+long l = $70002
+byte data[300]
+word r[6] @ $9C40
+proc main()
+    pa[1] = @row
+    adr = @data
+    data[258] = 77
+    r[0] = small[w + FIVE]
+    r[1] = pa[loww(l - 1)][loww(l)]
+    r[2] = small[l == $70002]
+    r[3] = peek(adr + 258)
+    r[4] = ws[low(w)]
+    for l = 0 to 600
+    end
+    r[5] = loww(l)
+end
+;; expect r = {word 7, 42, 1, 77, 102, 600}
+;; writes $9C40-$9C4B
+
+;; case last-element-of-a-page-and-a-local-array-of-pointers  rule: ARR-8, PTR-1
+; index 255 of an array of 256 bytes; a local array of pointers to a local (from the older test 252)
+byte gb[256]
+byte r1, r2
+proc main()
+    byte j = 255
+    byte ^pa[3]
+    byte x = 99
+    pa[1] = @x
+    gb[255] = $AB
+    r1 = 0
+    if gb[j] == $AB
+        r1 = 1
+    end
+    r2 = pa[1]^
+end
+;; expect r1 = 1, r2 = 99

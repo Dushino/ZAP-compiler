@@ -196,3 +196,14 @@ proc main()
 end
 ;; warning 9:10: HIGH() of a BYTE expression is always 0
 ;; expect r1 = 0, r2 = 0
+
+;; case poke-of-a-variable-at-a-constant-address  rule: FN-9, FN-10
+; a constant address and a value in a variable (from the older test 205)
+byte val = $42
+byte r
+proc main()
+    POKE($D400, val)
+    r = PEEK($D400)
+end
+;; expect r = $42
+;; writes $D400

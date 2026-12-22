@@ -200,6 +200,11 @@ interpreter computes them (on a memory with zeros, as the generators expect), an
 belong to `--suite cases`, because their result comes from the reference and not from the compiler; `--suite programs` measures them
 alone. `check_reference.py` runs them as a group of its own. Write them again only when a generator changes.
 
+The files `older-NNN-name.zap` are long programs of the older tests (`tests/pass`, retired in step 19 of TEST_PLAN.md): the
+programs of `combo.py --suite` and `suite2.py` and the other long, systematic ones without assembler that the interpreter executes
+(42). They are kept as they were written, judged by the interpreter like the others, and `make_programs.py` leaves them alone. The
+ideas of the shorter older tests became cases.
+
 ## Directory Structure
 
 ```

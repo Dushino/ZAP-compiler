@@ -1048,3 +1048,51 @@ proc main()
     last = wa[299]
 end
 ;; expect la = {long 0, 0, $369CF}, last = 5
+
+;; case comparisons-of-byte-sums  rule: EXPR-9
+; the wider side decides: with a word the sum has 16 bits, with a byte or a byte constant 8 bits (from the older test 266)
+long lv
+byte r[7]
+byte passes
+func byte f(byte x)
+    return x
+end
+proc main()
+    byte a = 100
+    byte b = 200
+    word w300 = 300
+    byte x
+    r[0] = 0
+    if a + b == w300
+        r[0] = 1
+    end
+    r[1] = 0
+    if a + b > 255
+        r[1] = 1
+    end
+    x = 0
+    passes = 0
+    while a + x < w300
+        x += 50
+        passes += 1
+    end
+    r[2] = 0
+    if f(a) + b == w300
+        r[2] = 1
+    end
+    lv = (a + b == w300)
+    r[3] = 0
+    if a + b == b + a
+        r[3] = 1
+    end
+    r[4] = 0
+    if a + b < 256
+        r[4] = 1
+    end
+    r[5] = 0
+    if a - b < w300
+        r[5] = 1
+    end
+    r[6] = 7
+end
+;; expect r = {1, 0, 1, 1, 0, 0, 7}, passes = 4, lv = 1

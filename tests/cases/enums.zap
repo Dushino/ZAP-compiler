@@ -230,3 +230,32 @@ end
 proc main()
 end
 ;; error 5:1: 'MODE' depends on itself: MODE -> LAST -> SPEED -> MODE
+
+;; case static-loop-variable-and-enum-values  rule: ENUM-4, STATIC-1, FOR-8
+; members that use members of their enum, a constant from an enum declared later; a static local as the variable of a loop and
+; as the selector of an empty switch (from the older test 389)
+enum Flags
+    READ = 1
+    WRITE = Flags.READ << 1
+    BOTH = Flags.READ | Flags.WRITE
+end
+const byte ONE = Address.TOP - $07BF
+enum word Address
+    PAGE = $0400
+    TOP = Address.PAGE + 40 * 24
+end
+byte res[12] @ $0600
+byte total, one_copy
+proc main()
+    static byte s = Flags.WRITE
+    switch s
+    end
+    res[11] = 0
+    for s = 0 to Flags.BOTH
+        res[11] += s + 1
+    end
+    total = res[11]
+    one_copy = ONE
+end
+;; expect total = 6, one_copy = 1
+;; writes $0600-$060B

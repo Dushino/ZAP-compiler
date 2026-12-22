@@ -896,14 +896,13 @@ end
 ;; compile
 
 ;; case address-of-a-local-in-its-own-initializer  rule: DECL-13, ADDR-1
-; `@w` reads nothing: w holds its own address, poke() writes its low byte.
+; `@w` reads nothing: w holds its own address.
 byte r
 proc main()
     word w = @w
-    poke(w, 7)
-    r = low(w)
+    r = w == @w
 end
-;; expect r = 7
+;; expect r = 1
 
 ;; case local-declared-below-an-initializer  rule: DECL-13, DECL-3
 ; A name below is not known yet, as in C.
@@ -1113,3 +1112,27 @@ proc main()
     (@KS)^.x = 2
 end
 ;; error 6:5: Cannot write through pointer to const 'KS'
+
+;; case zero-page-struct-long-and-bss  rule: DECL-17, DECL-18
+; a struct and a long that #ZP puts into the zero page, a byte that #BSS keeps out (from the older test 248)
+struct SPoint
+    byte x
+    byte y
+end
+long zl = 70000 #ZP
+SPoint zs #ZP
+byte bb = 5 #BSS
+byte r1, r2, r3
+word r4
+proc check(byte cond)
+    r3 = cond
+end
+proc main()
+    zs.x = 10
+    zs.y = 20
+    r1 = zs.y == 20
+    check(zs.y == 20)
+    r2 = bb + 1
+    r4 = loww(zl)
+end
+;; expect zs = {10, 20}, r1 = 1, r2 = 6, r3 = 1, r4 = 4464

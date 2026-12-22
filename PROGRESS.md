@@ -1,5 +1,20 @@
 # Progress Tracker
 
+## Test base, step 19: retire the older tests (from 2026-12-22)
+
+- Measured with the reference of all suites: 451 branches and 222 lines of the compiler were reached only by older tests (204 of
+  them; 92 are enough for all). The 42 long, systematic older programs without assembler that the interpreter executes (the
+  programs of `combo.py --suite` and `suite2.py`, block copies, long loops, shifts …) are fixed programs of `tests/programs` now
+  (`older-NNN-name.zap`, judged by the interpreter, kept by make_programs.py): 291 programs, 0 differences. One step limit of the
+  interpreter for these programs in all tools (`check_reference.PROGRAM_STEPS`, 200 000).
+- The ideas of the shorter older tests become cases, found with a reducer (the lines of an older test that its own branches need):
+  register arguments that are computed (378), `#ZP` structs and longs (248), comparisons of byte sums with words (266), every
+  volatile access (382, with its code counts), a struct argument with fields of every kind (118), targets of compound assignments
+  with calls (366, the part that the language defines), copies and comparisons of structs at computed places (286), pointer results
+  (371), indices of every width (361), byte arguments of word parameters (337), constant conditions (314), the last element of a
+  page (252), poke with a variable (205), static loop variables and enum values (389), port struct forms (281), copies with asm called
+  by a handler (380). With them the cases reach 132 of the 272 branches that were left.
+
 ## Test base, step 18: damaged programs (from 2026-12-22)
 
 - New tool `tests/check_damage.py`: a token of every case is deleted, doubled, exchanged with the next one or replaced by another

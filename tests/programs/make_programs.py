@@ -9,7 +9,8 @@ memory with zeros as the generators expect.
 
     python3 tests/programs/make_programs.py         writes the files again (only when the generators change)
 
-Only programs that the interpreter executes are kept."""
+Only programs that the interpreter executes are kept.  The files `older-*.zap` are long programs of the older tests (tests/pass,
+retired in step 19 of TEST_PLAN.md): written once, judged by the interpreter as well, never written again here."""
 import importlib
 import sys
 from pathlib import Path
@@ -63,13 +64,14 @@ def mix_programs() -> dict[str, str]:
 
 # Write the files.
 def main() -> int:
-    """Old files are removed first."""
+    """Old files are removed first, except the programs of the older tests."""
     for old in HERE.glob("*.zap"):
-        old.unlink()
+        if not old.name.startswith("older-"):
+            old.unlink()
     kept = left = 0
     for name, source in {**matrix_programs(), **loop_programs(), **mix_programs()}.items():
         try:
-            zapref.run(source, f"{name}.zap", zeroed=True, steps=200_000)
+            zapref.run(source, f"{name}.zap", zeroed=True, steps=check_reference.PROGRAM_STEPS)
         except (zapref.NotYet, zapref.Rejected, zapref.Undefined) as reason:
             left += 1
             print(f"left out {name}: {str(reason).splitlines()[0][:120]}")

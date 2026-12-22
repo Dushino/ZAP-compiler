@@ -744,6 +744,41 @@ proc main()
 end
 ;; error 3:5: Undefined function 'INIT'
 
+;; case computed-register-arguments  rule: EXPR-23, CALL-6
+; arguments that are computed (in X / Y first, A last); a volatile one or a call keeps the order (from the older test 378)
+byte out[24]
+byte g = 10
+byte h = 3
+word w = $1234
+volatile byte v = 5
+byte n
+proc two(byte a, byte b)
+    out[n] = a
+    out[n + 1] = b
+    n += 2
+end
+proc three(byte a, byte b, byte c)
+    out[n] = a
+    out[n + 1] = b
+    out[n + 2] = c
+    n += 3
+end
+func byte twice(byte x)
+    return x * 2
+end
+proc main()
+    n = 0
+    two(g + 1, g + 2)
+    two(g - h, g & h)
+    three(g + h, g - h, g ^ h)
+    three(h * 3, g * 5, h + 200)
+    two(LOW(w) + 1, HIGH(w) - 1)
+    two(v + 1, g + 1)
+    two(twice(h), g + 1)
+    three(g, g + 1, 7)
+end
+;; expect out = {byte 11, 12, 7, 2, 13, 7, 9, 9, 50, 203, $35, $11, 6, 11, 6, 11, 10, 11, 7, ...}, n = 19
+
 ;; case built-in-functions-as-statements  rule: CALL-3, FN-9
 ; their result is not used; the arguments are evaluated
 struct Pt
@@ -1467,3 +1502,77 @@ proc main()
 end
 ;; warning 8:13: Recursive call of 'WALK' overwrites a hidden variable of a FOR loop of 'WALK', which is needed after the call (local variables are not stored on a stack)
 ;; compile
+
+;; case struct-argument-with-fields-of-every-kind  rule: CALL-15, STRUCT-8
+; a struct passed by value with a pointer, an enum and a nested struct among its fields; a constant string in a routine
+; (from the older test 118)
+enum Kind
+    ONE = 1
+    TWO
+end
+struct Point
+    byte x
+    word y
+end
+struct Rec
+    byte a
+    byte b
+    word c
+    byte ^ptr
+    Kind e
+    Point p
+end
+Rec item
+word sum
+byte length
+func word total(Rec s)
+    return s.a + s.b + s.c + s.p.x + s.p.y + s.e
+end
+proc count(byte ^str)
+    byte ch = str^
+    length = 0
+    while ch != 0
+        length += 1
+        str += 1
+        ch = str^
+    end
+end
+proc main()
+    const byte msg[] = "123456"
+    item = {1, 2, 300, @length, Kind.TWO, {4, 1000}}
+    sum = total(item)
+    count(msg)
+end
+;; expect sum = 1309, length = 6
+
+;; case byte-arguments-of-word-parameters  rule: CALL-6, CALL-15
+; a byte argument fills the high byte of a word or long parameter with 0, also a volatile one and a sum in 8 bits
+; (from the older test 337)
+volatile byte vb = 5
+byte g = 200
+byte r[5]
+proc dirty() #asm
+end
+func byte high_of(word p, byte q)
+    return HIGH(p) + q
+end
+func byte only(word p)
+    return LOW(p)
+end
+func byte high_third(word p, word q, word s)
+    return HIGH(p) + HIGH(q) + HIGH(s)
+end
+func byte bits(long p, byte q)
+    return LOW(p >> 8) + LOW(p >> 16) + q
+end
+func word word_of(word p)
+    return p
+end
+proc main()
+    r[0] = high_of(vb, (g + g))
+    r[1] = LOW(word_of(vb)) + high_third(g, g, vb)
+    r[2] = high_of(word_of(vb), g)
+    r[3] = only(g ^ vb)
+    r[4] = bits(g, 1)
+end
+;; expect r = {144, 5, 200, 205, 1}

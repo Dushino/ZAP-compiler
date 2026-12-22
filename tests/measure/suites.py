@@ -69,7 +69,7 @@ PROGRAMS = ROOT / "tests" / "programs"
 @functools.cache
 def interpreted(program: Path):
     """The machine at the end, on a memory with zeros (make_programs.py has kept only programs that it executes)."""
-    return zapref.run(program.read_text(encoding="utf-8"), program.name, zeroed=True, steps=200_000)
+    return zapref.run(program.read_text(encoding="utf-8"), program.name, zeroed=True, steps=check_reference.PROGRAM_STEPS)
 
 
 # Compile one variant with the compiler of this process.

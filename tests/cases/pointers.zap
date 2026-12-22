@@ -742,3 +742,50 @@ proc main()
     r = @helper != 0
 end
 ;; expect b = 0, r = 1
+
+;; case pointers-returned-by-functions  rule: CALL-16, PTR-7, PTR-15
+; a pointer result moved, dereferenced, indexed in a loop, behind a field with += and compared (from the older test 371)
+struct PT_T
+    word y
+end
+byte arr[8] = {10, 20, 30, 40, 50, 60, 70, 80}
+word warr[300]
+long larr[3] = {$11223344, $55667788, $99AABBCC}
+PT_T pts[3] = {{1}, {2}, {3}}
+byte sel = 3
+byte r[3]
+word w2, wsum
+func byte ^first()
+    return @arr[1]
+end
+func byte ^pick()
+    return @arr[sel & 1]
+end
+func word ^wp(byte k)
+    return @warr[k]
+end
+func long ^lp()
+    return @larr[1]
+end
+func PT_T ^pt(byte k)
+    return @pts[k]
+end
+proc main()
+    word w
+    r[0] = LOW((lp() - 1)^)
+    pt(1)^.y += $0101
+    for w = 0 to 150
+        wp(100)[w] = w
+    end
+    w2 = warr[249]
+    r[1] = 0
+    if first() == @arr[1] && pick() != @arr[7]
+        r[1] = 1
+    end
+    r[2] = 0
+    if first()^ == 100
+        r[2] = 1
+    end
+    wsum = pts[1].y
+end
+;; expect r = {$44, 1, 0}, w2 = 149, wsum = 259

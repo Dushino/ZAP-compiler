@@ -1522,6 +1522,56 @@ proc main()
 end
 ;; expect a = {11, 20, 30}, i = 2
 
+;; case targets-with-calls-in-compound-assignments  rule: ASSIGN-2, ASSIGN-3, VOL-6
+; the target is evaluated once: calls in the index, behind a moved pointer, in a pointer field, a long index, a static index,
+; an index at a fixed address, an index that the value changes only in its high word (from the older test 366, without the
+; order that the language leaves open)
+struct Node
+    word w
+    byte ^p
+end
+byte a[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+byte b[4] = {10, 20, 30, 40}
+Node nodes[3]
+Node ^np
+long li = 2
+byte seed @ $9CF0
+byte calls = 0
+word w1
+func byte f(byte x)
+    calls += 1
+    return x
+end
+func byte move(byte x)
+    li += 1
+    return x
+end
+func byte far(byte x)
+    li += $10000
+    return x
+end
+proc locals()
+    static byte s = 6
+    a[s] += move(2)
+end
+proc main()
+    nodes[0].w = 100
+    nodes[1].w = 200
+    nodes[0].p = @b
+    np = @nodes[0]
+    seed = 4
+    a[f(0) && f(1)] += 3
+    a[!f(0)] += 3
+    (np + f(1))^.w += 6
+    nodes[f(0)].p[f(1)] += 5
+    a[loww(li)] += far(8)
+    locals()
+    a[seed] += 1
+    w1 = nodes[1].w
+end
+;; expect a = {3, 3, 8, 0, 1, 0, 2, 0, 0, 0}, b = {10, 25, 30, 40}, w1 = 206, li = 65539, calls = 5
+;; writes $9CF0
+
 ;; case pointer-compound-assignment  rule: ASSIGN-4
 word wa[4] = {1, 2, 3, 4}
 word ^p = @wa
@@ -1632,3 +1682,37 @@ proc main()
     end
 end
 ;; expect r = 21
+
+;; case constant-conditions  rule: IF-3, WHILE-1, WHILE-2
+; conditions that are constants, also with more than 16 bits; a loop with a true constant left by break (from the older test 314)
+word r[6]
+proc main()
+    byte i
+    r[0] = 1
+    if 0
+        r[0] = 2
+    end
+    r[1] = 0
+    if $10000
+        r[1] = 5
+    end
+    r[2] = 0
+    while $20000
+        r[2] += 1
+        if r[2] == 4
+            break
+        end
+    end
+    r[3] = 0
+    for i = 0 to 5
+        repeat
+            r[3] += 1
+        until 1
+    end
+    r[4] = 0
+    if !0
+        r[4] = 7
+    end
+    r[5] = 9
+end
+;; expect r = {1, 5, 4, 5, 7, 9}

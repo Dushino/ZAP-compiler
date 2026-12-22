@@ -597,3 +597,59 @@ end
 proc main()
 end
 ;; compile
+
+;; case copies-with-asm-and-loops-called-by-a-handler  rule: IRQ-12, ASM-1
+; a function with an asm block, a function with a loop and an #asm procedure, all #copy, called by the handler while the
+; program calls them in a loop (from the older test 380)
+volatile word hsum = 0
+volatile byte done = 0
+byte errors = 0
+byte ticks = 0
+word irq_vector @$FFFE
+func byte add2(byte x) #copy
+    byte t
+    t = x
+    asm
+        INC _ADD2$T
+        INC _ADD2$T
+    end
+    return t
+end
+func word mix(byte a, byte b) #copy
+    word s = 0
+    byte k
+    for k = 0 to b
+        s += add2(a) - 2
+    end
+    return s
+end
+proc tick() #asm #copy
+    INC _TICKS
+    RTS
+end
+proc on_irq() #interrupt
+    hsum += mix(3, 7)
+    tick()
+    done = $80
+end
+proc main()
+    byte i
+    irq_vector = @on_irq
+    asm
+        CLI
+    end
+    for i = 0 to 120
+        if mix(i, 20) != i * 20
+            errors += 1
+        end
+        if add2(i) != i + 2
+            errors += 1
+        end
+        tick()
+    end
+    while done == 0
+    end
+end
+;; expect errors = 0, hsum = 21, ticks = 121
+;; irq 5000
+;; writes $FFFE-$FFFF

@@ -658,3 +658,52 @@ proc main()
     r = p == s
 end
 ;; error 9:11: Struct comparison requires both operands to be struct values
+
+;; case copies-and-comparisons-of-structs-at-computed-places  rule: STRUCT-14, EXPR-12
+; a struct copied between places behind moved pointers, compared in elements with calls in the index, in a large array, in an
+; array field and with a constant; a local struct from a function (from the older test 286)
+struct PT
+    byte x
+    word y
+    long z
+end
+struct BX_T
+    PT pa[3]
+end
+const PT cp = {7, 1000, 100000}
+PT arr[5]
+PT big[60]
+BX_T bx
+PT ^gp
+byte r[2]
+word s
+func PT mk(byte a)
+    PT t = {a, 1000, 100000}
+    return t
+end
+func byte one(byte v)
+    return v
+end
+func word sum(PT p)
+    return p.x + p.y + LOWW(p.z)
+end
+proc main()
+    byte i = 2
+    PT l2 = mk(7)
+    arr[2] = {9, 2000, 200000}
+    big[5] = {9, 2000, 200000}
+    big[52] = l2
+    bx.pa[2] = cp
+    gp = @arr[2]
+    (gp + 1)^ = (gp - 2 + i)^
+    r[0] = 0
+    if arr[3] == big[one(5)] || arr[i] != gp^
+        r[0] = 1
+    end
+    r[1] = 0
+    if arr[one(2)] == gp^ && bx.pa[i] == cp && big[i + 50] == l2 && (gp + 1)^ == arr[one(3)]
+        r[1] = 1
+    end
+    s = sum(l2)
+end
+;; expect r = {1, 1}, s = 35471
