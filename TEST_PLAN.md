@@ -231,7 +231,18 @@ The order follows the risk: first where there is no model today.
       a small 2-D array with a negative constant gave a wrong element, an index that wraps at 16 bits gave a range error of ld65,
       `run_cases.py --accept` removed the lines of the programs, one index variable twice was two indices next to a hidden pointer
       (now half the code), the cost of a jump table ignores ranges (ToDo). Two checks that can never hold are removed.
-- [ ] **13. Procedures and functions** (`sema_proc.py`, `sema_func.py`): arguments, defaults, return types, recursion warning.
+- [x] **13. Procedures and functions** (`sema_proc.py`, `sema_func.py`): arguments, defaults, return types, recursion warning. (2026-12-22)
+      *Result:* all 26 CALL rules have cases (90 new ones in `calls.zap`, `declarations.zap`, `statements.zap`, `loops.zap`,
+      `modules.zap`): the start at main, calls in front of declarations, numbers of arguments, omitted and skipped arguments,
+      default values (global scope, every call, global initializers), copies and pointers, registers and results (checked in
+      the code and by `asm` blocks), RETURN, results extended and cut, recursion warnings, hidden routines of modules,
+      uninitialized locals in every place and on every path (DECL-11 to 13), FOR-7. `sema_proc.py` and `sema_func.py` were
+      two copies: one `RoutineAnalyzer` in `sema_routine.py`, one `_RoutineTable` for procedures and functions, errors at
+      the nodes, the dead line maps removed. Planted faults: `sema_routine.py` and `sema_shared.py` 444 of 478 (before 425 of
+      561 with the copies; the rest belongs to steps 14 and 15), default arguments 31 of 31, recursion warning 13 of 13.
+      Found: a LONG argument for a pointer parameter was accepted (CALL-6), an uninitialized pointer to a struct could be
+      read (DECL-11), the recursion warning named an internal variable; decided: `byte b = b + 1` stays "Undefined variable"
+      (the older test fail/034 expects it; as in C rejected as well).
 - [ ] **14. Structs, unions, arrays, pointers:** every way to an element × every use.
 - [ ] **15. Storage, ASM, interrupts** (`#ZP`, `#BSS`, `volatile`, `port`, `#ASM`, `#INTERRUPT`, `#COPY`): values by hand;
       `irqfuzz.py` and `smallzp.py` stay.

@@ -635,6 +635,7 @@ error: A struct argument with 80 bytes cannot wait on the stack while another ar
 ### Recursive call overwrites a variable (warning)
 ```
 warning: Recursive call of 'FAC' overwrites N of 'FAC', which is needed after the call (local variables are not stored on a stack)
+warning: Recursive call of 'WALK' overwrites a hidden variable of a FOR loop of 'WALK', which is needed after the call (local variables are not stored on a stack)
 ```
 **Cause**: Locals and parameters have fixed addresses. The inner call changes them.
 **Fix**: Use a loop, or keep the values in an array that serves as a stack.

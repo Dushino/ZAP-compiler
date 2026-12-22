@@ -1325,3 +1325,61 @@ enum Hidden #NOEXPORT
     A
     B
 end
+
+;; case hidden-procedure-called-elsewhere  rule: MODIF-4
+.include "hidden.zap"
+proc main()
+    secret()
+end
+;; error 3:5: 'SECRET' is not exported by hidden.zap (#NOEXPORT)
+;; file hidden.zap
+.module "hidden"
+proc secret() #NOEXPORT
+end
+
+;; case hidden-function-called-elsewhere  rule: MODIF-4
+.include "hidden.zap"
+byte r
+proc main()
+    r = twice(2)
+end
+;; error 4:9: 'TWICE' is not exported by hidden.zap (#NOEXPORT)
+;; file hidden.zap
+.module "hidden"
+func byte twice(byte x) #NOEXPORT
+    return x * 2
+end
+
+;; case address-of-a-hidden-procedure-elsewhere  rule: MODIF-4, ADDR-1
+.include "hidden.zap"
+word w
+proc main()
+    w = @secret
+end
+;; error 4:9: 'SECRET' is not exported by hidden.zap (#NOEXPORT)
+;; file hidden.zap
+.module "hidden"
+proc secret() #NOEXPORT
+end
+
+;; case hidden-routines-used-in-their-module  rule: MODIF-4
+.include "hidden.zap"
+byte r
+proc main()
+    r = open(4)
+end
+;; expect r = 9
+;; file hidden.zap
+.module "hidden"
+byte count #NOEXPORT
+proc bump() #NOEXPORT
+    count += 1
+end
+func byte twice(byte x) #NOEXPORT
+    return x * 2
+end
+func byte open(byte x)
+    count = 0
+    bump()
+    return twice(x) + count
+end

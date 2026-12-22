@@ -976,3 +976,40 @@ proc main()
     r = buf[2]
 end
 ;; expect r = 9
+
+;; case uninitialized-local-in-a-nested-struct-literal  rule: DECL-11, STRUCT-6
+struct Pt
+    byte x
+    byte y
+end
+struct Box
+    byte k
+    Pt p
+end
+Box b
+proc main()
+    byte v
+    b = {1, {2, v}}
+end
+;; error 12:17: Use of uninitialized variable 'V'
+
+;; case local-struct-counts-as-initialized  rule: DECL-12
+; A local struct needs no assignment before it is read (its bytes are whatever is in memory).
+struct Pt
+    byte x
+    byte y
+end
+Pt g
+proc main()
+    Pt s
+    g = s
+end
+;; compile
+
+;; case uninitialized-local-on-the-right-of-an-operator  rule: DECL-11
+byte r
+proc main()
+    byte v
+    r = 1 + v
+end
+;; error 4:13: Use of uninitialized variable 'V'

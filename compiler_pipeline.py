@@ -976,14 +976,14 @@ def _warn_recursion(calls: _CallLiveness, transitive_calls: dict[str, set[str]],
     """Locals have fixed addresses.  Recursion without such a variable (`if n / f(n - 1)` as the
     last statement) works and is not reported."""
     for (caller, callee), needed in calls.needed.items():
-        if caller != callee and caller not in transitive_calls.get(callee, set()):
+        if caller not in transitive_calls.get(callee, set()):       # (also a routine that calls itself is in its set)
             continue
         by_statement: dict[int, tuple[Any, list[str]]] = {}
         for local_id, st in needed.items():
-            node = st if getattr(st, "line", 0) else routines[caller]
+            node = st if st.line else routines[caller]
             by_statement.setdefault(id(node), (node, []))[1].append(local_id.split("::", 1)[1])
         for node, names in by_statement.values():
-            names = [n for n in names if not n.startswith("FOR_")] or names
+            names = [n for n in names if not n.startswith("FOR_")] or ["a hidden variable of a FOR loop"]
             names = list({"a stored index or pointer" if n.startswith("_ONCE_") else n for n in names})     # (compound_assign.py)
             warn_once(node, f"Recursive call of '{callee}' overwrites {', '.join(sorted(names))} of '{caller}', "
                             "which is needed after the call (local variables are not stored on a stack)")

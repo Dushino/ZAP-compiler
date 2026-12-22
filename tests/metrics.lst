@@ -32,6 +32,7 @@ calls:const-struct-argument-waits                            153/393 155/399 138
 calls:constant-parameter                                     60/137 66/144 39/83 44/88
 calls:default-value-evaluated-at-every-call                  109/310 117/327 81/245 86/253
 calls:default-value-from-the-global-scope                    69/133 69/133 50/104 50/104
+calls:default-value-in-a-global-initializer                  34/81 34/81 30/69 30/69
 calls:function-call-as-an-expression-and-a-statement         168/818 174/828 151/763 158/769
 calls:function-returns-a-value                               41/87 41/87 39/84 39/84
 calls:function-with-an-enum-result                           42/70 42/70 31/52 31/52
@@ -306,6 +307,7 @@ modules:enum-of-an-included-module-as-a-type                 38/64 38/64 22/42 2
 modules:export-changes-nothing                               27/48 27/48 21/40 21/40
 modules:file-loaded-once                                     38/77 38/77 38/77 38/77
 modules:files-that-include-each-other                        44/84 44/84 38/76 38/76
+modules:hidden-routines-used-in-their-module                 43/87 45/89 31/71 37/79
 modules:include-folder-that-does-not-exist                   11/20 11/20 11/20 11/20
 modules:internal-name-that-a-local-has                       30/53 30/53 26/47 26/47
 modules:internal-name-that-is-a-symbol                       23/43 23/43 23/43 23/43

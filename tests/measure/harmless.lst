@@ -196,6 +196,11 @@ compiler_pipeline.py | share_locals_liveness | if contexts is not None and conte
     Without handlers all routines belong to one context, so there is no pair of contexts.
 compiler_pipeline.py | share_locals_liveness._add_sibling_edges_for_call | continue | delete the statement
     Without a nested call the loops below have nothing to do.
+compiler_pipeline.py | _fill_default_args.default_value | elif values[key] is None and params[name][index].default_value is not None: | without operand 2 of 'and'
+    A parameter without a default value raises in fill() at its first omitted argument, so no second request for it
+    finds the value None that this test means (a default value that depends on itself).
+compiler_pipeline.py | _warn_recursion | by_statement.setdefault(id(node), (node, []))[1].append(local_id.split("::", 1)[1]) | 1 -> 2 #2
+    A local id has exactly one "::" (ROUTINE::NAME): a split into two or three parts gives the same second part.
 label_cleanup.py | cleanup_labels | in_asm_block = False | False -> True
     Unused labels behind an ASM block stay in the text; a label produces no code.
 parser.py | Parser.parse_if | line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else "" | 1 -> 2 #2
@@ -210,6 +215,15 @@ regopt.py | _Optimizer._sink_ldx | value = seg.state(i + 1).reg.get('X') if i + 
     The LDX is the last instruction of the segment: the loop that uses the value has nothing to do.
 regopt.py | _Optimizer.run | for _round in range(500): | 500 -> 501
     The limit of the rounds is never reached.
+sema_routine.py | RoutineAnalyzer._check_call | raise SemanticError(message, node=call.args[n] or call if given > n and kind == "Function" else call) | Gt -> GtE
+    The message is raised only for given < required <= n or given > n: given == n never reaches it.
+sema_shared.py | check_for_bounds.constant | return eval_const_expr(expr, symtab, width=4) | 4 -> 5
+    A bound or step has at most 32 bits (EXPR-8, _check_value() rejects more before), so a fifth byte never differs.
+sema_shared.py | check_for_bounds | endless: bool = step > 0 and end >= limit | Gt -> GtE
+    The constant step 0 is an error before (FOR-5).
+sema_shared.py | check_for_bounds | if start is not None and not endless and end >= 0: | without operand 2 of 'and'
+    With end >= limit the count of passes leads to start + passes * step >= end >= limit, or the loop does not run and
+    start < limit <= end is impossible: endless stays true.
 tokenizer.py | Tokenizer.__init__ | self.pline = 1 | 1 -> 2
     The position of the last character: only the end token of an empty file uses the first value, and a case cannot be empty.
 tokenizer.py | Tokenizer.__init__ | self.pcol = 1 | 1 -> 2

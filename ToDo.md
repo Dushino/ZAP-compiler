@@ -484,7 +484,9 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
 [x] (DECIDED 2026-12-22: kept, the older test fail/034 expects "Undefined variable 'C'" for `byte c = a + b + c`; rejected as in C, only the wording differs; the unreachable strict mode of `check_uninitialized()` is removed, `declarations.zap:local-in-its-own-initializer`) `byte b = b + 1` in a routine says "Undefined variable 'B'" (found in step 13): the initializer of a local is checked before
     the local is defined, so the check of DECL-13 in `build_init_set()` (strict) is never reached. As in C the name is known in its
     own initializer and has no value there yet: "Use of uninitialized variable 'B'", as the interpreter says
-[ ] Gaps of the checks of routine bodies (found in step 13, survivors of `sema_shared.py`): no case reads an uninitialized local
+[x] (DONE 2026-12-22: "a hidden variable of a FOR loop", `calls.zap:recursion-needs-only-the-bound-of-a-loop`) The recursion warning names an internal variable when only it is needed behind the call (found in step 13):
+    `for g = 0 to limit` with a global g and a bound that the body changes says "overwrites FOR_END_1 of 'WALK'"
+[x] (DONE 2026-12-22: cases in `declarations.zap`, `statements.zap`, `loops.zap`; the redundant checks removed, `build_init_set()` and `_initializer_exprs()` simplified, one formula for the passes of FOR-7) Gaps of the checks of routine bodies (found in step 13, survivors of `sema_shared.py`): no case reads an uninitialized local
     in the condition of IF / WHILE / REPEAT, the start, bound or step of FOR, the selector of SWITCH, the index of a target, a
     unary operand, an element or field behind an uninitialized pointer, the argument of a function in an expression, the
     initializer of another local (DECL-11, DECL-13); no case has a path through BREAK or CONTINUE that skips an assignment
@@ -494,8 +496,10 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     type check of the start of FOR besides `_check_stored()`, `build_init_set()` skipping symbols of other routines, optional
     callbacks of `validate_body_exprs()`
 [ ] Survivors of `sema_shared.py` for later steps: the write and read checks of ports in assignments and FOR variables
-    (`check_port_write()`, `read_check_enabled` of targets; step 15), `_const_storage()` and `_const_storage_of_address()` (writes
-    through pointers to constants; step 14), `check_stored_value()` with struct literals and nested lists (step 14)
+    (`check_port_write()`, `read_check_enabled` of targets, the element of a port array in `get_base_ident()`; step 15),
+    `_const_storage()` and `_const_storage_of_address()` (writes through pointers to constants; step 14), `check_stored_value()`
+    with struct literals and nested lists, `check_array_assignment()` with a pointer to a struct, `routine_operand()` and
+    `_is_routine_address()` (`@routine` with an offset, in tables of other routines; step 14)
 [ ] `_gen_jump_table()` compares a table with a chain of single values (4 bytes each), but `_case_ranges()` makes a chain of
     runs much shorter: `case 0` / `case 1` … `case 126` (one body) / `case 127` gives a table of 256 bytes instead of three tests
     (found in step 12; code size only, the result is right). Count the ranges in the cost first

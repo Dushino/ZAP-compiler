@@ -20,10 +20,11 @@
   of the nodes (the parser sets both from the same token, copies of routines keep them; checked with all cases and older tests), so
   the errors of sema are at the nodes and `debug` is gone from `validate_body_exprs()`, `check_port_write()` and
   `build_local_symtab()`; every argument of a call statement was type checked twice (the check of the widths and of POKE does it);
-  the code generator checked the number of the arguments of PEEK and POKE again, which sema already rejects. 10 cases for what no
-  case had: too few arguments, a function as a statement with too many, an empty one too many and too few arguments, the singular of
-  the message, POKE with one and an empty argument, PEEK with two, a function with an enum result, an uninitialized local as an
-  argument, a call of an interrupt handler.
+  the code generator checked the number of the arguments of PEEK and POKE again, which sema already rejects. 13 cases for what no
+  case had: too few and too many arguments for a procedure, a function as a statement with too many, an empty one too many and too
+  few arguments, the singular of the message, POKE with one, an empty address and an empty value, POKE with a word constant and
+  through a long pointer, PEEK with two, a function with an enum result, an uninitialized local as an argument, a call of an
+  interrupt handler.
 - Bugs found with the survivors of `sema_shared.py`: a LONG argument or default value for a pointer parameter was accepted and cut
   (CALL-6; `check_param_value_width()` skipped every pointer parameter, also pointers to structs; now "cannot pass LONG to pointer
   parameter, use LOWW() or HIGHW()", documented); an uninitialized local pointer to a struct could be read (`P ^p` / `p^.x`,
@@ -32,12 +33,24 @@
   the strict mode of `check_uninitialized()` (a local is not known in its own initializer: "Undefined variable", which the older
   test fail/034 expects; as in C it would be known without a value, rejected as well), the skip of other routines in
   `build_init_set()`.
-- 33 cases for what no case had: an uninitialized local in the condition of IF / WHILE / REPEAT, the start, bound and step of FOR,
+- 39 cases for what no case had: an uninitialized local in the condition of IF / WHILE / REPEAT, the start, bound and step of FOR,
   the selector of SWITCH, the index of a target, under a unary operator, behind a pointer (field, index, `^`), as the argument of a
   function in an expression, in initializers and lists of locals; paths through BREAK and CONTINUE that skip an assignment (REPEAT,
   SWITCH); errors inside WHILE and FOR bodies; CONTINUE in the body of a routine; a struct as a WHILE condition; a pointer to a
   struct as a SWITCH selector; FOR-7 with steps, negative steps, word counters, unknown starts, BREAK and RETURN in IF, inner loops
-  and SWITCH, and loops that end exactly at the last value; LONG, WORD and address arguments for pointer parameters.
+  and SWITCH, IF without an exit, BREAK in ELSE, loops that end exactly at the last value and loops that do not run (also with the
+  bound -1 or 256 and a negative step); uninitialized locals inside WHILE and FOR bodies (only sema sees them); a local array
+  passed before it is written; LONG, WORD and address arguments for pointer parameters. Removed as duplicates: the type checks of
+  the right side and of the start of FOR besides `check_stored_value()`, the checks of CASE labels besides `case_label_value()`.
+- 10 more cases: hidden procedures and functions of a module called and addressed in another file, and used in their own module
+  (the hidden procedures are now in `ProcTable.private`), a default value in a global initializer, recursion in a loop with a
+  variable bound and recursion that needs only the saved bound of a loop (the warning named the internal `FOR_END_1`; now "a
+  hidden variable of a FOR loop"), a local struct read before an assignment (DECL-12), an uninitialized local on the right of an
+  operator and in a nested struct literal. Simplified: `build_init_set()`, `_initializer_exprs()`, the reads in front of a
+  field, one formula for the passes of FOR-7, required callbacks and struct registry. Planted faults: `sema_routine.py` and
+  `sema_shared.py` 444 of 478 (93 %; 4 equivalent ones in harmless.lst; the rest belongs to steps 14 and 15: ports, constants
+  behind pointers, struct values, addresses of routines, in ToDo), the routine tables 6 of 6, the `::` lookup of default
+  values 3 of 3, filling default arguments 31 of 31 and the recursion warning 13 of 13 (one equivalent each).
 
 ## Test base, step 12: control flow (from 2026-12-21)
 

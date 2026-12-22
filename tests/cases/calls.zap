@@ -1384,3 +1384,49 @@ proc main()
 end
 ;; expect r1 = 42, r2 = 42, r3 = 42
 ;; writes $0610
+
+;; case default-value-in-a-global-initializer  rule: CALL-7, DECL-8
+func byte plus(byte a, byte b = 10)
+    return a + b
+end
+byte g = plus(5)
+byte h = plus(5, 1)
+proc main()
+end
+;; expect g = 15, h = 6
+
+;; case recursion-inside-a-loop-with-a-variable-bound  rule: CALL-22, FOR-6
+; The counter and the parameter are needed behind the call; the hidden variables of the loop are not named beside them.
+word total = 0
+proc walk(byte n)
+    byte i
+    for i = 0 to n + 1
+        total += i
+        if n
+            walk(n - 1)
+        end
+    end
+end
+proc main()
+    walk(1)
+end
+;; warning 8:13: Recursive call of 'WALK' overwrites I, N of 'WALK', which is needed after the call (local variables are not stored on a stack)
+;; compile
+
+;; case recursion-needs-only-the-bound-of-a-loop  rule: CALL-22, FOR-6
+; The body changes limit, so the loop keeps its bound in a hidden variable, which the call overwrites.
+byte g
+byte limit = 2
+proc walk()
+    for g = 0 to limit
+        limit = 1
+        if g == 0
+            walk()
+        end
+    end
+end
+proc main()
+    walk()
+end
+;; warning 8:13: Recursive call of 'WALK' overwrites a hidden variable of a FOR loop of 'WALK', which is needed after the call (local variables are not stored on a stack)
+;; compile

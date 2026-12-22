@@ -44,7 +44,7 @@ class RoutineAnalyzer:
 
     # The tables of the program; global_symtab: the global variables, constants and enums.
     def __init__(self, procs: ProcTable, funcs: FuncTable, global_symtab: SymbolTable,
-                 struct_registry: StructRegistry | None = None) -> None:
+                 struct_registry: StructRegistry) -> None:
         """Errors are reported at the nodes: the parser gives every routine and statement its place."""
         self.procs = procs
         self.funcs = funcs
@@ -55,9 +55,8 @@ class RoutineAnalyzer:
     def return_type(self, func: FuncDecl) -> SemType:
         """func.ret_type as SemType; compiler_pipeline._enum_types() has replaced the name of an enum by its base type."""
         base, is_pointer = func.ret_type.base, func.ret_type.is_pointer
-        if self.struct_registry and self.struct_registry.is_defined(base.upper()):
-            return SemType(base=base, is_pointer=is_pointer, is_struct=True, struct_info=self.struct_registry.lookup(base.upper()))
-        return SemType(base, is_pointer)
+        struct_info = self.struct_registry.lookup(base.upper())
+        return SemType(base=base, is_pointer=is_pointer, is_struct=struct_info is not None, struct_info=struct_info)
 
     # Register the signature of a procedure or function; a second routine of the same name is an error.
     def analyze_decl(self, routine: ProcDecl | FuncDecl) -> None:
@@ -105,7 +104,7 @@ class RoutineAnalyzer:
         check_default_values(ExprTypeChecker(self.global_symtab, self.funcs, self.struct_registry), routine.params,
                              resolve_param_types(routine.params, self.struct_registry),
                              f"{'function' if is_func else 'procedure'} '{name}'")
-        decl_an = DeclarationAnalyzer(local_symtab, cast(StructRegistry, self.struct_registry), self.funcs,
+        decl_an = DeclarationAnalyzer(local_symtab, self.struct_registry, self.funcs,
                                       global_symtab=self.global_symtab)
         for d in routine.locals:
             decl_an.analyze(d)

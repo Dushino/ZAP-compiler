@@ -32,7 +32,7 @@ sema_routine.py (the on_call_stmt and on_return_stmt callbacks, or a new callbac
 
 from dataclasses import dataclass, field
 from typing import Callable, NoReturn
-from symbols import Symbol, SymbolTable, SemType, StructFieldInfo, find_enum
+from symbols import Symbol, SymbolTable, SemType, StructFieldInfo
 from errors import SemanticError, NotConstantError
 from constfold import fitting_value
 
@@ -151,8 +151,10 @@ def check_uninitialized(
             walk(node.index)
             return
         if isinstance(node, FieldAccess):
-            if not (isinstance(node.object, Identifier) and find_enum(symtab, node.object.name, node.object)):
-                walk(node.object)               # (EnumName.MEMBER reads nothing, decided as by the type check)
+            # A name in front of a field is a struct variable (initialized, DECL-12) or an enum (E.MEMBER reads nothing);
+            # p^.field has a DerefExpr there
+            if not isinstance(node.object, Identifier):
+                walk(node.object)
             return
         if isinstance(node, DerefExpr):
             walk(node.pointer)
@@ -345,7 +347,7 @@ def build_local_symtab(params, routine_name: str, struct_registry) -> SymbolTabl
     """The caller adds the local variables (DeclarationAnalyzer) and puts it into a ScopedSymbolTable.  Two
     parameters of one name are an error at the second one."""
     local_symtab = SymbolTable()
-    local_symtab._proc_name = routine_name or ""
+    local_symtab._proc_name = routine_name
     for param, sem_type in zip(params, resolve_param_types(params, struct_registry)):
         sym = Symbol(name=param.name, type=sem_type, is_const=False, const_value=None, is_array=False, init=None,
                      address=None, is_volatile=False, proc_name=routine_name, array_dims=None, is_read_only=param.is_const)
@@ -362,26 +364,24 @@ def build_local_symtab(params, routine_name: str, struct_registry) -> SymbolTabl
 
 # Names of a routine that have a value when its first statement runs.
 def build_init_set(params, local_tbl, symtab, routine_name: str) -> set[str]:
-    """Parameters and the locals that are initialized by their declaration (const, @addr,
-    initializer, struct).  Initializers run in the order of the declarations: they may only
-    read what has a value before them (a local is not known in its own initializer or in those above it,
-    DeclarationAnalyzer).  local_tbl: the parameters and locals of the routine."""
+    """The parameters; locals that the declaration initializes (const, @addr, initializer, struct) count as
+    initialized wherever they are read (is_considered_initialized()).  Initializers run in the order of the
+    declarations: they may read the parameters and such locals, a local is not known in its own initializer or in
+    those above it (DeclarationAnalyzer).  local_tbl: the parameters and locals of the routine."""
     init_set: set[str] = {param.name.upper() for param in params}
     for sym in local_tbl:
         for expr in _initializer_exprs(sym.init):
             check_uninitialized(expr, symtab, routine_name, init_set)
-        if is_considered_initialized(sym):
-            init_set.add(sym.name.upper())
     return init_set
 
 
 # Expressions of an initializer, nested lists included.
 def _initializer_exprs(init) -> list:
-    """Strings contain no expression."""
-    from ast_nodes import ExprInit, ListInit, StringInit
+    """None and a string are returned as they are: check_uninitialized() finds nothing in them."""
+    from ast_nodes import ExprInit, ListInit
     if isinstance(init, ListInit):
         return [e for v in init.values for e in _initializer_exprs(v)]
-    return [] if init is None or isinstance(init, StringInit) else [init.expr if isinstance(init, ExprInit) else init]
+    return [init.expr if isinstance(init, ExprInit) else init]
 
 
 # ---------------------------------------------------------------------------
@@ -422,21 +422,12 @@ def validate_poke_types(tc, call_stmt) -> None:
 # ---------------------------------------------------------------------------
 
 def resolve_param_types(params, struct_registry) -> list:
-    """Convert Parameter AST nodes to a list of SemType for width validation."""
+    """Convert Parameter AST nodes to a list of SemType (the names of enums are replaced by their base types before)."""
     result: list[SemType] = []
     for param in params:
-        base_up = param.type.base.upper()
-        is_struct = False
-        struct_info = None
-        if struct_registry and struct_registry.is_defined(base_up):
-            is_struct = True
-            struct_info = struct_registry.lookup(base_up)
-        result.append(SemType(
-            base=param.type.base,
-            is_pointer=param.type.is_pointer,
-            is_struct=is_struct,
-            struct_info=struct_info,
-        ))
+        struct_info = struct_registry.lookup(param.type.base.upper())
+        result.append(SemType(base=param.type.base, is_pointer=param.type.is_pointer, is_struct=struct_info is not None,
+                              struct_info=struct_info))
     return result
 
 
@@ -602,7 +593,7 @@ def check_for_bounds(st, var_t: SemType, symtab) -> None:
     endless: bool = step > 0 and end >= limit
     if start is not None and not endless and end >= 0:
         # value with which the loop would stop
-        passes: int = max(0, -((start - end) // step) if step > 0 else -((end - start) // -step))
+        passes: int = max(0, -((start - end) // step))     # ceil((end - start) / step), for both directions
         endless = not 0 <= start + passes * step < limit
     if endless and not _leaves_loop(st.body):
         kind: str = "pointer" if var_t.is_pointer else var_t.base.upper()
@@ -645,8 +636,8 @@ def validate_body_exprs(
     symtab,
     routine_name: str,
     *,
-    on_call_stmt: Callable | None = None,
-    on_return_stmt: Callable | None = None,
+    on_call_stmt: Callable,
+    on_return_stmt: Callable,
     exits: _Exits | None = None,
 ) -> set[str]:
     """Type-check all expressions in a statement list and track initialization.
@@ -661,10 +652,9 @@ def validate_body_exprs(
                        maps any SemanticError to the enclosing statement's location.
     symtab           : SymbolLookup — used for uninit checks and mark_initialized
     routine_name     : name of the enclosing proc or func
-    on_call_stmt     : optional callable(stmt, initialized) — called for CallStmt.
-                       Proc supplies a function that validates each argument for
-                       uninitialized reads.  Func passes None.
-    on_return_stmt   : optional callable(stmt, initialized) — called for ReturnStmt.
+    on_call_stmt     : callable(stmt, initialized) — called for CallStmt: the routine, the
+                       number, widths and values of the arguments (sema_routine.py).
+    on_return_stmt   : callable(stmt, initialized) — called for ReturnStmt:
                        a procedure rejects a value, a function checks its type.
 
     exits            : collects the states at BREAK / CONTINUE of the enclosing loop or
@@ -676,8 +666,8 @@ def validate_body_exprs(
     Statement types handled
     -----------------------
     AssignStmt      LHS (write context) then RHS; port-write and const-write checks; init tracking
-    CallStmt        delegated to on_call_stmt if provided; skipped if None
-    ReturnStmt      delegated to on_return_stmt if provided; the value must be initialized
+    CallStmt        delegated to on_call_stmt
+    ReturnStmt      delegated to on_return_stmt; the value must be initialized
     AsmBlock        the local variables that it names count as initialized
     IfStmt          cond checked; then/else recursed; init set intersected
     WhileStmt       cond checked; body recursed
@@ -750,12 +740,11 @@ def validate_body_exprs(
                 _check_uninit(st.lhs, st)       # indices and pointers of the target are read
             mark_initialized_from_lhs(st.lhs, symtab, routine_name, initialized)
 
-        elif on_call_stmt is not None and isinstance(st, CallStmt):
+        elif isinstance(st, CallStmt):
             on_call_stmt(st, initialized)
 
         elif isinstance(st, ReturnStmt):
-            if on_return_stmt is not None:
-                on_return_stmt(st, initialized)
+            on_return_stmt(st, initialized)
             if st.expr is not None:
                 _check_uninit(st.expr, st)
             initialized = initialized | unreachable
