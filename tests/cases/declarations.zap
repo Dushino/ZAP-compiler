@@ -736,3 +736,243 @@ proc main()
     r = p
 end
 ;; error 4:9: Read from write-only port
+
+;; case uninitialized-local-in-a-while-condition  rule: DECL-11
+proc main()
+    byte v
+    while v
+        v = 0
+    end
+end
+;; error 3:11: Use of uninitialized variable 'V'
+
+;; case uninitialized-local-in-an-if-condition  rule: DECL-11
+byte r
+proc main()
+    byte v
+    if v + 1
+        r = 1
+    end
+end
+;; error 4:8: Use of uninitialized variable 'V'
+
+;; case uninitialized-local-in-a-repeat-condition  rule: DECL-11
+proc main()
+    byte v, n
+    n = 0
+    repeat
+        n += 1
+    until v == n
+end
+;; error 6:11: Use of uninitialized variable 'V'
+
+;; case uninitialized-local-as-the-start-of-for  rule: DECL-11
+proc main()
+    byte i, v
+    for i = v to 10
+    end
+end
+;; error 3:13: Use of uninitialized variable 'V'
+
+;; case uninitialized-local-as-the-bound-of-for  rule: DECL-11
+proc main()
+    byte i, v
+    for i = 0 to v
+    end
+end
+;; error 3:18: Use of uninitialized variable 'V'
+
+;; case uninitialized-local-as-the-step-of-for  rule: DECL-11
+proc main()
+    byte i, v
+    for i = 0 to 10 step v
+    end
+end
+;; error 3:26: Use of uninitialized variable 'V'
+
+;; case uninitialized-local-as-a-switch-selector  rule: DECL-11
+byte r
+proc main()
+    byte v
+    switch v
+        case 1
+            r = 1
+    end
+end
+;; error 4:12: Use of uninitialized variable 'V'
+
+;; case uninitialized-local-in-the-index-of-a-target  rule: DECL-11
+byte a[4]
+proc main()
+    byte v
+    a[v] = 1
+end
+;; error 4:7: Use of uninitialized variable 'V'
+
+;; case uninitialized-local-under-a-unary-operator  rule: DECL-11
+byte r
+proc main()
+    byte v
+    r = -v
+end
+;; error 4:10: Use of uninitialized variable 'V'
+
+;; case uninitialized-pointer-in-front-of-a-field  rule: DECL-11
+; A struct counts as initialized (DECL-12), a pointer to one does not.
+struct Pt
+    byte x
+end
+byte r
+proc main()
+    Pt ^p
+    r = p^.x
+end
+;; error 8:9: Use of uninitialized variable 'P'
+
+;; case uninitialized-pointer-with-an-index  rule: DECL-11
+byte r
+proc main()
+    byte ^p
+    r = p[1]
+end
+;; error 4:9: Use of uninitialized variable 'P'
+
+;; case uninitialized-pointer-behind-a-dereference  rule: DECL-11
+byte r
+proc main()
+    byte ^p
+    r = p^
+end
+;; error 4:9: Use of uninitialized variable 'P'
+
+;; case uninitialized-local-as-an-argument-in-an-expression  rule: DECL-11
+byte r
+func byte twice(byte x)
+    return x * 2
+end
+proc main()
+    byte v
+    r = twice(v) + 1
+end
+;; error 7:15: Use of uninitialized variable 'V'
+
+;; case uninitialized-local-in-the-initializer-of-another  rule: DECL-13
+byte r
+proc main()
+    byte a
+    byte b = a + 1
+    r = b
+end
+;; error 4:14: Use of uninitialized variable 'A'
+
+;; case local-in-its-own-initializer  rule: DECL-13
+; The local is not known yet in its own initializer (in C it would be known without a value: rejected as well).
+byte r
+proc main()
+    byte b = b + 1
+    r = b
+end
+;; error 4:14: Undefined variable 'B'
+
+;; case local-declared-below-an-initializer  rule: DECL-13, DECL-3
+; A name below is not known yet, as in C.
+byte r
+proc main()
+    byte b = c
+    byte c = 5
+    r = b
+end
+;; error 4:14: Undefined variable 'C'
+
+;; case uninitialized-local-in-a-list-of-a-local-array  rule: DECL-13
+byte r
+proc main()
+    byte a
+    byte row[2] = {1, a}
+    r = row[0]
+end
+;; error 4:23: Use of uninitialized variable 'A'
+
+;; case continue-skips-an-assignment-in-repeat  rule: DECL-11, WHILE-4
+; At UNTIL v has no value on the path through CONTINUE, and the loop can end there.
+byte r
+byte n = 0
+proc main()
+    byte v
+    repeat
+        n += 1
+        if n == 1
+            continue
+        end
+        v = n
+    until n > 1
+    r = v
+end
+;; error 13:9: Use of uninitialized variable 'V'
+
+;; case break-skips-an-assignment-in-repeat  rule: DECL-11, WHILE-3
+byte r
+byte n = 0
+proc main()
+    byte v
+    repeat
+        n += 1
+        if n == 1
+            break
+        end
+        v = n
+    until n > 1
+    r = v
+end
+;; error 12:9: Use of uninitialized variable 'V'
+
+;; case break-skips-an-assignment-in-switch  rule: DECL-11, SWITCH-4
+byte r
+byte x = 1
+proc main()
+    byte v
+    switch x
+        case 1
+            break
+        default
+            v = 2
+    end
+    r = v
+end
+;; error 11:9: Use of uninitialized variable 'V'
+
+;; case uninitialized-local-inside-a-while-body  rule: DECL-11, WHILE-1
+byte r
+byte n = 2
+proc main()
+    byte v
+    while n
+        r = v
+        n -= 1
+    end
+end
+;; error 6:13: Use of uninitialized variable 'V'
+
+;; case uninitialized-local-inside-a-for-body  rule: DECL-11, FOR-1
+byte r
+byte i
+proc main()
+    byte v
+    for i = 0 to 3
+        r = v
+    end
+end
+;; error 6:13: Use of uninitialized variable 'V'
+
+;; case local-array-passed-before-it-is-written  rule: DECL-12
+; A local array counts as initialized: its address is passed.
+byte r
+proc fill(byte a[])
+    a[2] = 9
+end
+proc main()
+    byte buf[4]
+    fill(buf)
+    r = buf[2]
+end
+;; expect r = 9

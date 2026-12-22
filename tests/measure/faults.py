@@ -32,7 +32,7 @@ HARMLESS = Path(__file__).resolve().parent / "harmless.lst"
 SKIPPED = {"ast_nodes.py", "version.py"}             # declarations only
 MEMORY = 1 << 30                                        # limit of one compilation: a fault can make an endless list
 AREAS = {"front end": ("tokenizer", "token_types", "parser", "preprocessor", "module_system", "module_names", "compiler", "errors", "cfgparser"),
-         "semantics": ("sema", "sema_expr", "sema_func", "sema_proc", "sema_shared", "sema_types", "symbols", "constfold", "constsubst", "initializers"),
+         "semantics": ("sema", "sema_expr", "sema_routine", "sema_shared", "sema_types", "symbols", "constfold", "constsubst", "initializers"),
          "optimiser": ("regopt", "asm_flow", "asm_model", "asm_blocks", "jump_threading", "label_cleanup", "dce")}
 
 SWAPS: dict[type, type] = {ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt,

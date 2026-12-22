@@ -165,8 +165,7 @@ Source text
   ├─ routine_copies.py  #COPY: own copies of routines for the interrupt handlers that call them
   │
   ├─ sema.py            Declarations, structs, enums (DeclarationAnalyzer)
-  ├─ sema_proc.py       Procedure parameters + local validation
-  ├─ sema_func.py       Function return-type enforcement
+  ├─ sema_routine.py    Procedures and functions: signatures, parameters, locals, bodies, calls, results
   ├─ sema_expr.py       ExprTypeChecker — computes BYTE/WORD/LONG for every expr
   ├─ initializers.py    Which value of an initializer belongs to which element or field (sema and codegen)
   │

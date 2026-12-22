@@ -1,5 +1,44 @@
 # Progress Tracker
 
+## Test base, step 13: procedures and functions (from 2026-12-22)
+
+- 28 cases (`calls.zap`) for the 18 rules of CALL that had none: the start at `main` (missing, with a parameter or a default
+  value), a call in front of the declaration, an unknown name, a function as an expression and as a statement, omitted and
+  skipped arguments, the order of default values, default values that call, use variables and addresses and are evaluated at
+  every call, names of default values in the global scope (not the local of the caller, not the parameters), more commas than
+  parameters, copies of numbers, longs and structs, pointer parameters, parameters in A / X / Y and in memory (also checked in the
+  code), results in A, A/X, MATH0 and behind A/X (read by `asm` blocks), `return` in procedures and functions, results extended or
+  cut to the type, struct results, functions without a `return` at the top. All 26 CALL rules have cases now.
+- `sema_proc.py` and `sema_func.py` were two copies of the same analysis: one `RoutineAnalyzer` in `sema_routine.py` (signature,
+  parameters, default values, locals, body, the RETURN of both kinds); a call statement is checked while the body is checked, not
+  in a second walk. `ProcTable` and `FuncTable` share `_RoutineTable`: one routine per name (`module_names.py` makes private names
+  unique), a hidden procedure is in `private` like a hidden function, so the lookup by file and the export flags are gone. Removed
+  as dead: the readers of the line maps that the preprocessor no longer writes (`map_debug_line()`, `attach_source_text()`,
+  `source_text`, `_line_mapped`, the source parameter of `print_error()`). An unknown name in a call is always "Undefined function"
+  (the documentation said "usually"; "Undefined procedure" could not occur).
+- Planted faults in the merged analyzer (64 of 97 at first) showed more copies: the positions of `stmt_src` and `proc_src` are those
+  of the nodes (the parser sets both from the same token, copies of routines keep them; checked with all cases and older tests), so
+  the errors of sema are at the nodes and `debug` is gone from `validate_body_exprs()`, `check_port_write()` and
+  `build_local_symtab()`; every argument of a call statement was type checked twice (the check of the widths and of POKE does it);
+  the code generator checked the number of the arguments of PEEK and POKE again, which sema already rejects. 10 cases for what no
+  case had: too few arguments, a function as a statement with too many, an empty one too many and too few arguments, the singular of
+  the message, POKE with one and an empty argument, PEEK with two, a function with an enum result, an uninitialized local as an
+  argument, a call of an interrupt handler.
+- Bugs found with the survivors of `sema_shared.py`: a LONG argument or default value for a pointer parameter was accepted and cut
+  (CALL-6; `check_param_value_width()` skipped every pointer parameter, also pointers to structs; now "cannot pass LONG to pointer
+  parameter, use LOWW() or HIGHW()", documented); an uninitialized local pointer to a struct could be read (`P ^p` / `p^.x`,
+  DECL-11: `is_considered_initialized()` took every struct type for a struct variable). With that fix `E.MEMBER` beside a local
+  pointer named E was taken for a read of E: `check_uninitialized()` asks `find_enum()` like the type check. Removed as unreachable:
+  the strict mode of `check_uninitialized()` (a local is not known in its own initializer: "Undefined variable", which the older
+  test fail/034 expects; as in C it would be known without a value, rejected as well), the skip of other routines in
+  `build_init_set()`.
+- 33 cases for what no case had: an uninitialized local in the condition of IF / WHILE / REPEAT, the start, bound and step of FOR,
+  the selector of SWITCH, the index of a target, under a unary operator, behind a pointer (field, index, `^`), as the argument of a
+  function in an expression, in initializers and lists of locals; paths through BREAK and CONTINUE that skip an assignment (REPEAT,
+  SWITCH); errors inside WHILE and FOR bodies; CONTINUE in the body of a routine; a struct as a WHILE condition; a pointer to a
+  struct as a SWITCH selector; FOR-7 with steps, negative steps, word counters, unknown starts, BREAK and RETURN in IF, inner loops
+  and SWITCH, and loops that end exactly at the last value; LONG, WORD and address arguments for pointer parameters.
+
 ## Test base, step 12: control flow (from 2026-12-21)
 
 - Cases for every rule of IF, SWITCH, WHILE, FOR and ASSIGN (`statements.zap`, `loops.zap`), and 12 loops over arrays for the planner of

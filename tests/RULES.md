@@ -454,7 +454,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Argument Width Rules](../docs/ZAP_LANGUAGE_REFERENCE.md#argument-width-rules)
 
-- **CALL-6** (+-) An argument can be narrower than its parameter, not wider; a constant counts by its value.
+- **CALL-6** (+-) An argument can be narrower than its parameter, not wider (a pointer parameter has 16 bits); a constant counts by its value.
 
 ### [Default Parameters](../docs/ZAP_LANGUAGE_REFERENCE.md#default-parameters)
 

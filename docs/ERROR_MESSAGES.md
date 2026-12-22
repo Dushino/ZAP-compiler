@@ -210,10 +210,9 @@ These occur after parsing when the compiler checks meaning and correctness.
 ### Undefined variable / procedure / function
 ```
 error: Undefined variable 'COUNT'
-error: Undefined procedure 'INIT'
 error: Undefined function 'CALCULATE'
 ```
-**Cause**: Using a name that has not been declared. A call of an unknown procedure is usually reported as an undefined function.
+**Cause**: Using a name that has not been declared. A call of an unknown name is reported as an undefined function, also as a statement.
 **Fix**: Declare it, include the file that contains it, or check for typos (names are case-insensitive). Enum members are written `EnumName.Member`.
 
 ### Name is not exported
@@ -553,9 +552,10 @@ error: Parameter 'X' of 'DRAW' has no default value, the argument cannot be omit
 error: Argument 1 of 'DRAW': cannot pass WORD to BYTE parameter, use LOW() or HIGH()
 error: Argument 2 of 'CALC': cannot pass LONG to BYTE parameter, use LOW()/HIGH()/LOWW()/HIGHW()
 error: Argument 1 of 'MOVE': cannot pass LONG to WORD parameter, use LOWW() or HIGHW()
+error: Argument 1 of 'SHOW': cannot pass LONG to pointer parameter, use LOWW() or HIGHW()
 error: Default value of parameter 'COLOR': cannot pass WORD to BYTE parameter, use LOW() or HIGH()
 ```
-**Cause**: Passing a wider type to a narrower parameter would silently truncate data.
+**Cause**: Passing a wider type to a narrower parameter would silently truncate data. A pointer parameter has 16 bits like a WORD.
 **Fix**: Use explicit narrowing functions: `LOW()`, `HIGH()` for WORD-to-BYTE; `LOWW()`, `HIGHW()` for LONG-to-WORD. Constants that fit in the parameter type are allowed (e.g., `foo(42)` is valid for a BYTE parameter).
 
 ### PEEK/POKE type errors

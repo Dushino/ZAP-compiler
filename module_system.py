@@ -106,7 +106,7 @@ class ModuleSystem:
                 raise err
             if isinstance(item, (WarningDirective, InfoDirective)):
                 # Diagnostic directives are compile-time only; do not keep them as top-level items
-                print_error(None, item.line, item.col, item.message, filename=filepath,
+                print_error(item.line, item.col, item.message, filename=filepath,
                             severity='warning' if isinstance(item, WarningDirective) else 'info')
                 continue
             new_procs.append(item)

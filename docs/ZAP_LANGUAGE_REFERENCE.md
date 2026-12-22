@@ -2330,7 +2330,7 @@ end
 
 ### Argument Width Rules
 
-Arguments must match or be narrower than the declared parameter type. Passing a wider type is a compile-time error to prevent silent data truncation. Use explicit narrowing functions to convert:
+Arguments must match or be narrower than the declared parameter type. Passing a wider type is a compile-time error to prevent silent data truncation; a pointer parameter has 16 bits like a `word`, so a `long` is too wide for it. Use explicit narrowing functions to convert:
 
 ```zap
 proc draw(byte x, byte y)

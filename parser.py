@@ -382,7 +382,7 @@ class Parser:
     # Print a compile-time warning at a source position (compilation continues).
     def warn(self, msg: str, line: int, col: int) -> None:
         """Same one-line format as errors: file:line:col: warning: msg."""
-        print_error(None, line, col, msg, filename=self.filename, severity='warning')
+        print_error(line, col, msg, filename=self.filename, severity='warning')
 
     def parse_struct_def(self, port_prefix: bool = False) -> StructDef:
         """Parse struct definition: [port] struct Name field_list end"""

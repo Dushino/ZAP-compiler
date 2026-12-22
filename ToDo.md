@@ -218,7 +218,7 @@ Found while the decisions were carried out (2026-12-20):
 [x] A local variable that only an ASM block writes counts as uninitialized (`STA _F$U` … `v = u` is rejected) — DONE 2026-12-20 (pass/396, fail/267)
 [x] Values in a struct literal are not checked where it is used (`return {1, undefined}`), only when the code is generated — DONE 2026-12-20 (fail/259)
 [x] (DONE 2026-12-20) (agreed by the user 2026-12-20) Strings as rows of BYTE arrays (`const byte names[3][6] = {"one","two","three"}`) and for BYTE array fields, filled with 0 as in one dimension
-[ ] **`sema_func.py` and `sema_proc.py` contain two copies of the same code** (found 2026-12-20 by the coverage: 41 % and 44 % of the branches, the lowest of all): `_on_call_stmt`, `_get_callee_param_types`, `validate_expr`, and the mapping of positions that `sema_shared._raise_with_stmt_info()` has, too. One function for both; a planted fault in the copy for functions (no check of the arguments of a call statement) is noticed by no test (step 13)
+[x] (DONE 2026-12-22: one `RoutineAnalyzer` in `sema_routine.py`, the call statements are checked while the body is checked, one `raise_with_stmt_info()`) **`sema_func.py` and `sema_proc.py` contain two copies of the same code** (found 2026-12-20 by the coverage: 41 % and 44 % of the branches, the lowest of all): `_on_call_stmt`, `_get_callee_param_types`, `validate_expr`, and the mapping of positions that `sema_shared._raise_with_stmt_info()` has, too. One function for both; a planted fault in the copy for functions (no check of the arguments of a call statement) is noticed by no test (step 13)
 [x] (DONE 2026-12-20; **decided by the user: as in C**, the order is not defined except for `&&`, `||`, the call behind its arguments and the order of the statements; reference, "Order of Evaluation") **The order of evaluation is not documented** (found 2026-12-20): arguments of a call, operands of `+` and the other operators, the target and the right side of an assignment, when one of them calls a function that changes the others. The compiler evaluates arguments from left to right (tests/pass has examples), but no rule says so (step 5; decision of the user)
 [x] (DONE 2026-12-20, `tests/cases/values.zap`, `calls.zap`) **A struct is accepted for a number**: `show(here)` with a struct `here` and a BYTE or WORD parameter passes its first bytes without a message (found 2026-12-20 by a planted fault in `check_param_value_width`)
 [x] (DONE 2026-12-20, `tests/cases/values.zap`) **`1 << 70` is 0 without a message**, `1 << 40` is an error ("does not fit in LONG"): `constfold._exact_binary()` cuts counts above 64 (found 2026-12-20 the same way)
@@ -373,7 +373,7 @@ Found in step 9 (preprocessor, modules, command line, from 2026-12-21):
 
 [x] (DONE 2026-12-21 in `module_system.py` and `compiler.py`; the maps are gone, see the next item) **Dead code for line numbers** (found by planted faults, half of the 459 that survive in the files of step 9): the preprocessor keeps removed lines as empty ones, so `orig_line_map` / `cleaned_line_map` is the identity, but `module_system.py` and `compiler.py` map every error position through it, with many defensive conditions
 
-[ ] The readers of the removed line maps are dead code now: `map_debug_line()`, `attach_source_text()` and the map in `map_stmt_info()` (sema_shared.py), the copies in `sema_func.py` and `sema_proc.py`, `_map_debug_line()` in `compiler_pipeline.py`, `_line_mapped` and `source_text` of the errors (`print_error()` never prints the source) (steps 11 and 13)
+[x] (DONE 2026-12-22: removed in sema_shared.py, compiler_pipeline.py, codegen_expr.py and errors.py; `print_error()` has no source parameter) The readers of the removed line maps are dead code now: `map_debug_line()`, `attach_source_text()` and the map in `map_stmt_info()` (sema_shared.py), the copies in `sema_func.py` and `sema_proc.py`, `_map_debug_line()` in `compiler_pipeline.py`, `_line_mapped` and `source_text` of the errors (`print_error()` never prints the source) (steps 11 and 13)
 
 [x] (DONE 2026-12-21: `module_system.read_source()`, `tests/check_cli.py`) **A source file that is not UTF-8 gives "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 …" at 1:1** (the class of a Python exception); PROG-9: the source is UTF-8, the message should name the place of the byte
 [x] (DONE 2026-12-21: removed) `compiler.compile_source()` is used nowhere (dead code, found by planted faults)
@@ -474,6 +474,28 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     same ordinary variable. `ws[b] = ws[b] - wb[b + d]` in a FOR loop (wb behind a hidden pointer) needs one index for both `ws[b]`,
     but the two `b` are different objects: no byte-wise code, a value in TMP1 and on the stack (tests/programs/loopmix-216). A planted
     fault that makes `split_index()` return the counter object also for a plain index gives better code. One comparison for both
+[x] (DONE 2026-12-22: `check_param_value_width()` compares a pointer parameter as 16 bits, also a pointer to a struct; message "cannot pass LONG to pointer parameter", `calls.zap:long-argument-for-a-pointer-parameter`, `…-default-value-for-a-pointer-to-a-struct`) **A LONG argument for a pointer parameter is accepted** (found in step 13 by a planted fault in `check_param_value_width()`):
+    `proc f(byte ^p)` / `f(l)` with a `long l` passes the low word without a message; CALL-6 (an argument is not wider than its
+    parameter) and the interpreter reject it. The check returns for every pointer parameter before it compares the widths; the
+    same for default values of pointer parameters
+[x] (DONE 2026-12-22: `is_considered_initialized()`; `check_uninitialized()` asks `find_enum()` for `E.MEMBER` like the type check, so a local pointer named like an enum is not read; `declarations.zap:uninitialized-pointer-in-front-of-a-field`) **An uninitialized local pointer to a struct can be read** (found in step 13 with the cases for DECL-11): `Pt ^p` / `r = p^.x`
+    is accepted, the interpreter rejects it (DECL-11). `is_considered_initialized()` counts every symbol with a struct type as
+    initialized, also a pointer to a struct (DECL-12 means struct variables)
+[x] (DECIDED 2026-12-22: kept, the older test fail/034 expects "Undefined variable 'C'" for `byte c = a + b + c`; rejected as in C, only the wording differs; the unreachable strict mode of `check_uninitialized()` is removed, `declarations.zap:local-in-its-own-initializer`) `byte b = b + 1` in a routine says "Undefined variable 'B'" (found in step 13): the initializer of a local is checked before
+    the local is defined, so the check of DECL-13 in `build_init_set()` (strict) is never reached. As in C the name is known in its
+    own initializer and has no value there yet: "Use of uninitialized variable 'B'", as the interpreter says
+[ ] Gaps of the checks of routine bodies (found in step 13, survivors of `sema_shared.py`): no case reads an uninitialized local
+    in the condition of IF / WHILE / REPEAT, the start, bound or step of FOR, the selector of SWITCH, the index of a target, a
+    unary operand, an element or field behind an uninitialized pointer, the argument of a function in an expression, the
+    initializer of another local (DECL-11, DECL-13); no case has a path through BREAK or CONTINUE that skips an assignment
+    (REPEAT, SWITCH); no error inside the body of WHILE or FOR; no CONTINUE outside of loops; no struct as a WHILE condition; no
+    pointer to a struct as a SWITCH selector; FOR-7 has one case (steps, negative steps, word counters, unknown starts, BREAK
+    and RETURN in IF, inner loops and SWITCH). Probably redundant: the checks of CASE labels besides `case_label_value()`, the
+    type check of the start of FOR besides `_check_stored()`, `build_init_set()` skipping symbols of other routines, optional
+    callbacks of `validate_body_exprs()`
+[ ] Survivors of `sema_shared.py` for later steps: the write and read checks of ports in assignments and FOR variables
+    (`check_port_write()`, `read_check_enabled` of targets; step 15), `_const_storage()` and `_const_storage_of_address()` (writes
+    through pointers to constants; step 14), `check_stored_value()` with struct literals and nested lists (step 14)
 [ ] `_gen_jump_table()` compares a table with a chain of single values (4 bytes each), but `_case_ranges()` makes a chain of
     runs much shorter: `case 0` / `case 1` … `case 126` (one body) / `case 127` gives a table of 256 bytes instead of three tests
     (found in step 12; code size only, the result is right). Count the ranges in the cost first
@@ -491,7 +513,7 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     functions reject an empty one. Remove both
 [ ] The code generator is still quadratic in a long chain `a + b + c + …`: `_gen_expr_node()` and `_unsigned_operand()` substitute and fold
     every part again at every level, `_contains_address()` walks it again (a sum of 1000 terms: 11 s); remember the folded parts by id
-[ ] `ProcTable` keeps several procedures of one name, but `module_names.py` makes every name unique before: the lookup by file and the export checks look dead (step 13)
+[x] (DONE 2026-12-22: `ProcTable` and `FuncTable` share `_RoutineTable`, one routine per name, hidden procedures in `private` like the functions; namecombo.py unchanged) `ProcTable` keeps several procedures of one name, but `module_names.py` makes every name unique before: the lookup by file and the export checks look dead (step 13)
 
 [x] (DONE 2026-12-21, `modules.zap:enum-of-an-included-module-as-a-type`) My simplification of the exported types left out the enums (they are declarations, not top-level items): `lib/types.zap` could not use ERRNO of `lib/errno.zap`. The planted faults of that loop survived because no case used an included enum as a type, not because the loop was dead; the older tests noticed it
 [x] (DONE 2026-12-20) The parser has the code for a list `{ … }` three times (`parse_init_value`, the initializer of a declarator, struct literals): one function (found 2026-12-20)

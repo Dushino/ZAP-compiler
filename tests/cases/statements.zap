@@ -1549,3 +1549,65 @@ end
 proc main()
 end
 ;; error 3:5: BREAK outside of loop or switch
+
+;; case error-inside-a-while-body  rule: WHILE-1
+byte n = 3
+proc main()
+    while n
+        n -= nothing
+    end
+end
+;; error 4:14: Undefined variable 'NOTHING'
+
+;; case error-inside-a-for-body  rule: FOR-1
+byte i
+proc main()
+    for i = 0 to 3
+        i = nothing
+    end
+end
+;; error 4:13: Undefined variable 'NOTHING'
+
+;; case continue-in-the-body-of-a-routine  rule: WHILE-5
+proc main()
+    continue
+end
+;; error 2:5: CONTINUE outside of loop
+
+;; case struct-as-a-while-condition  rule: WHILE-1
+struct P
+    byte x
+end
+P s = {1}
+proc main()
+    while s
+    end
+end
+;; error 6:11: Condition must be a value, not a struct
+
+;; case pointer-to-a-struct-as-a-switch-selector  rule: SWITCH-1
+struct Pt
+    byte x
+end
+Pt s = {1}
+Pt ^p
+byte r = 0
+proc main()
+    p = 0
+    switch p
+        case 0
+            r = 1
+            break
+        default
+            r = 2
+    end
+    p = @s
+    switch p
+        case 0
+            r += 10
+            break
+        default
+            r += 20
+    end
+end
+;; expect r = 21

@@ -45,8 +45,7 @@ from ast_walker import BUILTIN_CALLS, PART_BUILTINS, expr_key, walk_expr
 from sema import const_literal
 from sema_shared import case_label_value, routine_operand
 from sema_expr import ExprTypeChecker, pointer_subscript
-from sema_proc import AnalyzedProc
-from sema_func import AnalyzedFunc
+from sema_routine import AnalyzedProc, AnalyzedFunc
 
 from errors import SemanticError
 
@@ -141,10 +140,6 @@ class CodeGen:
         self.local_decl_src = self.debug.get("local_decl_src", {})
         self.global_decl_src = self.debug.get("global_decl_src", {})
         self.proc_src = self.debug.get("proc_src", {})
-        self.source_lines = self.debug.get("source_lines", [])
-        self.file_lines = self.debug.get("file_lines", {})
-        self.orig_line_map_per_file = self.debug.get("orig_line_map_per_file", {})
-        self.orig_source_lines_per_file = self.debug.get("orig_source_lines_per_file", {})
         # Track current statement source info for error reporting
         self.current_stmt_info: tuple[str, int, int, str] | None = None
         # Track fixed-address variables (hardware registers) - never optimize these
@@ -204,16 +199,7 @@ class CodeGen:
             return self.tc.check(expr, read_check_enabled=read_check_enabled)
         except SemanticError as e:
             if self.current_stmt_info and getattr(e, "filename", None) is None:
-                fname, _, _, _ = self.current_stmt_info
-                if getattr(e, "line", None) is not None:
-                    mapped_line = self._map_clean_line_to_orig(fname, e.line)
-                    if mapped_line is not None:
-                        e.line = mapped_line
-                e.filename = fname
-                e._line_mapped = True
-                src_lines = self._get_source_lines_for_file(fname)
-                if src_lines:
-                    e.source_text = "\n".join(src_lines)
+                e.filename = self.current_stmt_info[0]
             # If error lacks position, attach current statement info
             if getattr(e, 'line', None) is None and self.current_stmt_info:
                 self._raise_error(e.message)
@@ -3642,8 +3628,7 @@ class CodeGen:
                 self.current_stmt_info = (fname, line, col, text)
             if id(stmt) in self.continued_stmts:
                 return
-            display_line = self._map_clean_line_to_orig(fname, line)
-            self.emit(f"\n; {fname} {display_line if display_line is not None else line}: {text}")
+            self.emit(f"\n; {fname} {line}: {text}")
 
     def emit_src_comment_for_local(self, proc_name: str, var_name: str) -> None:
         """Emit src comment for local.
@@ -3654,8 +3639,7 @@ class CodeGen:
             fname, line, col, text = info
             # Also attach current_stmt_info so subsequent raises have context
             self.current_stmt_info = (fname, line, col, text)
-            display_line = self._map_clean_line_to_orig(fname, line)
-            self.emit(f"\n; {fname} {display_line if display_line is not None else line}: {text}")
+            self.emit(f"\n; {fname} {line}: {text}")
 
     def emit_src_comment_for_global(self, var_name: str) -> None:
         """Emit src comment for global.
@@ -3666,32 +3650,7 @@ class CodeGen:
             fname, line, col, text = info
             # Also attach current_stmt_info so subsequent raises have context
             self.current_stmt_info = (fname, line, col, text)
-            display_line = self._map_clean_line_to_orig(fname, line)
-            self.emit(f"\n; {fname} {display_line if display_line is not None else line}: {text}")
-
-    def _map_clean_line_to_orig(self, fname: str, line: int | None) -> int | None:
-        """Map clean line to orig.
-        Internal helper used during code generation.
-        """
-        if fname and isinstance(line, int):
-            orig_map = self.orig_line_map_per_file.get(fname)
-            if orig_map and 1 <= line <= len(orig_map):
-                return orig_map[line - 1]
-        return line
-
-    def _get_source_lines_for_file(self, fname: str | None) -> list[str] | None:
-        """Return source lines for file.
-        Internal helper used during code generation.
-        """
-        if not fname:
-            return self.source_lines if self.source_lines else None
-        orig_src = self.orig_source_lines_per_file.get(fname)
-        if orig_src:
-            return orig_src
-        cleaned_src = self.file_lines.get(fname)
-        if cleaned_src:
-            return cleaned_src
-        return self.source_lines if self.source_lines else None
+            self.emit(f"\n; {fname} {line}: {text}")
 
     def _raise_error(self, msg: str, node: Any = None) -> NoReturn:
         """The position is that of the node, or of the current statement."""
@@ -3701,12 +3660,7 @@ class CodeGen:
                  else self.current_stmt_info[:3] if self.current_stmt_info else None)
         if place:
             fname, line, col = place
-            mapped_line = self._map_clean_line_to_orig(fname, line)
-            e = SemanticError(msg, line=mapped_line if mapped_line is not None else line, col=col)
-            e._line_mapped = True
-            src_lines = self._get_source_lines_for_file(fname)
-            if src_lines:
-                e.source_text = "\n".join(src_lines)
+            e = SemanticError(msg, line=line, col=col)
             if fname:
                 e.filename = fname
             raise e
@@ -6822,9 +6776,7 @@ class CodeGen:
         if name_upper not in {"LOW", "HIGH", "SIZEOF", "LOWW", "HIGHW", "PEEK"}:
             return False
 
-        if name_upper == "PEEK":
-            if len(expr.args) != 1 or expr.args[0] is None:
-                self._raise_error("PEEK() expects exactly one argument")
+        if name_upper == "PEEK":                # (sema_expr checks the argument)
             arg = expr.args[0]
             addr: int | None = self._try_eval_const(arg)
             if addr is not None:
@@ -8184,34 +8136,15 @@ class CodeGen:
             self._raise_error(stmt.message)
         if isinstance(stmt, (WarningDirective, InfoDirective)) and self._on_trial:
             return
-        if isinstance(stmt, WarningDirective):
+        if isinstance(stmt, (WarningDirective, InfoDirective)):
             from errors import print_error
-            if self.current_stmt_info:
-                fname, line, col, _ = self.current_stmt_info
-                line = self._map_clean_line_to_orig(fname, line) or line
-            else:
-                fname, line, col = None, 1, 1
-            orig_lines = self._get_source_lines_for_file(fname)
-            src = "\n".join(orig_lines) if orig_lines else ("\n".join(self.source_lines) if self.source_lines else "")
-            print_error(src, line, col, stmt.message, filename=fname, severity='warning')
-            return
-        if isinstance(stmt, InfoDirective):
-            from errors import print_error
-            if self.current_stmt_info:
-                fname, line, col, _ = self.current_stmt_info
-                line = self._map_clean_line_to_orig(fname, line) or line
-            else:
-                fname, line, col = None, 1, 1
-            orig_lines = self._get_source_lines_for_file(fname)
-            src = "\n".join(orig_lines) if orig_lines else ("\n".join(self.source_lines) if self.source_lines else "")
-            print_error(src, line, col, stmt.message, filename=fname, severity='info')
+            fname, line, col = self.current_stmt_info[:3] if self.current_stmt_info else (None, 1, 1)
+            print_error(line, col, stmt.message, filename=fname, severity='warning' if isinstance(stmt, WarningDirective) else 'info')
             return
 
         if isinstance(stmt, CallStmt):
             # Built-in POKE(addr, value) — inline store to computed address
-            if stmt.name.upper() == "POKE":
-                if len(stmt.args) != 2 or stmt.args[0] is None or stmt.args[1] is None:
-                    self._raise_error("POKE() expects exactly two arguments: POKE(address, value)")
+            if stmt.name.upper() == "POKE":     # (sema_routine checks the arguments)
                 addr_expr = stmt.args[0]
                 val_expr = stmt.args[1]
                 # Apply const folding to both arguments

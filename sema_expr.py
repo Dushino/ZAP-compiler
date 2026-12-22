@@ -65,10 +65,7 @@ class ExprTypeChecker:
     def _check_routine_visible(self, name: str, node: Expr) -> None:
         """The same rules as for a call."""
         procs, funcs = cast(tuple, getattr(getattr(self.symtab, "parent", self.symtab), "routines"))
-        if procs.defines(name):
-            procs.lookup(name, getattr(node, "filename", "") or None, node=node)
-        else:
-            funcs.lookup(name, node=node)
+        (procs if procs.defines(name) else funcs).lookup(name, node=node)
 
     # Value of a constant expression.
     def _constant(self, expr: Expr) -> int | None:

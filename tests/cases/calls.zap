@@ -697,3 +697,690 @@ proc main()
     r = nothing()
 end
 ;; error 3:9: Undefined function 'NOTHING'
+
+;; case program-starts-at-main  rule: CALL-1
+; A routine in front of main runs only when it is called.
+byte r = 1
+proc first()
+    r = 2
+end
+proc main()
+    r += 10
+end
+;; expect r = 11
+
+;; case program-without-main  rule: CALL-1
+proc start()
+end
+;; error 1:1: Program must have a 'main()' procedure
+
+;; case main-with-a-parameter  rule: CALL-1
+proc main(byte x)
+end
+;; error 1:16: 'MAIN' cannot have parameters: it is called by the start code, not by the program
+
+;; case main-with-a-default-value  rule: CALL-1
+; Nobody passes the argument, also a default value is not used.
+proc main(byte x = 1)
+end
+;; error 2:16: 'MAIN' cannot have parameters: it is called by the start code, not by the program
+
+;; case procedure-declared-behind-its-call  rule: CALL-2
+byte r
+word w
+proc main()
+    later(5, 1000)
+end
+proc later(byte x, word y)
+    r = x * 3
+    w = y + x
+end
+;; expect r = 15, w = 1005
+
+;; case unknown-procedure  rule: CALL-2
+; A call of an unknown name is reported as an undefined function, also as a statement.
+proc main()
+    init()
+end
+;; error 3:5: Undefined function 'INIT'
+
+;; case function-call-as-an-expression-and-a-statement  rule: CALL-3
+; The call has the type of the function; as a statement its result is thrown away, but the function runs.
+word counter = 0
+word w1, w2
+func word big(byte x)
+    counter += 1
+    return x * 300
+end
+func byte full()
+    counter += 10
+    return 255
+end
+proc main()
+    w1 = big(3) + 1
+    big(4)
+    w2 = full() + full()
+    full()
+end
+;; expect w1 = 901, w2 = 510, counter = 32
+
+;; case omitted-default-arguments  rule: CALL-7
+byte r, s, t
+byte dx, dy, dc
+func byte clamp(byte val, byte lo = 0, byte hi = 255)
+    if val < lo
+        return lo
+    end
+    if val > hi
+        return hi
+    end
+    return val
+end
+proc draw(byte x, byte y, byte color = 1)
+    dx = x
+    dy = y
+    dc = color
+end
+proc main()
+    r = clamp(50)
+    s = clamp(5, 10)
+    t = clamp(150, 10, 100)
+    draw(10, 20)
+end
+;; expect r = 50, s = 10, t = 100, dx = 10, dy = 20, dc = 1
+
+;; case parameter-without-a-default-behind-one-with  rule: CALL-8
+proc draw(byte x = 1, byte y)
+end
+proc main()
+    draw(1, 2)
+end
+;; error 1:28: In procedure 'DRAW': non-default parameter 'Y' cannot follow parameters with default values
+
+;; case function-parameter-without-a-default-behind-one-with  rule: CALL-8
+func byte f(byte a, word b = 1, byte c)
+    return a
+end
+proc main()
+    byte r = f(1, 2, 3)
+end
+;; error 1:38: In function 'F': non-default parameter 'C' cannot follow parameters with default values
+
+;; case default-value-evaluated-at-every-call  rule: CALL-9
+; A default value can be a call, a variable, an address or a constant expression; it is computed only when the argument is omitted.
+const byte WIDTH = 40
+byte color = 7
+byte calls = 0
+byte got[3]
+byte lens[3]
+byte n = 0
+byte buf
+func byte next_color(byte c)
+    calls += 1
+    return (c + 1) & 15
+end
+proc line(byte length = WIDTH - 1, byte col = next_color(color), byte ^p = @buf)
+    got[n] = col
+    lens[n] = length
+    n += 1
+    color = col
+    p^ = col
+end
+proc main()
+    line()
+    line(5, 3)
+    line(6)
+end
+;; expect got = {8, 3, 4}, lens = {39, 5, 6}, calls = 2, color = 4, buf = 4
+
+;; case default-value-from-the-global-scope  rule: CALL-10
+; The names of a default value are global: a local variable of the caller and the parameters of the routine are not seen.
+byte limit = 30
+byte x = 9
+byte r1, r2, r3
+func byte cap(byte v, byte top = limit)
+    if v > top
+        return top
+    end
+    return v
+end
+func byte pick(byte x, byte y = x)
+    return y
+end
+proc main()
+    byte limit = 5
+    r1 = cap(100)
+    r2 = cap(100, limit)
+    r3 = pick(1)
+end
+;; expect r1 = 30, r2 = 5, r3 = 9
+
+;; case skipped-arguments  rule: CALL-11
+byte m, sp, fl
+byte r
+proc setup(byte mode = 0, byte speed = 5, byte flags = $FF)
+    m = mode
+    sp = speed
+    fl = flags
+end
+func byte calc(byte a = 10, byte b = 20, byte c = 30)
+    return a + b + c
+end
+byte log[9]
+proc main()
+    setup(1,,3)
+    log[0] = m
+    log[1] = sp
+    log[2] = fl
+    setup(,2)
+    log[3] = m
+    log[4] = sp
+    log[5] = fl
+    setup(,,7)
+    log[6] = m
+    log[7] = sp
+    log[8] = fl
+    r = calc(1,,3)
+end
+;; expect log = {1, 5, 3, 0, 2, $FF, 0, 5, 7}, r = 24
+
+;; case skipped-argument-without-a-default  rule: CALL-11
+proc draw(byte x, byte y = 1)
+end
+proc main()
+    draw(,2)
+end
+;; error 4:5: Parameter 'X' of 'DRAW' has no default value, the argument cannot be omitted
+
+;; case more-commas-than-parameters  rule: CALL-12
+proc setup(byte mode = 0, byte speed = 5, byte flags = $FF)
+end
+proc main()
+    setup(1,,,)
+end
+;; error 4:5: Procedure 'SETUP' expects 3 parameters, but 4 were provided
+
+;; case parameters-are-copies  rule: CALL-13
+struct Point
+    byte x
+    byte y
+end
+Point a = {10, 20}
+byte value = 42
+word w = 1000
+long l = 100000
+byte seen
+proc modify(byte x, word y, long z)
+    x = 0
+    y = 0
+    z = 0
+end
+proc move_local(Point p)
+    p.x = p.x + 1
+    seen = p.x
+end
+proc main()
+    modify(value, w, l)
+    move_local(a)
+end
+;; expect value = 42, w = 1000, l = 100000, a = {byte 10, 20}, seen = 11
+
+;; case pointer-parameter-is-a-copy-of-the-address  rule: CALL-14
+struct Point
+    byte x
+    byte y
+end
+Point a = {10, 20}
+Point b = {0, 0}
+Point ^q = @a
+byte r
+proc move_in_place(Point ^p)
+    p^.x = p^.x + 1
+    p = @b
+    p^.y = 5
+end
+proc main()
+    move_in_place(q)
+    r = q^.y
+end
+;; expect a = {byte 11, 20}, b = {byte 0, 5}, r = 20
+
+;; case parameters-in-registers-and-in-memory  rule: CALL-15
+; The caller loads the first parameters into A, X and Y and stores the others into the parameters of the routine.
+struct P
+    byte x
+    byte y
+end
+byte r[4]
+word wa
+long la
+P sp
+proc one(byte a)
+    r[0] = a
+end
+proc oneword(word w)
+    wa = w
+end
+proc two(byte a, byte b)
+    r[0] = a
+    r[1] = b
+end
+proc three(byte a, byte b, byte c)
+    r[0] = a
+    r[1] = b
+    r[2] = c
+end
+proc wordbyte(word w, byte b)
+    wa = w
+    r[3] = b
+end
+proc four(byte a, byte b, byte c, byte d)
+    r[0] = a
+    r[1] = b
+    r[2] = c
+    r[3] = d
+end
+proc longbyte(long l, byte b)
+    la = l
+    r[1] = b
+end
+proc structbyte(P p, byte b)
+    sp = p
+    r[2] = b
+end
+byte log[9]
+proc main()
+    one(11)
+    log[0] = r[0]
+    oneword($1234)
+    two(21, 22)
+    log[1] = r[0]
+    log[2] = r[1]
+    three(31, 32, 33)
+    log[3] = r[2]
+    wordbyte($5678, 35)
+    log[4] = r[3]
+    four(41, 42, 43, 44)
+    log[5] = r[0]
+    log[6] = r[3]
+    longbyte($12345678, 51)
+    log[7] = r[1]
+    structbyte({61, 62}, 63)
+    log[8] = r[2]
+end
+;; expect log = {11, 21, 22, 33, 35, 41, 44, 51, 63}, wa = $5678, la = $12345678, sp = {byte 61, 62}
+;; code main =1 \bLDY #\$21$
+;; code main =1 \bLDY #\$23$
+;; code main =1 \bSTA _FOUR\$D$
+
+;; case results-in-registers  rule: CALL-16
+; The result of a call statement is still in A, A/X, MATH0 or (struct) at the address in A/X.
+struct P
+    byte x
+    byte y
+end
+P sp = {7, 8}
+byte r
+word w
+long l
+byte ^pb
+P ^pp
+byte cell = 99
+func byte fb()
+    return 77
+end
+func word fw()
+    return $1234
+end
+func long fl()
+    return $12345678
+end
+func byte ^fp()
+    return @cell
+end
+func P fs()
+    return sp
+end
+byte got
+byte gx
+proc main()
+    fb()
+    asm
+        STA _R
+    end
+    fw()
+    asm
+        STA _W
+        STX _W+1
+    end
+    fl()
+    asm
+        LDA __MATH0
+        STA _L
+        LDA __MATH0+1
+        STA _L+1
+        LDA __MATH0+2
+        STA _L+2
+        LDA __MATH0+3
+        STA _L+3
+    end
+    fp()
+    asm
+        STA _PB
+        STX _PB+1
+    end
+    got = pb^
+    fs()
+    asm
+        STA _PP
+        STX _PP+1
+    end
+    gx = pp^.y
+end
+;; expect r = 77, w = $1234, l = $12345678, got = 99, gx = 8
+
+;; case return-leaves-a-procedure  rule: CALL-17
+byte r = 0
+proc early(byte x)
+    if x == 0
+        return
+    end
+    r += x
+end
+proc main()
+    early(0)
+    early(5)
+    early(0)
+    early(2)
+end
+;; expect r = 7
+
+;; case procedure-returns-a-value  rule: CALL-17
+proc p()
+    return 5
+end
+proc main()
+    p()
+end
+;; error 2:5: RETURN in a procedure cannot have a value (only a function returns one)
+
+;; case function-returns-a-value  rule: CALL-18
+byte r
+func byte f(byte x)
+    if x
+        return x + 1
+    end
+    return 0
+end
+proc main()
+    r = f(4) + f(0)
+end
+;; expect r = 5
+
+;; case return-without-a-value-in-a-function  rule: CALL-18
+func byte f()
+    return
+end
+proc main()
+    byte r = f()
+end
+;; error 2:5: RETURN in function must have an expression
+
+;; case result-extended-or-cut-to-the-type  rule: CALL-19
+byte cell = 66
+word w1, w3
+byte b1, b2, b3, b4
+long l1
+byte got
+func word widen(byte b)
+    return b
+end
+func byte cut(word w)
+    return w
+end
+func long wide(word w)
+    return w
+end
+func word cutlong(long l)
+    return l
+end
+func byte lowest(long l)
+    return l
+end
+func byte minus()
+    return -1
+end
+func word address_as_word()
+    return @cell
+end
+func byte ^word_as_pointer(word w)
+    return w
+end
+proc main()
+    w1 = widen(200) + widen(200)
+    b1 = cut($1234)
+    l1 = wide($FFFF) + 1
+    w3 = cutlong($12345678)
+    b2 = lowest($12345678)
+    b3 = minus()
+    b4 = address_as_word() == @cell
+    got = word_as_pointer(@cell)^
+end
+;; expect w1 = 400, b1 = $34, l1 = $10000, w3 = $5678, b2 = $78, b3 = 255, b4 = 1, got = 66
+
+;; case struct-results  rule: CALL-20
+struct Point
+    byte x
+    byte y
+end
+Point here = {1, 2}
+Point a, b
+func Point same(byte n)
+    if n
+        return here
+    end
+    return {n + 5, 9}
+end
+proc main()
+    a = same(1)
+    b = same(0)
+end
+;; expect a = {byte 1, 2}, b = {byte 5, 9}
+
+;; case number-for-a-struct-result  rule: CALL-20
+struct Point
+    byte x
+    byte y
+end
+func Point bad()
+    return 42
+end
+proc main()
+    Point p = bad()
+end
+;; error 6:12: Type mismatch: expected struct 'POINT', got BYTE
+
+;; case function-without-a-return-at-the-top  rule: CALL-21
+func byte f(byte x)
+    if x
+        return 1
+    end
+end
+proc main()
+    byte r = f(1)
+end
+;; error 1:1: FUNC must have RETURN
+
+;; case function-with-return-only-in-a-loop  rule: CALL-21
+func byte f(byte x)
+    while x
+        return 1
+    end
+end
+proc main()
+    byte r = f(1)
+end
+;; error 1:1: FUNC must have RETURN
+
+;; case too-few-arguments-for-a-procedure  rule: CALL-4
+proc draw(byte x, byte y)
+end
+proc main()
+    draw(1)
+end
+;; error 4:5: Procedure 'DRAW' expects 2 parameters, but 1 was provided
+
+;; case too-many-arguments-for-a-function-as-a-statement  rule: CALL-4, CALL-3
+; The message is at the first argument too many.
+byte n = 0
+func byte one(byte x)
+    n += x
+    return x
+end
+proc main()
+    one(1, 2)
+end
+;; error 8:12: Function 'ONE' expects 1 parameter, but 2 were provided
+
+;; case skipped-argument-too-many-for-a-function-as-a-statement  rule: CALL-12, CALL-3
+; An empty argument too many has no place of its own: the message is at the call.
+func byte one(byte x)
+    return x
+end
+proc main()
+    one(1,)
+end
+;; error 6:5: Function 'ONE' expects 1 parameter, but 2 were provided
+
+;; case too-few-arguments-for-a-function-as-a-statement  rule: CALL-4, CALL-3
+func byte two(byte x, byte y)
+    return x + y
+end
+proc main()
+    two(1)
+end
+;; error 5:5: Function 'TWO' expects 2 parameters, but 1 was provided
+
+;; case poke-with-one-argument  rule: FN-7
+proc main()
+    poke($600)
+end
+;; error 2:5: POKE() expects exactly two arguments: POKE(address, value)
+
+;; case poke-with-an-empty-argument  rule: FN-7
+proc main()
+    poke(, 5)
+end
+;; error 2:5: POKE() expects exactly two arguments: POKE(address, value)
+
+;; case peek-with-two-arguments  rule: FN-10
+byte r
+proc main()
+    r = peek($600, 1)
+end
+;; error 3:9: PEEK() expects exactly one argument
+
+;; case function-with-an-enum-result  rule: ENUM-11, CALL-19
+; The result has the base type of the enum: a word here.
+enum word Big
+    X = 300
+    Y
+end
+word w
+func Big next(Big v)
+    return v + 1
+end
+proc main()
+    w = next(Big.X) + 1000
+end
+;; expect w = 1301
+
+;; case uninitialized-local-in-an-argument  rule: DECL-11, CALL-3
+byte r
+proc show(byte x)
+    r = x
+end
+proc main()
+    byte v
+    show(v)
+end
+;; error 7:10: Use of uninitialized variable 'V'
+
+;; case interrupt-handler-called-in-zap  rule: IRQ-5
+proc tick() #interrupt
+end
+proc main()
+    tick()
+end
+;; error 4:5: 'TICK' is an interrupt handler (#INTERRUPT) and cannot be called
+
+;; case procedure-with-too-many-arguments  rule: CALL-4
+; The message is at the call (a function called as a statement has it at the first argument too many).
+proc draw(byte x, byte y)
+end
+proc main()
+    draw(1, 2, 3)
+end
+;; error 5:5: Procedure 'DRAW' expects 2 parameters, but 3 were provided
+
+;; case poke-with-an-empty-value  rule: FN-7
+proc main()
+    poke($600,)
+end
+;; error 2:5: POKE() expects exactly two arguments: POKE(address, value)
+
+;; case poke-with-a-word-constant-and-a-long-pointer  rule: FN-7, CALL-6
+; A constant counts by its value; the address can be any pointer, also one to a long.
+const word SMALL = 7
+long lv = 0
+long ^lp = @lv
+proc main()
+    poke($600, SMALL)
+    poke(lp, 9)
+end
+;; expect lv = 9
+;; writes $0600
+
+;; case long-argument-for-a-pointer-parameter  rule: CALL-6
+byte cell
+long l = 1536
+byte ^q
+proc f(byte ^p)
+    q = p
+end
+proc main()
+    f(l)
+end
+;; error 8:7: Argument 1 of 'F': cannot pass LONG to pointer parameter, use LOWW() or HIGHW()
+
+;; case long-default-value-for-a-pointer-to-a-struct  rule: CALL-6, CALL-9
+struct Pt
+    byte x
+end
+long l = 1536
+Pt ^q
+proc f(Pt ^p = l)
+    q = p
+end
+proc main()
+    f()
+end
+;; error 6:16: Default value of parameter 'P': cannot pass LONG to pointer parameter, use LOWW() or HIGHW()
+
+;; case word-and-address-arguments-for-a-pointer-parameter  rule: CALL-6, CALL-14
+; A pointer parameter takes a word, an address or the low word of a long (a fixed address, so that the numbers are known).
+byte cell @ $0610
+word w = $0610
+long l = $0610
+byte r1, r2, r3
+func byte through(byte ^p)
+    return p^
+end
+proc main()
+    cell = 42
+    r1 = through(w)
+    r2 = through(@cell)
+    r3 = through(loww(l))
+end
+;; expect r1 = 42, r2 = 42, r3 = 42
+;; writes $0610

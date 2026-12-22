@@ -411,10 +411,6 @@ class DeclarationAnalyzer:
             elif decl.is_const:                 # (a constant has an initializer, and a string was rejected)
                 constant = self._scalar_constant(d, cast(ExprInit, init).expr, sem_type, lookup_symtab)
                 init = None                     # only a value, no storage
-        # Initializers of globals are checked when all functions are known (check_initializers)
-        if self.global_symtab is not None:
-            self._check_initializer(d, sem_type, cast(list[int], array_dims))
-
         # Use effective rd/wr computed earlier
         sym = Symbol(
             name=d.name,
@@ -438,7 +434,10 @@ class DeclarationAnalyzer:
             force_zp=force_zp,
             force_bss=force_bss,
         )
-
+        # Initializers of globals are checked when all functions are known (check_initializers).  A local is not known in its
+        # own initializer yet: "Undefined variable" (DECL-13, the older test fail/034 expects it)
+        if self.global_symtab is not None:
+            self._check_initializer(d, sem_type, cast(list[int], array_dims))
 
         self.symtab.define(sym, node=d)
 

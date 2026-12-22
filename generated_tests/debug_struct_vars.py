@@ -4,8 +4,8 @@
 from parser import Parser
 from sema import DeclarationAnalyzer
 from symbols import SymbolTable, StructRegistry
-from sema_proc import ProcAnalyzer
-from symbols import ProcTable
+from sema_routine import RoutineAnalyzer
+from symbols import ProcTable, FuncTable
 
 code = '''
 struct Point
@@ -37,13 +37,13 @@ print(f"Registered structs: {list(struct_registry._structs.keys())}")
 # Analyze procedures
 global_symtab = SymbolTable()
 proc_table = ProcTable()
-proc_an = ProcAnalyzer(proc_table, struct_registry=struct_registry)
+proc_an = RoutineAnalyzer(proc_table, FuncTable(), global_symtab, struct_registry=struct_registry)
 
 from ast_nodes import ProcDecl
 for item in ast.procs:
     if isinstance(item, ProcDecl):
         proc_an.analyze_decl(item)
-        analyzed = proc_an.analyze_proc(item, global_symtab)
+        analyzed = proc_an.analyze(item)
         print(f"Procedure {item.name}:")
         print(f"  Locals: {[sym.name for sym in analyzed.locals]}")
         try:

@@ -39,8 +39,6 @@ class CompileError(Exception):
         # Optional extra context — auto-extract filename from node if available
         node_filename = getattr(node, "filename", None) if node is not None else None
         self.filename: str | None = node_filename if node_filename else None
-        self.source_text: str | None = None
-        self._line_mapped: bool = False
 
 
 class SyntaxError(CompileError):
@@ -62,7 +60,7 @@ class TokenizerError(CompileError):
     """Raised for lexical/tokenization errors in the input."""
     pass
 
-def print_error(src, line, col, msg, filename: str | None = None, severity: str = "error"):
+def print_error(line, col, msg, filename: str | None = None, severity: str = "error"):
     """Emit a single-line diagnostic formatted for editor parsing."""
     # Ensure filename and numeric line/col for one-line format
     fname = filename or "<input>"
@@ -86,15 +84,14 @@ def warn_once(node, message: str) -> None:
     line, col, fname = (getattr(node, name, None) for name in ("line", "col", "filename"))
     if line and (fname, line, col, message) not in _warned:
         _warned.add((fname, line, col, message))
-        print_error(None, line, col or 1, message, filename=fname, severity='warning')
+        print_error(line, col or 1, message, filename=fname, severity='warning')
 
 
 def print_exception(e: Exception, filename: str | None = None):
     """Format and print an exception using the compiler's error style."""
     if isinstance(e, CompileError) and e.line is not None:
-        src = getattr(e, "source_text", None) or ""
         fname = getattr(e, "filename", None) or filename or "<input>"
-        print_error(src, e.line, e.col, e.message, filename=fname, severity="error")
+        print_error(e.line, e.col, e.message, filename=fname, severity="error")
     else:
         fname = filename or "<internal>"
         if isinstance(e, CompileError):

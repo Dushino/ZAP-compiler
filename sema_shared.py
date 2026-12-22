@@ -4,7 +4,7 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
-"""sema_shared.py — Shared semantic-analysis helpers for proc and func bodies.
+"""sema_shared.py — Shared semantic-analysis helpers for the bodies of procedures and functions (sema_routine.py).
 
 All functions are module-level (no class, no instance state).  debug_info is
 passed explicitly to every function that needs source-location information, so
@@ -12,9 +12,7 @@ callers can use the same helpers regardless of which Analyzer class they live in
 
 Functions exported
 ------------------
-  map_debug_line          -- map cleaned-source line → original-file line
-  attach_source_text      -- attach source text to a SemanticError
-  map_stmt_info           -- look up (fname, mapped_line, col) for a statement
+  raise_with_stmt_info    -- re-raise an error at the place of its statement when it has none
   is_considered_initialized  -- True if a symbol needs no prior assignment
   get_base_ident          -- extract the root Identifier name from an LHS node
   check_uninitialized     -- raise if a local var is read before initialization
@@ -28,15 +26,13 @@ Functions exported
 
 Adding support for a new statement type
 ----------------------------------------
-Add a branch in validate_body_exprs() and update both sema_proc.py and
-sema_func.py if the new statement requires unique proc-only or func-only
-handling (supply it via the on_call_stmt or on_return_stmt callback slots, or
-add a new callback parameter).
+Add a branch in validate_body_exprs(); what procedures and functions do differently goes into
+sema_routine.py (the on_call_stmt and on_return_stmt callbacks, or a new callback parameter).
 """
 
 from dataclasses import dataclass, field
-from typing import Callable
-from symbols import Symbol, SymbolTable, SemType, StructFieldInfo
+from typing import Callable, NoReturn
+from symbols import Symbol, SymbolTable, SemType, StructFieldInfo, find_enum
 from errors import SemanticError, NotConstantError
 from constfold import fitting_value
 
@@ -59,67 +55,11 @@ def routine_operand(operand, symtab) -> str | None:
 # Debug / source-location helpers
 # ---------------------------------------------------------------------------
 
-def map_debug_line(debug: dict, fname: str | None, line: int | None) -> int | None:
-    """Map a cleaned-source line number back to the original file line number.
-
-    Uses orig_line_map_per_file from debug_info.  Returns line unchanged if
-    no mapping is available.
-    """
-    if fname and isinstance(line, int):
-        orig_map = (debug.get("orig_line_map_per_file") or {}).get(fname)
-        if orig_map and 1 <= line <= len(orig_map):
-            return orig_map[line - 1]
-    return line
-
-
-def attach_source_text(debug: dict, err: SemanticError, fname: str | None) -> None:
-    """Attach the original source text to err.source_text when available."""
-    if not fname:
-        return
-    orig_src = (debug.get("orig_source_lines_per_file") or {}).get(fname)
-    if orig_src:
-        err.source_text = "\n".join(orig_src)
-
-
-def map_stmt_info(debug: dict, stmt) -> tuple | None:
-    """Return (fname, mapped_line, col) for a statement, or None if not found.
-
-    Looks up the statement by id() in the stmt_src debug map, then applies
-    orig_line_map_per_file to translate cleaned-source lines to original lines.
-    """
-    stmt_src = debug.get("stmt_src") or {}
-    info = stmt_src.get(id(stmt))
-    if not info:
-        return None
-    if len(info) == 3:
-        fname, line, _text = info
-        col = 1
-    else:
-        fname, line, col, _text = info
-    orig_map = (debug.get("orig_line_map_per_file") or {}).get(fname)
-    if orig_map and isinstance(line, int) and 1 <= line <= len(orig_map):
-        line = orig_map[line - 1]
-    return fname, line, col
-
-
-def _raise_with_stmt_info(e: SemanticError, debug: dict, stmt) -> None:
-    """Re-raise e, attaching stmt source location if not already set."""
-    info = map_stmt_info(debug, stmt)
-    if info and getattr(e, "filename", None) is None:
-        fname, line, col = info
-        e_line = getattr(e, "line", None)
-        if e_line is not None:
-            orig_map = (debug.get("orig_line_map_per_file") or {}).get(fname)
-            if orig_map and isinstance(e_line, int) and 1 <= e_line <= len(orig_map):
-                e_line = orig_map[e_line - 1]
-        else:
-            e_line = line
-        err_col = getattr(e, "col", None) or col
-        err = SemanticError(e.message, line=e_line, col=err_col)
-        err.filename = fname
-        setattr(err, "_line_mapped", True)
-        attach_source_text(debug, err, fname)
-        raise err
+# Raise e at the place of the statement when it has none of its own.
+def raise_with_stmt_info(e: SemanticError, stmt) -> NoReturn:
+    """An error raised without a node has no file and no line.  (The parser gives every node its place.)"""
+    if e.filename is None:
+        raise SemanticError(e.message, node=stmt)
     raise e
 
 
@@ -131,18 +71,11 @@ def is_considered_initialized(sym: Symbol) -> bool:
     """Return True if sym is always safe to read without prior assignment.
 
     Covers: compile-time constants, fixed-address variables (hardware ports,
-    @-declarations), variables with an initializer, and struct instances
-    (whose fields are zero-initialised by convention).
+    @-declarations), variables with an initializer, and struct variables (DECL-12; a pointer
+    to a struct is a pointer like any other).
     """
-    if sym.is_const:
-        return True
-    if sym.address is not None:
-        return True
-    if sym.init is not None:
-        return True
-    if sym.type.is_struct:
-        return True
-    return False
+    return (sym.is_const or sym.address is not None or sym.init is not None
+            or sym.type.is_struct and not sym.type.is_pointer)
 
 
 def get_base_ident(node) -> str | None:
@@ -170,7 +103,6 @@ def check_uninitialized(
     symtab,
     routine_name: str,
     initialized: set[str],
-    strict: bool = False,
 ) -> None:
     """Raise SemanticError if a local variable is read before initialization.
 
@@ -180,8 +112,6 @@ def check_uninitialized(
     silently skipped.
 
     symtab must support .lookup(name) returning a Symbol with proc_name, is_array.
-    strict: for initializers, which run in the order of the declarations: a local with an
-    initializer counts only when it is in `initialized` already.
     """
     from ast_nodes import (
         Identifier, UnaryExpr, BinaryExpr, SubscriptExpr, FieldAccess,
@@ -198,7 +128,7 @@ def check_uninitialized(
                 return
             if sym.is_array:
                 return
-            if is_considered_initialized(sym) and not (strict and sym.init is not None and not sym.is_static):
+            if is_considered_initialized(sym):
                 return
             if sym.name.upper() not in initialized:
                 raise SemanticError(
@@ -221,7 +151,8 @@ def check_uninitialized(
             walk(node.index)
             return
         if isinstance(node, FieldAccess):
-            walk(node.object)
+            if not (isinstance(node.object, Identifier) and find_enum(symtab, node.object.name, node.object)):
+                walk(node.object)               # (EnumName.MEMBER reads nothing, decided as by the type check)
             return
         if isinstance(node, DerefExpr):
             walk(node.pointer)
@@ -270,7 +201,7 @@ def mark_initialized_from_lhs(
 # Port-write checking
 # ---------------------------------------------------------------------------
 
-def check_port_write(lhs, symtab, debug: dict, stmt) -> None:
+def check_port_write(lhs, symtab) -> None:
     """Raise SemanticError if lhs is a write to a read-only port variable.
 
     Resolves the base identifier of lhs in symtab.  If the symbol is a port
@@ -306,13 +237,7 @@ def check_port_write(lhs, symtab, debug: dict, stmt) -> None:
         allowed = bool(getattr(sym, 'port_wr', False))
 
     if not allowed:
-        err = SemanticError("Write to read-only port", node=lhs)
-        info = map_stmt_info(debug, stmt)
-        if info:
-            fname, _line, _col = info
-            err.filename = fname
-            attach_source_text(debug, err, fname)
-        raise err
+        raise SemanticError("Write to read-only port", node=lhs)
 
 
 def _const_storage(node, symtab, type_of) -> tuple[Symbol, bool] | None:
@@ -415,67 +340,19 @@ def check_array_assignment(lhs, rhs, lhs_t, symtab) -> None:
 # Local symbol table construction
 # ---------------------------------------------------------------------------
 
-def build_local_symtab(
-    params,
-    routine_name: str,
-    struct_registry,
-    debug: dict,
-) -> SymbolTable:
-    """Build and populate a SymbolTable by registering all parameters as Symbols.
-
-    Resolves struct types via struct_registry when applicable.  On a
-    duplicate-name error, attaches the source filename from the proc_src debug
-    map before re-raising.
-
-    Callers are responsible for subsequently attaching local declarations via
-    DeclarationAnalyzer and wrapping in ScopedSymbolTable.
-    """
+# Local symbol table of a routine with its parameters.
+def build_local_symtab(params, routine_name: str, struct_registry) -> SymbolTable:
+    """The caller adds the local variables (DeclarationAnalyzer) and puts it into a ScopedSymbolTable.  Two
+    parameters of one name are an error at the second one."""
     local_symtab = SymbolTable()
     local_symtab._proc_name = routine_name or ""
-
-    for param in params:
-        base_name_up: str = param.type.base.upper()
-        is_struct = False
-        struct_info = None
-        if struct_registry and struct_registry.is_defined(base_name_up):
-            is_struct = True
-            struct_info = struct_registry.lookup(base_name_up)
-
-        sem_type = SemType(
-            base=param.type.base,
-            is_pointer=param.type.is_pointer,
-            is_struct=is_struct,
-            struct_info=struct_info,
-        )
-        sym = Symbol(
-            name=param.name,
-            type=sem_type,
-            is_const=False,
-            const_value=None,
-            is_array=False,
-            init=None,
-            address=None,
-            is_volatile=False,
-            proc_name=routine_name,
-            array_dims=None,
-            is_read_only=param.is_const,
-        )
+    for param, sem_type in zip(params, resolve_param_types(params, struct_registry)):
+        sym = Symbol(name=param.name, type=sem_type, is_const=False, const_value=None, is_array=False, init=None,
+                     address=None, is_volatile=False, proc_name=routine_name, array_dims=None, is_read_only=param.is_const)
         try:
             local_symtab.define(sym, node=param)
         except SemanticError as e:
-            proc_src_map = debug.get("proc_src") or {}
-            info = proc_src_map.get(routine_name)
-            fname = info[0] if info else None
-            err = SemanticError(
-                f"Parameter '{param.name}': {e.message}",
-                line=param.line,
-                col=param.col,
-            )
-            if fname:
-                err.filename = fname
-                attach_source_text(debug, err, fname)
-            raise err
-
+            raise SemanticError(f"Parameter '{param.name}': {e.message}", node=param)
     return local_symtab
 
 
@@ -487,13 +364,12 @@ def build_local_symtab(
 def build_init_set(params, local_tbl, symtab, routine_name: str) -> set[str]:
     """Parameters and the locals that are initialized by their declaration (const, @addr,
     initializer, struct).  Initializers run in the order of the declarations: they may only
-    read what has a value before them."""
+    read what has a value before them (a local is not known in its own initializer or in those above it,
+    DeclarationAnalyzer).  local_tbl: the parameters and locals of the routine."""
     init_set: set[str] = {param.name.upper() for param in params}
-    for sym in list(local_tbl or ()):
-        if sym.proc_name != routine_name:
-            continue
+    for sym in local_tbl:
         for expr in _initializer_exprs(sym.init):
-            check_uninitialized(expr, symtab, routine_name, init_set, strict=True)
+            check_uninitialized(expr, symtab, routine_name, init_set)
         if is_considered_initialized(sym):
             init_set.add(sym.name.upper())
     return init_set
@@ -519,9 +395,7 @@ def validate_poke_types(tc, call_stmt) -> None:
     value must be BYTE (not WORD or LONG — use LOW/HIGH/LOWW/HIGHW).
     """
     if call_stmt.name.upper() != "POKE":
-        return
-    if len(call_stmt.args) != 2 or call_stmt.args[0] is None or call_stmt.args[1] is None:
-        return  # arity error is caught elsewhere
+        return                              # (sema_routine has checked the number of the arguments)
 
     addr_t = tc.check(call_stmt.args[0])
     check_is_value(addr_t.sem_type, call_stmt.args[0], "POKE() address")
@@ -636,17 +510,19 @@ def check_stored_value(value, t: SemType, symtab, check, where: str = "") -> boo
 
 # Width check of one value passed to a parameter (argument or default value).
 def check_param_value_width(tc, value, param_sem: SemType, what: str) -> None:
-    """Raise SemanticError when the value is wider than the parameter, unless it is a constant
-    expression that fits.  Pointers and structs have no width mismatch."""
-    if check_stored_value(value, param_sem, tc.symtab, tc.check, f"{what}: ") or param_sem.is_pointer or param_sem.is_struct:
+    """Raise SemanticError when the value is wider than the parameter (CALL-6), unless it is a constant
+    expression that fits.  A pointer parameter has 16 bits like a WORD; structs have no width."""
+    if check_stored_value(value, param_sem, tc.symtab, tc.check, f"{what}: ") or param_sem.is_struct and not param_sem.is_pointer:
         return
     value_sem: SemType = tc.check(value).sem_type
-    if value_sem.is_pointer or value_sem.width <= param_sem.width:
+    if value_sem.width <= param_sem.width:     # (an address in a BYTE is rejected by check_stored_value())
         return
+    place: str = "WORD" if param_sem.is_pointer else param_sem.base.upper()
     hint = {("BYTE", "WORD"): "use LOW() or HIGH()",
             ("BYTE", "LONG"): "use LOW()/HIGH()/LOWW()/HIGHW()",
-            ("WORD", "LONG"): "use LOWW() or HIGHW()"}[param_sem.base.upper(), value_sem.base.upper()]
-    raise SemanticError(f"{what}: cannot pass {value_sem.base.upper()} to {param_sem.base.upper()} parameter, {hint}", node=value)
+            ("WORD", "LONG"): "use LOWW() or HIGHW()"}[place, value_sem.base.upper()]
+    shown: str = "pointer" if param_sem.is_pointer else place
+    raise SemanticError(f"{what}: cannot pass {value_sem.base.upper()} to {shown} parameter, {hint}", node=value)
 
 
 # Argument widths of one call.
@@ -661,19 +537,15 @@ def validate_call_arg_widths(tc, call_node, param_types: list, callee_name: str)
 def check_default_values(tc, params, param_types: list, routine: str) -> None:
     """Parameters with defaults come last; a default value is an expression in the global scope
     and follows the rules of an argument.  tc: type checker with the global symbol table."""
-    from ast_nodes import StructLiteral
     has_default = False
     for param, param_sem in zip(params, param_types):
         if param.default_value is None:
             if has_default:
-                err = SemanticError(f"In {routine}: non-default parameter '{param.name}' "
-                                    f"cannot follow parameters with default values", line=param.line, col=param.col)
-                err.filename = param.filename or None
-                raise err
+                raise SemanticError(f"In {routine}: non-default parameter '{param.name}' "
+                                    f"cannot follow parameters with default values", node=param)
             continue
         has_default = True
-        if not isinstance(param.default_value, StructLiteral):
-            tc.check(param.default_value)
+        # (the check of the width types the value, as for an argument)
         check_param_value_width(tc, param.default_value, param_sem, f"Default value of parameter '{param.name}'")
 
 
@@ -771,7 +643,6 @@ def validate_body_exprs(
     initialized: set[str],
     validate_expr_fn: Callable,
     symtab,
-    debug: dict,
     routine_name: str,
     *,
     on_call_stmt: Callable | None = None,
@@ -789,7 +660,6 @@ def validate_body_exprs(
                        Caller-supplied wrapper around ExprTypeChecker.check() that
                        maps any SemanticError to the enclosing statement's location.
     symtab           : SymbolLookup — used for uninit checks and mark_initialized
-    debug            : debug_info dict for source-location attachment
     routine_name     : name of the enclosing proc or func
     on_call_stmt     : optional callable(stmt, initialized) — called for CallStmt.
                        Proc supplies a function that validates each argument for
@@ -828,7 +698,7 @@ def validate_body_exprs(
     def _check_body(body, start: set[str], body_exits: _Exits) -> set[str]:
         """State after a nested statement list."""
         return validate_body_exprs(
-            body, set(start), validate_expr_fn, symtab, debug, routine_name,
+            body, set(start), validate_expr_fn, symtab, routine_name,
             on_call_stmt=on_call_stmt, on_return_stmt=on_return_stmt, exits=body_exits,
         )
 
@@ -837,44 +707,43 @@ def validate_body_exprs(
         try:
             check_const_write(lhs, symtab, lambda e: validate_expr_fn(e, stmt, read_check_enabled=False))
         except SemanticError as e:
-            _raise_with_stmt_info(e, debug, stmt)
+            raise_with_stmt_info(e, stmt)
 
     def _check_stored(value, t: SemType, stmt) -> None:
         """check_stored_value with the position of the statement."""
         try:
             check_stored_value(value, t, symtab, lambda e: validate_expr_fn(e, stmt))
         except SemanticError as e:
-            _raise_with_stmt_info(e, debug, stmt)
+            raise_with_stmt_info(e, stmt)
 
     def _check_value(expr, stmt, what: str) -> None:
         """Type check of a condition or bound: it cannot be a struct, and a constant has at most 32 bits (EXPR-8)."""
         found = validate_expr_fn(expr, stmt)
         try:
             check_is_value(found.sem_type, expr, what)
-            if found.constant is not None and not found.constant.complement:
+            if found.constant is not None:          # (the value of ~k fits, k does)
                 fitting_value(found.constant.value, 4, expr)
         except SemanticError as e:
-            _raise_with_stmt_info(e, debug, stmt)
+            raise_with_stmt_info(e, stmt)
 
     def _check_uninit(expr, stmt) -> None:
         """check_uninitialized with stmt source-location attached on error."""
         try:
             check_uninitialized(expr, symtab, routine_name, initialized)
         except SemanticError as e:
-            _raise_with_stmt_info(e, debug, stmt)
+            raise_with_stmt_info(e, stmt)
 
     for st in statements:
         if isinstance(st, AssignStmt):
             # Validate LHS first (write context) so a missing target is reported
             # before a missing source.
             lhs_t = validate_expr_fn(st.lhs, st, read_check_enabled=False)
-            validate_expr_fn(st.rhs, st)
-            check_port_write(st.lhs, symtab, debug, st)
+            check_port_write(st.lhs, symtab)
             _check_const_write(st.lhs, st)
             try:
                 check_array_assignment(st.lhs, st.rhs, lhs_t, symtab)
             except SemanticError as e:
-                _raise_with_stmt_info(e, debug, st)
+                raise_with_stmt_info(e, st)
             _check_stored(st.rhs, lhs_t.sem_type, st)
             _check_uninit(st.rhs, st)
             if not isinstance(st.lhs, Identifier):
@@ -925,8 +794,7 @@ def validate_body_exprs(
         elif isinstance(st, ForStmt):
             _check_const_write(st.var, st)
             loop_t: SemType = validate_expr_fn(st.var, st, read_check_enabled=False).sem_type
-            validate_expr_fn(st.start, st)
-            _check_stored(st.start, loop_t, st)
+            _check_stored(st.start, loop_t, st)          # (types the start)
             _check_uninit(st.start, st)
             _check_value(st.end, st, "FOR bound")
             _check_uninit(st.end, st)
@@ -964,9 +832,7 @@ def validate_body_exprs(
                             raise SemanticError("Duplicate DEFAULT in SWITCH", node=st)
                         seen_default = True
 
-                    for label in case.labels:
-                        validate_expr_fn(label, st)
-                        _check_uninit(label, st)
+                    for label in case.labels:               # (constants: case_label_value() checks them)
                         val = case_label_value(label, sw_type.sem_type, symtab)
                         if val in seen_values:
                             raise SemanticError("Duplicate CASE label", node=label)
@@ -978,7 +844,7 @@ def validate_body_exprs(
                 after = after.intersection(*switch.breaks) if seen_default else set(initialized)
 
             except SemanticError as e:
-                _raise_with_stmt_info(e, debug, st)
+                raise_with_stmt_info(e, st)
 
             initialized = after
 

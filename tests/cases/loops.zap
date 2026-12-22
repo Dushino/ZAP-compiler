@@ -2013,3 +2013,150 @@ proc main()
     end
 end
 ;; expect s1 = 2760, s2 = 235, s3 = 323, s4 = 1680
+
+;; case endless-loops-with-steps  rule: FOR-7, FOR-2, FOR-3
+; The variable passes the bound: 0, 7 … 252, 259 = 3; 10, 7, 4, 1, -2 = 254; 250, 260 = 4; a word 0, 2 … 65534, 65536 = 0.
+byte i
+word w
+proc main()
+    for i = 0 to 255 step 7
+    end
+    for i = 10 to 0 step -3
+    end
+    for i = 250 to 255 step 10
+    end
+    for w = 0 to 65535 step 2
+    end
+end
+;; warning 5:5: FOR loop never ends: BYTE variable 'I' cannot reach the bound 255 with step 7
+;; warning 7:5: FOR loop never ends: BYTE variable 'I' cannot reach the bound 0 with step -3
+;; warning 9:5: FOR loop never ends: BYTE variable 'I' cannot reach the bound 255 with step 10
+;; warning 11:5: FOR loop never ends: WORD variable 'W' cannot reach the bound 65535 with step 2
+;; compile
+
+;; case loops-that-end-at-the-last-value  rule: FOR-7, FOR-2, FOR-10
+; 0, 3 … 252, 255 ends at 255; 0, 5 … 250 ends at 255 (not below 255); 20, 15 … 5, 0 ends at 0: no warning.
+byte i, a, b, c
+proc main()
+    for i = 0 to 255 step 3
+    end
+    a = i
+    for i = 0 to 251 step 5
+    end
+    b = i
+    for i = 20 to 0 step -5
+    end
+    c = i
+end
+;; expect a = 255, b = 255, c = 0
+
+;; case endless-loop-with-an-unknown-start  rule: FOR-7
+; A bound above the type is never reached, wherever the loop starts.
+byte i, s
+proc main()
+    s = 3
+    for i = s to 256
+    end
+end
+;; warning 5:5: FOR loop never ends: BYTE variable 'I' cannot reach the bound 256
+;; compile
+
+;; case loops-that-are-left-by-break-or-return  rule: FOR-7
+; A BREAK of the loop (also in an IF) or a RETURN (also in an inner loop or a SWITCH) ends it: no warning.
+byte i, n, r
+proc first()
+    for i = 0 to 256
+        if i == 9
+            break
+        end
+    end
+    n = i
+end
+proc second()
+    for i = 0 to 256
+        while 1
+            if i == 7
+                return
+            end
+            break
+        end
+    end
+end
+proc third()
+    for i = 0 to 256
+        switch i
+            case 5
+                return
+        end
+    end
+end
+proc main()
+    first()
+    second()
+    r = i
+    i = 0
+    third()
+end
+;; expect n = 9, r = 7, i = 5
+
+;; case break-of-an-inner-loop-or-a-switch  rule: FOR-7, WHILE-3
+; That BREAK leaves only the inner loop or the switch: the warning stays.
+byte i, j
+proc main()
+    for i = 0 to 256
+        for j = 0 to 3
+            break
+        end
+        switch i
+            case 1
+                break
+        end
+    end
+end
+;; warning 4:5: FOR loop never ends: BYTE variable 'I' cannot reach the bound 256
+;; compile
+
+;; case loops-that-do-not-run-give-no-warning  rule: FOR-7, FOR-1, FOR-3
+; None of them runs, so none is endless: the variable keeps its start (FOR-10).
+byte i, a, b, c, d
+proc main()
+    for i = 250 to 10 step 10
+    end
+    a = i
+    for i = 5 to 200 step -10
+    end
+    b = i
+    for i = 10 to 256 step -1
+    end
+    c = i
+    for i = 10 to -1 step -1
+    end
+    d = i
+end
+;; expect a = 250, b = 5, c = 10, d = 10
+
+;; case endless-loop-with-an-if-that-stays  rule: FOR-7
+; An IF without BREAK or RETURN (also without ELSE) does not end the loop.
+byte i, n
+proc main()
+    for i = 0 to 256
+        if i == 3
+            n = 1
+        end
+    end
+end
+;; warning 4:5: FOR loop never ends: BYTE variable 'I' cannot reach the bound 256
+;; compile
+
+;; case break-in-an-else  rule: FOR-7, IF-2
+byte i, n = 0
+proc main()
+    for i = 0 to 256
+        if i < 6
+            n += 1
+        else
+            break
+        end
+    end
+end
+;; expect i = 6, n = 6

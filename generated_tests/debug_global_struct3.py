@@ -3,8 +3,8 @@
 from parser import Parser
 from compiler_pipeline import compile_program
 from sema import DeclarationAnalyzer, StructAnalyzer
-from sema_proc import ProcAnalyzer
-from symbols import SymbolTable, StructRegistry, ProcTable, ScopedSymbolTable
+from sema_routine import RoutineAnalyzer
+from symbols import SymbolTable, StructRegistry, ProcTable, FuncTable, ScopedSymbolTable
 from ast_nodes import StructDef, ProcDecl
 
 code = """
@@ -45,7 +45,7 @@ for name, sym in global_symtab._symbols.items():
     print(f"  {name}: {sym.type}")
 
 # Analyze procedures
-proc_an = ProcAnalyzer(proc_table, struct_registry=struct_registry)
+proc_an = RoutineAnalyzer(proc_table, FuncTable(), global_symtab, struct_registry=struct_registry)
 
 # First pass: register proc signatures
 for p in ast.procs:
@@ -55,7 +55,7 @@ for p in ast.procs:
 # Analyze main proc
 main_proc = next((p for p in ast.procs if isinstance(p, ProcDecl) and p.name == 'MAIN'), None)
 if main_proc:
-    analyzed_main = proc_an.analyze_proc(main_proc, global_symtab)
+    analyzed_main = proc_an.analyze(main_proc)
     
     print(f"\nMain procedure symbol table type: {type(analyzed_main.symtab)}")
     print(f"Is ScopedSymbolTable: {isinstance(analyzed_main.symtab, ScopedSymbolTable)}")

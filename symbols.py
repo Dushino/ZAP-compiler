@@ -254,59 +254,12 @@ class SymbolLookup(Protocol):
 
 @dataclass
 class ProcSymbol:
-    """Procedure signature and visibility metadata."""
+    """Procedure signature."""
     name: str
     param_count: int
     required_params: int             # params without defaults
     param_types: list[SemType]       # per-parameter SemType for width validation
-    owner_file: str | None           # file where this proc was defined
-    exported: bool                   # whether this proc is visible outside its owner file
     interrupt: bool                  # interrupt handler (#INTERRUPT), cannot be called
-
-
-class ProcTable:
-    def __init__(self) -> None:
-        """Initialize an empty procedure table."""
-        # Map name -> list of ProcSymbol (allow same name in different modules if not exported)
-        self._procs: dict[str, list[ProcSymbol]] = {}
-
-    def define(self, p: ProcSymbol, node=None) -> None:
-        """Register a procedure symbol with duplicate-definition checks."""
-        # Ensure no duplicate definitions within same owner
-        lst: list[ProcSymbol] = self._procs.setdefault(p.name, [])
-        for existing in lst:
-            if existing.owner_file == p.owner_file:
-                raise SemanticError(f"Procedure '{p.name}' already defined", node=node)
-            # If both are exported, that's a global conflict
-            if existing.exported and p.exported:
-                raise SemanticError(f"Procedure '{p.name}' already defined", node=node)
-        lst.append(p)
-
-    def lookup(self, name: str, caller_file: str | None = None, node=None) -> ProcSymbol:
-        """Lookup a procedure symbol by name.
-        If multiple candidates exist, prefer one defined in caller_file. Otherwise prefer an exported symbol.
-        If the found symbol is not exported and caller_file is different, raises SemanticError.
-        """
-        if name not in self._procs:
-            raise SemanticError(f"Undefined procedure '{name}'", node=node)
-        candidates: list[ProcSymbol] = self._procs[name]
-        # Prefer candidate defined in caller_file
-        if caller_file is not None:
-            for c in candidates:
-                if c.owner_file == caller_file:
-                    return c
-        # Otherwise, look for exported candidates
-        exported: list[ProcSymbol] = [c for c in candidates if c.exported]
-        if len(exported) == 1:
-            return exported[0]
-        if len(exported) > 1:
-            raise SemanticError(f"Procedure '{name}' already defined", node=node)
-        # No exported candidate - procedure exists but is internal to some module(s)
-        raise SemanticError(f"'{name}' is not exported by {os.path.basename(candidates[0].owner_file or '')} (#NOEXPORT)", node=node)
-
-    def defines(self, name: str) -> bool:
-        """True when a procedure of this name exists in any file."""
-        return name in self._procs
 
 
 # "::name" names a global even where a local of the same name exists (default parameter values).
@@ -338,27 +291,55 @@ class FuncSymbol:
     param_types: list[SemType]       # per-parameter SemType for width validation
 
 
-class FuncTable:
+class _RoutineTable:
+    """One routine of every name (module_names.py gives private names of modules their own); `private`: name →
+    file of a routine hidden in its module (#NOEXPORT), see check_exported()."""
+    already_defined: str = ""       # message with {} for the name
+    # (an unknown name in a call is reported as a function, also as a statement: the procedure table is only asked for its own)
+    undefined = "Undefined function '{}'"
+
     def __init__(self) -> None:
-        """Initialize an empty function table."""
-        self._funcs: dict[str, FuncSymbol] = {}
-        self.private: dict[str, str] = {}       # functions hidden in their module
+        """An empty table."""
+        self._routines: dict = {}
+        self.private: dict[str, str] = {}
 
-    def define(self, f: FuncSymbol, node=None) -> None:
-        """Register a function symbol with duplicate-definition checks."""
-        if f.name in self._funcs:
-            raise SemanticError(f"Function '{f.name}' already defined", node=node)
-        self._funcs[f.name] = f
+    # Register a routine; a second one of the same name is an error.
+    def define(self, r, node=None) -> None:
+        """r: ProcSymbol or FuncSymbol."""
+        if r.name in self._routines:
+            raise SemanticError(self.already_defined.format(r.name), node=node)
+        self._routines[r.name] = r
 
-    # Counterpart of ProcTable.defines().
+    # True when a routine of this name exists, also a hidden one.
     def defines(self, name: str) -> bool:
-        """True when a function of this name exists."""
-        return name in self._funcs
+        """The name as the parser gives it (upper case)."""
+        return name in self._routines
 
-    def lookup(self, name: str, node=None) -> FuncSymbol:
-        """Look up a function symbol by name."""
-        if name not in self._funcs:
-            raise SemanticError(f"Undefined function '{name}'", node=node)
+    # The routine of a name, for a use at node (its file decides whether a hidden routine can be used).
+    def lookup(self, name: str, node=None):
+        """Unknown and hidden names are errors."""
+        if name not in self._routines:
+            raise SemanticError(self.undefined.format(name), node=node)
         check_exported(self.private, name, node)
-        return self._funcs[name]
+        return self._routines[name]
+
+
+class ProcTable(_RoutineTable):
+    """The procedures of the program.  An unknown name is looked up as a function (sema_routine.py)."""
+    already_defined = "Procedure '{}' already defined"
+
+    # (typed for the callers)
+    def lookup(self, name: str, node=None) -> ProcSymbol:
+        """See _RoutineTable.lookup()."""
+        return super().lookup(name, node)
+
+
+class FuncTable(_RoutineTable):
+    """The functions of the program."""
+    already_defined = "Function '{}' already defined"
+
+    # (typed for the callers)
+    def lookup(self, name: str, node=None) -> FuncSymbol:
+        """See _RoutineTable.lookup()."""
+        return super().lookup(name, node)
 

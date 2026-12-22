@@ -18,8 +18,7 @@ from constsubst import subst_const
 from symbols import GLOBAL_SCOPE, SymbolTable, ProcTable, FuncTable, StructRegistry, Symbol, SemType, StructInfo
 from sema import DeclarationAnalyzer, StructAnalyzer, EnumAnalyzer
 from sema_expr import ExprTypeChecker
-from sema_proc import ProcAnalyzer
-from sema_func import FuncAnalyzer
+from sema_routine import RoutineAnalyzer
 from codegen_expr import CodeGen
 from codegen_loops import LoopPointer
 from dce import dce_block
@@ -990,7 +989,7 @@ def _warn_recursion(calls: _CallLiveness, transitive_calls: dict[str, set[str]],
                             "which is needed after the call (local variables are not stored on a stack)")
 
 
-# JSR to a procedure with #INTERRUPT in an ASM block (calls in ZAP are checked in sema_proc.py).
+# JSR to a procedure with #INTERRUPT in an ASM block (calls in ZAP are checked in sema_routine.py).
 def _check_no_handler_called(writes: WriteAnalysis, routines: list) -> None:
     """The handler takes one byte more from the stack than JSR puts there.  JMP is allowed: a
     handler may continue in another one."""
@@ -1608,16 +1607,16 @@ def prioritize_for_zeropage(routines: list) -> None:
         visit(_routine_stmts(r.ast), 0, r.symtab)
 
 
-# #NOEXPORT variables, constants and functions of .module files → hidden in other files.
-def _collect_private_names(program, global_symtab, func_table) -> None:
-    """Procedures carry the same information in ProcSymbol; the parser hides types only in declarations."""
+# #NOEXPORT variables, constants, procedures and functions of .module files → hidden in other files.
+def _collect_private_names(program, global_symtab, proc_table, func_table) -> None:
+    """The parser hides types only in declarations."""
     is_module = (getattr(program, "debug", None) or {}).get("file_is_module") or {}
     for d in program.decls:
         if isinstance(d, Declaration) and d.noexport:
             global_symtab.private.update({x.name.upper(): x.filename for x in d.declarators if is_module.get(x.filename)})
     for p in list(program.decls) + list(program.procs):
-        if isinstance(p, (FuncDecl, EnumDecl, StructDef)) and p.noexport and is_module.get(p.filename):
-            table = func_table if isinstance(p, FuncDecl) else global_symtab
+        if isinstance(p, (ProcDecl, FuncDecl, EnumDecl, StructDef)) and p.noexport and is_module.get(p.filename):
+            table = proc_table if isinstance(p, ProcDecl) else func_table if isinstance(p, FuncDecl) else global_symtab
             table.private[p.name.upper()] = p.filename
 
 
@@ -1719,7 +1718,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     func_table = FuncTable()
     struct_registry = StructRegistry()
     global_symtab.struct_registry = struct_registry     # SIZEOF() in constant expressions
-    _collect_private_names(program, global_symtab, func_table)
+    _collect_private_names(program, global_symtab, proc_table, func_table)
 
     # --- declarations ---
     decl_an = DeclarationAnalyzer(
@@ -1733,82 +1732,35 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     # --- debug info ---
     debug = getattr(program, "debug", None) or {}
 
-    def _map_debug_line(fname: str | None, line: int | None) -> int | None:
-        """Map cleaned-source line numbers back to original file lines."""
-        if fname and isinstance(line, int):
-            orig_map = (debug.get("orig_line_map_per_file") or {}).get(fname)
-            if orig_map and 1 <= line <= len(orig_map):
-                return orig_map[line - 1]
-        return line
-
-    def _attach_source_text(err, fname: str | None) -> None:
-        """Attach original source text to an error when available."""
-        if not fname:
-            return
-        orig_src = (debug.get("orig_source_lines_per_file") or {}).get(fname)
-        if orig_src:
-            err.source_text = "\n".join(orig_src)
-            return
-        file_lines = (debug.get("file_lines") or {}).get(fname)
-        if file_lines:
-            err.source_text = "\n".join(file_lines)
+    # Error at the declaration of a global name (debug_map: global_decl_src or proc_src of the parser).
+    def _declaration_error(message: str, debug_map: str, name: str, node) -> SemanticError:
+        """At the node, or at 1:1, without debug information."""
+        info = (debug.get(debug_map) or {}).get(name)
+        if not info:
+            return SemanticError(message, node=node, line=1, col=1)
+        e = SemanticError(message, line=info[1], col=info[2])
+        e.filename = info[0]
+        return e
 
     # Check for collisions with .define symbols
     if defined_symbols:
         for name in list(global_symtab._symbols.keys()):
             if name in defined_symbols or name.upper() in defined_symbols:
-                gdecl = debug.get("global_decl_src") or {}
-                info = gdecl.get(name)
-                if info:
-                    fname, line, col, _text = info
-                    mapped_line = _map_debug_line(fname, line)
-                    e = SemanticError(f"Variable '{name}' conflicts with .define symbol", line=mapped_line, col=col)
-                    e.filename = fname
-                    _attach_source_text(e, fname)
-                    raise e
-                # Fallback using AST node location
-                raise SemanticError(f"Variable '{name}' conflicts with .define symbol", line=1, col=1)
-
-    # --- expression type checker ---
-    expr_tc = ExprTypeChecker(global_symtab, func_table, struct_registry)
+                raise _declaration_error(f"Variable '{name}' conflicts with .define symbol", "global_decl_src", name, None)
 
     # --- procedures and functions ---
-    proc_an = ProcAnalyzer(proc_table, debug_info=debug, struct_registry=struct_registry, func_table=func_table)
-    func_an = FuncAnalyzer(func_table, expr_tc, debug_info=debug, struct_registry=struct_registry, proc_table=proc_table)
+    routine_an = RoutineAnalyzer(proc_table, func_table, global_symtab, struct_registry=struct_registry)
     analyzed_procs = []
     analyzed_funcs = []
-    
+
     # first pass: register all proc/func signatures
     for p in program.procs:
-        if isinstance(p, ProcDecl):
-            proc_an.analyze_decl(p)
-            # Check for collision with .define symbols
+        if isinstance(p, (ProcDecl, FuncDecl)):
+            routine_an.analyze_decl(p)
             if defined_symbols and p.name.upper() in defined_symbols:
-                proc_src = debug.get("proc_src") or {}
-                info = proc_src.get(p.name)
-                if info:
-                    fname, line, col, _text = info
-                    mapped_line = _map_debug_line(fname, line)
-                    e = SemanticError(f"Procedure '{p.name}' conflicts with .define symbol", line=mapped_line, col=col)
-                    e.filename = fname
-                    _attach_source_text(e, fname)
-                    raise e
-                raise SemanticError(f"Procedure '{p.name}' conflicts with .define symbol", node=p)
-        elif isinstance(p, FuncDecl):
-            func_an.analyze_decl(p)
-            # Check for collision with .define symbols
-            if defined_symbols and p.name.upper() in defined_symbols:
-                proc_src = debug.get("proc_src") or {}
-                info = proc_src.get(p.name)
-                if info:
-                    fname, line, col, _text = info
-                    mapped_line = _map_debug_line(fname, line)
-                    e = SemanticError(f"Function '{p.name}' conflicts with .define symbol", line=mapped_line, col=col)
-                    e.filename = fname
-                    _attach_source_text(e, fname)
-                    raise e
-                raise SemanticError(f"Function '{p.name}' conflicts with .define symbol", node=p)
-    
+                kind: str = "Procedure" if isinstance(p, ProcDecl) else "Function"
+                raise _declaration_error(f"{kind} '{p.name}' conflicts with .define symbol", "proc_src", p.name, p)
+
     global_symtab.routines = (proc_table, func_table)
     # Initializers of globals (they may call functions and use addresses of routines, which are known now)
     for d in program.decls:
@@ -1823,26 +1775,14 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     # Ensure main() procedure exists (required for initialization code).
     # Skipped in --module mode: module files are library components and never
     # define main() — requiring it would always produce a spurious error.
-    if not module_mode:
-        try:
-            proc_table.lookup("MAIN")
-        except (KeyError, SemanticError):
-            # Give a stable fallback location if main() is missing
-            raise SemanticError("Program must have a 'main()' procedure", line=1, col=1)
-    
+    if not module_mode and not proc_table.defines("MAIN"):
+        raise SemanticError("Program must have a 'main()' procedure", line=1, col=1)
+
     # second pass: analyze bodies
     for p in program.procs:
-        if isinstance(p, ProcDecl):
-            ap = proc_an.analyze_proc(p, global_symtab)
-            if ap is None:
-                raise RuntimeError(f"Internal compiler error: Proc analyzer returned None for procedure '{p.name}'")
-            analyzed_procs.append(ap)
-        elif isinstance(p, FuncDecl):
-            af = func_an.analyze_func(p, global_symtab)
-            if af is None:
-                raise RuntimeError(f"Internal compiler error: Func analyzer returned None for function '{p.name}'")
-            proc_an.check_calls(p)
-            analyzed_funcs.append(af)
+        if isinstance(p, (ProcDecl, FuncDecl)):
+            analyzed = routine_an.analyze(p)
+            (analyzed_procs if isinstance(p, ProcDecl) else analyzed_funcs).append(analyzed)
 
     # --- codegen ---
     # reuse func_table from analysis (already has all functions registered)

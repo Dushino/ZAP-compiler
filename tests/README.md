@@ -143,7 +143,7 @@ python3 tests/run_cases.py --accept FILE        # only the cases of one file, fo
 ```bash
 make measure                                                # the table of TEST_PLAN.md, chapter 1
 python3 tests/measure/measure.py coverage                   # lines and branches of every file
-python3 tests/measure/measure.py coverage sema_func         # the places of the branches that no test runs
+python3 tests/measure/measure.py coverage sema_routine      # the places of the branches that no test runs
 python3 tests/measure/measure.py messages                   # messages that no test expects
 python3 tests/measure/measure.py faults --count 300         # plants 300 faults, one at a time
 python3 tests/measure/measure.py faults --count 0 constfold # all possible faults of a file
