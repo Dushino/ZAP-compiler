@@ -29,12 +29,14 @@ class Message:
 
     # Does a test expect this message?
     def is_expected(self, expected: str) -> bool:
-        """The older tests can contain only the beginning of a message."""
+        """The whole expected message or its end behind ": " (a message inside of another one: "Error loading include 'x':
+        File not found: x"); a test can contain only the beginning of a message."""
+        endings = [expected] + [expected[found.end():] for found in re.finditer(": ", expected)]
         for count in range(len(self.parts), 0, -1):
             some = self.parts[:count]
             if count < len(self.parts) and sum(len(part or "") for part in some) < 12:
                 return False
-            if re.fullmatch("".join(".*" if part is None else re.escape(part) for part in some), expected):
+            if any(re.fullmatch("".join(".*" if part is None else re.escape(part) for part in some), ending) for ending in endings):
                 return True
         return False
 
@@ -86,8 +88,16 @@ def source_messages(directory: Path) -> list[Message]:
     return list(found.values())
 
 
+# Messages that no test can reach in a reasonable time, with the reason.
+UNTESTABLE = {
+    "Expression too long or nested too deeply: store a part of it in a variable":
+        "a RecursionError of Python: expressions are limited by the parser (PROG-8), so only thousands of nested statements reach "
+        "it, and they need minutes to compile",
+}
+
+
 # Messages that no test expects.
 def untested(messages: list[Message], expected: list[str]) -> list[Message]:
-    """In the order of the sources."""
+    """In the order of the sources; without those of UNTESTABLE."""
     texts = set(expected)
-    return [message for message in messages if not any(message.is_expected(text) for text in texts)]
+    return [message for message in messages if message.text not in UNTESTABLE and not any(message.is_expected(text) for text in texts)]

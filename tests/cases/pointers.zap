@@ -1,5 +1,20 @@
 ; Pointers: arithmetic, distances, pointers in fields.
 
+;; case parenthesis-missing-in-a-target  rule: PTR-7
+byte ^p
+proc main()
+    (p + 1 = 5
+end
+;; error 3:12: Expected ')' after expression
+
+;; case distance-of-constant-pointers-between-elements  rule: PTR-4
+const word ^P = $1000
+const word ^Q = $1001
+const word D = P - Q
+proc main()
+end
+;; error 3:12: The distance of the two pointers is no whole number of elements
+
 ;; case old-form-of-a-local-pointer  rule: PTR-1
 ; `^byte p` in a routine is `byte ^p`, for the first name only
 byte x = 5

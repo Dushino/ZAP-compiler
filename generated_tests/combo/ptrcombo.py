@@ -211,6 +211,8 @@ def main():
     for (d, m), v in sorted(rs.items()):
         print("REJ ", d, "--", m, "--", len(v), ", ".join(sorted(v)[:14]))
     print(f"{ok} results ok, {len(fails)} failures in {len(by)} cases, {len(rej)} cases rejected")
+    if fails:
+        sys.exit(1)
 
 
 if __name__ == '__main__':

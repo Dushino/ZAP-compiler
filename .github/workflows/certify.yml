@@ -1,0 +1,52 @@
+name: Certify
+
+# Every night: all checks of tests/certify.py (TEST_PLAN.md, chapter 2), with random programs of another seed every day.
+# `make tests` runs on every push (test.yml).
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+    inputs:
+      quick:
+        description: 'Only the quick checks (make certify QUICK=1)'
+        type: boolean
+        default: false
+
+jobs:
+  certify:
+    name: make certify (Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install cc65 toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cc65
+
+      - name: Install 6502 simulator
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install git+https://github.com/Dushino/6502_simulator.git
+          mkdir -p "$HOME/.local/bin"
+          ln -sf "$(command -v 6502-simulator)" "$HOME/.local/bin/6502_simulator"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run all checks
+        run: make certify ${{ inputs.quick && 'QUICK=1' || '' }}
+
+      - name: Keep the output of the checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: certify-output
+          path: tests/measure/out/certify/
+          retention-days: 14

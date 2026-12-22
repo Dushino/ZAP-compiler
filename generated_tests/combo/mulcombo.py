@@ -3,6 +3,7 @@
 for operands with limit values, in all 4 variants; compared with Python.  Even constants are on the left side.
 usage: mulcombo.py
 """
+import sys
 import concurrent.futures as cf, os
 from combo import OUT, run
 
@@ -55,6 +56,8 @@ def main():
                     failed.append(f'[{variant}] {text}: {got}, expected {want}')
     print(f'{total} products, {len(failed)} wrong')
     print('\n'.join(failed[:20]))
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == '__main__':

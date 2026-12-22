@@ -374,6 +374,7 @@ loops:word-loop-and-decimal-mode-in-assembler                42/4860 44/4862 36/
 modules:configuration-and-zero-page-start                    13/25 13/25 13/25 13/25
 modules:constructors-of-similar-module-names                 22/57 24/59 22/57 24/59
 modules:constructors-run-before-main                         69/121 81/133 69/121 71/123
+modules:dead-code-is-not-in-the-program                      35/101 39/103 24/81 26/83
 modules:enum-of-an-included-module-as-a-type                 38/64 38/64 22/42 22/42
 modules:export-changes-nothing                               27/48 27/48 21/40 21/40
 modules:file-loaded-once                                     38/77 38/77 38/77 38/77
@@ -390,6 +391,8 @@ modules:module-directive-with-a-comment-behind-it            15/32 15/32 15/32 1
 modules:module-with-a-private-name                           26/70 28/72 26/70 28/72
 modules:more-variables-than-the-zero-page-holds              1488/3885 1568/3965 1332/3651 1334/3653
 modules:noexport-outside-of-a-module                         24/38 24/38 24/38 24/38
+modules:only-instructions-of-the-6502                        - 87/592 - 61/403
+modules:optimisation-keeps-the-values                        81/1004 89/1012 68/783 70/785
 modules:pointers-beyond-the-zero-page                        148/267 158/278 140/255 142/258
 modules:private-name-in-an-asm-block                         29/60 29/60 29/60 29/60
 modules:private-name-of-one-module-only                      19/38 19/38 19/38 19/38
@@ -398,11 +401,13 @@ modules:private-names-in-two-modules                         35/66 35/66 35/66 3
 modules:private-names-of-similar-module-names                35/66 35/66 35/66 35/66
 modules:private-names-only                                   31/61 31/61 31/61 31/61
 modules:private-types-and-routines-of-two-modules            76/135 76/135 31/61 33/61
+modules:scalars-in-bss-when-the-zero-page-is-full            207/267 228/287 198/250 201/252
 modules:search-for-included-files                            35/77 35/77 35/77 35/77
 modules:string-in-an-asm-block-of-a-module                   38/53 38/53 38/53 38/53
 modules:struct-and-local-with-the-name-of-a-symbol           24/38 24/38 11/20 11/20
 modules:two-symbols-on-the-command-line                      15/25 15/25 15/25 15/25
 modules:unused-routines-and-variables-are-removed            16/20 16/20 16/20 16/20
+modules:where-the-variables-are                              111/138 123/148 108/135 111/137
 modules:zero-page-start-0                                    15/30 15/30 15/30 15/30
 pointers:address-binds-after-dereference-index-and-field     85/102 89/102 79/95 82/95
 pointers:address-in-a-word-and-in-a-pointer                  29/47 33/52 26/43 30/48
@@ -823,10 +828,12 @@ structs:fields-without-gaps                                  81/114 81/114 81/11
 structs:long-constant-part                                   123/347 123/347 123/347 123/347
 structs:nested-lists-and-run-time-values                     53/76 53/76 48/70 48/70
 structs:nested-values                                        83/124 87/128 83/124 87/128
+structs:older-form-of-a-port-field                           19/31 21/33 16/27 18/29
 structs:place-behind-the-first-page                          157/262 159/264 139/228 143/232
 structs:pointer-field-has-two-bytes                          28/42 32/46 28/42 30/44
 structs:pointer-field-of-an-element-behind-a-loop            51/96 53/98 42/74 44/76
 structs:pointer-fields                                       128/184 130/186 108/156 110/158
+structs:pointer-to-the-own-struct                            47/70 51/74 40/60 44/64
 structs:port-union                                           22/34 22/34 22/34 22/34
 structs:store-behind-a-pointer-to-the-struct-that-is-read    59/134 61/143 50/115 52/120
 structs:struct-of-255-bytes                                  17/28 17/28 14/24 14/24

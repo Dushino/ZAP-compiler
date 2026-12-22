@@ -1,5 +1,30 @@
 # Progress Tracker
 
+## Test base, step 20: `make certify` (2026-12-22)
+
+- `tests/certify.py` (`make certify`, `QUICK=1`, `CHECKS="…"`, `--list`) runs every check one after the other and prints the six
+  conditions of chapter 2 of TEST_PLAN.md: rules with their cases, messages with a test, cases confirmed by the interpreter, planted
+  faults, random programs (counted per version of the compiler, `tests/measure/out/certify.json`; seeded checks go on where the last
+  run stopped), damaged and changed programs; then the documentation, the fuzzers and all matrices with their runs against the
+  interpreter. The output of every check goes to `tests/measure/out/certify/`. Quick: 22 checks in 13 minutes.
+- The scripts of `generated_tests` end with status 1 when they find a failure (combo, storecombo, mulcombo, mathcheck, ptrcombo,
+  switchcombo, memcheck, check_docs, check_messages). check_messages.py finds a documented message also when the sources build it
+  from parts and values, or when a case expects it.
+- `.github/workflows/certify.yml` runs `make certify` every night (and on request, also quick) and keeps the output.
+- Condition 1: cases for PROG-1 (dead code is not in the program), PROG-2 (where the variables are, also with a full zero page),
+  PROG-6 (`-6502` uses no instruction of the 65C02) and PROG-7: 340 of 340 rules.
+- Condition 2: 0 of 243 messages without a test (49 before). Cases for 17 messages of the parser, the checks and the code generator
+  that a program reaches; the measuring tool counts the checks of the command line and messages inside of others ("Error loading
+  include 'x': File not found: x"); the 26 messages of states that the checks before them exclude are asserts now (names that begin
+  with `_`, a body behind `asm`, `port` with `static`, unknown fields in the code generator …), the dead branch at the end of
+  `_gen_assign` is gone. A configuration of the linker that is a folder gives the reason without the text of Python; one that is no
+  UTF-8 text is read (ld65 takes it).
+- Bug: an error of a struct was reported at the struct that contains it ("Unsupported field type 'BB'"), a struct that contains
+  itself got the same message. `_analyze_global_decls` reports the error of a declaration that waits for no other failed one, and
+  `_check_circle` sees the types of fields: "'NODE' depends on itself: NODE -> NODE" (STRUCT-3, reference).
+- Interpreter: modifiers that are not made for an enum, a struct or a field are errors (MODIF-7); "values wait for the right
+  operand" is a limit of the compiler, not of the language (like the math stack).
+
 ## Test base, step 19: retire the older tests (from 2026-12-22)
 
 - Measured with the reference of all suites: 451 branches and 222 lines of the compiler were reached only by older tests (204 of

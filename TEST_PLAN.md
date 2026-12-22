@@ -305,10 +305,16 @@ The order follows the risk: first where there is no model today.
       older tests noticed have cases now. `tests/pass` (364), `tests/fail` (271) and `run_tests.py` are deleted; `make tests` runs
       the cases and the programs; smallzp.py checks the programs, check_invariance.py the cases with small zero pages; 126 loose
       files of `generated_tests/` and `scripts/` are deleted.
-- [ ] **20. `make tests` (every change) and `make certify` (before a release):** the second one runs the long matrices, random
+- [x] **20. `make tests` (every change) and `make certify` (before a release):** the second one runs the long matrices, random
       programs, planted faults and the conditions of chapter 2. CI runs the first on every push, the second every night.
       Update CLAUDE.md (the rule "update its `.ref` to match the new simulator output" goes away), tests/README.md,
-      CONTRIBUTING.md.
+      CONTRIBUTING.md. (2026-12-22)
+      *Result:* `tests/certify.py` (`make certify`, `QUICK=1` in 13 minutes) prints the six conditions;
+      `.github/workflows/certify.yml` runs it every night. Every script of `generated_tests` ends with status 1 after a failure.
+      Conditions 1 (340 of 340 rules), 2 (0 of 243 messages without a test: 21 new cases, 26 internal states are asserts), 3
+      (1025 cases confirmed by the interpreter; the others contain assembler or depend on an address, the order of evaluation or a
+      limit of the compiler), 5 and 6 hold. Condition 4 does not hold yet: about 80 % of a sample of planted faults are noticed
+      (ToDo.md); every night tries another sample of 300.
 
 ## 5. Rules for the time in between
 

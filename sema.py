@@ -186,6 +186,11 @@ def _field_dimensions(field_ast, symtab, struct_registry) -> list[int]:
 _SCALAR_WIDTHS: dict[str, int] = {"BYTE": 1, "WORD": 2, "LONG": 4}
 
 
+class _TypeNotYet(SemanticError):
+    """A field has the type of a struct that is analysed later: compiler_pipeline._analyze_global_decls tries again and reports the
+    error of that struct or a circle of structs, never this one (the parser knows only the names of structs, unions and enums)."""
+
+
 class StructAnalyzer:
     """Analyzes and registers struct and union definitions: the fields of a struct follow each other, those
     of a union all begin at its offset 0.  Enum names are replaced by their base types before
@@ -210,7 +215,7 @@ class StructAnalyzer:
             elif nested is not None:
                 elem_width = nested.size
             else:
-                raise SemanticError(f"Unsupported field type '{base}' in {kind}", node=field_ast)
+                raise _TypeNotYet(f"struct '{base}' of a field of {kind} '{struct_def.name}' is not analysed yet", node=field_ast)
             array_sizes = _field_dimensions(field_ast, self.symtab, self.registry)
             offset: int = 0 if struct_def.is_union else size
             fields.append(StructFieldInfo(
@@ -356,10 +361,7 @@ class DeclarationAnalyzer:
             # PORT cannot be combined with CONST
             if decl.is_const:
                 raise SemanticError("PORT and CONST modifiers cannot be combined", node=d)
-            
-            # PORT cannot be combined with STATIC
-            if decl.is_static:
-                raise SemanticError("PORT and STATIC modifiers cannot be combined", node=d)
+            assert not decl.is_static, "STATIC is only for locals (checked above), PORT only for globals"
             
             # PORT requires an address specification (@)
             if d.address is None:
@@ -389,8 +391,7 @@ class DeclarationAnalyzer:
                 raise SemanticError("#ZP/#BSS modifiers cannot be used on const variables (consts have no storage)", node=d)
             if d.address is not None:
                 raise SemanticError("#ZP/#BSS modifiers cannot be used on fixed-address variables (@ address)", node=d)
-            if decl.is_port:
-                raise SemanticError("#ZP/#BSS modifiers cannot be combined with PORT", node=d)
+            assert not decl.is_port, "PORT has an address (checked above)"
         if force_bss and d.is_pointer and not d.array_sizes:
             raise SemanticError("#BSS modifier cannot be used on pointer scalars (pointer dereference requires zero-page indirect addressing)", node=d)
 

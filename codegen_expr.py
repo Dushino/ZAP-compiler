@@ -1575,8 +1575,7 @@ class CodeGen:
         Supports BYTE, WORD, and LONG arrays.
         """
         total_bytes: int = dst_sym.get_total_array_size()
-        if total_bytes == 0:
-            self._raise_error(f"Cannot copy array '{dst_sym.name}': size is unknown")
+        assert total_bytes > 0, "an array has at least one element (ARR-2)"
 
         self._emit_block_copy(self._get_label_for_symbol(src_sym), self._get_label_for_symbol(dst_sym), total_bytes)
 
@@ -1737,12 +1736,10 @@ class CodeGen:
         """Elements are laid out by their declared types; behind a string the array is filled with 0."""
         t: SemType = sym.type
         if isinstance(sym.init, StringInit):
-            if t.base != "BYTE" or t.is_pointer:
-                self._raise_error("String init only supported for byte arrays")
+            assert t.base == "BYTE" and not t.is_pointer, "sema accepts a string only for a byte array"
             text: list[int] = [ord(ch) for ch in sym.init.value] + [0]
             return self._data_label(text + [0] * (sym.get_total_array_size() - len(text)), "BYTE")
-        if not isinstance(sym.init, ListInit):
-            self._raise_error(f"Const {'array' if sym.is_array else 'struct'} '{sym.name}' has no initialization")
+        assert isinstance(sym.init, ListInit), "sema: a constant has an initializer"
         slots = self._init_slots(sym)
         if t.is_struct and not t.is_pointer:
             return self._data_label(self._slots_image(slots, t.width * prod(sym.array_dims or [])), "BYTE")
@@ -3577,7 +3574,7 @@ class CodeGen:
                 self._emit_block_copy(arr_label, dest_var, total_bytes)
             return
 
-        self._raise_error("Complex initializer pattern not supported")
+        raise AssertionError(f"an initializer is an expression, a list or a string, not {type(sym.init).__name__}")
 
 
     _EQUATE_ALIGN: int = 24  # column for '=' in equate lines
@@ -3744,10 +3741,7 @@ class CodeGen:
         result: list[int] = []
         for i, ch in enumerate(content):
             v = ord(ch)
-            if v > 255:
-                self._raise_error(
-                    f"String literal: character at position {i} exceeds byte range "
-                    f"(U+{v:04X}). Use \\x{v:02X} escape for byte values 0-255.")
+            assert v <= 255, "the tokenizer allows only ASCII and \\x escapes in strings (PROG-9)"
             result.append(v)
         return result
 
@@ -3767,9 +3761,7 @@ class CodeGen:
         ascii_buf: list[str] = []
         for ch in content:
             v = ord(ch)
-            if v > 255:
-                self._raise_error(
-                    f"String literal character U+{v:04X} exceeds byte range (0-255).")
+            assert v <= 255, "the tokenizer allows only ASCII and \\x escapes in strings (PROG-9)"
             if 0x20 <= v <= 0x7E and ch != '"':   # printable ASCII, not double-quote
                 ascii_buf.append(ch)
             else:
@@ -3811,8 +3803,7 @@ class CodeGen:
                 return
             
             # Const scalars
-            if sym.const_value is None:
-                self._raise_error(f"Constant '{sym.name}' has no value")
+            assert sym.const_value is not None, "sema gives every scalar constant its value"
             # Use assembler-level constant reference so generated assembly can reference it
             if sym.type.base == "WORD" or sym.type.is_pointer:
                 # Word/pointer constants: load low/high bytes using < and > operators
@@ -3881,8 +3872,7 @@ class CodeGen:
             current: Expr = current.array
         
         # current should now be an Identifier or FieldAccess
-        if not isinstance(current, (Identifier, FieldAccess)):
-            self._raise_error("Subscript base must be array identifier or field access")
+        assert isinstance(current, (Identifier, FieldAccess)), "an array is a name or a field, everything else is a pointer element"
         
         # Reverse to get correct order: [i, j, k]
         indices.reverse()
@@ -4863,8 +4853,7 @@ class CodeGen:
         if mode == "yind":
             ops = [f"({name})@={name}+{k}" if k < size else "#$00" for k in range(width)]
             return [o or (ops, terms[0]) for o in found]
-        if mode != "ptr" or not 0 <= off <= 256 - size:
-            self._raise_error("Unexpected address of an element")
+        assert mode == "ptr" and 0 <= off <= 256 - size, "_gen_location(address=True) gives (pointer),Y"
         ops = [f"({name})@={name}+{off + k}" if k < size else "#$00" for k in range(width)]
         index = self._constant_indices.setdefault(off, IntLiteral(off))
         return [o or (ops, (index, 1)) for o in found]
@@ -5254,8 +5243,7 @@ class CodeGen:
         """Raises a compile error for an unknown field."""
         obj_t: SemType = self.tc_check(expr.object).sem_type
         info: StructFieldInfo | None = obj_t.struct_info.get_field(expr.field) if obj_t.struct_info else None
-        if info is None:
-            self._raise_error(f"Field '{expr.field}' not found in struct '{obj_t.base}'")
+        assert info is not None, "sema rejects an unknown field (STRUCT-8)"
         return info
 
     # Address of an object as (label, pointer, offset, terms).
@@ -5295,8 +5283,7 @@ class CodeGen:
             for k, index in enumerate(indices):
                 scale: int = size
                 for d in dims[k + 1:]:
-                    if d is None:
-                        self._raise_error("Multi-dimensional array dimensions must be known")
+                    assert d is not None, "only the first dimension of a pointer is unknown"
                     scale *= d
                 n: int | None = self._try_eval_const(index, 2)        # (EXPR-5: an index has 16 bits)
                 if n is not None:
@@ -5785,10 +5772,7 @@ class CodeGen:
             # Get the type of the struct we're accessing
             parent_type = self.tc_check(current_expr.object).sem_type
             
-            from errors import SemanticError
-            if not parent_type.is_struct or parent_type.struct_info is None:
-                raise SemanticError(f"Field access on non-struct type: {parent_type.base}", node=current_expr)
-            
+            assert parent_type.is_struct and parent_type.struct_info is not None, "sema: a field belongs to a struct"
             struct_info: StructInfo = parent_type.struct_info
             
             # Find this field's offset in the parent struct
@@ -5798,8 +5782,7 @@ class CodeGen:
                     field_info = f
                     break
             
-            if field_info is None:
-                raise SemanticError(f"Field '{current_expr.field}' not found in struct '{struct_info.name}'", node=current_expr)
+            assert field_info is not None, "sema rejects an unknown field (STRUCT-8)"
             
             total_offset += field_info.offset
             current_expr = current_expr.object
@@ -7305,29 +7288,23 @@ class CodeGen:
 
         # RHS → A (BYTE), A/X (WORD / pointer) or MATH0 (LONG)
         self._gen_store_value(lhs_t, rhs, rhs_t)
-
-        if isinstance(lhs, Identifier):
-
-            sym: Symbol = self.current_symtab.lookup(lhs.name)
-            asm: str = sym.asm_name()
-            if sym.type.base == "BYTE" and not sym.type.is_pointer:
-                self.emit(f"\tSTA {asm}")
-            elif sym.type.is_long:
-                # Expect result in MATH0
-                self.emit(f"\tLDA MATH0")
-                self.emit(f"\tSTA {asm}")
-                self.emit(f"\tLDA MATH0+1")
-                self.emit(f"\tSTA {asm}+1")
-                self.emit(f"\tLDA MATH0+2")
-                self.emit(f"\tSTA {asm}+2")
-                self.emit(f"\tLDA MATH0+3")
-                self.emit(f"\tSTA {asm}+3")
-            else:
-                self.emit(f"\tSTA {asm}")
-                self.emit(f"\tSTX {asm}+1")
-            return
-
-        self._raise_error(f"Assignment target type not supported: {type(lhs).__name__}")
+        sym: Symbol = self.current_symtab.lookup(lhs.name)
+        asm: str = sym.asm_name()
+        if sym.type.base == "BYTE" and not sym.type.is_pointer:
+            self.emit(f"\tSTA {asm}")
+        elif sym.type.is_long:
+            # Expect result in MATH0
+            self.emit(f"\tLDA MATH0")
+            self.emit(f"\tSTA {asm}")
+            self.emit(f"\tLDA MATH0+1")
+            self.emit(f"\tSTA {asm}+1")
+            self.emit(f"\tLDA MATH0+2")
+            self.emit(f"\tSTA {asm}+2")
+            self.emit(f"\tLDA MATH0+3")
+            self.emit(f"\tSTA {asm}+3")
+        else:
+            self.emit(f"\tSTA {asm}")
+            self.emit(f"\tSTX {asm}+1")
 
     # Generate a SWITCH: selector evaluated once and kept in A (BYTE), A/X (WORD) or in
     # memory / MATH0 (LONG); case values compared as immediates, grouped by their high bytes.
@@ -7873,13 +7850,8 @@ class CodeGen:
 
             if sem_type.is_struct and not sem_type.is_pointer:
                 struct_info = sem_type.struct_info
-                if struct_info is None:
-                    self._raise_error(f"Cannot determine size of struct parameter '{pname}'")
+                assert struct_info is not None and 0 < struct_info.size <= 255, "sema: a struct has 1 to 255 bytes (STRUCT-2)"
                 struct_size = struct_info.size
-                if struct_size <= 0:
-                    self._raise_error(f"Cannot determine size of struct parameter '{pname}'")
-                if struct_size > 255:
-                    self._raise_error(f"Struct parameter '{pname}' is too large ({struct_size} bytes)")
 
                 if isinstance(arg, StructLiteral):
                     slots: list[Slot] = self._literal_slots(arg, struct_info)
@@ -8278,7 +8250,7 @@ class CodeGen:
             return
 
 
-        self._raise_error(f"Unhandled statement type: {type(stmt).__name__}")
+        raise AssertionError(f"the parser makes no statement {type(stmt).__name__}")      # (.incbin only outside of routines)
 
     def gen_func(self, func: AnalyzedFunc) -> None:
         """Generate assembly for a function body.

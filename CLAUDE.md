@@ -33,6 +33,9 @@ make tests
 make cases
 make cases CASES="initializers:string*"
 
+# Everything before a release: the conditions of chapter 2 of TEST_PLAN.md, matrices, fuzzers, random programs, planted faults
+make certify                    # several hours; QUICK=1: about 20 minutes; CHECKS="rules random": some checks
+
 # Clean all generated artefacts
 make clean
 ```
@@ -63,6 +66,9 @@ name cannot). The runner compiles a case without `-cfg` / `-ZPSTART` with `-cfg 
 `python3 tests/check_damage.py [--count N] [--seed S] [CASES]` (~15 s) deletes, doubles, exchanges or replaces tokens of the cases: an
 error with a place or code that ca65 / ld65 accept, never a Python exception; differences with the interpreter are listed. Run it
 after changing the parser or the checks.
+`make certify` (`tests/certify.py`, `--list` shows its checks) runs all checks below one after the other and prints the six conditions of
+chapter 2 of TEST_PLAN.md; the output of every check is in `tests/measure/out/certify/`, a CI workflow runs it every night. A new
+matrix or fuzzer belongs into its list, and every script of `generated_tests` ends with status 1 when it finds a failure.
 `make measure` prints what the tests are worth; `python3 tests/measure/measure.py coverage FILE` lists branches without a test, `… messages` messages
 without a test, `… faults --count 0 FILE` planted faults that nobody notices (`--suite cases` = the cases and `tests/programs`, a fixed
 choice of programs of the matrices, of loopfuzz.py and of loopmix.py judged by the interpreter; `tests/programs/make_programs.py` writes them again

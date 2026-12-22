@@ -119,9 +119,11 @@ def checked_values(test: Test) -> int:
 
 # Messages that the tests expect.
 def expected_messages(tests: list[Test]) -> list[str]:
-    """Complete lines of the cases."""
+    """Complete lines of the cases and of the checks of the command line (their regular expressions without the backslashes)."""
     messages: list[str] = []
     for test in tests:
         if test.case:
             messages += test.case.messages
+        if test.cli:
+            messages += [re.sub(r"\\(.)", r"\1", line) for line in test.cli.output.split("\\n")]
     return [re.sub(r"^.*?\d+:\d+: (?:error|warning|info): ", "", message).strip() for message in messages if message.strip()]

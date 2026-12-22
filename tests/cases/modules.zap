@@ -1414,6 +1414,128 @@ proc main()
 end
 ;; expect a = {0, 1, 0, 1, 2, 3, 4, 5, 8, 9, 10, 11}, b = {2, 3, 4, 5, 6, 7, 6, 7, 8, 9, 10, 11}, c = {0, 1, 2, 170, 170, 170, 170, 7, 8, 9, 10, 11}
 
+;; case dead-code-is-not-in-the-program  rule: PROG-1
+; nothing stores to 710 to 713 ($2C6 to $2C9): the statements behind return, continue and break and the branch of a false constant are gone
+const byte DEBUG = 0
+byte n = 0
+proc count()
+    n += 1
+    return
+    POKE(710, 15)
+end
+proc main()
+    byte i
+    count()
+    if DEBUG
+        POKE(711, 15)
+    end
+    for i = 0 to 3
+        n += 2
+        continue
+        POKE(712, 15)
+    end
+    while 1
+        break
+        POKE(713, 15)
+    end
+end
+;; expect n = 7
+;; code * =0 \$0?2C[6-9]\b|\b71[0-3]\b
+
+;; case where-the-variables-are  rule: PROG-2
+; cfg/my_atari.cfg puts the program (with its constant data) in front of BSS
+struct Pair
+    byte x
+    byte y
+end
+const byte TABLE[3] = {1, 2, 3}
+byte a = 1
+word b = 2
+byte arr[4]
+Pair pt
+byte scalars_in_zero_page = 0
+byte array_in_bss = 0
+byte struct_in_bss = 0
+byte table_in_the_program = 0
+proc main()
+    arr[0] = a
+    pt.x = LOW(b)
+    pt.y = TABLE[1]
+    scalars_in_zero_page = (@a < 256) + (@b < 256)
+    array_in_bss = @arr >= 256
+    struct_in_bss = @pt >= 256
+    table_in_the_program = @TABLE < @arr
+end
+;; expect scalars_in_zero_page = 2, array_in_bss = 1, struct_in_bss = 1, table_in_the_program = 1
+
+;; case scalars-in-bss-when-the-zero-page-is-full  rule: PROG-2
+; 6 bytes of zero page for 8 words: some of them are in the zero page, the others in BSS
+;; flags -ZPSTART 250
+word w1 = 1
+word w2 = 2
+word w3 = 3
+word w4 = 4
+word w5 = 5
+word w6 = 6
+word w7 = 7
+word w8 = 8
+byte zero_page_used = 0
+byte bss_used = 0
+proc main()
+    byte inside
+    inside = (@w1 < 256) + (@w2 < 256) + (@w3 < 256) + (@w4 < 256) + (@w5 < 256) + (@w6 < 256) + (@w7 < 256) + (@w8 < 256)
+    zero_page_used = inside > 0
+    bss_used = inside < 8
+end
+;; expect zero_page_used = 1, bss_used = 1
+
+;; case only-instructions-of-the-6502  rule: PROG-6
+; the same program uses STZ, (zp) and INC A on the 65C02
+;; only 6502, 6502-O1
+byte arr[8]
+byte n = 0
+word w = 0
+byte ^p
+proc main()
+    byte i
+    p = @arr
+    for i = 0 to 8
+        arr[i] = 0
+    end
+    p^ = 7
+    n = p^ + 1
+    w = 0
+    while n < 20
+        n += 1
+        w += n
+    end
+end
+;; expect arr = {7, 0, 0, 0, 0, 0, 0, 0}, n = 20, w = 174
+;; code * =0 ^\s+(STZ|BRA|PHX|PHY|PLX|PLY|TRB|TSB|INA|DEA|STP|WAI)\b
+;; code * =0 \((_\w+|\$[0-9A-F]+)\)$
+;; code * =0 ^\s+(INC|DEC)(\s+A)?$
+
+;; case optimisation-keeps-the-values  rule: PROG-7
+byte a = 5
+byte b = 0
+word total = 0
+byte last = 0
+func byte twice(byte v)
+    return v + v
+end
+proc main()
+    byte i
+    for i = 0 to 10
+        b = a
+        a = b + 1
+        if a == b + 1
+            total += twice(i)
+        end
+        last = i
+    end
+end
+;; expect a = 15, b = 14, total = 90, last = 9
+
 ;; case unknown-option-for-the-processor  rule: PROG-4
 ; from the older test 149: the option for the 6502 is -6502
 ;; flags --cpu 6502

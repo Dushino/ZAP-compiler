@@ -30,12 +30,12 @@ def parse_ld65_cfg(filepath: str) -> dict:
         'zp_size':  int|None   — resolved size of ZP memory area
     """
     try:
-        with open(filepath, encoding='utf-8-sig') as f:
+        with open(filepath, encoding='utf-8-sig', errors='replace') as f:     # (ld65 takes any bytes in comments)
             text = f.read()
     except FileNotFoundError:
         raise CfgParseError(f"Linker config file not found: {filepath}")
-    except Exception as e:
-        raise CfgParseError(f"Cannot read linker config file '{filepath}': {e}")
+    except OSError as e:
+        raise CfgParseError(f"Cannot read linker config file '{filepath}': {e.strerror}")
 
     # Strip comments (# ... to end of line, but not inside quotes)
     text = _strip_comments(text)

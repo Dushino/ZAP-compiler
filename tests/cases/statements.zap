@@ -1,5 +1,34 @@
 ; Statements for the control flow: if, switch, while, repeat, break, continue (the for loop is in loops.zap).
 
+;; case number-as-a-target  rule: EXPR-4
+byte x
+proc main()
+    5 = x
+end
+;; error 3:5: Expected identifier or '(' in assignment target
+
+;; case until-without-repeat  rule: WHILE-2
+proc main()
+    until 1
+end
+;; error 2:5: Unexpected block terminator UNTIL
+
+;; case else-without-if  rule: IF-1
+proc main()
+    else
+end
+;; error 2:5: Unexpected block terminator ELSE
+
+;; case statement-before-the-first-case  rule: SWITCH-6
+byte x
+proc main()
+    switch x
+        x = 1
+        case 1
+    end
+end
+;; error 4:9: SWITCH requires CASE or DEFAULT before statements
+
 ;; case switch-without-cases  rule: SWITCH-7
 ; The grammar allows a switch without labels, as C does: the value is evaluated, nothing else happens.
 byte calls = 0

@@ -11,13 +11,14 @@ We encourage all users of this software to contribute to humanitarian efforts in
 Every program of the tests compiles in **four variants** (default 65C02, `-6502`, `-O1`, and `-6502 -O1`) to catch regressions across
 the full matrix of supported targets. There are two kinds:
 
-- the **cases** in `tests/cases/` (1106): many small programs in one file with the expected result next to the source, written from
+- the **cases** in `tests/cases/` (1135): many small programs in one file with the expected result next to the source, written from
   the numbered rules of `tests/RULES.md`, see [Cases](#cases);
 - the **programs** in `tests/programs/` (291): generated and long systematic programs without expected values in the file, judged by
   the reference interpreter, see [Measuring the tests](#measuring-the-tests).
 
 The older tests (`tests/pass/`, `tests/fail/`) were retired in step 19 of `TEST_PLAN.md`: their ideas became cases, their long
-programs became programs. The CI workflow runs `make tests` on every push and pull request.
+programs became programs. The CI workflow runs `make tests` on every push and pull request, `make certify` every night (see
+[Before a release](#before-a-release)).
 
 ## Cases
 
@@ -219,6 +220,7 @@ tests/
 ├── check_reference.py   The compiler against the reference interpreter (cases, programs, random programs, matrices)
 ├── check_invariance.py  Changes of the cases that must not change their results
 ├── check_damage.py      Damaged cases: an error with a place or code that the assembler accepts
+├── certify.py        All checks before a release (make certify)
 ├── metrics.lst       Recorded size and speed of all cases and programs
 ├── measure/          Coverage, planted faults, messages without a test
 └── zapref/           The reference interpreter
@@ -248,6 +250,33 @@ python3 tests/run_cases.py --keep DIR loops     # keeps the sources, the generat
 ```
 
 On Windows: `make.bat tests`, and `make.bat test loops` for some cases.
+
+## Before a Release
+
+`make certify` (`python3 tests/certify.py`) checks the six conditions of chapter 2 of [TEST_PLAN.md](../TEST_PLAN.md) and runs the long
+matrices, the fuzzers and random programs, one check after the other (several hours; Linux or macOS, Python 3.14):
+
+```bash
+make certify                        # everything
+make certify QUICK=1                # fewer programs and faults, without the long matrices (about 20 minutes)
+make certify CHECKS="rules random"  # only some checks: names, beginnings of names or groups
+python3 tests/certify.py --list     # the checks and their commands
+```
+
+| Condition | Checks |
+|---|---|
+| 1. every rule has a case for what it allows and for what it forbids | `run_cases.py --rules` |
+| 2. every message has a test, unreachable ones are `assert`s | `measure.py messages`, `check_messages.py` (the documented messages exist) |
+| 3. the expected values are confirmed by the interpreter | the cases, `check_reference.py programs`, `check_reference.py --all cases` (prints why a case cannot be compared: assembler, a result that depends on an address or on the order of evaluation) |
+| 4. every planted fault is noticed or harmless | `measure.py faults --suite cases` (300 faults, another sample in every run) |
+| 5. random programs find no difference | `check_reference.py --random` with every profile |
+| 6. no exception, no code that ca65 / ld65 reject | `check_damage.py`, `check_invariance.py` (also with small zero pages), `smallzp.py` |
+
+Then come the documentation (`check_docs.py`, `check_directives.py`), the fuzzers of `generated_tests/flow` and the matrices of
+`generated_tests/combo` with their runs against the interpreter (`check_reference.py --matrix`). The output of every check is in
+`tests/measure/out/certify/NAME.txt`. Checks with random programs continue where the last run stopped
+(`tests/measure/out/certify.json`), so every run tries new programs; condition 5 prints how many random programs ran without a
+difference since the compiler changed last. The workflow `.github/workflows/certify.yml` runs it every night and keeps the output.
 
 ## Adding New Tests
 

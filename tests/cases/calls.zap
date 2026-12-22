@@ -1,5 +1,27 @@
 ; Calls of procedures and functions: the checks of their arguments.
 
+;; case call-of-a-field  rule: CALL-2
+byte x
+proc main()
+    x.y(2)
+end
+;; error 3:8: Call target must be identifier
+
+;; case number-as-the-type-of-a-result  rule: CALL-3
+func 5 f()
+    return 1
+end
+proc main()
+end
+;; error 1:6: Expected type for function return, got number
+
+;; case number-as-the-type-of-a-parameter  rule: CALL-2
+proc f(5 x)
+end
+proc main()
+end
+;; error 1:8: Expected type for parameter, got number
+
 ;; case wide-argument-in-a-function  rule: CALL-6
 ; The same check as in a procedure.
 word total = 1000

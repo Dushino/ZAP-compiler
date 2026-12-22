@@ -303,12 +303,17 @@ def main():
         commented = list(ex.map(check_comment, [j for b in todo for j in commented_errors(b)]))
     for path, line, text, st, err in commented:
         print(f"{'rejected ' if st != 'ok' or err else 'ACCEPTED '}{os.path.relpath(path, ROOT)}:{line}: {text[:90]}  => {(err or '')[:90]}")
+    problems = count['FAIL']
     for f in files:
         for line, msg in command_lines(f):
             print(f"COMMAND  {os.path.relpath(f, ROOT)}:{line}: {msg}")
+            problems += 1
         for line, link in broken_links(f):
             print(f"LINK     {os.path.relpath(f, ROOT)}:{line}: no such file or heading: {link}")
+            problems += 1
     print(len(todo), 'blocks:', count)
+    if problems:
+        sys.exit(1)
 
 
 if __name__ == '__main__':

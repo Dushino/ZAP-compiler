@@ -1,5 +1,11 @@
 ; Declarations: modifiers and the places where they are possible.
 
+;; case name-without-a-type  rule: DECL-1
+counter
+proc main()
+end
+;; error 1:1: Expected declaration, PROC, FUNC, STRUCT, or UNION, got identifier 'COUNTER'
+
 ;; case local-port  rule: PORT-3
 proc main()
     port byte colour @$D012

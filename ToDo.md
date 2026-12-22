@@ -631,6 +631,28 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
     and `_plan_small()`, which yield only counters; `_gen_step()` gets the variable of planned pointers or a counter of `gen_for`);
     `_in_call()` skips an argument None, but `_fill_default_args()` fills every omitted argument of a routine and the built-in
     functions reject an empty one. Remove both
+[x] (DONE 2026-12-22) **Step 20**: `make certify` (tests/certify.py) checks the conditions of chapter 2 of TEST_PLAN.md and runs the long matrices and
+    random programs; the scripts of `generated_tests` end with status 1 when they find a failure (combo, storecombo, mulcombo,
+    ptrcombo, switchcombo, memcheck, check_docs, check_messages); a nightly workflow runs it
+[x] (DONE 2026-12-22: `modules.zap:dead-code-is-not-in-the-program`, `…where-the-variables-are`, `…scalars-in-bss-when-the-zero-page-is-full`, `…only-instructions-of-the-6502`, `…optimisation-keeps-the-values`) Condition 1 of chapter 2 (step 20): PROG-1, PROG-2, PROG-6 and PROG-7 have no case for what they allow
+[x] (DONE 2026-12-22: 0 of 243; 17 + 4 cases, 2 checks of the command line, 26 asserts with the reason why the state cannot occur, one message in `messages.UNTESTABLE`: the RecursionError of Python) Condition 2 of chapter 2 (step 20): 49 of 271 messages are expected by no test (`measure.py messages`): a case for every message
+    that a program can reach, an `assert` (or a message of the parser that is already reported elsewhere) for the others; prove
+    each one unreachable before it becomes an `assert`
+[x] (DONE 2026-12-22: `_first_without_failed()`, `_needs()`; `structs.zap:struct-that-contains-itself`, `…structs-that-contain-each-other`, `…error-of-a-struct-inside-of-another-one`) **A struct with an error of its own is reported at the struct that contains it** (found in step 20 with the untested message
+    "Unsupported field type"): `struct Aa / Bb b / end` + `struct Bb / byte x[0] / end` says "Unsupported field type 'BB' in struct"
+    at `Aa` instead of the size error of `Bb`; a struct that contains itself (`struct Aa / Aa a / end`, also through another one)
+    gets the same message. `_analyze_global_decls` reports the first item that failed, and `_check_circle` does not see the
+    types of fields. Report the error of an item that waits for no other failed one, and a circle of structs as a circle (CONST-10)
+[x] (DONE 2026-12-22) `measure.py`: `version_of` still reads `tests/pass` and `tests/fail`, the docstring names the suite `old` (both gone in step 19)
+[ ] Condition 4 of chapter 2 (step 20): planted faults that no test notices. `make certify QUICK=1` (seed 198001, 40 faults): 31 of
+    39 noticed, 7 "nothing changed" (asm_flow `_known_tests` 984, ast_walker `walk_stmt` 262, codegen `gen_vars_block` 3322,
+    `_gen_low_arithmetic` 5896, `_emit_call_args` 7783, compiler_pipeline 1917, compound_assign `_Target.place` 62), 1 "not run"
+    (codegen `_gen_assign` 7281). Second quick run (seed 198041): 34 of 40; not run: codegen `_is_plain_index_expr` 4672,
+    `_gen_rshift` 6547, parser `parse_declaration` 831; nothing changed: codegen `_expr_may_read_indirectly` 705, codegen_loops
+    `_for_range` 1055, compiler_pipeline `_liveness_block` 821. Every night another sample of 300: a case for each, or a proof
+    that it changes nothing (harmless.lst)
+[ ] A program with thousands of nested statements needs minutes (9000 nested `if`: about 3 minutes; found in step 20 while
+    looking for a way to reach the RecursionError): find the quadratic part. No limit of the nesting of statements is documented
 [ ] The code generator is still quadratic in a long chain `a + b + c + …`: `_gen_expr_node()` and `_unsigned_operand()` substitute and fold
     every part again at every level, `_contains_address()` walks it again (a sum of 1000 terms: 11 s); remember the folded parts by id
 [x] (DONE 2026-12-22: `ProcTable` and `FuncTable` share `_RoutineTable`, one routine per name, hidden procedures in `private` like the functions; namecombo.py unchanged) `ProcTable` keeps several procedures of one name, but `module_names.py` makes every name unique before: the lookup by file and the export checks look dead (step 13)

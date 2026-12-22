@@ -1649,8 +1649,10 @@ def _analyze_global_decls(program, global_symtab, struct_registry, decl_an) -> N
             except SemanticError:
                 failed.append((analyze, node))
         if len(failed) == len(pending):
-            _check_circle([node for _, node in failed])
-            failed[0][0](failed[0][1])
+            nodes = [node for _, node in failed]
+            _check_circle(nodes)
+            analyze, node = failed[_first_without_failed(nodes)]
+            analyze(node)
         pending = failed
 
 
@@ -1664,16 +1666,34 @@ def _names_in(node: Any) -> set[str]:
     return set().union(*(_names_in(getattr(node, f.name)) for f in fields(node))) if is_dataclass(node) else set()
 
 
+# Name of a global declaration that _analyze_global_decls analyses.
+def _decl_name(d: Any) -> str:
+    """An enum, a struct, a union or one declarator."""
+    return (d.declarators[0] if isinstance(d, Declaration) else d).name.upper()
+
+
+# Names that a declaration needs before it can be analysed.
+def _needs(d: Any) -> set[str]:
+    """Of a variable only its sizes and its address; of a struct also the types of its fields that are no pointers."""
+    if isinstance(d, Declaration) and not _is_scalar_const(d):
+        return _names_in([(x.array_sizes, x.address) for x in d.declarators])
+    if isinstance(d, StructDef):
+        return _names_in(d) | {f.type.base.upper() for f in d.fields if not f.type.is_pointer}
+    return _names_in(d)
+
+
+# The first of the declarations that failed that waits for none of the others: its own error is the cause.
+def _first_without_failed(declarations: list) -> int:
+    """0 when each one waits for another one (_check_circle() found no circle then)."""
+    names = {_decl_name(d) for d in declarations}
+    return next((k for k, d in enumerate(declarations) if not (_needs(d) - {_decl_name(d)}) & names), 0)
+
+
 # Declarations whose values depend on each other.
 def _check_circle(declarations: list) -> None:
     """declarations: those that could not be analysed.  Without a circle the first one reports what is missing."""
-    by_name = {(d.declarators[0] if isinstance(d, Declaration) else d).name.upper(): d for d in declarations}
-
-    def evaluated(d: Any) -> Any:
-        """The parts that need their values now: of a variable only its sizes and its address."""
-        return [(x.array_sizes, x.address) for x in d.declarators] if isinstance(d, Declaration) and not _is_scalar_const(d) else d
-
-    uses = {name: sorted((_names_in(evaluated(d)) & by_name.keys()) - {name} | ({name} if isinstance(d, Declaration) and name in _names_in(evaluated(d)) else set()))
+    by_name = {_decl_name(d): d for d in declarations}
+    uses = {name: sorted((_needs(d) & by_name.keys()) - {name} | ({name} if isinstance(d, (Declaration, StructDef)) and name in _needs(d) else set()))
             for name, d in by_name.items()}
     for first in by_name:
         path, seen = [(first, iter(uses[first]))], {first}

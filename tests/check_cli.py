@@ -21,7 +21,7 @@ import run_cases as runner
 
 @dataclass
 class Cli:
-    """One call of the compiler.  {NAME} in an argument is the path of NAME in the folder of the check."""
+    """One call of the compiler.  {NAME} (without spaces) in an argument or a file is the path of NAME in the folder of the check."""
     name: str
     args: list[str]
     status: int
@@ -48,6 +48,10 @@ CHECKS = [
     Cli("wrong-option", ["--fast", "{p.zap}"], 1, r"<cli>:1:1: error: Unknown option '--fast'\nUsage: zapc .*\n", {"p.zap": PROGRAM}),
     Cli("configuration-that-does-not-exist", ["-cfg", "{nothing.cfg}", "{p.zap}"], 1, r"<cli>:1:1: error: Linker config file not found: nothing\.cfg\n",
         {"p.zap": PROGRAM}),
+    Cli("configuration-that-is-a-folder", ["-cfg", "{cfg}", "{p.zap}"], 1,
+        r"<cli>:1:1: error: Cannot read linker config file 'cfg': (Is a directory|Permission denied)\n", {"p.zap": PROGRAM, "cfg/x": b""}),
+    Cli("configuration-that-is-not-utf-8", ["-cfg", "{z.cfg}", "{p.zap}", "-o", "{p.s}"], 0, r"",
+        {"p.zap": PROGRAM, "z.cfg": b"# caf\xe9\nMEMORY {\n    ZP: start = $0082, size = $007E;\n}\nSEGMENTS {\n    ZEROPAGE: load = ZP, type = zp;\n}\n"}, ["p.s"]),
     Cli("configuration-without-a-zero-page", ["-cfg", "{z.cfg}", "{p.zap}"], 1, r"<cli>:1:1: error: Cannot resolve ZEROPAGE start address .*\n",
         {"p.zap": PROGRAM, "z.cfg": b"MEMORY {\n}\n"}),
     Cli("code-in-the-current-folder", ["{p.zap}", "-o", "p.s"], 0, r"", {"p.zap": PROGRAM}, ["p.s"], here=True),
@@ -60,8 +64,9 @@ CHECKS = [
 def check(cli: Cli, compiler, folder: Path) -> list[str]:
     """The problems, nothing when it is right."""
     folder.mkdir(parents=True, exist_ok=True)
-    path = lambda text: re.sub(r"\{([^}]+)\}", lambda m: str(folder / m[1]), text)
+    path = lambda text: re.sub(r"\{([^}\s]+)\}", lambda m: str(folder / m[1]), text)
     for name, data in cli.files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_bytes(path(data.decode("latin-1")).encode("latin-1"))
     args = [path(arg) for arg in cli.args]
     before = os.getcwd()

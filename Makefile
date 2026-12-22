@@ -88,7 +88,7 @@ tests: clean
 
 # The small cases in tests/cases: `make cases`, `make cases CASES="loops:step* initializers"`
 RUN_CASES = python3 tests/check_runner.py && python3 tests/check_cli.py && python3 tests/run_cases.py $(if $(JOBS),--jobs $(JOBS)) $(CASES)
-.PHONY: cases metrics measure
+.PHONY: cases metrics measure certify
 cases:
 	@$(RUN_CASES)
 
@@ -101,6 +101,12 @@ metrics:
 # What the tests are worth: coverage, messages, planted faults (see tests/README.md)
 measure:
 	@python3 tests/measure/measure.py
+
+
+# Everything before a release, the conditions of chapter 2 of TEST_PLAN.md (several hours):
+# `make certify`, `make certify QUICK=1` (about 20 minutes), `make certify CHECKS="rules random"`
+certify:
+	@python3 tests/certify.py $(if $(QUICK),--quick) $(CHECKS)
 
 
 # --------------------------------------------------------------------------

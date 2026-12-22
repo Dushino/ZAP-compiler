@@ -526,6 +526,8 @@ def main():
                 if got != want:
                     fails.setdefault((ctx, text(e)), []).append((v or 'default', want, got))
     print(f"checked {total} results, {len(fails)} failing (context, expression), {len(errors)} build errors")
+    if fails or errors:
+        sys.exit(1)
     for e in sorted(errors):
         print("ERR", e)
 

@@ -325,8 +325,6 @@ class Parser:
             field_name: str = self.cur.value
             field_name_line: int = self.cur.line
             field_name_col: int = self.cur.col
-            if field_name.startswith('_'):
-                self.error("Field names cannot start with underscore")
             if field_name in seen_names:
                 raise SyntaxError(
                     f"Duplicate field '{field_name}' in {kind_name} '{type_name}'",
@@ -473,8 +471,6 @@ class Parser:
             if self.cur.type != TOK_IDENT:
                 self.error("Expected enum member name or END")
             item_name: str = self.cur.value
-            if item_name.startswith('_'):
-                self.error("Enum member names cannot start with underscore")
             self.expect(TOK_IDENT)
             item_value = None
             if self.cur.type == TOK_EQU:
@@ -554,8 +550,7 @@ class Parser:
 
         # #asm proc: body was consumed by tokenizer as a raw ASM_BLOCK token
         if pure_asm:
-            if self.cur.type != TOK_ASM_BLOCK:
-                self.error("Expected assembly body after #asm")
+            assert self.cur.type == TOK_ASM_BLOCK, "the tokenizer reads the body behind #asm"
             asm_body: str = self.cur.value
             self.advance()
             self.current_proc_name = None
@@ -688,8 +683,7 @@ class Parser:
 
         # #ASM func: consume raw assembly block token and return without parsing body
         if pure_asm:
-            if self.cur.type != TOK_ASM_BLOCK:
-                self.error("Expected assembly body after #asm")
+            assert self.cur.type == TOK_ASM_BLOCK, "the tokenizer reads the body behind #asm"
             asm_body: str = self.cur.value
             self.advance()
             line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
@@ -813,10 +807,9 @@ class Parser:
                 is_static = True
             elif self.cur.value.upper() == "VOLATILE":
                 is_volatile = True
-            elif self.cur.value.upper() == "PORT":
-                is_port = True
             else:
-                self.error("Unsupported type modifier")
+                assert self.cur.value.upper() == "PORT", "tokenizer.TYPEMOD has four words"
+                is_port = True
             self.advance()
 
         # C-style per-declarator pointers: ^ goes with each declarator name, not the type.
@@ -862,8 +855,6 @@ class Parser:
 
             # ident
             name: str = self.cur.value
-            if name.startswith('_'):
-                self.error("Variable names cannot start with underscore")
             decl_line: int = self.cur.line
             decl_col: int = self.cur.col
             self.expect(TOK_IDENT)
@@ -1650,8 +1641,7 @@ class Parser:
         if self.cur.type == TOK_KEYWORD:
             if self.cur.value == "ASM":
                 self.advance()
-                if self.cur.type != TOK_ASM_BLOCK:
-                    self.error("Expected ASM block after ASM")
+                assert self.cur.type == TOK_ASM_BLOCK, "the tokenizer reads the block behind asm"
                 block_text: str = self.cur.value
                 if self.handler_blocks is not None:
                     self._check_no_rti(self.cur)

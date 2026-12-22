@@ -563,7 +563,7 @@ The sign behind the number says what the tests have to show:
 ### [Constraints](../docs/ZAP_LANGUAGE_REFERENCE.md#constraints)
 
 - **STRUCT-2** (+-) A struct has 1 to 255 bytes.
-- **STRUCT-3** (+-) A field is a `byte`, `word`, `long`, pointer, struct or an array of them; another type is an error.
+- **STRUCT-3** (+-) A field is a `byte`, `word`, `long`, pointer, struct or an array of them; another type is an error, and so is a struct that contains itself, also through another struct (a pointer to it is allowed).
 - **STRUCT-4** (-) The names of the fields are different, and a field has no address of its own.
 
 ### [Pointer Fields](../docs/ZAP_LANGUAGE_REFERENCE.md#pointer-fields)

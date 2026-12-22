@@ -468,8 +468,7 @@ class ExprTypeChecker:
 
             return ExprType(field_sem_type, ExprKind.LVALUE)
 
-        # chyba
-        raise SemanticError(f"Unsupported expression type: {type(expr).__name__}", node=expr)
+        raise AssertionError(f"the parser makes no expression {type(expr).__name__}")
 
     # An index is a BYTE or a WORD.
     def _check_index_type(self, index: Expr, read_check_enabled: bool) -> None:

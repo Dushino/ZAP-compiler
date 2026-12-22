@@ -139,6 +139,8 @@ def main():
     for f in fails[:40]:
         print('FAIL', f)
     print(f"{count} switches, {ok} results ok, {len(fails)} failures")
+    if fails:
+        sys.exit(1)
 
 
 if __name__ == '__main__':

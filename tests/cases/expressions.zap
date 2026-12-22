@@ -1,5 +1,13 @@
 ; Expressions: what is defined about the order of evaluation.
 
+;; case seventeen-values-waiting  rule: PROG-8
+word w = 1
+word v
+proc main()
+    v = w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1)
+end
+;; error 4:5: Expression too complex: 17 values wait for the right operand at the same time, the limit is 16. Store a part of it in a variable.
+
 ;; case right-side-only-when-needed  rule: EXPR-22
 byte calls = 0, yes = 1, no = 0
 byte after_and, after_or, both

@@ -98,18 +98,20 @@ make.bat tests
 make tests
 ```
 
-All 4 variants are tested for each pass test (65C02, 6502, 65C02+O1, 6502+O1). **All must pass.**
+Every case and program runs in all 4 variants (65C02, 6502, 65C02+O1, 6502+O1). **All must pass.** Before a release `make certify`
+(Linux or macOS, several hours; `make certify QUICK=1` in about 20 minutes) runs the long matrices, the fuzzers, random programs and
+planted faults; a CI workflow runs it every night.
 
 #### Prerequisites for Running Tests Locally
 
 To run the full suite you need:
 
-- **Python 3.x** — to run the ZAP! compiler
+- **Python 3.x** — to run the ZAP! compiler (3.14 for the measuring tool and `make certify`)
 - **cc65 toolchain** (`ca65`, `ld65`, `da65`) — to assemble and link. See [cc65.github.io](https://cc65.github.io/) for installation
-- **6502 simulator** (`6502_simulator` in `PATH`) — runs compiled binaries and produces memory dumps for reference comparison. Without it every positive test will fail with `[SIM_ERROR]`. Install from https://github.com/Dushino/6502_simulator:
+- **6502 simulator** — the test runner imports it to execute the programs. Install from https://github.com/Dushino/6502_simulator:
   ```bash
   pip install git+https://github.com/Dushino/6502_simulator.git
-  # pip installs as '6502-simulator' (hyphen); the Makefile expects underscore
+  # some matrices of generated_tests call it as a command: pip installs '6502-simulator' (hyphen), they expect an underscore
   ln -sf "$(command -v 6502-simulator)" ~/.local/bin/6502_simulator
   ```
 

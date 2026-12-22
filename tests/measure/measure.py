@@ -11,7 +11,7 @@
     python3 tests/measure/measure.py faults --count 300     planted faults: which ones does no test notice?
     python3 tests/measure/measure.py faults --count 0 FILE  all faults of a file; --match TEXT chooses some of them
 
---suite cases | programs | old | all selects tests/cases with tests/programs (the new base), only the programs, the older directories or all.
+--suite cases | programs | all selects tests/cases with tests/programs, only the programs, or all (the same as cases).
 Needs Linux or macOS and Python 3.14.
 The results stay in tests/measure/out/.
 """
@@ -54,7 +54,7 @@ def version_of(directory: Path) -> str:
     generated = {".s", ".o", ".com", ".txt", ".da65", ".pyc", ".lst"}
     places = [*directory.glob("*.py"), *(ROOT / "lib").rglob("*"), *(ROOT / "cfg").glob("*"), *(ROOT / "tests").glob("*.py"),
               *(ROOT / "tests" / "measure").glob("*.py"),     # (the reference depends on how the tool runs the tests, too)
-              *(path for name in ("cases", "programs", "pass", "fail") for path in (ROOT / "tests" / name).rglob("*"))]
+              *(path for name in ("cases", "programs") for path in (ROOT / "tests" / name).rglob("*"))]
     for path in sorted(places):
         if path.is_file() and path.suffix not in generated:
             digest.update(str(path.name).encode() + path.read_bytes())

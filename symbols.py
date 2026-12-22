@@ -100,8 +100,7 @@ class SemType:
             return 2
         if base_lower == "long":
             return 4
-        # Unknown type encountered during width computation - report as semantic error
-        raise SemanticError(f"Unknown type: {self.base}", node=None)
+        raise AssertionError(f"a type is byte, word, long, a pointer or a struct, not {self.base}")
     
     def get_size(self) -> int:
         """Alias for width property"""

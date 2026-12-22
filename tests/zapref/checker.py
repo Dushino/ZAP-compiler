@@ -361,6 +361,11 @@ class Checker:
     def complete_struct(self, info: StructInfo) -> None:
         """STRUCT-1: one after the other without gaps; UNION-1: all at the beginning."""
         node, kind = info.node, info.kind
+        if node.modifiers - {"NOEXPORT", "EXPORT", "RD", "WR", "PORT"}:
+            raise Rejected("MODIF-7", node.place, f"#{min(node.modifiers - {'NOEXPORT', 'EXPORT', 'RD', 'WR', 'PORT'})} is not for a struct")
+        for part in node.fields:
+            if part.modifiers - {"RD", "WR", "PORT"}:
+                raise Rejected("MODIF-7", part.place, f"#{min(part.modifiers - {'RD', 'WR', 'PORT'})} is not for a field")
         if not node.port and "PORT" not in node.modifiers and node.modifiers & {"RD", "WR"}:     # (#PORT: the old form, PORT-8)
             raise Rejected("PORT-6", node.place, "#RD and #WR need port")
         offset = 0
@@ -380,6 +385,8 @@ class Checker:
     def complete_enum(self, info: EnumInfo) -> None:
         """ENUM-3: one more than the member above."""
         node = info.node
+        if node.modifiers - {"NOEXPORT", "EXPORT"}:
+            raise Rejected("MODIF-7", node.place, f"#{min(node.modifiers - {'NOEXPORT', 'EXPORT'})} is not for an enum")
         if node.base not in ("BYTE", "WORD"):
             raise Rejected("ENUM-2", node.place, f"an enum cannot have the type {node.base}")
         size, value = NUMBERS[node.base].size, -1

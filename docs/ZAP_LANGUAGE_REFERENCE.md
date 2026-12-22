@@ -2965,6 +2965,8 @@ end
 - **At least one field**: an empty struct is an error, its size would be 0.
 - The fields are in memory in the order of their declaration without gaps; a field cannot have an address of its own.
 - Fields may be `byte`, `word`, `long`, pointer types (to `byte`, `word`, `long` or any struct type), nested struct types, or arrays of those types.
+- As in C, a struct cannot contain itself, also not through another struct (its size would have no end): `struct Node / Node next / end`
+  is an error (`'NODE' depends on itself: NODE -> NODE`); a pointer to it is allowed (`Node ^next`).
 
 ### Pointer Fields
 

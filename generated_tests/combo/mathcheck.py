@@ -74,6 +74,8 @@ def main():
                 bad += len(wrong)
                 print(f"{base} [{v or 'default'}] {len(wrong)} wrong, e.g. {'; '.join(wrong[:3])}")
     print(f"checked {total} results, {bad} wrong, {errors} build errors")
+    if bad or errors:
+        sys.exit(1)
 
 
 if __name__ == '__main__':

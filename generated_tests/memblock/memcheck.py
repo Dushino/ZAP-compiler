@@ -94,6 +94,8 @@ def main():
     for f in fails[:30]:
         print('FAIL', f)
     print(f'{len(cs)} cases, {ok} results ok, {len(fails)} failures')
+    if fails:
+        sys.exit(1)
 
 
 if __name__ == '__main__':

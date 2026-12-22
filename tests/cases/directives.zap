@@ -1,5 +1,17 @@
 ; Directives for messages inside of routines.
 
+;; case dot-without-a-name  rule: DIR-7
+. 5
+proc main()
+end
+;; error 1:3: Expected identifier after '.'
+
+;; case incbin-without-a-string  rule: DIR-8
+.incbin data
+proc main()
+end
+;; error 1:9: Expected string after .incbin
+
 ;; case error-in-a-routine  rule: DIR-9
 byte a
 proc main()

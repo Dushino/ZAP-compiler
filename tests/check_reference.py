@@ -33,6 +33,7 @@ from zapref.programs import LOCALS, PROFILES, STEPS, Generator, assemble
 
 TESTS = runner.ROOT / "tests"
 OUTSIDE = ("<cli>:", "Zero page", "Math stack overflow",       # errors that no rule of the language describes: options, limits of the compiler
+           "values wait for the right operand",                # (PROG-8: which values wait depends on how the compiler computes them)
            "cannot wait on the stack")                         # (EXPR-23: which values wait depends on what the compiler finds out about the calls)
 GROUPS = ("cases",)                     # (and the programs of tests/programs, check_programs())
 PROGRAM_STEPS = 200_000                 # statements of the interpreter for a program of a matrix or of tests/programs

@@ -360,10 +360,7 @@ def build_local_symtab(params, routine_name: str, struct_registry) -> SymbolTabl
     for param, sem_type in zip(params, resolve_param_types(params, struct_registry)):
         sym = Symbol(name=param.name, type=sem_type, is_const=False, const_value=None, is_array=False, init=None,
                      address=None, is_volatile=False, proc_name=routine_name, array_dims=None, is_read_only=param.is_const)
-        try:
-            local_symtab.define(sym, node=param)
-        except SemanticError as e:
-            raise SemanticError(f"Parameter '{param.name}': {e.message}", node=param)
+        local_symtab.define(sym, node=param)         # (the parser rejects a second parameter of one name)
     return local_symtab
 
 

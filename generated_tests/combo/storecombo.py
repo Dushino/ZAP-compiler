@@ -180,6 +180,8 @@ def main():
     for (l, m), v in sorted(rs.items()):
         print("REJ ", l, "--", m, "--", len(v), v[:6])
     print(f"{ok} results ok, {len(fails)} failures in {len(by)} cases, {len(rej)} rejected, {len(cs)} cases")
+    if fails:
+        sys.exit(1)
 
 
 if __name__ == '__main__':

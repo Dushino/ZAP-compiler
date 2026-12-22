@@ -1,5 +1,13 @@
 ; Enums: base types, values, members of other enums, where members can stand.
 
+;; case storage-modifier-at-an-enum  rule: MODIF-7
+enum Color #zp
+    Red
+end
+proc main()
+end
+;; error 1:12: Unsupported enum modifier 'ZP'
+
 ;; case base-types  rule: ENUM-1, ENUM-3, ENUM-10
 ; Without a base type byte; members count on from the one above, the first is 0. Enums need no memory.
 ;; code * =0 ^_SMALL\b

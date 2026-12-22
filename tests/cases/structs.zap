@@ -1,5 +1,84 @@
 ; Struct literals at every place, and the order in which their values are stored.
 
+;; case struct-that-contains-itself  rule: STRUCT-3
+struct Node
+    byte value
+    Node next
+end
+proc main()
+end
+;; error 1:1: 'NODE' depends on itself: NODE -> NODE
+
+;; case structs-that-contain-each-other  rule: STRUCT-3
+struct Outer
+    Inner part
+end
+struct Inner
+    byte n
+    Outer back
+end
+proc main()
+end
+;; error 1:1: 'OUTER' depends on itself: OUTER -> INNER -> OUTER
+
+;; case pointer-to-the-own-struct  rule: STRUCT-3, STRUCT-5
+struct Node
+    byte value
+    Node ^next
+end
+Node first
+Node second
+byte total = 0
+proc main()
+    first.value = 3
+    second.value = 4
+    first.next = @second
+    total = first.value + first.next^.value
+end
+;; expect total = 7
+
+;; case error-of-a-struct-inside-of-another-one  rule: STRUCT-3, ARR-2
+; the error of the inner struct is reported, not that the outer one cannot use it
+struct Outer
+    Inner part
+end
+struct Inner
+    byte n[0]
+end
+proc main()
+end
+;; error 6:10: Invalid array size in struct field 'N': Array dimension must be positive
+
+;; case number-as-the-type-of-a-field  rule: STRUCT-3
+struct Pair
+    5
+end
+proc main()
+end
+;; error 2:5: Expected type in struct field, got number
+
+;; case storage-modifier-at-a-field  rule: MODIF-7
+struct Pair
+    byte x #zp
+end
+proc main()
+end
+;; error 2:12: Unsupported field modifier 'ZP'
+
+;; case older-form-of-a-port-field  rule: PORT-8, PSTRUCT-6
+struct Dev
+    byte data
+    byte ctrl #PORT
+end
+Dev d
+byte n = 0
+proc main()
+    d.data = 5
+    n = d.data
+end
+;; expect n = 5
+;; warning 3:15: #PORT is deprecated: write 'port' before the field type
+
 ;; case swap-fields  rule: STRUCT-15
 ; All values are evaluated before the variable changes.
 struct Point
