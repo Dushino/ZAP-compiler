@@ -15,7 +15,7 @@ from typing import Any, Callable, Iterable, Iterator, Literal, NoReturn, Sequenc
 from version import __version__
 from constfold import const_is_true, const_value, const_width, fitting_value, fold_expr
 from constsubst import subst_const
-from symbols import StructInfo, StructFieldInfo, Symbol, SymbolTable, SemType, StructRegistry, find_enum
+from symbols import FOR_TEMP, StructInfo, StructFieldInfo, Symbol, SymbolTable, SemType, StructRegistry, find_enum, for_temp_name
 from sema_types import ExprKind, ExprType
 from ast_nodes import (
     BinOp,
@@ -223,7 +223,7 @@ class CodeGen:
         Internal helper used during code generation.
         """
         self.for_id += 1
-        return f"FOR_{base}_{self.for_id}"
+        return for_temp_name(base, self.for_id)
 
     # FOR-loop bound/step as used by codegen: the folded IntLiteral when constant, else expr.
     @staticmethod
@@ -356,7 +356,7 @@ class CodeGen:
         if self.for_temp_map is not None:
             temp_names = self.for_temp_map.get(id(stmt))
             if temp_names:
-                prefix = f"FOR_{base}_"
+                prefix = f"{FOR_TEMP}{base}_"
                 for n in temp_names:
                     if n.startswith(prefix):
                         return n

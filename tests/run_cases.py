@@ -43,6 +43,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "tests" / "cases"
 VARIANTS = {"default": [], "6502": ["-6502"], "O1": ["-O1"], "6502-O1": ["-6502", "-O1"]}
 MAX_CYCLES = 1_000_000          # a program that needs more has `;; cycles N`
+LINKER_CONFIG = ROOT / "cfg" / "my_atari.cfg"   # of all programs: the zero page begins at $82
 TIME_LIMIT = 60                 # seconds for one variant, then it is stopped (--time-limit)
 WIDTHS = {"byte": 1, "word": 2, "long": 4}
 
@@ -483,8 +484,10 @@ def compile_variant(case: Case, variant: str, compiler, folder: Path) -> tuple[l
 
 # The options of a case; a file or folder of the case is given with its path.
 def case_flags(case: Case, folder: Path) -> list[str]:
-    """`;; flags -cfg small.cfg` with `;; file small.cfg`; the files are written already."""
-    return [str(folder / flag) if not flag.startswith("-") and (folder / flag).exists() else flag for flag in case.flags]
+    """`;; flags -cfg small.cfg` with `;; file small.cfg`; the files are written already.  Without its own zero page a case gets
+    the configuration that the programs are linked with: without it the compiler would use all 256 bytes."""
+    flags = [str(folder / flag) if not flag.startswith("-") and (folder / flag).exists() else flag for flag in case.flags]
+    return flags if "-cfg" in flags or "-ZPSTART" in flags else [*flags, "-cfg", str(LINKER_CONFIG)]
 
 
 # Assemble and link a program of the compiler.
@@ -492,7 +495,7 @@ def link_program(code_file: Path, variant: str, headers: Path, *include: str) ->
     """Messages of the failed tool.  The results are next to the code: .com and .dbg."""
     target, base = "6502" if "6502" in variant else "65c02", code_file.with_suffix("")
     return (run_tool("ca65", "-I", "lib", *include, "-t", "none", "--cpu", target, "-g", str(code_file), "-o", f"{base}.o")
-            or run_tool("ld65", "-C", "cfg/my_atari.cfg", "--dbgfile", f"{base}.dbg", str(headers / f"exehdr_{target}.o"), f"{base}.o", "-o", f"{base}.com"))
+            or run_tool("ld65", "-C", str(LINKER_CONFIG), "--dbgfile", f"{base}.dbg", str(headers / f"exehdr_{target}.o"), f"{base}.o", "-o", f"{base}.com"))
 
 
 # Assemble the header of the programs for both CPUs.

@@ -15,7 +15,7 @@ import re
 from ast_nodes import (Program, ProcDecl, FuncDecl, IncbinDirective, StructDef, EnumDecl, AsmBlock, Declaration, ExprInit, TypeNode,
                        ForStmt, Identifier, RepeatUntilStmt, UnOp, WhileStmt)
 from constsubst import subst_const
-from symbols import GLOBAL_SCOPE, SymbolTable, ProcTable, FuncTable, StructRegistry, Symbol, SemType, StructInfo
+from symbols import FOR_TEMP, GLOBAL_SCOPE, SymbolTable, for_temp_name, ProcTable, FuncTable, StructRegistry, Symbol, SemType, StructInfo
 from sema import DeclarationAnalyzer, StructAnalyzer, EnumAnalyzer
 from sema_expr import ExprTypeChecker
 from sema_routine import RoutineAnalyzer
@@ -657,7 +657,7 @@ def _liveness_block(
     def loop_pointers(st) -> set[str]:
         """Hidden pointers and offsets of a loop: set in front of it, needed until its end."""
         names = (for_temp_map or {}).get(id(st), set())
-        return {name_to_id[n.upper()] for n in names if n.startswith(("FOR_PTR_", "FOR_OFS_")) and n.upper() in name_to_id}
+        return {name_to_id[n.upper()] for n in names if n.startswith((f"{FOR_TEMP}PTR_", f"{FOR_TEMP}OFS_")) and n.upper() in name_to_id}
 
     for st in reversed(statements):
         if isinstance(st, AsmBlock):
@@ -984,7 +984,7 @@ def _warn_recursion(calls: _CallLiveness, transitive_calls: dict[str, set[str]],
             node = st if st.line else routines[caller]
             by_statement.setdefault(id(node), (node, []))[1].append(local_id.split("::", 1)[1])
         for node, names in by_statement.values():
-            names = [n for n in names if not n.startswith("FOR_")] or ["a hidden variable of a FOR loop"]
+            names = [n for n in names if not n.startswith(FOR_TEMP)] or ["a hidden variable of a FOR loop"]
             names = list({"a stored index or pointer" if n.startswith("_ONCE_") else n for n in names})     # (compound_assign.py)
             warn_once(node, f"Recursive call of '{callee}' overwrites {', '.join(sorted(names))} of '{caller}', "
                             "which is needed after the call (local variables are not stored on a stack)")
@@ -1467,7 +1467,7 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
         """Generate a unique FOR temp name with a stable counter."""
         nonlocal for_id
         for_id += 1
-        return f"FOR_{base}_{for_id}"
+        return for_temp_name(base, for_id)
 
     def declare_temp(local_tbl: SymbolTable, proc_name: str, name: str, type_base: str, is_pointer: bool = False,
                      optional: bool = False) -> None:
@@ -1812,7 +1812,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     for af in analyzed_funcs:
         ret_sem = af.ret_type
         if ret_sem.is_struct and not ret_sem.is_pointer and ret_sem.struct_info is not None:
-            buf_name = f"RETBUF_{af.ast.name}"
+            buf_name = f"_RETBUF_{af.ast.name}"     # (a name of the user cannot start with `_`)
             try:
                 global_symtab.define(
                     Symbol(

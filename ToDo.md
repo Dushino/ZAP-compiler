@@ -527,6 +527,29 @@ Planted faults of step 10 (543 of 723 noticed, 2026-12-21):
     handler changes without `volatile` has no guarantee (ADVANCED_TOPICS), so a case could only test an optimisation; the loops with
     taken addresses and recursion still need cases), `interrupts.py` 106 of 130 (`private_labels()`, the sizes in TEMPS, `rename()`;
     see the variance of the measuring tool above), `asm_blocks.py` 20 of 22 (an unterminated block)
+
+Found in step 17 (changes that must not change the result, 2026-12-22):
+
+[x] (DONE 2026-12-22: `_FOR_END_n`, `_FOR_STEP_n`, `_FOR_PTR_n`, `_FOR_OFS_n` from `symbols.for_temp_name()`; the other invented names
+    start with `_` already (`_ONCE_n`, `__IRQn_…`, `__LVSLOT_n`) or are checked against the taken ones (copies `f__h`, private names
+    `name__module`), except the return buffers (next item); `lexer.zap:names-of-hidden-variables-of-a-for-loop`)
+    **A local named `for_end_1` is the hidden end variable of a FOR loop**: `new_for_var()` names the hidden variables `FOR_END_n` /
+    `FOR_STEP_n`, which are valid names of the user; in `main` with `byte for_end_1 = 7` and `for i = 0 to g() step g() - 2` both are
+    `_MAIN$FOR_END_1`, the loop overwrites the variable of the user. Hidden names must be impossible names (a name cannot start with `_`);
+    check every other name that the compiler invents for the same fault
+[x] (DONE 2026-12-22: `_RETBUF_F`, label `__RETBUF_F` as ARCHITECTURE.md describes it; `lexer.zap:names-of-return-buffers`)
+    **A global named `retbuf_f` is the return buffer of a struct function `f`** (found while checking the other invented names):
+    `compiler_pipeline` defines `RETBUF_F` and reuses an existing symbol of that name, so `q = f(3)` overwrites the user's `retbuf_f`
+[x] (DONE 2026-12-22: not the compiler: without `-cfg` / `-ZPSTART` it may use all 256 bytes (documented), but the runners linked
+    with `cfg/my_atari.cfg` (from $82) without telling it; `run_cases.case_flags()` passes `-cfg cfg/my_atari.cfg` to a case without
+    its own zero page, also for check_reference.py; no size or speed changed; `modules.zap:more-variables-than-the-zero-page-holds`)
+    **More global variables than the zero page holds are all put into it**: 140 used `byte` globals and a `word` give 142 bytes in the
+    segment ZEROPAGE (126 free from $82), ld65 rejects the program ("Segment 'ZEROPAGE' overflows memory area 'ZP'"). Found by
+    `check_invariance.py --change literals` (`statements:table-of-128-values`). The rest has to go into BSS (or an error with a place,
+    never code that ld65 rejects)
+[ ] `generated_tests/docs/check_docs.py` counts the port struct of ZAP_LANGUAGE_REFERENCE.md:3309 as "ACCEPTED although documented as
+    error": its comments say what would be a compile error, the declarations are right (the same at HEAD; the check should look for
+    `ERROR` behind a statement, not for "error" in any comment)
 [ ] `_gen_jump_table()` compares a table with a chain of single values (4 bytes each), but `_case_ranges()` makes a chain of
     runs much shorter: `case 0` / `case 1` … `case 126` (one body) / `case 127` gives a table of 256 bytes instead of three tests
     (found in step 12; code size only, the result is right). Count the ranges in the cost first

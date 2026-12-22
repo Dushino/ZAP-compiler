@@ -90,6 +90,52 @@ proc main()
 end
 ;; expect n = 1, r1 = 0, r2 = 26
 
+;; case names-of-hidden-variables-of-a-for-loop  rule: PROG-10, FOR-6
+; every name without `_` in front is free for the user: the hidden bound and step of the loop have other ones
+byte arr[4], last
+byte n = 5, k = 0
+func byte g()
+    n = n + 1
+    return n - 3
+end
+proc main()
+    byte for_end_1 = 7
+    byte for_step_2 = 20
+    byte i
+    for i = 0 to g() step k + 1
+        arr[i] = for_end_1
+        for_end_1 = for_end_1 + 1
+        for_step_2 = for_step_2 + 1
+    end
+    arr[3] = for_step_2
+    last = for_end_1
+end
+;; expect arr = {7, 8, 9, 23}, last = 10, n = 6
+
+;; case names-of-return-buffers  rule: PROG-10, CALL-20
+; the result of a struct function waits in a buffer whose name nobody else can have
+struct Pt
+    byte x
+    byte y
+end
+Pt retbuf_f
+byte r1, r2
+func Pt f(byte a)
+    Pt p
+    p.x = a
+    p.y = a + 1
+    return p
+end
+proc main()
+    Pt q
+    retbuf_f.x = 50
+    retbuf_f.y = 60
+    q = f(3)
+    r1 = q.x + q.y
+    r2 = retbuf_f.x + retbuf_f.y
+end
+;; expect r1 = 7, r2 = 110
+
 ;; case enum-and-struct-behind-a-local-of-their-name  rule: LEX-5
 enum Mode
     SLOW = 3

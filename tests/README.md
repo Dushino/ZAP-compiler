@@ -60,7 +60,7 @@ is not expected is a failure, too. Line 1 is the line behind `;; case`; the `;;`
 | `;; warning 3:9: message` | Also `;; info`. In another file: `;; warning part.zap:3:9: message` |
 | `;; code main =2 \bSTA _FLAG$` | Lines of the generated code of a routine (`*`: of the program) that match the regular expression: `=n`, `>=n`, `<=n` |
 | `;; file part.zap` | The following lines are another file of this case, for `.include` and modules |
-| `;; flags -D FAST` | Additional options of the compiler; a value that names a file or folder of the case (`-cfg small.cfg`, `-I inc`) means that one |
+| `;; flags -D FAST` | Additional options of the compiler; a value that names a file or folder of the case (`-cfg small.cfg`, `-I inc`) means that one. A case without `-cfg` and `-ZPSTART` is compiled with `-cfg cfg/my_atari.cfg`, the configuration that it is linked with (zero page from $82) |
 | `;; only 6502, 6502-O1` | Only these variants (`default`, `6502`, `O1`, `6502-O1`), for `asm` blocks of one CPU |
 | `;; irq 500, 1000` / `;; nmi 3000` | Interrupts after these numbers of cycles. The program waits for the last one |
 | `;; writes $0600-$0603` | Addresses outside of the variables that the program changes |
@@ -123,6 +123,29 @@ The interpreter answers with the values of the variables, or
   orders when one part changes what another one uses; different results are `Undefined`, as in C;
 - `NotYet`: assembler (`asm` blocks and `#asm` routines), which it never executes. It checks their rules, also those of interrupt
   handlers, but a handler never runs in it.
+
+## Changes that must not change the result
+
+```bash
+python3 tests/check_invariance.py                       # every change of every case that runs (about 2 minutes)
+python3 tests/check_invariance.py --change rename loops # one change, the cases of loops.zap
+python3 tests/check_invariance.py --verbose --keep DIR  # also why a change is not used; keeps the changed programs
+```
+
+`check_invariance.py` changes every case that is executed and expects values, and runs the changed program in all four variants
+against the same `;; expect` (`;; code` is left out, a change may move instructions). It needs no model, so it works for `asm`, too:
+
+- `zero-page`: `-ZPSTART 0xE0`, fewer variables in the zero page;
+- `dead-code`: variables and a routine with `#keep` in front of the program: other addresses, other numbers of labels;
+- `rename`: every name gets another one, also one that the compiler or the assembler uses (`tmp0`, `for_end_1`, `a`, `lda`); labels
+  in assembler (`_N`, `_MAIN$N`) follow, strings stay;
+- `long-names`: names of 100 characters;
+- `main-in-a-procedure`: the body of `main()` is a procedure that `main()` calls;
+- `include`, `module`: everything except `main()` is in an included file, or in a module;
+- `unconst`, `literals`: constants and numbers in routines become variables with the same value.
+
+The interpreter checks a change first: a change that it rejects, or after which it computes other values, is not used (`--verbose`
+lists them with the reason); `unconst` and `literals` keep only the constants and numbers for which it computes the same values.
 
 ## Size and speed
 

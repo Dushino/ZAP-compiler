@@ -273,8 +273,16 @@ The order follows the risk: first where there is no model today.
       default in the middle) checked against their own models, and deep branches with calls; fuzz.py stays for `asm` routines,
       which the interpreter does not run. 2000 programs in 4 variants: 0 differences, 9.2 million bytes compared, about 16 000
       statements that both reject.
-- [ ] **17. Changes that must not change the result:** rename variables, move code into a procedure or a module, replace a
-      constant by a variable, add dead code, another `-ZPSTART`. Needs no model, so it also works for ASM.
+- [x] **17. Changes that must not change the result:** rename variables, move code into a procedure or a module, replace a
+      constant by a variable, add dead code, another `-ZPSTART`. Needs no model, so it also works for ASM. (2026-12-22)
+      *Result:* `tests/check_invariance.py` with ten changes of every case that runs (464): another zero page, dead code with
+      `#keep` in front, other names (also names of the compiler and the assembler, labels in asm blocks follow), names of 100
+      characters, main() in a procedure, the declarations in an included file, a module or in reverse order, constants and numbers
+      in routines as variables (as far as the interpreter computes the same values). 3846 changed programs in 4 variants, 0
+      differences after two fixes: the hidden end and step of a FOR loop (`FOR_END_1`) and the return buffer of a struct function
+      (`RETBUF_F`) had names that a user can give to a variable, which was then overwritten (now `_FOR_END_1`, `_RETBUF_F`). The
+      runners compiled without `-cfg` but linked with `cfg/my_atari.cfg`: 140 globals gave code that ld65 rejects; the cases are
+      compiled with the configuration now.
 - [ ] **18. Damaged programs:** delete, double and exchange tokens of valid programs. The compiler must report an error with a
       position or write code that ca65 accepts; no Python exception.
 

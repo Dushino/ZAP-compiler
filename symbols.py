@@ -265,6 +265,15 @@ class ProcSymbol:
 # "::name" names a global even where a local of the same name exists (default parameter values).
 GLOBAL_SCOPE = "::"
 
+# Hidden variables of a FOR loop start with it; a name of the user cannot start with `_`, so it never meets one of them.
+FOR_TEMP = "_FOR_"
+
+
+# Name of a hidden variable of a FOR loop.
+def for_temp_name(kind: str, number: int) -> str:
+    """kind: END, STEP (end and step evaluated once), PTR, OFS (pointers and offsets of codegen_loops.py)."""
+    return f"{FOR_TEMP}{kind}_{number}"
+
 
 class ScopedSymbolTable:
     def __init__(self, parent: SymbolTable) -> None:

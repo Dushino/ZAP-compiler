@@ -1,5 +1,25 @@
 # Progress Tracker
 
+## Test base, step 17: changes that must not change the result (from 2026-12-22)
+
+- New tool `tests/check_invariance.py`: every case that runs and expects values is changed in ways that must not change these
+  values, and the changed program has to give them in all four variants: `zero-page` (`-ZPSTART 0xE0`), `dead-code` (variables and
+  a routine with `#keep` in front), `rename` (every name, also to names of the compiler and the assembler: `for_end_1`, `tmp0`, `a`,
+  `lda`; labels in asm blocks follow, their strings stay), `long-names` (100 characters), `main-in-a-procedure`, `include` and
+  `module` (everything except main() in an included file or a module), `reverse-order` (the declarations in the reverse order),
+  `unconst` and `literals` (constants and numbers in routines become variables). The interpreter checks every change first; a change
+  that it rejects or after which it computes other values is not used. 464 cases, 3846 changed programs in 4 variants: 0
+  differences after the fixes below (about 90 s).
+- Bug: a local named `for_end_1` was the hidden end variable of a FOR loop (both `_MAIN$FOR_END_1`; the loop overwrote the
+  variable). The hidden variables of loops are `_FOR_END_n`, `_FOR_STEP_n`, `_FOR_PTR_n`, `_FOR_OFS_n` now (`symbols.for_temp_name()`,
+  `FOR_TEMP`): a name of the user cannot start with `_` (PROG-10). Case `lexer:names-of-hidden-variables-of-a-for-loop`.
+- Bug: a global named `retbuf_f` was the return buffer of a struct function `f` (`RETBUF_F`, an existing symbol was reused); the
+  buffer is `_RETBUF_F` now, as ARCHITECTURE.md describes it (label `__RETBUF_F`). Case `lexer:names-of-return-buffers`.
+- The runners linked every program with `cfg/my_atari.cfg` (zero page from $82, 126 bytes) but compiled it without `-cfg`, so the
+  compiler used all 256 bytes (documented): 140 globals gave code that ld65 rejects. `run_cases.case_flags()` passes the
+  configuration to the compiler when a case has no `-cfg` / `-ZPSTART` (also for `check_reference.py`); no size or speed changed.
+  Case `modules:more-variables-than-the-zero-page-holds`.
+
 ## Test base, step 16: random programs over the whole language (from 2026-12-22)
 
 - The generator of random programs (`tests/zapref/programs.py`) has profiles: `loops` (FOR / WHILE / REPEAT with byte, word and

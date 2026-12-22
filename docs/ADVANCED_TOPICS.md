@@ -581,7 +581,7 @@ proc count(byte n)
     end
     for i = 0 to n         ; variable the loop cannot change: compared directly, no temp
     end
-    for i = 0 to n + 1     ; expression: evaluated once into _COUNT$FOR_END_1
+    for i = 0 to n + 1     ; expression: evaluated once into _COUNT$_FOR_END_1
     end
     for i = 0 to n         ; n changes in the body: its start value is kept in a temp
         n = n - 1
@@ -638,24 +638,24 @@ __ZAP_endwhile_N:
 
 The address of `big[i]` with a `word` index (or `big[loww(i)]` with a `long` counter) is a 16-bit sum. In a loop (`for`, `while`,
 `repeat`) the compiler computes it once and keeps it in a hidden pointer in zero page
-(`_PROC$FOR_PTR_N`), which moves together with the index:
+(`_PROC$_FOR_PTR_N`), which moves together with the index:
 
 ```zap
 byte flags[8192]
 
 proc clear_flags()
     word i
-    for i = 0 to 8192       ;       _CLEAR_FLAGS$FOR_PTR_1 = address of flags
-        flags[i] = 0        ; loop: LDY i / LDA #$00 / STA (_CLEAR_FLAGS$FOR_PTR_1),Y
+    for i = 0 to 8192       ;       _CLEAR_FLAGS$_FOR_PTR_1 = address of flags
+        flags[i] = 0        ; loop: LDY i / LDA #$00 / STA (_CLEAR_FLAGS$_FOR_PTR_1),Y
     end                     ;       INC i / BNE loop
-end                         ;       INC i+1 / INC _CLEAR_FLAGS$FOR_PTR_1+1
+end                         ;       INC i+1 / INC _CLEAR_FLAGS$_FOR_PTR_1+1
                             ;       LDX i+1 / CPX #$20 / BNE loop
 ```
 
 - Elements of 1 byte: the pointer holds the address for the high byte of `i`, the low byte is
   in `Y`. Every array has its own pointer, but only once per 256 passes something has to be
   added to it.
-- Elements of 2, 4, 8 … bytes (`word`, `long`, small structs): a hidden byte `FOR_OFS_N` holds the
+- Elements of 2, 4, 8 … bytes (`word`, `long`, small structs): a hidden byte `_FOR_OFS_N` holds the
   low byte of `i * size` and is the index in `Y`, the pointer holds the rest. All arrays with the
   same element size share the byte, so only one addition per pass is needed for all of them.
   Values are copied and added byte by byte: `wa[i] = wb[i] + wc[i]` needs no temporary.
@@ -675,7 +675,7 @@ A `word` or `long` variable whose high bytes cannot change, for example `for i =
 ##### Small Arrays in Loops
 
 For an array with at most 256 bytes and a `byte` index the offset `i * size` waits in a hidden byte
-`_PROC$FOR_OFS_N`, to which the step of `i` is added. With `-O1` it stays in `Y` when at most one other
+`_PROC$_FOR_OFS_N`, to which the step of `i` is added. With `-O1` it stays in `Y` when at most one other
 index is used in the loop, which then gets `X`:
 
 ```zap

@@ -60,6 +60,11 @@ The rules of the language have numbers in `tests/RULES.md`; a change of the lang
 documentation only (never copy or import anything of the compiler); `python3 tests/check_reference.py` compares it with the compiler
 (cases, older tests, the generated programs of `tests/programs`, `--random N` programs; `--profile loops|switch|flow` gives loops over
 large arrays, large switch statements or deep branches with calls more weight). Run it after changing the language, the checks or the code generation. `TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
+`python3 tests/check_invariance.py [--change NAME] [CASES]` (~2 min) changes every case that runs in ways that must not change its
+values (other names, also those of the compiler; another zero page; dead code; main in a procedure; the declarations in an included
+file, a module or in reverse order; constants and numbers as variables) and runs it in all 4 variants; run it after changing names,
+the placement of variables or the code generation. A name that the compiler invents for a hidden variable starts with `_` (a user's
+name cannot). The runner compiles a case without `-cfg` / `-ZPSTART` with `-cfg cfg/my_atari.cfg`, the configuration it links with.
 `make measure` prints what the tests are worth; `python3 tests/measure/measure.py coverage FILE` lists branches without a test, `… messages` messages
 without a test, `… faults --count 0 FILE` planted faults that nobody notices (`--suite cases` = the cases and `tests/programs`, a fixed
 choice of programs of the matrices, of loopfuzz.py and of loopmix.py judged by the interpreter; `tests/programs/make_programs.py` writes them again

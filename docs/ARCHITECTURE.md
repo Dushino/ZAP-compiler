@@ -549,7 +549,7 @@ and every `RTI` must give back A, X and Y.
 `LoopCodegen.plan()` runs before the variables get their addresses. For every loop it collects the
 accesses (`CodeGen._analyse_location` takes an address apart: label or pointer + offset + Σ index ×
 scale), takes the index variable out of them (`_without_index`) and groups them by the rest, the
-*base*. A group gets a `LoopPointer`, i.e. a hidden local pointer `FOR_PTR_n`, when
+*base*. A group gets a `LoopPointer`, i.e. a hidden local pointer `_FOR_PTR_n`, when
 
 - the loop does not change the base (`_stable_base`) and every write of the index variable is an
   assignment that the compiler sees (`_writes`); both questions are answered by
@@ -562,7 +562,7 @@ scale), takes the index variable out of them (`_without_index`) and groups them 
 | 2, 4, 8 … 128 | base + high byte of (index × size) × 256 | `LDY o / LDA (p),Y / INY …` | `o += step × size`, with the carry `INC p+1` |
 | other | base + index × size | `LDY #offset / LDA (p),Y` | `p += step × size` |
 
-`o` is a `LoopOffset`: the hidden BYTE variable `FOR_OFS_n`, common to all pointers with the same
+`o` is a `LoopOffset`: the hidden BYTE variable `_FOR_OFS_n`, common to all pointers with the same
 index variable and size. `_use_offsets()` converts the groups that `_plan_loop()` found; every
 distance from the beginning of the element (a field, `arr[i + 1]`) needs a pointer of its own, so
 groups with many distances keep the third form. When `index × size` stays in one page, no pointer is

@@ -229,6 +229,8 @@ lexer:line-ends                                              55/82 57/84 49/73 5
 lexer:local-names-hide-global-ones                           47/79 49/81 35/63 37/65
 lexer:local-struct-with-the-name-of-an-enum                  22/34 22/34 11/20 11/20
 lexer:modifiers-and-a-comment-behind-asm                     15/32 15/32 13/23 14/23
+lexer:names-of-hidden-variables-of-a-for-loop                82/216 86/220 76/187 78/189
+lexer:names-of-return-buffers                                84/124 84/124 69/103 69/103
 lexer:numbers-with-an-odd-number-of-digits                   53/74 59/80 43/64 45/66
 lexer:octal-escapes                                          41/109 43/111 41/109 43/111
 lexer:operators-of-two-and-three-characters                  255/500 261/502 221/453 224/453
@@ -337,6 +339,7 @@ modules:limits-of-the-zero-page-start                        15/30 15/30 15/30 1
 modules:members-and-sizes-of-a-module-beside-this-one        22/42 22/42 22/42 22/42
 modules:module-directive-with-a-comment-behind-it            15/32 15/32 15/32 15/32
 modules:module-with-a-private-name                           26/70 28/72 26/70 28/72
+modules:more-variables-than-the-zero-page-holds              1488/3885 1568/3965 1332/3651 1334/3653
 modules:noexport-outside-of-a-module                         24/38 24/38 24/38 24/38
 modules:pointers-beyond-the-zero-page                        148/267 158/278 140/255 142/258
 modules:private-name-in-an-asm-block                         29/60 29/60 29/60 29/60

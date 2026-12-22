@@ -407,6 +407,20 @@ proc main()
 end
 ;; error 1:1: Zero page overflow: 4 bytes needed but only 2 bytes available (ZP range $FE-$FF)
 
+;; case more-variables-than-the-zero-page-holds  rule: PROG-5
+; 164 bytes of scalars: what does not fit into the zero page of the configuration ($82 to $FF) is placed elsewhere.
+; The runner gives every case without its own zero page the configuration that it links with (-cfg cfg/my_atari.cfg).
+long a0 = 0, a1 = 1, a2 = 2, a3 = 3, a4 = 4, a5 = 5, a6 = 6, a7 = 7, a8 = 8, a9 = 9
+long a10 = 10, a11 = 11, a12 = 12, a13 = 13, a14 = 14, a15 = 15, a16 = 16, a17 = 17, a18 = 18, a19 = 19
+long a20 = 20, a21 = 21, a22 = 22, a23 = 23, a24 = 24, a25 = 25, a26 = 26, a27 = 27, a28 = 28, a29 = 29
+long a30 = 30, a31 = 31, a32 = 32, a33 = 33, a34 = 34, a35 = 35, a36 = 36, a37 = 37, a38 = 38, a39 = 39
+long s
+proc main()
+    s = a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + a12 + a13 + a14 + a15 + a16 + a17 + a18 + a19
+    s += a20 + a21 + a22 + a23 + a24 + a25 + a26 + a27 + a28 + a29 + a30 + a31 + a32 + a33 + a34 + a35 + a36 + a37 + a38 + a39
+end
+;; expect s = 780
+
 ;; case zero-page-of-the-linker-configuration  rule: PROG-5, PROG-3
 ;; flags -cfg small.cfg
 proc main()
