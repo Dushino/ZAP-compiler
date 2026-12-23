@@ -21,6 +21,20 @@
   stays, noticed by size and cycles), a struct declaration behind a statement, a local of a caller kept during a call from an
   `asm` block, a write-only port field of elements, 11 cases of the port directions.
 
+## Planted faults, condition 4, part 3: write_analysis (2026-12-23)
+
+- `is_private`: a static local is private like a global one (only its routine reads it; no call, no RETURN in the loop), the
+  branch for ASM blocks is an assert (an ASM block makes the variable touched, so the question never comes); `find_exits` takes
+  the place of JMP from a group of the pattern; `all_locals`, `_statements` and `may_write` without defaults that never apply.
+- 12 cases: bounds that calls change in a nested statement, in an asm block (also inside an IF), through a pointer to a local
+  and to a global, through an address used in assembler (RTS to a pushed address), a variable whose address an asm block takes;
+  a loop variable read through a pointer in the loop; a row chosen by an element of a local array changed through its name;
+  routines that jump to a routine or a label, or that the program calls only from assembler, are no handlers (IRQ-11 stays
+  quiet); a static variable of a loop.
+- 10 harmless faults with reasons: the protection of variables that a handler shares without `volatile` (more than the
+  language promises, as in C), recursion (locals are not kept over it), a static local only recursion can change.
+- check_keys (helper of the scratchpad) runs every process with 1 GiB and a time limit, as the CLAUDE.md rule says.
+
 ## Planted faults, condition 4, part 2: ast_walker and compound_assign (2026-12-23)
 
 - Bug: an unused local lost its initializer with the calls in it (`byte m = g()` compiled to nothing): `prune_unused_locals`

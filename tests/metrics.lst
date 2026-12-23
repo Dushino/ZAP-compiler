@@ -231,6 +231,7 @@ initializers:union-constants                                 64/163 66/165 59/12
 initializers:union-fields                                    135/177 161/203 126/165 128/167
 initializers:unused-local-whose-initializer-calls-a-function 35/140 39/146 21/83 25/85
 interrupts:asm-block-of-a-copy                               69/2088 76/2094 63/2071 66/2075
+interrupts:asm-routines-that-are-no-handlers                 75/183 83/191 75/169 77/171
 interrupts:chain-of-copies                                   192/10212 213/10354 160/6933 167/6943
 interrupts:code-of-handlers-in-assembler-with-own-variables  1297/186067 1368/187795 1180/179205 1211/178704
 interrupts:copies-with-asm-and-loops-called-by-a-handler     308/207865 335/208607 278/176571 289/176827
@@ -245,6 +246,8 @@ interrupts:handler-switches-the-decimal-mode-off             44/2056 47/2054 44/
 interrupts:handlers-with-interrupt-keep-registers-and-flags  1275/92527 1387/94395 1169/86862 1252/87944
 interrupts:local-named-in-assembler-next-to-handlers         42/71 42/71 39/67 39/67
 interrupts:real-interrupts-during-calculations               2093/583279 2222/588369 1879/567795 1931/568626
+interrupts:routine-called-only-from-assembler-is-no-handler  58/60 60/62 54/54 56/56
+interrupts:routines-that-jump-are-no-handlers                46/52 48/54 40/37 43/39
 interrupts:rts-of-a-subroutine-inside-of-a-handler           40/2071 47/2083 34/2050 37/2054
 interrupts:variables-only-a-handler-uses                     500/504974 528/503068 463/497430 479/497980
 lexer:binary-escapes                                         39/54 39/54 33/48 35/50
@@ -284,8 +287,10 @@ lexer:percent-as-a-binary-number                             36/53 36/53 36/53 3
 lexer:percent-behind-a-value                                 100/808 102/816 98/796 98/796
 lexer:strings-keep-their-case                                30/43 30/43 26/39 28/41
 lexer:upper-and-lower-case                                   28/43 28/43 26/40 26/40
+loops:address-of-a-variable-taken-in-an-asm-block            51/139 55/156 46/109 48/116
 loops:addresses-of-elements-in-a-loop                        580/289738 604/292033 517/263880 538/267992
 loops:asm-block-in-a-loop                                    141/29505 148/29519 130/25168 131/25172
+loops:asm-block-of-a-called-routine-changes-the-bound        91/368 95/372 71/310 71/310
 loops:asm-block-that-changes-the-bound-of-a-loop             47/171 51/175 37/138 40/142
 loops:bound-in-memory-changed-by-the-body                    198/680 216/712 168/529 176/539
 loops:break-in-an-else                                       33/204 40/208 26/152 32/156
@@ -297,6 +302,9 @@ loops:byte-counter-over-a-word-array                         323/41066 335/41506
 loops:byte-counter-that-wraps-with-a-large-step              175/21733 182/21739 146/16046 152/16562
 loops:call-in-a-list-of-a-local-initializer-changes-the-bound-of-a-loop 59/289 63/301 40/166 41/166
 loops:call-in-a-loop-body                                    56/348 58/350 43/252 43/252
+loops:call-that-changes-a-global-bound-through-a-pointer     55/199 59/216 46/171 48/186
+loops:call-that-changes-a-local-bound-through-a-pointer      55/199 59/216 36/156 38/171
+loops:call-that-changes-the-bound-in-a-nested-statement      51/204 53/206 42/176 42/176
 loops:calls-in-the-conditions-of-a-loop-body-change-its-bound 208/1058 230/1084 119/805 122/809
 loops:calls-in-the-start-and-step-of-a-for-loop              112/223 114/225 52/118 54/120
 loops:counter-at-a-fixed-address-changed-by-poke             213/126912 229/130998 201/116465 204/113662
@@ -326,6 +334,7 @@ loops:local-variable-of-the-loop-in-its-bound                42/82 46/86 20/45 2
 loops:long-counter-as-an-index                               33/166 35/168 29/130 30/132
 loops:long-elements-in-a-loop                                185/9749 202/9812 179/9696 183/9716
 loops:loop-left-by-break                                     27/138 31/140 22/104 26/106
+loops:loop-variable-read-through-a-pointer-in-the-loop       44/213 48/217 43/190 47/194
 loops:loops-that-are-left-by-break-or-return                 91/570 105/578 69/410 80/414
 loops:loops-that-do-not-run-and-searches                     142/13374 154/13400 120/10483 121/9930
 loops:loops-that-do-not-run-give-no-warning                  95/86 97/86 49/42 51/42
@@ -347,8 +356,10 @@ loops:peek-and-poke-with-a-counter                           164/2018 178/2032 1
 loops:pointer-changed-in-the-loop                            162/31363 166/31367 142/27354 142/27354
 loops:pointer-loop-from-the-name-of-an-array                 135/609 142/613 137/550 143/554
 loops:pointers-of-two-loops                                  378/46993 398/47445 301/33984 312/34226
+loops:routine-reached-through-an-address-in-assembler-changes-the-bound 69/354 71/356 63/344 63/344
 loops:row-at-a-fixed-address-changed-by-poke                 221/38823 235/39245 200/33599 206/34408
 loops:row-changed-in-the-loop                                533/64406 557/64655 450/57886 458/59006
+loops:row-from-an-element-of-a-local-array-changed-through-its-name 146/20701 158/21667 131/18182 135/18902
 loops:row-index-behind-a-pointer                             403/54431 429/55256 371/49374 383/51084
 loops:row-index-from-a-call                                  466/72815 492/74033 429/66560 439/68270
 loops:row-index-from-a-field                                 527/61313 553/61963 436/54580 448/56105
@@ -358,6 +369,7 @@ loops:rows-that-a-loop-cannot-trust                          965/116158 1006/116
 loops:same-element-on-both-sides-next-to-a-hidden-pointer    226/6146 234/6244 192/5184 202/5396
 loops:start-beyond-the-first-page                            228/22080 235/22090 205/16315 208/16319
 loops:start-beyond-the-first-page-results                    275/24325 280/24329 257/18596 260/18600
+loops:static-variable-of-a-loop-without-calls                29/172 33/176 23/130 26/132
 loops:step-and-default-step                                  49/257 57/265 43/187 43/187
 loops:steps-across-pages                                     221/1078 238/1092 210/1034 217/1035
 loops:two-arrays-with-one-index                              146/20241 152/20259 116/15068 119/15679

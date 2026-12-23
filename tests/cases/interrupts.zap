@@ -1294,3 +1294,101 @@ proc main()
     got = call_twice(300)
 end
 ;; expect got = 600
+
+;; case asm-routines-that-are-no-handlers  rule: IRQ-17, FOR-6
+; setg() writes g in assembler, tail() jumps to a routine, skip() to its own label: none of them is a handler, so g is
+; no variable of a handler and the bound g is read in every pass (nothing in the loop changes it)
+byte g = 0
+byte r = 0
+word sum = 0
+proc q()
+    r += 1
+end
+proc setg()
+    asm
+        lda #3
+        sta _G
+    end
+end
+proc tail()
+    asm
+        lda #4
+        sta _G
+        jmp _Q
+    end
+end
+proc skip()
+    asm
+        lda #5
+        sta _G
+        jmp over
+over:
+    end
+end
+proc main()
+    byte i
+    tail()
+    skip()
+    setg()
+    for i = 0 to g
+        sum += i
+    end
+end
+;; expect sum = 3, r = 1, g = 3
+;; code main >=1 \bCMP _G$
+
+;; case routines-that-jump-are-no-handlers  rule: IRQ-17, IRQ-11
+; tail() jumps to a routine, skip() to its own label: no handler, so q(), which the program calls, too, gives no warning
+byte r = 0
+proc q(byte k)
+    byte t = k
+    r += t
+end
+proc tail() #keep
+    q(1)
+    asm
+        jmp _Q
+    end
+end
+proc skip() #keep
+    q(1)
+    asm
+        jmp over
+over:
+    end
+end
+proc main()
+    q(1)
+end
+;; expect r = 1
+
+;; case routine-called-only-from-assembler-is-no-handler  rule: IRQ-17, IRQ-11
+; leave() ends with a jump to the system, but the program calls it (with JSR, and in a statement): it is no handler, and
+; q(), which the program calls, too, gives no warning
+byte r = 0
+proc q(byte k)
+    byte t = k
+    r += t
+end
+proc leave()
+    q(1)
+    asm
+        jmp $E462
+    end
+end
+proc leave2()
+    q(1)
+    asm
+        jmp $E462
+    end
+end
+proc main()
+    q(1)
+    if r == 99
+        asm
+            jsr _LEAVE
+        end
+        leave2()
+    end
+end
+;; expect r = 1

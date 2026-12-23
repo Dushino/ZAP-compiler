@@ -2458,3 +2458,191 @@ proc main()
     last_i = i
 end
 ;; expect last_i = 5, n = 2
+
+;; case call-that-changes-the-bound-in-a-nested-statement  rule: FOR-6, FOR-10
+; setn() changes the bound inside of an IF: the loop reads its bound once
+byte n = 5
+byte last_i
+proc setn()
+    if n > 0
+        n = 2
+    end
+end
+proc main()
+    byte i
+    for i = 0 to n
+        setn()
+    end
+    last_i = i
+end
+;; expect last_i = 5, n = 2
+
+;; case asm-block-of-a-called-routine-changes-the-bound  rule: FOR-6, BLOCK-7
+; the asm blocks of setn() and setm() (one inside of an IF) change the bounds of the loops
+byte n = 5
+byte m = 5
+byte last_i, last_j
+proc setn()
+    asm
+        lda #2
+        sta _N
+    end
+end
+proc setm()
+    if m > 0
+        asm
+            lda #2
+            sta _M
+        end
+    end
+end
+proc main()
+    byte i
+    for i = 0 to n
+        setn()
+    end
+    last_i = i
+    for i = 0 to m
+        setm()
+    end
+    last_j = i
+end
+;; expect last_i = 5, last_j = 5, n = 2, m = 2
+
+;; case address-of-a-variable-taken-in-an-asm-block  rule: FOR-6, BLOCK-6
+; the asm block takes the address of n: the store through p changes the bound
+byte n = 5
+byte ^p
+byte last_i
+proc main()
+    byte i
+    asm
+        lda #<_N
+        sta _P
+        lda #>_N
+        sta _P+1
+    end
+    for i = 0 to n
+        p^ = 2
+    end
+    last_i = i
+end
+;; expect last_i = 5, n = 2
+
+;; case call-that-changes-a-local-bound-through-a-pointer  rule: FOR-6, FOR-10
+; setn() writes the local n of main through a pointer
+byte ^pn
+byte last_i
+proc setn()
+    pn^ = 2
+end
+proc main()
+    byte i
+    byte n = 5
+    pn = @n
+    for i = 0 to n
+        setn()
+    end
+    last_i = i
+end
+;; expect last_i = 5
+
+;; case routine-reached-through-an-address-in-assembler-changes-the-bound  rule: FOR-6, BLOCK-7
+; call_vec() reaches setn() through its address (RTS to an address on the stack): setn() may change n
+byte n = 5
+word vec
+byte last_i
+proc setn()
+    n = 2
+end
+proc call_vec()
+    asm
+        jsr disp
+        jmp done
+disp:   lda _VEC+1
+        pha
+        lda _VEC
+        pha
+        rts
+done:
+    end
+end
+proc main()
+    byte i
+    vec = @setn - 1
+    for i = 0 to n
+        call_vec()
+    end
+    last_i = i
+end
+;; expect last_i = 5, n = 2
+
+;; case static-variable-of-a-loop-without-calls  rule: STATIC-1, FOR-10
+; nothing but the routine itself reads its static i: the loop may count down, behind it i has the value that ended it
+byte sum = 0
+proc count()
+    static byte i = 0
+    for i = 0 to 10
+        sum += 1
+    end
+end
+proc main()
+    count()
+end
+;; expect sum = 10, count.i = 10
+
+;; case loop-variable-read-through-a-pointer-in-the-loop  rule: FOR-10, PTR-3
+; p points to the global i: the loop keeps i up to date in every pass, p^ reads it
+byte i
+byte ^p
+word s = 0
+proc main()
+    p = @i
+    for i = 0 to 5
+        s += p^
+    end
+end
+;; expect s = 10, i = 5
+
+;; case call-that-changes-a-global-bound-through-a-pointer  rule: FOR-6, FOR-10
+; setn() writes the global n through a pointer
+byte n = 5
+byte ^pn
+byte last_i
+proc setn()
+    pn^ = 2
+end
+proc main()
+    byte i
+    pn = @n
+    for i = 0 to n
+        setn()
+    end
+    last_i = i
+end
+;; expect last_i = 5, n = 2
+
+;; case row-from-an-element-of-a-local-array-changed-through-its-name  rule: ARR-7, PTR-3
+; small[0] chooses the row and is changed through p = small (no @): the row follows it from the second pass on
+byte m[3][120]
+byte r00, r01, r11, r0x
+proc main()
+    byte small[2]
+    byte ^p
+    byte i
+    small[0] = 0
+    p = small
+    for i = 0 to 120
+        m[0][i] = 0
+        m[1][i] = 0
+    end
+    for i = 0 to 120
+        m[small[0]][i] = 1
+        p^ = 1
+    end
+    r00 = m[0][0]
+    r01 = m[0][1]
+    r11 = m[1][1]
+    r0x = m[1][119]
+end
+;; expect r00 = 1, r01 = 0, r11 = 1, r0x = 1

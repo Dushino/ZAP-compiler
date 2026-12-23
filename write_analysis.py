@@ -31,7 +31,7 @@ from symbols import Symbol
 
 _RTI_RE = re.compile(r"^\s*(?:@?\w+:)?\s*RTI\b", re.IGNORECASE | re.MULTILINE)
 _JSR_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JSR\s+_(\w+)", re.IGNORECASE | re.MULTILINE)
-_JMP_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JMP\s+([^\s;]+)", re.IGNORECASE | re.MULTILINE)
+_JMP_RE = re.compile(r"^\s*(?:@?\w+:)?\s*(JMP)\s+([^\s;]+)", re.IGNORECASE | re.MULTILINE)      # (the instruction, its target)
 _RTS_RE = re.compile(r"^\s*(?:@?\w+:)?\s*RTS\b", re.IGNORECASE | re.MULTILINE)
 _LOCAL_JSR_RE = re.compile(r"^\s*(?:@?\w+:)?\s*JSR\s+(@?\w+|:[+-]+)", re.IGNORECASE | re.MULTILINE)
 
@@ -58,8 +58,8 @@ def find_exits(blocks: list[str]) -> list[tuple[int, int, str]]:
     found: list[tuple[int, int, str]] = []
     for n, text in enumerate(blocks):
         for m in _JMP_RE.finditer(text):
-            if m[1][0] not in ':*' and m[1].upper() not in labels:
-                found.append((n, m.group().upper().rindex('JMP', 0, m.start(1) - m.start()) + m.start(), f'JMP {m[1]}'))
+            if m[2][0] not in ':*' and m[2].upper() not in labels:
+                found.append((n, m.start(1), f'JMP {m[2]}'))
         if not subroutines:
             found += [(n, m.end() - 3, 'RTS') for m in _RTS_RE.finditer(text)]
     return sorted(found)
@@ -72,13 +72,13 @@ def is_handler(text: str) -> bool:
     if find_rti(text) is not None:
         return True
     labels = {"GLOBAL_START"} | _asm_labels(text)
-    return any(t.upper()[0] != '_' and t.upper() not in labels for t in _JMP_RE.findall(text))
+    return any(not m[2].startswith('_') and m[2].upper() not in labels for m in _JMP_RE.finditer(text))
 
 
 # Local variables of a routine, also those added by the compiler (hidden loop pointers).
 def all_locals(routine) -> list[Symbol]:
     """routine: an analyzed procedure or function; some symbols are there twice."""
-    return [*routine.locals, *(getattr(routine.symtab, "local", None) or [])]
+    return [*routine.locals, *routine.symtab.local]
 
 
 class WriteAnalysis:
@@ -166,7 +166,7 @@ class WriteAnalysis:
         """The same for procedures and functions."""
         ast = routine.ast
         own = initializer_statements(ast.locals) + ast.body        # (the initializers of locals run in front of the body)
-        return own + [AsmBlock(ast.asm_body)] if getattr(ast, "pure_asm", False) else own
+        return own + [AsmBlock(ast.asm_body)] if ast.pure_asm else own
 
     # Names of the routines called in statements, also from ASM blocks.
     @staticmethod
@@ -234,20 +234,22 @@ class WriteAnalysis:
             return True
         taken = parts or key in self.taken
         return stmts_may_write(name, stmts, taken,
-                               lambda callee: taken or callee.upper() not in self.writes or key in self.writes[callee.upper()],
+                               lambda callee: taken or key in self.writes[callee.upper()],
                                direct)
 
     # True when nobody except the statements themselves can read a variable before they are finished.
     def is_private(self, name: str, sym: Symbol, stmts: list) -> bool:
-        """A global variable (or a static one) can be read by every routine that is called, by an
-        interrupt handler and by the caller after RETURN."""
+        """A global variable can be read by every routine that is called, by an interrupt handler and by the caller after
+        RETURN; a static local only by its own routine, also after RETURN.  Asked only for a variable that the statements do
+        not change otherwise (no ASM block: it changes everything, see stmts_may_write)."""
         key = name.upper().lstrip(':')
         if sym.proc_name and not sym.is_static:
             return key not in self.taken_locals
-        if sym.proc_name or key in self.taken or key in self.seen_by_handlers - self.one_context:
+        if key in self.taken or key in self.seen_by_handlers - self.one_context:
             return False
-        others: list = []                           # RETURN, ASM blocks and called routines
+        calls: list = []
+        asm: list = []
         for st in stmts:
-            walk_stmt(st, on_call_stmt=others.append, on_call_expr=others.append, on_asm=others.append)
-        others = [n for n in others if not (hasattr(n, 'name') and n.name.upper() in BUILTIN_CALLS)]
-        return not others and not self._has_return(stmts)
+            walk_stmt(st, on_call_stmt=calls.append, on_call_expr=calls.append, on_asm=asm.append)
+        assert not asm, "an ASM block changes the variable (may_write)"
+        return not any(n.name.upper() not in BUILTIN_CALLS for n in calls) and not self._has_return(stmts)

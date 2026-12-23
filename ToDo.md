@@ -699,8 +699,12 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
     - [ ] The zero-page priority (`prioritize_for_zeropage`) does not count the step of a FOR loop, which is read like its start
     - [ ] Part 2 (2026-12-23): ast_walker and compound_assign checked fault by fault against the cases (with the recorded
       metrics), simplified, 15 harmless entries; the files are measured whole again at the end of the small files. Next:
-      write_analysis, errors, jump_threading, compiler, module_system, dce, preprocessor, sema_routine, label_cleanup,
+      (write_analysis DONE 2026-12-23, part 3) errors, jump_threading, compiler, module_system, dce, preprocessor, sema_routine, label_cleanup,
       module_names, asm_blocks, symbols; asm_model with the optimiser suite
+    - [ ] State of one compilation leaks into the next one in the same process: `errors._warned` is never emptied (a second
+      compilation prints no warning that the first one printed); `module_system` (loaded modules, include stack) and
+      `module_names.internal_names` are emptied, but no test notices when they are not (every test compiles in a forked
+      process): a check of the command line that compiles the same program twice in one process
     - [ ] The 17 small files measured whole (2026-12-23): 1456 of 1777 noticed; survivors per file: asm_model 69, compound_assign 63,
       ast_walker 56, write_analysis 33, errors 26, jump_threading 20, compiler 12, module_system 10, dce 9, preprocessor 8,
       sema_routine 4, label_cleanup 4, module_names 3, asm_blocks 3, symbols 1
