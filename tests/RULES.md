@@ -246,7 +246,7 @@ The sign behind the number says what the tests have to show:
 ### [Variable Initialization](../docs/ZAP_LANGUAGE_REFERENCE.md#variable-initialization)
 
 - **DECL-8** (+) The initializer of a global variable is evaluated at the start of the program in the order of the declarations; it can use variables and call functions.
-- **DECL-9** (+) The initializer of a local variable is evaluated at every call.
+- **DECL-9** (+) The initializer of a local variable is evaluated at every call, also when the variable is never used: its calls happen.
 
 ### [Lifetime of Local Variables](../docs/ZAP_LANGUAGE_REFERENCE.md#lifetime-of-local-variables)
 

@@ -406,3 +406,33 @@ constfold.py | eval_binary | if op in _WIDTH_DEPENDENT and min(left.value, right
     0 % k or 0 >> k is folded with its neighbours before that width can matter (the code differs, its size not).
 constfold.py | fold_expr | if isinstance(r, IntLiteral) and expr.op in (BinOp.LSHIFT, BinOp.RSHIFT) and r.value > 64: | Gt -> GtE
     A count of 64 is replaced by 64.
+ast_walker.py | transform_tree | if new is not node: | IsNot -> Is
+    moved only carries the source lines of the comments (stmt_src) to the rebuilt nodes; the code does not depend on it.
+ast_walker.py | transform_tree | if new is not node: | opposite condition
+    moved only carries the source lines of the comments (stmt_src) to the rebuilt nodes; the code does not depend on it.
+ast_walker.py | transform_tree | moved.append((node, new)) | delete the statement
+    moved only carries the source lines of the comments (stmt_src) to the rebuilt nodes; the code does not depend on it.
+compound_assign.py | _Target._root_is_volatile | return False | False -> True
+    A root that is no variable is a call (f()^, f()[i]): storing the value behind it instead of the result of the call gives the same value, the call is evaluated once either way.
+compound_assign.py | _Target._variable_changes | return False            # only recursion can change it (also a static one), and that would change the hidden variable, too | delete the statement
+    may_write() then answers for the local: only in a recursive routine it says yes, and there the hidden variable is a local that the recursive call overwrites, too (locals are not on a stack; the compiler warns).
+compound_assign.py | _Target._variable_changes | return self.value_calls and self.writes.may_write(e.name.lstrip(":"), sym, [AssignStmt(Identifier("_"), self.value)]) | without operand 1 of 'and'
+    Without a call in the value may_write() can only say yes for a global that an interrupt handler changes; storing it reads it once, which is allowed as well (one read is guaranteed only for volatile variables).
+compound_assign.py | evaluate_targets_once | count = 0 | 0 -> 1
+    Only the names of the hidden variables _ONCE_n change.
+compound_assign.py | evaluate_targets_once.split.declare | count += 1 | 1 -> 2
+    Only the names of the hidden variables _ONCE_n change; they stay different.
+compound_assign.py | evaluate_targets_once.split | continue | delete the statement #2
+    Without a stored part the statement is replaced by an equal copy.
+compound_assign.py | evaluate_targets_once.split | if id(st) in stmt_src: | In -> NotIn
+    stmt_src only gives the source lines of the comments in the generated code.
+compound_assign.py | evaluate_targets_once.split | if id(st) in stmt_src: | opposite condition
+    stmt_src only gives the source lines of the comments in the generated code.
+compound_assign.py | evaluate_targets_once.split | continued.update(id(part) for part in new[1:]) | delete the statement
+    continued_stmts only leaves out the repeated source line in the comments of the generated code.
+compound_assign.py | evaluate_targets_once.split | continued.update(id(part) for part in new[1:]) | 1 -> 2
+    continued_stmts only leaves out the repeated source line in the comments of the generated code.
+compound_assign.py | evaluate_targets_once.split | n += len(new) - 1 | delete the statement
+    The new statements are visited again: the hidden variables are locals whose address is not taken, nothing more is stored for them.
+compound_assign.py | evaluate_targets_once.split | n += len(new) - 1 | 1 -> 2
+    The rewritten statement is visited again: its hidden variables are locals whose address is not taken, nothing more is stored for it.

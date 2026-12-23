@@ -48,16 +48,15 @@ class _Target:
     # Store a value in a hidden variable and use that instead.
     def _store(self, e: Expr) -> Expr:
         """Calls inside of e are evaluated with it."""
-        name: str = self.declare(cast(SemType, self.tc.check(e, read_check_enabled=False).sem_type))
+        name: str = self.declare(cast(SemType, self.tc.check(e).sem_type))
         self.stored.append((name, e))
-        return Identifier(name, line=getattr(e, "line", 0), col=getattr(e, "col", 0), filename=getattr(e, "filename", ""))
+        return Identifier(name)
 
     # The place that is changed: variable, element, field or data behind a pointer.
     def place(self, e: Expr) -> Expr:
         """Only the indices and pointers in it are values."""
-        if isinstance(e, SubscriptExpr):
-            array = self.value_of(e.array) if self._is_pointer_value(e.array) else self.place(e.array)
-            return self._same(e, array=array, index=self.value_of(e.index))
+        if isinstance(e, SubscriptExpr):           # (the name of an array, a row and an array field are addresses: places)
+            return self._same(e, array=self.value_of(e.array), index=self.value_of(e.index))
         if isinstance(e, FieldAccess):
             return self._same(e, object=self.place(e.object))       # (behind ^. the object is a DerefExpr)
         if isinstance(e, DerefExpr):
@@ -72,16 +71,16 @@ class _Target:
                 return e if e.name.upper() == "SIZEOF" else self._same(e, args=[self.value_of(a) for a in e.args])
             return self._store(e)
         if isinstance(e, BinaryExpr):
-            if e.op in (BinOp.LAND, BinOp.LOR) and _calls_routine(e):
-                return self._store(e)                   # (the right side is not always evaluated)
+            if e.op in (BinOp.LAND, BinOp.LOR):
+                return self._store(e)                   # (the right side is not always evaluated; shorter than twice)
             return self._same(e, left=self.value_of(e.left), right=self.value_of(e.right))
         if isinstance(e, UnaryExpr):
             return self._same(e, expr=self.place(e.expr) if e.op == UnOp.ADDROF else self.value_of(e.expr))
         if isinstance(e, Identifier):
             return self._store(e) if self._variable_changes(e) else e
         if isinstance(e, (SubscriptExpr, FieldAccess, DerefExpr)):
-            t = self.tc.check(e, read_check_enabled=False)
-            if t.sem_type.is_struct and not t.sem_type.is_pointer or t.kind == ExprKind.ADDR or self._is_constant(e):
+            t = self.tc.check(e)
+            if t.kind == ExprKind.ADDR or self._is_constant(e):
                 return self.place(e)                    # an address or an enum member
             volatile_pointer: bool = t.sem_type.is_pointer and self._root_is_volatile(e)
             if not volatile_pointer and (self.value_calls or self._root_is_volatile(e)):
@@ -107,13 +106,6 @@ class _Target:
         """Looks like a field of a variable."""
         return self.tc._is_constant(e)
 
-    # True for what is indexed in p[i], h.p[i], pa[k][i], f()[i].
-    def _is_pointer_value(self, e: Expr) -> bool:
-        """The name of an array, a row of it or an array field is an address, not a pointer in memory."""
-        if isinstance(e, Identifier):
-            return not self._symbol(e).is_array
-        return not isinstance(e, (SubscriptExpr, FieldAccess)) or self.tc.check(e, read_check_enabled=False).kind == ExprKind.LVALUE
-
     # True when a value is read from volatile memory, from a port or through a volatile pointer.
     def _root_is_volatile(self, e: Expr) -> bool:
         """Elements and fields belong to the variable at the beginning."""
@@ -128,19 +120,18 @@ class _Target:
                 return self._root_is_volatile(e.left) or self._root_is_volatile(e.right)
             else:
                 return False
-        sym = self._symbol(e)
-        return sym.is_volatile or sym.is_port or sym.address is not None
+        return self._symbol(e).is_volatile         # (also a port and a variable at a fixed address)
 
     # True when a variable can have another value when it is read for the second time.
     def _variable_changes(self, e: Identifier) -> bool:
         """The data behind a volatile pointer is volatile, too: such a pointer is never replaced by a hidden one."""
         sym = self._symbol(e)
-        if sym.is_const or sym.is_array or sym.type.is_struct and not sym.type.is_pointer:
-            return False
-        if sym.is_volatile or sym.is_port or sym.address is not None:
+        if sym.is_array:
+            return False            # an address (nothing writes a constant: may_write() knows it)
+        if sym.is_volatile:         # (also a port and a variable at a fixed address)
             return not sym.type.is_pointer
-        if sym.proc_name and not sym.is_static and e.name.upper() not in self.writes.taken_locals:
-            return False            # only recursion can change it, and that would change the hidden variable, too
+        if sym.proc_name and e.name.upper() not in self.writes.taken_locals:
+            return False            # only recursion can change it (also a static one), and that would change the hidden variable, too
         return self.value_calls and self.writes.may_write(e.name.lstrip(":"), sym, [AssignStmt(Identifier("_"), self.value)])
 
 
@@ -172,8 +163,7 @@ def evaluate_targets_once(routines: list, checker: Callable, writes: WriteAnalys
             n += 1
             for body in stmt_bodies(st):
                 split(body, tc, routine)
-            if (not isinstance(st, AssignStmt) or isinstance(st.lhs, Identifier) or not isinstance(st.rhs, BinaryExpr)
-                    or st.rhs.left is not st.lhs):
+            if not isinstance(st, AssignStmt) or not isinstance(st.rhs, BinaryExpr) or st.rhs.left is not st.lhs:
                 continue
             target = _Target(tc, writes, st.rhs.right, declare)
             lhs = target.place(st.lhs)

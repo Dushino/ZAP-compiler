@@ -396,7 +396,8 @@ end
 
 `static` decides where a local variable lives and for how long, nothing else. Without it a
 local exists only while its routine runs: routines that never run at the same time share the
-memory of their locals, and the initializer is executed at every call (see
+memory of their locals, and the initializer is executed at every call, also when the variable
+is never used: the calls in it happen, as in C (see
 [Lifetime of Local Variables](#lifetime-of-local-variables)). With `static` the local gets
 its own memory like a global variable: its value survives between calls and its initializer
 is executed once. A global variable always has its own memory, so `static` would mean

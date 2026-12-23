@@ -454,15 +454,33 @@ def _walk_initializer_locals(init, used: set[str], local_symtab):
     walk_initializer(init, on_identifier=on_ident)
 
 
+# True when evaluating an initializer does more than give a value: a call of a routine, PEEK, a read of a volatile variable.
+def _initializer_has_effect(init, symtab) -> bool:
+    """As in C, such an initializer is evaluated also when its variable is never used."""
+    found: list[bool] = []
+
+    def on_ident(node) -> None:
+        try:
+            sym = symtab.lookup(node.name)
+        except SemanticError:               # the name of an enum in front of a member
+            return
+        found.append(sym.is_volatile or sym.is_port)
+
+    walk_initializer(init, on_call_expr=lambda node: found.append(node.name.upper() not in PART_BUILTINS), on_identifier=on_ident)
+    return any(found)
+
+
 def prune_unused_locals(analyzed_procs, analyzed_funcs):
     """Remove unused local symbols from analyzed procs and funcs."""
-    def prune_one(body, locals_list, local_symtab, params):
-        """Prune a single routine's locals based on usage in its body."""
+    def prune_one(body, locals_list, local_symtab, params, symtab):
+        """Prune a single routine's locals based on usage in its body; a local whose initializer has an effect stays."""
         used: set[str] = set(p.name for p in params)  # always keep params
 
         for sym in locals_list:
             if sym.init is not None:
                 _walk_initializer_locals(sym.init, used, local_symtab)
+                if _initializer_has_effect(sym.init, symtab):
+                    used.add(sym.name)
 
         for st in body:
             _walk_stmt_locals(st, used, local_symtab)
@@ -471,7 +489,7 @@ def prune_unused_locals(analyzed_procs, analyzed_funcs):
             return (
                 sym.name in used
                 or sym.address is not None   # fixed-address locals
-                or getattr(sym, 'is_keep', False)  # #keep locals (may only appear in ASM blocks)
+                or sym.is_keep               # #keep locals (may only appear in ASM blocks)
             )
 
         new_symbols = {
@@ -483,10 +501,10 @@ def prune_unused_locals(analyzed_procs, analyzed_funcs):
         return [sym for sym in locals_list if _should_keep(sym)]
 
     for ap in analyzed_procs:
-        ap.locals = prune_one(ap.ast.body, ap.locals, ap.symtab.local, ap.ast.params)
+        ap.locals = prune_one(ap.ast.body, ap.locals, ap.symtab.local, ap.ast.params, ap.symtab)
 
     for af in analyzed_funcs:
-        af.locals = prune_one(af.ast.body, af.locals, af.symtab.local, af.ast.params)
+        af.locals = prune_one(af.ast.body, af.locals, af.symtab.local, af.ast.params, af.symtab)
 
 
 def _expr_used_locals(expr, name_to_id: dict[str, str]) -> set[str]:

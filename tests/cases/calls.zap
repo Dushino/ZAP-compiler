@@ -1731,3 +1731,19 @@ proc main()
     checkl(l1 + l2, $A1125611)
 end
 ;; expect ok = 2
+
+;; case default-value-with-a-call-of-a-global-hidden-by-a-local  rule: CALL-10, CALL-9
+; the argument of a call in a default value is the global y, not the local y of the caller
+byte y = 7
+func byte twice(byte v)
+    return v * 2
+end
+func byte f(byte x = twice(y))
+    return x
+end
+byte r
+proc main()
+    byte y = 1
+    r = f() + y
+end
+;; expect r = 15

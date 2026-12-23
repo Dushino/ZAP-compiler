@@ -694,6 +694,13 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
       the instance for a read (`r = P.DATA`: 8:9), at the field for a write and by the interpreter: one place, the field
     - [x] `FieldAccess.is_deref` was set by two paths of the parser only (not for `p^.f` in an expression) and is redundant with
       the DerefExpr object: removed (DONE 2026-12-23, together with the dead `through_pointer` of compound_assign)
+    - [x] (DONE 2026-12-23: `_initializer_has_effect()` keeps such a local; `initializers.zap:unused-local-whose-initializer-calls-a-function`, DECL-9, reference, changelog) An unused local loses its initializer with the calls in it: `proc h()  byte m = g()` compiles to RTS, g() is never
+      called (the interpreter calls it, as C does); also in a list `{g(), 0}` (found 2026-12-23 by a probe for initializer_exprs)
+    - [ ] The zero-page priority (`prioritize_for_zeropage`) does not count the step of a FOR loop, which is read like its start
+    - [ ] Part 2 (2026-12-23): ast_walker and compound_assign checked fault by fault against the cases (with the recorded
+      metrics), simplified, 15 harmless entries; the files are measured whole again at the end of the small files. Next:
+      write_analysis, errors, jump_threading, compiler, module_system, dce, preprocessor, sema_routine, label_cleanup,
+      module_names, asm_blocks, symbols; asm_model with the optimiser suite
     - [ ] The 17 small files measured whole (2026-12-23): 1456 of 1777 noticed; survivors per file: asm_model 69, compound_assign 63,
       ast_walker 56, write_analysis 33, errors 26, jump_threading 20, compiler 12, module_system 10, dce 9, preprocessor 8,
       sema_routine 4, label_cleanup 4, module_names 3, asm_blocks 3, symbols 1

@@ -517,6 +517,23 @@ proc main()
 end
 ;; expect l2 = {long -1, $10203}, lb = {long -1, -2, 6, -3}, rl = -5, rn = {255, 3, 7, 255, 128}
 
+;; case unused-local-whose-initializer-calls-a-function  rule: DECL-9
+; the initializer runs although its variable is never read: g() is called at every call of h(), as in C
+byte calls = 0
+func byte g()
+    calls += 1
+    return 1
+end
+proc h()
+    byte m = g()
+    byte l[2] = {g(), 0}
+end
+proc main()
+    h()
+    h()
+end
+;; expect calls = 4
+
 ;; case local-long-array-with-computed-values  rule: DECL-9, EXPR-7
 ; more than 8 bytes of values that are not constant are computed, not copied from data (from the older test 278)
 long r[3]
@@ -528,3 +545,18 @@ proc main()
     r[2] = lx[2]
 end
 ;; expect r = {2, -2, 600}
+
+;; case call-in-a-nested-list-of-a-local-initializer  rule: DECL-10, ARR-5
+; seven() is called only in the inner list: it stays in the program, and its locals keep away from those of main
+func byte seven()
+    byte t1 = 101, t2 = 102
+    return t1 + t2 - 196
+end
+byte r1, r2
+proc main()
+    byte a = 1
+    byte m[2][2] = {{seven(), 2}, {3, 4}}
+    r1 = m[0][0] + m[1][1]
+    r2 = a
+end
+;; expect r1 = 11, r2 = 1

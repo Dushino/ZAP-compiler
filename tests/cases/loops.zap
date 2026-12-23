@@ -2350,3 +2350,111 @@ proc main()
     end
 end
 ;; expect count = 300
+
+;; case calls-in-the-start-and-step-of-a-for-loop  rule: DECL-10, FOR-6
+; first() and stepping() are called only there: their locals must not share places with the locals of main
+func byte first()
+    byte t1 = 101, t2 = 102, t3 = 103
+    return t1 + t2 + t3 - 306
+end
+func byte stepping()
+    byte u1 = 111, u2 = 112, u3 = 113
+    return u1 + u2 + u3 - 335
+end
+byte r1, r2, r3, n
+proc main()
+    byte a = 1, b = 2, c = 3
+    byte i
+    n = 0
+    for i = first() to 3 step stepping()
+        n += 1
+    end
+    r1 = a
+    r2 = b
+    r3 = c
+end
+;; expect n = 3, r1 = 1, r2 = 2, r3 = 3
+
+;; case asm-block-that-changes-the-bound-of-a-loop  rule: FOR-6, BLOCK-7
+; the bound is evaluated once: a change by an asm block in the body does not change the number of passes
+byte passes = 0
+byte last, last_i
+proc main()
+    byte i
+    byte n = 5
+    for i = 0 to n
+        passes += 1
+        asm
+            lda #2
+            sta _MAIN$N
+        end
+    end
+    last = n
+    last_i = i
+end
+;; expect passes = 5, last = 2, last_i = 5
+
+;; case calls-in-the-conditions-of-a-loop-body-change-its-bound  rule: FOR-6, FOR-10
+; the bound is evaluated once: g() in a condition, in a nested FOR, a switch and a REPEAT changes n; behind the loop the
+; variable has the value that ended it
+byte n = 5
+byte p1 = 0, p2 = 0, p3 = 0, p4 = 0
+byte i1, i2, i3, i4
+func byte g()
+    n = 2
+    return 1
+end
+proc main()
+    byte i, j
+    for i = 0 to n
+        p1 += 1
+        if g() == 9
+            p1 = 0
+        end
+    end
+    i1 = i
+    n = 5
+    for i = 0 to n
+        p2 += 1
+        for j = 0 to g()
+        end
+    end
+    i2 = i
+    n = 5
+    for i = 0 to n
+        p3 += 1
+        switch g()
+            case 9
+                p3 = 0
+        end
+    end
+    i3 = i
+    n = 5
+    for i = 0 to n
+        p4 += 1
+        repeat
+        until g() == 1
+    end
+    i4 = i
+end
+;; expect p1 = 5, p2 = 5, p3 = 5, p4 = 5, i1 = 5, i2 = 5, i3 = 5, i4 = 5
+
+;; case call-in-a-list-of-a-local-initializer-changes-the-bound-of-a-loop  rule: FOR-6, FOR-10, ARR-5
+; the list of a local of h() calls g(), which changes n: the loop reads its bound once
+byte n = 5
+byte last_i
+func byte g()
+    n = 2
+    return 1
+end
+proc h()
+    byte m[2] = {g(), 0}
+end
+proc main()
+    byte i
+    for i = 0 to n
+        h()
+    end
+    last_i = i
+end
+;; expect last_i = 5, n = 2

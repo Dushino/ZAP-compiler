@@ -21,6 +21,23 @@
   stays, noticed by size and cycles), a struct declaration behind a statement, a local of a caller kept during a call from an
   `asm` block, a write-only port field of elements, 11 cases of the port directions.
 
+## Planted faults, condition 4, part 2: ast_walker and compound_assign (2026-12-23)
+
+- Bug: an unused local lost its initializer with the calls in it (`byte m = g()` compiled to nothing): `prune_unused_locals`
+  keeps a local whose initializer calls a routine, PEEK or reads a volatile variable (`_initializer_has_effect()`, as in C; DECL-9).
+- ast_walker: `stmts_may_write` is one recursive function (the test of `@name` was redundant: such a name is taken, and the
+  callers pass pointers and calls for it; `indirect` was the same as "no root"); `walk_initializer`, `walk_expr`, `walk_stmt`,
+  `map_identifiers`, `transform_tree`, `expr_key` without branches that change nothing (tuples, fields without init, classes).
+- compound_assign: `_is_pointer_value` is gone (`value_of` gives an address as a place); `&&` and `||` in a target are always
+  stored (shorter than evaluating them twice: -17 bytes in a case); redundant tests of constants, structs, ports and fixed addresses.
+- Cases that make the analyses visible: calls in the start and step of FOR, in conditions, nested loops, switch and REPEAT of a
+  loop body and in a list of a local of a called routine, an asm block that changes the bound (the countdown leaves the wrong
+  value in the variable, FOR-10), default values with calls of hidden globals, compound targets that the value changes
+  (pointers, elements, parts, pointer elements), volatile indices counted with `;; code`, a plain assignment with a call in the index.
+- 15 harmless faults with reasons (comments, names of hidden variables, revisited statements, recursion, interrupt variables).
+- Two OOMs ended the desktop session: my helper ran planted faults without a memory limit, 4 × 16 processes, and the scratchpad in
+  /tmp held 7 GB. CLAUDE.md has a rule for memory now ("Memory — never run the machine out of memory").
+
 ## One form of pointers, check of the documentation (2026-12-22)
 
 - Decision of the user: the old form `^byte p` is removed, and a pointer is written the same way in every place. The parser

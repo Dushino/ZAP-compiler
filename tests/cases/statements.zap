@@ -1564,6 +1564,203 @@ proc main()
 end
 ;; expect a = {10, 25, 30, 40}
 
+;; case same-element-when-the-value-changes-the-index-through-a-pointer  rule: ASSIGN-3
+; g() changes the local k through a pointer: the element is the one of k before the call
+byte a[4] = {0, 0, 0, 0}
+byte ^pk
+func byte g()
+    pk^ = 2
+    return 1
+end
+proc main()
+    byte k = 0
+    pk = @k
+    a[k] += g()
+end
+;; expect a = {1, 0, 0, 0}
+
+;; case volatile-index-of-a-compound-assignment-is-read-once  rule: ASSIGN-2, VOL-6
+; a volatile variable, the data behind a volatile pointer and behind a moved volatile pointer in the index (also on the right
+; side of the sum): each is read once
+volatile byte v = 1
+volatile byte ^vp
+byte b = 2
+byte k = 0
+byte a[4] = {0, 0, 0, 0}
+proc main()
+    vp = @b
+    a[v] += 1
+    a[vp^] += 1
+    a[(vp + k)^] += 1
+    a[(k + vp)^] += 1
+end
+;; expect a = {0, 1, 3, 0}
+;; code main =1 \bLDA _V$
+;; code main =3 \(_VP\)
+
+;; case size-in-the-index-of-a-compound-assignment  rule: ASSIGN-2, STRUCT-2
+; sizeof(Pt) is a constant: nothing is stored for it
+struct Pt
+    byte x
+    byte y
+end
+byte a[4] = {0, 0, 0, 0}
+func byte g()
+    return 1
+end
+proc main()
+    a[sizeof(Pt)] += g()
+end
+;; expect a = {0, 0, 1, 0}
+
+;; case targets-without-a-stored-part  rule: ASSIGN-2, ASSIGN-1
+; nothing of these targets can change: an enum member, && without a call, a row, an array field, a constant with an #asm function,
+; an element without a call
+enum Color
+    RED, GREEN, BLUE
+end
+const byte K = 1
+struct Box
+    byte n
+    byte a[3]
+end
+Box bx
+byte m[2][3]
+byte a[4] = {0, 0, 0, 0}
+byte b1 = 1, b2 = 1
+byte j = 2
+byte r1, r2
+func byte g()
+    return 1
+end
+func byte fa() #asm
+    lda #1
+    rts
+end
+proc main()
+    bx.a[2] = 0
+    m[1][2] = 0
+    a[Color.BLUE] += g()
+    a[b1 && b2] += 1
+    m[1][j] += g()
+    bx.a[j] += g()
+    a[K] += fa()
+    a[a[3]] += 1
+    r1 = m[1][2]
+    r2 = bx.a[2]
+end
+;; expect a = {1, 2, 1, 0}, r1 = 1, r2 = 1
+
+;; case plain-assignment-with-a-call-in-the-index  rule: ASSIGN-1, EXPR-24
+; only a compound assignment reads its target: a[f()] = b + 1 stores b + 1
+byte a[4] = {5, 5, 5, 5}
+byte b = 1
+byte calls = 0
+func byte f()
+    calls += 1
+    return 2
+end
+proc main()
+    a[f()] = b + 1
+end
+;; expect a = {5, 5, 2, 5}, calls = 1
+
+;; case data-behind-a-pointer-that-the-value-moves  rule: ASSIGN-3
+; p^ += g(): the data is the one before g moves the pointer
+byte a[4] = {10, 20, 30, 40}
+byte ^p = @a
+func byte g()
+    p += 2
+    return 5
+end
+proc main()
+    p^ += g()
+end
+;; expect a = {15, 20, 30, 40}
+
+;; case targets-that-the-value-changes  rule: ASSIGN-3
+; the value changes an element of an array of pointers, an element in the index and another element of the target array:
+; the target is the one before the call
+byte a[4] = {10, 20, 30, 40}
+byte b[2] = {1, 2}
+byte ^ptrs[2]
+func byte g1()
+    ptrs[0] = @a[3]
+    return 5
+end
+func byte g2()
+    b[0] = 3
+    return 5
+end
+func byte g3()
+    a[2] = 7
+    return 5
+end
+proc main()
+    ptrs[0] = @a[0]
+    ptrs[0]^ += g1()
+    a[b[0]] += g2()
+    a[1] += g3()
+end
+;; expect a = {15, 30, 7, 40}
+
+;; case sum-with-a-call-in-the-index-of-a-compound-assignment  rule: ASSIGN-2, EXPR-5
+; only the call is stored: the index f(200) + 100 is computed in 16 bits
+byte big[310]
+byte calls = 0
+byte r300, r44
+func byte f(byte x)
+    calls += 1
+    return x
+end
+proc main()
+    big[300] = 1
+    big[44] = 9
+    big[f(200) + 100] += 1
+    r300 = big[300]
+    r44 = big[44]
+end
+;; expect calls = 1, r300 = 2, r44 = 9
+
+;; case pointer-from-a-function-in-the-index  rule: ASSIGN-2
+; getp() is called once
+byte a[4] = {0, 0, 0, 0}
+byte two = 2
+byte calls = 0
+func byte ^getp()
+    calls += 1
+    return @two
+end
+proc main()
+    a[getp()^] += 1
+end
+;; expect a = {0, 0, 1, 0}, calls = 1
+
+;; case part-of-a-variable-that-the-value-changes  rule: ASSIGN-3
+; a[low(w)] += g(): the element of w before g changes it
+byte a[4] = {0, 0, 0, 0}
+word w = $0101
+func byte g()
+    w = $0203
+    return 5
+end
+proc main()
+    a[low(w)] += g()
+end
+;; expect a = {0, 5, 0, 0}
+
+;; case volatile-pointer-of-an-element-stays  rule: ASSIGN-2, VOL-7
+; vps[k]^ += 1: the pointer is not copied into a hidden one, the data behind it stays volatile
+volatile byte ^vps[2]
+byte b = 3
+byte k = 0
+proc main()
+    vps[0] = @b
+    vps[k]^ += 1
+end
+;; expect b = 4
+;; code main =2 \(_VPS,X\)
+
 ;; case targets-with-calls-in-compound-assignments  rule: ASSIGN-2, ASSIGN-3, VOL-6
 ; the target is evaluated once: calls in the index, behind a moved pointer, in a pointer field, a long index, a static index,
 ; an index at a fixed address, an index that the value changes only in its high word (from the older test 366, without the
@@ -1938,3 +2135,20 @@ proc main()
     long_body(1)
 end
 ;; expect n1 = 5, n2 = 6, n3 = 2, w0 = 0
+
+;; case compound-assignment-in-a-case-of-a-switch  rule: ASSIGN-2, SWITCH-4
+; the target of a compound assignment in a case is evaluated once, too
+byte a[4] = {0, 0, 0, 0}
+byte calls = 0
+byte k = 1
+func byte f()
+    calls += 1
+    return 2
+end
+proc main()
+    switch k
+        case 1
+            a[f()] += 5
+    end
+end
+;; expect a = {0, 0, 5, 0}, calls = 1

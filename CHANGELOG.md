@@ -93,6 +93,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The initializer of a local variable that is never used was left out with the calls in it (`byte m = g()` did not call `g`);
+  it is executed at every call, as in C.
 - **The direction of a port field holds for every access to it**: reading a `#WR` field and writing a `#RD` field are errors
   also in an element (`units[i].hw`), a nested struct (`w.u.hw`), behind a pointer (`p^.hw`, `(p)^.hw`) and in a function
   result (`get().hw`); only `u.hw` and the read of `(p)^.hw` were checked. `w.u.mode = 1` was rejected when the outer struct

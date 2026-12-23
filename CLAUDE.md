@@ -17,6 +17,25 @@ When you see `git push` in the user's prompt, STOP and ask for clarification. Do
 
 ---
 
+## Memory — never run the machine out of memory
+
+The machine has 30 GB of RAM and **no swap**, and `/tmp` (with the scratchpad) is a tmpfs: its files are RAM, too. On
+2026-12-23 the OOM killer ended the desktop session twice (back to the login screen) during checks of planted faults.
+
+- A compiler with a planted fault, a damaged or a generated program can build an endless list: every process that runs one
+  gets a memory limit (`RLIMIT_AS` of 1 GiB, `faults.MEMORY` in `tests/measure/faults.py`) and a time limit; at the time limit
+  kill the whole process group (`start_new_session=True`, `os.killpg`), not only the direct child. Prefer the tools of the
+  project (`measure.py faults`, `check_damage.py` …), which set these limits.
+- Parallel jobs multiply: a pool of N runs, each with `run_cases.py` (default `--jobs` = number of CPUs), gives N × 16
+  processes. Keep the sum of processes at about the number of CPUs: give inner runs `--jobs 2` and outer pools 2–4 workers.
+- Never run two heavy checks at the same time (`make certify`, `measure.py faults`, matrices, fuzzers, a full `make tests`).
+- Keep the scratchpad small (under 1 GB): delete copies of the tree, mutated compilers and outputs as soon as they are not
+  needed; copy the tree without `generated_tests/*/out`, `build`, `dist`, `python_venv`, `benchmarks` and `.git`.
+- Look at `free -g` before a long or parallel check. When a session or process ends unexpectedly, look at
+  `journalctl -k | grep -i "out of memory"` first.
+
+---
+
 ## Common Commands
 
 ```bash
