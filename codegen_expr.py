@@ -6764,8 +6764,7 @@ class CodeGen:
             return True
 
         arg_t: ExprType = self.tc_check(arg)
-        if arg_t.sem_type.is_struct and not arg_t.sem_type.is_pointer:
-            self._raise_error("LOW/HIGH not supported for struct values")
+        assert not (arg_t.sem_type.is_struct and not arg_t.sem_type.is_pointer), "sema: LOW/HIGH of a struct (FN-3)"
 
         memory: bool = isinstance(arg, (SubscriptExpr, FieldAccess, DerefExpr))
         width: int = 2 if arg_t.sem_type.is_pointer else arg_t.sem_type.width

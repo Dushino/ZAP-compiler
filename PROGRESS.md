@@ -21,6 +21,26 @@
   stays, noticed by size and cycles), a struct declaration behind a statement, a local of a caller kept during a call from an
   `asm` block, a write-only port field of elements, 11 cases of the port directions.
 
+## Planted faults, condition 4, part 5 of 12: the rest of the small files, asmfuzz programs as a suite (2026-12-23)
+
+- The 17 small files measured again: 1460 of 1593 noticed (92 %, 82 % before), 41 harmless; the rest is resolved now.
+- DCE runs before the pruning of routines: a routine that only dead branches call (behind RETURN, `if 0`, `while 0`) is left
+  out (PROG-1); before, the code generator removed the branches itself and the routine stayed, so dce.py changed no code.
+- module_system: the include stack is gone (a file is registered before its includes are loaded, MOD-10, so its circle check
+  never fired) and so are the resets of a fresh object; `Program.debug`, `exports` and `constructors` are plain containers,
+  the `getattr(…, None) or …` around them are gone; `if prog and prog.debug` is gone (the parser always makes them).
+- sema_routine checks the value of RETURN once (check_stored_value with the position of the statement); the code generator
+  asserts what sema reports for LOW/HIGH of a struct; errors.py keeps a column as it is (print_error prints 1 for none),
+  preprocessor without defaults and initial values that process() sets; ast_walker walks every value of a struct literal as an
+  initializer.
+- Cases: a routine called only by dead code, a call of a call of a call that changes a bound, a local initializer with a call in
+  a routine with an array field value; checks of the command line: an option without its value, `-o` in front of the source.
+- `tests/measure/suites.py`: the first 2000 programs of `generated_tests/flow/asmfuzz.py` are a suite (`asm:SEED`) for the faults of
+  the optimiser, judged by running the program unchanged and optimised; asmfuzz.py reads its command line only in main() and
+  imports regopt when it optimises (the measuring tools load their own).
+- 44 harmless faults with reasons (comments, the RecursionError path, Python exceptions, defensive normalisations).
+- CLAUDE.md: rules for the usage limit of Claude and for `step N of M` / `part N of M` in commit messages.
+
 ## Planted faults, condition 4, part 4: messages, text passes, one process (2026-12-23)
 
 - Bug: a second compilation in the same process printed no warning that the first had printed (`errors._warned` was never

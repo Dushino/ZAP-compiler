@@ -101,7 +101,7 @@ def walk_expr(
         StructLiteral              — recurses into its values and nested lists
     """
     from ast_nodes import (
-        Identifier, BinaryExpr, UnaryExpr, DerefExpr, SubscriptExpr, CallExpr, FieldAccess, StructLiteral, InitValue,
+        Identifier, BinaryExpr, UnaryExpr, DerefExpr, SubscriptExpr, CallExpr, FieldAccess, StructLiteral,
     )
 
     kw = dict(on_identifier=on_identifier, on_call_expr=on_call_expr, on_unary_expr=on_unary_expr)
@@ -145,7 +145,7 @@ def walk_expr(
 
     if isinstance(expr, StructLiteral):
         for v in expr.values:
-            (walk_initializer if isinstance(v, InitValue) else walk_expr)(v, **kw)
+            walk_initializer(v, **kw)          # (also an expression)
         return
 
 

@@ -10,10 +10,7 @@ usage: asmfuzz.py [first-seed] [count] [compiler-dir]
 import multiprocessing, os, random, sys, typing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ARGS = [a for a in sys.argv[1:] if a not in ('--show', '--reduce')]
-ROOT = os.path.abspath(next((a for a in ARGS if not a.isdigit()), os.path.dirname(os.path.dirname(HERE))))
-sys.path.insert(0, ROOT)
-from regopt import optimize_registers  # noqa: E402
+REPO = os.path.dirname(os.path.dirname(HERE))
 
 BLOCKS = [['\tinc _v0'], ['\tldx #$01', '\tstx _v1'], ['\tsta _v2'], ['\tlda #$00', '\tsta _v3'], ['\tldy _v0', '\tsty _v1'],
           ['\tpha', '\tlda #9', '\tsta _w0', '\tpla'], ['\tldy #$00', '@l:', '\tiny', '\tcpy #3', '\tbne @l'],
@@ -461,8 +458,10 @@ def run(lines, seed):
 
 
 # The optimised program.
+# The program optimised by the regopt of this process (main() chooses the compiler, the measuring tools load their own).
 def optimise(gen, code):
-    return optimize_registers(code, is_65c02=gen.c02, volatile_labels={'_VOL'}, procedures={'_MAIN'})
+    import regopt
+    return regopt.optimize_registers(code, is_65c02=gen.c02, volatile_labels={'_VOL'}, procedures={'_MAIN'})
 
 
 def check(seed):
@@ -517,17 +516,19 @@ def reduce(seed):
 
 
 def main():
+    args = [a for a in sys.argv[1:] if a not in ('--show', '--reduce')]
+    sys.path.insert(0, os.path.abspath(next((a for a in args if not a.isdigit()), REPO)))
     if '--reduce' in sys.argv:
-        gen, code = reduce(int(ARGS[0]))
+        gen, code = reduce(int(args[0]))
         print('65C02' if gen.c02 else '6502', *code, '--------', *optimise(gen, code), sep='\n')
         return 0
     if '--show' in sys.argv:
-        gen = Gen(int(ARGS[0]))
+        gen = Gen(int(args[0]))
         code = gen.program()
         print('65C02' if gen.c02 else '6502', *code, '--------', *optimise(gen, code), sep='\n')
-        print(check(int(ARGS[0])))
+        print(check(int(args[0])))
         return 0
-    first, count = (int(a) for a in ([a for a in ARGS if a.isdigit()] + ['0', '3000'][len([a for a in ARGS if a.isdigit()]):]))
+    first, count = (int(a) for a in ([a for a in args if a.isdigit()] + ['0', '3000'][len([a for a in args if a.isdigit()]):]))
     tally, steps, bad = {}, [0, 0], 0
     with multiprocessing.Pool() as pool:
         for seed, verdict, a, b in pool.imap_unordered(check, range(first, first + count), 20):

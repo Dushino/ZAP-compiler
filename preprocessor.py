@@ -23,7 +23,7 @@ _DIRECTIVE = re.compile(r'\s*(\.\w+)\b(?!\s*=)(.*)', re.DOTALL)       # (not .FI
 
 
 class PreprocessorError(CompileError):
-    def __init__(self, message: str, line: int = 0, col: int = 1):
+    def __init__(self, message: str, line: int, col: int):
         """Create a preprocessor-specific error with line/column info."""
         super().__init__(message, line=line, col=col)
 
@@ -60,7 +60,7 @@ class Preprocessor:
         """Initialize the preprocessor with optional predefined symbols."""
         self.defined_symbols: set[str] = predefined_symbols.copy() if predefined_symbols else set()
         self.kept: list[SourceLine] = []            # result of the last process()
-        self._in_asm = False
+        self._in_asm: bool                              # inside of an ASM block (set by process())
         self._comment: tuple[int, int] | None = None    # line and column of the open block comment
 
     # The line without its comments.

@@ -61,6 +61,8 @@ CHECKS = [
                   b'    tick()\n    r = count() + high(r)\nend\n',
          "counter.zap": b'.module "counter"\nbyte n = 0 #noexport\nproc tick()\n    n += 1\nend\nfunc byte count()\n    return n\nend\n'},
         twice=True),
+    Cli("option-without-its-value", ["{p.zap}", "-o"], 1, r"<cli>:1:1: error: -o requires an output filename\nUsage: zapc .*\n", {"p.zap": PROGRAM}),
+    Cli("output-in-front-of-the-source", ["-o", "{p.s}", "{p.zap}"], 0, r"", {"p.zap": PROGRAM}, ["p.s"]),
     Cli("include-with-an-absolute-path", ["{p.zap}", "-o", "{p.s}"], 0, r"", {"p.zap": b'.include "{part.zap}"\nproc main()\nend\n', "part.zap": b"byte x\n"},
         ["p.s"]),
 ]

@@ -21,7 +21,7 @@ from ast_nodes import IntLiteral
 from constfold import const_is_true
 
 
-def dce_block(stmts: list, stmt_src: dict[int, tuple] | None = None) -> list:
+def dce_block(stmts: list, stmt_src: dict[int, tuple]) -> list:
     """Apply dead-code elimination to a list of statements.
 
     stmt_src: optional id(stmt) → source-info dict; updated in-place
@@ -44,7 +44,7 @@ def dce_block(stmts: list, stmt_src: dict[int, tuple] | None = None) -> list:
     return out
 
 
-def _dce_stmt(stmt, stmt_src: dict[int, tuple] | None = None):
+def _dce_stmt(stmt, stmt_src: dict[int, tuple]):
     """Rewrite a single statement, dropping code proven unreachable."""
     # IF
     if isinstance(stmt, IfStmt):
@@ -100,7 +100,7 @@ def _dce_stmt(stmt, stmt_src: dict[int, tuple] | None = None):
     return stmt
 
 
-def _copy_src_mapping(old_stmt, new_stmt, stmt_src: dict[int, tuple] | None) -> None:
+def _copy_src_mapping(old_stmt, new_stmt, stmt_src: dict[int, tuple]) -> None:
     """Preserve source mapping when a statement is rewritten by DCE."""
-    if stmt_src is not None and id(old_stmt) in stmt_src:
+    if id(old_stmt) in stmt_src:
         stmt_src[id(new_stmt)] = stmt_src[id(old_stmt)]

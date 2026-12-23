@@ -5,7 +5,7 @@
 
 
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from symbols import SemType
 
@@ -508,11 +508,11 @@ class Program:
     decls: list
     procs: list
     # funcs: list
-    debug: dict | None = None
+    debug: dict = field(default_factory=dict)         # positions in the source (parser.py, module_system.py)
     # Exports collected during module resolution
-    exports: set[str] | None = None
+    exports: set[str] = field(default_factory=set)
     # Ordered list of module constructors to run at program init (from deepest include to top-level)
-    constructors: list[str] | None = None
+    constructors: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

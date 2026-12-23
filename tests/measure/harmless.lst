@@ -456,3 +456,93 @@ write_analysis.py | WriteAnalysis.may_write | in_calls = taken or self.routine i
     Locals are not kept over a recursive call (the compiler warns), and the hidden copies are locals, too.
 write_analysis.py | WriteAnalysis.is_private | if sym.proc_name and not sym.is_static: | without operand 2 of 'and'
     Only a recursive call of its routine can change a static local, and such a call makes the loop variable touched (may_write), so is_private is not asked.
+compiler.py | _cli_error_in_source | print(f"{filename or '<input>'}:1:1: error: {message}", file=sys.stderr) | delete the statement
+    Reached only by a RecursionError: expressions have their own limit of nesting, and a program needs thousands of nested statements and minutes to get here (ToDo: the time of deep nesting); any large limit works.
+compiler.py | _cli_error_in_source | print(f"{filename or '<input>'}:1:1: error: {message}", file=sys.stderr) | without operand 1 of 'or'
+    Reached only by a RecursionError: expressions have their own limit of nesting, and a program needs thousands of nested statements and minutes to get here (ToDo: the time of deep nesting); any large limit works.
+compiler.py | _cli_error_in_source | print(f"{filename or '<input>'}:1:1: error: {message}", file=sys.stderr) | without operand 2 of 'or'
+    Reached only by a RecursionError: expressions have their own limit of nesting, and a program needs thousands of nested statements and minutes to get here (ToDo: the time of deep nesting); any large limit works.
+compiler.py | _cli_error_in_source | sys.exit(1) | delete the statement
+    Reached only by a RecursionError: expressions have their own limit of nesting, and a program needs thousands of nested statements and minutes to get here (ToDo: the time of deep nesting); any large limit works.
+compiler.py | _cli_error_in_source | sys.exit(1) | 1 -> 2
+    Reached only by a RecursionError: expressions have their own limit of nesting, and a program needs thousands of nested statements and minutes to get here (ToDo: the time of deep nesting); any large limit works.
+compiler.py | main | _cli_error_in_source(src_file, "Expression too long or nested too deeply: store a part of it in a variable") | delete the statement
+    Reached only by a RecursionError: expressions have their own limit of nesting, and a program needs thousands of nested statements and minutes to get here (ToDo: the time of deep nesting); any large limit works.
+errors.py | print_exception | print(f"{fname}:1:1: error: {e.__class__.__name__}: {e}", file=sys.stderr) | delete the statement
+    Reached only by an error of the compiler (a Python exception), which no correct test produces.
+ast_walker.py | initializer_exprs | if init is None or isinstance(init, StringInit): | without operand 1 of 'or'
+    None and a string give no expression; read_names(), check_uninitialized() and the walkers find nothing in them either.
+ast_walker.py | initializer_exprs | if init is None or isinstance(init, StringInit): | without operand 2 of 'or'
+    None and a string give no expression; read_names(), check_uninitialized() and the walkers find nothing in them either.
+ast_walker.py | initializer_exprs | return [] | delete the statement
+    None and a string give no expression; read_names(), check_uninitialized() and the walkers find nothing in them either.
+ast_walker.py | expr_key | return tuple(expr_key(v) for v in node) | delete the statement
+    Lists (arguments of calls, values of struct literals) never reach a key: a loop pointer or a byte-wise copy has no calls in its address.
+compiler.py | main | sys.setrecursionlimit(20000) | 20000 -> 20001
+    Reached only by a RecursionError: expressions have their own limit of nesting, and a program needs thousands of nested statements and minutes to get here (ToDo: the time of deep nesting); any large limit works.
+dce.py | _dce_stmt | _copy_src_mapping(stmt, new_stmt, stmt_src) | delete the statement
+    stmt_src only gives the source lines of the comments in the generated code.
+dce.py | _dce_stmt | _copy_src_mapping(stmt, new_stmt, stmt_src) | delete the statement #2
+    stmt_src only gives the source lines of the comments in the generated code.
+dce.py | _dce_stmt | _copy_src_mapping(stmt, new_stmt, stmt_src) | delete the statement #3
+    stmt_src only gives the source lines of the comments in the generated code.
+dce.py | _dce_stmt | _copy_src_mapping(stmt, new_stmt, stmt_src) | delete the statement #4
+    stmt_src only gives the source lines of the comments in the generated code.
+dce.py | _dce_stmt | _copy_src_mapping(stmt, new_stmt, stmt_src) | delete the statement #5
+    stmt_src only gives the source lines of the comments in the generated code.
+errors.py | CompileError.__init__ | super().__init__(message) | delete the statement
+    The messages use .message; the text of a CompileError (str()) is printed nowhere.
+errors.py | print_error | print(f"{filename or '<input>'}:{line}:{col or 1}: {severity}: {shown_names(msg)}", file=sys.stderr) | without operand 2 of 'or'
+    Every message has a file and a column (also the warnings); only a missing one would be printed differently.
+errors.py | print_error | print(f"{filename or '<input>'}:{line}:{col or 1}: {severity}: {shown_names(msg)}", file=sys.stderr) | 1 -> 2
+    Every message has a file and a column (also the warnings); only a missing one would be printed differently.
+errors.py | print_error | print(f"{filename or '<input>'}:{line}:{col or 1}: {severity}: {shown_names(msg)}", file=sys.stderr) | without operand 2 of 'or' #2
+    Every message has a file and a column (also the warnings); only a missing one would be printed differently.
+errors.py | warn_once | if line and (fname, line, col, message) not in _warned:       # (a node that the compiler made has no place) | without operand 1 of 'and'
+    Warnings are given at nodes of the source, which have a line; a node that the compiler made gets none.
+errors.py | print_exception | if isinstance(e, CompileError) and e.line is not None: | without operand 1 of 'and'
+    Reached only by an error of the compiler (a Python exception), which no correct test produces.
+errors.py | print_exception | fname = filename or "<internal>" | without operand 2 of 'or'
+    compile_file() always passes the name of the file.
+jump_threading.py | jump_threading | i = 0 | 0 -> 1
+    The first line is the comment with the version of the compiler.
+jump_threading.py | jump_threading | i += 2 | 2 -> 3
+    BEQ L / JMP L comes from a condition that is always false: the line behind it is the label of the dead branch, which nothing references.
+jump_threading.py | jump_threading | j = i + 1 | 1 -> 2
+    Two RTS are never generated directly behind each other: a label is between them.
+jump_threading.py | jump_threading | if not s or s.startswith(";") or LABEL_RE.match(s): | without operand 1 of 'or'
+    The generated code has no empty lines.
+module_names.py | check_global_names | for *_, name, kind, node in sorted(found, key=lambda x: x[:3]): | 3 -> 4
+    The first three parts (file, line, column) already decide the order: two names have different places.
+module_names.py | separate_private_names | internal_names.clear() | delete the statement
+    The next compilation in the same process fills the table with the same internal names again; only a name of the form NAME__MODULE of another program would be shown differently.
+module_names.py | separate_private_names | private = m.is_module and noexport and owners.get(name, {}).get(m.filepath, True) | without operand 3 of 'and'
+    A file has a global name only once (LEX-3: declared twice is an error), so it has no earlier entry for it.
+module_system.py | ModuleSystem.load_module | is_module=module_name is not None, | IsNot -> Is
+    The placeholder is replaced by the parsed value (parse_file) before anybody reads is_module.
+module_system.py | ModuleSystem.build_program | visible: bool = not (module_info.is_module and item.noexport) | without operand 1 of 'and'
+    The exports are used only with --module (unknown callers of what remains); such a module is only checked (MOD-3), and its code does not change.
+module_system.py | ModuleSystem.build_program | visible: bool = not (module_info.is_module and item.noexport) | without operand 2 of 'and'
+    The exports are used only with --module (unknown callers of what remains); such a module is only checked (MOD-3), and its code does not change.
+module_system.py | ModuleSystem.build_program | visible = not item.noexport if module_info.is_module else item.export | opposite condition
+    The exports are used only with --module (unknown callers of what remains); such a module is only checked (MOD-3), and its code does not change.
+module_system.py | ModuleSystem.build_program | if visible: | opposite condition
+    The exports are used only with --module (unknown callers of what remains); such a module is only checked (MOD-3), and its code does not change.
+preprocessor.py | Preprocessor.process | stack = [_Conditional(True, True, 0, False, False)] | True -> False #2
+    The bottom of the stack belongs to no .ifdef and is never closed: only its `active` is read.
+preprocessor.py | Preprocessor.process | stack = [_Conditional(True, True, 0, False, False)] | 0 -> 1
+    The bottom of the stack belongs to no .ifdef and is never closed: only its `active` is read.
+preprocessor.py | Preprocessor.process | stack = [_Conditional(True, True, 0, False, False)] | False -> True
+    The bottom of the stack belongs to no .ifdef and is never closed: only its `active` is read.
+preprocessor.py | Preprocessor.process | stack = [_Conditional(True, True, 0, False, False)] | False -> True #2
+    The bottom of the stack belongs to no .ifdef and is never closed: only its `active` is read.
+preprocessor.py | Preprocessor.process | if removed and rest: | without operand 2 of 'and'
+    An empty line in place of a directive changes nothing.
+sema_routine.py | RoutineAnalyzer.analyze | if body is not routine.body or any(a is not b for a, b in zip(locals_, routine.locals)): | without operand 2 of 'or'
+    array_field_addresses() only puts @ in front of array fields, which the analyses that read routine.locals do not need; the code is made from the symbols.
+sema_routine.py | RoutineAnalyzer.analyze | if body is not routine.body or any(a is not b for a, b in zip(locals_, routine.locals)): | IsNot -> Is #2
+    array_field_addresses() only puts @ in front of array fields, which the analyses that read routine.locals do not need; the code is made from the symbols.
+symbols.py | Symbol | zp_priority: int = 0            # Loop-weighted frequency score for ZP allocation | 0 -> 1
+    All priorities start at the same value: their order stays the same.
+sema_routine.py | RoutineAnalyzer.analyze.on_call_stmt | validate_expr(CallExpr(st.name, st.args, st.line, st.col, st.filename), st) | delete the statement
+    The code generator type checks the call again (tc_check in gen_stmt) and reports the same error at the same place (ToDo: such checks of the code generator as asserts).

@@ -2646,3 +2646,52 @@ proc main()
     r0x = m[1][119]
 end
 ;; expect r00 = 1, r01 = 0, r11 = 1, r0x = 1
+
+;; case call-of-a-call-changes-the-bound  rule: FOR-6, FOR-10
+; a() calls b(), b() calls c(), which changes the bound
+byte n = 5
+byte last_i
+proc c()
+    n = 2
+end
+proc b()
+    c()
+end
+proc a()
+    b()
+end
+proc main()
+    byte i
+    for i = 0 to n
+        a()
+    end
+    last_i = i
+end
+;; expect last_i = 5, n = 2
+
+;; case call-in-a-local-initializer-of-a-routine-with-an-array-field-value  rule: FOR-6, STRUCT-10
+; h() has an array field as a value in its body and calls g() in the initializer of a local: g() changes the bound of the loop
+struct Box
+    byte n
+    byte a[3]
+end
+Box bx
+byte n = 5
+byte last_i
+word w
+func byte g()
+    n = 2
+    return 1
+end
+proc h()
+    byte m = g()
+    w = bx.a
+end
+proc main()
+    byte i
+    for i = 0 to n
+        h()
+    end
+    last_i = i
+end
+;; expect last_i = 5, n = 2

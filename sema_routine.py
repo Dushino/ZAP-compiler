@@ -152,8 +152,7 @@ class RoutineAnalyzer:
                 return
             if st.expr is None:
                 raise SemanticError("RETURN in function must have an expression", node=st)
-            validate_expr(st.expr, st)
-            check_stored_value(st.expr, ret_type, tc.symtab, tc.check)
+            check_stored_value(st.expr, ret_type, tc.symtab, lambda e: validate_expr(e, st))     # (it type checks the value)
 
         validate_body_exprs(routine.body, build_init_set(routine.params, scoped.local, scoped, name), validate_expr,
                             tc.symtab, name, on_call_stmt=on_call_stmt, on_return_stmt=on_return_stmt)

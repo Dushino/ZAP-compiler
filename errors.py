@@ -30,10 +30,9 @@ class CompileError(Exception):
         if node is not None:
             line = getattr(node, "line", line)
             col = getattr(node, "col", col)
-        # Normalize the stored values: only positive ints are meaningful;
-        # line=0 from AST nodes means "unknown" — treat as None
-        self.line = line if isinstance(line, int) and line >= 1 else None
-        self.col = col if isinstance(col, int) and col >= 1 else None
+        # line 0 of a node that the compiler made means "unknown"; a column 0 or None is printed as 1 (print_error)
+        self.line = line or None
+        self.col = col
         # Optional extra context — auto-extract filename from node if available
         node_filename = getattr(node, "filename", None) if node is not None else None
         self.filename: str | None = node_filename if node_filename else None

@@ -302,7 +302,9 @@ loops:byte-counter-from-255-down                             80/4881 86/4887 64/
 loops:byte-counter-over-a-word-array                         323/41066 335/41506 284/32815 289/33632
 loops:byte-counter-that-wraps-with-a-large-step              175/21733 182/21739 146/16046 152/16562
 loops:call-in-a-list-of-a-local-initializer-changes-the-bound-of-a-loop 59/289 63/301 40/166 41/166
+loops:call-in-a-local-initializer-of-a-routine-with-an-array-field-value 63/314 65/316 50/261 50/261
 loops:call-in-a-loop-body                                    56/348 58/350 43/252 43/252
+loops:call-of-a-call-changes-the-bound                       55/299 57/301 42/181 44/181
 loops:call-that-changes-a-global-bound-through-a-pointer     55/199 59/216 46/171 48/186
 loops:call-that-changes-a-local-bound-through-a-pointer      55/199 59/216 36/156 38/171
 loops:call-that-changes-the-bound-in-a-nested-statement      51/204 53/206 42/176 42/176
@@ -423,6 +425,7 @@ modules:private-names-in-two-modules                         35/66 35/66 35/66 3
 modules:private-names-of-similar-module-names                35/66 35/66 35/66 35/66
 modules:private-names-only                                   31/61 31/61 31/61 31/61
 modules:private-types-and-routines-of-two-modules            76/135 76/135 31/61 33/61
+modules:routine-that-only-dead-code-calls-is-not-in-the-program 15/35 17/37 13/26 16/28
 modules:scalars-in-bss-when-the-zero-page-is-full            207/267 228/287 198/250 201/252
 modules:search-for-included-files                            35/77 35/77 35/77 35/77
 modules:string-in-an-asm-block-of-a-module                   38/53 38/53 38/53 38/53

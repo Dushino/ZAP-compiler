@@ -35,7 +35,7 @@ def make_routine_copies(program) -> None:
     routines = [p for p in program.procs if isinstance(p, (ProcDecl, FuncDecl))]
     if not any(r.copy for r in routines) or not any(getattr(r, 'interrupt', False) for r in routines):
         return
-    debug: dict = getattr(program, 'debug', None) or {}
+    debug: dict = program.debug
     made: dict[tuple[str, str], str] = {}              # (routine, handler) → name of the copy
     while True:
         by_name = {r.name.upper(): r for r in program.procs if isinstance(r, (ProcDecl, FuncDecl))}
@@ -92,7 +92,7 @@ def _main_roots(by_name: dict, calls: dict, handlers: list[str], program) -> set
     """A routine that no routine calls can be called from outside (a module, an address)."""
     called = set().union(*calls.values()) if calls else set()
     roots = {n for n in by_name if n not in called and n not in handlers}
-    roots |= {"MAIN"} | {str(c).upper() for c in getattr(program, 'constructors', None) or []}
+    roots |= {"MAIN"} | {str(c).upper() for c in program.constructors}
     return roots & by_name.keys()
 
 

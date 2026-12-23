@@ -665,6 +665,9 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
     `_for_range` 1055, compiler_pipeline `_liveness_block` 821. Every night another sample of 300: a case for each, or a proof
     that it changes nothing (harmless.lst). First full run (seed 198081, 300 faults): 251 of 297 noticed (85 %), not run 6,
     nothing changed 33, code changed 7, harmless 3; the list is in tests/measure/out/certify/faults.txt of that night
+    Parts (the numbers of the commit messages, 12 in all, 2026-12-23): 1 samples and the 17 small files measured, 2 ast_walker and
+    compound_assign, 3 write_analysis, 4 messages, text passes and one process, 5 the rest of the small files and the asmfuzz
+    programs as a suite, 6 compiler_pipeline, 7 regopt, 8 asm_flow and asm_model, 9–12 codegen_expr.py in four parts
     Plan (user agreed 2026-12-22): the known faults of the three samples, then the files that were never measured one by one
     (`measure.py faults --count 0 FILE`), then compiler_pipeline, regopt, asm_flow and codegen_expr.py in parts. 20091 faults in all.
     - [x] (DONE 2026-12-23: removed) `_gen_math_routines()` and `_gen_copy_bytes16_routine()` add the temporaries of the runtime routines to `used_temps` after
@@ -705,12 +708,21 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
       compilation prints no warning that the first one printed); `module_system` (loaded modules, include stack) and
       `module_names.internal_names` are emptied, but no test notices when they are not (every test compiles in a forked
       process): a check of the command line that compiles the same program twice in one process
-    - [ ] The 17 small files measured whole (2026-12-23): 1456 of 1777 noticed; survivors per file: asm_model 69, compound_assign 63,
+    - [x] (DONE 2026-12-23: DCE before the pruning, `modules.zap:routine-that-only-dead-code-calls-is-not-in-the-program`) A routine that only dead branches call (`if 0`) stays in the program: `prune_unused` runs before `dce_block`, and the
+      code generator removes the constant branches itself, so dce.py changes no code (its planted faults change nothing). Run
+      DCE before the pruning (PROG-1), with a case
+    - [ ] DCE sees only literal conditions: a routine called only in `if DEBUG` (a named constant 0) stays in the program, the
+      code generator removes the branch later (PROG-1 holds for the statements); substitute the constants of conditions first
+    - [ ] `low(s)` with a struct: the compiler reports at the call (7:5), the interpreter at the argument (7:9, FN-3); one place
+    - [x] (DONE 2026-12-23, parts 2 to 5: measured again 1460 of 1593, the rest resolved) The 17 small files measured whole (2026-12-23): 1456 of 1777 noticed; survivors per file: asm_model 69, compound_assign 63,
       ast_walker 56, write_analysis 33, errors 26, jump_threading 20, compiler 12, module_system 10, dce 9, preprocessor 8,
       sema_routine 4, label_cleanup 4, module_names 3, asm_blocks 3, symbols 1
-    - [ ] The planted faults of the optimiser files (regopt, asm_flow, asm_model, jump_threading, label_cleanup: about 4000) are
+    - [x] (DONE 2026-12-23: 2000 programs of asmfuzz.py are the suite `asm:SEED`; asm_model 220 of 281 noticed, the rest is in instructions that asmfuzz does not generate: BIT #, PLP/RTI, BRK, JSR of unknown routines, %binary, equates with offsets — part 8 extends its generator) The planted faults of the optimiser files (regopt, asm_flow, asm_model, jump_threading, label_cleanup: about 4000) are
       judged only by the cases and tests/programs; asmfuzz.py is the strong judge for them (most survivors of asm_model are in the
       model of instructions, `_use_def` of single opcodes): a fixed choice of asmfuzz programs as a suite of the measuring tools
+    - [ ] The code generator type checks expressions again (`tc_check`) and so reports errors that sema missed: a check of sema
+      that is left out changes nothing (on_call_stmt). Parts 9–12: a SemanticError in the code generator as an internal error,
+      the `except SemanticError` around its tc_check calls away
     - [ ] "not run" in the full sample: `_gen_rshift` (6543), `_gen_assign` WORD `v = v ± constant` (7265), `_byte_mem_operand` (8415), asm_flow `LoopPass._decided`
       (1060), asm_model `Resolver.resolve` (152): a case, or a proof that nothing reaches them and away with them
 [ ] A program with thousands of nested statements needs minutes (9000 nested `if`: about 3 minutes; found in step 20 while

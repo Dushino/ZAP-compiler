@@ -41,7 +41,6 @@ def _global_names(program: Program) -> Iterator[tuple[str, str, Any, bool]]:
 # A name must not be declared twice in the whole program.
 def check_global_names(program: Program) -> None:
     """The error is reported at the later declaration; files are ordered as they are included."""
-    assert program.debug is not None                # (made by build_program())
     files: list[str] = program.debug['file_order']
     order = {name: i for i, name in enumerate(files)}
     found = [(order.get(node.filename, len(order)), node.line, node.col, name, kind, node)

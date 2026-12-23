@@ -1442,6 +1442,29 @@ end
 ;; expect n = 7
 ;; code * =0 \$0?2C[6-9]\b|\b71[0-3]\b
 
+;; case routine-that-only-dead-code-calls-is-not-in-the-program  rule: PROG-1
+; trace() is called only behind RETURN, in a branch with a false constant and in a WHILE that never runs: it is left out
+byte n = 0
+proc trace()
+    n = 99
+end
+proc count()
+    n += 1
+    return
+    trace()
+end
+proc main()
+    count()
+    if 0
+        trace()
+    end
+    while 0
+        trace()
+    end
+end
+;; expect n = 1
+;; code * =0 ^_TRACE:
+
 ;; case where-the-variables-are  rule: PROG-2
 ; cfg/my_atari.cfg puts the program (with its constant data) in front of BSS
 struct Pair

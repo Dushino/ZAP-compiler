@@ -3,8 +3,9 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 """The tests of all formats, seen in the same way: compile a variant, judge the messages, run the program.
 
-tests/cases (run_cases.py), the checks of the command line (check_cli.py) and tests/programs (judged by the reference
-interpreter).  Everything runs inside of this process except the tools of cc65; the callers fork a process for every
+tests/cases (run_cases.py), the checks of the command line (check_cli.py), tests/programs (judged by the reference
+interpreter) and a fixed choice of the programs of generated_tests/flow/asmfuzz.py (assembly that the optimiser of
+regopt.py changes, judged by running it unchanged).  Everything runs inside of this process except the tools of cc65; the callers fork a process for every
 compilation.
 """
 import functools
@@ -19,6 +20,8 @@ import check_cli                                            # noqa: E402
 import check_reference                                      # noqa: E402
 import run_cases                                            # noqa: E402
 import zapref                                               # noqa: E402
+sys.path.insert(0, str(ROOT / "generated_tests" / "flow"))
+import asmfuzz  # noqa: E402  # pyright: ignore[reportMissingImports]  (generated_tests/flow is in sys.path)
 from run_cases import Case, Result, VARIANTS                # noqa: E402
 
 
@@ -31,6 +34,7 @@ class Test:
     case: Case | None = None
     cli: check_cli.Cli | None = None    # a check of the command line (tests/check_cli.py)
     program: Path | None = None     # a program of tests/programs, judged by the interpreter
+    asm: int | None = None          # the seed of a program of asmfuzz.py, judged by running it without the optimiser
 
 
 # All tests.
@@ -42,7 +46,13 @@ def all_tests(suite: str = "all") -> list[Test]:
         tests += [Test(f"cli:{cli.name}", ["default"], cli.status != 0, cli=cli) for cli in check_cli.CHECKS]
     if suite in ("cases", "programs", "all"):
         tests += [Test(f"programs:{path.stem}", list(VARIANTS), False, program=path) for path in sorted(PROGRAMS.glob("*.zap"))]
+    if suite in ("cases", "all"):
+        tests += [Test(f"asm:{seed}", ["asm"], False, asm=seed) for seed in ASM_SEEDS]
     return tests
+
+
+# The programs of asmfuzz.py in the suite: the optimiser (regopt.py, asm_flow.py, asm_model.py) is their compiler.
+ASM_SEEDS = range(1, 2001)
 
 
 # Folder of the programs judged by the interpreter
@@ -63,6 +73,11 @@ def compile_test(test: Test, variant: str, compiler, folder: Path) -> tuple[list
         return run_cases.compile_variant(test.case, variant, compiler, folder)
     if test.cli:
         return check_cli.check(test.cli, compiler, folder), None
+    if test.asm is not None:
+        gen = asmfuzz.Gen(test.asm)
+        code_file = folder / "asm.s"
+        code_file.write_text("\n".join(asmfuzz.optimise(gen, gen.program())) + "\n", encoding="utf-8")
+        return [], code_file
     if test.program:
         code_file = folder / f"{variant}.s"
         code_file.unlink(missing_ok=True)
@@ -78,7 +93,26 @@ def execute_test(test: Test, variant: str, code_file: Path, simulator, headers: 
         return run_cases.execute_variant(test.case, variant, code_file, simulator, headers)
     if test.program:
         return execute_program(test.program, variant, code_file, simulator, headers)
+    if test.asm is not None:
+        return execute_asm(test.asm, code_file)
     raise AssertionError("a test without a program")
+
+
+# Run a program of asmfuzz.py optimised and unchanged: the variables, the accesses to the volatile one and the stack must be the same.
+def execute_asm(seed: int, code_file: Path) -> Result:
+    """No size and cycles: asmfuzz.py judges only the result."""
+    try:
+        before = asmfuzz.run(asmfuzz.Gen(seed).program(), seed)
+    except KeyError:                    # (as in asmfuzz.check(): an ASM block has changed Y in front of (_Q),Y)
+        before = None
+    if before is None:                  # a program that cannot run unchanged is skipped
+        return Result([])
+    after = asmfuzz.run(code_file.read_text(encoding="utf-8").splitlines(), seed)
+    if after is None:
+        return Result(["the optimised program does not end"])
+    differences = [f"{a:04X}: {v:02X} -> {after[0][a]:02X}" for a, v in before[0].items() if after[0][a] != v]
+    return Result([f"the optimised program gives other values {differences[:4]}" + (" and another trace" if before[1] != after[1] else "")]
+                  if before[:2] != after[:2] else [])
 
 
 # Run a program of tests/programs and compare its variables with the interpreter.
@@ -114,6 +148,8 @@ def checked_values(test: Test) -> int:
         return 1
     if test.program:
         return sum(len(cells) for cells in interpreted(test.program).results().values())
+    if test.asm is not None:
+        return len(asmfuzz.ADDR)
     return 0
 
 

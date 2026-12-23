@@ -60,7 +60,6 @@ class ModuleSystem:
         """Initialize module resolution with base path and include dirs."""
         self.base_path: str = os.path.abspath(base_path)
         self.loaded_modules: dict[str, ModuleInfo] = {}
-        self.include_stack: list[str] = []  # For circular dependency detection
         self.preprocessor = Preprocessor(predefined_symbols)  # Shared preprocessor for all modules
         # Include directories of -I, relative to the current working directory, not base_path (MOD-8)
         self.include_dirs: list[str] = [os.path.abspath(d) for d in include_dirs]
@@ -90,8 +89,6 @@ class ModuleSystem:
         except CompileError as e:
             e.filename = filepath
             raise
-        if program.debug is None:
-            program.debug = {}
         # Save include directive positions (include name -> (line, col, text)) if any
         program.debug['include_directives'] = include_directives
 
@@ -270,121 +267,105 @@ class ModuleSystem:
         if full_path in self.loaded_modules:
             return self.loaded_modules[full_path]
         
-        # Check for circular dependencies
-        if full_path in self.include_stack:
-            msg: str = f"Circular dependency detected: {' -> '.join(self.include_stack + [full_path])}"
-            err = SemanticError(msg)
-            err.filename = full_path
-            raise err
-        
-        self.include_stack.append(full_path)
-        
-        try:
-            # Snapshot symbols at module entry; parsing this same file later must start from
-            # this state to avoid processing its .define/.undef directives twice.
-            entry_symbols: set[str] = set(self.preprocessor.defined_symbols)
+        # Snapshot symbols at module entry; parsing this same file later must start from
+        # this state to avoid processing its .define/.undef directives twice.
+        entry_symbols: set[str] = set(self.preprocessor.defined_symbols)
 
-            # First scan directives so includes can be loaded before parsing.
-            module_name, includes, defined_symbols, module_directive_info = self._scan_file_directives(full_path)
+        # First scan directives so includes can be loaded before parsing.
+        module_name, includes, defined_symbols, module_directive_info = self._scan_file_directives(full_path)
 
-            # If this file declares a module name, check for duplicate module names globally
-            if module_name:
-                prev: str | None = self.module_name_to_path.get(module_name)
-                if prev:                            # (a file is loaded once: another file has the name)
-                    # Duplicate module name found
-                    line_no, col_no, text = module_directive_info if module_directive_info else (None, None, None)
-                    err = SemanticError(f"Duplicate module name '{module_name}' already declared in {prev}", line=line_no, col=col_no)
-                    err.filename = full_path
-                    raise err
-                else:
-                    # Register module name -> file path
-                    self.module_name_to_path[module_name] = full_path
+        # If this file declares a module name, check for duplicate module names globally
+        if module_name:
+            prev: str | None = self.module_name_to_path.get(module_name)
+            if prev:                            # (a file is loaded once: another file has the name)
+                # Duplicate module name found
+                line_no, col_no, text = module_directive_info if module_directive_info else (None, None, None)
+                err = SemanticError(f"Duplicate module name '{module_name}' already declared in {prev}", line=line_no, col=col_no)
+                err.filename = full_path
+                raise err
+            else:
+                # Register module name -> file path
+                self.module_name_to_path[module_name] = full_path
 
-            # Create placeholder entry early so recursive graphs can reference this module.
-            module_info = ModuleInfo(
-                filepath=full_path,
-                is_module=module_name is not None,
-                module_name=module_name,
-                declarations=[],
-                procedures=[],
-                functions=[],
-                top_level_items=[],
-                includes=[],
-                defined_symbols=defined_symbols,
-                program=None,
-                exported_types=set(),
-            )
-            self.loaded_modules[full_path] = module_info
+        # Create placeholder entry early so recursive graphs can reference this module.
+        module_info = ModuleInfo(
+            filepath=full_path,
+            is_module=module_name is not None,
+            module_name=module_name,
+            declarations=[],
+            procedures=[],
+            functions=[],
+            top_level_items=[],
+            includes=[],
+            defined_symbols=defined_symbols,
+            program=None,
+            exported_types=set(),
+        )
+        self.loaded_modules[full_path] = module_info
 
-            # Load and resolve dependencies, store absolute paths
-            resolved_includes: list[str] = []
-            for inc_name, inc_line, inc_col in includes:
-                # Resolve include path relative to current file's directory
-                inc_dir: str = os.path.dirname(full_path)
-                try:
-                    inc_path: str = self._find_file(inc_name, inc_dir)
-                except SemanticError as e:
-                    err = SemanticError(f"Error loading include '{inc_name}': {e.message}", line=inc_line, col=inc_col)
-                    err.filename = full_path
-                    raise err
-                # Ensure dependency is loaded
-                self.load_module(inc_path)
-                resolved_includes.append(inc_path)
-
-            # Replace includes with resolved absolute paths in module info
-            module_info.includes = resolved_includes
-
-            # Gather visible type names exported by dependencies (transitively).
-            dep_struct_names: set[str] = set()
-            for inc_path in resolved_includes:
-                dep_info = self.loaded_modules.get(inc_path)
-                if dep_info:
-                    dep_struct_names.update(dep_info.exported_types)
-
-            # Parse this module with dependency-exported type names available.
-            symbols_after_scan_and_deps: set[str] = set(self.preprocessor.defined_symbols)
+        # Load and resolve dependencies, store absolute paths
+        resolved_includes: list[str] = []
+        for inc_name, inc_line, inc_col in includes:
+            # Resolve include path relative to current file's directory
+            inc_dir: str = os.path.dirname(full_path)
             try:
-                self.preprocessor.defined_symbols = set(entry_symbols)
-                program, parsed_is_module, parsed_module_name, _parsed_includes, parsed_defined_symbols, _mdi = self.parse_file(
-                    full_path,
-                    initial_struct_names=dep_struct_names,
-                )
-            finally:
-                # Keep global symbol flow from directive-scan/include loading.
-                self.preprocessor.defined_symbols = symbols_after_scan_and_deps
+                inc_path: str = self._find_file(inc_name, inc_dir)
+            except SemanticError as e:
+                err = SemanticError(f"Error loading include '{inc_name}': {e.message}", line=inc_line, col=inc_col)
+                err.filename = full_path
+                raise err
+            # Ensure dependency is loaded
+            self.load_module(inc_path)
+            resolved_includes.append(inc_path)
 
-            # Keep canonical values from directive scan but refresh symbols from parse pass.
-            module_info.is_module = parsed_is_module
-            module_info.module_name = parsed_module_name
-            module_info.defined_symbols = parsed_defined_symbols
-            module_info.program = program
+        # Replace includes with resolved absolute paths in module info
+        module_info.includes = resolved_includes
 
-            # Separate declarations, and preserve original top-level items.
-            module_info.declarations = program.decls
-            module_info.procedures = [p for p in program.procs if isinstance(p, ProcDecl)]
-            module_info.functions = [p for p in program.procs if isinstance(p, FuncDecl)]
-            module_info.top_level_items = list(program.procs)
+        # Gather visible type names exported by dependencies (transitively).
+        dep_struct_names: set[str] = set()
+        for inc_path in resolved_includes:
+            dep_info = self.loaded_modules.get(inc_path)
+            if dep_info:
+                dep_struct_names.update(dep_info.exported_types)
 
-            # Exported type names: transitive dependency exports + this module's own exported types.
-            # (structs and unions are top-level items, enums declarations; a private one of a module is not exported, MOD-11)
-            own_exported_types: set[str] = {item.name.upper() for item in [*module_info.declarations, *module_info.top_level_items]
-                                             if isinstance(item, (StructDef, EnumDecl)) and not (module_info.is_module and item.noexport)}
-            module_info.exported_types = dep_struct_names | own_exported_types
-            
-            return module_info
-            
+        # Parse this module with dependency-exported type names available.
+        symbols_after_scan_and_deps: set[str] = set(self.preprocessor.defined_symbols)
+        try:
+            self.preprocessor.defined_symbols = set(entry_symbols)
+            program, parsed_is_module, parsed_module_name, _parsed_includes, parsed_defined_symbols, _mdi = self.parse_file(
+                full_path,
+                initial_struct_names=dep_struct_names,
+            )
         finally:
-            self.include_stack.pop()
+            # Keep global symbol flow from directive-scan/include loading.
+            self.preprocessor.defined_symbols = symbols_after_scan_and_deps
+
+        # Keep canonical values from directive scan but refresh symbols from parse pass.
+        module_info.is_module = parsed_is_module
+        module_info.module_name = parsed_module_name
+        module_info.defined_symbols = parsed_defined_symbols
+        module_info.program = program
+
+        # Separate declarations, and preserve original top-level items.
+        module_info.declarations = program.decls
+        module_info.procedures = [p for p in program.procs if isinstance(p, ProcDecl)]
+        module_info.functions = [p for p in program.procs if isinstance(p, FuncDecl)]
+        module_info.top_level_items = list(program.procs)
+
+        # Exported type names: transitive dependency exports + this module's own exported types.
+        # (structs and unions are top-level items, enums declarations; a private one of a module is not exported, MOD-11)
+        own_exported_types: set[str] = {item.name.upper() for item in [*module_info.declarations, *module_info.top_level_items]
+                                         if isinstance(item, (StructDef, EnumDecl)) and not (module_info.is_module and item.noexport)}
+        module_info.exported_types = dep_struct_names | own_exported_types
+            
+        return module_info
+
     
     def build_program(self, main_file: str) -> tuple[Program, set[str]]:
         """
         Build a complete program by loading main file and all its dependencies.
         Returns (program, defined_symbols) where defined_symbols is the union of all .define symbols.
         """
-        # Reset state
-        self.loaded_modules.clear()
-        self.include_stack.clear()
-        
         # Load main file and dependencies
         main_info: ModuleInfo = self.load_module(main_file)
         
@@ -440,17 +421,11 @@ class ModuleSystem:
         agg_global = {}
         agg_proc = {}
         for module_path, module_info in self.loaded_modules.items():
-            prog: Program | None = module_info.program
-            if prog and prog.debug:
-                dbg = prog.debug
-                # Merge maps
-                agg_stmt.update(dbg.get("stmt_src", {}))
-                for k, v in dbg.get("local_decl_src", {}).items():
-                    agg_local[k] = v
-                for k, v in dbg.get("global_decl_src", {}).items():
-                    agg_global[k] = v
-                for k, v in dbg.get("proc_src", {}).items():
-                    agg_proc[k] = v
+            dbg: dict = cast(Program, module_info.program).debug      # (made by the parser)
+            agg_stmt.update(dbg["stmt_src"])
+            agg_local.update(dbg["local_decl_src"])
+            agg_global.update(dbg["global_decl_src"])
+            agg_proc.update(dbg["proc_src"])
 
         # Map filename -> is_module flag for consumer passes that need to know which
         # source files were declared as .module

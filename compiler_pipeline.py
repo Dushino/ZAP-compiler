@@ -206,7 +206,7 @@ def prune_unused(program, analyzed_procs, analyzed_funcs, global_symtab):
     }
 
     # Seed with MAIN and any kept procs/constructors
-    constructors = set(getattr(program, "constructors", []) or [])
+    constructors = set(program.constructors)
     keep_procs = {p.ast.name for p in analyzed_procs if getattr(p.ast, "keep", False)}
     reachable_procs = set(["MAIN"]) | constructors | keep_procs
     reachable_funcs = set()
@@ -1629,7 +1629,7 @@ def prioritize_for_zeropage(routines: list) -> None:
 # #NOEXPORT variables, constants, procedures and functions of .module files → hidden in other files.
 def _collect_private_names(program, global_symtab, proc_table, func_table) -> None:
     """The parser hides types only in declarations."""
-    is_module = (getattr(program, "debug", None) or {}).get("file_is_module") or {}
+    is_module = program.debug.get("file_is_module", {})
     for d in program.decls:
         if isinstance(d, Declaration) and d.noexport:
             global_symtab.private.update({x.name.upper(): x.filename for x in d.declarators if is_module.get(x.filename)})
@@ -1769,7 +1769,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     _analyze_global_decls(program, global_symtab, struct_registry, decl_an)
 
     # --- debug info ---
-    debug = getattr(program, "debug", None) or {}
+    debug = program.debug
 
     # Error at the declaration of a global name (debug_map: global_decl_src or proc_src of the parser).
     def _declaration_error(message: str, debug_map: str, name: str, node) -> SemanticError:
@@ -1838,6 +1838,10 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     # reuse func_table from analysis (already has all functions registered)
     tc = ExprTypeChecker(global_symtab, func_table, struct_registry)
     _fill_default_args(program, analyzed_procs, analyzed_funcs, global_symtab)
+    # Dead branches go before the pruning (PROG-1): a routine that only they call is left out, too
+    dce_src: dict[int, tuple] = debug.get("stmt_src", {})
+    for r in [*analyzed_procs, *analyzed_funcs]:
+        r.ast = replace(r.ast, body=dce_block(r.ast.body, dce_src))
     all_routines = [*analyzed_procs, *analyzed_funcs]
     pruned_procs, pruned_funcs, used_globals, removed_procs = prune_unused(
         program, analyzed_procs, analyzed_funcs, global_symtab
@@ -1924,7 +1928,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         tc,
         is_65c02=not target_6502,
         used_globals=used_globals,
-        debug_info=getattr(program, "debug", None),
+        debug_info=program.debug,
         command_line=command_line,
         proc_param_specs=proc_param_specs,
         func_param_specs=func_param_specs,
@@ -1952,7 +1956,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     outside = {r.ast.name for r in list(analyzed_procs) + list(analyzed_funcs) if r.ast.keep or r.ast.export}
     outside |= {sym.name for sym in global_symtab if sym.is_keep or sym.export}
     if module_mode:
-        outside |= (getattr(program, 'exports', None) or set()) & (
+        outside |= program.exports & (
             {r.ast.name for r in list(analyzed_procs) + list(analyzed_funcs)} | {sym.name for sym in global_symtab})
     cg.exports = outside
 
@@ -1987,26 +1991,10 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
                     cg.gen_init(sym, is_global_init=True)
 
     # Emit module constructor calls (after all global/static inits), in dependency order
-    for ctor in getattr(program, 'constructors', []) or []:
+    for ctor in program.constructors:
         cg.emit(f"\tJSR {cg.asm_symbol_name(ctor)}")
 
     cg.gen_globals_footer()
-
-    # Apply DCE to all procs and funcs, passing stmt_src for source mapping preservation
-    original_debug = getattr(program, "debug", {})
-    _dce_stmt_src: dict[int, tuple] | None = None
-    if original_debug:
-        _dce_stmt_src = original_debug.get("stmt_src", {})
-
-    for p in program.procs:
-        if isinstance(p, ProcDecl):
-            ap = next((ap for ap in analyzed_procs if ap.ast.name == p.name), None)
-            if ap:
-                ap.ast = replace(ap.ast, body=dce_block(ap.ast.body, _dce_stmt_src))
-        elif isinstance(p, FuncDecl):
-            af = next((af for af in analyzed_funcs if af.ast.name == p.name), None)
-            if af:
-                af.ast = replace(af.ast, body=dce_block(af.ast.body, _dce_stmt_src))
 
     # The target of `a[f()] += 1` is evaluated once; hidden variables of loops are declared below, so
     # that the liveness analysis can track all of them
@@ -2014,7 +2002,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     cg.continued_stmts = evaluate_targets_once(
         list(analyzed_procs) + list(analyzed_funcs), lambda r: ExprTypeChecker(r.symtab, func_table, struct_registry),
         cg.writes, cg.stmt_src)
-    roots: set[str] = {"MAIN"} | {str(c).upper() for c in getattr(program, 'constructors', None) or []}
+    roots: set[str] = {"MAIN"} | {str(c).upper() for c in program.constructors}
     for sym in list(global_symtab) + [s for r in list(analyzed_procs) + list(analyzed_funcs) for s in r.locals if s.is_static]:
         roots |= {name.upper() for name in _init_call_names(sym.init)}
     _check_no_handler_called(cg.writes, list(analyzed_procs) + list(analyzed_funcs))
