@@ -12,6 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Local commits are allowed
 - Always ask for explicit user approval before any git operation
 - The user makes the commits. After every finished step propose a commit message in the report: only keywords that say what was solved, in English like the existing history, no prose
+- A numbered step or part names both numbers in its commit message: `step 20 of 20`, `planted faults part 5 of 12`, not `step 20` or `part 5`. The total comes from the plan (TEST_PLAN.md, ToDo.md …); when the plan changes, write the new total there and use it from then on
 
 When you see `git push` in the user's prompt, STOP and ask for clarification. Do NOT interpret "push" as a command to push code. Treat "push" as a keyword that requires explicit confirmation. If you are unsure about any git operation, refuse to perform it.
 
@@ -90,8 +91,8 @@ chapter 2 of TEST_PLAN.md; the output of every check is in `tests/measure/out/ce
 matrix or fuzzer belongs into its list, and every script of `generated_tests` ends with status 1 when it finds a failure.
 `make measure` prints what the tests are worth; `python3 tests/measure/measure.py coverage FILE` lists branches without a test, `… messages` messages
 without a test, `… faults --count 0 FILE` planted faults that nobody notices (`--suite cases` = the cases and `tests/programs`, a fixed
-choice of programs of the matrices, of loopfuzz.py and of loopmix.py judged by the interpreter; `tests/programs/make_programs.py` writes them again
-after a generator changed). Harmless ones go into `tests/measure/harmless.lst` with the reason.
+choice of programs of the matrices, of loopfuzz.py and of loopmix.py judged by the interpreter, and 2000 programs of asmfuzz.py for the
+optimiser; `tests/programs/make_programs.py` writes them again after a generator changed). Harmless ones go into `tests/measure/harmless.lst` with the reason.
 
 ### Programs judged by the interpreter
 `tests/programs/*.zap` have no expected values: `check_reference.py programs` (part of `make tests`) compiles them in all 4 variants
@@ -285,4 +286,13 @@ that you want to fix right away, and for suspicions that still have to be checke
 
 ## Compact mode
 
-When using compact, focus on test output and code changes.
+- When using compact, focus on test output and code changes.
+- Then reload rules from CLAUDE.md to assure consistent approach to upcoming solutions
+
+## Usage limit of Claude
+
+- When the credit (usage limit) of Claude is used up, the message tells when it is available again: wait until that time
+  (a `sleep` in the background or a scheduled wake-up, never a busy loop) and then go on with the interrupted step without
+  asking; the limit is no reason to stop the plan.
+- Before going on, look at what the interruption left: `git status`, processes that were started for the step and are still
+  running or half done (stop only your own ones), outputs that were cut off; then repeat the part that did not finish.
