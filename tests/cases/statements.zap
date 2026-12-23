@@ -1551,6 +1551,19 @@ proc main()
 end
 ;; expect a = {11, 20, 30}, i = 2
 
+;; case element-of-a-pointer-that-the-value-moves  rule: ASSIGN-3
+; p[1] += g(): the element is chosen before g moves the pointer, as for p^ += g()
+byte a[4] = {10, 20, 30, 40}
+byte ^p = @a
+func byte g()
+    p += 2
+    return 5
+end
+proc main()
+    p[1] += g()
+end
+;; expect a = {10, 25, 30, 40}
+
 ;; case targets-with-calls-in-compound-assignments  rule: ASSIGN-2, ASSIGN-3, VOL-6
 ; the target is evaluated once: calls in the index, behind a moved pointer, in a pointer field, a long index, a static index,
 ; an index at a fixed address, an index that the value changes only in its high word (from the older test 366, without the

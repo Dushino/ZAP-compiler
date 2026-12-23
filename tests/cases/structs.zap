@@ -529,6 +529,19 @@ proc main()
 end
 ;; error 7:11: Struct 'REC' has no field 'B'
 
+;; case unknown-field-behind-a-pointer-in-parentheses  rule: STRUCT-8
+; the place of the message is the field, as for q^.b
+struct Rec
+    byte a
+end
+Rec s
+Rec ^q = @s
+byte r
+proc main()
+    r = (q)^.b
+end
+;; error 9:14: Struct 'REC' has no field 'B'
+
 ;; case array-field-with-a-string  rule: STRUCT-11
 struct Named
     byte name[4]
@@ -786,6 +799,46 @@ proc main()
     s = sum(l2)
 end
 ;; expect r = {1, 1}, s = 35471
+
+;; case struct-fields-of-elements-copied-in-a-loop  rule: STRUCT-14, STRUCT-12
+; a struct field of an element of a small struct array in a loop: copied to and from it, its address, as the source of a copy
+; to the next element; the element keeps its hidden pointer (a struct field is no scalar element)
+struct In
+    byte y
+    byte z
+end
+struct S
+    byte k
+    In inner
+end
+S arr[3]
+In q2, q3
+In ^pp
+byte i
+byte sum = 0
+byte n = 0
+byte r0, r1, r2
+proc main()
+    q3.y = 4
+    q3.z = 5
+    for i = 0 to 3
+        arr[i].inner = q3
+        q3.y += 1
+    end
+    for i = 0 to 3
+        q2 = arr[i].inner
+        sum += q2.y
+        pp = @arr[i].inner
+        n += pp^.z
+    end
+    for i = 0 to 2
+        arr[i + 1].inner = arr[i].inner
+    end
+    r0 = arr[0].inner.y
+    r1 = arr[1].inner.y
+    r2 = arr[2].inner.y
+end
+;; expect sum = 15, n = 15, q2 = {byte 6, 5}, q3 = {byte 7, 5}, r0 = 4, r1 = 4, r2 = 4
 
 ;; case union-without-fields  rule: UNION-6
 ; from the older test 234-empty-union

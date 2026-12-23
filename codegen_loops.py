@@ -551,8 +551,6 @@ class LoopCodegen:
             return False
         root: Expr = e
         while isinstance(root, (SubscriptExpr, FieldAccess)):
-            if isinstance(root, FieldAccess) and root.is_deref:
-                return False
             root = root.array if isinstance(root, SubscriptExpr) else root.object
             if isinstance(root, SubscriptExpr) and not self._stable(root.index, st):
                 return False

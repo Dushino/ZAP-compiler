@@ -338,6 +338,17 @@ proc main()
 end
 ;; error 4:5: Local variable declarations must be placed before the first statement in a procedure
 
+;; case struct-declaration-behind-a-statement  rule: DECL-7
+struct Point
+    byte x
+end
+proc main()
+    byte a = 1
+    a = 2
+    Point p
+end
+;; error 7:5: Local variable declarations must be placed before the first statement in a procedure
+
 ;; case initializers-of-globals-in-their-order  rule: DECL-8, DECL-3
 ; They are evaluated in the order of the declarations and can call functions.
 byte a = 1
@@ -360,6 +371,23 @@ end
 proc main()
     byte k = 5
     other()
+    r += k
+end
+;; expect r = 15
+
+;; case local-keeps-its-value-during-a-call-from-an-asm-block  rule: DECL-10, BLOCK-1
+; A routine called by JSR in an asm block shares no memory with the locals of the caller either
+byte r
+proc other()
+    byte x = 9
+    byte y = x + 1
+    r = y
+end
+proc main()
+    byte k = 5
+    asm
+        JSR _OTHER
+    end
     r += k
 end
 ;; expect r = 15

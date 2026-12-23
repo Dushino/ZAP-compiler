@@ -3358,6 +3358,10 @@ proc use_via()
 end
 ```
 
+The modifier of a field holds for every access to it: in an element (`chips[i].CTRL`), in a struct inside another one
+(`board.via.CTRL`), behind a pointer (`p^.CTRL`, `(p + 1)^.CTRL`) and in the result of a function (`get().CTRL`). An index or a
+pointer in front of the field is read, also when the field is written.
+
 **Struct-level direction defaults:**
 
 A port struct can also carry `#RD` or `#WR` after its name to set the default for all
@@ -3371,7 +3375,7 @@ end
 ```
 
 A single field of an ordinary struct can be a port too: `port byte HW` inside the struct
-body.
+body. Its `#RD` / `#WR` holds for every access to it, as above.
 
 **Instance declaration and direction override:**
 

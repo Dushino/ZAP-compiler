@@ -555,6 +555,34 @@ proc main()
 end
 ;; expect r = 9, same = 1
 
+;; case array-field-of-an-element-with-a-variable-index  rule: ARR-23
+; arr[i].a without an index is the address of the field of element i: in a word, as a pointer, in LOW and HIGH and in a loop
+struct S
+    byte k
+    byte a[3]
+end
+S arr[3] = {{1, {2, 3, 4}}, {5, {6, 7, 8}}, {9, {10, 11, 12}}}
+byte i = 2
+byte ^p
+word w
+byte r1, r2, same, low_same, high_same
+byte sum = 0
+proc main()
+    w = arr[i].a
+    p = w
+    r1 = p^
+    p = arr[i].a + 1
+    r2 = p^
+    same = w == @arr[i].a[0]
+    low_same = LOW(arr[i].a) == LOW(w)
+    high_same = HIGH(arr[i].a) == HIGH(w)
+    for i = 0 to 3
+        p = arr[i].a
+        sum += p[2]
+    end
+end
+;; expect r1 = 10, r2 = 11, same = 1, low_same = 1, high_same = 1, sum = 24
+
 ;; case copy-of-an-array-of-pointers-to-structs  rule: ARR-22, PTR-12
 struct Pt
     byte x

@@ -919,10 +919,11 @@ class _Optimizer:
                 self._replace(ins, f'STZ {ins.operand}')
                 return True
             if op == 'STA' and st.reg.get('A') == ('imm', 0) and not ins.volatile:
-                if self.is_65c02 and mode in ('abs', 'absx'):
-                    self._replace(ins, f'STZ {ins.operand}')
-                    return True
-                if not self.is_65c02 and mode == 'abs':
+                if self.is_65c02:
+                    if mode in ('abs', 'absx'):
+                        self._replace(ins, f'STZ {ins.operand}')
+                        return True
+                elif mode == 'abs':
                     for o in 'XY':
                         if st.reg.get(o) == ('imm', 0):
                             self._replace(ins, f'ST{o} {ins.operand}')

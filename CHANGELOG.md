@@ -93,6 +93,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The direction of a port field holds for every access to it**: reading a `#WR` field and writing a `#RD` field are errors
+  also in an element (`units[i].hw`), a nested struct (`w.u.hw`), behind a pointer (`p^.hw`, `(p)^.hw`) and in a function
+  result (`get().hw`); only `u.hw` and the read of `(p)^.hw` were checked. `w.u.mode = 1` was rejected when the outer struct
+  had a read-only field `mode`. A read of a write-only port in an index of an assignment target (`a[WP] = 1`) is an error. The
+  message for a field without a modifier of a write-only instance is at the field, as for all others.
 - `b = a[0] (p + 1)^ = 9` in one line: the `(` behind an element or a call was taken as a call of the name in front of them.
 - `if w && ~$FFFF`, `while b && ~$FF`: the complement of a constant is 0 in the bits of its operand, but the condition was true.
 - `'\012'` is the octal escape 10 (it was an error, and `"\0123"` gave 0, '1', '2', '3'); `\0` followed by octal digits is one escape.

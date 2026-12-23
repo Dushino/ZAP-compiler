@@ -12,7 +12,7 @@ from constsubst import subst_const
 from errors import NotConstantError, SemanticError, warn_once
 from sema import const_literal
 from sema_types import ExprKind, ExprType
-from sema_shared import address_comparable, is_array_name, port_access_allowed, routine_operand
+from sema_shared import address_comparable, is_array_name, port_access_allowed, port_place_allowed, routine_operand
 from ast_nodes import (
     Expr, IntLiteral, StringLiteral, Identifier, DerefExpr, CallExpr,
     BinaryExpr, UnaryExpr, BinOp, UnOp, SubscriptExpr, FieldAccess, StructLiteral
@@ -133,9 +133,9 @@ class ExprTypeChecker:
                 return self._constant_type(value)
             # None: / % >> of a negative number depend on the width of the expression, which is at least that of the operands.
             # The operation is computed at run time, so its operands have at most 32 bits (EXPR-8).
-            for side, t in ((expr.left, lt), (expr.right, rt)):
-                if t.constant is not None and not t.constant.complement and stored_value(t.constant.value, 4) is None:
-                    fitting_value(t.constant.value, 4, side)
+            for side, c in ((expr.left, lt.constant), (expr.right, rt.constant)):
+                if not c.complement and stored_value(c.value, 4) is None:
+                    fitting_value(c.value, 4, side)
         return ExprType(promote(left, right), ExprKind.VALUE)
 
     # The work of check().
@@ -170,13 +170,13 @@ class ExprTypeChecker:
                 )
 
             # This is a read (value) use of the identifier - enforce read permission for ports
-            if sym.is_port and not getattr(sym, 'port_rd', False) and read_check_enabled:
+            if read_check_enabled and not port_access_allowed(sym, None, write=False):
                 raise SemanticError("Read from write-only port", node=expr)
 
             return ExprType(sym.type, ExprKind.VALUE)
 
         if isinstance(expr, DerefExpr):
-            base: ExprType = self.check(expr.pointer, read_check_enabled=read_check_enabled)
+            base: ExprType = self.check(expr.pointer)             # (the pointer is read, also for a write behind it)
             if not base.sem_type.is_pointer:          # (a pointer variable, field or element, an array, an address)
                 raise SemanticError("Cannot dereference non-pointer", node=expr)
             
@@ -192,7 +192,7 @@ class ExprTypeChecker:
         if isinstance(expr, SubscriptExpr):
             arr_t: ExprType = self.check(expr.array, read_check_enabled=read_check_enabled)
             if arr_t.sem_type.is_pointer and (arr_t.kind == ExprKind.LVALUE or isinstance(expr.array, CallExpr)):
-                self._check_index_type(expr.index, read_check_enabled)
+                self._check_index_type(expr.index)
                 return self.check(pointer_subscript(expr), read_check_enabled=read_check_enabled)
             if arr_t.kind != ExprKind.ADDR:
                 raise SemanticError("Subscript requires array address", node=expr)
@@ -205,7 +205,7 @@ class ExprTypeChecker:
                 if depth <= len(dims) and index >= dims[depth - 1]:
                     where: str = "struct field dimension" if in_field else "array dimension"
                     raise SemanticError(f"Array index {index} is out of bounds for {where} {depth - 1} with size {dims[depth - 1]}", node=expr.index)
-            self._check_index_type(expr.index, read_check_enabled)
+            self._check_index_type(expr.index)
             # With dimensions left the result is the address of a row; else an element, a pointer only in an array of pointers
             # (indexing a pointer variable or field gives the data behind it, see above)
             row: bool = depth < len(dims)
@@ -434,8 +434,6 @@ class ExprTypeChecker:
             field_info = struct_info.get_field(expr.field.upper())
             if not field_info:
                 raise SemanticError(f"Struct '{base_type_name}' has no field '{expr.field}'", node=expr)
-            if read_check_enabled and field_info.port_rd is None and field_info.port_wr is None:
-                self.check(expr.object, read_check_enabled=True)       # (the direction of the instance holds, at its name)
             
             # Create field type, preserving struct information if the field is a struct
             field_sem_type = SemType(field_info.base_type, field_info.is_pointer)
@@ -451,19 +449,7 @@ class ExprTypeChecker:
                 # Address-of an array field - still treat as ADDR; no read permission check here
                 return ExprType(field_sem_type, ExprKind.ADDR)
 
-            # Enforce read permission for port-mapped struct variables' fields when possible
-            base_sym = None
-            try:
-                # obj.field where obj is Identifier
-                if isinstance(expr.object, Identifier):
-                    base_sym = self.symtab.lookup(expr.object.name)
-                # ptr^.field where ptr is Identifier pointing to struct variable
-                elif expr.is_deref and isinstance(expr.object, DerefExpr) and isinstance(expr.object.pointer, Identifier):
-                    base_sym = self.symtab.lookup(expr.object.pointer.name)
-            except (AttributeError, KeyError):
-                base_sym = None
-
-            if base_sym is not None and read_check_enabled and not port_access_allowed(base_sym, field_info, write=False):
+            if read_check_enabled and not port_place_allowed(expr, False, self.symtab, lambda e: self.check(e, read_check_enabled=False).sem_type):
                 raise SemanticError("Read from write-only port", node=expr)
 
             return ExprType(field_sem_type, ExprKind.LVALUE)
@@ -471,9 +457,9 @@ class ExprTypeChecker:
         raise AssertionError(f"the parser makes no expression {type(expr).__name__}")
 
     # An index is a BYTE or a WORD.
-    def _check_index_type(self, index: Expr, read_check_enabled: bool) -> None:
-        """A pointer or a struct would be used as its address."""
-        t: ExprType = self.check(index, read_check_enabled=read_check_enabled)
+    def _check_index_type(self, index: Expr) -> None:
+        """A pointer or a struct would be used as its address.  An index is read, also in the target of an assignment."""
+        t: ExprType = self.check(index)
         if t.sem_type.is_pointer or t.sem_type.is_struct:
             raise SemanticError(f"Array index must be BYTE or WORD, not a {'pointer' if t.sem_type.is_pointer else 'struct'}", node=index)
         self._check_not_long(index, t, "Array index")

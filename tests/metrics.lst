@@ -3,6 +3,7 @@
 arrays:address-of-an-array-field                             55/73 56/73 55/73 56/73
 arrays:array-field-as-an-address                             117/157 125/163 104/143 108/147
 arrays:array-field-as-an-argument-and-a-result               154/244 159/248 141/228 147/232
+arrays:array-field-of-an-element-with-a-variable-index       287/645 303/657 251/578 262/591
 arrays:constant-index-of-a-long-type                         27/40 27/40 27/40 27/40
 arrays:constant-index-that-depends-on-the-width              36/142 36/142 36/142 36/142
 arrays:constant-two-dimensional-array-as-a-pointer-argument  54/175 58/179 37/112 38/112
@@ -104,6 +105,7 @@ declarations:forms-of-constant-expressions                   13/23 15/25 13/23 1
 declarations:initializers-of-globals-in-their-order          30/54 30/54 23/45 23/45
 declarations:kept-local-variable                             7/15 7/15 7/15 7/15
 declarations:local-array-passed-before-it-is-written         30/54 30/54 30/54 30/54
+declarations:local-keeps-its-value-during-a-call-from-an-asm-block 37/64 37/64 26/47 26/47
 declarations:local-keeps-its-value-during-calls              37/64 37/64 22/42 22/42
 declarations:local-named-in-an-asm-block                     15/26 15/26 13/23 13/23
 declarations:local-storage-modifier                          22/36 22/36 11/20 11/20
@@ -457,9 +459,11 @@ ports:direction-of-an-instance                               22/34 22/34 22/34 2
 ports:directions-of-ports                                    22/34 22/34 22/34 22/34
 ports:field-modifier-wins-over-the-default                   26/40 26/40 26/40 26/40
 ports:fields-of-a-port-struct                                42/60 42/60 42/60 42/60
+ports:ordinary-field-of-a-nested-struct-named-like-a-read-only-field 17/28 17/28 14/24 14/24
 ports:parts-of-a-volatile-word                               23/37 23/37 23/37 23/37
 ports:port-at-its-address                                    17/28 17/28 17/28 17/28
 ports:port-field-of-an-ordinary-struct                       30/46 30/46 30/46 30/46
+ports:write-only-port-field-of-elements-with-a-variable-index 34/137 36/139 29/112 29/112
 programs:const-arg_L-20                                      3777/50109 4233/50784 2955/49005 3066/49032
 programs:const-arg_W-9                                       2148/16298 2272/16309 2098/15632 2205/15748
 programs:const-big_L-18                                      4576/38455 5149/39357 2538/35534 2562/35884
@@ -777,6 +781,7 @@ statements:continue-inside-a-switch                          34/105 36/107 31/87
 statements:default-falls-into-a-case                         63/256 69/260 60/218 62/218
 statements:default-when-nothing-matches                      39/46 39/46 33/43 33/43
 statements:element-as-the-selector                           63/328 68/332 60/291 61/291
+statements:element-of-a-pointer-that-the-value-moves         75/118 75/118 73/116 73/116
 statements:elseif-chain-stops-at-the-first-true              59/81 64/83 59/81 62/81
 statements:fall-through-into-the-last-case                   50/157 55/161 47/130 48/130
 statements:fall-through-without-break                        47/49 51/51 44/49 48/51
@@ -836,6 +841,7 @@ structs:pointer-fields                                       128/184 130/186 108
 structs:pointer-to-the-own-struct                            47/70 51/74 40/60 44/64
 structs:port-union                                           22/34 22/34 22/34 22/34
 structs:store-behind-a-pointer-to-the-struct-that-is-read    59/134 61/143 50/115 52/120
+structs:struct-fields-of-elements-copied-in-a-loop           222/770 226/774 208/729 210/731
 structs:struct-of-255-bytes                                  17/28 17/28 14/24 14/24
 structs:swap-fields                                          31/50 31/50 31/50 31/50
 structs:swap-long-fields                                     334/502 336/504 306/462 306/462

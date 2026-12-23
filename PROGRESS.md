@@ -1,5 +1,26 @@
 # Progress Tracker
 
+## Planted faults, condition 4 (2026-12-23)
+
+- The known faults of the three samples and the 17 small files measured whole (1456 of 1777 noticed, 82 %). Simplifications
+  that remove code without an effect: the temporaries of the runtime routines were added to `used_temps` after they had been
+  placed (`_gen_math_routines`, `_gen_copy_bytes16_routine`); `hasattr` / `getattr` of a SemType that always has the attribute
+  (`_target_is_byte()` for `_gen_identifier` and `_byte_load_needs_x`); `_small_struct_field_access` (the `is_deref` test, an
+  impossible width, one return for constant and variable indices); `_wide_operand_bytes`, `port_access_allowed`, regopt STZ,
+  asm_model offsets, the read check of a variable; the parser computes the text of a line once (`_source()`).
+- `FieldAccess.is_deref` is gone: the parser set it for `(p)^.f` and the target `p^.f`, not for `p^.f` in an expression, and the
+  object of every `^.` is a `DerefExpr`; its readers do the same without it (compound_assign had a dead branch for it).
+- Bugs: the direction of a port field (`#RD` / `#WR`) was checked only for `u.f` (and the read of `(p)^.f`): reads and writes
+  through elements, nested structs, pointers and function results are errors now (PSTRUCT-1, PSTRUCT-6); `w.u.mode = 1` was
+  rejected when the outer struct had a read-only field `mode` (`check_port_write` looked for the field in the struct of the root
+  variable): one walk of the place, `port_place_allowed()`, for reads and writes. An index and a pointer in a target are read:
+  `a[WP] = 1` with a write-only port WP is an error (PORT-5). `(q)^.zz` reported an unknown field at the beginning of the
+  statement (the FieldAccess of the parser had no file name). The interpreter checks the directions the same way, the messages
+  are at the field. Reference, KNOWN_LIMITATIONS (the old text said the opposite of what happened), RULES, CHANGELOG.
+- New cases: array field of an element of a small struct array, struct fields of elements copied in a loop (the hidden pointer
+  stays, noticed by size and cycles), a struct declaration behind a statement, a local of a caller kept during a call from an
+  `asm` block, a write-only port field of elements, 11 cases of the port directions.
+
 ## One form of pointers, check of the documentation (2026-12-22)
 
 - Decision of the user: the old form `^byte p` is removed, and a pointer is written the same way in every place. The parser

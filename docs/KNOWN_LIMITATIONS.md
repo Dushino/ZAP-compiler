@@ -486,9 +486,11 @@ end
 ; if ptr > 100       ; ERROR: Invalid pointer comparison (100 is a BYTE)
 ```
 
-### Port Dereference Checks: Simple Identifiers Only
+### Port Directions Behind a Pointer: Only the Field
 
-The `#RD`/`#WR` access checks work only when dereferencing a simple pointer identifier (`ptr^`). Computed pointer expressions (`(expr)^`) bypass the check.
+The modifier of a field (`#RD`, `#WR`) holds for every access to it, also behind a pointer (`p^.f`, `(p + 1)^.f`). The direction of
+an instance (`port Dev D @$D000 #WR`) and the default of its `port struct` belong to the instance: they are checked where the
+instance is named (`D.f`), not behind a pointer to it.
 
 ---
 

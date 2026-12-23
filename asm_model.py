@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from functools import lru_cache
-from typing import Any, TypeGuard
+from typing import Any, TypeGuard, cast
 
 LABEL_RE = re.compile(r'^[A-Za-z_@.][\w$@.]*:')
 EQU_RE = re.compile(r'^([A-Za-z_][\w$]*)\s*=\s*(.+)$')
@@ -147,10 +147,8 @@ class Resolver:
         m = SYMOFF_RE.match(expr)
         if not m:
             return sym, off, False
-        o2 = parse_num(m.group(3)) if m.group(3) else 0
-        if m.group(2) == '-':
-            o2 = -(o2 or 0)
-        return self.resolve(m.group(1).upper(), off + (o2 or 0), depth + 1)
+        o2 = cast(int, parse_num(m.group(3))) if m.group(3) else 0       # (SYMOFF_RE takes only numbers)
+        return self.resolve(m.group(1).upper(), off - o2 if m.group(2) == '-' else off + o2, depth + 1)
 
     # Fill key / volatile / local of an instruction from its operand.
     def annotate(self, ins: Ins) -> None:

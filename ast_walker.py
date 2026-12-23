@@ -362,7 +362,7 @@ def address_taken_names(stmts: list, locals_: list | None = None) -> set[str]:
                 return
             if isinstance(cur, SubscriptExpr):
                 cur = cur.array
-            elif isinstance(cur, FieldAccess) and not getattr(cur, "is_deref", False):
+            elif isinstance(cur, FieldAccess):
                 cur = cur.object
             else:
                 return
@@ -409,8 +409,6 @@ def stmts_may_write(name: str, stmts: list, pointers: bool, calls: Callable[[str
             if isinstance(cur, DerefExpr):
                 return None, True
             if isinstance(cur, FieldAccess):
-                if getattr(cur, "is_deref", False):
-                    return None, True
                 cur = cur.object
             elif isinstance(cur, SubscriptExpr):
                 cur = cur.array

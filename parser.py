@@ -120,6 +120,11 @@ class Parser:
         return (nxt.type in (TOK_IDENT, TOK_NUMBER, TOK_AT, TOK_LBRACE)
                 or (nxt.type == TOK_OP and nxt.value in ("~", "!", "@")))
 
+    # Where something begins, with the text of its line (for the comments of the generated code).
+    def _source(self, line: int, col: int) -> tuple[str, int, int, str]:
+        """(file, line, column, text of the line)."""
+        return self.filename, line, col, self.source_lines[line - 1] if line <= len(self.source_lines) else ""
+
     def _peek_next(self) -> Token | None:
         """Peek at the token after the current one without advancing"""
         next_pos: int = self.pos + 1
@@ -515,8 +520,7 @@ class Parser:
         self.expect(TOK_IDENT)
 
         # record proc source info
-        line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-        self.proc_src[name] = (self.filename, start_line, start_col, line_text)
+        self.proc_src[name] = self._source(start_line, start_col)
         self.current_proc_name = name
 
         locals = []
@@ -694,8 +698,7 @@ class Parser:
             assert self.cur.type == TOK_ASM_BLOCK, "the tokenizer reads the body behind #asm"
             asm_body: str = self.cur.value
             self.advance()
-            line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-            self.proc_src[name] = (self.filename, start_line, start_col, line_text)
+            self.proc_src[name] = self._source(start_line, start_col)
             self.current_proc_name = None
             return FuncDecl(name, TypeNode(ret_type_base, ret_is_pointer), params, [], [],
                             keep=keep, noexport=noexport, export=export,
@@ -716,8 +719,7 @@ class Parser:
         # consume END keyword
         self.expect(TOK_KEYWORD, "END")
 
-        line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-        self.proc_src[name] = (self.filename, start_line, start_col, line_text)
+        self.proc_src[name] = self._source(start_line, start_col)
 
         self.current_proc_name = None
         return FuncDecl(name, TypeNode(ret_type_base, ret_is_pointer), params, locals, body, keep=keep, noexport=noexport,
@@ -903,11 +905,10 @@ class Parser:
                 break
 
             # record declaration source
-            line_text: str = self.source_lines[decl_line-1] if 1 <= decl_line <= len(self.source_lines) else ""
             if self.current_proc_name:
-                self.local_decl_src[(self.current_proc_name, name)] = (self.filename, decl_line, decl_col, line_text)
+                self.local_decl_src[(self.current_proc_name, name)] = self._source(decl_line, decl_col)
             else:
-                self.global_decl_src[name] = (self.filename, decl_line, decl_col, line_text)
+                self.global_decl_src[name] = self._source(decl_line, decl_col)
 
             # Create Declarator with multi-dimensional support
             return Declarator(
@@ -1031,7 +1032,7 @@ class Parser:
                 field_line: int = self.cur.line
                 field_col: int = self.cur.col
                 self.advance()
-                node = FieldAccess(node, field_name, is_deref=True, line=field_line, col=field_col, filename=self.filename)
+                node = FieldAccess(node, field_name, line=field_line, col=field_col, filename=self.filename)
             return node
 
         if self.cur.type != TOK_IDENT:
@@ -1080,7 +1081,7 @@ class Parser:
                     field_col: int = self.cur.col
                     field_name: str = self.cur.value
                     self.advance()
-                    node = FieldAccess(DerefExpr(node, line=ptr_line, col=ptr_col, filename=self.filename), field_name, is_deref=True, line=field_line, col=field_col, filename=self.filename)
+                    node = FieldAccess(DerefExpr(node, line=ptr_line, col=ptr_col, filename=self.filename), field_name, line=field_line, col=field_col, filename=self.filename)
                     continue
                 # Also check if this might be binary XOR (a ^ b) rather than postfix deref
                 # If next token could start an expression operand on the same line, it's probably XOR
@@ -1104,7 +1105,7 @@ class Parser:
                 field_col: int = self.cur.col
                 field_name: str = self.cur.value
                 self.advance()
-                node = FieldAccess(node, field_name, is_deref=False, line=field_line, col=field_col, filename=self.filename)
+                node = FieldAccess(node, field_name, line=field_line, col=field_col, filename=self.filename)
                 continue
             # Handle pointer field access: ptr^.field (handled as ptr^ then field)
             break
@@ -1122,8 +1123,7 @@ class Parser:
             if self.cur.type in (TOK_EQU, TOK_COMPOUNDASSIGN):
                 raise SyntaxError("Left side of assignment is not assignable", line=start_line, col=start_col)
             call = CallStmt(lhs.name, lhs.args, line=start_line, col=start_col, filename=self.filename)
-            line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-            self.stmt_src[id(call)] = (self.filename, start_line, start_col, line_text)
+            self.stmt_src[id(call)] = self._source(start_line, start_col)
             return call
         if self.cur.type == TOK_LBRACE:
             self.error("Call target must be identifier")
@@ -1135,17 +1135,14 @@ class Parser:
             # Desugar: lhs op= rhs_expr  →  lhs = lhs op rhs_expr
             binary = BinaryExpr(lhs, BinOp(op_str), rhs_expr, line=start_line, col=start_col, filename=self.filename)
             node = AssignStmt(lhs, binary, line=start_line, col=start_col, filename=self.filename)
-            line_text: str = (self.source_lines[start_line-1]
-                              if 1 <= start_line <= len(self.source_lines) else "")
-            self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
+            self.stmt_src[id(node)] = self._source(start_line, start_col)
             return node
 
         self.expect(TOK_EQU)
 
         rhs = self.parse_expr()
         node = AssignStmt(lhs, rhs, line=start_line, col=start_col, filename=self.filename)
-        line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-        self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
+        self.stmt_src[id(node)] = self._source(start_line, start_col)
         return node
 
     def parse_term(self):
@@ -1378,7 +1375,7 @@ class Parser:
                         field_line: int = self.cur.line
                         field_col: int = self.cur.col
                         self.advance()
-                        node = FieldAccess(node, field_name, is_deref=True, line=field_line, col=field_col)
+                        node = FieldAccess(node, field_name, line=field_line, col=field_col, filename=self.filename)
             return node
 
         self.error(f"Expected expression, got {self._readable_token(self.cur.type, self.cur.value)}")
@@ -1437,7 +1434,7 @@ class Parser:
                 field_col: int = self.cur.col
                 field_name: str = self.cur.value
                 self.expect(TOK_IDENT)
-                node = FieldAccess(node, field_name, is_deref=False, line=field_line, col=field_col, filename=self.filename)
+                node = FieldAccess(node, field_name, line=field_line, col=field_col, filename=self.filename)
                 continue
             break
         return node
@@ -1491,8 +1488,7 @@ class Parser:
         else:
             self.expect(TOK_KEYWORD, "END")
         node: IfStmt = root_if
-        line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-        self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
+        self.stmt_src[id(node)] = self._source(start_line, start_col)
         return node
 
     def parse_switch(self) -> SwitchStmt:
@@ -1543,8 +1539,7 @@ class Parser:
         flush_case()
         self.expect(TOK_KEYWORD, "END")
         node = SwitchStmt(expr, cases, line=start_line, col=start_col, filename=self.filename)
-        line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-        self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
+        self.stmt_src[id(node)] = self._source(start_line, start_col)
         return node
 
 
@@ -1561,8 +1556,7 @@ class Parser:
 
         self.expect(TOK_KEYWORD, "END")
         node = WhileStmt(cond, body, line=start_line, col=start_col, filename=self.filename)
-        line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-        self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
+        self.stmt_src[id(node)] = self._source(start_line, start_col)
         return node
 
     def parse_for(self) -> ForStmt:
@@ -1592,8 +1586,7 @@ class Parser:
 
         self.expect(TOK_KEYWORD, "END")
         node = ForStmt(var, start, end, step, body, line=start_line, col=start_col, filename=self.filename)
-        line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-        self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
+        self.stmt_src[id(node)] = self._source(start_line, start_col)
         return node
 
 
@@ -1613,8 +1606,7 @@ class Parser:
         cond = self.parse_expr()
 
         node = RepeatUntilStmt(body, cond, line=start_line, col=start_col, filename=self.filename)
-        line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-        self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
+        self.stmt_src[id(node)] = self._source(start_line, start_col)
         return node
 
 
@@ -1637,7 +1629,7 @@ class Parser:
             line, col = self.cur.line, self.cur.col
             directive = self._parse_directive(in_routine=True)
             if directive is not None:
-                self.stmt_src[id(directive)] = (self.filename, line, col, self.source_lines[line - 1] if line <= len(self.source_lines) else "")
+                self.stmt_src[id(directive)] = self._source(line, col)
                 return directive
 
         if self.cur.type == TOK_KEYWORD:
@@ -1665,16 +1657,14 @@ class Parser:
                 start_col: int = self.cur.col
                 self.advance()
                 node = BreakStmt(line=start_line, col=start_col, filename=self.filename)
-                line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-                self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
+                self.stmt_src[id(node)] = self._source(start_line, start_col)
                 return node
             if self.cur.value == "CONTINUE":
                 start_line: int = self.cur.line
                 start_col: int = self.cur.col
                 self.advance()
                 node = ContinueStmt(line=start_line, col=start_col, filename=self.filename)
-                line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-                self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
+                self.stmt_src[id(node)] = self._source(start_line, start_col)
                 return node
             if self.cur.value == "RETURN":
                 start_line: int = self.cur.line
@@ -1694,8 +1684,7 @@ class Parser:
                     if self.cur.type not in (TOK_KEYWORD,):
                         expr = self.parse_expr()
                 node = ReturnStmt(expr, line=start_line, col=start_col, filename=self.filename)
-                line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else ""
-                self.stmt_src[id(node)] = (self.filename, start_line, start_col, line_text)
+                self.stmt_src[id(node)] = self._source(start_line, start_col)
                 return node
 
         # Call statement IDENT(...), assignment, or both: f()^ = 1

@@ -150,7 +150,7 @@ The sign behind the number says what the tests have to show:
 - **PORT-2** (-) `port` cannot be combined with `const` or `static`.
 - **PORT-3** (-) `port` cannot be an array, a pointer or a local variable.
 - **PORT-4** (-) A `port` variable has no initializer.
-- **PORT-5** (+-) `#RD` allows only reading, `#WR` only writing; without them both are allowed.
+- **PORT-5** (+-) `#RD` allows only reading, `#WR` only writing; without them both are allowed. An index and a pointer are read, also in the target of an assignment.
 - **PORT-6** (-) `#RD` and `#WR` need `port`.
 - **PORT-7** (-) `port` is a reserved word.
 - **PORT-8** (-) The older form `byte X @addr #PORT` still works and gives a warning.
@@ -606,12 +606,12 @@ The sign behind the number says what the tests have to show:
 
 ### [Port Structs](../docs/ZAP_LANGUAGE_REFERENCE.md#port-structs-port-struct-with-field-level-rd--wr)
 
-- **PSTRUCT-1** (+-) In a `port struct` a field with `#RD` can only be read, with `#WR` only written, with both everything.
+- **PSTRUCT-1** (+-) In a `port struct` a field with `#RD` can only be read, with `#WR` only written, with both everything; this holds for every access to the field: `u.f`, `a[i].f`, `s.inner.f`, `p^.f`, `(p)^.f`, `f().f`. The message is at the field.
 - **PSTRUCT-2** (+-) `#RD` / `#WR` behind the name of the struct are the default for its fields without a modifier.
 - **PSTRUCT-3** (+-) `#RD` / `#WR` at an instance with `port` are used for the fields without a modifier; a modifier of the field always wins.
 - **PSTRUCT-4** (+-) An instance is global, needs an address, is no array and has no initializer; `port` in front of it is optional.
 - **PSTRUCT-5** (-) `#RD` / `#WR` at an instance need `port`.
-- **PSTRUCT-6** (+-) One field of an ordinary struct can be a port: `port byte HW`.
+- **PSTRUCT-6** (+-) One field of an ordinary struct can be a port: `port byte HW`; its modifier holds for every access to it, as in PSTRUCT-1.
 
 ## UNION — Unions
 

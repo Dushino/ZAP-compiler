@@ -220,30 +220,37 @@ def mark_initialized_from_lhs(
 
 # May a port be read or written there?  The modifier of a field wins over the direction of the instance (PSTRUCT-1 to 3),
 # also for a port field of an ordinary struct (PSTRUCT-6).
-def port_access_allowed(sym, field_info, write: bool) -> bool:
-    """sym: the variable; field_info: the field that is accessed, or None.  Anything that is no port is allowed."""
+def port_access_allowed(sym: Symbol | None, field_info, write: bool) -> bool:
+    """sym: the variable that is named, or None; field_info: the field that is accessed, or None.  Anything that is no port is
+    allowed."""
     if field_info is not None and (field_info.port_rd is not None or field_info.port_wr is not None):
         return bool(field_info.port_wr if write else field_info.port_rd)
-    if not getattr(sym, 'is_port', False):
-        return True
-    return bool(getattr(sym, 'port_wr' if write else 'port_rd', False))
+    return sym is None or not sym.is_port or bool(sym.port_wr if write else sym.port_rd)
+
+
+# May a port be read or written through this place?  The modifier of a field holds for every access to it (PSTRUCT-1, PSTRUCT-6);
+# a field without one, an element and the variable itself have the direction of the variable that is named (PORT-5, PSTRUCT-3).
+def port_place_allowed(place, write: bool, symtab, type_of: Callable[[object], SemType]) -> bool:
+    """type_of: the type of an expression.  Behind a pointer and in the result of a function no variable is named."""
+    from ast_nodes import FieldAccess, Identifier, SubscriptExpr
+    if isinstance(place, Identifier):
+        return port_access_allowed(symtab.lookup(place.name), None, write)
+    if isinstance(place, SubscriptExpr):
+        return port_place_allowed(place.array, write, symtab, type_of)
+    if isinstance(place, FieldAccess):
+        struct_info = type_of(place.object).struct_info
+        assert struct_info is not None, "sema: a field belongs to a struct"
+        field_info = struct_info.get_field(place.field.upper())
+        if field_info is not None and (field_info.port_rd is not None or field_info.port_wr is not None):
+            return port_access_allowed(None, field_info, write)
+        return port_place_allowed(place.object, write, symtab, type_of)
+    return True
 
 
 # Error for a write to a port that is only read.
-def check_port_write(lhs, symtab) -> None:
-    """The variable at the root of lhs, and the field when lhs is one."""
-    from ast_nodes import FieldAccess
-    base_name = get_base_ident(lhs)
-    if base_name is None:
-        return
-    try:
-        sym = symtab.lookup(base_name)
-    except Exception:
-        return
-    field_info = None
-    if isinstance(lhs, FieldAccess) and sym.type.struct_info is not None:
-        field_info = sym.type.struct_info.get_field(lhs.field.upper())
-    if not port_access_allowed(sym, field_info, write=True):
+def check_port_write(lhs, symtab, type_of: Callable[[object], SemType]) -> None:
+    """See port_place_allowed()."""
+    if not port_place_allowed(lhs, True, symtab, type_of):
         raise SemanticError("Write to read-only port", node=lhs)
 
 
@@ -751,7 +758,7 @@ def validate_body_exprs(
             # Validate LHS first (write context) so a missing target is reported
             # before a missing source.
             lhs_t = validate_expr_fn(st.lhs, st, read_check_enabled=False)
-            check_port_write(st.lhs, symtab)
+            check_port_write(st.lhs, symtab, lambda e, st=st: validate_expr_fn(e, st, read_check_enabled=False).sem_type)
             _check_const_write(st.lhs, st)
             try:
                 check_array_assignment(st.lhs, st.rhs, lhs_t, symtab)

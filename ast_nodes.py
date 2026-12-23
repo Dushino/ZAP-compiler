@@ -330,18 +330,16 @@ class SubscriptExpr(Expr):
 
 @dataclass(frozen=True)
 class FieldAccess(Expr):
-    """Struct field access: obj.field or ptr^.field"""
+    """Struct field access: obj.field, or ptr^.field with a DerefExpr as the object"""
     object: Expr
     field: str
-    is_deref: bool = False    # True if via pointer dereference (ptr^.field)
     line: int = 0
     col: int = 0
     filename: str = ""
 
     def __repr__(self):
         """Return a readable field-access representation."""
-        op = "^." if self.is_deref else "."
-        return f"{self.object}{op}{self.field}"
+        return f"{self.object}.{self.field}"
 
 class BinOp(Enum):
     """Binary operator enumeration."""

@@ -59,8 +59,7 @@ class _Target:
             array = self.value_of(e.array) if self._is_pointer_value(e.array) else self.place(e.array)
             return self._same(e, array=array, index=self.value_of(e.index))
         if isinstance(e, FieldAccess):
-            through_pointer: bool = e.is_deref and not isinstance(e.object, DerefExpr)
-            return self._same(e, object=self.value_of(e.object) if through_pointer else self.place(e.object))
+            return self._same(e, object=self.place(e.object))       # (behind ^. the object is a DerefExpr)
         if isinstance(e, DerefExpr):
             return self._same(e, pointer=self.value_of(e.pointer))
         return e

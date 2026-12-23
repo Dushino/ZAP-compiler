@@ -665,6 +665,43 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
     `_for_range` 1055, compiler_pipeline `_liveness_block` 821. Every night another sample of 300: a case for each, or a proof
     that it changes nothing (harmless.lst). First full run (seed 198081, 300 faults): 251 of 297 noticed (85 %), not run 6,
     nothing changed 33, code changed 7, harmless 3; the list is in tests/measure/out/certify/faults.txt of that night
+    Plan (user agreed 2026-12-22): the known faults of the three samples, then the files that were never measured one by one
+    (`measure.py faults --count 0 FILE`), then compiler_pipeline, regopt, asm_flow and codegen_expr.py in parts. 20091 faults in all.
+    - [x] (DONE 2026-12-23: removed) `_gen_math_routines()` and `_gen_copy_bytes16_routine()` add the temporaries of the runtime routines to `used_temps` after
+      `gen_vars_block()` has placed them (the only reader besides `_measure_temporaries()`, which runs before): dead, a second copy of
+      the table in `_detect_temp_usage()` (faults at codegen_expr 2705, 2707: nothing changed)
+    - [x] (DONE 2026-12-23: `_target_is_byte()`, one test for `_gen_identifier` and `_byte_load_needs_x`) `_gen_identifier`: `hasattr(self.assign_target_type, 'base')` and `getattr(..., 'is_pointer', False)`: a SemType always has
+      them (fault 3853: nothing changed)
+    - [x] (DONE 2026-12-23: `arrays.zap:array-field-of-an-element-with-a-variable-index`) "not run": `_small_struct_field_access`
+      (array field of an element of a small struct array, 4220)
+    - [x] (DONE 2026-12-23: `declarations.zap:struct-declaration-behind-a-statement`, `…:local-keeps-its-value-during-a-call-from-an-asm-block`)
+      parser 1629 (a struct declaration behind a statement), compiler_pipeline 667 (a call from an asm block keeps the locals of the caller)
+    - [x] (DONE 2026-12-23: the test is gone, one return; the struct field return is needed in loops: `structs.zap:struct-fields-of-elements-copied-in-a-loop`; the read check cannot fail there, the base is no port: `_small_struct_size`) `_small_struct_field_access`: `if expr.is_deref: return None` changes nothing: every `^.` of the parser has a `DerefExpr` as
+      its object, so the base is never `arr[i]` (away with it); `width not in (1, 2, 4)` is always false behind the tests of array and
+      struct fields; the struct field return 4204 is never run (a struct field of an element as a value: is there such a use?)
+    - [x] (DONE 2026-12-23: `structs.zap:unknown-field-behind-a-pointer-in-parentheses`) `(q)^.zz` in an expression reports an unknown field at the beginning of the statement (8:5), `q^.zz` and the target `(q)^.zz = 1`
+      at the field: the `FieldAccess` of parser.py 1378 has no `filename` (the interpreter: 8:14); found by fault analysis 2026-12-23
+    - [x] (DONE 2026-12-23: `port_place_allowed()` for reads and writes, interpreter `check_port`, 10 cases in ports.zap) The direction of a port field (`#RD` / `#WR`, PSTRUCT-1, PSTRUCT-6) is checked only for `instance.field` (and the read of
+      `(p)^.f`, but not of `p^.f`): reads of a `#WR` field through `a[i].f`, `s.inner.f`, `p^.f`, `f().f` and writes to a `#RD` field
+      through `s.inner.f`, `p^.f`, `(p)^.f` are accepted, though the reference says "read is a compile error" without a limit; the
+      interpreter accepts them too (and `a[i].f = 1`). `check_port_write` looks for the field by name in the struct of the root
+      variable: `w.u.mode = 1` is rejected when Wrap has a field `mode` with `#RD`, Unit.mode is an ordinary field (found by the faults
+      of `_small_struct_field_access`, read_check_enabled, 2026-12-23). The direction of a field holds for every access; the direction
+      of an instance holds where the instance is named. KNOWN_LIMITATIONS "Port Dereference Checks" says the opposite of what happens
+    - [x] (DONE 2026-12-23: indices and pointers are checked as reads; `ports.zap:read-of-a-write-only-port-in-the-index-of-a-target*`, `read-of-a-field-of-a-write-only-instance` at 7:12) The type checker passes `read_check_enabled=False` of a target (or of the object of a field) to its indices and pointers:
+      `a[WP] = 1`, `units[WP].mode = 1` and `r = units[WP].HW` read the `#WR` port WP without an error (the interpreter rejects them,
+      PORT-5); an index and a pointer are always read. A direction error of a field without a modifier is reported at the name of
+      the instance for a read (`r = P.DATA`: 8:9), at the field for a write and by the interpreter: one place, the field
+    - [x] `FieldAccess.is_deref` was set by two paths of the parser only (not for `p^.f` in an expression) and is redundant with
+      the DerefExpr object: removed (DONE 2026-12-23, together with the dead `through_pointer` of compound_assign)
+    - [ ] The 17 small files measured whole (2026-12-23): 1456 of 1777 noticed; survivors per file: asm_model 69, compound_assign 63,
+      ast_walker 56, write_analysis 33, errors 26, jump_threading 20, compiler 12, module_system 10, dce 9, preprocessor 8,
+      sema_routine 4, label_cleanup 4, module_names 3, asm_blocks 3, symbols 1
+    - [ ] The planted faults of the optimiser files (regopt, asm_flow, asm_model, jump_threading, label_cleanup: about 4000) are
+      judged only by the cases and tests/programs; asmfuzz.py is the strong judge for them (most survivors of asm_model are in the
+      model of instructions, `_use_def` of single opcodes): a fixed choice of asmfuzz programs as a suite of the measuring tools
+    - [ ] "not run" in the full sample: `_gen_rshift` (6543), `_gen_assign` WORD `v = v ± constant` (7265), `_byte_mem_operand` (8415), asm_flow `LoopPass._decided`
+      (1060), asm_model `Resolver.resolve` (152): a case, or a proof that nothing reaches them and away with them
 [ ] A program with thousands of nested statements needs minutes (9000 nested `if`: about 3 minutes; found in step 20 while
     looking for a way to reach the RecursionError): find the quadratic part. No limit of the nesting of statements is documented
 [ ] The code generator is still quadratic in a long chain `a + b + c + …`: `_gen_expr_node()` and `_unsigned_operand()` substitute and fold

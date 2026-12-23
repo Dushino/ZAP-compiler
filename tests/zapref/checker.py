@@ -744,22 +744,34 @@ class Checker:
 
     # Access to a port in the wrong direction.
     def check_port(self, e: t.Expr, only: str, missing: str) -> None:
-        """PORT-5, PSTRUCT-1 to 3: the modifier of the field, else of the instance, else of the struct.  An element has the
-        direction of its array."""
-        while isinstance(e, t.Index):
+        """PORT-5, PSTRUCT-1 to 3, PSTRUCT-6: the modifier of a field holds for every access to it; a field without one has the
+        direction of its object, up to the variable that is named: of the instance, else of its struct.  An element has the
+        direction of its array; behind a pointer and in the result of a function no variable is named.  The message is at the
+        field that is accessed."""
+        accessed: t.Expr | None = None
+        levels: list[frozenset[str] | set[str]] = []
+        while True:
+            while isinstance(e, t.Index):
+                e = e.base
+            kind = self.kinds.get(e.base) if isinstance(e, t.Field) else None
+            if not isinstance(e, t.Field) or not isinstance(kind, StructKind):
+                break
+            accessed = accessed or e
+            found = next(f for f in self.struct_info(kind).node.fields if f.name == e.name)
+            if found.modifiers & {"RD", "WR"}:
+                levels = [found.modifiers & {"RD", "WR"}]
+                break
             e = e.base
-        name, part = (e, None) if isinstance(e, t.Name) else (e.base, e.name) if isinstance(e, t.Field) and isinstance(e.base, t.Name) else (None, None)
-        info = self.infos.get(name) if name is not None else None
-        if not isinstance(info, VariableInfo):
-            return
-        levels = [info.node.modifiers & {"RD", "WR"}]
-        if isinstance(info.kind, StructKind) and part is not None:
-            node = self.struct_info(info.kind).node
-            found = next(f for f in node.fields if f.name == part)
-            levels = [found.modifiers & {"RD", "WR"}, *levels, node.modifiers & {"RD", "WR"}]
+        if not levels:
+            info = self.infos.get(e) if isinstance(e, t.Name) else None
+            if not isinstance(info, VariableInfo):
+                return
+            levels = [info.node.modifiers & {"RD", "WR"}]
+            if accessed is not None and isinstance(info.kind, StructKind):
+                levels.append(self.struct_info(info.kind).node.modifiers & {"RD", "WR"})
         active = next((level for level in levels if level), frozenset())
         if only in active and missing not in active:
-            raise Rejected("PORT-5" if part is None else "PSTRUCT-1", e.place, f"this port is only #{only}")
+            raise Rejected("PORT-5" if accessed is None else "PSTRUCT-1", (accessed or e).place, f"this port is only #{only}")
 
     # return, return value
     def check_return(self, statement: t.Return) -> None:

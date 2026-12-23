@@ -57,7 +57,7 @@ def _make_global_callbacks(ctx, global_symtab):
             ctx["func_calls"].add(node.name)
 
     def on_unary(node):
-        if node.op == UnOp.ADDROF and isinstance(node.expr, Identifier) and any(t.defines(node.expr.name) for t in global_symtab.routines or ()):
+        if node.op == UnOp.ADDROF and isinstance(node.expr, Identifier) and any(t.defines(node.expr.name) for t in cast(tuple, global_symtab.routines)):
             ctx["proc_calls"].add(node.expr.name)
             ctx["func_calls"].add(node.expr.name)
 
@@ -436,7 +436,7 @@ def _walk_stmt_locals(stmt, used: set[str], local_symtab):
             used.add(local_symtab._key(node.name))
 
     def on_asm(names):
-        used.update(n.split("$", 1)[1] for n in names if n.startswith(f"{local_symtab._proc_name.upper()}$"))
+        used.update(n.partition("$")[2] for n in names if n.startswith(f"{local_symtab._proc_name.upper()}$"))
 
     walk_stmt(stmt, on_identifier=on_ident, on_asm=on_asm)
 

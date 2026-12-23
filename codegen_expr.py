@@ -704,7 +704,7 @@ class CodeGen:
             if isinstance(e, UnaryExpr):
                 return e.op != UnOp.ADDROF and walk(e.expr)
             if isinstance(e, FieldAccess):
-                return e.is_deref or walk(e.object)
+                return walk(e.object)
             if isinstance(e, SubscriptExpr):
                 if not isinstance(e.array, Identifier):
                     return True
@@ -1468,9 +1468,6 @@ class CodeGen:
         """16-bit length byte copy routine for arrays larger than 255 bytes."""
         if not self.copy_bytes16_needed:
             return
-
-        self.used_temps.update({"TMP0", "TMP1", "TMP2", "TMP3", "TMP4"})
-
         self.emit("; __ZAPC_FOOTER_BLOCK__")
         self.emit("; ------------------------------")
         self.emit("; 16-bit byte copy routine")
@@ -2696,17 +2693,7 @@ class CodeGen:
                 break
             needed |= missing
 
-        # Only flag TMPs actually used by the specific math routines needed.
-        # MUL8, MUL16_8 use TMP0, TMP1
-        if needed & {"MUL8", "MUL16_8"}:
-            self.used_temps.update({"TMP0", "TMP1"})
-        # MUL16 uses TMP0-TMP4
-        if "MUL16" in needed:
-            self.used_temps.update({"TMP0", "TMP1", "TMP2", "TMP3", "TMP4"})
-        # MUL32, DIV32, MOD32 use TMP0-TMP3
-        if needed & {"MUL32", "DIV32", "MOD32"}:
-            self.used_temps.update({"TMP0", "TMP1", "TMP2", "TMP3"})
-
+        # (their temporaries were placed before by gen_vars_block(): _detect_temp_usage() knows them)
         self.emit("")
         self.emit("")
         self.emit("; ---------------------------------------------------------------------------")
@@ -3847,13 +3834,8 @@ class CodeGen:
         if t.sem_type.base == "WORD" or t.sem_type.is_pointer:
             self.emit(f"\tLDX {asm}+1")
         else:
-            # BYTE → X = 0
-            # Optimization: skip LDX #$00 if assignment target is BYTE (no need to set high byte)
-            target_is_byte: None | bool = (self.assign_target_type and
-                            hasattr(self.assign_target_type, 'base') and
-                            self.assign_target_type.base == "BYTE" and
-                            not getattr(self.assign_target_type, 'is_pointer', False))
-            if (not target_is_byte or self.force_word_result) and not self.suppress_byte_return_x:
+            # BYTE → X = 0, unless the value goes to a BYTE (no high byte needed)
+            if (not self._target_is_byte() or self.force_word_result) and not self.suppress_byte_return_x:
                 self.emit("\tLDX #$00")
 
     def _collect_subscript_indices(self, expr: SubscriptExpr) -> tuple:
@@ -4203,9 +4185,7 @@ class CodeGen:
     def _small_struct_field_access(self, expr: FieldAccess) -> tuple[str, int, int, Expr | None, int, Symbol] | None:
         """Same tuple as _small_array_access; the element is the field itself and the
         variable index is scaled by the struct size.  Requires the whole struct array
-        to fit in 256 bytes and a constant or BYTE index."""
-        if expr.is_deref:
-            return None
+        to fit in 256 bytes and a constant or BYTE index.  (Behind `^.` the base is a DerefExpr, never arr[i].)"""
         try:
             field_off, base = self._calculate_nested_field_offset(expr)
             parent_t: SemType = self.tc_check(expr.object, read_check_enabled=False).sem_type
@@ -4225,16 +4205,15 @@ class CodeGen:
         except KeyError:
             return None
         size: int | None = self._small_struct_size(sym)
-        width: int = field_t.width
-        if size is None or width not in (1, 2, 4):
+        if size is None:
             return None
+        index: Expr | None = None                       # a constant index: only the offset (the scale is read only with an index)
         c: int | None = self._try_eval_const(base.index)
-        if c is not None:
-            return sym.asm_name(), width, c * size + field_off, None, 1, sym
-        if not self._is_byte_index(base.index):
-            return None
-        index, c = self.loops.split_index(base.index, size, sym)
-        return sym.asm_name(), width, field_off + c * size, index, size, sym
+        if c is None:
+            if not self._is_byte_index(base.index):
+                return None
+            index, c = self.loops.split_index(base.index, size, sym)
+        return sym.asm_name(), field_t.width, field_off + c * size, index, size, sym
 
     # Element access descriptor for arr[...] or arr[i].field of a small static array, or None.
     def _small_element_access(self, expr: Expr) -> tuple[str, int, int, Expr | None, int, Symbol] | None:
@@ -4252,7 +4231,7 @@ class CodeGen:
             t: SemType = self.tc_check(expr).sem_type
         except SemanticError:
             return False
-        return t.base == "BYTE" and not t.is_pointer and not t.is_struct and self._low_byte_exact(expr)
+        return t.base == "BYTE" and not t.is_pointer and self._low_byte_exact(expr)
 
     # True when an expression computed in 8 bits gives the low byte of its value in 16 bits.
     @staticmethod
@@ -4450,16 +4429,16 @@ class CodeGen:
                 return True
         return False
 
+    # True when the value goes to a BYTE (not a pointer): its consumer uses only A.
+    def _target_is_byte(self) -> bool:
+        """See assign_target_type."""
+        att: SemType | None = self.assign_target_type
+        return att is not None and att.base == "BYTE" and not att.is_pointer
+
     # True when a BYTE value loaded into A must also clear X (16-bit consumer).
     def _byte_load_needs_x(self) -> bool:
         """X must be zeroed unless the consumer is known to use only A."""
-        if self.suppress_byte_return_x:
-            return False
-        if self.assign_target_type and hasattr(self.assign_target_type, 'base'):
-            if (self.assign_target_type.base == "BYTE"
-                    and not getattr(self.assign_target_type, 'is_pointer', False)):
-                return False
-        return True
+        return not self.suppress_byte_return_x and not self._target_is_byte()
 
     # Load an element of a small array (indexed via Y, or absolute when all indices are constant).
     def _emit_small_array_load(self, acc: tuple[str, int, int, Expr | None, int, Symbol]) -> None:
@@ -4517,19 +4496,15 @@ class CodeGen:
             w: int = 2 if sym.type.is_pointer else sym.type.width
             asm: str = sym.asm_name()
             return [self._label_plus(asm, k) if k < w else "#$00" for k in range(width)], None
-        if isinstance(expr, FieldAccess) and not expr.is_deref:
+        if isinstance(expr, FieldAccess):
             try:
                 ft: SemType = self.tc_check(expr, read_check_enabled=False).sem_type
                 off, base = self._calculate_nested_field_offset(expr)
             except SemanticError:
                 return None
             if isinstance(base, Identifier) and not (ft.is_struct and not ft.is_pointer):
-                try:
-                    bsym: Symbol = self.current_symtab.lookup(base.name)
-                except KeyError:
-                    bsym = None  # type: ignore[assignment]
-                if (bsym is not None and not bsym.is_array and bsym.type.is_struct
-                        and not bsym.type.is_pointer and not bsym.is_const
+                bsym: Symbol = self.current_symtab.lookup(base.name)        # a struct (a pointer has no fields)
+                if (not bsym.is_array and not bsym.is_const
                         and (allow_volatile or not (bsym.is_port or bsym.is_volatile or bsym.address is not None))):
                     fw: int = 2 if ft.is_pointer else ft.width
                     basm: str = bsym.asm_name()
@@ -4864,7 +4839,7 @@ class CodeGen:
         if isinstance(e, BytePlace) or self._try_eval_const(e) is not None:
             return True
         root: Expr = e
-        while isinstance(root, FieldAccess) and not root.is_deref:
+        while isinstance(root, FieldAccess):
             root = root.object
         if not isinstance(root, Identifier) or ":" in root.name:
             return False
@@ -5903,7 +5878,7 @@ class CodeGen:
         """expr: a variable, an element, a field or data behind a pointer."""
         if self._is_volatile_data_access(expr):
             return True
-        while isinstance(expr, SubscriptExpr) or isinstance(expr, FieldAccess) and not expr.is_deref:
+        while isinstance(expr, (SubscriptExpr, FieldAccess)):
             expr = expr.array if isinstance(expr, SubscriptExpr) else expr.object
         if not isinstance(expr, Identifier):
             return False
@@ -8392,7 +8367,7 @@ class CodeGen:
             t: SemType = self.tc_check(expr).sem_type
         except SemanticError:
             return False
-        return t.base == "BYTE" and not t.is_pointer and not t.is_struct
+        return t.base == "BYTE" and not t.is_pointer
 
     # Memory/immediate operand of a BYTE value that needs no code (index setup aside), or None.
     def _byte_mem_operand(self, e: Expr, allow_volatile: bool = True) -> tuple[str, Expr | None] | None:
