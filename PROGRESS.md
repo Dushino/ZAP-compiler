@@ -21,6 +21,18 @@
   stays, noticed by size and cycles), a struct declaration behind a statement, a local of a caller kept during a call from an
   `asm` block, a write-only port field of elements, 11 cases of the port directions.
 
+## Planted faults, condition 4, part 4: messages, text passes, one process (2026-12-23)
+
+- Bug: a second compilation in the same process printed no warning that the first had printed (`errors._warned` was never
+  emptied): `reset_warnings()` at the beginning of `compile_file`. New check of the command line
+  `two-compilations-in-one-process` (`Cli.twice`): a program with an include, a module with a private name, a condition of the
+  preprocessor, an asm block and a warning compiled twice in one process prints the same; the tests compile every program in a
+  forked process, so such a leak was invisible.
+- errors.py: `print_error` without the second normalisation and the fallback print, `shown_names` without the early return;
+  jump_threading without the pattern `ORA X ; JMP` (never generated), the look at the next line by a slice; asm_blocks with an
+  assert for a block without end (the code generator ends every block); `compile_file` without defaults (only main calls it).
+- Cases: a label of the compiler form in an asm block stays (BLOCK-1), an error in the first line keeps its column.
+
 ## Planted faults, condition 4, part 3: write_analysis (2026-12-23)
 
 - `is_private`: a static local is private like a global one (only its routine reads it; no call, no RETURN in the loop), the

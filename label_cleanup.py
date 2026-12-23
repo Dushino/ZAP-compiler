@@ -37,7 +37,7 @@ def label_references(lines: list[str]) -> Counter[str]:
     the only rule for the passes that remove unreferenced labels."""
     refs: Counter[str] = Counter()
     for line in lines:
-        code: str = line.split(';', 1)[0].strip()
+        code: str = line.partition(';')[0].strip()
         m: re.Match[str] | None = LABEL_RE.match(code)
         if m:
             code = code[m.end():]

@@ -12,7 +12,6 @@ Eliminates redundant branches and trivial jump chains in the generated assembly:
   * ``JMP L1`` where ``L1:`` is immediately followed by ``JMP L2`` → rewrite
     as ``JMP L2`` (one-level threading)
   * ``BEQ L ; JMP L`` → collapse to ``JMP L``
-  * ``ORA X ; JMP L`` → collapse to ``JMP L`` (legacy pattern, kept for safety)
   * ``RTS`` followed by (labels/comments) then ``RTS`` → drop the first ``RTS``
 
 Usage in the pipeline (compiler_pipeline.py)
@@ -57,27 +56,15 @@ def jump_threading(lines: list[str]) -> list[str]:
     while i < len(lines):
         line: str = lines[i]
 
-        # ORA X ; JMP L  -> JMP L
-        # (legacy pattern left over from early codegen; kept defensively)
-        if line.strip() == "ORA X":
-            if i + 1 < len(lines):
-                next_line: str = lines[i + 1].strip()
-                if next_line.startswith("JMP "):
-                    out.append("\t" + next_line)
-                    i += 2
-                    continue
-
         # BEQ L ; JMP L  -> JMP L
         if line.strip().startswith("BEQ"):
             parts: list[str] = line.strip().split()
             if len(parts) == 2:
                 label: str = parts[1]
-                if i + 1 < len(lines):
-                    next_line: str = lines[i + 1].strip()
-                    if next_line == f"JMP {label}":
-                        out.append(f"\tJMP {label}")
-                        i += 2
-                        continue
+                if "".join(lines[i + 1:i + 2]).strip() == f"JMP {label}":
+                    out.append(f"\tJMP {label}")
+                    i += 2
+                    continue
 
         # Bcc L where L follows (what it jumped over was removed)
         branch: re.Match[str] | None = BRANCH_RE.match(line)
@@ -99,8 +86,7 @@ def jump_threading(lines: list[str]) -> list[str]:
                     continue
 
                 # JMP L1 → L1: JMP L2 → rewrite as JMP L2 (one level of threading).
-                next_line = lines[tgt_idx + 1] if tgt_idx + 1 < len(lines) else ""
-                m2: re.Match[str] | None = JMP_RE.match(next_line)
+                m2: re.Match[str] | None = JMP_RE.match("".join(lines[tgt_idx + 1:tgt_idx + 2]))     # (nothing behind the last line)
                 if m2:
                     new_target: str = m2.group(1)
                     out.append(f"\tJMP {new_target}")

@@ -701,7 +701,7 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
       metrics), simplified, 15 harmless entries; the files are measured whole again at the end of the small files. Next:
       (write_analysis DONE 2026-12-23, part 3) errors, jump_threading, compiler, module_system, dce, preprocessor, sema_routine, label_cleanup,
       module_names, asm_blocks, symbols; asm_model with the optimiser suite
-    - [ ] State of one compilation leaks into the next one in the same process: `errors._warned` is never emptied (a second
+    - [x] (DONE 2026-12-23: `reset_warnings()`, check_cli `two-compilations-in-one-process`) State of one compilation leaks into the next one in the same process: `errors._warned` is never emptied (a second
       compilation prints no warning that the first one printed); `module_system` (loaded modules, include stack) and
       `module_names.internal_names` are emptied, but no test notices when they are not (every test compiles in a forked
       process): a check of the command line that compiles the same program twice in one process

@@ -30,18 +30,17 @@ def hide_asm_blocks(code: list[str], line_size: Callable[[str], int]) -> tuple[l
     block: list[str] | None = None
     for line in code:
         mark: str = line.strip()
-        if block is None and mark == ASM_BEGIN:
-            block = [line]
-        elif block is None:
-            out.append(line)
-        else:
+        if block is not None:
             block.append(line)
             if mark == ASM_END:
                 out.append(f"\t{OPAQUE} {len(blocks)},{sum(line_size(ln) for ln in block)}")
                 blocks.append(block)
                 block = None
-    if block is not None:
-        out.extend(block)       # unterminated block: leave it alone
+        elif mark == ASM_BEGIN:
+            block = [line]
+        else:
+            out.append(line)
+    assert block is None, "the code generator ends every ASM block"
     return out, blocks
 
 
@@ -51,7 +50,7 @@ def restore_asm_blocks(code: list[str], blocks: list[list[str]]) -> list[str]:
     out: list[str] = []
     for line in code:
         if line.strip().startswith(OPAQUE):
-            out.extend(blocks[int(line.split(None, 1)[1].split(",")[0])])
+            out.extend(blocks[int(line.split()[1].split(",")[0])])
         else:
             out.append(line)
     return out

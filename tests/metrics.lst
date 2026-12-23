@@ -25,6 +25,7 @@ arrays:size-from-a-flat-list                                 27/40 27/40 27/40 2
 arrays:string-that-fills-the-array                           22/33 22/33 20/31 22/33
 arrays:word-array-with-an-odd-number-of-columns              73/1157 77/1167 56/928 58/936
 asm:assembler-in-loops-and-ca65-conditionals                 57/302 65/310 56/277 59/279
+asm:label-of-the-compiler-form-in-an-asm-block-stays         15/27 17/29 15/27 17/29
 asm:optimiser-keeps-an-assembler-body                        17/34 17/34 15/25 16/25
 asm:procedure-in-assembler                                   21/41 23/43 19/32 22/34
 asm:results-of-functions-in-assembler                        63/110 63/110 63/110 63/110

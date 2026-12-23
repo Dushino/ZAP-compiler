@@ -29,6 +29,7 @@ class Cli:
     files: dict[str, bytes] = field(default_factory=dict)
     writes: list[str] = field(default_factory=list)    # files that the compiler has to write
     here: bool = False                                  # the folder of the check is the current one
+    twice: bool = False                                 # a second call in the same process prints the same (nothing of the first is left)
 
 
 PROGRAM = b"byte r = 5\nproc main()\n    r += 1\nend\n"
@@ -55,6 +56,11 @@ CHECKS = [
     Cli("configuration-without-a-zero-page", ["-cfg", "{z.cfg}", "{p.zap}"], 1, r"<cli>:1:1: error: Cannot resolve ZEROPAGE start address .*\n",
         {"p.zap": PROGRAM, "z.cfg": b"MEMORY {\n}\n"}),
     Cli("code-in-the-current-folder", ["{p.zap}", "-o", "p.s"], 0, r"", {"p.zap": PROGRAM}, ["p.s"], here=True),
+    Cli("two-compilations-in-one-process", ["{p.zap}"], 0, r"(?s).*HIGH\(\) of a BYTE expression is always 0\n.*_MAIN:\n.*",
+        {"p.zap": b'.include "counter.zap"\n.ifdef NOTHING\nbyte unused\n.endif\nbyte r = 5\nproc main()\n    asm\n        nop\n    end\n'
+                  b'    tick()\n    r = count() + high(r)\nend\n',
+         "counter.zap": b'.module "counter"\nbyte n = 0 #noexport\nproc tick()\n    n += 1\nend\nfunc byte count()\n    return n\nend\n'},
+        twice=True),
     Cli("include-with-an-absolute-path", ["{p.zap}", "-o", "{p.s}"], 0, r"", {"p.zap": b'.include "{part.zap}"\nproc main()\nend\n', "part.zap": b"byte x\n"},
         ["p.s"]),
 ]
@@ -73,11 +79,14 @@ def check(cli: Cli, compiler, folder: Path) -> list[str]:
     try:
         if cli.here:
             os.chdir(folder)
-        status, output = runner.compile_case(compiler, args)
+        first = runner.compile_case(compiler, args)
+        second = runner.compile_case(compiler, args) if cli.twice else first
     finally:
         os.chdir(before)
-    output = output.replace(f"{folder}{os.sep}", "")
+    status, output = first[0], first[1].replace(f"{folder}{os.sep}", "")
     problems = [] if status == cli.status else [f"exit status {status}, expected {cli.status}"]
+    if second != first:
+        problems.append("the second call in the same process printed something else")
     if not re.fullmatch(cli.output, output):
         problems.append(f"printed {output[:200]!r}")
     return problems + [f"{name} was not written" for name in cli.writes if not (folder / name).is_file()]

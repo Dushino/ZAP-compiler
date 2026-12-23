@@ -1264,3 +1264,7 @@ proc main()
     r = vp[i]
 end
 ;; expect r = 13
+
+;; case error-in-the-first-line  rule: TYPE-9
+byte b = @b
+;; error 1:10: An address does not fit into a BYTE, use LOW() or HIGH()

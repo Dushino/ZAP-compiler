@@ -111,3 +111,17 @@ VALUE = 3
     with_asm()
 end
 ;; expect r1 = 6, r2 = 15, r3 = 3
+
+;; case label-of-the-compiler-form-in-an-asm-block-stays  rule: BLOCK-1
+; a label that looks like one of the compiler is kept in a block, also when nothing jumps to it
+byte r = 0
+proc main()
+    asm
+        nop
+__ZAP_mine:
+        nop
+    end
+    r = 1
+end
+;; expect r = 1
+;; code main =1 ^__ZAP_mine:

@@ -14,8 +14,6 @@ internal_names: dict[str, str] = {}
 # Text of a message with the names of the source.
 def shown_names(message: str) -> str:
     """STATE__DISK → STATE."""
-    if not internal_names:
-        return message
     return re.sub(r'(?<![A-Z0-9])[A-Z]\w*', lambda m: internal_names.get(m[0], m[0]), message)
 
 
@@ -60,38 +58,33 @@ class TokenizerError(CompileError):
     """Raised for lexical/tokenization errors in the input."""
     pass
 
-def print_error(line, col, msg, filename: str | None = None, severity: str = "error"):
-    """Emit a single-line diagnostic formatted for editor parsing."""
-    # Ensure filename and numeric line/col for one-line format
-    fname = filename or "<input>"
-    line_num = line if isinstance(line, int) and line >= 1 else 1
-    col_num = col if isinstance(col, int) and col >= 1 else 1
-    msg = shown_names(msg)
-    # Print a single-line message suitable for editors/linters
-    try:
-        print(f"{fname}:{line_num}:{col_num}: {severity}: {msg}", file=sys.stderr)
-    except Exception:
-        # Fallback to a very simple print if something unusual happens
-        print(f"{fname}:{line_num}:{col_num}: {severity}: {msg}")
+def print_error(line: int, col: int | None, msg: str, filename: str | None = None, severity: str = "error"):
+    """Emit a single-line diagnostic formatted for editor parsing; a place is known (a line from 1), a column not always."""
+    print(f"{filename or '<input>'}:{line}:{col or 1}: {severity}: {shown_names(msg)}", file=sys.stderr)
 
 
 _warned: set[tuple] = set()
 
 
+# Forget the warnings of an earlier compilation in this process.
+def reset_warnings() -> None:
+    """Called at the beginning of every compilation."""
+    _warned.clear()
+
+
 # Warning at the position of an AST node.
 def warn_once(node, message: str) -> None:
     """One message per source position (expressions are checked several times)."""
-    line, col, fname = (getattr(node, name, None) for name in ("line", "col", "filename"))
-    if line and (fname, line, col, message) not in _warned:
+    line, col, fname = node.line, node.col, node.filename
+    if line and (fname, line, col, message) not in _warned:       # (a node that the compiler made has no place)
         _warned.add((fname, line, col, message))
-        print_error(line, col or 1, message, filename=fname, severity='warning')
+        print_error(line, col, message, filename=fname, severity='warning')
 
 
 def print_exception(e: Exception, filename: str | None = None):
     """Format and print an exception using the compiler's error style."""
     if isinstance(e, CompileError) and e.line is not None:
-        fname = getattr(e, "filename", None) or filename or "<input>"
-        print_error(e.line, e.col, e.message, filename=fname, severity="error")
+        print_error(e.line, e.col, e.message, filename=e.filename or filename, severity="error")
     else:
         fname = filename or "<internal>"
         if isinstance(e, CompileError):

@@ -11,7 +11,7 @@ Also contains the main() argument parser that drives the compiler from
 the command line.
 """
 
-from errors import CompileError, print_exception
+from errors import CompileError, print_exception, reset_warnings
 from compiler_pipeline import compile_program
 from module_system import ModuleSystem
 from preprocessor import valid_symbol
@@ -20,9 +20,10 @@ import sys
 from typing import Iterable, NoReturn
 from version import __version__
 
-def compile_file(filepath: str, *, target_6502: bool = False, predefined_symbols: set[str] | None = None, command_line: str | None = None, include_dirs: Iterable[str] = (), enable_peephole: bool = False, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS", seg_code: str = "CODE", module_mode: bool = False, zp_start: int = 0) -> str:
+def compile_file(filepath: str, *, target_6502: bool, predefined_symbols: set[str], command_line: str, include_dirs: Iterable[str], enable_peephole: bool, seg_zp: str, seg_bss: str, seg_code: str, module_mode: bool, zp_start: int) -> str:
     """Compile a source file with module resolution enabled."""
     try:
+        reset_warnings()
         # Get base directory for resolving includes
         base_dir = os.path.dirname(os.path.abspath(filepath))
         
