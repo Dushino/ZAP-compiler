@@ -177,7 +177,7 @@ class Program:
         lk = collections.defaultdict(set)
         for x in self.ins:
             if (x.key and x.base and x.operand.startswith(x.proc + '$')
-                    and str(x.base).startswith(('__LVSLOT', '__BSSSLOT')) and x.key not in scratch):
+                    and str(x.base).startswith('__LVSLOT') and x.key not in scratch):
                 lk[x.proc].add(x.key)
         self.local_keys = {k: frozenset(v) for k, v in lk.items()}
 

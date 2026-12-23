@@ -1747,3 +1747,106 @@ proc main()
     r = f() + y
 end
 ;; expect r = 15
+
+;; case parameter-that-is-not-read  rule: CALL-15
+; d and e are stored in memory; e is never read, but it may not take the place of d
+byte r
+func byte pick(byte a, byte b, byte c, byte d, byte e)
+    return d
+end
+proc main()
+    r = pick(1, 2, 3, 4, 5)
+end
+;; expect r = 4
+
+;; case call-in-the-last-argument  rule: CALL-15, DECL-10
+; d is stored before inner() runs; the variables of inner() must not take its place
+byte r
+func byte inner(byte v)
+    byte w = v * 3
+    byte x = w + 1
+    return x
+end
+func byte outer(byte a, byte b, byte c, byte d, byte e)
+    return d * 10 + e
+end
+proc main()
+    r = outer(1, 2, 3, 4, inner(2))
+end
+;; expect r = 47
+
+;; case struct-argument-in-front-of-a-call  rule: CALL-13, DECL-10
+; a is stored before mk() runs; the struct variable of mk() must not take its place
+struct Pt
+    byte x
+    byte y
+end
+Pt p = {1, 2}
+byte r
+func Pt mk(byte v)
+    Pt t
+    t.x = v
+    t.y = v + 1
+    return t
+end
+func byte outer(Pt a, Pt b)
+    return a.x * 10 + b.y
+end
+proc main()
+    r = outer(p, mk(3))
+end
+;; expect r = 14
+
+;; case recursive-call-as-the-last-statement  rule: CALL-22
+; n is not needed behind the inner call: no warning
+byte r = 0
+proc down(byte n)
+    r += 1
+    if n > 0
+        down(n - 1)
+    end
+end
+proc main()
+    down(3)
+end
+;; expect r = 4
+
+
+;; case local-keeps-its-value-during-a-call-of-a-call  rule: DECL-10
+; a() calls b(): keep must not share its place with the variables of b() either
+byte r, s
+func byte b(byte v)
+    byte w = v + 1
+    byte x = w + 1
+    return x
+end
+func byte a(byte v)
+    return b(v) + 1
+end
+proc main()
+    byte keep = 5
+    r = a(1)
+    s = keep
+end
+;; expect r = 4, s = 5
+
+;; case recursion-through-two-other-routines  rule: CALL-22
+; f calls g, g calls h, h calls f again: n is overwritten, also over two steps
+byte r
+func byte f(byte n)
+    if n == 0
+        return 1
+    end
+    return g(n - 1) + n
+end
+func byte g(byte n)
+    return h(n)
+end
+func byte h(byte n)
+    return f(n)
+end
+proc main()
+    r = f(0)
+end
+;; warning 7:5: Recursive call of 'G' overwrites N of 'F', which is needed after the call (local variables are not stored on a stack)
+;; expect r = 1

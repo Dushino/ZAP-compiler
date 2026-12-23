@@ -211,7 +211,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Routines Called by Interrupt Handlers](../docs/ZAP_LANGUAGE_REFERENCE.md#routines-called-by-interrupt-handlers-copy)
 
-- **IRQ-11** (-) A routine that is called by the main program and by a handler gives a warning.
+- **IRQ-11** (-) A routine that is called by the main program and by a handler, or by two handlers, gives a warning when it has parameters, local variables or temporaries of the compiler (an interrupt during the call overwrites them); one that has none is not reported.
 - **IRQ-12** (+) With `#copy` the handler calls its own copy `NAME__HANDLER`, with its own variables, also static ones.
 - **IRQ-13** (-) A routine that the handler reaches through another one needs `#copy` on that one, too; otherwise the warning stays.
 - **IRQ-14** (+) In the `asm` blocks of a copy `_NAME$x` is the variable of the copy.
@@ -762,7 +762,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Memory Layout](../docs/ZAP_LANGUAGE_REFERENCE.md#memory-layout)
 
-- **PROG-2** (+) Scalars are in the zero page as long as there is room, then in BSS; arrays and structs are in BSS, constant data in the program.
+- **PROG-2** (+) Scalars are in the zero page as long as there is room, those that are used most first (a use in a loop counts more, also the bound and the step of `for`), then in BSS; arrays and structs are in BSS, constant data in the program.
 
 ### [256-Byte Zero-Page Limit](../docs/KNOWN_LIMITATIONS.md#256-byte-zero-page-limit)
 

@@ -386,7 +386,7 @@ Found in step 9 (preprocessor, modules, command line, from 2026-12-21):
 
 [x] (DONE 2026-12-21: at most 1000 binary operators, "Expression has more than 1000 operators" at the expression, PROG-8, the reference interpreter knows it; the type check remembers its results, a sum of 1000 terms needs 11 s instead of 18 s) **A sum of 20 000 terms gives "Expression too long or nested too deeply" at 1:1** (a RecursionError in a left-deep tree); PROG-8 says that an expression can have any number of operands (step 11: fix it or state the limit, and give the place)
 
-[ ] `program.exports` (module_system.build_program) is used only with `--module -O1`: names that unknown callers may use; no case shows what -O1 does differently for them (planted faults in the flag `visible` survive) (step 13)
+[ ] `program.exports` (module_system.build_program) is used only with `--module -O1`: names that unknown callers may use; no case shows what -O1 does differently for them (planted faults in the flag `visible` survive) (step 13). Part 6 (2026-12-23): with `--module` only what a constructor or #KEEP reaches stays, and -O1 assumes nothing at the entry of a routine from its callers, so the line changes no code today (harmless.lst); a case is possible only when the optimiser uses the values of the callers
 
 Found in step 10 (declarations and initializers, from 2026-12-21):
 
@@ -699,7 +699,7 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
       the DerefExpr object: removed (DONE 2026-12-23, together with the dead `through_pointer` of compound_assign)
     - [x] (DONE 2026-12-23: `_initializer_has_effect()` keeps such a local; `initializers.zap:unused-local-whose-initializer-calls-a-function`, DECL-9, reference, changelog) An unused local loses its initializer with the calls in it: `proc h()  byte m = g()` compiles to RTS, g() is never
       called (the interpreter calls it, as C does); also in a list `{g(), 0}` (found 2026-12-23 by a probe for initializer_exprs)
-    - [ ] The zero-page priority (`prioritize_for_zeropage`) does not count the step of a FOR loop, which is read like its start
+    - [x] (DONE 2026-12-23: bound and step count in every pass, PROG-2, `modules.zap:zero-page-for-the-step-of-a-loop`) The zero-page priority (`prioritize_for_zeropage`) does not count the step of a FOR loop, which is read like its start
     - [ ] Part 2 (2026-12-23): ast_walker and compound_assign checked fault by fault against the cases (with the recorded
       metrics), simplified, 15 harmless entries; the files are measured whole again at the end of the small files. Next:
       (write_analysis DONE 2026-12-23, part 3) errors, jump_threading, compiler, module_system, dce, preprocessor, sema_routine, label_cleanup,
@@ -723,8 +723,41 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
     - [ ] The code generator type checks expressions again (`tc_check`) and so reports errors that sema missed: a check of sema
       that is left out changes nothing (on_call_stmt). Parts 9–12: a SemanticError in the code generator as an internal error,
       the `except SemanticError` around its tc_check calls away
+    - [ ] Random program seed 193 (`check_reference.py --random`, found 2026-12-23 in the checks of part 6, also with the
+      compiler of the last commit): `b = Place.FAR / ((-5 >> 7) | 1)` with a word enum member FAR = -2. The compiler takes the
+      part `-5 >> 7` in its own width (byte: 1, CONST-13 "a part counts by its widest operand"), 65534 / 1 does not fit into
+      the byte (CONST-11); the interpreter takes the part in the width of the whole expression (511) and accepts 128. The
+      pieces alone agree. Decide by the rule, then correct the interpreter or the compiler, with a case
     - [ ] "not run" in the full sample: `_gen_rshift` (6543), `_gen_assign` WORD `v = v ± constant` (7265), `_byte_mem_operand` (8415), asm_flow `LoopPass._decided`
       (1060), asm_model `Resolver.resolve` (152): a case, or a proof that nothing reaches them and away with them
+    - [x] (DONE 2026-12-23: 503 faults left after the simplifications, all noticed or harmless, see PROGRESS.md) Part 6 (2026-12-23): compiler_pipeline measured whole: 693 of 960 noticed; not run 28, nothing changed 197, code
+      changed 42. Survivors: the layout of the output (`_format_assembly`: blank lines, dividers, no test looks at them),
+      `prune_unused` (checks for None that cannot fire, two copies of the walk for procedures and functions, addresses and sizes
+      of declarations), `_liveness_block` / `share_locals_liveness` (edges that other edges cover?), `_predeclare_for_loop_temps`,
+      `prioritize_for_zeropage`, `compile_program`
+    - [x] (DONE 2026-12-23: the normalisation is gone, `asm.zap:text-of-a-block-is-not-changed`) `_format_assembly` writes `#$00` for `#0` also inside asm blocks: `.byte "a#0", 0` of a user's block becomes
+      `.byte "a#$00", 0` (other bytes in memory; the text of a block is kept as it is, BLOCK rules). Found 2026-12-23 (part 6).
+      The compiler itself never writes `#0` (all cases compiled: only lines of users changed): the normalisation goes away
+    - [x] (DONE 2026-12-23: `_emit_user_asm()` / `_emit_verbatim()` for blocks, #asm bodies and .incbin, `asm.zap:byte-operator-in-front-of-a-sum`) The body of an `#asm` routine goes through `_canonical_offsets()` (only asm blocks are protected by `_in_asm_block`):
+      `LDA #>$1234+1` becomes `LDA #>($1234+1)`, ca65 reads the first as `(>$1234)+1` = $13, the second gives $12 (ASM-1).
+      Two copies of the emitter of user text (`_emit_pure_asm_body` and the AsmBlock branch of the statements): one function
+    - [x] (DONE 2026-12-23: the text of users does not go through emit(), `asm.zap:text-of-a-block-is-not-changed`) `emit()` renames `TMP0`…, `MATH0`…, `MUL16`… to `__TMP0`… also in the text of users: a label `TMP0:` in an asm block
+      is then defined twice (ca65 error), `.byte "MUL16"` becomes `"__MUL16"`; the renaming is there to leave these names to
+      the user (the documentation uses `__TMP0` in blocks)
+    - [x] (DONE 2026-12-23: one set of reachable routines, `modules.zap:kept-function-keeps-what-it-calls`, `…:routines-that-a-function-reaches-through-a-procedure`, `…:function-hidden-by-a-local-is-left-out`) `prune_unused` walks the body of a `#keep` procedure but not of a `#keep` function: a function that only a kept
+      function calls is removed, ca65 stops with "Symbol '_HELPER' is undefined" (MODIF-2). Two copies of the walk (procedures,
+      functions) and two sets of names: one queue. The walks of addresses and array sizes find nothing (CONST-8: constants
+      only, and a constant has an initializer, so it is never removed); the checks for None in the results cannot fire
+    - [x] (DONE 2026-12-23: only non-volatile ones are left out, `ports.zap:assignment-to-itself-is-performed`) `P = P`, `v = v`, `w = w` with a port, a volatile variable and one at a fixed address compile to nothing:
+      `_gen_assign` leaves out every assignment of a variable to itself (VOL-1: every read and write is performed)
+    - [x] (DONE 2026-12-23: `compile_program` sets `volatile_labels` and `port_labels` before any code; `fixed_address_labels` is gone) `port_labels` is filled by `gen_vars_block()`, after the code of the routines: its tests in `_emit_wide_shift_assign`
+      and codegen_loops (353, 775) never see a port; `fixed_address_labels` repeats `volatile_labels`, which
+      `assign_zeropage()` fills only after the code of the global initializers (sema marks ports and fixed addresses
+      volatile): one set of volatile labels before any code is generated
+    - [x] (DONE 2026-12-23: `initializers.zap:unused-local-constant-with-variable`) An unused local constant list with a variable (`const byte t[2] = {w, 1}`) is reported only by
+      `check_constant_data()` of the locals, which no case runs (found 2026-12-23, part 6)
+    - [x] (DONE 2026-12-23: the buffer is no generated symbol, `_emit_routine_head()` for both) The label of the return buffer of a struct function is `___RETBUF_F` (is_generated adds `__` to `_RETBUF_F`), the
+      documentation says `__RETBUF_F`; the function heads have no source line, those of procedures have one
 [ ] A program with thousands of nested statements needs minutes (9000 nested `if`: about 3 minutes; found in step 20 while
     looking for a way to reach the RecursionError): find the quadratic part. No limit of the nesting of statements is documented
 [ ] The code generator is still quadratic in a long chain `a + b + c + …`: `_gen_expr_node()` and `_unsigned_operand()` substitute and fold

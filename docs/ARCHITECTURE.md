@@ -39,9 +39,8 @@ Source file (.zap)
    ├── EnumAnalyzer     sema.py             ┐ enums, structs / unions, constants and global
    ├── StructAnalyzer   sema.py             │ variables in any order (_analyze_global_decls)
    ├── DeclarationAnalyzer sema.py          ┘ global variable/const/array/port declarations
-   ├── ProcAnalyzer     sema_proc.py        Registers and type-checks procedure bodies
-   ├── FuncAnalyzer     sema_func.py        Registers and type-checks function bodies;
-   │                                        validates return type against declaration
+   ├── RoutineAnalyzer  sema_routine.py     Registers and type-checks procedures and functions;
+   │                                        validates return values against the declaration
    └── ExprTypeChecker  sema_expr.py        Validates all expressions; handles promotion and casts
      │
      ▼
@@ -68,7 +67,8 @@ Source file (.zap)
    ├── Branch inversion codegen_expr.py     Bxx skip / JMP target → B~xx target
    ├── Jump Threading   jump_threading.py   Eliminates redundant branch/jump chains
    ├── Label Cleanup    label_cleanup.py    Removes unreferenced labels
-   └── ASM blocks       asm_blocks.py       Hides user ASM…END blocks from the text passes
+   ├── ASM blocks       asm_blocks.py       Hides user ASM…END blocks from the text passes
+   └── Layout           compiler_pipeline.py _format_assembly(): two blank lines in front of segments and routines
      │
      ▼
 Output assembly (.s)    ca65 format
@@ -91,8 +91,7 @@ Output assembly (.s)    ca65 format
 | `ast_nodes.py` | ~610 | AST dataclass definitions |
 | `sema.py` | ~750 | Declaration, struct, and enum analysis |
 | `sema_expr.py` | ~600 | Expression type checker |
-| `sema_proc.py` | ~330 | Procedure body analysis |
-| `sema_func.py` | ~320 | Function body analysis; return type validation |
+| `sema_routine.py` | ~160 | Procedures and functions: signatures, parameters, locals, bodies, calls, return values |
 | `sema_types.py` | ~30 | `ExprType` / `ExprKind` definitions |
 | `symbols.py` | ~360 | Symbol tables, `SemType`, `StructInfo`, `ProcSymbol` |
 | `constfold.py` | ~210 | Constant expression folding |
@@ -515,7 +514,7 @@ A handler is a procedure with `#INTERRUPT` (`WriteAnalysis.declared`), or a rout
 jumps to the operating system and that nobody calls.
 
 - `#INTERRUPT`: the parser checks the header, refuses `RTI` in ASM blocks and warns about `RTS` and `JMP` that
-  leave the procedure (`write_analysis.find_exits()`), `sema_proc` refuses calls and
+  leave the procedure (`write_analysis.find_exits()`), `sema_routine` refuses calls and
   `_check_no_handler_called()` refuses `JSR`. `gen_proc()` generates the body, `RETURN` jumps to its end, and
   `_end_interrupt_handler()` puts `save_and_restore()` around it for the registers found by
   `changed_registers()`. After the optimisation `save_fewer_registers()` does the same again from the final
@@ -637,7 +636,7 @@ The available ZP space is always `256 - zp_start` bytes. The compiler detects ZP
 
 The same liveness data give the warning about recursion (`_warn_recursion`): a local that is read after a call that can reach its own routine again.
 
-Locals that are live-range-disjoint are also assigned to shared slots (`__LVSLOT_N`) to reduce total memory usage, with structs and arrays going to BSS slots (`__BSSSLOT_N`) and scalars/pointers going to zero page slots.
+Locals that are live-range-disjoint are also assigned to shared slots (`__LVSLOT_N`) to reduce total memory usage. Only locals of one class share a slot (byte, word, pointer, array of pointers, array, struct, each with its size; the temporaries of the compiler are a class of their own), so a slot is either in BSS (arrays and structs) or in zero page (scalars and pointers that fit there).
 
 ---
 

@@ -681,6 +681,7 @@ warning: Recursive call of 'WALK' overwrites a hidden variable of a FOR loop of 
 
 ```
 warning: 'TRIPLE' is called by the interrupt handler 'VBI' and by the main program: an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
+warning: 'TRIPLE' is called by the interrupt handler 'VBI' and by 'DLI': an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
 ```
 
 **Cause**: Local variables, parameters and temporaries of a routine have fixed addresses. When the interrupt comes while the main program is in the routine, the handler calls it again and changes them. Routines that use no such memory are not reported.

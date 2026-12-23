@@ -172,7 +172,7 @@ Each pass-test directory contains:
 | Add GitHub Linguist entry for ZAP! syntax highlighting on GitHub | Low |
 | VS Code: "Build: ZAP: Compile current file" command palette hotkey review | Low |
 | Auto short-branch generation (replace `JMP` with `BRA`/`Bxx` where range allows) | Done |
-| Unify cosmetics in generated code (mixed `#$00` vs `#0`, extra blank lines) | Low |
+| Unify cosmetics in generated code (mixed `#$00` vs `#0`, extra blank lines) | Done: the compiler writes `#$00` (the text of asm blocks stays as written); two blank lines only in front of segments and routines (`check_cli.py` layout-of-the-code) |
 | Tutorial examples and expanded language reference | Low |
 | VS Code extension: `loww`/`highw` keywords, `LONG` type, comparison operators updated | Done |
 | Documentation: return type validation, `elseif`, line counts updated across all DOC files | Done |

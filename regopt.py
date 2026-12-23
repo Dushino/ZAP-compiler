@@ -39,7 +39,7 @@ interrupt handler must be declared VOLATILE; ASM blocks are opaque.
 
 Usage (compiler_pipeline.py, -O1 only):
     cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02, procedures=labels of procedures,
-                                 volatile_labels=cg.volatile_labels | cg.port_labels | cg.fixed_address_labels)
+                                 volatile_labels=cg.volatile_labels)
 """
 
 from __future__ import annotations

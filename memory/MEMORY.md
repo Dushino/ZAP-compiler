@@ -249,7 +249,7 @@
 - Runs after `peephole_optimize()` (-O1). Forward value numbering is segment-local (segments end at labels/ASM/directives, not at conditional branches); liveness (regs, flags, memory) is global over all nodes
 - Rounds: global liveness → at most one rewrite per segment → repeat. Valid because a rewrite only relies on values defined inside its segment, so it never enlarges liveness at the segment entry
 - Pitfalls found while writing it: `ASL A` must not be treated as a memory RMW; every indirect access `(zp),Y` READS its pointer (stores through TMP0 kept `STA __TMP0` alive only after this was modelled)
-- Stores removed only for locals/temps (`$` in name or __LVSLOT/__BSSSLOT/__TMP/__MATH base); slot-shared locals of the current proc are dead at RTS (statics have own labels → kept); globals' stores never removed; global LOADS may be reused inside a segment (ISR-updated globals: see ToDo `volatile`)
+- Stores removed only for locals/temps (`$` in name or __LVSLOT/__TMP/__MATH base); slot-shared locals of the current proc are dead at RTS (statics have own labels → kept); globals' stores never removed; global LOADS may be reused inside a segment (ISR-updated globals: see ToDo `volatile`)
 - Debug helpers in scratch: replay with logging by monkeypatching `regopt.optimize_registers`; A/B by replacing it with identity
 
 ## C3 register arguments + 8-bit memory operands (2026-12-11)

@@ -20,10 +20,10 @@ from sema import DeclarationAnalyzer, StructAnalyzer, EnumAnalyzer
 from sema_expr import ExprTypeChecker
 from sema_routine import RoutineAnalyzer
 from sema_shared import array_field_addresses
-from codegen_expr import CodeGen
+from codegen_expr import FOOTER_MARK, ROUTINE_MARK, CodeGen
 from codegen_loops import LoopPointer
 from dce import dce_block
-from asm_blocks import hide_asm_blocks, restore_asm_blocks
+from asm_blocks import ASM_BEGIN, ASM_END, hide_asm_blocks, restore_asm_blocks
 from errors import SemanticError, warn_once
 from ast_walker import (BUILTIN_CALLS, PART_BUILTINS, walk_expr, walk_stmt, walk_initializer, address_taken_names, asm_names, map_identifiers,
                         stmt_bodies, stmt_exprs, transform_tree)
@@ -32,75 +32,48 @@ from write_analysis import WriteAnalysis
 from compound_assign import evaluate_targets_once
 from module_names import check_global_names
 from routine_copies import make_routine_copies
-from collections import deque
 from dataclasses import fields, is_dataclass, replace
+from itertools import combinations, count
 from typing import Any, Callable, cast
 
 
+# Callbacks of the walks of prune_unused().
 def _make_global_callbacks(ctx, global_symtab):
-    """Return (on_identifier, on_call_expr, on_unary_expr) callbacks for the global-analysis pass.
-
-    The callbacks populate the mutable ctx dict:
+    """Return (on_identifier, on_call, on_unary_expr).  They fill the sets of ctx:
         ctx['used_globals'] — symbol keys of referenced global variables
-        ctx['func_calls']   — names of functions called in expressions
-        ctx['proc_calls']   — with func_calls: routines whose address is used (@name)
+        ctx['calls']        — names of called routines and of routines whose address is used (@name); also names that are
+                              no routine (built-in functions, variables behind @), which change nothing
     """
     def on_ident(node):
         # Mark global usage (locals shadow automatically via scope lookup).
         key = global_symtab._key(node.name.removeprefix(GLOBAL_SCOPE))
         sym = global_symtab._symbols.get(key)
-        if sym is not None and not getattr(sym, "proc_name", ""):
+        if sym is not None and not sym.proc_name:
             ctx["used_globals"].add(key)
 
     def on_call(node):
-        if node.name.upper() not in PART_BUILTINS:
-            ctx["func_calls"].add(node.name)
+        ctx["calls"].add(node.name)
 
     def on_unary(node):
-        if node.op == UnOp.ADDROF and isinstance(node.expr, Identifier) and any(t.defines(node.expr.name) for t in cast(tuple, global_symtab.routines)):
-            ctx["proc_calls"].add(node.expr.name)
-            ctx["func_calls"].add(node.expr.name)
+        if node.op == UnOp.ADDROF and isinstance(node.expr, Identifier):
+            ctx["calls"].add(node.expr.name)
 
     return on_ident, on_call, on_unary
 
 
-def _walk_expr(expr, ctx, global_symtab):
-    """Walk an expression, recording global variable usage and function call
-    names into ctx['used_globals'] and ctx['func_calls'].
-
-    Traversal is handled by walk_expr() in ast_walker.py; this wrapper
-    supplies the Identifier and CallExpr callbacks for the global-analysis pass.
-    """
-    on_ident, on_call, on_unary = _make_global_callbacks(ctx, global_symtab)
-    walk_expr(expr, on_identifier=on_ident, on_call_expr=on_call, on_unary_expr=on_unary)
-
-
 def _walk_stmt(stmt, ctx, global_symtab):
-    """Walk a statement tree, recording global variable usage and proc/func
-    call names into ctx['used_globals'], ctx['proc_calls'], ctx['func_calls'].
-
-    Traversal is handled by walk_stmt() in ast_walker.py; this wrapper
-    supplies the Identifier, CallExpr, and CallStmt callbacks for the
-    global-analysis pass.
+    """Walk a statement tree, recording global variable usage and the names of called routines.
 
     Names in ASM blocks count as used globals and called routines, so that what is
     used only from inline assembly is not pruned.
     """
-    on_ident, on_call_e, on_unary = _make_global_callbacks(ctx, global_symtab)
-
-    def on_call_s(node):
-        # Parser emits CallStmt for both proc calls and func calls used as
-        # statements (return value discarded).  Add to both sets so prune_unused
-        # finds functions that are only called this way.
-        ctx["proc_calls"].add(node.name)
-        ctx["func_calls"].add(node.name)
+    on_ident, on_call, on_unary = _make_global_callbacks(ctx, global_symtab)
 
     def on_asm(names):
         ctx["used_globals"].update(n for n in names if n in global_symtab._symbols)
-        ctx["proc_calls"].update(names)
-        ctx["func_calls"].update(names)
+        ctx["calls"].update(names)
 
-    walk_stmt(stmt, on_call_stmt=on_call_s, on_identifier=on_ident, on_call_expr=on_call_e, on_unary_expr=on_unary, on_asm=on_asm)
+    walk_stmt(stmt, on_call_stmt=on_call, on_identifier=on_ident, on_call_expr=on_call, on_unary_expr=on_unary, on_asm=on_asm)
 
 
 # Statements of a routine; the body of an #ASM routine is one ASM block.
@@ -109,13 +82,9 @@ def _routine_stmts(ast) -> list:
     return ast.body + [AsmBlock(ast.asm_body)] if getattr(ast, "pure_asm", False) else ast.body
 
 
+# The same for an initializer.
 def _walk_initializer(init, ctx, global_symtab):
-    """Walk an initializer, recording global variable usage and function call
-    names into ctx['used_globals'] and ctx['func_calls'].
-
-    Traversal is handled by walk_initializer() in ast_walker.py; this wrapper
-    supplies the Identifier and CallExpr callbacks for the global-analysis pass.
-    """
+    """Global variables and routines that it uses."""
     on_ident, on_call, on_unary = _make_global_callbacks(ctx, global_symtab)
     walk_initializer(init, on_identifier=on_ident, on_call_expr=on_call, on_unary_expr=on_unary)
 
@@ -176,253 +145,68 @@ def _fill_default_args(program, procs, funcs, global_symtab):
 
 
 def prune_unused(program, analyzed_procs, analyzed_funcs, global_symtab):
-    """Prune unreachable procedures/functions and unused globals."""
-    # Defensive checks: ensure analyzers returned valid results
-    none_proc_indices = [i for i, p in enumerate(analyzed_procs) if p is None]
-    if none_proc_indices:
-        # Try to provide helpful context: map indices back to source PROC names when available
-        proc_names = [ (program.procs[i].name if i < len(program.procs) and hasattr(program.procs[i], 'name') else None) for i in none_proc_indices ]
-        raise RuntimeError(f"Internal compiler error: analyzed_procs contains None at indices {none_proc_indices}, corresponding to source procs {proc_names}")
-    none_func_indices = [i for i, f in enumerate(analyzed_funcs) if f is None]
-    if none_func_indices:
-        func_names = [ (program.procs[i].name if i < len(program.procs) and hasattr(program.procs[i], 'name') else None) for i in none_func_indices ]
-        raise RuntimeError(f"Internal compiler error: analyzed_funcs contains None at indices {none_func_indices}, corresponding to source procs {func_names}")
-
-    proc_map = {p.ast.name: p for p in analyzed_procs if p is not None}
-    func_map = {f.ast.name: f for f in analyzed_funcs if f is not None}
-    all_proc_names = set(proc_map.keys())
-
-    referenced_globals: set[str] = set()
-    fixed_globals: set[str] = set(
-        name
-        for name, sym in list(global_symtab._symbols.items())
-        if getattr(sym, "proc_name", "") == "" and sym.address is not None
-    )
-
-    ctx = {
-        "used_globals": referenced_globals,
-        "proc_calls": set(),
-        "func_calls": set(),
-    }
-
-    # Seed with MAIN and any kept procs/constructors
-    constructors = set(program.constructors)
-    keep_procs = {p.ast.name for p in analyzed_procs if getattr(p.ast, "keep", False)}
-    reachable_procs = set(["MAIN"]) | constructors | keep_procs
-    reachable_funcs = set()
-
-    # Global initializers and declarations may reference globals/funcs
+    """Leave out what nothing uses (MODIF-2, MODIF-3).  A routine stays when MAIN, a constructor, a #KEEP routine or the
+    initializer of a global reaches it; a global variable when one of them uses it, or when it has a fixed address, an
+    initializer or #KEEP.  Constants have an initializer: the addresses and sizes of declarations (CONST-8) need no walk.
+    Result: the procedures and functions that stay, the used globals and the names of the routines that are left out."""
+    routines = {r.ast.name: r.ast for r in [*analyzed_procs, *analyzed_funcs]}
+    ctx: dict[str, set[str]] = {"used_globals": set(), "calls": {"MAIN", *program.constructors, *(n for n, r in routines.items() if r.keep)}}
     for decl in program.decls:
-        # Skip items that are not variable declarations (e.g., EnumDecl, StructDef, directives)
-        if not hasattr(decl, 'declarators'):
-            continue
-        for d in decl.declarators:
-            if d.address is not None:
-                _walk_expr(d.address, ctx, global_symtab)
-            for size in d.array_sizes or []:
-                if size is not None:
-                    _walk_expr(size, ctx, global_symtab)
-            if d.initializer is not None:
-                _walk_initializer(d.initializer, ctx, global_symtab)
-            # Declarator's own symbol should be kept if referenced via init above
-
-    proc_queue = deque(sorted(reachable_procs))
-    func_queue = deque()
-
-    while proc_queue or func_queue:
-        if proc_queue:
-            pname = proc_queue.popleft()
-            proc = proc_map.get(pname)
-            if proc is None:
-                continue
-            # Local declarations can reference globals in initializers/addresses
-            for decl in proc.ast.locals:
+        for d in getattr(decl, "declarators", ()):
+            _walk_initializer(d.initializer, ctx, global_symtab)
+    reachable: set[str] = set()
+    while new := ctx["calls"] - reachable:
+        reachable |= new
+        for routine in (routines[name] for name in new if name in routines):
+            for decl in routine.locals:
                 for d in decl.declarators:
-                    if d.address is not None:
-                        _walk_expr(d.address, ctx, global_symtab)
-                    for size in d.array_sizes or []:
-                        if size is not None:
-                            _walk_expr(size, ctx, global_symtab)
-                    if d.initializer is not None:
-                        _walk_initializer(d.initializer, ctx, global_symtab)
-            for st in _routine_stmts(proc.ast):
+                    _walk_initializer(d.initializer, ctx, global_symtab)
+            for st in _routine_stmts(routine):
                 _walk_stmt(st, ctx, global_symtab)
-            for called in ctx["proc_calls"]:
-                if called not in reachable_procs:
-                    reachable_procs.add(called)
-                    proc_queue.append(called)
-            for fcalled in ctx["func_calls"]:
-                if fcalled not in reachable_funcs:
-                    reachable_funcs.add(fcalled)
-                    func_queue.append(fcalled)
-            ctx["proc_calls"].clear()
-            ctx["func_calls"].clear()
-        else:
-            fname = func_queue.popleft()
-            func = func_map.get(fname)
-            if func is None:
-                continue
-            # Local declarations can reference globals in initializers/addresses
-            for decl in func.ast.locals:
-                for d in decl.declarators:
-                    if d.address is not None:
-                        _walk_expr(d.address, ctx, global_symtab)
-                    for size in d.array_sizes or []:
-                        if size is not None:
-                            _walk_expr(size, ctx, global_symtab)
-                    if d.initializer is not None:
-                        _walk_initializer(d.initializer, ctx, global_symtab)
-            for st in _routine_stmts(func.ast):
-                _walk_stmt(st, ctx, global_symtab)
-            for called in ctx["proc_calls"]:
-                if called not in reachable_procs:
-                    reachable_procs.add(called)
-                    proc_queue.append(called)
-            for fcalled in ctx["func_calls"]:
-                if fcalled not in reachable_funcs:
-                    reachable_funcs.add(fcalled)
-                    func_queue.append(fcalled)
-            ctx["proc_calls"].clear()
-            ctx["func_calls"].clear()
 
-    # Filter globals to only used (referenced) or fixed-address or have initializers
-    global_symtab._symbols = {
-        name: sym
-        for name, sym in global_symtab._symbols.items()
-        if getattr(sym, "proc_name", "") != "" or name in referenced_globals or name in fixed_globals or getattr(sym, "init", None) is not None or getattr(sym, 'is_keep', False)
-    }
-
-    # Filter procs/funcs
-    pruned_procs = [p for p in analyzed_procs if p.ast.name in reachable_procs or getattr(p.ast, 'keep', False)]
-    pruned_funcs = [f for f in analyzed_funcs if f.ast.name in reachable_funcs or getattr(f.ast, 'keep', False)]
-
-    removed_procs = sorted(
-        name for name in all_proc_names
-        if name not in reachable_procs and not (proc_map.get(name) and getattr(proc_map[name].ast, 'keep', False))
-    )
-
-    return pruned_procs, pruned_funcs, referenced_globals, removed_procs
+    used = ctx["used_globals"]
+    global_symtab._symbols = {name: sym for name, sym in global_symtab._symbols.items()
+                              if sym.proc_name or name in used or sym.address is not None or sym.init is not None or sym.is_keep}
+    return ([p for p in analyzed_procs if p.ast.name in reachable], [f for f in analyzed_funcs if f.ast.name in reachable], used,
+            sorted(name for name in routines if name not in reachable))
 
 
-_SOURCE_COMMENT_RE: re.Pattern[str] = re.compile(r'^;\s+\S+\.zap\s+\d+:')
-_STRIP_MARKERS: frozenset[str] = frozenset({"; __ZAPC_FOOTER_BLOCK__"})
-
-
-def _is_source_comment(ln: str) -> bool:
-    """Return True if ln is a source-path comment emitted by gen_proc()."""
-    return bool(_SOURCE_COMMENT_RE.match(ln))
+_DIVIDER: str = "; " + "-" * 75
 
 
 # Places of local variables that are used above their routine → in front of the code.
 def _move_equates_up(lines: list[str], seg_code: str) -> list[str]:
     """Arguments of a procedure that is defined later: ca65 has to know that the variable is in zero
     page when it reads the instruction, otherwise it takes the longer one."""
-    start: int = next((i for i, ln in enumerate(lines) if ln.strip().startswith(f'.segment "{seg_code}"')), len(lines))
-    names: dict[str, int] = {}
-    for i, line in enumerate(lines):
-        equate = re.match(r"(\w+\$\w+)\s*= __LVSLOT_\d+\s*$", line)
-        if equate and i > start:
-            names[equate[1]] = i
+    start: int = next(i for i, ln in enumerate(lines) if ln.strip().startswith(f'.segment "{seg_code}"'))
+    names: dict[str, int] = {equate[1]: i for i, line in enumerate(lines[start:], start)
+                             if (equate := re.match(r"(\w+\$\w+)\s*= __LVSLOT_\d+\s*$", line))}
     early: set[int] = set()
     for i, line in enumerate(lines[start:], start):
-        for name in re.findall(r"\w+\$\w+", line.split(";", 1)[0]) if "$" in line else ():
+        for name in re.findall(r"\w+\$\w+", line.partition(";")[0]):
             if names.get(name, -1) > i:
                 early.add(names[name])
     moved = [lines[i] for i in sorted(early)]
     return lines[:start] + moved + [ln for i, ln in enumerate(lines[start:], start) if i not in early]
 
 
-def _format_assembly(lines: list[str], *, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS") -> list[str]:
-    """Compact and reformat assembly output for readability."""
-    flat: list[str] = []
-    for line in lines:
-        parts = line.splitlines()
-        if not parts:
-            flat.append("")
-        else:
-            flat.extend(parts)
-
-    # Change 1: strip internal ; ZAP_EXPORTS comment from final output
-    flat = [ln for ln in flat if not ln.strip().startswith("; ZAP_EXPORTS")]
-
-    compact = [ln for ln in flat if ln.strip() != ""]
-
-    def is_block_start(ln: str) -> bool:
-        """Check whether a line starts a new assembly block."""
-        stripped = ln.strip()
-        return (
-            stripped.startswith("; -- Procedure ") or   # procedures
-            stripped.startswith("; -- Function ") or    # functions
-            stripped.startswith(".segment ") or          # Change 2: all .segment directives
-            stripped in _STRIP_MARKERS                   # Change 3: footer routine markers
-        )
-
+# The layout of the output: blank lines only in front of segments and routines.
+def _format_assembly(lines: list[str]) -> list[str]:
+    """Two blank lines in front of every `.segment` and in place of the markers of routines (with a divider) and of runtime
+    routines at the end; no other blank lines, and none inside the text of a user or at the `.segment` behind it.  The comment
+    with the exported names (for the optimiser) is left out."""
     out: list[str] = []
-    in_asm_block: str | bool = False
-    for ln in compact:
+    user: str | None = None                 # "inside" the text of a user, "behind" it: on the line that follows its end
+    for ln in (part for line in lines for part in line.splitlines()):
         stripped = ln.strip()
-
-        # Track ASM_BLOCK regions — suppress blank-line insertion inside them.
-        # Stay suppressed for the .segment restore line that follows ASM_BLOCK_END.
-        _was_asm_cooldown: bool = (in_asm_block == "cooldown")
-        if stripped == "; ASM_BLOCK_BEGIN":
-            in_asm_block = "inside"
-        elif stripped == "; ASM_BLOCK_END":
-            in_asm_block = "cooldown"  # suppress blanks for the next .segment restore
-        elif in_asm_block == "cooldown":
-            in_asm_block = False
-
-        # Change 3: footer block marker — insert 2 blank lines then discard the marker
-        if stripped in _STRIP_MARKERS:
-            if out:
-                out.append("")
-                out.append("")
+        if not stripped or stripped.startswith("; ZAP_EXPORTS"):
             continue
-
-        is_proc_or_func = (
-            ln.startswith("; -- Procedure ") or
-            ln.startswith("; -- Function ")
-        )
-
-        if is_block_start(ln) and out and not in_asm_block and not _was_asm_cooldown:
-            # Change 4: if the last emitted line is a source-path comment and we're
-            # about to open a procedure/function block, move the comment to sit
-            # directly above the header (after the 2 blank lines + divider).
-            if is_proc_or_func and _is_source_comment(out[-1]):
-                src_comment = out.pop()
-                out.append("")
-                out.append("")
-                out.append("; ---------------------------------------------------------------------------")
-                out.append(src_comment)
-                # No extra blanks — the comment now immediately precedes the header
-            elif is_proc_or_func:
-                out.append("")
-                out.append("")
-                out.append("; ---------------------------------------------------------------------------")
-            else:
-                out.append("")
-                out.append("")
-
-        out.append(ln)
-
-    # Normalize bare #0 immediate to #$00 for consistent hex formatting
-    out = [re.sub(r'#0\b', '#$00', ln) for ln in out]
+        if user is None and (stripped.startswith(".segment ") or stripped in (ROUTINE_MARK, FOOTER_MARK)):
+            out += ["", "", *[_DIVIDER] * (stripped == ROUTINE_MARK)]
+        user = "inside" if stripped == ASM_BEGIN else "behind" if stripped == ASM_END else None if user == "behind" else user
+        if stripped not in (ROUTINE_MARK, FOOTER_MARK):
+            out.append(ln)
     return out
-
-
-def _sym_size(sym: 'Symbol') -> int:
-    """Return the storage size in bytes for a symbol.
-
-    Covers arrays (total size), structs (struct_info.size), pointers (width),
-    and plain scalars (width).  Used by share_locals_liveness.
-    """
-    if sym.is_array:
-        return sym.get_total_array_size()
-    if sym.type.is_pointer:
-        return sym.type.width
-    if sym.type.is_struct and sym.type.struct_info:
-        return sym.type.struct_info.size
-    return sym.type.width
 
 
 def _walk_stmt_locals(stmt, used: set[str], local_symtab):
@@ -464,7 +248,7 @@ def _initializer_has_effect(init, symtab) -> bool:
             sym = symtab.lookup(node.name)
         except SemanticError:               # the name of an enum in front of a member
             return
-        found.append(sym.is_volatile or sym.is_port)
+        found.append(sym.is_volatile)          # (also ports and fixed addresses, VOL-6)
 
     walk_initializer(init, on_call_expr=lambda node: found.append(node.name.upper() not in PART_BUILTINS), on_identifier=on_ident)
     return any(found)
@@ -507,68 +291,19 @@ def prune_unused_locals(analyzed_procs, analyzed_funcs):
         af.locals = prune_one(af.ast.body, af.locals, af.symtab.local, af.ast.params, af.symtab)
 
 
-def _expr_used_locals(expr, name_to_id: dict[str, str]) -> set[str]:
-    """Return IDs of local variables referenced by an expression.
-
-    Looks up each Identifier in name_to_id (keys are upper-cased names) and
-    collects the corresponding slot IDs.  Traversal via walk_expr() in
-    ast_walker.py.
-    """
-    used: set[str] = set()
-    if expr is None:
-        return used
-
-    def on_ident(node):
-        key = node.name.upper() if isinstance(node.name, str) else node.name
-        local_id = name_to_id.get(key)
-        if local_id:
-            used.add(local_id)
-
-    walk_expr(expr, on_identifier=on_ident)
-    return used
+# Locals (their ids) that an expression or an initializer reads.
+def _used_locals(node, name_to_id: dict[str, str]) -> set[str]:
+    """Keys of name_to_id are upper-case names; None and a string read nothing."""
+    names: set[str] = set()
+    walk_initializer(node, on_identifier=lambda ident: names.add(ident.name.upper()))
+    return {name_to_id[n] for n in names if n in name_to_id}
 
 
-def _init_used_locals(init, name_to_id: dict[str, str]) -> set[str]:
-    """Return IDs of local variables referenced by an initializer.
-
-    Traversal via walk_initializer() in ast_walker.py.
-    """
-    used: set[str] = set()
-    if init is None:
-        return used
-
-    def on_ident(node):
-        key = node.name.upper() if isinstance(node.name, str) else node.name
-        local_id = name_to_id.get(key)
-        if local_id:
-            used.add(local_id)
-
-    walk_initializer(init, on_identifier=on_ident)
-    return used
-
-
-def _expr_call_names(expr) -> set[str]:
-    """Return all function/procedure names called within an expression.
-
-    Includes nested calls (e.g. f(g(x)) returns both 'f' and 'g').
-    Traversal via walk_expr() in ast_walker.py.
-    """
+# Routines that an expression or an initializer calls, also inside of arguments: f(g(x)) → F, G.
+def _call_names(node) -> set[str]:
+    """Also the built-in functions."""
     calls: set[str] = set()
-    if expr is None:
-        return calls
-    walk_expr(expr, on_call_expr=lambda node: calls.add(node.name))
-    return calls
-
-
-def _init_call_names(init) -> set[str]:
-    """Return all function/procedure names called within an initializer.
-
-    Traversal via walk_initializer() in ast_walker.py.
-    """
-    calls: set[str] = set()
-    if init is None:
-        return calls
-    walk_initializer(init, on_call_expr=lambda node: calls.add(node.name))
+    walk_initializer(node, on_call_expr=lambda call: calls.add(call.name))
     return calls
 
 
@@ -591,15 +326,8 @@ def _stmt_call_names(stmt) -> set[str]:
 
 def _add_interference(live_set: set[str], graph: dict[str, set[str]], class_key: dict[str, tuple]) -> None:
     """Add pairwise interference edges for a live set."""
-    live_list = list(live_set)
-    for i in range(len(live_list)):
-        a = live_list[i]
-        for j in range(i + 1, len(live_list)):
-            b = live_list[j]
-            if class_key.get(a) != class_key.get(b):
-                continue
-            graph.setdefault(a, set()).add(b)
-            graph.setdefault(b, set()).add(a)
+    for a, b in combinations(live_set, 2):
+        _add_edge(a, b, graph, class_key)
 
 
 def _add_edge(a: str, b: str, graph: dict[str, set[str]], class_key: dict[str, tuple]) -> None:
@@ -633,7 +361,7 @@ class _CallLiveness(dict[tuple[str, str], set[str]]):
 # Locals in expressions that are read outside of the arguments of the calls of `callee`.
 def _used_beside_call(exprs: list, callee: str, name_to_id: dict[str, str]) -> set[str]:
     """`n * f(n - 1)` → n, `f(n - 1)` → nothing.  Also for initial values."""
-    from ast_nodes import CallExpr, InitValue, IntLiteral
+    from ast_nodes import CallExpr, IntLiteral
 
     def without_args(node: Any) -> Any:
         """Copy of an expression with the calls of callee replaced by 0."""
@@ -641,14 +369,11 @@ def _used_beside_call(exprs: list, callee: str, name_to_id: dict[str, str]) -> s
             return IntLiteral(0)
         if isinstance(node, list):
             return [without_args(v) for v in node]
-        if not is_dataclass(node) or isinstance(node, type):
+        if not is_dataclass(node):
             return node
-        return replace(node, **{f.name: without_args(getattr(node, f.name)) for f in fields(node)})
+        return replace(cast(Any, node), **{f.name: without_args(getattr(node, f.name)) for f in fields(node)})
 
-    used: set[str] = set()
-    for e in exprs:
-        used |= (_init_used_locals if isinstance(e, InitValue) else _expr_used_locals)(without_args(e), name_to_id)
-    return used
+    return set().union(*(_used_locals(without_args(e), name_to_id) for e in exprs))
 
 
 def _liveness_block(
@@ -660,294 +385,115 @@ def _liveness_block(
     caller_name: str,
     graph: dict[str, set[str]],
     class_key: dict[str, tuple],
-    for_temp_map: dict[int, set[str]] | None = None,
+    for_temp_map: dict[int, set[str]],
     break_live: set[str] | None = None,
     continue_live: set[str] | None = None,
 ) -> set[str]:
-    """Compute live-in set for a statement block and build interference graph."""
+    """Compute live-in set for a statement block and build interference graph.  Two locals that are live at the same time
+    interfere: the set that is live in front of every statement is a clique of the graph (definitions are not modelled
+    apart from that: a parameter, the variable of a loop and an array have none)."""
     from ast_nodes import (
         CallStmt, AssignStmt, ReturnStmt, IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt,
         BreakStmt, ContinueStmt, Identifier, AsmBlock
     )
 
+    def block(stmts: list, out: set[str], brk: set[str] | None, cont: set[str] | None) -> set[str]:
+        """Live-in of a nested block."""
+        return _liveness_block(stmts, out, name_to_id, valid_callees, call_live_across, caller_name, graph, class_key,
+                               for_temp_map, brk, cont)
+
+    def calls_in(node, across: set[str], after: set[str], st) -> None:
+        """The calls of a condition: across: live during the call; after: live behind the condition."""
+        for callee in _call_names(node) & valid_callees:
+            call_live_across.record(caller_name, callee, across, after | _used_beside_call([node], callee, name_to_id), st)
+
+    def loop(st, head: set[str]) -> tuple[set[str], set[str]]:
+        """Live at the head of a loop (the body need not run at all) and live-in of its body, until nothing changes."""
+        while True:
+            body_in = block(st.body, head, live, head)
+            if body_in <= head:
+                return head, body_in
+            head = head | body_in
+
     live: set[str] = set(live_out)
-
-    def loop_pointers(st) -> set[str]:
-        """Hidden pointers and offsets of a loop: set in front of it, needed until its end."""
-        names = (for_temp_map or {}).get(id(st), set())
-        return {name_to_id[n.upper()] for n in names if n.startswith((f"{FOR_TEMP}PTR_", f"{FOR_TEMP}OFS_")) and n.upper() in name_to_id}
-
     for st in reversed(statements):
+        temps: set[str] = {name_to_id[n.upper()] for n in for_temp_map.get(id(st), ()) if n.upper() in name_to_id}
+        pointers: set[str] = {t for t in temps if t.partition("::")[2].startswith((f"{FOR_TEMP}PTR_", f"{FOR_TEMP}OFS_"))}
+
         if isinstance(st, AsmBlock):
             live = set(name_to_id.values()) | live
-            _add_interference(live, graph, class_key)
             for callee in _stmt_call_names(st) & valid_callees:
                 call_live_across.record(caller_name, callee, live)
-            continue
 
-        if isinstance(st, CallStmt):
-            uses: set[str] = set()
-            for a in st.args:
-                uses |= _expr_used_locals(a, name_to_id)
+        elif isinstance(st, CallStmt):
+            uses: set[str] = set().union(*(_used_locals(a, name_to_id) for a in st.args))
             # The statement's own callee and every call nested in its arguments
             # (e.g. f(a, g(b))): locals live after the statement and the argument
             # variables must not share slots with any of their locals.
-            for callee in _stmt_call_names(st):
-                if callee in valid_callees:
-                    # the arguments of the statement's own call are not needed any more
-                    nested: bool = any(callee in _expr_call_names(a) for a in st.args)
-                    call_live_across.record(caller_name, callee, live | uses,
-                                            live | (_used_beside_call(st.args, callee, name_to_id) if nested else set()), st)
+            for callee in _stmt_call_names(st) & valid_callees:
+                # the arguments of the statement's own call are not needed any more
+                nested: bool = any(callee in _call_names(a) for a in st.args)
+                call_live_across.record(caller_name, callee, live | uses,
+                                        live | (_used_beside_call(st.args, callee, name_to_id) if nested else set()), st)
             live = live | uses
-            _add_interference(live, graph, class_key)
-            continue
 
-        if isinstance(st, AssignStmt):
-            uses_rhs = _expr_used_locals(st.rhs, name_to_id)
-            uses_lhs = set()
-            if not isinstance(st.lhs, Identifier):
-                uses_lhs = _expr_used_locals(st.lhs, name_to_id)
-
-            defs: set[str] = set()
-            if isinstance(st.lhs, Identifier):
-                key = st.lhs.name.upper() if isinstance(st.lhs.name, str) else st.lhs.name
-                if key in name_to_id:
-                    defs.add(name_to_id[key])
-
-            for callee in _stmt_call_names(st):
-                if callee in valid_callees:
-                    # Include both argument variables (uses_rhs) and lhs sub-expressions:
-                    # all are live AT the call point and must not share slots with callee locals.
-                    sides: list = [st.rhs] if defs or isinstance(st.lhs, Identifier) else [st.lhs, st.rhs]
-                    call_live_across.record(caller_name, callee, live | uses_lhs | uses_rhs,
-                                            (live - defs) | _used_beside_call(sides, callee, name_to_id), st)
-
+        elif isinstance(st, AssignStmt):
+            uses = _used_locals(st.rhs, name_to_id) | (set() if isinstance(st.lhs, Identifier) else _used_locals(st.lhs, name_to_id))
+            defs: set[str] = {name_to_id[st.lhs.name.upper()]} if isinstance(st.lhs, Identifier) and st.lhs.name.upper() in name_to_id else set()
+            for callee in _stmt_call_names(st) & valid_callees:
+                # Include both argument variables and lhs sub-expressions:
+                # all are live AT the call point and must not share slots with callee locals.
+                sides: list = [st.rhs] if isinstance(st.lhs, Identifier) else [st.lhs, st.rhs]
+                call_live_across.record(caller_name, callee, live | uses, (live - defs) | _used_beside_call(sides, callee, name_to_id), st)
             for d in defs:
-                for l in live:
-                    _add_edge(d, l, graph, class_key)
-            live = (live - defs) | uses_rhs | uses_lhs
-            _add_interference(live, graph, class_key)
-            continue
+                for other in live:
+                    _add_edge(d, other, graph, class_key)
+            live = (live - defs) | uses
 
-        if isinstance(st, ReturnStmt):
-            uses = _expr_used_locals(st.expr, name_to_id)
-            call_names = _stmt_call_names(st)
-            for callee in call_names:
-                if callee in valid_callees:
-                    call_live_across.record(caller_name, callee, uses, _used_beside_call([st.expr], callee, name_to_id), st)
-            live = uses
-            _add_interference(live, graph, class_key)
-            continue
+        elif isinstance(st, ReturnStmt):
+            live = _used_locals(st.expr, name_to_id)
+            calls_in(st.expr, live, set(), st)
 
-        if isinstance(st, IfStmt):
-            then_in = _liveness_block(
-                st.then_body,
-                live,
-                name_to_id,
-                valid_callees,
-                call_live_across,
-                caller_name,
-                graph,
-                class_key,
-                for_temp_map=for_temp_map,
-                break_live=break_live,
-                continue_live=continue_live,
-            )
-            else_in = live
-            if st.else_body:
-                else_in = _liveness_block(
-                    st.else_body,
-                    live,
-                    name_to_id,
-                    valid_callees,
-                    call_live_across,
-                    caller_name,
-                    graph,
-                    class_key,
-                    for_temp_map=for_temp_map,
-                    break_live=break_live,
-                    continue_live=continue_live,
-                )
-            cond_uses = _expr_used_locals(st.cond, name_to_id)
-            cond_calls = _expr_call_names(st.cond)
-            cond_live_out = then_in | else_in
-            for callee in cond_calls:
-                if callee in valid_callees:
-                    call_live_across.record(caller_name, callee, cond_live_out | cond_uses, cond_live_out | _used_beside_call([st.cond], callee, name_to_id), st)
-            live = cond_uses | cond_live_out
-            _add_interference(live, graph, class_key)
-            continue
+        elif isinstance(st, IfStmt):
+            branches = block(st.then_body, live, break_live, continue_live) | block(st.else_body or [], live, break_live, continue_live)
+            uses = _used_locals(st.cond, name_to_id)
+            calls_in(st.cond, branches | uses, branches, st)
+            live = uses | branches
 
-        if isinstance(st, WhileStmt):
-            cond_uses = _expr_used_locals(st.cond, name_to_id)
-            pointers = loop_pointers(st)
-            loop_live_in = live | cond_uses | pointers  # the body need not be executed at all
-            while True:
-                body_in = _liveness_block(
-                    st.body,
-                    loop_live_in,
-                    name_to_id,
-                    valid_callees,
-                    call_live_across,
-                    caller_name,
-                    graph,
-                    class_key,
-                    for_temp_map=for_temp_map,
-                    break_live=live,
-                    continue_live=loop_live_in,
-                )
-                if body_in <= loop_live_in:
-                    break
-                loop_live_in = loop_live_in | body_in
-            cond_calls = _expr_call_names(st.cond)
-            cond_live_out = body_in | live | pointers
-            for callee in cond_calls:
-                if callee in valid_callees:
-                    call_live_across.record(caller_name, callee, cond_live_out | cond_uses, cond_live_out | _used_beside_call([st.cond], callee, name_to_id), st)
-            live = loop_live_in
-            _add_interference(live, graph, class_key)
-            live = live - pointers
-            continue
+        elif isinstance(st, (WhileStmt, RepeatUntilStmt)):
+            uses = _used_locals(st.cond, name_to_id)
+            head, body_in = loop(st, live | uses | pointers)
+            calls_in(st.cond, body_in | live | pointers | uses, body_in | live | pointers, st)
+            live = head
 
-        if isinstance(st, RepeatUntilStmt):
-            cond_uses = _expr_used_locals(st.cond, name_to_id)
-            pointers = loop_pointers(st)
-            loop_live_in = live | cond_uses | pointers  # at the condition (also after CONTINUE)
-            while True:
-                body_in = _liveness_block(
-                    st.body,
-                    loop_live_in,
-                    name_to_id,
-                    valid_callees,
-                    call_live_across,
-                    caller_name,
-                    graph,
-                    class_key,
-                    for_temp_map=for_temp_map,
-                    break_live=live,
-                    continue_live=loop_live_in,
-                )
-                if body_in <= loop_live_in:
-                    break
-                loop_live_in = loop_live_in | body_in
-            cond_calls = _expr_call_names(st.cond)
-            cond_live_out = body_in | live | pointers
-            for callee in cond_calls:
-                if callee in valid_callees:
-                    call_live_across.record(caller_name, callee, cond_live_out | cond_uses, cond_live_out | _used_beside_call([st.cond], callee, name_to_id), st)
-            live = loop_live_in
-            _add_interference(live, graph, class_key)
-            live = live - pointers
-            continue
+        elif isinstance(st, ForStmt):
+            # The bound and the step are read in every pass unless they are in hidden variables (temps), the variable
+            # is counted in every pass (it has no definition here)
+            uses = (_used_locals(st.start, name_to_id) | _used_locals(st.end, name_to_id) | _used_locals(st.step, name_to_id)
+                    | _used_locals(st.var, name_to_id) | temps)
+            head, _body_in = loop(st, live | uses)
+            for callee in (_call_names(st.start) | _call_names(st.end) | _call_names(st.step)) & valid_callees:
+                call_live_across.record(caller_name, callee, head, head, st)
+            live = head
 
-        if isinstance(st, ForStmt):
-            loop_uses = _expr_used_locals(st.start, name_to_id)
-            loop_uses |= _expr_used_locals(st.end, name_to_id)
-            if st.step is not None:
-                loop_uses |= _expr_used_locals(st.step, name_to_id)
-            
-            # Model implicit assignment: for_end_temp = end_expr
-            # This allows for_end_temp to share slots with end_expr locals after they're consumed
-            for_end_defs: set[str] = set()
-            if for_temp_map is not None:
-                temp_names = for_temp_map.get(id(st))
-                if temp_names:
-                    for temp_name in temp_names:
-                        # FOR_END_* temps are implicitly assigned from end expression
-                        if "END" in temp_name.upper():
-                            key = temp_name.upper() if isinstance(temp_name, str) else temp_name
-                            if key in name_to_id:
-                                for_end_defs.add(name_to_id[key])
-                        else:
-                            # FOR_STEP_* temps are used in loop body
-                            key = temp_name.upper() if isinstance(temp_name, str) else temp_name
-                            if key in name_to_id:
-                                loop_uses.add(name_to_id[key])
-            
-            # Add edges from for_end_temp defs to live-out before assignment
-            end_uses = _expr_used_locals(st.end, name_to_id)
-            for d in for_end_defs:
-                for l in live:
-                    _add_edge(d, l, graph, class_key)
-            # The for_end_temp is defined, but end_expr locals are used (don't remove them)
-            # They may still be needed if referenced in loop body
-            loop_uses = loop_uses | for_end_defs
-            
-            # Be conservative: treat loop var as used by control logic
-            key = st.var.name.upper() if isinstance(st.var.name, str) else st.var.name
-            if key in name_to_id:
-                loop_uses.add(name_to_id[key])
-
-            loop_calls = _expr_call_names(st.start) | _expr_call_names(st.end)
-            if st.step is not None:
-                loop_calls |= _expr_call_names(st.step)
-
-            loop_live_in = live | loop_uses     # the body need not be executed at all
-            while True:
-                body_in = _liveness_block(
-                    st.body,
-                    loop_live_in,
-                    name_to_id,
-                    valid_callees,
-                    call_live_across,
-                    caller_name,
-                    graph,
-                    class_key,
-                    for_temp_map=for_temp_map,
-                    break_live=live,
-                    continue_live=loop_live_in,
-                )
-                if body_in <= loop_live_in:
-                    break
-                loop_live_in = loop_live_in | body_in
-
-            for callee in loop_calls:
-                if callee in valid_callees:
-                    call_live_across.record(caller_name, callee, loop_live_in | loop_uses, loop_live_in, st)
-
-            live = loop_live_in
-            _add_interference(live, graph, class_key)
-            live = live - loop_pointers(st)
-            continue
-
-        if isinstance(st, SwitchStmt):
+        elif isinstance(st, SwitchStmt):
             # A branch without BREAK continues with the next one; without DEFAULT no branch
             # needs to be executed.
             merged: set[str] = set() if any(case.is_default for case in st.cases) else set(live)
             next_in = live
             for case in reversed(st.cases):
-                next_in = _liveness_block(
-                    case.body,
-                    next_in,
-                    name_to_id,
-                    valid_callees,
-                    call_live_across,
-                    caller_name,
-                    graph,
-                    class_key,
-                    for_temp_map=for_temp_map,
-                    break_live=live,  # break inside a switch exits the switch
-                    continue_live=continue_live,
-                )
+                next_in = block(case.body, next_in, live, continue_live)    # break inside a switch exits the switch
                 merged |= next_in
-            cond_uses = _expr_used_locals(st.expr, name_to_id)
-            cond_calls = _expr_call_names(st.expr)
-            for callee in cond_calls:
-                if callee in valid_callees:
-                    call_live_across.record(caller_name, callee, merged | cond_uses, merged | _used_beside_call([st.expr], callee, name_to_id), st)
-            live = cond_uses | merged
-            _add_interference(live, graph, class_key)
-            continue
+            uses = _used_locals(st.expr, name_to_id)
+            calls_in(st.expr, merged | uses, merged, st)
+            live = uses | merged
 
-        if isinstance(st, BreakStmt):
-            live = set(break_live or set())
-            _add_interference(live, graph, class_key)
-            continue
+        elif isinstance(st, (BreakStmt, ContinueStmt)):
+            # (sema allows them only inside of a loop, BREAK also inside of a switch)
+            live = set(cast(set, break_live if isinstance(st, BreakStmt) else continue_live))
 
-        if isinstance(st, ContinueStmt):
-            live = set(continue_live or set())
-            _add_interference(live, graph, class_key)
-            continue
+        _add_interference(live, graph, class_key)
+        live = live - pointers                  # (set in front of the loop)
 
     return live
 
@@ -964,30 +510,19 @@ def _liveness_inits(
 ) -> set[str]:
     """Compute live-in set contributed by initializers in reverse order."""
     live = set(live_out)
-    for sym in reversed(locals_list):
-        init = getattr(sym, "init", None)
-        if init is None:
-            continue
-
-        uses = _init_used_locals(init, name_to_id)
-        defs: set[str] = set()
-        key = sym.name.upper() if isinstance(sym.name, str) else sym.name
-        if key in name_to_id:
-            defs.add(name_to_id[key])
+    for sym in reversed([s for s in locals_list if s.init is not None]):
+        uses = _used_locals(sym.init, name_to_id)
+        defs: set[str] = {name_to_id[sym.name.upper()]} if sym.name.upper() in name_to_id else set()
         calls: dict[str, Any] = {}          # name → the call, the position for a warning
-        walk_initializer(init, on_call_expr=lambda node: calls.setdefault(node.name, node))
+        walk_initializer(sym.init, on_call_expr=lambda node: calls.setdefault(node.name, node))
         for callee, call in calls.items():
             if callee in valid_callees:
-                call_live_across.record(caller_name, callee, live | uses, (live - defs) | _used_beside_call([init], callee, name_to_id), call)
-
+                call_live_across.record(caller_name, callee, live | uses, (live - defs) | _used_beside_call([sym.init], callee, name_to_id), call)
         for d in defs:
-            for l in live:
-                _add_edge(d, l, graph, class_key)
-
+            for other in live:
+                _add_edge(d, other, graph, class_key)
         live = (live - defs) | uses
-        _add_interference(live, graph, class_key)
-
-    return live
+    return live         # (pairs that are live together: every local written here gets edges to what is live behind it)
 
 
 # Warning for recursive calls that destroy a local variable which is still needed.
@@ -1031,255 +566,79 @@ def _warn_shared_with_interrupt(contexts: InterruptContexts, touched: set[str], 
                          "the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)")
 
 
-def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int, set[str]] | None = None,
-                          contexts: InterruptContexts | None = None, own_storage: set[str] = set()) -> dict[str, str]:
-    """
-    Perform liveness-based variable slot sharing.
-    Returns a dict mapping system temp names to their assigned shared slots.
-    own_storage: routines whose variables are never shared (upper case).
-    """
-    from symbols import Symbol
+def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int, set[str]], contexts: InterruptContexts,
+                          own_storage: set[str]) -> dict[str, str]:
+    """Locals that are never live at the same time share a slot (Symbol.shared_slot); the temporaries of the compiler share
+    slots among themselves.  Result: temporary → its slot.  own_storage: routines whose variables are never shared (upper
+    case)."""
+    routines = [*analyzed_procs, *analyzed_funcs]
+    valid_callees = {r.ast.name for r in routines}
 
-    def is_eligible(sym: Symbol) -> bool:
-        """Check whether a symbol can participate in slot sharing."""
-        if sym.is_const:
-            return False
-        if sym.address is not None:
-            return False
-        if sym.is_port:
-            return False
-        if sym.is_static:
-            return False
-        if sym.is_array and sym.get_total_array_size() == 0:
-            return False
-        return True
+    def class_for(sym: Symbol) -> tuple:
+        """Only locals of one class share a slot: pointers, arrays (of pointers or not), structs and the other scalars,
+        each with one size.  The class decides the segment (zero page or BSS) of the slot."""
+        return sym.type.is_pointer, sym.is_array, sym.type.is_struct and not sym.type.is_pointer, sym.size
 
-    def class_for(sym: Symbol) -> tuple | None:
-        """Classify a symbol for compatibility in slot sharing."""
-        size = _sym_size(sym)
-        if size <= 0:
-            return None
-        if sym.type.is_pointer:
-            if sym.is_array:
-                return ("ptr_array", size)
-            return ("ptr_scalar", size)
-        if sym.is_array:
-            return ("array", size)
-        if sym.type.is_struct:
-            return ("struct", size)
-        if sym.type.base == "BYTE":
-            return ("byte", size)
-        return ("word", size)
-
-    proc_names = {ap.ast.name for ap in analyzed_procs}
-    func_names = {af.ast.name for af in analyzed_funcs}
-    valid_callees = proc_names | func_names
-
-    # Locals whose address is taken (@x, @arr[i], @s.field) can be accessed through
-    # a pointer at any time (also inside callees), so they never share a slot.
-    def _address_taken_names(routine) -> set[str]:
-        """Return upper-case names of locals used as the root of an @ operand, and of
-        VOLATILE locals — both are excluded from slot sharing."""
-        names: set[str] = address_taken_names(routine.ast.body, routine.locals)
-        for sym in routine.locals:
-            # VOLATILE locals keep their own storage (they may be observed from outside)
-            if getattr(sym, "is_volatile", False):
-                names.add(sym.name.upper())
-        return names
-
-    addr_taken: dict[str, set[str]] = {
-        r.ast.name: _address_taken_names(r) for r in list(analyzed_procs) + list(analyzed_funcs)
-    }
-
-    # Local identity mapping
+    # Locals of every routine.  Constants, fixed addresses, ports, static and volatile locals keep their own storage, and
+    # so do locals whose address is taken (@x, @arr[i], @s.field): a pointer can reach them at any time, also in callees
     local_info: dict[str, Symbol] = {}
     local_class: dict[str, tuple] = {}
     routine_locals: dict[str, list[str]] = {}
+    for r in routines:
+        addr_taken: set[str] = address_taken_names(r.ast.body, r.locals)
+        ids: list[str] = routine_locals.setdefault(r.ast.name, [])
+        for sym in r.symtab.local:              # (parameters, locals and hidden variables)
+            local_id = f"{r.ast.name}::{sym.name}"
+            if not (sym.is_const or sym.is_static or sym.is_volatile or r.ast.name.upper() in own_storage
+                    or sym.name.upper() in addr_taken):
+                local_info[local_id] = sym
+                local_class[local_id] = class_for(sym)
+                ids.append(local_id)
 
-    def _add_local(sym: Symbol, routine_name: str, ids: list[str]) -> None:
-        """Register an eligible local symbol for liveness analysis."""
-        if not is_eligible(sym):
-            return
-        if routine_name.upper() in own_storage or sym.name.upper() in addr_taken.get(routine_name, set()):
-            return
-        key = class_for(sym)
-        if key is None:
-            return
-        local_id = f"{routine_name}::{sym.name}"
-        if local_id in local_info:
-            return
-        local_info[local_id] = sym
-        local_class[local_id] = key
-        ids.append(local_id)
-
-    for ap in analyzed_procs:
-        ids: list[str] = []
-        for sym in ap.locals:
-            _add_local(sym, ap.ast.name, ids)
-        local_tbl: Any | None = getattr(ap.symtab, "local", None)
-        if local_tbl is not None:
-            for sym in list(local_tbl):
-                _add_local(sym, ap.ast.name, ids)
-        routine_locals[ap.ast.name] = ids
-
-    for af in analyzed_funcs:
-        ids: list[str] = []
-        for sym in af.locals:
-            _add_local(sym, af.ast.name, ids)
-        local_tbl: Any | None = getattr(af.symtab, "local", None)
-        if local_tbl is not None:
-            for sym in list(local_tbl):
-                _add_local(sym, af.ast.name, ids)
-        routine_locals[af.ast.name] = ids
-
-    # Add system temporaries as shareable "locals"
-    # These are compiler-generated temps used during expression evaluation
-    from symbols import Symbol, SemType
-    system_ids: list[str] = []
+    # The temporaries of the compiler, in zero page: they share slots only among themselves
     for temp_name in ("MATH_STACK", "MATH0", "MATH1", "TMP0", "TMP2", "TMP3", "TMP4"):
-        temp_size: int = TEMPS[temp_name]
-        # Create a symbol for the system temp
-        # Treat it as a byte array to get the correct size
-        temp_sym = Symbol(
-            name=temp_name,
-            type=SemType(base="BYTE", is_pointer=False),
-            is_const=False,
-            const_value=None,
-            is_array=True,
-            array_dims=[temp_size],
-            init=None,
-            address=None,
-            is_volatile=False,
-            proc_name="__SYSTEM__",
-            is_generated=True,
-        )
         temp_id = f"__SYSTEM__::{temp_name}"
-        temp_key = ("array", temp_size)  # Treat as byte array with specific size
-        local_info[temp_id] = temp_sym
-        local_class[temp_id] = temp_key
-        system_ids.append(temp_id)
-    
-    routine_locals["__SYSTEM__"] = system_ids
-
-    if not local_info:
-        return {}
+        local_class[temp_id] = ("temp", TEMPS[temp_name])
+        routine_locals.setdefault("__SYSTEM__", []).append(temp_id)
 
     # Liveness + interference
     graph: dict[str, set[str]] = {}
     call_live_across = _CallLiveness()
+    for r in routines:
+        name_to_id = {local_id.partition("::")[2].upper(): local_id for local_id in routine_locals[r.ast.name]}
+        live_after_body = _liveness_block(_routine_stmts(r.ast), set(), name_to_id, valid_callees, call_live_across, r.ast.name,
+                                          graph, local_class, for_temp_map=for_temp_map)
+        _liveness_inits(r.locals, live_after_body, name_to_id, valid_callees, call_live_across, r.ast.name, graph, local_class)
 
-    for ap in analyzed_procs:
-        name_to_id = {
-            local_id.split("::", 1)[1].upper(): local_id
-            for local_id in routine_locals.get(ap.ast.name, [])
-        }
-        live_after_body = _liveness_block(
-            _routine_stmts(ap.ast),
-            set(),
-            name_to_id,
-            valid_callees,
-            call_live_across,
-            ap.ast.name,
-            graph,
-            local_class,
-            for_temp_map=for_temp_map,
-        )
-        _liveness_inits(
-            ap.locals,
-            live_after_body,
-            name_to_id,
-            valid_callees,
-            call_live_across,
-            ap.ast.name,
-            graph,
-            local_class,
-        )
-
-    for af in analyzed_funcs:
-        name_to_id = {
-            local_id.split("::", 1)[1].upper(): local_id
-            for local_id in routine_locals.get(af.ast.name, [])
-        }
-        live_after_body = _liveness_block(
-            _routine_stmts(af.ast),
-            set(),
-            name_to_id,
-            valid_callees,
-            call_live_across,
-            af.ast.name,
-            graph,
-            local_class,
-            for_temp_map=for_temp_map,
-        )
-        _liveness_inits(
-            af.locals,
-            live_after_body,
-            name_to_id,
-            valid_callees,
-            call_live_across,
-            af.ast.name,
-            graph,
-            local_class,
-        )
-
-    # Build direct call graph
+    # Routines that a routine calls, also through others
     direct_calls: dict[str, set[str]] = {}
     for (caller, callee) in call_live_across.keys():
         direct_calls.setdefault(caller, set()).add(callee)
-
-    # Compute transitive closure of the call graph
     transitive_calls: dict[str, set[str]] = {}
     for caller in valid_callees:
-        transitive_calls[caller] = set(direct_calls.get(caller, set()))
+        reached: set[str] = set()
+        todo: list[str] = [*direct_calls.get(caller, ())]
+        while todo:
+            if (callee := todo.pop()) not in reached:
+                reached.add(callee)
+                todo += direct_calls.get(callee, ())
+        transitive_calls[caller] = reached
 
-    changed = True
-    while changed:
-        changed = False
-        for caller in valid_callees:
-            current_callees = list(transitive_calls[caller])
-            for callee in current_callees:
-                for indirect_callee in transitive_calls.get(callee, set()):
-                    if indirect_callee not in transitive_calls[caller]:
-                        transitive_calls[caller].add(indirect_callee)
-                        changed = True
-
-    _warn_recursion(call_live_across, transitive_calls, {r.ast.name: r.ast for r in list(analyzed_procs) + list(analyzed_funcs)})
+    _warn_recursion(call_live_across, transitive_calls, {r.ast.name: r.ast for r in routines})
 
     # Cross-call interference: locals live across a call interfere with callee locals
     # AND all transitively called locals.
     for (caller, callee), live_ids in call_live_across.items():
-        active_routines = {callee} | transitive_calls.get(callee, set())
-        for routine in active_routines:
-            callee_ids = routine_locals.get(routine, [])
-            if not callee_ids:
-                continue
+        for routine in {callee} | transitive_calls[callee]:
             for caller_id in live_ids:
-                for callee_id in callee_ids:
+                for callee_id in routine_locals[routine]:
                     _add_edge(caller_id, callee_id, graph, local_class)
 
-    # Parameter-to-parameter interference: all parameters of a function/procedure are simultaneously
-    # live at function entry and must not share slots
-    for ap in analyzed_procs:
-        param_ids: list[str] = []
-        for param in ap.ast.params:
-            param_id = f"{ap.ast.name}::{param.name}"
-            if param_id in local_info:
-                param_ids.append(param_id)
-        # Add mutual interference between all parameters
-        for i, p1 in enumerate(param_ids):
-            for p2 in param_ids[i + 1:]:
-                _add_edge(p1, p2, graph, local_class)
-
-    for af in analyzed_funcs:
-        param_ids: list[str] = []
-        for param in af.ast.params:
-            param_id = f"{af.ast.name}::{param.name}"
-            if param_id in local_info:
-                param_ids.append(param_id)
-        # Add mutual interference between all parameters
-        for i, p1 in enumerate(param_ids):
-            for p2 in param_ids[i + 1:]:
-                _add_edge(p1, p2, graph, local_class)
+    # All parameters of a routine are live at its entry, also those that it never reads: the caller stores all of them
+    param_ids: dict[str, list[str]] = {}
+    for r in routines:
+        pids = param_ids[r.ast.name] = [pid for prm in r.ast.params if (pid := f"{r.ast.name}::{prm.name}") in local_info]
+        _add_interference(set(pids), graph, local_class)
 
     # --- Cross-callee parameter interference (sibling-call protection) ---
     # When evaluating arguments for foo(a0, a1, ..., an), the codegen stores
@@ -1288,299 +647,94 @@ def share_locals_liveness(analyzed_procs, analyzed_funcs, for_temp_map: dict[int
     # __LVSLOT with foo's earlier params (p0..pj-1).  We add interference
     # edges between foo's params that precede any call-containing arg and
     # the locals/params of every function called in that later arg.
-    # This is "belt and suspenders" — the codegen also uses deferred stores,
-    # but the liveness layer prevents the allocator from creating conflicts
-    # in the first place.
-
-    from ast_nodes import CallExpr as _CE
-
-    # Build callee → ordered param-ids map (only non-register params, indices ≥ 0)
-    callee_param_ids: dict[str, list[str]] = {}
-    for ap in analyzed_procs:
-        pids = []
-        for param in ap.ast.params:
-            pid = f"{ap.ast.name}::{param.name}"
-            if pid in local_info:
-                pids.append(pid)
-        callee_param_ids[ap.ast.name] = pids
-    for af in analyzed_funcs:
-        pids = []
-        for param in af.ast.params:
-            pid = f"{af.ast.name}::{param.name}"
-            if pid in local_info:
-                pids.append(pid)
-        callee_param_ids[af.ast.name] = pids
-
-    def _arg_call_names(expr) -> set[str]:
-        """Gather function calls within an expression (excluding builtins)."""
-        names: set[str] = set()
-        if expr is None:
-            return names
-        walk_expr(expr, on_call_expr=lambda node: names.add(node.name))
-        return names - PART_BUILTINS
-
-    def _add_sibling_edges_for_call(callee_name: str, args: list) -> None:
+    def _add_sibling_edges_for_call(call) -> None:
         """For a call foo(a0, ..., an), add interference edges for the
         sibling-call pattern: params of foo that precede a call-containing
         arg must interfere with all locals of functions called in that arg."""
-        pids = callee_param_ids.get(callee_name, [])
-        if not pids:
-            return
-        for j, arg in enumerate(args):
-            nested_calls = _arg_call_names(arg)
-            if not nested_calls:
-                continue
-            # All params at index < j must interfere with all locals/params
-            # of the nested callees and their transitive callees.
-            earlier_pids = pids[:j]
-            if not earlier_pids:
-                continue
-            active_routines: set[str] = set()
-            for nc in nested_calls:
-                if nc in valid_callees:
-                    active_routines.add(nc)
-                    active_routines |= transitive_calls.get(nc, set())
-            for routine in active_routines:
-                callee_ids = routine_locals.get(routine, [])
-                for ep in earlier_pids:
-                    for cid in callee_ids:
-                        _add_edge(ep, cid, graph, local_class)
+        pids = param_ids.get(call.name, [])
+        for j, arg in enumerate(call.args):
+            for nested in _call_names(arg) & valid_callees:
+                for routine in {nested} | transitive_calls[nested]:
+                    for earlier in pids[:j]:
+                        for other in routine_locals[routine]:
+                            _add_edge(earlier, other, graph, local_class)
 
-    # Walk all routine bodies to find call expressions with nested calls
-    def _walk_stmts_for_calls(stmts: list) -> None:
-        """Walk statements and collect sibling-call interference."""
-        from ast_nodes import CallStmt as _CS
-        for st in stmts:
-            walk_stmt(
-                st,
-                on_call_stmt=lambda node: _add_sibling_edges_for_call(node.name, node.args),
-                on_call_expr=lambda node: _add_sibling_edges_for_call(node.name, node.args),
-            )
-
-    for ap in analyzed_procs:
-        _walk_stmts_for_calls(ap.ast.body)
-    for af in analyzed_funcs:
-        _walk_stmts_for_calls(af.ast.body)
+    for r in routines:
+        for st in r.ast.body:
+            walk_stmt(st, on_call_stmt=_add_sibling_edges_for_call, on_call_expr=_add_sibling_edges_for_call)
 
     # System temps MUST have mutual interference because they can be used
     # simultaneously during expression evaluation (e.g., __ARRCPY uses __TMP0, __TMP2, __TMP3 together)
-    system_ids = routine_locals.get("__SYSTEM__", [])
-    for i, t1 in enumerate(system_ids):
-        for t2 in system_ids[i + 1:]:
-            _add_edge(t1, t2, graph, local_class)
+    system_ids = routine_locals["__SYSTEM__"]
+    _add_interference(set(system_ids), graph, local_class)
 
     # Interrupt handlers can come at any time: nothing of one context is shared with another
-    if contexts is not None and contexts.handlers:
-        groups: dict[int, list[str]] = {}
-        for routine, ids in routine_locals.items():
-            groups.setdefault(contexts.number(routine), []).extend(ids)
-        for n, ids in groups.items():
-            for m, others in groups.items():
-                if n < m:
-                    for a in ids:
-                        for b in others:
-                            _add_edge(a, b, graph, local_class)
+    groups: dict[int, list[str]] = {}
+    for routine, ids in routine_locals.items():
+        groups.setdefault(contexts.number(routine), []).extend(ids)
+    for ids, others in combinations(groups.values(), 2):
+        for a in ids:
+            for b in others:
+                _add_edge(a, b, graph, local_class)
 
-    # Color per class
+    # Greedy coloring per class: the locals with the most conflicts first, each one gets the lowest color that none of its
+    # neighbors has; the locals of one color share a slot (also a single one: one way of naming)
     by_class: dict[tuple, list[str]] = {}
     for local_id, key in local_class.items():
         by_class.setdefault(key, []).append(local_id)
-
-    slot_counter = 0
-    for key, ids in by_class.items():
-        # Greedy coloring
+    slots: list[list[str]] = []
+    for ids in by_class.values():
         ids.sort(key=lambda i: len(graph.get(i, set())), reverse=True)
         color_of: dict[str, int] = {}
         for local_id in ids:
-            neighbor_colors = {color_of[n] for n in graph.get(local_id, set()) if n in color_of}
-            color = 0
-            while color in neighbor_colors:
-                color += 1
-            color_of[local_id] = color
-
-        # Group by color and assign shared slots where used by multiple locals
-        color_groups: dict[int, list[str]] = {}
+            taken: set[int] = {color_of[n] for n in graph.get(local_id, set()) if n in color_of}
+            color_of[local_id] = next(c for c in count() if c not in taken)
+        groups: dict[int, list[str]] = {}
         for local_id, color in color_of.items():
-            color_groups.setdefault(color, []).append(local_id)
-
-        for _, group in sorted(color_groups.items()):
-            # Assign shared slot to ALL locals in this color (even single-variable groups)
-            # This provides consistent naming and better readability
-            slot_counter += 1
-            slot_label = f"__LVSLOT_{slot_counter}"
-            for local_id in group:
-                sym = local_info.get(local_id)
-                if sym is not None:
-                    sym.shared_slot = slot_label
-
-    # Extract system temp slot mappings
-    system_temp_slots: dict[str, str] = {}
-    for temp_id in routine_locals.get("__SYSTEM__", []):
-        # temp_id format: "__SYSTEM__::TEMPNAME"
-        temp_name = temp_id.split("::", 1)[1]
-        sym = local_info.get(temp_id)
-        if sym and sym.shared_slot:
-            system_temp_slots[temp_name] = sym.shared_slot
-
-    # Remap BSS slots to avoid conflicts with ZP slots
-    # Collect which slots are used for ZP vs BSS variables
-    zp_slots: set[str] = set()
-    bss_slots: set[str] = set()
-    
+            groups.setdefault(color, []).append(local_id)
+        slots += [groups[color] for color in sorted(groups)]
+    slot_of: dict[str, str] = {local_id: f"__LVSLOT_{n}" for n, group in enumerate(slots, 1) for local_id in group}
     for local_id, sym in local_info.items():
-        if sym and sym.shared_slot:
-            # Decide if this variable goes to BSS or ZP (same logic as in gen_vars_block)
-            # System temps always go to ZP
-            # IMPORTANT: pointer check must precede struct check: struct-pointer has both flags set.
-            use_bss = False
-            if "__SYSTEM__" not in local_id:  # Regular locals, not system temps
-                if sym.type.is_pointer:
-                    pass  # pointers stay in ZP (use_bss stays False here; gen_vars_block respects in_zeropage)
-                elif sym.is_array:
-                    use_bss = True
-                elif sym.type.is_struct:
-                    use_bss = True
-            
-            if use_bss:
-                bss_slots.add(sym.shared_slot)
-            else:
-                zp_slots.add(sym.shared_slot)
-    
-    # If any slot appears in both ZP and BSS, remap BSS variables to __BSSSLOT_N
-    conflicting_slots = zp_slots & bss_slots
-    if conflicting_slots:
-        bss_slot_remap: dict[str, str] = {}
-        for slot_label in sorted(conflicting_slots):
-            new_label = slot_label.replace("__LVSLOT_", "__BSSSLOT_")
-            bss_slot_remap[slot_label] = new_label
-        
-        # Update all BSS variables to use the new slot names
-        for local_id, sym in local_info.items():
-            if sym and sym.shared_slot and sym.shared_slot in bss_slot_remap:
-                # System temps always stay in ZP, don't remap them
-                use_bss = False
-                if "__SYSTEM__" not in local_id:  # Regular locals, not system temps
-                    if sym.type.is_pointer:
-                        pass  # pointer stays in ZP
-                    elif sym.is_array:
-                        use_bss = True
-                    elif sym.type.is_struct:
-                        use_bss = True
-                if use_bss:
-                    sym.shared_slot = bss_slot_remap[sym.shared_slot]
-
-    return system_temp_slots
+        sym.shared_slot = slot_of[local_id]
+    return {temp_id.partition("::")[2]: slot_of[temp_id] for temp_id in system_ids}
 
 
 def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struct_registry, cg: CodeGen) -> dict[int, set[str]]:
-    """Create stable temp names for FOR loop end/step values and for the hidden pointers of all
-    loops.  The keys are id(loop statement)."""
-    from ast_nodes import ForStmt, IfStmt, WhileStmt, RepeatUntilStmt, SwitchStmt, IntLiteral, Identifier
-    from symbols import SemType, Symbol
-
+    """Hidden variables of loops, before the liveness analysis, which gives them their places: the bound and the step of a FOR
+    loop that are neither a constant nor a variable the loop cannot change (CodeGen.for_operand_needs_temp, the code
+    generator takes them from here), and the hidden pointers and offsets of all loops (codegen_loops).  The keys are
+    id(loop statement)."""
     for_temp_map: dict[int, set[str]] = {}
-    for_id = 0
+    count: int = 0
 
-    def next_for_name(base: str) -> str:
-        """Generate a unique FOR temp name with a stable counter."""
-        nonlocal for_id
-        for_id += 1
-        return for_temp_name(base, for_id)
+    def declare_temp(r, kind: str, type_base: str, is_pointer: bool = False, optional: bool = False) -> str:
+        """kind: END, STEP, PTR or OFS.  optional: see Symbol.is_loop_pointer."""
+        nonlocal count
+        count += 1
+        name: str = for_temp_name(kind, count)
+        r.symtab.local.define(Symbol(name=name, type=SemType(type_base, is_pointer), is_const=False, const_value=None, is_array=False,
+                                     init=None, address=None, is_volatile=False, proc_name=r.ast.name, array_dims=None,
+                                     is_loop_pointer=optional))
+        return name
 
-    def declare_temp(local_tbl: SymbolTable, proc_name: str, name: str, type_base: str, is_pointer: bool = False,
-                     optional: bool = False) -> None:
-        """Declare a temp symbol in the local table if absent.  optional: see Symbol.is_loop_pointer."""
-        key = local_tbl._key(name)
-        if key in local_tbl._symbols:
-            return
-        sym = Symbol(
-            name=name,
-            type=SemType(type_base, is_pointer),
-            is_const=False,
-            const_value=None,
-            is_array=False,
-            init=None,
-            address=None,
-            is_volatile=False,
-            proc_name=proc_name,
-            array_dims=None,
-            is_loop_pointer=optional,
-        )
-        local_tbl.define(sym)
-
-    def scan_stmts(stmts: list, tc: ExprTypeChecker, local_tbl: SymbolTable, proc_name: str,
-                   writes: WriteAnalysis) -> None:
-        """Scan statements to predeclare FOR-loop temporaries."""
+    def scan_stmts(stmts: list, tc: ExprTypeChecker, r) -> None:
+        """The FOR loops of the statements, also nested ones."""
         for st in stmts:
             if isinstance(st, ForStmt):
-                step_expr = st.step if st.step is not None else IntLiteral(1)
-
-                var_t = tc.check(st.var)
-                temp_names: set[str] = set()
-
-                # Same predicate as codegen: FOR_END temp only when end is neither a
-                # constant (immediate compare) nor a plain variable
-                if CodeGen.for_operand_needs_temp(st.end, cast(SymbolTable, tc.symtab), st, writes):
-                    end_t = tc.check(st.end)
-                    end_is_word = (
-                        var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or
-                        end_t.sem_type.base == "WORD" or end_t.sem_type.is_pointer
-                    )
-                    end_width = max(var_t.sem_type.width, end_t.sem_type.width)
-                    end_type_base = "LONG" if end_width == 4 else ("WORD" if end_is_word else "BYTE")
-                    end_name = next_for_name("END")
-                    declare_temp(local_tbl, proc_name, end_name, end_type_base)
-                    temp_names.add(end_name)
-
-                # Same predicate as codegen (_gen_for): FOR_STEP temp only when step is neither
-                # a constant nor a plain variable
-                if CodeGen.for_operand_needs_temp(st.step, cast(SymbolTable, tc.symtab), st, writes):
-                    step_t = tc.check(step_expr)
-                    step_is_word = (
-                        var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or
-                        step_t.sem_type.base == "WORD" or step_t.sem_type.is_pointer
-                    )
-                    step_width = max(var_t.sem_type.width, step_t.sem_type.width)
-                    step_type_base = "LONG" if step_width == 4 else ("WORD" if step_is_word else "BYTE")
-                    step_name = next_for_name("STEP")
-                    declare_temp(local_tbl, proc_name, step_name, step_type_base)
-                    temp_names.add(step_name)
-
-                for_temp_map[id(st)] = temp_names
-                scan_stmts(st.body, tc, local_tbl, proc_name, writes)
-                continue
-
-            if isinstance(st, IfStmt):
-                scan_stmts(st.then_body, tc, local_tbl, proc_name, writes)
-                if st.else_body:
-                    scan_stmts(st.else_body, tc, local_tbl, proc_name, writes)
-                continue
-
-            if isinstance(st, WhileStmt):
-                scan_stmts(st.body, tc, local_tbl, proc_name, writes)
-                continue
-
-            if isinstance(st, RepeatUntilStmt):
-                scan_stmts(st.body, tc, local_tbl, proc_name, writes)
-                continue
-
-            if isinstance(st, SwitchStmt):
-                for case in st.cases:
-                    scan_stmts(case.body, tc, local_tbl, proc_name, writes)
-                continue
+                var_t = tc.check(st.var).sem_type
+                for kind, operand in (("END", st.end), ("STEP", st.step)):
+                    if CodeGen.for_operand_needs_temp(operand, cast(SymbolTable, tc.symtab), st, cg.writes):
+                        name = declare_temp(r, kind, CodeGen.for_temp_type(var_t, tc.check(operand).sem_type))
+                        for_temp_map.setdefault(id(st), set()).add(name)
+            for body in stmt_bodies(st):
+                scan_stmts(body, tc, r)
 
     for routine in list(analyzed_procs) + list(analyzed_funcs):
-        local_tbl: Any | None = getattr(routine.symtab, "local", None)
-        if local_tbl is None:
-            continue
-        name: str = routine.ast.name
-        tc = ExprTypeChecker(routine.symtab, func_table, struct_registry)
         cg.writes.enter(routine)
-        scan_stmts(routine.ast.body, tc, local_tbl, name, cg.writes)
+        scan_stmts(routine.ast.body, ExprTypeChecker(routine.symtab, func_table, struct_registry), routine)
         for st, hidden in cg.loops.plan(routine):
             is_pointer: bool = isinstance(hidden, LoopPointer)
-            hidden.name = next_for_name("PTR" if is_pointer else "OFS")
-            declare_temp(local_tbl, name, hidden.name, "BYTE", is_pointer=is_pointer, optional=True)
+            hidden.name = declare_temp(routine, "PTR" if is_pointer else "OFS", "BYTE", is_pointer=is_pointer, optional=True)
             for_temp_map.setdefault(id(st), set()).add(hidden.name)
 
     return for_temp_map
@@ -1588,42 +742,47 @@ def _predeclare_for_loop_temps(analyzed_procs, analyzed_funcs, func_table, struc
 
 # Estimate how often every scalar variable is used; zero page is given out in this order.
 def prioritize_for_zeropage(routines: list) -> None:
-    """Every use counts 1, ten times more for every loop around it (at most three).  It decides only
-    when zero page is too small: between pointers, and between the other variables that have no
-    shared slot (global and static ones)."""
-    def count(expr: Any, depth: int, symtab: SymbolTable) -> None:
+    """Every use counts 1, ten times more for every loop around it (at most three); a pointer that an asm block uses with
+    (pointer),Y comes first of all, assembler needs it in zero page.  It decides only when zero page is too small: between
+    pointers, and between the other variables that have no shared slot (global and static ones)."""
+    def count(expr: Any, weight: int, symtab: SymbolTable) -> None:
         """Variables in an expression."""
         def on_identifier(node) -> None:
             try:
-                symtab.lookup(node.name).zp_priority += 10 ** (depth if depth == 7 else min(depth, 3))
+                symtab.lookup(node.name).zp_priority += weight
             except (KeyError, SemanticError):
                 pass            # a routine or a type
         walk_expr(expr, on_identifier=on_identifier)
 
     def visit(stmts: list, depth: int, symtab: SymbolTable) -> None:
-        """Conditions of loops are evaluated in every pass, start and step of FOR only once."""
+        """Conditions of loops are evaluated in every pass, the start of FOR only once; its bound and step in every pass
+        when they are variables (otherwise their hidden variable)."""
+        here: int = 10 ** min(depth, 3)
         for st in stmts:
             bodies = stmt_bodies(st)
             loop: bool = isinstance(st, (WhileStmt, RepeatUntilStmt, ForStmt))
+            inside: int = 10 ** min(depth + loop, 3)
             if isinstance(st, ForStmt):
-                for expr in (st.var, st.var, st.end):
-                    count(expr, depth + 1, symtab)
-                count(st.start, depth, symtab)
+                for expr in (st.var, st.var, st.end, st.step):
+                    count(expr, inside, symtab)
+                count(st.start, here, symtab)
             elif isinstance(st, AsmBlock):
-                # (_PROC$P),Y in assembler is possible only with a zero-page pointer: first of all
                 indirect = {name for part in re.findall(r"\((\w[\w$]*)", st.text) for name in asm_names(part)}
                 for name in asm_names(st.text):
-                    count(Identifier(name.split("$")[-1]), 7 if name in indirect else depth, symtab)
+                    count(Identifier(name.split("$")[-1]), _ZP_FIRST if name in indirect else here, symtab)
             elif bodies:
                 for expr in stmt_exprs(st):
-                    count(expr, depth + loop, symtab)
+                    count(expr, inside, symtab)
             else:
-                walk_stmt(st, on_identifier=lambda node: count(node, depth, symtab))
+                walk_stmt(st, on_identifier=lambda node: count(node, here, symtab))
             for body in bodies:
                 visit(body, depth + loop, symtab)
 
     for r in routines:
         visit(_routine_stmts(r.ast), 0, r.symtab)
+
+
+_ZP_FIRST: int = 10 ** 7        # zero-page priority of a pointer that an asm block uses with (pointer),Y
 
 
 # #NOEXPORT variables, constants, procedures and functions of .module files → hidden in other files.
@@ -1642,8 +801,7 @@ def _collect_private_names(program, global_symtab, proc_table, func_table) -> No
 # Declaration of scalar constants (no storage, only compile-time values).
 def _is_scalar_const(d) -> bool:
     """const byte / word / long / pointer without dimensions."""
-    return (isinstance(d, Declaration) and d.is_const
-            and all(isinstance(x.initializer, ExprInit) and not x.array_sizes for x in d.declarators))
+    return d.is_const and all(isinstance(x.initializer, ExprInit) for x in d.declarators)    # (an array or struct has a list)
 
 
 # Enums, struct definitions, constants and global variables: they may refer to each other in any order.
@@ -1702,9 +860,9 @@ def _needs(d: Any) -> set[str]:
 
 # The first of the declarations that failed that waits for none of the others: its own error is the cause.
 def _first_without_failed(declarations: list) -> int:
-    """0 when each one waits for another one (_check_circle() found no circle then)."""
+    """There is one: when each one waits for another one, they wait in a circle, which _check_circle() has reported."""
     names = {_decl_name(d) for d in declarations}
-    return next((k for k, d in enumerate(declarations) if not (_needs(d) - {_decl_name(d)}) & names), 0)
+    return next(k for k, d in enumerate(declarations) if not (_needs(d) - {_decl_name(d)}) & names)
 
 
 # Declarations whose values depend on each other.
@@ -1731,9 +889,7 @@ def _check_circle(declarations: list) -> None:
 # The name of an enum is a type with its base type, as in C: `Mode m`, `Mode ^p`, parameters, results, fields.
 def _enum_types(program: Program) -> None:
     """Replaced in the declarations before anything else sees them; statements stay the same objects."""
-    bases = {d.name.upper(): (d.base or "BYTE").upper() for d in program.decls if isinstance(d, EnumDecl)}
-    if not bases:
-        return
+    bases = {d.name.upper(): d.base.upper() for d in program.decls if isinstance(d, EnumDecl)}     # (without a base: byte)
 
     def base_type(node: Any) -> Any:
         """The replacement of a TypeNode, or None."""
@@ -1744,7 +900,8 @@ def _enum_types(program: Program) -> None:
     program.procs = cast(list, transform_tree(program.procs, base_type, moved))
 
 
-def compile_program(program: Program, *, target_6502: bool = False, command_line: str | None = None, defined_symbols: set[str] | None = None, enable_peephole: bool = False, seg_zp: str = "ZEROPAGE", seg_bss: str = "BSS", seg_code: str = "CODE", module_mode: bool = False, zp_start: int = 0) -> str:
+def compile_program(program: Program, *, target_6502: bool, command_line: str, defined_symbols: set[str], enable_peephole: bool, seg_zp: str,
+                    seg_bss: str, seg_code: str, module_mode: bool, zp_start: int) -> str:
     """Run the full compile pipeline from AST to assembly output."""
     _enum_types(program)
     check_global_names(program)
@@ -1772,20 +929,17 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     debug = program.debug
 
     # Error at the declaration of a global name (debug_map: global_decl_src or proc_src of the parser).
-    def _declaration_error(message: str, debug_map: str, name: str, node) -> SemanticError:
-        """At the node, or at 1:1, without debug information."""
-        info = (debug.get(debug_map) or {}).get(name)
-        if not info:
-            return SemanticError(message, node=node, line=1, col=1)
-        e = SemanticError(message, line=info[1], col=info[2])
-        e.filename = info[0]
+    def _declaration_error(message: str, debug_map: str, name: str) -> SemanticError:
+        """At the place of the name, which the parser recorded (file, line, column, text)."""
+        filename, line, col, _text = debug[debug_map][name]
+        e = SemanticError(message, line=line, col=col)
+        e.filename = filename
         return e
 
-    # Check for collisions with .define symbols
-    if defined_symbols:
-        for name in list(global_symtab._symbols.keys()):
-            if name in defined_symbols or name.upper() in defined_symbols:
-                raise _declaration_error(f"Variable '{name}' conflicts with .define symbol", "global_decl_src", name, None)
+    # Names of .define and -D (upper case, as the keys of the symbols): LEX-3
+    for name, sym in global_symtab._symbols.items():
+        if name in defined_symbols:
+            raise _declaration_error(f"{'Constant' if sym.is_const else 'Variable'} '{name}' conflicts with .define symbol", "global_decl_src", name)
 
     # --- procedures and functions ---
     routine_an = RoutineAnalyzer(proc_table, func_table, global_symtab, struct_registry=struct_registry)
@@ -1796,9 +950,9 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     for p in program.procs:
         if isinstance(p, (ProcDecl, FuncDecl)):
             routine_an.analyze_decl(p)
-            if defined_symbols and p.name.upper() in defined_symbols:
+            if p.name.upper() in defined_symbols:
                 kind: str = "Procedure" if isinstance(p, ProcDecl) else "Function"
-                raise _declaration_error(f"{kind} '{p.name}' conflicts with .define symbol", "proc_src", p.name, p)
+                raise _declaration_error(f"{kind} '{p.name}' conflicts with .define symbol", "proc_src", p.name)
 
     global_symtab.routines = (proc_table, func_table)
     # Initializers of globals (they may call functions and use addresses of routines, which are known now); an array field
@@ -1829,9 +983,9 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         if isinstance(p, (ProcDecl, FuncDecl)):
             analyzed = routine_an.analyze(p)
             (analyzed_procs if isinstance(p, ProcDecl) else analyzed_funcs).append(analyzed)
-    stmt_src = debug.get("stmt_src")
+    stmt_src: dict[int, tuple] = debug["stmt_src"]
     for old, new in routine_an.moved:           # statements with array fields as values (array_field_addresses())
-        if stmt_src is not None and id(old) in stmt_src:
+        if id(old) in stmt_src:
             stmt_src[id(new)] = stmt_src[id(old)]
 
     # --- codegen ---
@@ -1839,9 +993,8 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     tc = ExprTypeChecker(global_symtab, func_table, struct_registry)
     _fill_default_args(program, analyzed_procs, analyzed_funcs, global_symtab)
     # Dead branches go before the pruning (PROG-1): a routine that only they call is left out, too
-    dce_src: dict[int, tuple] = debug.get("stmt_src", {})
     for r in [*analyzed_procs, *analyzed_funcs]:
-        r.ast = replace(r.ast, body=dce_block(r.ast.body, dce_src))
+        r.ast = replace(r.ast, body=dce_block(r.ast.body, stmt_src))
     all_routines = [*analyzed_procs, *analyzed_funcs]
     pruned_procs, pruned_funcs, used_globals, removed_procs = prune_unused(
         program, analyzed_procs, analyzed_funcs, global_symtab
@@ -1852,76 +1005,24 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     # Must be done AFTER prune_unused so these generated globals are not pruned.
     func_return_buffers: dict[str, tuple[str, StructInfo]] = {}
     for af in analyzed_funcs:
-        ret_sem = af.ret_type
-        if ret_sem.is_struct and not ret_sem.is_pointer and ret_sem.struct_info is not None:
-            buf_name = f"_RETBUF_{af.ast.name}"     # (a name of the user cannot start with `_`)
-            try:
-                global_symtab.define(
-                    Symbol(
-                        name=buf_name,
-                        type=SemType(
-                            base=ret_sem.base,
-                            is_pointer=False,
-                            is_struct=True,
-                            struct_info=ret_sem.struct_info,
-                        ),
-                        is_const=False,
-                        const_value=None,
-                        is_array=False,
-                        init=None,
-                        address=None,
-                        proc_name="",
-                        array_dims=None,
-                        is_generated=True,
-                    )
-                )
-            except SemanticError:
-                # If it already exists, reuse it
-                pass
-            sym = global_symtab.lookup(buf_name)
-            func_return_buffers[af.ast.name] = (sym.asm_name(), ret_sem.struct_info)
+        if af.ret_type.is_struct and not af.ret_type.is_pointer:
+            buf = Symbol(name=f"_RETBUF_{af.ast.name}", type=af.ret_type, is_const=False, const_value=None, is_array=False, init=None,
+                         address=None, proc_name="", array_dims=None)     # (a name of the user cannot start with `_`)
+            global_symtab.define(buf)
+            func_return_buffers[af.ast.name] = (buf.asm_name(), cast(StructInfo, af.ret_type.struct_info))
 
-    # Build parameter specs for procedures and functions (name -> [(param, width, default_value)])
-    def _build_param_specs_procs(procs):
-        """Build procedure parameter specs for code generation."""
+    # Parameters of every routine for the code generator: name → [(name, width, default value, type)]
+    def _param_specs(routines) -> dict[str, list[tuple[str, int, object, SemType]]]:
+        """The type of a parameter from its declaration."""
         specs: dict[str, list[tuple[str, int, object, SemType]]] = {}
-        for ap in procs:
-            params: list[tuple[str, int, object, SemType]] = []
-            for prm in ap.ast.params:
-                base_name: str = prm.type.base.upper()
-                is_struct = struct_registry.is_defined(base_name) if struct_registry else False
-                struct_info = struct_registry.lookup(base_name) if is_struct else None
-                sem_type = SemType(
-                    base=prm.type.base,
-                    is_pointer=prm.type.is_pointer,
-                    is_struct=is_struct,
-                    struct_info=struct_info
-                )
-                params.append((prm.name, sem_type.width, prm.default_value, sem_type))
-            specs[ap.ast.name] = params
+        for r in routines:
+            types = [SemType(base=prm.type.base, is_pointer=prm.type.is_pointer, is_struct=struct_registry.is_defined(prm.type.base.upper()),
+                             struct_info=struct_registry.lookup(prm.type.base.upper())) for prm in r.ast.params]
+            specs[r.ast.name] = [(prm.name, t.width, prm.default_value, t) for prm, t in zip(r.ast.params, types)]
         return specs
 
-    def _build_param_specs_funcs(funcs):
-        """Build function parameter specs for code generation."""
-        specs: dict[str, list[tuple[str, int, object, SemType]]] = {}
-        for af in funcs:
-            params: list[tuple[str, int, object, SemType]] = []
-            for prm in af.ast.params:
-                base_name: str = prm.type.base.upper()
-                is_struct = struct_registry.is_defined(base_name) if struct_registry else False
-                struct_info = struct_registry.lookup(base_name) if is_struct else None
-                sem_type = SemType(
-                    base=prm.type.base,
-                    is_pointer=prm.type.is_pointer,
-                    is_struct=is_struct,
-                    struct_info=struct_info
-                )
-                params.append((prm.name, sem_type.width, prm.default_value, sem_type))
-            specs[af.ast.name] = params
-        return specs
-
-    proc_param_specs = _build_param_specs_procs(analyzed_procs)
-    func_param_specs = _build_param_specs_funcs(analyzed_funcs)
+    proc_param_specs = _param_specs(analyzed_procs)
+    func_param_specs = _param_specs(analyzed_funcs)
 
     cg = CodeGen(
         global_symtab,
@@ -1960,19 +1061,12 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
             {r.ast.name for r in list(analyzed_procs) + list(analyzed_funcs)} | {sym.name for sym in global_symtab})
     cg.exports = outside
 
-    # Populate fixed-address labels EARLY (before code generation) to protect hardware variables
-    # from peephole optimization. Fixed-address variables may have side effects on read/write.
-    for sym in global_symtab:
-        if hasattr(sym, "address") and sym.address is not None:
-            cg.fixed_address_labels.add(sym.asm_name())
-    for proc in analyzed_procs:
-        for sym in proc.locals:
-            if hasattr(sym, "address") and sym.address is not None:
-                cg.fixed_address_labels.add(sym.asm_name())
-    for func in analyzed_funcs:
-        for sym in func.locals:
-            if hasattr(sym, "address") and sym.address is not None:
-                cg.fixed_address_labels.add(sym.asm_name())
+    # Volatile memory (VOL-1; sema marks variables at a fixed address and ports volatile, VOL-6) and ports, known before any
+    # code is generated and before the loops are planned: copies of blocks keep their order there, the optimisers do not
+    # track it, an access to a port is never moved to another address or done twice (read-modify-write)
+    variables: list[Symbol] = [*global_symtab, *(s for r in [*analyzed_procs, *analyzed_funcs] for s in [*r.locals, *r.symtab.local])]
+    cg.volatile_labels = {sym.asm_name() for sym in variables if sym.is_volatile}
+    cg.port_labels = {sym.asm_name() for sym in variables if sym.is_port}
 
     prune_unused_locals(analyzed_procs, analyzed_funcs)
 
@@ -2004,7 +1098,7 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
         cg.writes, cg.stmt_src)
     roots: set[str] = {"MAIN"} | {str(c).upper() for c in program.constructors}
     for sym in list(global_symtab) + [s for r in list(analyzed_procs) + list(analyzed_funcs) for s in r.locals if s.is_static]:
-        roots |= {name.upper() for name in _init_call_names(sym.init)}
+        roots |= {name.upper() for name in _call_names(sym.init)}
     _check_no_handler_called(cg.writes, list(analyzed_procs) + list(analyzed_funcs))
     cg.contexts = InterruptContexts(cg.writes, roots)
     cg.optimize = enable_peephole
@@ -2049,24 +1143,18 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     # Build variable block (now that dynamic temps are known)
     vars_block = cg.gen_vars_block(analyzed_procs, analyzed_funcs)
 
-    # Insert vars in front of the first CODE segment to keep ZP symbols ahead of use
-    try:
-        code_start = next(i for i, ln in enumerate(cg.code) if ln.strip().startswith(f'.segment "{seg_code}"'))
-    except StopIteration:
-        code_start = 0
+    # Insert vars in front of the first CODE segment (GLOBAL_START) to keep ZP symbols ahead of use
+    code_start: int = next(i for i, ln in enumerate(cg.code) if ln.strip().startswith(f'.segment "{seg_code}"'))
     cg.code = cg.code[:code_start] + vars_block + cg.code[code_start:]
 
     cg.gen_file_footer()
-
-    # Keep code legal
-    cg.legalize_illegal_ops()
     # Apply peephole optimizations only when explicitly enabled
     if enable_peephole:
         # regopt.py (values and liveness of registers, flags, memory) and the control-flow
         # passes open opportunities for each other: alternate until nothing changes (a chain of
         # known conditions needs a round for each of them) or a code comes back a second time.
         from regopt import optimize_registers
-        volatile_labels = cg.volatile_labels | cg.port_labels | cg.fixed_address_labels
+        volatile_labels = cg.volatile_labels
         procedures = {cg.asm_symbol_name(ap.ast.name) for ap in analyzed_procs}
         handlers = {cg.asm_symbol_name(ap.ast.name) for ap in analyzed_procs if ap.ast.interrupt}
         private, scratch = cg.contexts.private_labels(cg.writes, list(analyzed_procs) + list(analyzed_funcs), list(global_symtab))
@@ -2090,6 +1178,6 @@ def compile_program(program: Program, *, target_6502: bool = False, command_line
     from label_cleanup import cleanup_labels
     cg.code = restore_asm_blocks(cg.short_jumps(jump_threading(cg.code)), asm_blocks)
     cg.code = _move_equates_up(cleanup_labels(cg.code), seg_code)
-    cg.code = _format_assembly(cg.code, seg_zp=seg_zp, seg_bss=seg_bss)
+    cg.code = _format_assembly(cg.code)
     return "\n".join(cg.code)
 

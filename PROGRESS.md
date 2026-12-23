@@ -21,6 +21,45 @@
   stays, noticed by size and cycles), a struct declaration behind a statement, a local of a caller kept during a call from an
   `asm` block, a write-only port field of elements, 11 cases of the port directions.
 
+## Planted faults, condition 4, part 6 of 12: compiler_pipeline (2026-12-23)
+
+- compiler_pipeline measured whole: 693 of 960 noticed before; after the simplifications 503 faults are left in the file.
+- Bugs: the text of users was changed: `#0` became `#$00` in asm blocks (also inside strings: `.byte "a#0"`), the body of an
+  `#asm` routine went through the folding of offsets (`LDA #>$1234+1` became `#>($1234+1)`, $12 instead of $13), and
+  `TMP0`, `MUL16` … were renamed to `__TMP0` … in every block (a label `TMP0:` was defined twice). Blocks, #asm bodies and
+  `.incbin` go through `_emit_verbatim()` now, past emit(); the compiler itself never writes `#0`.
+- Bug: a `#keep` function was not walked by `prune_unused`: a function that only it calls was removed, ca65 failed (MODIF-2).
+  One set of reachable routines instead of two copies of the walk; no walk of addresses and sizes (constants only).
+- Bug: `v = v`, `P = P`, `w = w` of volatile memory, a port and a fixed address compiled to nothing (VOL-1).
+- Bug: the zero-page priority did not count the step of a FOR loop (PROG-2 states the order now); an unused local constant
+  list with a variable was reported only by a check that no case ran.
+- Volatile memory and ports are known before any code is generated (`volatile_labels`, `port_labels` set by
+  `compile_program`): `fixed_address_labels` is gone, the tests of `port_labels` in the code generator and the loop planner
+  saw an empty set before. Return buffers are `__RETBUF_F` as documented (were `___RETBUF_F`); functions have the source line
+  of their head like procedures (`_emit_routine_head()`).
+- Slot sharing: one loop for procedures and functions, the temporaries of the compiler are a class of their own (no
+  `__BSSSLOT` renaming any more), classes are (pointer, array, struct, size), the liveness of a block with one clique per
+  statement, `_used_locals()` / `_call_names()` for expressions and initializers, While and Repeat in one branch, the hidden
+  variables of FOR loops declared in one place with one type rule (`CodeGen.for_temp_type()`), the code generator takes
+  them from there without a fallback.
+- Layout of the output: one short `_format_assembly()` with markers for routines and runtime routines; check of the command
+  line `layout-of-the-code` compares the blank lines, dividers and source lines of a small program.
+- Cases: text of a block not changed, a byte operator in front of a sum, kept function keeps what it calls, routines reached
+  through a procedure, function hidden by a local, locals beside calls in conditions (one routine per statement), step in a
+  variable, a parameter that is not read, a call in the last argument, a struct argument in front of a call, a loop without
+  body beside a parameter, a local only in the else branch, across a switch without default, only in a case, a routine
+  called through its address, a variable written in front of `continue`, recursion as the last statement, six small zero
+  pages (priority of loops, step, start, condition, a pointer of an asm block, the hidden pointer of a loop), assignments of
+  volatile memory to itself, an unused local constant with a variable, a local only in an asm block, an unused local read
+  from a volatile variable, circles of constants behind the first one, undefined sizes beside constants of their size,
+  routines shared with interrupt handlers (no memory of its own, two handlers), a bound in a hidden variable in a small
+  zero page, recursion through two other routines (the transitive calls), a local beside a call of a call.
+- Measured again: 467 of 503 noticed after the first round, the changed functions then 128 of 135; the rest is in
+  harmless.lst (weights of the zero-page priority, struct pointers as a class of their own, the exported names of a
+  module that today's optimiser does not need); 14 entries of code that is gone were removed from harmless.lst.
+- Rules: PROG-2 (priority of zero page), IRQ-11 (only routines with memory of their own, also two handlers); the reference
+  says when pointers are in zero page.
+
 ## Planted faults, condition 4, part 5 of 12: the rest of the small files, asmfuzz programs as a suite (2026-12-23)
 
 - The 17 small files measured again: 1460 of 1593 noticed (92 %, 82 % before), 41 harmless; the rest is resolved now.

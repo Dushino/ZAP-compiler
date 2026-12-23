@@ -1236,3 +1236,219 @@ proc main()
     k = kind(@s.b[2])
 end
 ;; expect w = 13, size = 3, k = 4
+
+;; case local-keeps-its-value-during-calls-in-conditions  rule: DECL-10
+; keep is read behind a call in a condition; the called function has byte variables of its own.  Every condition is in a
+; routine of its own with a function of its own: a call elsewhere would keep their variables apart as well
+byte r1, r2, r3, r4
+func byte g1(byte v)
+    byte w = v + 1
+    byte x = w + 1
+    return x
+end
+func byte g2(byte v)
+    byte w = v + 1
+    byte x = w + 1
+    return x
+end
+func byte g3(byte v)
+    byte w = v + 1
+    byte x = w + 1
+    return x
+end
+func byte g4(byte v)
+    byte w = v + 1
+    byte x = w + 1
+    return x
+end
+proc in_if()
+    byte keep = 5
+    if g1(1) == 3
+        r1 = keep
+    end
+end
+proc in_while()
+    byte keep = 5
+    byte n = 0
+    while g2(n) < 4
+        n += 1
+    end
+    r2 = keep + n
+end
+proc in_repeat()
+    byte keep = 5
+    byte n = 3
+    repeat
+        n -= 1
+    until g3(n) == 2
+    r3 = keep + n
+end
+proc in_switch()
+    byte keep = 5
+    switch g4(7)
+    case 9
+        r4 = keep
+    end
+end
+proc main()
+    in_if()
+    in_while()
+    in_repeat()
+    in_switch()
+end
+;; expect r1 = 5, r2 = 7, r3 = 5, r4 = 5
+
+;; case local-used-only-in-an-asm-block  rule: BLOCK-6, DECL-10
+; x is named only in the block: it stays in the program
+byte r
+proc main()
+    byte x
+    asm
+        LDA #5
+        STA _MAIN$X
+        LDA _MAIN$X
+        STA _R
+    end
+end
+;; expect r = 5
+
+;; case unused-local-initialized-from-a-volatile-variable  rule: DECL-9, VOL-1
+; The read of v is performed, also when nothing uses m
+volatile byte v = 4
+proc main()
+    byte m = v
+end
+;; expect v = 4
+;; code main =1 ^\s*LDA _V$
+
+;; case circle-of-constants-behind-the-first-one  rule: CONST-10
+; a waits for b, which is in a circle with c: the circle is reported, not a
+const byte a = b
+const byte b = c
+const byte c = b
+proc main()
+end
+;; error 3:12: 'B' depends on itself: B -> C -> B
+
+;; case undefined-size-beside-a-constant-of-its-size  rule: CONST-8, CONST-10
+; k waits for buf, buf for the unknown n; the initializer of buf is no reason to wait: the error is n, not a circle
+byte buf[n] = {k}
+const byte k = sizeof(buf)
+proc main()
+end
+;; error 2:6: Undefined variable 'N'
+
+;; case local-read-only-in-the-else-branch  rule: DECL-10
+; a is needed in the else branch: b, which is written behind a, must not take its place
+byte r, s, flag = 0
+proc work()
+    byte a
+    byte b
+    a = 3
+    b = 7
+    if flag == 1
+        r = 1
+    else
+        r = a
+    end
+    s = b
+end
+proc main()
+    work()
+end
+;; expect r = 3, s = 7
+
+;; case local-live-across-a-switch-without-default  rule: DECL-10, SWITCH-7
+; No case is chosen: a is needed behind the switch, also when every case returns
+byte r = 0, s, sel = 9
+proc work()
+    byte a
+    byte b
+    a = 5
+    b = 6
+    switch sel
+    case 1
+        r = b
+        return
+    end
+    s = a
+end
+proc main()
+    work()
+end
+;; expect r = 0, s = 5
+
+;; case local-read-only-in-a-case  rule: DECL-10
+; a is needed in the chosen case, also when the switch has a default
+byte r, s, sel = 1
+proc work()
+    byte a
+    byte b
+    a = 5
+    b = 6
+    switch sel
+    case 1
+        r = a
+        break
+    default
+        r = 0
+    end
+    s = b
+end
+proc main()
+    work()
+end
+;; expect r = 5, s = 6
+
+;; case routine-called-through-its-address-keeps-its-variables-apart  rule: DECL-10
+; f is called only through a pointer from an asm block: nothing says which routines call it, so its variables have places of
+; their own
+byte r, s
+word target
+proc f()
+    byte t
+    t = 9
+    r = t
+end
+proc main()
+    byte keep = 5
+    target = @f
+    asm
+        JSR jump_it
+        JMP back
+jump_it:
+        JMP (_TARGET)
+back:
+    end
+    s = keep
+end
+;; expect r = 9, s = 5
+
+;; case variable-written-in-front-of-continue  rule: DECL-10
+; t is written in the pass that continues; i and k are needed in the next pass and must keep their places
+byte r, s = 0
+proc work()
+    byte i = 0
+    byte k = 10
+    byte t
+    while i < k
+        i += 1
+        if i == 2
+            t = 7
+            r = t
+            continue
+        end
+        s += 1
+    end
+end
+proc main()
+    work()
+end
+;; expect r = 7, s = 9
+
+;; case undefined-size-of-a-constant-array-beside-a-constant-of-its-size  rule: CONST-8, CONST-10
+const byte tab[n] = {k}
+const byte k = sizeof(tab)
+proc main()
+end
+;; error 1:12: Undefined variable 'N'

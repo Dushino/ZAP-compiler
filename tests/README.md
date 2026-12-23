@@ -221,7 +221,7 @@ tests/
 ├── cases/            Files with many small cases (see above)
 ├── programs/         Programs judged by the reference interpreter (make_programs.py writes the generated ones)
 ├── RULES.md          The numbered rules of the language that the cases check
-├── run_cases.py      Runner of the cases; check_runner.py checks the runner, check_cli.py the command line
+├── run_cases.py      Runner of the cases; check_runner.py checks the runner, check_cli.py the command line and the layout of the code
 ├── check_reference.py   The compiler against the reference interpreter (cases, programs, random programs, matrices)
 ├── check_invariance.py  Changes of the cases that must not change their results
 ├── check_damage.py      Damaged cases: an error with a place or code that the assembler accepts

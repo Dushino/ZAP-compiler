@@ -196,7 +196,7 @@ class Resolver:
         ins.base = base
         ins.key = (base, off)
         ins.proc_local = (bool(ins.proc) and name.startswith(ins.proc + '$')
-                          and base.startswith(('__LVSLOT', '__BSSSLOT')))
+                          and base.startswith('__LVSLOT'))
 
 
 # Register / flag use and definition sets of an instruction.

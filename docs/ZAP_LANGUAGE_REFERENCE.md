@@ -3983,9 +3983,11 @@ there, locals `_PROC$NAME`, always in upper case. See
 
 ### Memory Layout
 
-- **Pointers** are always in zero-page; the 6502 needs them there for indirect access.
+- **Pointers** are in zero-page as long as there is room; the 6502 needs them there for indirect access (a pointer
+  in BSS is copied into zero-page for every access).
 - **Other scalars** (globals and locals) are placed in zero-page as long as there is room,
-  those that are used most first; the rest goes to BSS.
+  those that are used most first (a use inside a loop counts more, also the bound and the step of `for`); the rest
+  goes to BSS.
 - **Arrays and structs** are in BSS.
 - **Constant arrays, constant structs and strings** are in the program itself.
 

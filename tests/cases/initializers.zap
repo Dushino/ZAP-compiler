@@ -311,6 +311,14 @@ proc main()
 end
 ;; error 3:27: Initializer of constant data must be a constant expression
 
+;; case unused-local-constant-with-variable  rule: CONST-1, CONST-8
+; The same for a local constant that nothing uses.
+word w
+proc main()
+    const byte table[2] = {w, 1}
+end
+;; error 4:28: Initializer of constant data must be a constant expression
+
 ;; case lists-of-computed-values  rule: ARR-5
 ; Values that are known at run time only.
 byte x = 5

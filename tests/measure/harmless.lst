@@ -14,10 +14,6 @@ codegen_expr.py | CodeGen._eliminate_dead_after_jump | i += 1 | delete the state
     The loop then begins with the line of the jump itself and skips it: it is neither a label nor an equate.
 codegen_expr.py | CodeGen._emit_call_args | if arg_sym.type.base == "BYTE" and not arg_sym.type.is_pointer and not arg_sym.is_array: | opposite condition
     The general way below gives the same code for a BYTE variable, and nothing wider can be passed to a BYTE parameter.
-codegen_expr.py | CodeGen._for_end_operand | if end_width == 4: | 4 -> 5
-    The variable was declared by _predeclare_for_loop_temps() already; this declaration only finds it.
-codegen_expr.py | CodeGen._for_end_operand | if end_width == 4: | opposite condition
-    The variable was declared by _predeclare_for_loop_temps() already; this declaration only finds it.
 codegen_expr.py | CodeGen._gen_switch._match_chain | if count > 1 and lo != shift: | 1 -> 2
     A test covers one value or a range of at least _RANGE_MIN (3) values: count > 1 and count > 2 are the same.
 codegen_expr.py | CodeGen._gen_switch._match_chain | self.emit(f"\tCMP #${(count if count > 1 else lo - shift) & 0xFF:02X}") | 1 -> 2
@@ -28,8 +24,6 @@ codegen_expr.py | CodeGen._gen_switch._match_chain | carry = False | False -> Tr
     _case_ranges() puts the ranges first: no range follows a single value, so the carry behind it is never read.
 codegen_expr.py | CodeGen._gen_jump_table | if span > 128 or 2 * span + self._TABLE_CODE[self.is_65c02] > 4 * len(lows) + 3: | 3 -> 4
     Both sides are odd (2 × span + an odd size of the code, 4 × values + 3): "> 4 × values + 4" is the same test.
-codegen_expr.py | CodeGen._initialized_data | if t.base != "BYTE" or t.is_pointer: | without operand 2 of 'or'
-    The semantic analysis rejects a string for any other type ("String only allowed for byte array").
 codegen_expr.py | CodeGen._label_plus | return f"{label}+{off}" if off > 0 else f"{label}-{-off}" | Gt -> GtE
     The offset 0 has returned above.
 codegen_expr.py | CodeGen._movable_cases | return frozenset(lbl for k, lbl in enumerate(labels) if leaves(k) and (k == 0 or leaves(k - 1))) | without operand 1 of 'or'
@@ -39,8 +33,6 @@ codegen_expr.py | CodeGen._small_array_layout | if not dims or any(d is None or 
     An array has at least one dimension.
 codegen_expr.py | CodeGen._walk | self.emit("\tINY" if k > at else "\tDEY") | Gt -> GtE
     The loop runs abs(k - at) times, so not at all when they are equal.
-codegen_expr.py | CodeGen.emit | if not self._in_asm_block and line.startswith("\t") and ("+" in line or "-" in line): | without operand 2 of 'and'
-    Lines without a tab are labels, equates and comments: offsets like +1+2 are never in them.
 codegen_expr.py | CodeGen.emit_equate | pad = max(1, self._EQUATE_ALIGN - len(name)) | 1 -> 2
     Number of spaces in front of the = of an equate.
 codegen_expr.py | CodeGen.gen_proc | if getattr(proc.ast, 'pure_asm', False): | False -> True
@@ -182,20 +174,8 @@ codegen_loops.py | LoopCodegen._for_range | rng.top = rng.first if rng.first is 
 codegen_loops.py | LoopCodegen._gen_countdown | cg.emit(f"\tLDA {source}") | delete the statement #3
     Only for passes "end" of one byte, which come only behind the entry test n != 0 of gen_for(): it has just loaded n into A
     (with -O1 the load goes anyway).
-compiler_pipeline.py | _format_assembly | if is_block_start(ln) and out and not in_asm_block and not _was_asm_cooldown: | without operand 1 of 'and'
-    Only empty lines and divider comments of the output change.
 compiler_pipeline.py | _move_equates_up | if names.get(name, -1) > i: | 1 -> 2
     Line numbers are never negative, so -2 means "not found" as well.
-compiler_pipeline.py | _predeclare_for_loop_temps.next_for_name | for_id += 1 | 1 -> 2
-    Only the numbers in the names of hidden variables change.
-compiler_pipeline.py | _predeclare_for_loop_temps.scan_stmts | step_expr = st.step if st.step is not None else IntLiteral(1) | 1 -> 2
-    Only the question whether the step is a constant matters here, not its value.
-compiler_pipeline.py | _sym_size | if sym.type.is_struct and sym.type.struct_info: | without operand 1 of 'and'
-    Only struct types have a struct_info.
-compiler_pipeline.py | share_locals_liveness | if contexts is not None and contexts.handlers: | without operand 2 of 'and'
-    Without handlers all routines belong to one context, so there is no pair of contexts.
-compiler_pipeline.py | share_locals_liveness._add_sibling_edges_for_call | continue | delete the statement
-    Without a nested call the loops below have nothing to do.
 compiler_pipeline.py | _fill_default_args.default_value | elif values[key] is None and params[name][index].default_value is not None: | without operand 2 of 'and'
     A parameter without a default value raises in fill() at its first omitted argument, so no second request for it
     finds the value None that this test means (a default value that depends on itself).
@@ -203,10 +183,6 @@ compiler_pipeline.py | _warn_recursion | by_statement.setdefault(id(node), (node
     A local id has exactly one "::" (ROUTINE::NAME): a split into two or three parts gives the same second part.
 label_cleanup.py | cleanup_labels | in_asm_block = False | False -> True
     Unused labels behind an ASM block stay in the text; a label produces no code.
-parser.py | Parser.parse_if | line_text: str = self.source_lines[start_line-1] if 1 <= start_line <= len(self.source_lines) else "" | 1 -> 2 #2
-    The text of the line is only used in comments of the generated code.
-parser.py | Parser.parse_lvalue | next_tok.line == self.cur.line: | without operand 3 of 'and'
-    This is the target of an assignment: a ^ in front of an operand is an error there in any case.
 parser.py | Parser.parse_program | while self.cur.type != TOK_EOF and not (self.cur.type == TOK_KEYWORD and self.cur.value == "END"): | without operand 2 of 'and' #4
     The first pass only collects names: it goes on with the next token in any case.
 parser.py | Parser._lvalue_postfixes | if self.cur.type == TOK_OP and self.cur.value == "]": | without operand 1 of 'and'
@@ -215,8 +191,6 @@ parser.py | Parser._lvalue_postfixes | if self.cur.type == TOK_OP and self.cur.v
     ']' is always an operator token.
 parser.py | Parser._lvalue_postfixes | if self._is_field_dot(1): | 1 -> 2
     Without the look-ahead, ^ is taken as a dereference and .field as a field of it: the same tree.
-parser.py | Parser._lvalue_postfixes | node = FieldAccess(DerefExpr(node, line=ptr_line, col=ptr_col, filename=self.filename), field_name, is_deref=True, line=field_line, col=field_col, filename=self.filename) | True -> False
-    The type check, the checks of constants and the code generator treat p^.field the same with either flag.
 parser.py | Parser._expr_postfixes | if self.cur.type == TOK_OP and self.cur.value == "]": | without operand 1 of 'and'
     ']' is always an operator token.
 parser.py | Parser._expr_postfixes | if self.cur.type == TOK_OP and self.cur.value == "]": | without operand 2 of 'and'
@@ -376,8 +350,6 @@ symbols.py | Symbol | is_keep: bool = False           # #KEEP - don't dead-strip
 symbols.py | Symbol | export: bool = False            # #EXPORT - force export even from non-module | False -> True
     Only declarations have #EXPORT, the declaration analyzer passes it. The other global symbols are the RETBUF_ buffers of struct
     results: in ZAP_EXPORTS a data label changes nothing, asm_flow uses the list for code that may be entered from outside.
-sema.py | _const_sizeof | registry: StructRegistry = cast(StructRegistry, struct_registry or _from_global_symtab(symtab, 'struct_registry')) | without operand 1 of 'or'
-    There is one registry of structs: a caller passes the same one that the global symbol table has.
 constfold.py | fold_expr | r = IntLiteral(64, width=const_width(r)) | 64 -> 65
     Every count from the width of the expression on gives 0; 65 is such a count, too (only the number in the code differs).
 constfold.py | fitting_value | text = f"{value} does not fit in {kind} (-{top // 2 + 1} to {top})" if value < 0 else f"{value} (0x{value:X}) does not fit in {kind} (0-{top})" | Lt -> LtE
@@ -546,3 +518,22 @@ symbols.py | Symbol | zp_priority: int = 0            # Loop-weighted frequency 
     All priorities start at the same value: their order stays the same.
 sema_routine.py | RoutineAnalyzer.analyze.on_call_stmt | validate_expr(CallExpr(st.name, st.args, st.line, st.col, st.filename), st) | delete the statement
     The code generator type checks the call again (tc_check in gen_stmt) and reports the same error at the same place (ToDo: such checks of the code generator as asserts).
+compiler_pipeline.py | share_locals_liveness.class_for | return sym.type.is_pointer, sym.is_array, sym.type.is_struct and not sym.type.is_pointer, sym.size | without operand 2 of 'and'
+    Pointers to structs become a class of their own: fewer locals share a slot, pointers stay in zero page either way;
+    two locals that are live at the same time never share one.
+compiler_pipeline.py | prioritize_for_zeropage.visit | here: int = 10 ** min(depth, 3) | 10 -> 11
+    The weights are an estimate: another base orders the variables of every program of the tests the same way (a use in
+    a loop still counts much more than one outside).
+compiler_pipeline.py | prioritize_for_zeropage.visit | here: int = 10 ** min(depth, 3) | 3 -> 4
+    Only uses inside of four or more nested loops count more; the cap only keeps the numbers small.
+compiler_pipeline.py | prioritize_for_zeropage.visit | inside: int = 10 ** min(depth + loop, 3) | 10 -> 11
+    The weights are an estimate: another base orders the variables of every program of the tests the same way (a use in
+    a loop still counts much more than one outside).
+compiler_pipeline.py | prioritize_for_zeropage.visit | inside: int = 10 ** min(depth + loop, 3) | 3 -> 4
+    Only uses inside of four or more nested loops count more; the cap only keeps the numbers small.
+compiler_pipeline.py | prioritize_for_zeropage | visit(_routine_stmts(r.ast), 0, r.symtab) | 0 -> 1
+    Every use counts ten times more, the order stays (only loops nested three times count like those nested twice).
+compiler_pipeline.py | compile_program | outside |= program.exports & ( | delete the statement
+    With --module only what a constructor or #KEEP reaches stays in the program (prune_unused), and -O1 assumes nothing
+    about the registers at the entry of a routine from its callers: the names that unknown callers may use change no code
+    of today's optimiser (ZAP_EXPORTS, asm_flow); the line keeps a module right when it ever does.

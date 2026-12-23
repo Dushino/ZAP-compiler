@@ -169,6 +169,12 @@ class Symbol:
         prefix = "__" if self.is_generated else "_"
         return f"{prefix}{self.name.upper()}"
     
+    # Bytes of its storage.
+    @property
+    def size(self) -> int:
+        """An array: all its elements."""
+        return self.get_total_array_size() if self.is_array else self.type.width
+
     # Size of an array in bytes.
     def get_total_array_size(self) -> int:
         """Only for arrays: sema has replaced a [] by the size of the initializer."""

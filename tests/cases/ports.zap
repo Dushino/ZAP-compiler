@@ -612,3 +612,20 @@ end
 ;; compile
 ;; code main =1 ^\s*LDA\s+_CHIP$
 ;; code main =1 ^\s*LDA\s+_CHIP\+1$
+
+;; case assignment-to-itself-is-performed  rule: VOL-1, VOL-6
+; P = P reads and writes the port, v = v the volatile variable, w = w the variable at a fixed address
+port byte P @ $0600
+volatile byte v = 3
+word w @ $0610
+proc main()
+    P = P
+    v = v
+    w = w
+end
+;; expect v = 3
+;; code main =1 ^\s*LDA _P$
+;; code main =1 ^\s*STA _P$
+;; code main =1 ^\s*LDA _V$
+;; code main =1 ^\s*STA _V$
+;; code main =1 ^\s*STA _W\+1$

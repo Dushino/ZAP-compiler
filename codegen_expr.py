@@ -15,7 +15,7 @@ from typing import Any, Callable, Iterable, Iterator, Literal, NoReturn, Sequenc
 from version import __version__
 from constfold import const_is_true, const_value, const_width, fitting_value, fold_expr
 from constsubst import subst_const
-from symbols import FOR_TEMP, StructInfo, StructFieldInfo, Symbol, SymbolTable, SemType, StructRegistry, find_enum, for_temp_name
+from symbols import FOR_TEMP, StructInfo, StructFieldInfo, Symbol, SymbolTable, SemType, StructRegistry, find_enum
 from sema_types import ExprKind, ExprType
 from ast_nodes import (
     BinOp,
@@ -49,6 +49,10 @@ from sema_routine import AnalyzedProc, AnalyzedFunc
 
 from errors import SemanticError
 
+# Markers of the layout (compiler_pipeline._format_assembly): two blank lines in their place, a divider, too, for a routine.
+FOOTER_MARK = "; __ZAPC_FOOTER_BLOCK__"       # in front of a runtime routine at the end
+ROUTINE_MARK = "; __ZAPC_ROUTINE__"           # in front of a procedure or function
+
 
 
 # Bytes in memory that no expression of the program can name: the destination of byte-wise code.
@@ -79,7 +83,6 @@ class CodeGen:
         self.tc: ExprTypeChecker = type_checker
         self.struct_registry: StructRegistry = struct_registry or StructRegistry()
         self.code: list[str] = []
-        self.for_id = 0
         # Map id(ForStmt) -> set[str] of pre-declared temp names; set by compiler_pipeline
         self.for_temp_map: dict[int, set[str]] | None = None
         # What can change a variable; set by compiler_pipeline
@@ -94,7 +97,6 @@ class CodeGen:
         self._on_trial: bool = False
         self.touches_memory: set[str] = set()           # routines that write their locals or temporaries
         # True while the lines of a user ASM block are emitted (no rewriting of operands)
-        self._in_asm_block: bool = False
         # id(operand) -> promoted type of a comparison operand (see _promote_compare_operands)
         self._promoted_operands: dict[int, ExprType] = {}
         # True while code of an access to volatile data through a pointer is emitted
@@ -142,11 +144,9 @@ class CodeGen:
         self.proc_src = self.debug.get("proc_src", {})
         # Track current statement source info for error reporting
         self.current_stmt_info: tuple[str, int, int, str] | None = None
-        # Track fixed-address variables (hardware registers) - never optimize these
-        self.fixed_address_labels: set[str] = set()
-        # Track PORT variables (hardware port-mapped) - never optimize these
+        # asm names of ports, and of all volatile memory: VOLATILE, PORT and fixed-address variables (set by compile_program
+        # before any code is generated)
         self.port_labels: set[str] = set()
-        # asm names of VOLATILE / PORT / fixed-address variables (filled by assign_zeropage)
         self.volatile_labels: set[str] = set()
         # Track current function return type for narrowing WORD to BYTE
         self.current_func_return_type: str | None = None
@@ -218,13 +218,6 @@ class CodeGen:
         """
         return f"{self.internal_label_prefix}{name}"
 
-    def new_for_var(self, base: str) -> str:
-        """Helper for new for var.
-        Internal helper used during code generation.
-        """
-        self.for_id += 1
-        return for_temp_name(base, self.for_id)
-
     # FOR-loop bound/step as used by codegen: the folded IntLiteral when constant, else expr.
     @staticmethod
     def for_loop_operand(expr: Expr, symtab: SymbolTable, width: int = 2) -> Expr:
@@ -278,19 +271,7 @@ class CodeGen:
         if self._for_operand_direct(end_expr, cast(SymbolTable, self.current_symtab), stmt,
                                     self.writes):
             return end_expr
-        end_name: str = self._get_for_temp_name(stmt, "END")
-        end_t: ExprType = self.tc_check(stmt.end)
-        var_t: ExprType = self.tc_check(stmt.var)
-        end_is_word: bool = (
-            var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or
-            end_t.sem_type.base == "WORD" or end_t.sem_type.is_pointer
-        )
-        end_width: int = max(var_t.sem_type.width, end_t.sem_type.width)
-        if end_width == 4:
-            self._declare_temp(end_name, "LONG")
-        else:
-            self._declare_temp(end_name, "WORD" if end_is_word else "BYTE")
-        end_var = Identifier(end_name)
+        end_var = Identifier(self._get_for_temp_name(stmt, "END"))
         self.gen_assign(end_var, stmt.end)
         return end_var
 
@@ -303,19 +284,7 @@ class CodeGen:
         if self._for_operand_direct(step_expr, cast(SymbolTable, self.current_symtab), stmt,
                                     self.writes):
             return step_expr
-        step_name: str = self._get_for_temp_name(stmt, "STEP")
-        var_t: ExprType = self.tc_check(stmt.var)
-        step_t: ExprType = self.tc_check(stmt.step)
-        step_is_word: bool = (
-            var_t.sem_type.base == "WORD" or var_t.sem_type.is_pointer or
-            step_t.sem_type.base == "WORD" or step_t.sem_type.is_pointer
-        )
-        step_width: int = max(var_t.sem_type.width, step_t.sem_type.width)
-        if step_width == 4:
-            self._declare_temp(step_name, "LONG")
-        else:
-            self._declare_temp(step_name, "WORD" if step_is_word else "BYTE")
-        step_var = Identifier(step_name)
+        step_var = Identifier(self._get_for_temp_name(stmt, "STEP"))
         self.gen_assign(step_var, stmt.step)
         return step_var
 
@@ -345,22 +314,17 @@ class CodeGen:
         end_t: SemType = self.tc_check(end_var).sem_type
         return not end_t.is_pointer and end_t.width == 1
 
+    # The hidden variable of a FOR loop for its bound (END) or step (STEP).
     def _get_for_temp_name(self, stmt, base: str) -> str:
-        """Return the pre-declared FOR-loop temp name for this statement.
+        """compiler_pipeline._predeclare_for_loop_temps() has declared it with the same predicate (for_operand_needs_temp),
+        so that the liveness analysis sees it."""
+        return next(n for n in cast(dict, self.for_temp_map)[id(stmt)] if n.startswith(f"{FOR_TEMP}{base}_"))
 
-        Looks up the name from for_temp_map (pre-declared by compiler_pipeline
-        in _predeclare_for_loop_temps) to ensure the name matches the one used
-        for slot allocation.  Falls back to new_for_var() when the map is absent
-        or has no entry for this statement (e.g. during isolated testing).
-        """
-        if self.for_temp_map is not None:
-            temp_names = self.for_temp_map.get(id(stmt))
-            if temp_names:
-                prefix = f"{FOR_TEMP}{base}_"
-                for n in temp_names:
-                    if n.startswith(prefix):
-                        return n
-        return self.new_for_var(base)
+    # Type of the hidden variable of a FOR loop that holds its bound or step.
+    @staticmethod
+    def for_temp_type(var_t: SemType, operand_t: SemType) -> str:
+        """The wider of the variable and the value: a pointer counts as a word."""
+        return {1: "BYTE", 2: "WORD", 4: "LONG"}[max(var_t.width, operand_t.width)]
 
     def asm_symbol_name(self, name: str) -> str:
         """Helper for asm symbol name.
@@ -1415,7 +1379,7 @@ class CodeGen:
         self.emit(f"; Command: {cmd}")
         if self.pruned_procs:
             removed: str = ", ".join(sorted(self.pruned_procs))
-            self.emit(f"; Optimized out unused procedures (definitions and calls removed): {removed}")
+            self.emit(f"; Unused routines that are left out: {removed}")
         self.emit("; ==============================")
         self.emit("")
         # Names that code outside of this program can use: a comment for the optimizer (asm_flow.py), which
@@ -1468,7 +1432,7 @@ class CodeGen:
         """16-bit length byte copy routine for arrays larger than 255 bytes."""
         if not self.copy_bytes16_needed:
             return
-        self.emit("; __ZAPC_FOOTER_BLOCK__")
+        self.emit(FOOTER_MARK)
         self.emit("; ------------------------------")
         self.emit("; 16-bit byte copy routine")
         self.emit("; Inputs: TMP0/TMP0+1=src, TMP2/TMP2+1=dst, TMP4=count_lo, TMP4+1=count_hi")
@@ -1507,7 +1471,7 @@ class CodeGen:
 
         self.used_temps.update({"TMP0", "TMP1", "TMP2", "TMP3"})
 
-        self.emit("; __ZAPC_FOOTER_BLOCK__")
+        self.emit(FOOTER_MARK)
         self.emit("; ------------------------------")
         self.emit("; MEMCMP: compare up to 255 bytes at two addresses")
         self.emit("; Inputs: TMP0/TMP0+1=addr1, TMP2/TMP2+1=addr2, X=len (1..255)")
@@ -1771,7 +1735,7 @@ class CodeGen:
         """Up to 4 bytes are copied one by one, up to 256 in a loop, which is shorter than a call with
         its arguments: up to 128 bytes it counts down (without a comparison), except for volatile
         objects.  COPY_BYTES16 takes the length in TMP4/TMP4+1."""
-        hardware = self.volatile_labels | self.port_labels | self.fixed_address_labels
+        hardware = self.volatile_labels
         ordered: bool = self._volatile_access or any(
             place[0] == "$" or re.split(r"[+\-]", place)[0] in hardware for place in (src, dst))
         static: bool = "(" not in (src[0], dst[0])
@@ -2884,11 +2848,9 @@ class CodeGen:
             uniq[s.asm_name()] = s
         all_vars = list(uniq.values())
         
-        # Reset per-symbol ZP placement hints; collect volatile memory for the optimisers
+        # Reset per-symbol ZP placement hints
         for sym in all_vars:
             sym.in_zeropage = False
-            if sym.is_volatile or sym.is_port or sym.address is not None:
-                self.volatile_labels.add(sym.asm_name())
 
         # ZP budget: available bytes = 256 - zp_start.
         # zp_start is the first usable ZP address (from -cfg or -ZPSTART).
@@ -3116,11 +3078,6 @@ class CodeGen:
             self.emit("\n; Fixed-address variables")
             for sym in fixed:
                 self.emit_equate(sym.asm_name(), f"${sym.address:04X}")
-                # Track fixed-address labels to prevent peephole optimization
-                self.fixed_address_labels.add(sym.asm_name())
-                # Also track PORT variables separately for future optimization strategy changes
-                if getattr(sym, "is_port", False):
-                    self.port_labels.add(sym.asm_name())
             self.emit("")
 
         # Constants (scalar consts)
@@ -3590,7 +3547,7 @@ class CodeGen:
         Rewrites internal names and tracks usage.
         """
         line = self._rewrite_internal_names(line)
-        if not self._in_asm_block and line.startswith("\t") and ("+" in line or "-" in line):
+        if line.startswith("\t") and ("+" in line or "-" in line):
             line = self._canonical_offsets(line)
         if self._volatile_access and self._INDIRECT_RE.match(line):
             line = f"{line}\t{VOLATILE_MARK}"
@@ -4819,7 +4776,7 @@ class CodeGen:
         label, _pointer, _off, terms = self._analyse_location(e)
         size: int = 2 if t.sem_type.is_pointer else t.sem_type.width
         others = [x for n, x in enumerate(exprs) if not same[n] and (n == len(exprs) - 1 or same[-1])]
-        if (not terms or size < 2 or label is not None and label in self.port_labels | self.volatile_labels
+        if (not terms or size < 2 or label is not None and label in self.volatile_labels
                 or not all(self._is_out_of_reach(x, label is None) for x in others)):
             return None
         # a large array with an index variable: Y keeps the low byte of index * size (_gen_split_index())
@@ -5479,7 +5436,7 @@ class CodeGen:
         A WORD index only with elements of 2 bytes and an element of 4 or 8 bytes only with an index in memory,
         otherwise the sum is shorter."""
         if (scale not in (1, 2, 4, 8) or width > scale or self._volatile_access
-                or label in self.port_labels | self.volatile_labels):
+                or label in self.volatile_labels):
             return None
         shifts: int = scale.bit_length() - 1
         byte_index: bool = self._is_byte_index(index) and not self._expr_may_overflow(index)
@@ -6998,13 +6955,12 @@ class CodeGen:
         """Generate assignment code for an lvalue and rhs.
         Handles arrays, structs, and scalar stores.
         """
-        # Early exit: self-assignment (x = x) has no effect
-        if isinstance(lhs, Identifier) and isinstance(rhs, Identifier) and lhs.name == rhs.name:
+        # Early exit: self-assignment (x = x) has no effect, except for volatile memory (VOL-1, also ports and fixed addresses)
+        if (isinstance(lhs, Identifier) and isinstance(rhs, Identifier) and lhs.name == rhs.name
+                and not cast(SymbolTable, self.current_symtab).lookup(lhs.name).is_volatile):
             return
         
         # Apply constant substitution and folding to RHS
-        from constsubst import subst_const
-        from typing import cast
         rhs = subst_const(rhs, cast(SymbolTable, self.current_symtab))
         rhs = fold_expr(rhs)
 
@@ -7487,16 +7443,7 @@ class CodeGen:
         self.current_symtab = cast(SymbolTable, proc.symtab)
         self.tc.symtab = proc.symtab
 
-        # Emit procedure source comment
-        pinfo = self.proc_src.get(proc.ast.name)
-        if pinfo:
-            if len(pinfo) == 3:
-                fname, line, text = pinfo
-            else:
-                fname, line, _col, text = pinfo
-            self.emit(f"\n; {fname} {line}: {text}")
-        self.emit("; -- Procedure " + proc.ast.name + " --")
-        self.emit(f"{self.asm_symbol_name(proc.ast.name)}:")
+        self._emit_routine_head("Procedure", proc.ast.name)
 
         # Emit parameter name equates for inline assembly references
         proc_specs: list[tuple[str, int, object, SemType]] | None = self.proc_param_specs.get(proc.ast.name)
@@ -7528,7 +7475,7 @@ class CodeGen:
 
         # Pure-asm proc: emit body verbatim after equates, no RTS
         if getattr(proc.ast, 'pure_asm', False):
-            self._emit_pure_asm_body(proc.ast.asm_body)
+            self._emit_user_asm(proc.ast.asm_body)
         else:
             # body (dead-store pre-pass removes consecutive overwrites of same scalar)
             for stmt in self._elim_dead_stores(body):
@@ -7578,19 +7525,29 @@ class CodeGen:
             resolved.append((i, pname, width, sem_type, cast(Expr, arg)))
         return resolved
 
-    def _emit_pure_asm_body(self, asm_body: str) -> None:
-        """Emit a raw assembly body verbatim, indenting instructions and leaving labels flush."""
-        self.emit("; ASM_BLOCK_BEGIN")
-        for asm_line in asm_body.splitlines():
-            sl = asm_line.strip()
-            if not sl:
-                self.emit("")
-            elif sl.endswith(":") or (sl.split() and ":" in sl.split()[0]):
-                self.emit(sl)
-            else:
-                self.emit(f"\t{sl}")
-        self.emit("; ASM_BLOCK_END")
+    # The head of a routine: the source line of its declaration, its kind and name, its label.
+    def _emit_routine_head(self, kind: str, name: str) -> None:
+        """kind: Procedure or Function; a copy of a routine (#COPY) has no source line of its own."""
+        info: tuple[str, int, int, str] | None = self.proc_src.get(name)
+        self.emit(ROUTINE_MARK)
+        if info:
+            self.emit(f"; {info[0]} {info[1]}: {info[3]}")
+        self.emit(f"; -- {kind} {name} --")
+        self.emit(f"{self.asm_symbol_name(name)}:")
+
+    # The text of a user: an asm block or the body of an #asm routine (ASM-1, BLOCK-1, BLOCK-2).
+    def _emit_user_asm(self, text: str) -> None:
+        """Labels flush, the rest behind a tab; behind it the code segment is selected again."""
+        lines: list[str] = [line.strip() for line in text.splitlines()]
+        self._emit_verbatim([line if not line or ":" in line.split()[0] else f"\t{line}" for line in lines])     # (label: flush)
         self.emit(f'\t.segment "{self.seg_code}"')
+
+    # Lines that are written as the user wrote them, between the markers that keep the optimiser away.
+    def _emit_verbatim(self, lines: list[str]) -> None:
+        """Not through emit(): it renames TMP0, MUL16 … and folds offsets, which would change the text of the user."""
+        self.emit("; ASM_BLOCK_BEGIN")
+        self.code.extend(lines)
+        self.emit("; ASM_BLOCK_END")
 
     def _emit_param_name_equates(self, callee_name: str, specs: list[tuple[str, int, object, SemType]]) -> None:
         """Emit equate declarations for parameter names to their actual storage locations.
@@ -8058,21 +8015,7 @@ class CodeGen:
         self.emit_src_comment_for_stmt(stmt)
 
         if isinstance(stmt, AsmBlock):
-            self.emit("; ASM_BLOCK_BEGIN")
-            self._in_asm_block = True  # user code is emitted verbatim (no operand rewriting)
-            for line in stmt.text.splitlines():
-                stripped = line.strip()
-                if not stripped:
-                    self.emit("")
-                elif stripped.endswith(":") or ":" in stripped.split()[0]:
-                    # Label line (label: or label: instruction) — no leading tab
-                    self.emit(stripped)
-                else:
-                    # Instruction — add tab indentation
-                    self.emit(f"\t{stripped}")
-            self._in_asm_block = False
-            self.emit("; ASM_BLOCK_END")            
-            self.emit(f'\t.segment "{self.seg_code}"')
+            self._emit_user_asm(stmt.text)
             return
 
         # Compile-time diagnostic directives: .error/.warning/.info
@@ -8247,8 +8190,7 @@ class CodeGen:
             self.current_func_return_buf = None
             self.current_func_return_struct = None
 
-        self.emit("; -- Function " + func.ast.name + " --")
-        self.emit(f"{self.asm_symbol_name(func.ast.name)}:")
+        self._emit_routine_head("Function", func.ast.name)
 
         # Emit parameter name equates for inline assembly references
         func_specs: list[tuple[str, int, object, SemType]] | None = self.func_param_specs.get(func.ast.name)
@@ -8272,7 +8214,7 @@ class CodeGen:
 
         # Pure-asm func: emit body verbatim after equates, no return sequence
         if getattr(func.ast, 'pure_asm', False):
-            self._emit_pure_asm_body(func.ast.asm_body)
+            self._emit_user_asm(func.ast.asm_body)
         else:
             # body (dead-store pre-pass removes consecutive overwrites of same scalar)
             for stmt in self._elim_dead_stores(func.ast.body):
@@ -8517,9 +8459,7 @@ class CodeGen:
     # The bytes of a file between the routines (.incbin outside of routines, DIR-8).
     def emit_incbin(self, filename: str) -> None:
         """They stand behind the RTS of a routine, where nothing jumps to: the markers of a user block keep the optimiser away."""
-        self.emit("; ASM_BLOCK_BEGIN")
-        self.emit(f'.incbin "{filename}"')
-        self.emit("; ASM_BLOCK_END")
+        self._emit_verbatim([f'.incbin "{filename}"'])
 
     # Branch on the truth value (non-zero) of an expression of any width.
     # Make Z and N reflect A when the code emitted so far does not guarantee it.

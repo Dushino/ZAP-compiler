@@ -321,6 +321,55 @@ proc main()
 end
 ;; expect r = 3
 
+;; case kept-function-keeps-what-it-calls  rule: MODIF-2, MODIF-3
+; Nothing calls kept(): it stays, and with it helper() and only_here, which only kept() uses
+;; code * =1 ^_KEPT:
+;; code * =1 ^_HELPER:
+;; code * =1 ^_ONLY_HERE:
+byte r
+byte only_here
+func byte helper()
+    return only_here
+end
+func byte kept() #keep
+    return helper()
+end
+proc main()
+    r = 1
+end
+;; expect r = 1
+
+;; case routines-that-a-function-reaches-through-a-procedure  rule: MODIF-3
+; f() calls the procedure p(), which calls g(); nothing else calls p() or g()
+byte r, s
+func byte g()
+    return 5
+end
+proc p()
+    s = g()
+end
+func byte f()
+    p()
+    return s + 1
+end
+proc main()
+    r = f()
+end
+;; expect r = 6, s = 5
+
+;; case function-hidden-by-a-local-is-left-out  rule: MODIF-3
+; The local f hides the function f, which nothing calls
+;; code * =0 ^_F:
+byte s
+func byte f()
+    return 1
+end
+proc main()
+    byte f = 2
+    s = -f
+end
+;; expect s = 254
+
 ;; case kept-routine-called-from-outside  rule: MODIF-6
 ; The asm block calls add() with another value than the ZAP call; -O1 must not use the value of its ZAP callers.
 byte r1, r2
@@ -1587,3 +1636,105 @@ proc f()
     x = State.Gone
 end
 byte x
+
+;; case zero-page-for-the-variable-in-the-loop  rule: PROG-2
+; One byte of zero page is left for globals: hot, which the loop uses, gets it; cold is declared first and used once
+;; flags -ZPSTART 0xFE
+byte cold, hot = 0, r
+proc main()
+    byte i
+    cold = 1
+    for i = 0 to 10
+        hot += i
+    end
+    r = hot + cold
+end
+;; expect cold = 1, r = 46
+
+;; case zero-page-for-the-step-of-a-loop  rule: PROG-2, FOR-6
+; s is read in every pass of the loop: it gets the byte of zero page before cold, which is used three times outside of it
+;; flags -ZPSTART 0xFE
+byte cold, s = 3, r
+proc main()
+    byte i
+    cold = 1
+    cold += 1
+    r = cold
+    for i = 0 to 200 step s
+    end
+    r = i
+end
+;; expect cold = 2, r = 201
+
+;; case zero-page-for-the-start-of-an-inner-loop  rule: PROG-2
+; first is read in every pass of the outer loop: it gets the byte of zero page before cold, which is used three times
+;; flags -ZPSTART 0xFC
+byte cold, first = 2, r
+proc main()
+    byte i
+    byte n = 0
+    byte c = 0
+    cold = 1
+    cold += 1
+    r = cold
+    while n < 3
+        for i = first to 5
+            c += 1
+        end
+        n += 1
+    end
+    r = c
+end
+;; expect cold = 2, r = 9
+
+;; case zero-page-for-the-condition-of-a-loop  rule: PROG-2
+; lim is read in every pass: it gets the byte of zero page before cold
+;; flags -ZPSTART 0xFE
+byte cold, lim = 4, r
+proc main()
+    byte n = 0
+    cold = 1
+    cold += 1
+    r = cold
+    while n < lim
+        n += 1
+    end
+    r = n
+end
+;; expect cold = 2, r = 4
+
+;; case zero-page-for-a-pointer-of-an-asm-block  rule: PROG-2, PTR-14
+; q is used with (q),Y in the block, which works only in zero page: it gets the place before p, which the loop uses
+;; flags -ZPSTART 0xFB
+byte data[4] = {1, 2, 3, 4}
+byte ^p
+byte ^q
+byte r, s = 0
+proc main()
+    byte i
+    p = @data
+    q = @data
+    for i = 0 to 4
+        s += p[i]
+    end
+    asm
+        LDY #2
+        LDA (_Q),Y
+        STA _R
+    end
+end
+;; expect r = 3, s = 10
+
+;; case loop-pointer-gets-what-is-left-of-the-zero-page  rule: PROG-2
+; The hidden pointer of the loop only makes it faster: hot keeps its byte of zero page, the loop goes without the pointer
+;; flags -ZPSTART 0xFA
+byte big[600]
+byte hot = 0
+proc main()
+    word i
+    for i = 0 to 600
+        big[i] = 1
+        hot += 1
+    end
+end
+;; expect hot = 88

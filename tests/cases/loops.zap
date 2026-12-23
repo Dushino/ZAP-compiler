@@ -2695,3 +2695,46 @@ proc main()
     last_i = i
 end
 ;; expect last_i = 5, n = 2
+
+;; case step-in-a-variable-keeps-its-place  rule: FOR-6, DECL-10
+; The step is read in every pass; t, which the body writes, must not take its place
+byte r
+proc main()
+    byte s = 3
+    byte i
+    byte t
+    byte count = 0
+    for i = 0 to 20 step s
+        t = i * 2
+        count += 1
+    end
+    r = count
+end
+;; expect r = 7
+
+;; case loop-without-a-body-beside-a-parameter  rule: DECL-10, FOR-10
+; p is read behind the loop; the variable of the loop must not take its place
+byte r, s
+proc count(byte p)
+    byte i
+    for i = 0 to 9
+    end
+    r = p
+    s = i
+end
+proc main()
+    count(6)
+end
+;; expect r = 6, s = 9
+
+;; case bound-in-a-hidden-variable-in-a-small-zero-page  rule: FOR-6, PROG-2
+; The bound n + 3 is kept in a hidden local variable: it has its place in zero page like the other locals, before n and hot
+;; flags -ZPSTART 0xFE
+byte n = 5, hot = 0
+proc main()
+    byte i
+    for i = 0 to n + 3
+        hot += 1
+    end
+end
+;; expect hot = 8

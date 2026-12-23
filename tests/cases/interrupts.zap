@@ -1392,3 +1392,33 @@ proc main()
     end
 end
 ;; expect r = 1
+
+;; case routine-without-memory-of-its-own-shared-with-a-handler  rule: IRQ-11
+; set() changes only a global variable and needs no temporary: an interrupt during the call does no harm
+byte g
+proc set()
+    g = 1
+end
+proc vbi() #interrupt
+    set()
+end
+proc main()
+    set()
+end
+;; compile
+
+;; case routine-of-two-handlers  rule: IRQ-11
+byte g
+func byte triple(byte x)
+    return x * 3
+end
+proc vbi() #interrupt
+    g = triple(2)
+end
+proc dli() #interrupt
+    g = triple(3)
+end
+proc main()
+end
+;; warning 2:1: 'TRIPLE' is called by the interrupt handler 'VBI' and by 'DLI': an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
+;; compile

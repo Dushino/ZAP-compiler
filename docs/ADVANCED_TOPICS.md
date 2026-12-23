@@ -1898,7 +1898,7 @@ __MATH1:      .res 4    ; second operand
 
 ### Function Return Type Validation
 
-`FuncAnalyzer` in `sema_func.py` validates every `return` statement against the function's declared return type. The rules are:
+`RoutineAnalyzer` in `sema_routine.py` validates every `return` statement against the function's declared return type. The rules are:
 
 | Declared type | Return expression | Result |
 |---|---|---|
@@ -2295,7 +2295,7 @@ end
 1. **Liveness analysis**: for every procedure the compiler walks backwards through the statements and determines which locals still hold a value that will be read.
 2. **Interference graph**: two locals that are live at the same time get an edge. Locals that are live across a call get edges to all locals of the called procedure and of everything it calls.
 3. **Greedy coloring**: variables with the most conflicts first, each one gets the lowest color that no neighbor uses.
-4. **Slots**: variables with the same color share one slot `__LVSLOT_n` (arrays and structs `__BSSSLOT_n`).
+4. **Slots**: variables of one class (byte, word, pointer, array or struct of one size) with the same color share one slot `__LVSLOT_n`; a slot of arrays and structs is in BSS.
 
 ---
 

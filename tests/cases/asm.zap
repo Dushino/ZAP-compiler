@@ -125,3 +125,42 @@ __ZAP_mine:
 end
 ;; expect r = 1
 ;; code main =1 ^__ZAP_mine:
+
+;; case text-of-a-block-is-not-changed  rule: BLOCK-1
+; `#0` in a string and the names that the compiler uses for itself (TMP0, MUL16) stay as they are written, also when the
+; program uses the temporaries and the multiplication of the compiler
+byte r
+byte s
+word w = 300
+proc main()
+    w = w * w
+    asm
+        JMP over
+TMP0:
+        .byte "a#0", "MUL16"
+over:
+        LDA TMP0+2
+        STA _R
+        LDA TMP0+7
+        STA _S
+    end
+end
+;; expect r = 48, s = 54
+
+;; case byte-operator-in-front-of-a-sum  rule: ASM-1, BLOCK-1
+; ca65 takes the high byte of $1234 first and adds 1 to it: neither the body of a routine nor a block may get parentheses
+byte g
+byte h
+proc high_plus_one() #asm
+    LDA #>$1234+1
+    STA _G
+    RTS
+end
+proc main()
+    high_plus_one()
+    asm
+        LDA #>$1234+1
+        STA _H
+    end
+end
+;; expect g = $13, h = $13
