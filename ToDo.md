@@ -723,11 +723,17 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
     - [ ] The code generator type checks expressions again (`tc_check`) and so reports errors that sema missed: a check of sema
       that is left out changes nothing (on_call_stmt). Parts 9–12: a SemanticError in the code generator as an internal error,
       the `except SemanticError` around its tc_check calls away
-    - [ ] Random program seed 193 (`check_reference.py --random`, found 2026-12-23 in the checks of part 6, also with the
+    - [x] (DONE 2026-12-23: `check_stored_value()` evaluates in max(place, value), as the code does; `values.zap:shift-of-a-negative-number-in-a-word-expression-stored-in-a-byte`) Random program seed 193 (`check_reference.py --random`, found 2026-12-23 in the checks of part 6, also with the
       compiler of the last commit): `b = Place.FAR / ((-5 >> 7) | 1)` with a word enum member FAR = -2. The compiler takes the
       part `-5 >> 7` in its own width (byte: 1, CONST-13 "a part counts by its widest operand"), 65534 / 1 does not fit into
       the byte (CONST-11); the interpreter takes the part in the width of the whole expression (511) and accepts 128. The
       pieces alone agree. Decide by the rule, then correct the interpreter or the compiler, with a case
+    - [x] (DONE 2026-12-24: `_expr_postfixes` / `_lvalue_postfixes` behind `(e)^` and `(s).`, PTR-7, STRUCT-8; `pointers.zap:postfixes-behind-a-computed-address`, `…:second-caret-behind-a-computed-address-in-front-of-a-minus`, `…:exclusive-or-behind-a-computed-address`, `structs.zap:field-of-a-struct-in-parentheses`) Random program seed 394 (`check_reference.py --random 400`, found 2026-12-24): `!(pw - 1)^ ^ -grid[0][3]` is accepted
+      by the compiler as an exclusive or; the interpreter reads `^ -` behind `(pw - 1)^` as a second dereference (EXPR-21: only
+      behind a number literal is `^` always the exclusive or) and rejects it (PTR-2). The parser stops behind `(e)^` and
+      `(e)^.f`, in expressions and in targets: `x = (sp)^.a[1]`, `y = (sp)^.p^ + 1`, `(sp)^.p^ = 9`, `(sp)^.a[2] = 8` are
+      errors of the compiler (the interpreter accepts them); `x = (sp)^.p^` takes the `^` at the end of the line as an exclusive
+      or with the next statement. The postfixes behind `(e)^` go on like those behind a name, in any order
     - [ ] "not run" in the full sample: `_gen_rshift` (6543), `_gen_assign` WORD `v = v ± constant` (7265), `_byte_mem_operand` (8415), asm_flow `LoopPass._decided`
       (1060), asm_model `Resolver.resolve` (152): a case, or a proof that nothing reaches them and away with them
     - [x] (DONE 2026-12-23: 503 faults left after the simplifications, all noticed or harmless, see PROGRESS.md) Part 6 (2026-12-23): compiler_pipeline measured whole: 693 of 960 noticed; not run 28, nothing changed 197, code

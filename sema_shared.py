@@ -501,13 +501,14 @@ def check_stored_value(value, t: SemType, symtab, check, where: str = "") -> boo
             raise SemanticError(f"{where or 'Type mismatch: '}expected {shown_type(t)}, got {shown_type(value_t)}", node=value)
         return False
     value_t = check(value).sem_type             # the rules of the operators hold for a constant, too: LOWW(7) is an error
+    if value_t.is_struct and not value_t.is_pointer:
+        raise SemanticError(f"{where or 'Type mismatch: '}expected {shown_type(t)}, got {shown_type(value_t)}", node=value)
     try:
-        fitting_value(eval_const_expr(value, symtab, registry, width=t.width), t.width, value, where)
+        # (in the width of the expression, as the code computes it: the wider of the place and the value, CONST-13)
+        fitting_value(eval_const_expr(value, symtab, registry, width=max(t.width, value_t.width)), t.width, value, where)
         return True
     except NotConstantError:
         pass
-    if value_t.is_struct and not value_t.is_pointer:
-        raise SemanticError(f"{where or 'Type mismatch: '}expected {shown_type(t)}, got {shown_type(value_t)}", node=value)
     if t.width == 1:
         if isinstance(value, StringLiteral):
             raise SemanticError(f"{where}{'a' if where else 'A'} string is an address, it does not fit into a BYTE (one character is 'A')", node=value)

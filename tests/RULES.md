@@ -577,7 +577,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Field Access](../docs/ZAP_LANGUAGE_REFERENCE.md#field-access)
 
-- **STRUCT-8** (+-) `s.field` reads and writes a field, also a nested one; an unknown field is an error.
+- **STRUCT-8** (+-) `s.field` reads and writes a field, also a nested one and of a struct in parentheses (`(s).field`); an unknown field is an error.
 - **STRUCT-9** (-) A struct is not a number: it cannot be used in arithmetic, conditions, as an index or for a number parameter.
 
 ### [Array Fields](../docs/ZAP_LANGUAGE_REFERENCE.md#array-fields)
@@ -650,7 +650,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Parenthesized Pointer Dereference](../docs/ZAP_LANGUAGE_REFERENCE.md#parenthesized-pointer-dereference)
 
-- **PTR-7** (+-) `(p + n)^` is the data at a computed address, also as a target and with `.field`; `(p + n) = x` is an error.
+- **PTR-7** (+-) `(p + n)^` is the data at a computed address, also as a target; fields, elements and dereferences go on behind it as behind a name (`(p + n)^.next^.x`, `(p + n)^.a[i]`); `(p + n) = x` is an error.
 
 ### [Pointers Returned by Functions](../docs/ZAP_LANGUAGE_REFERENCE.md#pointers-returned-by-functions)
 

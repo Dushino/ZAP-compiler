@@ -475,3 +475,16 @@ proc main()
     l += 3
 end
 ;; expect b = 4, w = 1, l = 2
+
+;; case shift-of-a-negative-number-in-a-word-expression-stored-in-a-byte  rule: CONST-13, CONST-11
+; Place.FAR is a word: the expression is computed in 16 bits, -5 >> 7 is $FFFB >> 7 = 511 there, and 65534 / 511 = 128
+; fits into b (found by a random program of check_reference.py)
+enum word Place
+    NEAR = 300
+    FAR = -2
+end
+byte b
+proc main()
+    b = Place.FAR / ((-5 >> 7) | 1)
+end
+;; expect b = 128

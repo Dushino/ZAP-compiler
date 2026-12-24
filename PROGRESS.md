@@ -21,6 +21,20 @@
   stays, noticed by size and cycles), a struct declaration behind a statement, a local of a caller kept during a call from an
   `asm` block, a write-only port field of elements, 11 cases of the port directions.
 
+## Postfixes behind `(e)^` (2026-12-24)
+
+- Bug (random program 394 of `check_reference.py`): the parser stopped behind `(e)^` and `(e)^.f`, in expressions and in
+  targets. `(sp)^.a[1]`, `(sp)^.p^ + 1`, `(sp)^.p^ = 9` were errors, `x = (sp)^.p^` took the `^` at the end of the line as an
+  exclusive or with the next statement, and `(pw - 1)^ ^ -1` was an exclusive or (EXPR-21: a dereference, as behind a name).
+  Behind `(e)^`, and behind `(s)` a field, the postfixes go on as behind a name (PTR-7, STRUCT-8, as the grammar and the
+  interpreter have it); the reference said "only `.field`". 4 cases.
+
+## A constant checked in the width of the expression (2026-12-23)
+
+- Bug (random program 193 of `check_reference.py`): `check_stored_value()` evaluated a constant for its place in the width of
+  the place, the code computes it in the wider of the place and the value: `b = Place.FAR / ((-5 >> 7) | 1)` with a word
+  member FAR = -2 was rejected, the value is 128 (CONST-13). A struct value is reported before the constant is tried.
+
 ## Planted faults, condition 4, part 6 of 12: compiler_pipeline (2026-12-23)
 
 - compiler_pipeline measured whole: 693 of 960 noticed before; after the simplifications 503 faults are left in the file.

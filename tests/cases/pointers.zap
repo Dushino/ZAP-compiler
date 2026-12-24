@@ -619,6 +619,51 @@ proc main()
 end
 ;; expect cells = {1, 2, 9, 4}, r1 = 13, r2 = 11
 
+;; case postfixes-behind-a-computed-address  rule: PTR-7, LEX-14
+; behind (e)^ fields, elements and dereferences go on as behind a name, in expressions and in targets; the ^ at the end
+; of the line of r3 is a dereference (found by a random program of check_reference.py)
+struct Node
+    byte v
+    byte ^p
+    byte a[3]
+    Node ^next
+end
+byte cell = 40
+Node nodes[2] = {{10, @cell, {1, 2, 3}, 0}, {20, @cell, {4, 5, 6}, 0}}
+Node ^np = @nodes
+byte r1, r2, r3, r4
+proc main()
+    nodes[0].next = @nodes[1]
+    r1 = (np)^.next^.v
+    r2 = (np + 1)^.a[2]
+    (np)^.next^.a[0] = 9
+    (np + 1)^.p^ = 7
+    (np)^.a[1] = 8
+    r3 = (np)^.p^
+    r4 = nodes[1].a[0] + nodes[0].a[1]
+end
+;; expect r1 = 20, r2 = 6, r3 = 7, r4 = 17, cell = 7
+
+;; case second-caret-behind-a-computed-address-in-front-of-a-minus  rule: EXPR-21, PTR-2
+; ^ - behind (e)^ is another dereference, not the exclusive or (found by a random program of check_reference.py)
+word wa[2] = {1, 2}
+word ^pw = @wa[1]
+byte r
+proc main()
+    r = (pw - 1)^ ^ -1
+end
+;; error 6:19: Cannot dereference non-pointer
+
+;; case exclusive-or-behind-a-computed-address  rule: EXPR-21, LEX-14
+word wa[2] = {$1234, 2}
+word ^pw = @wa[1]
+word r1, r2
+proc main()
+    r1 = (pw - 1)^ ^ (-1)
+    r2 = (pw - 1)^ ^ $FF
+end
+;; expect r1 = $EDCB, r2 = $12CB
+
 ;; case computed-address-as-a-target  rule: PTR-7
 byte ^p
 proc main()

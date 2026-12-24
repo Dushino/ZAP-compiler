@@ -478,6 +478,7 @@ pointers:data-behind-a-constant-pointer                      126/156 132/158 117
 pointers:distance-of-two-arrays                              50/67 52/67 46/62 47/62
 pointers:element-behind-the-result-of-a-function             55/107 59/112 55/107 59/112
 pointers:element-of-a-pointer-array-to-a-local               47/114 47/114 39/88 39/88
+pointers:exclusive-or-behind-a-computed-address              101/157 103/159 86/129 92/137
 pointers:index-behind-a-computed-address                     102/209 104/212 100/207 102/210
 pointers:last-places-of-the-y-register                       560/77302 572/77866 487/69303 500/70469
 pointers:local-pointers-moved-and-read                       537/4037 544/4050 509/4230 512/3981
@@ -498,6 +499,7 @@ pointers:pointers-as-truth-values                            391/635 414/647 385
 pointers:pointers-compared-with-addresses-words-and-zero     135/162 144/162 127/157 133/157
 pointers:pointers-returned-by-functions                      343/23862 362/24627 318/20547 323/21894
 pointers:pointers-to-structs-in-every-place                  840/1964 864/1982 761/1811 775/1824
+pointers:postfixes-behind-a-computed-address                 147/427 153/434 135/405 141/412
 pointers:routine-whose-address-is-used-stays                 20/25 20/25 20/25 20/25
 pointers:store-behind-a-pointer-element-chosen-by-a-call     111/209 119/217 93/180 100/190
 pointers:structs-in-an-array-field                           163/255 163/255 156/247 156/247
@@ -891,6 +893,7 @@ structs:elements-in-a-loop                                   270/18093 280/18310
 structs:elements-of-a-large-array                            427/1078 435/1078 404/1036 417/1051
 structs:elements-of-a-small-array                            119/178 119/178 117/176 117/176
 structs:field-of-a-result                                    56/132 58/134 46/106 48/108
+structs:field-of-a-struct-in-parentheses                     56/77 56/77 53/73 53/73
 structs:fields-and-pointers                                  364/613 372/621 299/509 309/522
 structs:fields-of-elements                                   60/85 60/85 58/83 58/83
 structs:fields-without-gaps                                  81/114 81/114 81/114 81/114
@@ -919,5 +922,6 @@ values:complement-of-a-constant                              39/56 39/56 33/50 3
 values:limits-of-constants                                   114/163 124/174 98/147 100/150
 values:numbers-made-of-addresses                             73/108 73/108 57/82 57/82
 values:run-time-values-wrap-around                           64/100 64/100 62/98 62/98
+values:shift-of-a-negative-number-in-a-word-expression-stored-in-a-byte 110/799 116/805 78/735 80/737
 values:whole-memory                                          36/57 40/62 33/51 37/56
 values:wider-values-are-cut                                  55/87 55/87 55/87 55/87

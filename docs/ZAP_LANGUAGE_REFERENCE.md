@@ -3071,6 +3071,8 @@ proc struct_fields()
 end
 ```
 
+A struct in parentheses has its fields, too: `(p).x` is `p.x`, as in C.
+
 **A struct is not a number.** Only `=` with a struct of the same type, `==` and `!=`, `@`, arguments and results use a struct as
 a whole. Everywhere else a field is needed: `b = p`, `if p`, `!p` and `show(p)` with a `byte` parameter are errors.
 
@@ -3641,8 +3643,11 @@ Point ^sptr = @pts
 ```
 
 **Rules:**
-- The `^` is required immediately after `(expr)` — `(expr) = val` without `^` is not valid.
-- Only `.field` access is allowed after `(expr)^` (for struct pointers).
+- The `^` is required immediately after `(expr)` — `(expr) = val` without `^` is not valid. (`(expr)[i]` is `(expr + i)^`, see
+  [Pointers as Arrays](#pointers-as-arrays), and `(s).field` is `s.field`.)
+- Behind `(expr)^` fields, elements and dereferences go on as behind a name, also in a target: `(sptr + 1)^.next^.x`,
+  `(sptr)^.items[i] = 0`. A `^` in front of `-` is one more dereference, as behind a name: `(wptr - 1)^ ^ -1` dereferences a
+  `word` (an error); the exclusive or is `(wptr - 1)^ ^ (-1)`.
 - Writing through a pointer derived from a `const` address in the same expression is a compile
   error (a pointer variable that holds such an address is not followed, see
   [const](#const---constant-values)):

@@ -518,6 +518,21 @@ proc main()
 end
 ;; error 7:7: A pointer has no fields: write '^' in front of '.'
 
+;; case field-of-a-struct-in-parentheses  rule: STRUCT-8
+; (s).field is s.field, as in C, in expressions and in targets
+struct Pt
+    byte x
+    byte a[2]
+end
+Pt pts[2] = {{1, {2, 3}}, {4, {5, 6}}}
+byte r1, r2
+proc main()
+    r1 = (pts[1]).x + (pts[0]).a[1]
+    (pts[0]).a[0] = 9
+    r2 = pts[0].a[0]
+end
+;; expect r1 = 7, r2 = 9
+
 ;; case unknown-field  rule: STRUCT-8
 struct Rec
     byte a

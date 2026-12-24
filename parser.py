@@ -1003,7 +1003,7 @@ class Parser:
 
         Supports:
           identifier, identifier[i], identifier^, identifier^.field,
-          identifier.field, and (expr)^ for complex pointer dereference.
+          identifier.field, and (expr)^, (expr)[i] and (s).field, each followed by any postfixes.
         """
         if self.cur.type == TOK_LBRACE:
             # (expr)^ syntax — parenthesized expression followed by dereference
@@ -1016,24 +1016,15 @@ class Parser:
             self.advance()  # consume )
             if self.cur.type == TOK_OP and self.cur.value == "[":
                 return self._lvalue_postfixes(self._index_behind_parenthesis(inner), paren_line, paren_col)
-            # Option A: REQUIRE ^ immediately after (expr)
+            if self._is_field_dot():                    # (s).x = …
+                return self._lvalue_postfixes(inner, paren_line, paren_col)
             if not (self.cur.type == TOK_OP and self.cur.value == "^"):
                 self.error("Expected '^' after parenthesized expression in assignment target")
             deref_line: int = self.cur.line
             deref_col: int = self.cur.col
             self.advance()  # consume ^
             node = DerefExpr(inner, line=deref_line, col=deref_col, filename=self.filename)
-            # Allow .field after (expr)^ for struct pointer arithmetic
-            if self._is_field_dot():
-                self.advance()
-                if self.cur.type != TOK_IDENT:
-                    self.error("Expected field name after '.'")
-                field_name: str = self.cur.value
-                field_line: int = self.cur.line
-                field_col: int = self.cur.col
-                self.advance()
-                node = FieldAccess(node, field_name, line=field_line, col=field_col, filename=self.filename)
-            return node
+            return self._lvalue_postfixes(node, paren_line, paren_col)     # (sp)^.next^.x = …, (sp)^.a[i] = …: as behind a name
 
         if self.cur.type != TOK_IDENT:
             self.error("Expected identifier or '(' in assignment target")
@@ -1355,28 +1346,10 @@ class Parser:
             node = self.parse_expr()
             self.expect(TOK_RBRACE)
             if self.cur.type == TOK_OP and self.cur.value == "[":
-                return self._expr_postfixes(self._index_behind_parenthesis(node))
-            # Check for postfix ^ (dereference) after parenthesized expression
-            # Distinguishes (ptr+1)^ (deref) from (a) ^ b (XOR):
-            #   - deref: ^ is followed by non-value token (., =, ==, !=, etc.) or EOL
-            #   - XOR:   ^ is followed by a value token (ident, number, @, etc.) on same line
-            if self.cur.type == TOK_OP and self.cur.value == "^":
-                if not self._caret_is_xor():
-                    deref_line: int = self.cur.line
-                    deref_col: int = self.cur.col
-                    self.advance()  # consume ^
-                    node = DerefExpr(node, line=deref_line, col=deref_col, filename=self.filename)
-                    # Allow .field after (expr)^
-                    if self._is_field_dot():
-                        self.advance()
-                        if self.cur.type != TOK_IDENT:
-                            self.error("Expected field name after '.'")
-                        field_name: str = self.cur.value
-                        field_line: int = self.cur.line
-                        field_col: int = self.cur.col
-                        self.advance()
-                        node = FieldAccess(node, field_name, line=field_line, col=field_col, filename=self.filename)
-            return node
+                node = self._index_behind_parenthesis(node)     # (e)[i] is (e + i)^ (PTR-15)
+            elif not (self.cur.type == TOK_OP and self.cur.value == "^" and not self._caret_is_xor() or self._is_field_dot()):
+                return node             # (a) ^ b is the exclusive or; no call: only a '(' right behind a name calls (LEX-13)
+            return self._expr_postfixes(node)   # (p + 1)^, (sp)^.a[i], (sp)^.next^.x, (s).x: as behind a name
 
         self.error(f"Expected expression, got {self._readable_token(self.cur.type, self.cur.value)}")
 

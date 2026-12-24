@@ -93,6 +93,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Behind `(e)^` fields, elements and dereferences go on as behind a name: `(sp)^.next^.x`, `(sp)^.a[i] = 0` were errors, and
+  `x = (sp)^.p^` took the `^` at the end of the line as an exclusive or with the next line; `(s).field` is `s.field` (PTR-7).
+- A constant is checked against its place in the width of the expression, as the code computes it: `b = Place.FAR / ((-5 >> 7) | 1)`
+  with a word member FAR = -2 was rejected (65534 does not fit), the value is 128 (CONST-13).
+- The text of `asm` blocks and `#asm` routines stays as it is written: `#0` became `#$00` (also inside of strings), `#>label+1`
+  became `#>(label+1)` in `#asm` routines (another value), and a label `TMP0:` or a string "MUL16" were renamed.
+- A function with `#keep` keeps the routines that only it calls; they were left out and ca65 failed.
+- `v = v` of a `volatile` variable, a port or a variable at a fixed address reads and writes it (it was left out).
+- The step of a `for` loop counts for the zero page like its bound.
 - The initializer of a local variable that is never used was left out with the calls in it (`byte m = g()` did not call `g`);
   it is executed at every call, as in C.
 - **The direction of a port field holds for every access to it**: reading a `#WR` field and writing a `#RD` field are errors
