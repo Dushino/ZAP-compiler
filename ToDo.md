@@ -741,6 +741,56 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
       `prune_unused` (checks for None that cannot fire, two copies of the walk for procedures and functions, addresses and sizes
       of declarations), `_liveness_block` / `share_locals_liveness` (edges that other edges cover?), `_predeclare_for_loop_temps`,
       `prioritize_for_zeropage`, `compile_program`
+    - [x] (DONE 2026-12-25) Part 7: regopt measured whole four times: 1249 of 1487 noticed, 1225 of 1315, 1171 of 1176,
+      1174 of 1174 (2 harmless ones).
+      Survivors were checks that an invariant makes redundant (simplified), forms that neither the compiler nor asmfuzz.py wrote
+      (asmfuzz: `rare()`, `pattern()`, `SHAPES`) and rules whose loss only makes the code worse (`tests/metrics-asmfuzz.lst`)
+    - [x] (DONE 2026-12-25: `set_limits()`, an alarm in `check()`) asmfuzz.py runs without a limit of time and memory (found 2026-12-25: a wrong rule replaced TXA and LDA by each other for
+      ever, 16 processes until they were stopped by hand): RLIMIT_AS 1 GiB and an alarm for every program (CLAUDE.md, Memory)
+    - [x] (DONE 2026-12-25: 43 of them) The shapes that decide the last conditions of regopt are too rare in random programs (a branch or a JMP between TAY and
+      TYA, a store through an alias of a pointer, a call between two stores of one constant …; pattern 0 begins with LDA, which
+      `_load_where_needed` turns into LDY before `_store_bytes_early` sees it): short fixed programs in asmfuzz.py (`SHAPES`)
+    - [x] (DONE 2026-12-25: `asm.zap:sum-in-decimal-mode-compared-with-zero`, BLOCK-8, KNOWN_LIMITATIONS) `-6502 -O1` in decimal mode (`asm / sed / end`, found 2026-12-25 with the fault `without operand 3` of the BNE rule in
+      regopt `_transfer`): Z behind ADC and SBC is not the one of the result on the NMOS 6502 ($80 + $80 = $60 with Z = 1). regopt
+      takes the flags as those of A and removes the `LDA b` in `b = b + c / if b == 0`: wrong branch. The flags behind a decimal
+      ADC / SBC get a value of their own; the test of the BNE rule goes away then
+    - [x] (DONE 2026-12-25: `tests/measure/probes.py`; regopt.py whole: 14 minutes) `measure.py faults` of a file of the optimiser takes hours (found 2026-12-25): a fault that nobody notices is tried with every
+      program that runs its line (about 1000 s of computing time each), though its expression mostly has the value of the unchanged
+      one. One pass over all programs that evaluates the changed expressions beside the unchanged one finds the programs in
+      which a fault can matter at all (2 minutes for all faults together); only these are compiled with the fault. Scratchpad
+      `infect.py` / `judge.py`; take it over into `tests/measure/faults.py` before part 8 (asm_flow has 2113 faults)
+    - [x] (DONE 2026-12-24: a scope of `@` labels is one asm block, directives are left out; 51 of 2000 are skipped now, all
+      because they run longer than the limit) asmfuzz.py skips 235 of the 2000 programs of the suite (12 %): `assemble()` starts a new scope of `@` labels at every
+      definition of one, so a reference in front of the definition (`beq @z` … `@z:` of two BLOCKS, one of them the only `BIT`)
+      raises KeyError, and a program that cannot run unchanged is skipped. A scope of `@` labels is one asm block. Also
+      `.segment "CODE"` behind a block was read as an instruction (120 programs)
+    - [x] (DONE 2026-12-24: `Gen.rare()` and `Gen.pattern()`, the emulator knows them; it rejects an instruction with a mode that
+      the processor does not have, `check_legal()`; `_ARR` also as a variable, `_VOL` also as an operand) asmfuzz.py writes no `INC A` / `DEC A`, BIT, TRB / TSB, PHP / PLP, NOP, CLV, SEI / CLI, read-modify-write with an
+      index, `DEC _VOL` and no access marked volatile through a pointer (its emulator knows none of them): regopt treats
+      each of them in a branch of its own that only these programs could judge
+    - [x] (DONE 2026-12-24: `tests/metrics-asmfuzz.lst`, test names `asmfuzz:SEED`; a failing optimised program is a problem of
+      the program, no tool error) The programs of asmfuzz.py in the measuring tools have no size and steps: a fault that only makes the optimiser
+      weaker is never noticed there (`_mem_union`, `nz_from` of `_live_before`: 39 and 63 of 2000 other programs execute more
+      instructions). `tests/metrics-asmfuzz.lst`, written by `measure.py metrics --accept`
+    - [x] (DONE 2026-12-24: no fault of the optimiser. The trace of `_VOL` held the names of the instructions, CPX for CMP is the
+      same read: it holds reads and writes now; `STX _W0+1,Y` of the new generator wrote into another variable, which no
+      index of the compiler does: indexed STX / STY only in the array `_ZA` of the zero page) The extended asmfuzz.py (2026-12-24) finds programs that the optimiser makes wrong, also the one of the last commit:
+      seeds 1611 and 2019 (another order of the accesses to `_VOL`), 3494, 3503 (other values). Reduce and fix them
+    - [x] (DONE 2026-12-24: the TYA of the heads is inserted first; the reduced program is `asmfuzz.FIXED` 1 000 001, part of the
+      suite of the measuring tools) asmfuzz seed 17958 (found 2026-12-24 with the extended generator, also wrong with the optimiser of the last commit):
+      a counter `DEC _C9 / BNE body` becomes `DEY / TYA / STY _C9 / BNE body`, the TYA overwrites A, which `STA _ARR,X` behind
+      the loop needs (PHP / PLP in the loop and behind it)
+    - [x] (DONE 2026-12-25, decided as in C: such variables have to be `volatile`, the protection stays without a promise;
+      harmless.lst) regopt protects ordinary variables that an interrupt handler reads or changes
+      (`interrupt_uses`: their stores stay, `interrupt_writes`: their values are not known behind a label; `handlers`,
+      `private`, `scratch` of `optimize_registers`). The reference says such variables must be `volatile`, "otherwise the
+      program may reuse a stale value" (as in C), ADVANCED_TOPICS says for the bound of `for` that a global that a handler
+      changes counts as changed. No test notices when the protection is gone (4 faults: the handlers ignored, both tests of
+      `interrupt_uses`, `private` / `scratch`). Guarantee it (documentation, cases with `;; irq`) or remove it
+    - [x] (DONE 2026-12-24: `ports.zap:variable-written-through-a-volatile-pointer`; one branch of `store()` for every access through a
+      pointer) regopt: a volatile store through a pointer clears the values of the variables that a pointer can reach
+      (`store()` of `_transfer`); no test notices when it does not (all 6 changes of that line survive): a case with a
+      `volatile byte ^` to a variable whose address is taken
     - [x] (DONE 2026-12-23: the normalisation is gone, `asm.zap:text-of-a-block-is-not-changed`) `_format_assembly` writes `#$00` for `#0` also inside asm blocks: `.byte "a#0", 0` of a user's block becomes
       `.byte "a#$00", 0` (other bytes in memory; the text of a block is kept as it is, BLOCK rules). Found 2026-12-23 (part 6).
       The compiler itself never writes `#0` (all cases compiled: only lines of users changed): the normalisation goes away

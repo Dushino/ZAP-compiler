@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 import check_cli                                            # noqa: E402
 import check_reference                                      # noqa: E402
+import metrics                                              # noqa: E402
 import run_cases                                            # noqa: E402
 import zapref                                               # noqa: E402
 sys.path.insert(0, str(ROOT / "generated_tests" / "flow"))
@@ -47,12 +48,12 @@ def all_tests(suite: str = "all") -> list[Test]:
     if suite in ("cases", "programs", "all"):
         tests += [Test(f"programs:{path.stem}", list(VARIANTS), False, program=path) for path in sorted(PROGRAMS.glob("*.zap"))]
     if suite in ("cases", "all"):
-        tests += [Test(f"asm:{seed}", ["asm"], False, asm=seed) for seed in ASM_SEEDS]
+        tests += [Test(f"{metrics.ASM_PREFIX}{seed}", ["asm"], False, asm=seed) for seed in ASM_SEEDS]
     return tests
 
 
 # The programs of asmfuzz.py in the suite: the optimiser (regopt.py, asm_flow.py, asm_model.py) is their compiler.
-ASM_SEEDS = range(1, 2001)
+ASM_SEEDS = [*range(1, 2001), *asmfuzz.FIXED]
 
 
 # Folder of the programs judged by the interpreter
@@ -100,19 +101,24 @@ def execute_test(test: Test, variant: str, code_file: Path, simulator, headers: 
 
 # Run a program of asmfuzz.py optimised and unchanged: the variables, the accesses to the volatile one and the stack must be the same.
 def execute_asm(seed: int, code_file: Path) -> Result:
-    """No size and cycles: asmfuzz.py judges only the result."""
+    """Size: the instructions of the optimised program; cycles: the instructions it executes (tests/metrics-asmfuzz.lst), so that
+    a lost optimisation is noticed here, too."""
     try:
         before = asmfuzz.run(asmfuzz.Gen(seed).program(), seed)
     except KeyError:                    # (as in asmfuzz.check(): an ASM block has changed Y in front of (_Q),Y)
         before = None
     if before is None:                  # a program that cannot run unchanged is skipped
         return Result([])
-    after = asmfuzz.run(code_file.read_text(encoding="utf-8").splitlines(), seed)
+    code = code_file.read_text(encoding="utf-8").splitlines()
+    try:
+        after = asmfuzz.run(code, seed)
+    except Exception as error:          # e.g. a pull from an empty stack: as asmfuzz.check() it is a failure  # noqa: BLE001
+        return Result([f"the optimised program fails: {type(error).__name__} {error}"])
     if after is None:
         return Result(["the optimised program does not end"])
     differences = [f"{a:04X}: {v:02X} -> {after[0][a]:02X}" for a, v in before[0].items() if after[0][a] != v]
     return Result([f"the optimised program gives other values {differences[:4]}" + (" and another trace" if before[1] != after[1] else "")]
-                  if before[:2] != after[:2] else [])
+                  if before[:2] != after[:2] else [], len(asmfuzz.assemble(code)), after[2])
 
 
 # Run a program of tests/programs and compare its variables with the interpreter.

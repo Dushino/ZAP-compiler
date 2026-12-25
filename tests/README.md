@@ -197,6 +197,11 @@ statement. All tests that run this line are tried until one of them notices it. 
 a missing test, or a change without consequences. Those are listed in `tests/measure/harmless.lst` with the reason and do not count
 any more. `--suite cases` measures the cases with the programs, `--suite programs` the programs alone.
 
+The programs that run a line of the optimiser are nearly all of them, and one that notices nothing takes as long as the others. So
+for `regopt.py`, `asm_flow.py` and `asm_model.py`, all programs are compiled once with the unchanged compiler, in which every changed
+expression is evaluated beside the unchanged one (`tests/measure/probes.py`, 2 minutes for all faults of a file together). A fault
+is tried only with the programs in which its expression has had another value; in the others it cannot change anything.
+
 `tests/programs/` holds a fixed choice of generated programs: every n-th program of the 13 matrices of `generated_tests/combo`, 66
 programs of `generated_tests/flow/loopfuzz.py` and every 24th of `loopmix.py` (249 programs, written by
 `tests/programs/make_programs.py`; only programs that the interpreter executes are kept). They have no expected values: the reference
@@ -204,10 +209,15 @@ interpreter computes them (on a memory with zeros, as the generators expect), an
 belong to `--suite cases`, because their result comes from the reference and not from the compiler; `--suite programs` measures them
 alone. `check_reference.py` runs them as a group of its own. Write them again only when a generator changes.
 
-The suite `cases` contains also the first 2000 programs of `generated_tests/flow/asmfuzz.py` (`asm:SEED`, `ASM_SEEDS` in
+The suite `cases` contains also the first 2000 programs of `generated_tests/flow/asmfuzz.py` (`asmfuzz:SEED`, `ASM_SEEDS` in
 `tests/measure/suites.py`): random assembly that `regopt.optimize_registers` changes, judged by running it unchanged and optimised
-in the emulator of asmfuzz.py. They judge the faults of the optimiser (`regopt.py`, `asm_flow.py`, `asm_model.py`), which the
-programs of ZAP reach only by chance; they have no size and cycles.
+in the emulator of asmfuzz.py (which also rejects an instruction with an addressing mode that the processor does not have). Its fixed
+programs belong to them, too: the reduced ones that found a fault of the optimiser (`FIXED`, seeds from 1 000 001) and short ones for
+the conditions that random programs hardly ever meet (`SHAPES`, seeds from 1 000 101; one line for each program). They
+judge the faults of the optimiser (`regopt.py`, `asm_flow.py`, `asm_model.py`), which the programs of ZAP reach only by chance;
+asmfuzz.py writes also the shapes that the rules for code of the compiler look for, and forms that the compiler writes rarely.
+Their size (instructions) and speed (executed instructions) are in `tests/metrics-asmfuzz.lst`, so that a fault that only makes
+the optimiser weaker is noticed, too; `make metrics ACCEPT=1` records them after a change of the optimiser or of asmfuzz.py.
 
 The files `older-NNN-name.zap` are long programs of the older tests (`tests/pass`, retired in step 19 of TEST_PLAN.md): the
 programs of `combo.py --suite` and `suite2.py` and the other long, systematic ones without assembler that the interpreter executes

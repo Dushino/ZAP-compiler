@@ -432,12 +432,13 @@ only where it can differ):
 - `op lo / TAY / op hi / TAX / TYA / STA d / STX d+1` → both bytes stored directly;
 - `CMP/CPX/CPY #0` with N/Z already set, redundant `CLC`/`SEC`, `INC m / DEC m` removed;
 - a conditional branch with a known flag is removed or becomes `JMP`;
-- store of the value a cell already holds, or store overwritten before it is read, removed;
-- zero stored with `STZ` (65C02) or a register holding zero (6502);
+- store of the value a cell already holds, or store or change overwritten before it is read, removed;
+- zero stored with `STZ` (65C02) or a register holding zero (6502), also into a volatile variable;
 - `(p),Y` with Y = 0 → `(p)` (65C02);
 - arithmetic with known values: the result of `ADC`, `SBC`, `AND`, shifts, `INX` … is loaded instead (`_known_result()`), also
-  over a carry that is known; `+ 0` is removed. Not for `ADC` and `SBC` in a program that contains `SED`;
-- `CMP n` → `CPX n` / `CPY n` when X or Y holds the same value and A is not needed behind it;
+  over a carry that is known; `+ 0` is removed. Not for `ADC` and `SBC` in a program that contains `SED`: there the flags
+  behind them are not those of A either (6502), so a `LDA` or `CMP #0` behind the sum stays;
+- `CMP n` → `CPX n` / `CPY n` when X or Y holds the same value (A may be free then);
 - `INC m / LDY m` with Y = m → `INY / STY m`; `LDA m` → `LDA #n` when m has a known value;
 - `LDA #n / STA a … LDA #n / STA b` → `LDX #n / STX a … STX b` when X (or Y) is free.
 

@@ -5,11 +5,13 @@
 
 A test notices the fault when a message, the result, or the size or speed of a program is not as expected.  A fault that
 nobody notices is a gap in the tests, or it changes nothing that matters; those are listed in harmless.lst with the reason.
+The faults of the optimiser that the first programs do not notice are tried only with the programs that they can concern (probes.py).
 """
 import ast
 import bisect
 import collections
 import copy
+import functools
 import hashlib
 import os
 import shutil
@@ -23,11 +25,13 @@ import suites
 from suites import ROOT, Test
 
 import metrics
+import probes
 import run_cases
 
 Item = tuple[str, str]          # (test, variant)
 LOADING = 1                     # bit of the places that run when the compiler is loaded, see measure.make_reference()
 FIRST, PART = 12, 60            # programs in the first and in the other parts of the work for one fault
+PROBED = 3                      # so many faults of a file have to be left for the pass of probes.py over all programs to be worth it
 HARMLESS = Path(__file__).resolve().parent / "harmless.lst"
 SKIPPED = {"ast_nodes.py", "version.py"}             # declarations only
 MEMORY = 1 << 30                                        # limit of one compilation: a fault can make an endless list
@@ -71,10 +75,10 @@ def is_comment(statement: ast.stmt) -> bool:
     return isinstance(text, ast.Constant) and isinstance(text.value, str) and (not text.value or text.value.lstrip().startswith(";"))
 
 
-# All possible faults of one file: the fault and the function that puts it into the tree.
-def possible_faults(tree: ast.Module, source: str, file: str) -> list[tuple[Fault, Callable[[], None]]]:
+# All possible faults of one file: the fault, the function that puts it into the tree and the node that it changes.
+def possible_faults(tree: ast.Module, source: str, file: str) -> list[tuple[Fault, Callable[[], None], ast.AST]]:
     """Conditions, operators, numbers, statements without a result."""
-    found: list[tuple[int, int, str, str, Callable[[], None]]] = []
+    found: list[tuple[int, int, str, str, Callable[[], None], ast.AST]] = []
     lines = source.splitlines()
 
     def visit(node: ast.AST, function: str) -> None:
@@ -82,7 +86,7 @@ def possible_faults(tree: ast.Module, source: str, file: str) -> list[tuple[Faul
             function = f"{function}.{node.name}" if function else node.name
 
         def add(place: Any, change: str, apply: Callable[[], None]) -> None:
-            found.append((place.lineno, place.col_offset, function, change, apply))
+            found.append((place.lineno, place.col_offset, function, change, apply, place if change == "delete the statement" else node))
 
         for name, value in ast.iter_fields(node):
             if isinstance(value, list) and name in ("body", "orelse", "finalbody") and not isinstance(node, (ast.Module, ast.ClassDef)):
@@ -119,10 +123,10 @@ def possible_faults(tree: ast.Module, source: str, file: str) -> list[tuple[Faul
 
     visit(tree, "")
     result, seen = [], collections.Counter()
-    for line, _, function, change, apply in sorted(found, key=lambda entry: entry[:4]):
+    for line, _, function, change, apply, node in sorted(found, key=lambda entry: entry[:4]):
         fault = Fault(file, line, function or "<module>", lines[line - 1].strip(), change)
         seen[fault.key] += 1
-        result.append((Fault(fault.file, fault.line, fault.function, fault.source, fault.change, seen[fault.key]), apply))
+        result.append((Fault(fault.file, fault.line, fault.function, fault.source, fault.change, seen[fault.key]), apply, node))
     return result
 
 
@@ -133,7 +137,7 @@ def collect(directory: Path, files: list[str] | None = None) -> list[tuple[Fault
     for path in sorted(directory.glob("*.py")):
         if path.name not in SKIPPED and (not files or path.stem in files or path.name in files):
             source = path.read_text(encoding="utf-8-sig")
-            result += [(fault, i) for i, (fault, _) in enumerate(possible_faults(ast.parse(source), source, path.name))]
+            result += [(fault, i) for i, (fault, *_) in enumerate(possible_faults(ast.parse(source), source, path.name))]
     return result
 
 
@@ -230,7 +234,9 @@ def try_fault(fault: Fault, position: int, items: list[Item], tests: dict[str, T
                 problems = run.problems or ([worse] if worse else [])
             if problems:
                 done.touch()
-                return result | {"state": "noticed", "noticed": problems[0].splitlines()[0][:200], "by": f"{name} [{variant}]"}
+                lines = problems[0].splitlines()        # (of a traceback the last line says what happened)
+                return result | {"state": "noticed", "noticed": (f"Python exception: {lines[-1].strip()}" if "Traceback" in lines[0] else lines[0])[:200],
+                                 "by": f"{name} [{variant}]"}
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     return result | {"state": "code changed" if result["changed"] else "nothing changed"}
@@ -238,8 +244,8 @@ def try_fault(fault: Fault, position: int, items: list[Item], tests: dict[str, T
 
 # Try many faults, several at the same time.
 def run(chosen: list[tuple[Fault, int]], tests: list[Test], reference: dict, directory: Path, folder: Path, headers: Path, recorded: dict, jobs: int, report: Callable[[int, int], None]) -> list[dict]:
-    """The result of every fault in the order of `chosen`.  All programs also run without a fault: when one of them fails or has
-    other code, the tool is wrong and the results are worth nothing."""
+    """The result of every fault in the order of `chosen`.  The programs that judge the faults also run without a fault: when one of
+    them fails or has other code, the tool is wrong and the results are worth nothing."""
     by_name = {test.name: test for test in tests}
     starts = {}
     for file in {fault.file for fault, _ in chosen}:
@@ -247,24 +253,41 @@ def run(chosen: list[tuple[Fault, int]], tests: list[Test], reference: dict, dir
         starts[file] = sorted({node.lineno for node in ast.walk(tree) if isinstance(node, ast.stmt)})
     entries = [(fault, position, users_of_line(fault, by_name, reference, starts[fault.file])) for fault, position in chosen]
     entries.append((Fault("sema.py", 0, "", "", "no change"), -1, [item for item in reference["items"] if item[0] in by_name]))
-    parts = []                          # (number of the part, entry, programs): the first parts notice most of the faults
-    for i, (_, _, items) in enumerate(entries):
-        pieces = [items[:FIRST]] + [items[k:k + PART] for k in range(FIRST, len(items), PART)]
-        parts += [(k, i, piece) for k, piece in enumerate(pieces) if piece]
-    parts.sort(key=lambda part: part[:2])
-    folder.mkdir(parents=True, exist_ok=True)
-    work = [(*entries[i][:2], items, by_name, reference, directory, folder / f"fault{i}-{k}", headers, recorded, folder / f"done{i}") for k, i, items in parts]
     results: list[dict[str, Any]] = [{"key": fault.key, "file": fault.file, "line": fault.line, "possible": len(items), "programs": 0, "changed": 0, "noticed": "", "by": "",
                                       "state": "nothing changed" if items else "not run"} for fault, _, items in entries]
     strength = ["not run", "nothing changed", "code changed", "noticed", "tool error"]
-    for count, (index, answer, problem) in enumerate(run_cases.run_jobs(try_fault, work, jobs, 3600), 1):
-        entry = results[parts[index][1]]
-        answer = answer or {"state": "tool error", "noticed": problem, "by": "", "programs": 0, "changed": 0}
-        entry["programs"] += answer["programs"]
-        entry["changed"] += answer["changed"]
-        if strength.index(answer["state"]) > strength.index(entry["state"]):
-            entry |= {key: answer[key] for key in ("state", "noticed", "by")}
-        report(count, len(work))
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def try_parts(parts: list[tuple[int, int, list[Item]]]) -> None:
+        """(number of the part, entry, programs): the first parts notice most of the faults."""
+        parts.sort(key=lambda part: part[:2])
+        work = [(*entries[i][:2], items, by_name, reference, directory, folder / f"fault{i}-{k}", headers, recorded, folder / f"done{i}") for k, i, items in parts]
+        for count, (index, answer, problem) in enumerate(run_cases.run_jobs(try_fault, work, jobs, 3600), 1):
+            entry = results[parts[index][1]]
+            answer = answer or {"state": "tool error", "noticed": problem, "by": "", "programs": 0, "changed": 0}
+            entry["programs"] += answer["programs"]
+            entry["changed"] += answer["changed"]
+            if strength.index(answer["state"]) > strength.index(entry["state"]):
+                entry |= {key: answer[key] for key in ("state", "noticed", "by")}
+            report(count, len(work))
+
+    try_parts([(0, i, items[:FIRST]) for i, (_, _, items) in enumerate(entries) if items])
+    left = {i: items[FIRST:] for i, (_, _, items) in enumerate(entries) if len(items) > FIRST and results[i]["state"] not in ("noticed", "tool error")}
+    for file in sorted({entries[i][0].file for i in left} & probes.FILES):
+        some = [i for i in left if entries[i][0].file == file and entries[i][1] >= 0]
+        if len(some) < PROBED:
+            continue
+        programs = sorted({item for i in some for item in left[i]})
+        arguments = (file, [entries[i][1] for i in some], programs, by_name, reference, directory, folder / "probes", jobs,
+                     functools.partial(possible_faults, file=file))
+        (_, concerned, problem), = run_cases.run_jobs(probes.concerned_programs, [arguments], 1, 3600)      # (a process of its own)
+        if concerned is None:
+            raise RuntimeError(problem)
+        for i in some:
+            left[i] = [item for item in left[i] if item in concerned[entries[i][1]]]
+    judges = {item for i, items in left.items() if i < len(chosen) for item in items}
+    left[len(chosen)] = [item for item in left.get(len(chosen), []) if item in judges]          # (without a fault: the programs that judge one)
+    try_parts([(1 + k // PART, i, items[k:k + PART]) for i, items in left.items() for k in range(0, len(items), PART)])
     if results[-1]["state"] != "nothing changed":
         raise RuntimeError(f"a test fails without a fault: {results[-1]}")
     return results[:-1]

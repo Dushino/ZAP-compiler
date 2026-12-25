@@ -93,6 +93,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `-6502 -O1` in decimal mode (`sed` in an `asm` block): `b = b + c` followed by `if b == 0` tested the flags of the sum, which
+  the 6502 does not set by a decimal result (BLOCK-8). The limits of the decimal mode are in KNOWN_LIMITATIONS.
+- `-O1`: a loop counter that the optimiser keeps in X or Y could leave the wrong value in A behind the loop (`TYA` came behind
+  `DEY` when the step follows a label at once, at which A holds the counter).
 - Behind `(e)^` fields, elements and dereferences go on as behind a name: `(sp)^.next^.x`, `(sp)^.a[i] = 0` were errors, and
   `x = (sp)^.p^` took the `^` at the end of the line as an exclusive or with the next line; `(s).field` is `s.field` (PTR-7).
 - A constant is checked against its place in the width of the expression, as the code computes it: `b = Place.FAR / ((-5 >> 7) | 1)`

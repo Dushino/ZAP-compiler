@@ -92,7 +92,7 @@ matrix or fuzzer belongs into its list, and every script of `generated_tests` en
 `make measure` prints what the tests are worth; `python3 tests/measure/measure.py coverage FILE` lists branches without a test, `… messages` messages
 without a test, `… faults --count 0 FILE` planted faults that nobody notices (`--suite cases` = the cases and `tests/programs`, a fixed
 choice of programs of the matrices, of loopfuzz.py and of loopmix.py judged by the interpreter, and 2000 programs of asmfuzz.py for the
-optimiser; `tests/programs/make_programs.py` writes them again after a generator changed). Harmless ones go into `tests/measure/harmless.lst` with the reason.
+optimiser, with size and executed instructions in `tests/metrics-asmfuzz.lst`; `tests/programs/make_programs.py` writes them again after a generator changed). Harmless ones go into `tests/measure/harmless.lst` with the reason.
 
 ### Programs judged by the interpreter
 `tests/programs/*.zap` have no expected values: `check_reference.py programs` (part of `make tests`) compiles them in all 4 variants

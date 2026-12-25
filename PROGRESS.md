@@ -21,6 +21,33 @@
   stays, noticed by size and cycles), a struct declaration behind a statement, a local of a caller kept during a call from an
   `asm` block, a write-only port field of elements, 11 cases of the port directions.
 
+## Planted faults, condition 4, part 7 of 12: regopt (2026-12-24, 2026-12-25)
+
+- Measured whole four times: 1249 of 1487 noticed, then 1225 of 1315, 1171 of 1176 and in the end **1174 of 1174** (2 harmless ones).
+- Size and speed of all programs: `-O1` 3331 bytes and 14000 cycles less, `-6502 -O1` 1741 bytes and 1400 cycles less. 50 programs have
+  a few more cycles only because a loop now crosses a page (they execute no instruction more), one executes one instruction more,
+  two of asmfuzz.py one and six more.
+- Simplified (a condition that follows from another one, the same thing done twice): one branch of `store()` for every access through a
+  pointer; `Ins.value` instead of `imm_value(operand)` at every place; `Resolver.annotate()` marks volatile accesses,
+  `split_instruction()` reads a line (both were written twice); `_known_result` with one end; `stores_only(code, start)` and
+  `STORE_RUN` for regopt and asm_flow; `_constant_in_free_register` looks once whether X or Y is free (nothing up to the last store
+  writes it); one rule for the store, change or read whose result nobody needs; one rule for the store of a zero, also into a volatile
+  variable (`STZ`, as the code generator writes it); known operands through a pointer become numbers, too; an AND or ORA behind
+  an unknown carry is folded; `STX` of a result may go to any place, not only to the byte behind `STA`.
+- Bugs: (1) a loop counter kept in X or Y: `TYA` came behind `DEY` when the step follows a label at once. (2) `-6502 -O1` in decimal
+  mode: the flags of the sum were taken for those of the result, so `if b == 0` behind `b = b + c` went the wrong way
+  (`asm.zap:sum-in-decimal-mode-compared-with-zero`, BLOCK-8; KNOWN_LIMITATIONS says what works in decimal mode).
+- asmfuzz.py: the forms that the compiler writes rarely (`rare()`), the shapes that the rules look for (`pattern()`), instructions
+  with a mode that the processor does not have are an error, `@` labels of asm blocks have a scope; short fixed programs (`SHAPES`)
+  for the conditions that random programs hardly ever meet; limits of time and memory for every program. The programs in the measuring
+  tools have a size and executed instructions (`tests/metrics-asmfuzz.lst`), so a rule that is lost is noticed.
+- `measure.py faults` of the optimiser: one pass over all programs finds those in which a changed expression has another value
+  (`tests/measure/probes.py`), only they are tried with the fault: 14 minutes for the 1176 faults of regopt.py instead of hours. Checked: all programs compile to the code of the reference with
+  the probes, and 150 faults that tests had noticed before are all among the concerned ones.
+- Decided as in C: a variable that an interrupt handler shares with the program has to be `volatile` (the reference says so). regopt
+  is more careful than that and keeps the stores into such a variable; this is no promise of the language, so it has no case, and
+  its faults are in harmless.lst.
+
 ## Postfixes behind `(e)^` (2026-12-24)
 
 - Bug (random program 394 of `check_reference.py`): the parser stopped behind `(e)^` and `(e)^.f`, in expressions and in

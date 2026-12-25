@@ -714,6 +714,30 @@ Names that occur in an `asm` block (`_NAME`, `_PROC$NAME`) count as used, so the
 procedures and functions behind them are not removed. When assembler code from another file
 uses them, declare them with `#KEEP`.
 
+### Decimal Mode: Only for Sums That Are Stored
+
+ZAP! computes in binary. After an `asm` block with `sed`, `+` and `-` of bytes give packed decimal results (`$19 + 1` is
+`$20`), until a block with `cld`. Everything else, for example loops, indices, products and comparisons with `<`, needs the binary mode.
+
+On the 6502 the flags behind such a sum are not those of the result. Store the sum and compare the variable:
+
+```zap
+byte score = $99
+byte over
+proc main()
+    asm
+        sed
+    end
+    score = score + 1
+    if score == 0            ; right on both processors; `if score + 1 == 0` is not on the 6502
+        over = 1
+    end
+    asm
+        cld
+    end
+end
+```
+
 ---
 
 ## Identifiers

@@ -209,10 +209,11 @@ parser.py | Parser._expr_postfixes | if self.cur.type == TOK_OP and self.cur.val
     '[' and '^' are always operator tokens.
 preprocessor.py | Preprocessor._directive | return True | True -> False
     The line is in an inactive part, where no line is kept.
-regopt.py | _Optimizer._sink_ldx | value = seg.state(i + 1).reg.get('X') if i + 1 < len(seg.ins) else None | + <-> - #2
-    The LDX is the last instruction of the segment: the loop that uses the value has nothing to do.
 regopt.py | _Optimizer.run | for _round in range(500): | 500 -> 501
     The limit of the rounds is never reached.
+regopt.py | _Optimizer.rewrite_once | and not _mem_live(ins.mem_out, ins.key) and ins.base not in cast(Routines, self.routines).interrupt_uses): | without operand 5 of 'and'
+    A variable that an interrupt handler shares with the program has to be volatile (ADVANCED_TOPICS, as in C); that the store into
+    another one stays is more than the language promises.
 sema.py | const_sizeof | registry: StructRegistry = cast(StructRegistry, struct_registry or _from_global_symtab(symtab, 'struct_registry')) | without operand 1 of 'or'
     The registry of the global symbol table is the one that every caller passes.
 sema.py | const_literal | if isinstance(expr, Identifier) and symtab is not None: | without operand 2 of 'and'

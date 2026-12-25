@@ -164,3 +164,28 @@ proc main()
     end
 end
 ;; expect g = $13, h = $13
+
+;; case sum-in-decimal-mode-compared-with-zero  rule: BLOCK-8
+; $80 + $80 = $60 and a carry, $99 + 1 = 0 and a carry; the Z of the 6502 behind the ADC is the one of the binary sum: 1 and 0
+byte b = $80, c = $80, d = $99, one = 1, r = 5, s = 5
+proc main()
+    asm
+        sed
+    end
+    b = b + c
+    if b == 0
+        r = 1
+    else
+        r = 2
+    end
+    d = d + one
+    if d == 0
+        s = 1
+    else
+        s = 2
+    end
+    asm
+        cld
+    end
+end
+;; expect b = $60, r = 2, d = 0, s = 1

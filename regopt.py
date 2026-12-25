@@ -46,11 +46,11 @@ from __future__ import annotations
 
 import bisect
 import re
-from typing import cast
+from typing import Any, Collection, cast
 
-from asm_flow import AsmBlock, Code, Facts, Flow, LoopPass, Routine, Routines, effects, needed_before, stores_only
-from asm_model import (ALL, BRANCH_FLAG, FLAGS, NZ, STORE_OPS, VOLATILE_MARK, Ins, Resolver, imm_value, is_imm, mem_rw,
-                       use_def)
+from asm_flow import STORE_RUN, Code, Facts, Flow, LoopPass, Routine, Routines, effects, needed_before, stores_only
+from asm_model import (ALL, BRANCH_FLAG, NZ, STORE_OPS, VOLATILE_MARK, Ins, Resolver, is_imm, mem_rw,
+                       split_instruction, use_def)
 
 # The only way into the decimal mode (an ASM block), for which ADC and SBC are not computed here
 _SED_RE = re.compile(r'\s*(?:@?\w+:)?\s*SED\b', re.IGNORECASE)
@@ -59,8 +59,6 @@ _CHANGES: frozenset[str] = frozenset({'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'INA', 
 _ON_A: frozenset[str] = frozenset({'ASL', 'LSR', 'ROL', 'ROR', 'INC', 'DEC'})      # ... when they have no operand
 # Instructions that read a value, apart from the loads
 _VALUE_OPS: frozenset[str] = frozenset({'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY'})
-# 65C02 instructions with the (zp) addressing mode
-_IND_OPS: frozenset[str] = frozenset({'LDA', 'STA', 'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP'})
 # Instructions whose only effects are register / flag results (removable when dead).
 _PURE_REG_OPS: frozenset[str] = frozenset({
     'LDA', 'LDX', 'LDY', 'TAX', 'TAY', 'TXA', 'TYA', 'TSX', 'ADC', 'SBC', 'AND', 'ORA', 'EOR',
@@ -73,7 +71,7 @@ class _State:
 
     def __init__(self) -> None:
         self.reg: dict[str, tuple] = {}
-        self.mem: dict[tuple, tuple] = {}
+        self.mem: dict[Any, tuple] = {}          # by the key of the operand; asking for None (no address known) finds nothing
         self.stack: tuple = ()
         self.nz: tuple | None = None
         self.c: int | None = None
@@ -96,47 +94,41 @@ class _Segment:
         self.first = first                 # node index of the first instruction
         self.entry = _State()              # what is known at the beginning
         self.st_in: list[_State] = []
-        # liveness at the entry of the code that follows the segment
-        self.pos = 0                       # where the search for a rewrite continues
-        self.tail_lo: frozenset[str] = ALL
-        self.tail_mem: tuple[bool, frozenset] = (True, frozenset())
+        # set by _Optimizer.run(): pos, where the search for a rewrite continues; tail_lo / tail_mem, the liveness at
+        # the entry of the code that follows the segment
+        self.pos: int
+        self.tail_lo: frozenset[str]
+        self.tail_mem: tuple[bool, frozenset]
 
-    # Pseudo memory key of an indirect access: (pointer, Y value).
+    # Memory key of the operand whose value is tracked: a variable, or (pointer, Y value) of (zp) and (zp),Y.
     @staticmethod
-    def _ind_key(ins: Ins, st: _State) -> tuple | None:
-        """Only (zp) and (zp),Y with a known Y."""
-        if ins.mode not in ('ind', 'indy') or ins.key is None or ins.volatile:
+    def _key(ins: Ins, st: _State) -> tuple | None:
+        """None when it is volatile (a volatile variable has no key) or another mode.  A Y that is not known yet is
+        the value it had at the beginning of the segment: Y changes only through instructions that give it a value
+        of its own, and a call, which forgets it, forgets everything read through a pointer, too."""
+        if ins.mode == 'abs':
+            return ins.key
+        if ins.mode not in ('ind', 'indy') or ins.volatile:
             return None
-        yv = ('imm', 0) if ins.mode == 'ind' else st.reg.get('Y')
-        if yv is None:
-            return None
-        return ('*ind', ins.key, yv)
+        return ('*ind', ins.key, ('imm', 0) if ins.mode == 'ind' else st.reg.get('Y'))
 
     # Value number an instruction reads from its operand (may record a fresh cell value).
     def _src_value(self, ins: Ins, st: _State, fresh) -> tuple:
         """Immediate, direct or indirect memory value; fresh value otherwise."""
-        if ins.mode == 'imm':
-            return imm_value(ins.operand or '#0')
-        key = ins.key if (ins.mode == 'abs' and ins.key is not None and not ins.volatile) else self._ind_key(ins, st)
-        if key is not None:
-            v = st.mem.get(key)
-            if v is None:
-                v = fresh('m')
-                st.mem[key] = v
-            return v
-        return fresh('m')
+        if ins.value is not None:
+            return ins.value
+        key = self._key(ins, st)
+        if key is None:
+            return fresh('m')
+        v = st.mem.get(key)
+        if v is None:
+            v = st.mem[key] = fresh('m')
+        return v
 
     # Known value of the operand without changing the state (None if unknown).
     def known_src_value(self, ins: Ins, st: _State) -> tuple | None:
         """Used by the rewrite rules."""
-        if ins.mode == 'imm':
-            return imm_value(ins.operand or '#0')
-        if ins.volatile:
-            return None
-        if ins.mode == 'abs' and ins.key is not None:
-            return st.mem.get(ins.key)
-        key = self._ind_key(ins, st)
-        return st.mem.get(key) if key is not None else None
+        return ins.value if ins.value is not None else st.mem.get(self._key(ins, st))
 
     # Apply one instruction to a copy of the state.
     def _transfer(self, ins: Ins, st_in: _State) -> _State:
@@ -155,23 +147,21 @@ class _Segment:
             return v
 
         def store(v: tuple) -> None:
+            if mode in ('ind', 'indx', 'indy'):
+                # through a pointer (also a volatile access): every variable that a pointer can reach changes
+                key = self._key(ins, st_in)
+                st.mem = {k: x for k, x in st.mem.items() if k[0] != '*ind' and k[0] not in self.taken}
+                if key is not None:
+                    st.mem[key] = v
+                return
             # values read through a pointer: not changed by a store into a variable that no
             # pointer can reach, unless it is the pointer itself
             kept = None if ins.base in self.taken else ins.base
             st.mem = {k: x for k, x in st.mem.items() if k[0] != '*ind' or kept is not None and k[1][0] != kept}
-            if ins.volatile:
-                if mode in ('ind', 'indx', 'indy'):
-                    st.mem = {k: x for k, x in st.mem.items() if k[0] != '*ind' and k[0] not in self.taken}
-                return
             if mode == 'abs' and ins.key is not None:
                 st.mem[ins.key] = v
-            elif mode in ('absx', 'absy') and ins.base is not None:
+            elif ins.base is not None:          # an element: every element of the array (none for a volatile one)
                 st.mem = {k: x for k, x in st.mem.items() if k[0] != ins.base}
-            else:
-                ik = self._ind_key(ins, st_in)
-                st.mem = {k: x for k, x in st.mem.items() if k[0] != '*ind' and k[0] not in self.taken}
-                if ik is not None:
-                    st.mem[ik] = v
 
         if op in ('LDA', 'LDX', 'LDY'):
             v = self._src_value(ins, st, fresh)
@@ -199,12 +189,13 @@ class _Segment:
             st.nz = v
         elif op in ('INC', 'DEC', 'ASL', 'LSR', 'ROL', 'ROR', 'TRB', 'TSB') and mode not in ('imp', 'acc'):
             # memory read-modify-write
-            cur = st.mem.get(ins.key) if (mode == 'abs' and ins.key is not None and not ins.volatile) else None
-            nv = None
-            if op in ('INC', 'DEC') and is_imm(cur):
-                nv = ('imm', (cur[1] + (1 if op == 'INC' else -1)) & 0xFF)
+            cur = st.mem.get(ins.key) if mode == 'abs' else None
             if op in ('ASL', 'LSR', 'ROL', 'ROR'):
                 nv, st.c = self._shift(op, cur, st.c)
+            elif op in ('INC', 'DEC'):
+                nv = ('imm', (cur[1] + (1 if op == 'INC' else -1)) & 0xFF) if is_imm(cur) else None
+            else:                                       # TRB / TSB
+                nv = None
             nv = nv or fresh()
             store(nv)
             st.nz = nv if op not in ('TRB', 'TSB') else fresh('z')
@@ -231,12 +222,13 @@ class _Segment:
             a = st.reg.get('A')
             b = self._src_value(ins, st, fresh)
             nv, st.c = (None, None) if self.decimal else self._sum(op, a, b, st.c)
-            st.reg['A'] = st.nz = nv or fresh()
+            st.reg['A'] = nv or fresh()
+            st.nz = fresh('nz') if self.decimal else st.reg['A']        # (decimal mode of the NMOS 6502: not those of A)
         elif op in ('CMP', 'CPX', 'CPY'):
             r = {'CMP': 'A', 'CPX': 'X', 'CPY': 'Y'}[op]
             a = st.reg.get(r)
             b = self._src_value(ins, st, fresh)
-            if mode == 'imm' and b == ('imm', 0):
+            if b == ('imm', 0):                       # (also a variable that holds 0)
                 st.nz = a if a is not None else fresh('cmp')
                 st.c = 1
             else:
@@ -268,8 +260,8 @@ class _Segment:
             st.c = None
         elif op in ('BCC', 'BCS'):
             st.c = int(op == 'BCC')         # the next instruction of a segment: the branch was not taken
-        elif op == 'BNE' and st.nz is not None and not is_imm(st.nz) and not self.decimal:
-            # Z = 1: the value that N and Z come from is 0, wherever it is (NMOS decimal mode: Z is not valid)
+        elif op == 'BNE' and st.nz is not None:
+            # Z = 1: the value that N and Z come from is 0, wherever it is; a number that is not 0 leaves no way to here
             v, zero = st.nz, ('imm', 0)
             st.reg = {r: zero if x == v else x for r, x in st.reg.items()}
             st.mem = {k: zero if x == v else x for k, x in st.mem.items()}
@@ -294,7 +286,7 @@ class _Segment:
     @staticmethod
     def _shift(op: str, value: tuple | None, carry: int | None) -> tuple[tuple | None, int | None]:
         """carry: before the shift, None when it is not known."""
-        if value is None or not is_imm(value):
+        if not is_imm(value):
             return None, None
         x, left = value[1], op in ('ASL', 'ROL')
         out = x >> 7 if left else x & 1
@@ -308,7 +300,7 @@ class _Segment:
     @staticmethod
     def _sum(op: str, a: tuple | None, b: tuple, carry: int | None) -> tuple[tuple | None, int | None]:
         """+ 0 and - 0 keep every value, not only a number.  0 + 0 ends the carry, also an unknown one."""
-        if a is not None and is_imm(a) and is_imm(b):
+        if is_imm(a) and is_imm(b):
             total = a[1] + (b[1] if op == 'ADC' else b[1] ^ 0xFF) + (carry or 0)
             if carry is None:
                 return None, total >> 8 if total != 0xFF else None
@@ -341,7 +333,8 @@ def _mem_union(a: tuple[bool, frozenset], b: tuple[bool, frozenset]) -> tuple[bo
     return (False, a[1] | b[1])
 
 
-_ALL_MEM: tuple[bool, frozenset] = (True, frozenset())
+_ALL_MEM: tuple[bool, frozenset] = (True, frozenset())       # every variable is live
+_NO_MEM: tuple[bool, frozenset] = (False, frozenset())       # none is live
 
 
 # True when memory key is live in a liveness tuple.
@@ -353,8 +346,8 @@ def _mem_live(mem: tuple[bool, frozenset], key: tuple) -> bool:
 class _Optimizer:
     """Owns the line list and rewrites one segment at a time."""
 
-    def __init__(self, lines: list[str], is_65c02: bool, volatile_labels: set[str], procedures: set[str],
-                 handlers: set[str], private: set[str], scratch: set[str]) -> None:
+    def __init__(self, lines: list[str], is_65c02: bool, volatile_labels: Collection[str], procedures: Collection[str],
+                 handlers: Collection[str], private: Collection[str], scratch: Collection[str]) -> None:
         self.lines: list[str | None] = list(lines)
         self.procedures = {p.upper() for p in procedures}
         self.handlers = {h.upper() for h in handlers}
@@ -366,35 +359,25 @@ class _Optimizer:
         self.routines: Routines | None = None
         self.taken: frozenset[str] = frozenset()
 
-    # Operand keys and volatility of an instruction.
-    def _annotate(self, ins: Ins, line: str) -> None:
-        """The volatile mark of the line counts like a volatile operand."""
-        self.resolver.annotate(ins)
-        if VOLATILE_MARK in line:
-            ins.volatile = ins.marked = True
-
     # Read the current lines: nodes, control flow, calls; return the segments.
     def segments(self) -> list[_Segment]:
         """Labels, ASM blocks, directives and data lines end a segment."""
         self.code = Code(self.lines, self.resolver)
-        self.taken = self.taken or self.code.taken
+        self.taken |= self.code.taken
         self.flow = Flow(self.code.nodes, self.code.opaque)
         if self.routines is None:
             self.routines = Routines(self.code, self.handlers)
-            private, scratch = ({str(self.resolver.resolve(label, 0)[0]) for label in labels} for labels in (self.private, self.scratch))
+            private, scratch = ({str(self.resolver.resolve(label)[0]) for label in labels} for labels in (self.private, self.scratch))
             self.routines.interrupt_writes -= private
             self.routines.interrupt_uses -= scratch
         self.routines.attach(self.code)
         segs: list[_Segment] = []
         cur: list[Ins] = []
-        first = 0
         for i, (kind, val) in enumerate([*self.code.nodes, ('mark', None)]):
             if kind == 'ins':
-                if not cur:
-                    first = i
                 cur.append(cast(Ins, val))
             elif cur:
-                segs.append(_Segment(cur, first, self.taken, self.decimal))
+                segs.append(_Segment(cur, i - len(cur), self.taken, self.decimal))
                 cur = []
         return segs
 
@@ -413,29 +396,27 @@ class _Optimizer:
         use, d = use_def(ins)
         if ins.op == 'JSR':
             routine: Routine | None = ins.routine
-            if routine is None:
-                return frozenset((lo - d) | use), _ALL_MEM
-            li = routine.uses | lo & routine.through | (routine.nz_from if NZ & lo else frozenset())
-            return li, _ALL_MEM if routine.wild else _mem_union(mo, (False, self._keys_read_by(routine)))
+            mi = _ALL_MEM if routine is None or routine.wild else _mem_union(mo, (False, self._keys_read_by(routine)))
+            return needed_before(('ins', ins), lo), mi
         mi = mo
-        reads, writes = mem_rw(ins)
-        k = ins.key if ins.mode == 'abs' and not ins.volatile else None
-        if writes and ins.op in STORE_OPS and k is not None:
+        reads = mem_rw(ins)[0]
+        k = ins.key if ins.mode == 'abs' else None
+        if k is not None and reads:     # a variable: live in front of a read, dead in front of a store
+            mi = (True, mi[1] - {k}) if mi[0] else (False, mi[1] | {k})
+        elif k is not None:
             mi = (True, mi[1] | {k}) if mi[0] else (False, mi[1] - {k})
-        if ins.mode in ('ind', 'indx', 'indy'):
+        elif ins.mode in ('ind', 'indx', 'indy'):
             if ins.key is None or ins.mode == 'indx':
                 return frozenset((lo - d) | use), _ALL_MEM
             # the pointer, and what it can point to
             mi = _mem_union(mi, (False, frozenset({ins.key, (ins.key[0], ins.key[1] + 1)})))
-            if reads or ins.marked:
+            if reads:
                 mi = _mem_union(mi, (False, self.taken_keys))
         elif reads:
-            if k is None and ins.mode in ('absx', 'absy') and ins.base is not None:
+            if ins.base is not None:        # an element: every element of the array
                 mi = _mem_union(mi, (False, frozenset(c for c in self.all_keys if c[0] == ins.base)))
-            elif k is None:
-                mi = _ALL_MEM       # also a volatile variable: an interrupt may want the others
             else:
-                mi = (True, mi[1] - {k}) if mi[0] else (False, mi[1] | {k})
+                mi = _ALL_MEM       # a volatile variable: an interrupt may want the others
         return frozenset((lo - d) | use), mi
 
     # Backward liveness of registers/flags and memory over the whole code (all nodes).
@@ -451,26 +432,23 @@ class _Optimizer:
         rts_regs, returns_to, returns = flow.returns(
             cast(Routines, self.routines), self.procedures, self.code.asm_calls)
         all_mem = _ALL_MEM
-        # Slot-shared locals of a procedure are dead at its RTS, unless the slot is also
-        # reached through a compiler temporary name (__TMP*/__MATH*, e.g. a LONG result).
-        # __TMPn never carries a value out of a routine.
-        scratch_keys: set[tuple] = set()
+        # Slot-shared locals of a procedure are dead at its RTS (their slots `__LVSLOT…` are no temporaries of the compiler).
+        # __TMPn never carries a value out of a routine, __MATHn can (a LONG result).
         tmp_keys: set[tuple] = set()
         math_keys: set[tuple] = set()
         proc_keys: dict[str, set[tuple]] = {}
         for kind, val in nodes:
             if kind != 'ins' or val.key is None:
                 continue
-            opnd = (val.operand or '').upper().lstrip('(')
+            opnd = cast(str, val.operand).upper().lstrip('(')
             if opnd.startswith(('__TMP', '__MATH')):
-                scratch_keys.add(val.key)
                 (tmp_keys if opnd.startswith('__TMP') else math_keys).add(val.key)
             if val.proc_local:
                 proc_keys.setdefault(val.proc, set()).add(val.key)
         rts_mem: dict[str, tuple[bool, frozenset]] = {
-            p: (True, frozenset(k - scratch_keys | tmp_keys - math_keys)) for p, k in proc_keys.items()}
+            p: (True, frozenset(k | tmp_keys - math_keys)) for p, k in proc_keys.items()}
         # ... and those of an interrupt handler at its RTI, where the temporaries of others are in use
-        rti_mem: dict[str, tuple[bool, frozenset]] = {p: (True, frozenset(k - scratch_keys)) for p, k in proc_keys.items()}
+        rti_mem: dict[str, tuple[bool, frozenset]] = {p: (True, frozenset(k)) for p, k in proc_keys.items()}
         rts_default: tuple[bool, frozenset] = (True, frozenset(tmp_keys - math_keys))
         # variable → procedures that lose it at their RTS ('' = every routine)
         self.lost: dict[tuple, set[str]] = {k: {''} for k in tmp_keys}
@@ -478,42 +456,36 @@ class _Optimizer:
             for k in keys:
                 self.lost.setdefault(k, set()).add(p)
         live_in: list[frozenset[str]] = [frozenset()] * n
-        mem_in: list[tuple[bool, frozenset]] = [(False, frozenset())] * n
+        mem_in: list[tuple[bool, frozenset]] = [_NO_MEM] * n
         live_out: list[frozenset[str]] = [frozenset()] * n
-        mem_out: list[tuple[bool, frozenset]] = [(False, frozenset())] * n
+        mem_out: list[tuple[bool, frozenset]] = [_NO_MEM] * n
         self.all_keys: frozenset = frozenset(v.key for k, v in nodes
                                              if k == 'ins' and v.key is not None)
         self._read_keys: dict[int, frozenset] = {}
         self.taken_keys: frozenset = frozenset(k for k in self.all_keys if k[0] in self.taken)
-        work = list(range(n))
-        in_work = [True] * n
+        work = dict.fromkeys(range(n))          # (an ordered set: the last one first)
         while work:
-            i = work.pop()
-            in_work[i] = False
+            i = work.popitem()[0]
             kind, val = nodes[i]
             lo: frozenset[str] = ALL if exit_all[i] else frozenset()
-            mo: tuple[bool, frozenset] = all_mem if exit_all[i] else (False, frozenset())
+            mo: tuple[bool, frozenset] = all_mem if exit_all[i] else _NO_MEM
             if kind == 'ins' and val.op == 'RTS':
                 lo = rts_regs.get(i, ALL).union(*(live_out[c] for c in returns_to.get(i, ())))
                 mo = rts_mem.get(val.proc, rts_default)
             elif kind == 'ins' and val.op == 'RTI':
                 mo = rti_mem.get(val.proc, all_mem)
-            elif kind == 'ins' and val.op in ('JMP', 'BRA') and (val.operand or '').strip() == '*':
-                lo = frozenset()                                   # endless loop: end of the program
+            elif kind == 'ins' and val.target == '*':
+                lo = frozenset()                                   # JMP * / BRA *, an endless loop: end of the program
             for j in succ[i]:
                 lo = lo | live_in[j]
                 mo = _mem_union(mo, mem_in[j])
             if lo != live_out[i]:
-                for r in returns.get(i, ()):
-                    if not in_work[r]:
-                        in_work[r] = True
-                        work.append(r)
+                work.update(dict.fromkeys(returns.get(i, ())))
             live_out[i] = lo
             mem_out[i] = mo
             if kind == 'barrier':
                 # a known ASM block reads only what it reads; it may read any variable
-                li = needed_before(nodes[i], lo) if isinstance(val, AsmBlock) and val.known else ALL
-                mi = all_mem
+                li, mi = needed_before(nodes[i], lo), all_mem
             elif kind != 'ins':
                 li, mi = lo, mo
             else:
@@ -522,10 +494,7 @@ class _Optimizer:
             if li != live_in[i] or mi != mem_in[i]:
                 live_in[i] = li
                 mem_in[i] = mi
-                for p in preds[i]:
-                    if not in_work[p]:
-                        in_work[p] = True
-                        work.append(p)
+                work.update(dict.fromkeys(preds[i]))
         self.live_in, self.mem_in = live_in, mem_in
         for i, (kind, val) in enumerate(nodes):
             if kind != 'ins':
@@ -541,14 +510,12 @@ class _Optimizer:
             if target is not None:
                 ins.side_lo = ins.side_lo | live_in[target]
                 ins.side_mem = _mem_union(ins.side_mem, mem_in[target])
-            self.entry_live[ins.uid] = (live_in[i + 1], mem_in[i + 1]) if ins.falls else (frozenset(), (False, frozenset()))
+            self.entry_live[ins.uid] = (live_in[i + 1], mem_in[i + 1]) if ins.falls else (frozenset(), _NO_MEM)
 
-    # Replace the instruction of a line, keeping its indentation.
+    # Replace the instruction of a line.
     def _replace(self, ins: Ins, text: str) -> None:
-        """text is 'OP operand'."""
-        line = self.lines[ins.idx] or ''
-        indent = line[:len(line) - len(line.lstrip())] or '\t'
-        self.lines[ins.idx] = indent + text + (f'\t{VOLATILE_MARK}' if ins.marked else '')
+        """text is 'OP operand'; every instruction of the compiler is indented by a tab."""
+        self.lines[ins.idx] = '\t' + text + (f'\t{VOLATILE_MARK}' if ins.marked else '')
         self.touched.append(ins.idx)
 
     # Remove the instruction line.
@@ -557,29 +524,24 @@ class _Optimizer:
         self.lines[ins.idx] = None
         self.touched.append(ins.idx)
 
-    # LDX src … TXA with no other use of X → … LDA src.
+    # LDX src … TXA with no other use of X → … LDA src; the LDX is dead then, and the rule of dead loads removes it.
     def _sink_ldx(self, seg: _Segment, i: int) -> bool:
-        """X only carries a value to A.  src must still hold the same value at the TXA."""
+        """src (not volatile) must still hold the same value at the TXA; everything else only makes sure that the LDX
+        becomes dead (nothing in between uses X, branches or jumps, X and the flags of the LDX are not needed)."""
         ldx = seg.ins[i]
-        if NZ & ldx.live_out or ldx.mode not in ('imm', 'abs', 'absy') or ldx.mode == 'abs' and ldx.key is None:
+        if NZ & ldx.live_out:           # (the LDX would stay, and the LDA become a TXA again)
             return False
-        value = seg.state(i + 1).reg.get('X') if i + 1 < len(seg.ins) else None
-        y_value = seg.state(i).reg.get('Y')
+        value, y_value = seg.state(i + 1).reg['X'], seg.state(i).reg.get('Y')
         for j in range(i + 1, len(seg.ins)):
             ins = seg.ins[j]
-            use, d = use_def(ins)
             if ins.op == 'TXA':
-                if 'X' in ins.live_out:
-                    return False
                 st = seg.state(j)
-                if ldx.mode == 'abs' and (value is None or st.mem.get(cast(tuple, ldx.key)) != value):
-                    return False
-                if ldx.mode == 'absy' and (y_value is None or st.reg.get('Y') != y_value):
+                if ('X' in ins.live_out or ldx.mode == 'abs' and st.mem.get(ldx.key) != value
+                        or ldx.mode == 'absy' and st.reg.get('Y') != y_value):
                     return False
                 self._replace(ins, f'LDA {ldx.operand}')
-                self._delete(ldx)
                 return True
-            if 'X' in use or 'X' in d or ins.op in BRANCH_FLAG or ins.op in ('JSR', 'JMP', 'BRA'):
+            if 'X' in use_def(ins)[0] or ins.op in BRANCH_FLAG:       # (a call uses X)
                 return False
             if ldx.mode == 'absy' and mem_rw(ins)[1] and (
                     ins.mode not in ('abs', 'absx', 'absy') or ins.base is None or ins.base == ldx.base):
@@ -588,32 +550,25 @@ class _Optimizer:
 
     # OP lo / TAY / … / TAX / TYA / STA d / STX d+1 → OP lo / STA d / … / STA d+1.
     def _store_bytes_early(self, seg: _Segment, i: int) -> bool:
-        """The low byte of a 16-bit result need not travel through Y when the result is only
-        stored.  Nothing in between may use Y or touch d."""
+        """The low byte of a 16-bit result need not travel through Y when the result is only stored.  d is written
+        earlier then: nothing in between may read or write it (also through a pointer or with an index), use or
+        change Y, or leave the straight way."""
         ins = seg.ins
-        j = next((k for k in range(i + 1, len(ins)) if ins[k].op == 'TAX'), -1)
-        if j < 0 or j + 3 >= len(ins):
+        j = next((k for k in range(i + 1, len(ins)) if ins[k].op == 'TAX'), len(ins))
+        tail = ins[j + 1:j + 4]
+        if len(tail) < 3:
             return False
-        tya, sta, stx = ins[j + 1:j + 4]
+        tya, sta, stx = tail
         if (tya.op != 'TYA' or sta.op != 'STA' or stx.op != 'STX' or sta.mode != 'abs' or stx.mode != 'abs'
-                or sta.volatile or stx.volatile or sta.key is None or stx.key != (sta.key[0], sta.key[1] + 1)
-                or stx.live_out & {'A', 'X', 'Y', 'N', 'Z'}):
+                or sta.key is None or stx.live_out & {'A', 'X', 'Y', 'N', 'Z'}):
             return False
-        if j + 4 < len(ins) and ins[j + 4].op in ('LDA', 'LDX', 'LDY') and ins[j + 4].key in (sta.key, stx.key):
+        if j + 4 < len(ins) and ins[j + 4].key in (sta.key, stx.key):
             return False        # the result is needed at once: it can stay in the registers
-        for k in range(i + 1, j):
-            m = ins[k]
-            use, d = use_def(m)
-            if 'Y' in use or 'Y' in d or 'X' in d or m.op in BRANCH_FLAG or m.op in ('JSR', 'JMP', 'BRA'):
+        for m in ins[i + 1:j]:
+            if 'Y' in use_def(m)[0] | use_def(m)[1] or m.op in BRANCH_FLAG or not m.falls:
                 return False
-            reads, writes = mem_rw(m)
-            if (reads or writes) and m.mode != 'imm':
-                if m.mode in ('ind', 'indx', 'indy') or (writes and m.mode != 'abs'):
-                    return False
-                if m.mode == 'abs' and (m.key == sta.key or (writes and m.key in (None, stx.key))):
-                    return False
-                if m.mode in ('absx', 'absy') and m.base in (None, sta.base):
-                    return False
+            if m.mode in ('ind', 'indx') or m.key == sta.key or m.mode != 'abs' and m.base == sta.base:
+                return False            # (another variable at a fixed address is volatile and has no base)
         self._replace(ins[i], f'STA {sta.operand}')
         self._replace(stx, f'STA {stx.operand}')
         for m in (ins[j], tya, sta):
@@ -622,7 +577,8 @@ class _Optimizer:
 
     # LDA m / … / TAY → LDY m when A is only stored in between and not needed behind the TAY.
     def _load_where_needed(self, seg: _Segment, i: int) -> bool:
-        """STA v in between → STY v.  The other instructions must not touch the register."""
+        """STA v in between → STY v.  The other instructions must not touch the register, and the flags of the
+        LDA must still be there when the TAY is needed for them."""
         ins = seg.ins
         stores: list[Ins] = []
         flags_kept = True
@@ -640,7 +596,7 @@ class _Optimizer:
                 self._delete(m)
                 return True
             use, d = use_def(m)
-            if 'A' in d or m.op in BRANCH_FLAG or m.op in ('JSR', 'JMP', 'BRA', 'RTS', 'RTI', 'BRK'):
+            if 'A' in d or m.op in BRANCH_FLAG or not m.falls:      # (a call uses A)
                 return False
             if 'A' in use:
                 if m.op != 'STA' or m.mode != 'abs':
@@ -651,52 +607,39 @@ class _Optimizer:
 
     # LDA #n / STA a … LDA #n / STA b → LDX #n / STX a … STX b when X (or Y) is free.
     def _constant_in_free_register(self, seg: _Segment, i: int) -> bool:
-        """Other values go through A between the stores.  Saves every LDA #n but the first."""
+        """Other values go through A between the stores.  Saves every LDA #n but the first: they are dead then, and
+        the rule of dead loads removes them."""
         ins = seg.ins
-        if ins[i].op != 'LDA' or ins[i].mode != 'imm':
+        value = ins[i].value
+        if ins[i].op != 'LDA' or value is None:
             return False
-        value = imm_value(ins[i].operand or '')
-        first = stores_only(list(ins[i:i + 12]))
+        first = stores_only(ins[:i + STORE_RUN], i)
         if not first:
             return False
         for r in 'XY':
-            groups = [(i, i + first)]
-            k = i + first
-            if r in ins[k].live_out:
+            if r in ins[i].live_out:        # (nothing up to the last store writes r: needed anywhere in between, it is live here)
                 continue
-            while k + 1 < len(ins):
-                k += 1
-                use, d = effects(('ins', ins[k]))
-                if r in use or r in d or ins[k].op in ('JMP', 'BRA', 'RTS'):
+            groups = [(i, i + first)]
+            for k in range(i + first + 1, len(ins)):
+                if r in effects(('ins', ins[k]))[1]:
                     break
-                if ins[k].op == 'LDA' and ins[k].mode == 'imm' and imm_value(ins[k].operand or '') == value:
-                    n = stores_only(list(ins[k:k + 12]))
-                    if n:
-                        groups.append((k, k + n))
-                        k += n
-            # the register must be free up to the last store, also on the way of the branches
-            while len(groups) > 1 and any(r in m.live_out for m in ins[i:groups[-1][1] + 1]):
-                groups.pop()
+                n = stores_only(ins[:k + STORE_RUN], k) if ins[k].op == 'LDA' and ins[k].value == value else 0
+                if n:
+                    groups.append((k, k + n))
             if len(groups) > 1:
-                for n, (load, last) in enumerate(groups):
-                    if n:
-                        self._delete(ins[load])
-                    else:
-                        self._replace(ins[load], f'LD{r} {ins[load].operand}')
+                self._replace(ins[i], f'LD{r} {ins[i].operand}')
+                for load, last in groups:
                     for m in ins[load + 1:last + 1]:
                         self._replace(m, f'ST{r} {m.operand}')
                 return True
         return False
 
-    # The operand of an immediate in front of instruction i whose value is `value` (#<label as it is written).
+    # The operand of an immediate of the segment whose value is `value` (#<label as it is written).
     @staticmethod
-    def _immediate_spelling(seg: _Segment, i: int, value: tuple) -> str | None:
-        """The value numbers of symbols are normalised (upper case, no spaces)."""
-        for k in range(i - 1, -1, -1):
-            ins = seg.ins[k]
-            if ins.mode == 'imm' and imm_value(ins.operand or '') == value:
-                return ins.operand
-        return None
+    def _immediate_spelling(seg: _Segment, value: tuple) -> str | None:
+        """The value numbers of symbols are normalised (upper case, no spaces): every immediate with this value
+        is written in the same way."""
+        return next((ins.operand for ins in seg.ins if ins.value == value), None)
 
     # The push that a pull at i takes back, in the same straight code; None when something else uses the stack.
     @staticmethod
@@ -704,7 +647,7 @@ class _Optimizer:
         """Pushes and pulls in between must balance; a call, a jump, a branch (the other path would find the
         byte on the stack) or TSX / TXS end the search."""
         depth = 0
-        for k in range(i - 1, -1, -1):
+        for k in reversed(range(i)):
             op = seg.ins[k].op
             if op in ('PLA', 'PLX', 'PLY', 'PLP'):
                 depth += 1
@@ -722,33 +665,32 @@ class _Optimizer:
         disappears.  + 0, & $FF … that change nothing are removed."""
         ins = seg.ins[i]
         st, after, lo = seg.state(i), seg._transfer(ins, seg.state(i)), ins.live_out
-        r = ins.op[2] if ins.op[2] in 'XY' and ins.op[:2] in ('IN', 'DE') else 'A'
-        value = after.reg.get(r)
-        if 'V' in lo and 'V' in use_def(ins)[1] or 'C' in lo and (after.c is None or after.c != st.c):
-            return False
-        if value is not None and value == st.reg.get(r) and (not NZ & lo or st.nz == value):
+        r = ins.op[2] if ins.op[2] in 'XY' else 'A'         # INX … DEY, else A (INC A: the C is no register)
+        value = after.reg[r]                                # (the transfer always gives it a value)
+        if 'V' in lo and 'V' in use_def(ins)[1] or 'C' in lo and after.c != st.c:
+            return False            # (a result that is known has a known carry, or the instruction does not change it)
+        if value == st.reg.get(r) and (not NZ & lo or st.nz == value):
             self._delete(ins)
             return True
-        if value is None:
-            return False
         if not is_imm(value):
             # 0 + #>label with the carry clear, 0 | #<label …: the operand itself, as it is written
-            if ins.mode != 'imm' or value != imm_value(ins.operand or ''):
+            if value != ins.value:
                 return False
-            self._replace(ins, f'LD{r} {ins.operand}')
-            return True
+            operand = cast(str, ins.operand)
+        else:
+            operand = f'#${value[1]:02X}'
         if ins.mode in ('imp', 'acc'):
-            for k in range(i - 1, -1, -1):
+            for k in reversed(range(i)):
                 use, d = use_def(seg.ins[k])
                 if r in d:
                     if seg.ins[k].op != f'LD{r}':
                         return False
                     break
-                if r in use or seg.ins[k].op in BRANCH_FLAG or seg.ins[k].op == 'JSR':
+                if r in use or seg.ins[k].op in BRANCH_FLAG:        # (a call uses every register)
                     return False
             else:
                 return False
-        self._replace(ins, f'LD{r} #${value[1]:02X}')
+        self._replace(ins, f'LD{r} {operand}')
         return True
 
     # Find and apply the first applicable rewrite in a segment; True if something changed.
@@ -766,8 +708,8 @@ class _Optimizer:
                 return not (NZ & lo) or (v is not None and st.nz == v)
 
             # --- (zp),Y with Y = 0 → (zp) ---
-            if (mode == 'indy' and self.is_65c02 and op in _IND_OPS and st.reg.get('Y') == ('imm', 0)):
-                self._replace(ins, f"{op} {(ins.operand or '')[:-2].rstrip()}")
+            if mode == 'indy' and self.is_65c02 and st.reg.get('Y') == ('imm', 0):
+                self._replace(ins, f"{op} {cast(str, ins.operand)[:-2].rstrip()}")
                 return True
 
             # --- loads ---
@@ -810,10 +752,10 @@ class _Optimizer:
                 continue
 
             # --- INC m / DEC m ---
-            if op in ('INC', 'DEC') and mode == 'abs' and ins.key is not None and not ins.volatile and i + 1 < len(seg.ins):
+            if op in ('INC', 'DEC') and mode == 'abs' and ins.key is not None and i + 1 < len(seg.ins):
                 nxt = seg.ins[i + 1]
                 # INC m / LDY m with Y = m → INY / STY m
-                if (nxt.op in ('LDX', 'LDY') and nxt.mode == 'abs' and nxt.key == ins.key and not nxt.volatile
+                if (nxt.op in ('LDX', 'LDY') and nxt.mode == 'abs' and nxt.key == ins.key
                         and st.reg.get(nxt.op[2]) is not None and st.reg.get(nxt.op[2]) == st.mem.get(ins.key)):
                     self._replace(ins, f'{op[:2]}{nxt.op[2]}')
                     self._replace(nxt, f'ST{nxt.op[2]} {nxt.operand}')
@@ -826,43 +768,44 @@ class _Optimizer:
             # --- result that is known → load of the result, or nothing ---
             if (op in _CHANGES or op in _ON_A and mode in ('imp', 'acc')) and not ins.volatile and self._known_result(seg, i):
                 return True
-            # --- change of a variable that nobody reads any more ---
-            if (mode == 'abs' and all(mem_rw(ins)) and ins.key is not None and not ins.volatile and not use_def(ins)[1] & lo
+            # --- store into or change of a variable that nobody reads any more (or a read whose result nobody needs) ---
+            if (mode == 'abs' and ins.key is not None and not use_def(ins)[1] & lo
                     and not _mem_live(ins.mem_out, ins.key) and ins.base not in cast(Routines, self.routines).interrupt_uses):
                 self._delete(ins)
                 return True
             # --- change of a variable to a known value that is already in a register, or 0 ---
-            if mode == 'abs' and all(mem_rw(ins)) and ins.key is not None and not ins.volatile and not use_def(ins)[1] & lo:
+            if all(mem_rw(ins)) and not use_def(ins)[1] & lo:
+                # (None for an element, a volatile variable or a result that is not known)
                 value = seg._transfer(ins, st).mem.get(ins.key)
-                source = next((x for x in 'AXY' if is_imm(value) and st.reg.get(x) == value),
+                source = next((x for x in 'AXY' if value is not None and st.reg.get(x) == value),
                               'Z' if value == ('imm', 0) and self.is_65c02 else None)
                 if source:
                     self._replace(ins, f'ST{source} {ins.operand}')
                     return True
             # --- shift in memory that changes nothing (0) ---
-            if op in ('ASL', 'LSR', 'ROL', 'ROR') and mode == 'abs' and ins.key is not None and not ins.volatile:
-                after = seg._transfer(ins, st)
-                if (st.mem.get(ins.key) is not None and after.mem.get(ins.key) == st.mem[ins.key]
-                        and nz_ok(after.nz) and ('C' not in lo or after.c is not None and st.c == after.c)):
+            if op in ('ASL', 'LSR', 'ROL', 'ROR') and st.mem.get(ins.key) is not None:
+                after = seg._transfer(ins, st)      # (a value that stays is a number: the carry is known)
+                if after.mem.get(ins.key) == st.mem[ins.key] and nz_ok(after.nz) and ('C' not in lo or st.c == after.c):
                     self._delete(ins)
                     return True
 
             # --- operand with a known value → immediate ---
-            if op in _VALUE_OPS and mode == 'abs' and ins.key is not None and not ins.volatile and is_imm(st.mem.get(ins.key)):
-                self._replace(ins, f'{op} #${cast(tuple, st.mem[ins.key])[1]:02X}')
+            value = seg.known_src_value(ins, st) if op in _VALUE_OPS else None
+            if ins.value is None and is_imm(value):
+                self._replace(ins, f'{op} #${value[1]:02X}')
                 return True
 
             # --- compare with zero whose flags are already set ---
-            if op in ('CMP', 'CPX', 'CPY') and mode == 'imm' and imm_value(ins.operand or '#1') == ('imm', 0):
+            if op in ('CMP', 'CPX', 'CPY') and ins.value == ('imm', 0):
                 r = {'CMP': 'A', 'CPX': 'X', 'CPY': 'Y'}[op]
                 rv = st.reg.get(r)
                 if rv is not None and st.nz == rv and ('C' not in lo or st.c == 1):
                     self._delete(ins)
                     return True
 
-            # --- CMP n → CPX n when X holds the same value and A is not needed any more ---
-            if op == 'CMP' and mode in ('imm', 'abs') and 'A' not in lo and st.reg.get('A') is not None:
-                other = next((x for x in 'XY' if st.reg.get(x) == st.reg['A']), None)
+            # --- CMP n → CPX n when X holds the same value: A may be free then ---
+            if op == 'CMP' and mode in ('imm', 'abs'):
+                other = next((x for x in 'XY' if x in st.reg and st.reg[x] == st.reg.get('A')), None)
                 if other:
                     self._replace(ins, f'CP{other} {ins.operand}')
                     return True
@@ -871,13 +814,13 @@ class _Optimizer:
             if op in ('PLA', 'PLX', 'PLY'):
                 r = 'A' if op == 'PLA' else op[2]
                 k = self._matching_push(seg, i)
-                if k is not None and seg.ins[k].op == f'PH{r}' and st.stack:
-                    if st.reg.get(r) is not None and st.stack[-1] == st.reg.get(r) and nz_ok(st.reg.get(r)):
+                if k is not None:           # (PHA … PLX moves the value, too; what PHP pushed is never in a register)
+                    if st.stack[-1] == st.reg.get(r) and nz_ok(st.reg.get(r)):
                         self._delete(seg.ins[k])
                         self._delete(ins)
                         return True
                     operand: str | None = (f'#${st.stack[-1][1]:02X}' if is_imm(st.stack[-1])
-                                           else self._immediate_spelling(seg, i, st.stack[-1]))
+                                           else self._immediate_spelling(seg, st.stack[-1]))
                     if operand is not None:
                         self._delete(seg.ins[k])
                         self._replace(ins, f'LD{r} {operand}')
@@ -907,23 +850,18 @@ class _Optimizer:
                 return True
 
             # --- stores ---
-            if op in STORE_OPS and mode == 'abs' and ins.key is not None and not ins.volatile:
+            if op in STORE_OPS and mode == 'abs':
                 v = ('imm', 0) if op == 'STZ' else st.reg.get(op[2])
                 if v is not None and st.mem.get(ins.key) == v:
                     self._delete(ins)
                     return True
-                if not _mem_live(ins.mem_out, ins.key) and ins.base not in cast(Routines, self.routines).interrupt_uses:
-                    self._delete(ins)
-                    return True
-            if op in ('STX', 'STY') and st.reg.get(op[2]) == ('imm', 0) and self.is_65c02 and mode == 'abs' and not ins.volatile:
-                self._replace(ins, f'STZ {ins.operand}')
-                return True
-            if op == 'STA' and st.reg.get('A') == ('imm', 0) and not ins.volatile:
+            # a zero, also into a volatile variable: one write as before (the code generator does the same)
+            if op in STORE_OPS and st.reg.get(op[2]) == ('imm', 0):
                 if self.is_65c02:
                     if mode in ('abs', 'absx'):
                         self._replace(ins, f'STZ {ins.operand}')
                         return True
-                elif mode == 'abs':
+                elif op == 'STA' and mode == 'abs':
                     for o in 'XY':
                         if st.reg.get(o) == ('imm', 0):
                             self._replace(ins, f'ST{o} {ins.operand}')
@@ -931,8 +869,7 @@ class _Optimizer:
 
             # --- other dead register-only instructions ---
             if op in _PURE_REG_OPS and not ins.volatile:
-                use, d = use_def(ins)
-                if d and not (d & lo):
+                if not use_def(ins)[1] & lo:
                     self._delete(ins)
                     return True
         return False
@@ -951,16 +888,15 @@ class _Optimizer:
             line = self.lines[ins.idx]
             if line is None:
                 continue
-            parts = line.split(';', 1)[0].split(None, 1)
-            operand = parts[1].strip() if len(parts) > 1 else None
-            if parts[0].upper() != ins.op or operand != ins.operand:
+            op, operand = split_instruction(line.partition(';')[0])
+            if op != ins.op or operand != ins.operand:
                 old = ins
-                ins = Ins(old.idx, parts[0].upper(), operand)
+                ins = Ins(old.idx, op, operand)
                 ins.proc = proc
-                self._annotate(ins, line)
+                self.resolver.annotate(ins, line)
                 # a branch turned into JMP keeps its target, but does not fall through
-                ins.side_lo, ins.side_mem = old.side_lo, old.side_mem
-                ins.falls = old.falls and ins.op != 'JMP'
+                ins.target, ins.side_lo, ins.side_mem = old.target, old.side_lo, old.side_mem
+                ins.falls = ins.op != 'JMP'     # (no rule changes a JMP, BRA or RTS)
             changed.append(ins)
         seg.ins[first:last + 1] = changed
         del seg.st_in[first + 1:]
@@ -971,7 +907,7 @@ class _Optimizer:
         for k in range(k - 1, -1, -1):
             ins = seg.ins[k]
             if not ins.falls:
-                lo, mo = frozenset(), (False, frozenset())
+                lo, mo = frozenset(), _NO_MEM
             live_out, mem_out = lo | ins.side_lo, _mem_union(mo, ins.side_mem)
             if k < first and live_out == ins.live_out and mem_out == ins.mem_out:
                 break
@@ -988,7 +924,7 @@ class _Optimizer:
             if _mem_live(mem, key):
                 st.mem[key] = ('imm', n)
         for r, known in zip('AXY', facts.before[seg.first]):
-            known = [f for f in known if f[0] != 'off']
+            # (two registers with the same fact ('off', key, n) hold the same value, too)
             if r in live and known:
                 value = min(known, key=lambda f: (f[0] == 'cell', f))
                 st.reg[r] = value
@@ -1033,7 +969,7 @@ class _Optimizer:
                 seg.tail_lo, seg.tail_mem = self.entry_live[seg.ins[-1].uid]
                 seg.entry = self._entry_state(seg, facts)
                 again = True
-                while again and seg.ins:
+                while again:
                     again = False           # sweeps over the segment until one changes nothing
                     seg.pos = 0
                     while self.rewrite_once(seg):
@@ -1048,9 +984,9 @@ class _Optimizer:
 
 
 # Entry point: optimise generated assembly lines.
-def optimize_registers(code: list[str], *, is_65c02: bool, volatile_labels: set[str] | None = None,
-                       procedures: set[str] | None = None, handlers: set[str] | None = None,
-                       private: set[str] | None = None, scratch: set[str] | None = None) -> list[str]:
+def optimize_registers(code: list[str], *, is_65c02: bool, volatile_labels: Collection[str] = frozenset(),
+                       procedures: Collection[str] = frozenset(), handlers: Collection[str] = frozenset(),
+                       private: Collection[str] = frozenset(), scratch: Collection[str] = frozenset()) -> list[str]:
     """See module docstring.  procedures: labels of the routines that return no value; handlers: of
     those declared as interrupt handlers; private: variables used only by the main program or only by
     one handler, so that no interrupt changes them; scratch: those of them that lose their value at
@@ -1058,5 +994,4 @@ def optimize_registers(code: list[str], *, is_65c02: bool, volatile_labels: set[
     lines: list[str] = []
     for element in code:
         lines.extend(element.split('\n'))
-    return _Optimizer(lines, is_65c02, volatile_labels or set(), procedures or set(), handlers or set(),
-                      private or set(), scratch or set()).run()
+    return _Optimizer(lines, is_65c02, volatile_labels, procedures, handlers, private, scratch).run()

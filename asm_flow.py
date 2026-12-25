@@ -24,10 +24,10 @@ anywhere: nothing is known there.
 from __future__ import annotations
 
 import re
-from typing import Any, Iterable, cast
+from typing import Any, Iterable, Sequence, cast
 
-from asm_model import (ALL, BRANCH_FLAG, EQU_RE, FLAGS, KNOWN_OPS, LABEL_RE, NZ, STORE_OPS, SYMOFF_RE, VOLATILE_MARK,
-                       Ins, Resolver, imm_value, mem_rw, use_def)
+from asm_model import (ALL, BRANCH_FLAG, EQU_RE, FLAGS, KNOWN_OPS, LABEL_RE, NZ, STORE_OPS, SYMOFF_RE, Ins, Resolver,
+                       is_imm, mem_rw, split_instruction, use_def)
 
 AXY: frozenset[str] = frozenset({'A', 'X', 'Y'})
 NONE: frozenset = frozenset()
@@ -84,7 +84,7 @@ class Code:
         self._parse(lines)
         # variables that can be reached through a pointer
         self.taken: frozenset[str] = frozenset(
-            base for base, _, _ in (resolver.resolve(name, 0) for name in self._addresses) if base)
+            base for base, _, _ in (resolver.resolve(name) for name in self._addresses) if base)
 
     # Full name of a label: cheap local labels belong to the label before them.
     def _label(self, name: str) -> str:
@@ -94,18 +94,15 @@ class Code:
     # Instruction, or None when the line is not a known 6502 / 65C02 instruction.
     def _instruction(self, idx: int, code: str, line: str, in_asm: bool) -> Ins | None:
         """`line` is the whole line with its comment."""
-        parts = code.split(None, 1)
-        op = parts[0].upper()
+        op, operand = split_instruction(code)
         if op not in KNOWN_OPS:
             return None
-        ins = Ins(idx, op, parts[1].strip() if len(parts) > 1 else None)
+        ins = Ins(idx, op, operand)
         ins.proc = '' if in_asm else self._proc
         ins.in_asm = in_asm
         if op in _JUMPS or op == 'JSR' or op in BRANCH_FLAG:
             ins.target = self._label(ins.operand or '')
-        self.resolver.annotate(ins)
-        if VOLATILE_MARK in line:
-            ins.volatile = ins.marked = True
+        self.resolver.annotate(ins, line)
         return ins
 
     # Remember the names in a text: labels that can be entered from anywhere, and variables
@@ -661,15 +658,21 @@ def effects(node: Node) -> tuple[frozenset[str] | set[str], frozenset[str] | set
     return (val.routine.uses if kind == 'ins' and val.routine else ALL), written_registers(node) | FLAGS
 
 
+# The LDA #n and the stores behind it that are looked at for a constant in X or Y: a longer run stays in A (moving it costs
+# more than it saves, e.g. twelve stores of a 0 that A already holds)
+STORE_RUN = 12
+
+
 # Number of stores behind LDA #n when the constant is needed only by them, else 0.
-def stores_only(code: list[Ins | None]) -> int:
-    """code begins with the LDA; the stores must be possible with STX / STY as well."""
-    for n, ins in enumerate(code[1:]):
+def stores_only(code: Sequence[Ins | None], start: int) -> int:
+    """code[start] is the LDA; the stores must be possible with STX / STY as well."""
+    for n in range(start + 1, len(code)):
+        ins = code[n]
         if ins is None or ins.op != 'STA' or ins.mode != 'abs':
             return 0
         if 'A' not in ins.live_out:
-            first = code[0]
-            return 0 if first is None or NZ & first.live_out or NZ & ins.live_out else n + 1
+            first = code[start]
+            return 0 if first is None or NZ & first.live_out or NZ & ins.live_out else n - start
     return 0
 
 
@@ -717,8 +720,8 @@ class Facts:
         """Only LDA / LDX / LDY of a constant or of an ordinary variable."""
         if ins.op not in ('LDA', 'LDX', 'LDY') or ins.volatile:
             return None
-        if ins.mode == 'imm':
-            return imm_value(ins.operand or '#0')
+        if ins.value is not None:
+            return ins.value
         if ins.mode == 'abs' and ins.key is not None and ins.base not in self.hidden:
             return ('cell', ins.key)
         return None
@@ -1008,9 +1011,8 @@ class LoopPass:
 
         def value_of(ins: Ins) -> int | None:
             """Constant operand."""
-            if ins.mode == 'imm':
-                value = imm_value(ins.operand or '')
-                return value[1] if value[0] == 'imm' else None
+            if ins.value is not None:
+                return ins.value[1] if is_imm(ins.value) else None
             return known.get(ins.key)
 
         for _ in range(40):
@@ -1307,11 +1309,12 @@ class LoopPass:
     def _store_from(self, loop: Loop) -> bool:
         """The constant that is loaded most often wins."""
         groups: dict[tuple, list[tuple[int, int]]] = {}
+        code = [val if kind == 'ins' else None for kind, val in self.nodes]
         for i in sorted(loop.nodes):
             if _is_op(self.nodes[i], 'LDA') and self.nodes[i][1].mode == 'imm':
-                last = stores_only([val if kind == 'ins' else None for kind, val in self.nodes[i:i + 12]])
+                last = stores_only(code[:i + STORE_RUN], i)
                 if last:
-                    groups.setdefault(imm_value(self.nodes[i][1].operand), []).append((i, i + last))
+                    groups.setdefault(self.nodes[i][1].value, []).append((i, i + last))
         places = [self._place(p, i) for p, i in loop.entries]
         if not groups or not loop.closed or None in places or any(NZ & self.live_in[i] for i in loop.heads):
             return False
@@ -1500,8 +1503,8 @@ class LoopPass:
                     continue
             elif ('cell', store.key) not in self.facts.before[k][_REG_INDEX[load.op[1]]]:
                 continue
-            value = imm_value(add.operand or '')
-            if value[0] != 'imm':
+            value = cast(tuple, add.value)
+            if not is_imm(value):
                 continue
             up = add.op == 'ADC'
             again = next((r for r in 'YX' if r not in store.live_out and self._loaded_again(k + 3, r, ('cell', store.key))), None)
@@ -1553,7 +1556,7 @@ class LoopPass:
                     or [n[1].op if n[0] == 'ins' else '' for n in rest] != ['SEC', 'SBC', 'STA']):
                 continue
             sub, store = cast(Ins, rest[1][1]), cast(Ins, rest[2][1])
-            number = imm_value(sub.operand or '') if sub.mode == 'imm' else ('', 0)
+            number = sub.value or ('', 0)
             if (number[0] != 'imm' or not 1 <= number[1] <= 4 or store.mode != 'abs' or store.key != value[1] or store.volatile
                     or {'A', 'V', 'C'} & store.live_out):
                 continue
@@ -1638,6 +1641,9 @@ class LoopPass:
                 operand = self.nodes[steps[0]][1].operand
                 for line in places:
                     self.insert.setdefault(cast(int, line), []).append(f'LD{r} {operand}')
+                # A = i behind a label: in front of a step that follows the label at once (INC i becomes INX there)
+                for i in again:
+                    self.insert.setdefault(self.code.line[i] + 1, []).append(f'T{r}A')
                 for i in steps:
                     ins: Ins = self.nodes[i][1]
                     self.insert.setdefault(ins.idx, []).append(f'{ins.op[:2]}{r}')
@@ -1646,8 +1652,6 @@ class LoopPass:
                     self._compare_with(i, r)
                 for i in other:
                     self._compare_with(i, 'A')
-                for i in again:
-                    self.insert.setdefault(self.code.line[i] + 1, []).append(f'T{r}A')
                 return
 
         for loop in loops:

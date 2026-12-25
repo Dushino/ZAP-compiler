@@ -14,6 +14,12 @@ VARIANTS = ("default", "6502", "O1", "6502-O1")
 HEADER = """; Size in bytes / cycles of the programs of all tests, in the variants default, 6502, O1 and 6502-O1.
 ; Written by `python3 tests/run_cases.py --accept` and `python3 tests/measure/measure.py metrics --accept`.
 """
+# The programs of generated_tests/flow/asmfuzz.py in the measuring tools (`asmfuzz:SEED`, variant `asm`): a file of their own
+ASM_FILE = ROOT / "tests" / "metrics-asmfuzz.lst"
+ASM_PREFIX = "asmfuzz:"
+ASM_HEADER = """; Instructions / executed instructions of the programs of generated_tests/flow/asmfuzz.py after regopt.py, by seed.
+; Written by `python3 tests/measure/measure.py metrics --accept`.
+"""
 
 # size and cycles of one variant
 Measured = tuple[int, int]
@@ -21,21 +27,26 @@ Measured = tuple[int, int]
 
 # Recorded values: test → variant → (size, cycles).
 def load(path: Path = FILE) -> dict[str, dict[str, Measured]]:
-    """An unknown value is written as `-`."""
+    """An unknown value is written as `-`.  With the standard file also the programs of asmfuzz.py."""
     result: dict[str, dict[str, Measured]] = {}
-    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else ():
-        if line and line[0] != ";":
-            name, *values = line.split()
-            result[name] = {variant: (int(value.split("/")[0]), int(value.split("/")[1])) for variant, value in zip(VARIANTS, values) if value != "-"}
+    for file, prefix, variants in ((path, "", VARIANTS), *([(ASM_FILE, ASM_PREFIX, ("asm",))] * (path == FILE))):
+        for line in file.read_text(encoding="utf-8").splitlines() if file.is_file() else ():
+            if line and line[0] != ";":
+                name, *values = line.split()
+                result[prefix + name] = {variant: (int(value.split("/")[0]), int(value.split("/")[1]))
+                                         for variant, value in zip(variants, values) if value != "-"}
     return result
 
 
 # Write all values, sorted by the names of the tests.
 def save(recorded: dict[str, dict[str, Measured]], path: Path = FILE) -> None:
-    """One line for every test."""
+    """One line for every test; the programs of asmfuzz.py into a file of their own, by seed."""
     lines = [f"{name:<60} " + " ".join("/".join(map(str, values[variant])) if variant in values else "-" for variant in VARIANTS)
-             for name, values in sorted(recorded.items())]
+             for name, values in sorted(recorded.items()) if not name.startswith(ASM_PREFIX)]
     path.write_text(HEADER + "\n".join(lines) + "\n", encoding="utf-8")
+    seeds = sorted((int(name[len(ASM_PREFIX):]), values["asm"]) for name, values in recorded.items() if name.startswith(ASM_PREFIX))
+    if path == FILE and seeds:
+        ASM_FILE.write_text(ASM_HEADER + "".join(f"{seed} {size}/{steps}\n" for seed, (size, steps) in seeds), encoding="utf-8")
 
 
 # What is worse than recorded.
@@ -54,12 +65,13 @@ def totals(old: dict[str, dict[str, Measured]], new: dict[str, dict[str, Measure
     """One line for every variant, and the largest differences with -O1."""
     lines = []
     common = [name for name in new if name in old]
-    for variant in VARIANTS:
+    for variant in (*VARIANTS, "asm"):
         pairs = [(old[name][variant], new[name][variant]) for name in common if variant in old[name] and variant in new[name]]
         sums = [sum(pair[k][i] for pair in pairs) for i in (0, 1) for k in (0, 1)]
         if pairs:
-            lines.append(f"{variant:<8} {sums[0]:>8} -> {sums[1]:>8} bytes ({100 * (sums[1] / sums[0] - 1):+.2f} %) "
-                         f"{sums[2]:>10} -> {sums[3]:>10} cycles ({100 * (sums[3] / sums[2] - 1):+.2f} %)")
+            units = ("instructions", "steps") if variant == "asm" else ("bytes", "cycles")
+            lines.append(f"{variant:<8} {sums[0]:>8} -> {sums[1]:>8} {units[0]} ({100 * (sums[1] / sums[0] - 1):+.2f} %) "
+                         f"{sums[2]:>10} -> {sums[3]:>10} {units[1]} ({100 * (sums[3] / sums[2] - 1):+.2f} %)")
     changes = [(new[name]["O1"][1] - old[name]["O1"][1], new[name]["O1"][0] - old[name]["O1"][0], name)
                for name in common if "O1" in old[name] and "O1" in new[name] and old[name]["O1"] != new[name]["O1"]]
     lines += [f"         {name}: {size:+d} bytes, {cycles:+d} cycles (O1)" for cycles, size, name in sorted(changes, key=lambda x: -abs(x[0]) - abs(x[1]))[:10]]

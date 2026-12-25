@@ -1422,3 +1422,40 @@ proc main()
 end
 ;; warning 2:1: 'TRIPLE' is called by the interrupt handler 'VBI' and by 'DLI': an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
 ;; compile
+
+;; case endless-loop-that-an-interrupt-ends  rule: IRQ-1, VOL-1
+; nothing behind the loop reads a to d, only the loop itself: their values from before the loop must be there
+; a = 3 + 4 = 7, b = 3 ^ $11 = $12, c = 3 | 8 = 11, d = 3 + 20 = 23
+volatile byte start = 3
+volatile byte r, s, t, u
+byte a, b, c, d
+volatile byte passes = 0
+word irq_vector @$FFFE
+proc tick() #interrupt
+    asm
+        ldx #$ff
+        txs
+    @end:
+        jmp @end
+    end
+end
+proc main()
+    irq_vector = @tick
+    asm
+        cli
+    end
+    a = start + 4
+    b = start ^ $11
+    c = start | 8
+    d = start + 20
+    while 1
+        r = a + b
+        s = b + c
+        t = c + d
+        u = d + a
+        passes = 1
+    end
+end
+;; expect r = 25, s = 29, t = 34, u = 30, passes = 1
+;; irq 2000
+;; writes $FFFE-$FFFF

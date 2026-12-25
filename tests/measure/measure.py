@@ -94,23 +94,30 @@ def make_reference(tests: list[Test], directory: Path, folder: Path, jobs: int) 
     run_cases.LOADED = run_cases.load_compiler(directory), run_cases.load_simulator()
     items = [(test.name, variant) for test in tests for variant in test.variants]
     result: dict = {"version": version, "tests": {test.name: {} for test in tests}, "items": items, "lines": {}, "branches": {}}
+    size = len(items) // 8 + 1                                  # one bit for every item and the one of LOADING
+    line_users: dict = collections.defaultdict(lambda: bytearray(size))
+    branch_users: dict = collections.defaultdict(lambda: bytearray(size))
 
-    def note(bit: int, lines: set, jumps: set) -> None:
-        for file, line in lines:
-            users = result["lines"].setdefault(file, {})
-            users[line] = users.get(line, 0) | bit
+    def note(place: int, lines: set, jumps: set) -> None:
+        """Sets the bit with this number."""
+        byte, bit = place >> 3, 1 << (place & 7)
+        for line in lines:
+            line_users[line][byte] |= bit
         for jump in jumps:
-            result["branches"][jump] = result["branches"].get(jump, 0) | bit
+            branch_users[jump][byte] |= bit
 
-    note(faults.LOADING, recorder.lines, recorder.branches)
+    note(0, recorder.lines, recorder.branches)                  # (faults.LOADING)
     work = [(test, variant, recorder, folder / "reference" / str(i) / variant, folder) for i, test in enumerate(tests) for variant in test.variants]
     for count, (index, answer, problem) in enumerate(run_cases.run_jobs(reference_job, work, jobs, LIMIT), 1):
         test, variant = work[index][:2]
         answer = answer or {"problems": [problem], "seconds": 0.0, "lines": set(), "branches": set(), "code": None, "size": 0, "cycles": 0, "run": 0.0}
-        note(faults.LOADING << 1 + index, answer.pop("lines"), answer.pop("branches"))
+        note(1 + index, answer.pop("lines"), answer.pop("branches"))
         result["tests"][test.name][variant] = answer
         progress("tests", count, len(work))
     recorder.stop()
+    for (file, line), users in line_users.items():
+        result["lines"].setdefault(file, {})[line] = int.from_bytes(users, "little")
+    result["branches"] = {jump: int.from_bytes(users, "little") for jump, users in branch_users.items()}
     store.write_bytes(pickle.dumps(result))
     return result
 

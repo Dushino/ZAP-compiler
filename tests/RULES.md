@@ -754,6 +754,10 @@ The sign behind the number says what the tests have to show:
 - **BLOCK-6** (+) Names in a block (`_NAME`, `_PROC$NAME`) count as used: their variables and routines stay in the program.
 - **BLOCK-7** (+) Registers and variables that a block changes are read again behind it.
 
+### [Decimal Mode: Only for Sums That Are Stored](../docs/KNOWN_LIMITATIONS.md#decimal-mode-only-for-sums-that-are-stored)
+
+- **BLOCK-8** (+) Behind a block with `sed`, `+` and `-` of bytes give packed decimal results; the variable with such a result compares by its value.
+
 ## PROG — The program as a whole
 
 ### [Dead Code Elimination](../docs/ZAP_LANGUAGE_REFERENCE.md#dead-code-elimination)

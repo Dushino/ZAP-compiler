@@ -187,6 +187,20 @@ end
 ;; expect r = 42
 ;; code main =2 \bLDA \(
 
+;; case variable-written-through-a-volatile-pointer  rule: VOL-7, PTR-2
+; the write through vp changes cell: the optimiser forgets the value that it read from cell before, and the second
+; r = cell is not the same store as the first one
+byte cell = 1
+volatile byte ^vp
+byte r
+proc main()
+    vp = @cell
+    r = cell
+    vp^ = 7
+    r = cell
+end
+;; expect cell = 7, r = 7
+
 ;; case write-only-port-field-of-elements-with-a-variable-index  rule: PSTRUCT-6, STRUCT-12
 ; in an element of a small struct array the write-only field is written like any other field: base,Y
 struct Unit

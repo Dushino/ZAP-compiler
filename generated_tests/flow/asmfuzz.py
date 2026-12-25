@@ -7,7 +7,7 @@ usage: asmfuzz.py [first-seed] [count] [compiler-dir]
        asmfuzz.py --show SEED [compiler-dir]      print a program before and after
        asmfuzz.py --reduce SEED [compiler-dir]    the same with the shortest program that fails
 """
-import multiprocessing, os, random, sys, typing
+import multiprocessing, os, random, signal, sys, typing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -18,11 +18,84 @@ BLOCKS = [['\tinc _v0'], ['\tldx #$01', '\tstx _v1'], ['\tsta _v2'], ['\tlda #$0
           ['\tlda _v0', '\tbeq @z', '\tlsr a', '@z:', '\tsta _v1'], ['\tsta _v0', '\tinc _v0'], ['\tlda _v2', '\tsta _v0', '\tstx _v1'],
           ['\tsta _v0', '\tlda #1'], ['\tsta _v1', '\tldy #2', '\tsta _arr,y'], ['\tlda #5', '\tsta _v0', '\tbit _v1', '\tbne @x', '\tsta _v3', '\tlda #0', '@x:'],
           ['\tsta _v0', '\tstx _v0'], ['\tldx _v1', '\tstx _vol', '\tstx _v2'], ['\tsta _w0', '\tldy #1', '\tsta (_p),y'], ['\tlda #7', '\tsta _v3', '\ttax', '\tsty _w1']]
-BYTES = ['_V0', '_V1', '_V2', '_V3', '_W0', '_W0+1', '_W1', '_W1+1']
+BYTES = ['_V0', '_V1', '_V2', '_V3', '_W0', '_W0+1', '_W1', '_W1+1', '_ARR', '_ARR+1']     # (_ARR: also with an index)
 COUNTERS = [f'_C{i}' for i in range(12)]
 ADDR = {'_V0': 0x80, '_V1': 0x81, '_V2': 0x82, '_V3': 0x83, '_W0': 0x84, '_W1': 0x86, '_P': 0x88, '_VOL': 0x8A, '_Q': 0x8C,
-        '_ARR': 0x2000, '_BIG': 0x3000, **{c: 0x90 + i for i, c in enumerate(COUNTERS)}}
+        '_R': 0x8E, '_ZA': 0x9C, '_ARR': 0x2000, '_BIG': 0x3000, **{c: 0x90 + i for i, c in enumerate(COUNTERS)}}
 LIMIT = 30000
+SECONDS, MEMORY = 20, 1 << 30           # for the optimiser and one program: a wrong rule can change the code back and forth for ever
+# Programs that found a fault of the optimiser, reduced, under a seed of their own (the measuring tools run them, too).
+FIXED = {
+    # a counter in Y (asm_flow, _counter_in_free_register): TYA for A = i behind the label came behind DEY (seed 17958)
+    1_000_001: (False, ['\tJSR _MAIN', '\tJMP *', '_MAIN:', '__ZAP_for_body_6:', '\tLDA _C9', '\tLDY _V3', '\tCPY #$00',
+                        '\tBCS __ZAP_for_next_7', '\tLDA #$00', '\tLDX #$00', '\tCPX #$FF', '\tBNE __ZAP_endfor_8', '\tLDA _C9',
+                        '__ZAP_for_next_7:', '\tDEC _C9', '\tBNE __ZAP_for_body_6', '__ZAP_endfor_8:', '\tSTA _ARR,X', '\tRTS']),
+}
+# Short programs for the conditions of the rules in regopt.py that random programs hardly ever meet: the processor, then the
+# instructions between `/`, the labels with `:` (without _MAIN they are the body of it).  _P points to _BIG, _P itself is 0.
+# New ones go to the end: their seeds (from 1 000 101) are the names in tests/metrics-asmfuzz.lst.
+SUM, HIGH, WORD = 'LDA _V0/CLC/ADC _V1', 'LDA _V2/ADC #$00', 'TAX/TYA/STA _W0/STX _W0+1'
+SHAPES = [
+    # _store_bytes_early: allowed; a TAX right in front of the TAY and right behind it
+    f'6502: {SUM}/TAY/{HIGH}/{WORD}',
+    f'6502: {SUM}/TAX/TAY/STX _V3/{HIGH}/{WORD}',
+    f'6502: {SUM}/TAY/{WORD}',
+    f'6502: LDX _V3/{SUM}/TAY/LDA _W0+1/ADC _ARR,X/{WORD}',
+    # the second byte goes to another place; into an element that Y chooses
+    f'6502: {SUM}/TAY/{HIGH}/TAX/TYA/STA _W0/STX _V3',
+    '6502: LDA _V0/AND #$03/TAY/LDA _V1/EOR #$01/TAX/TYA/STA _W0/STX _ZA,Y',
+    # the low byte is not taken from Y; the code between goes another way; the old value of the target is read
+    f'6502: {SUM}/TAY/{HIGH}/TAX/STY _V3/STA _W0/STX _W0+1',
+    f'6502: {SUM}/TAY/LDA _V2/EOR _V2/BEQ __ZAP_a/{WORD}/__ZAP_a:',
+    f'6502: {SUM}/TAY/LDA _V2/JMP __ZAP_a/{WORD}/LDY #$00/__ZAP_a:/STY _V3',
+    f'65C02: LDA #<_W0/STA _Q/LDA #>_W0/STA _Q+1/{SUM}/TAY/LDA (_Q)/ADC #$00/{WORD}',
+    f'6502: LDX #$00/{SUM}/TAY/LDA _W0,X/ADC #$00/{WORD}',
+    f'6502: {SUM}/TAY/LDA _W0/ADC #$00/{WORD}',
+    # the result is used at once; a TAX that is no TAY, with another value in Y
+    f'6502: {SUM}/TAY/{HIGH}/{WORD}/LDA _W0/CLC/ADC #$01/STA _V3',
+    f'6502: LDY _V3/{SUM}/TAX/STX _V2/LDA _V1/ADC #$00/{WORD}',
+    # _constant_in_free_register: a call that changes X and Y between the stores, at once and later; the constant in X
+    '6502: _F0:/LDX _V3/LDY _V2/STX _W1/STY _W1+1/RTS/_MAIN:/LDA #$05/STA _V0/JSR _F0/LDA #$05/STA _V1/RTS',
+    '6502: _F0:/LDX _V3/LDY _V2/STX _W1/STY _W1+1/RTS/_MAIN:/LDA #$05/STA _V0/LDA _W0/STA _W0+1/JSR _F0/LDA #$05/STA _V1/RTS',
+    '6502: LDA #$05/STA _V0/LDA _V2/LDX #$05/STA _V1/STX _V3',
+    '6502: LDA #$05/STA _V0/LDA _V2/STA _W0/LDA #$05/STA _V1',
+    # _load_where_needed: the flags of the load; other flags; A is needed where a branch or a JMP goes; no STY _ARR,X
+    '6502: LDA _V0/TAY/BEQ __ZAP_a/STY _V1/__ZAP_a:',
+    '6502: LDA _P/INC _P+1/CLC/TAY/BEQ __ZAP_a/INC _V2/__ZAP_a:/STY _V3',
+    '6502: LDA _P/BEQ __ZAP_a/TAY/LDA #$09/__ZAP_a:/STA _V3/STY _V1',
+    '6502: LDA _V0/JMP __ZAP_a/TAY/LDA #$09/STY _V2/__ZAP_a:/STA _V3',
+    '6502: LDX #$02/LDA _V0/STA _ARR,X/TAY/LDA #$09/STY _V1/STA _V3',
+    # _sink_ldx: the array changes through a pointer, at a fixed address, by its name; the flags of the LDX are needed
+    '6502: LDY #$00/LDX _BIG,Y/LDA #$07/STA (_P),Y/TXA/STA _V0',
+    '6502: LDY #$00/LDX _ARR,Y/LDA #$07/STA $2000/TXA/STA _V0',
+    '6502: LDY #$00/LDX _ARR,Y/LDA #$07/STA _ARR/TXA/STA _V0',
+    '6502: LDY _V1/LDX _V0/PHP/TXA/STA _V2/PLP/BEQ __ZAP_a/INC _V3/__ZAP_a:',
+    # values read through a pointer: a store through another one to the same place, a routine that changes the variable
+    '6502: LDA _P/STA _Q/LDA _P+1/STA _Q+1/LDY #$00/LDA (_P),Y/TAX/LDA #$07/STA (_Q),Y/LDA (_P),Y/STA _V0/STX _V1',
+    '6502: _F0:/LDA #$07/STA _V2/RTS/_MAIN:/LDA #<_V2/STA _Q/LDA #>_V2/STA _Q+1/LDY #$00/LDA (_Q),Y/TAX/JSR _F0/LDA (_Q),Y/STA _V0/STX _V1/RTS',
+    '6502: LDY #$00/LDA #$07/STA (_P),Y/LDA _V0/EOR (_P),Y/STA _V1',
+    # INC and DEC of a volatile variable; a shift of 0 that ends the carry; CPX has fewer modes than CMP
+    '6502: INC _VOL/DEC _VOL',
+    '6502: LDX _V0/INC _ARR/DEC _ARR,X',
+    '6502: LDX _V0/INC _ARR,X/DEC _ARR',
+    '6502: LDX _ARR/LDY #$01/DEC _ARR,X/LDX _ARR/STX _V0',
+    '6502: LDX _ARR/LDY #$01/DEC _ARR/LDX _ARR,Y/STX _V0',
+    '6502: LDA #$00/STA _W0/LDA _V1/SEC/ASL _W0/BCS __ZAP_a/INC _V0/__ZAP_a:/STA _V2',
+    '6502: LDY #$01/LDA _V0/TAX/CMP _ARR,Y/BCC __ZAP_a/INC _V1/__ZAP_a:/STX _V2',
+    '6502: LDY #$01/LDA _V0/TAX/CMP (_P),Y/BCC __ZAP_a/INC _V1/__ZAP_a:/STX _V2',
+    # a carry that an AND does not change; a jump to code that nobody knows: all registers are needed there
+    '6502: LDA _V0/CMP _V1/AND #$FF/ROL A/STA _V2',
+    '6502: LDA _V0/LDX #$03/LDY _V1/JMP _OUTSIDE',
+    # _store_bytes_early: a JMP between, Y is needed only where it goes; an element of the array whose first bytes are the target
+    f'6502: {SUM}/TAY/LDA _V2/JMP __ZAP_a/{WORD}/LDY #$00/LDA #$00/__ZAP_a:/LDX _V0/STX _V1/STA _V2/STY _V3',
+    f'6502: LDX #$01/{SUM}/TAY/LDA _ARR,X/ADC #$00/TAX/TYA/STA _ARR+1/STX _ARR+2',
+    # INC m / LDX m,Y is not the INC and the load of the same byte
+    '6502: LDX _ARR/STX _V0/LDY #$01/INC _ARR/LDX _ARR,Y/STX _V1',
+]
+for _seed, _shape in enumerate(SHAPES, 1_000_101):
+    _cpu, _body = _shape.split(': ', 1)
+    _lines = [_part if _part.endswith(':') else '\t' + _part for _part in _body.split('/') if _part]
+    FIXED[_seed] = _cpu == '65C02', ['\tJSR _MAIN', '\tJMP *', *(_lines if '_MAIN:' in _lines else ['_MAIN:', *_lines, '\tRTS'])]
 
 
 class Gen:
@@ -30,7 +103,8 @@ class Gen:
 
     def __init__(self, seed):
         self.r = random.Random(seed)
-        self.c02 = self.r.random() < 0.5
+        self.seed = seed
+        self.c02 = self.r.random() < 0.5 if seed not in FIXED else FIXED[seed][0]
         self.label = 0
         self.free = list(COUNTERS)
         self.code = []
@@ -48,7 +122,7 @@ class Gen:
     def src(self):
         if self.active and self.r.random() < 0.4:
             return self.r.choice(self.active)
-        return self.r.choice(BYTES)
+        return '_VOL' if self.r.random() < 0.03 else self.r.choice(BYTES)
 
     def imm(self):
         if self.r.random() < 0.1:               # a part of an address: regopt does not know its value
@@ -57,9 +131,13 @@ class Gen:
 
     def straight(self):
         r = self.r
-        k = r.randrange(26)
+        k = r.randrange(28)
         x = r.choice('AXY')
-        if k >= 24:
+        if k == 27:
+            self.pattern()
+        elif k == 26:
+            self.rare()
+        elif k >= 24:
             self.offset()
         elif k < 4:
             self.op(f'LD{x} {self.imm()}')
@@ -68,7 +146,11 @@ class Gen:
         elif k < 11:
             self.op(f'ST{x} {r.choice(BYTES)}')
         elif k == 11:
-            self.op(r.choice(['TAX', 'TAY', 'TXA', 'TYA']))
+            if r.random() < 0.15:                   # an array in the zero page: STX zp,Y and STY zp,X exist only there
+                x = r.choice('XY')
+                self.op(f'LD{"XY".replace(x, "")} #${r.randrange(4):02X}', f'ST{x} _ZA,{"XY".replace(x, "")}')
+            else:
+                self.op(r.choice(['TAX', 'TAY', 'TXA', 'TYA']))
         elif k == 12:
             self.op(r.choice(['INX', 'INY', 'DEX', 'DEY'] + ['INA', 'DEA'] * self.c02))
         elif k == 13:
@@ -83,15 +165,15 @@ class Gen:
                 self.op(f'STA {r.choice(BYTES)}', f'LD{r.choice("AAX")} {r.choice([self.imm(), self.src()])}',
                         f'{r.choice(["ADC", "SBC"])} {r.choice([self.imm(), self.src()])}')
         elif k == 15:
-            self.op(f'{r.choice(["AND", "ORA", "EOR"])} {r.choice([self.imm(), self.src()])}')
+            self.op(f'{r.choice(["AND", "ORA", "EOR"])} {r.choice([self.imm(), self.src(), "_ARR,X", "_ARR,Y"])}')
         elif k == 16:
-            self.op(f'LDA _ARR,{r.choice("XY")}')
+            self.op(r.choice(['LDA _ARR,X', 'LDA _ARR,Y', 'LDX _ARR,Y', 'LDY _ARR,X']))
         elif k == 17:
             self.op(f'STA _ARR,{r.choice("XY")}')
         elif k == 18:
             self.op(*([f'LDY {self.r.choice([self.imm(), self.src()])}'] * r.randrange(2)), f'{r.choice(["LDA", "STA"])} (_P),Y')
         elif k == 19:
-            self.op(f'{r.choice(["LDA", "STA", "INC", "LDX", "STY"])} _VOL')
+            self.op(f'{r.choice(["LDA", "STA", "INC", "DEC", "LDX", "STY"])} _VOL')
         elif k == 20 and r.random() < 0.6:          # a pointer to a variable
             if r.random() < 0.4:
                 v = r.choice(['_V2', '_V2', '_W0', '_ARR'])
@@ -127,6 +209,103 @@ class Gen:
             stored = [ln.split()[1].upper() for ln in block if ln.split()[0] in ('sta', 'stx', 'sty') and ',' not in ln and '(' not in ln]
             if stored and r.random() < 0.7:
                 self.op(f'LD{r.choice("AAXY")} {r.choice(stored)}', f'ST{r.choice("AXY")} {r.choice(BYTES)}')
+
+    # The shapes that the rules of regopt.py for code of the compiler look for, with other instructions in between:
+    # some of them forbid the rule, the others not.
+    def pattern(self):
+        r = self.r
+
+        def between():
+            for _ in range(r.randrange(3)):
+                self.straight()
+
+        def skip_behind(*lines):                    # a branch over the next lines, which the flags of the last one decide
+            skip = self.new('else')
+            self.op(f'{r.choice(["BEQ", "BNE", "BMI", "BPL"])} {skip}', *lines)
+            self.code.append(skip + ':')
+        k = r.randrange(6)
+        if k == 0:                                  # a result of 16 bits through Y and X (_store_bytes_early)
+            w = r.choice(['_W0', '_W1'])
+            skip = self.new('else')
+            other = [v for v in BYTES if not v.startswith(w)]
+            self.op(f'LDA {self.src()}', 'TAY')
+            for _ in range(r.randrange(3)):
+                if r.random() < 0.7:                # allowed in between
+                    self.op(r.choice([f'STA {r.choice(other)}', f'LDA {r.choice(other)}', f'ADC #$01', 'CLC', f'INC {r.choice(other)}',
+                                      f'STA {w}+1', f'LDX {self.src()}', 'STA _ARR,X']))
+                else:                               # each of them forbids the rule
+                    self.op(*r.choice([[f'STA {w}'], [f'LDA {w}'], [f'INC {w}'], ['INY'], ['STA (_P),Y'], ['STA _ARR,Y'], ['LDA (_Q),Y'],
+                                       [f'LDX #${r.randrange(2):02X}', f'LDA {w},X'], [f'{r.choice(["BEQ", "BCS"])} {skip}'], [f'JMP {skip}']]))
+            self.op(f'LDA {r.choice(other)}', 'TAX')
+            self.op(*r.choice([['TYA', f'STA {w}', f'STX {w}+1']] * 6 + [['TYA', f'STA {w}', f'STY {w}+1'], ['TYA', f'LDA {w}', f'STX {w}+1'],
+                               ['TXA', f'STA {w}', f'STX {w}+1'], ['TYA', f'STA {w}', f'STX {w}'], ['TYA', 'STA _ARR,X', 'STX _ARR+1']]))
+            self.op(*r.choice([['LDA #$00', 'LDX #$00', 'LDY #$00']] * 3 + [[], [f'LD{r.choice("AXY")} {w}{r.choice(["", "+1"])}'], ['TXA']]))
+            self.code.append(skip + ':')
+        elif k == 1:                                # X only carries a value to A (_sink_ldx)
+            v = r.choice([self.imm(), self.src(), self.src(), '_ARR,Y', '_VOL'])
+            self.op(f'LDX {v}')
+            for _ in range(r.randrange(3)):
+                self.op(*r.choice([[f'STA {v}' if v[0] == '_' else 'NOP'], [f'INC {v}' if v[0] == '_' and ',' not in v else 'NOP'],
+                                   ['STA _ARR,Y'], ['STA (_P),Y'], ['INY'], [f'LDA {self.src()}'], [f'STA {r.choice(BYTES)}']]))
+            self.op('TXA', *r.choice([[], [], ['LDX #$00'], [f'STX {r.choice(BYTES)}']]))
+        elif k == 2:                                # a load that is stored and moved to X or Y (_load_where_needed)
+            to = r.choice('XY')
+            self.op(f'LDA {r.choice([self.imm(), self.src(), "_ARR,X", "_ARR,Y"])}')
+            for _ in range(r.randrange(3)):
+                self.op(r.choice([f'STA {r.choice(BYTES)}', f'STA {r.choice(BYTES)}', f'LD{"XY".replace(to, "")} {self.src()}',
+                                  f'INC {r.choice(BYTES)}', f'CP{"XY".replace(to, "")} {self.imm()}', f'CMP {self.src()}',
+                                  f'BIT {self.src()}', 'CLC']))
+            self.op(f'TA{to}')
+            if r.random() < 0.5:
+                skip_behind(f'INC {r.choice(BYTES)}')
+        elif k == 3:                                # one constant stored again and again (_constant_in_free_register)
+            n = self.imm()
+            for _ in range(r.randrange(2, 4)):
+                self.op(f'LDA {n}', *[f'STA {r.choice(BYTES)}' for _ in range(r.randrange(1, 3))])
+                if r.random() < 0.5:
+                    self.op(r.choice([f'LDA {self.src()}', f'STA {r.choice(BYTES)}', f'LD{r.choice("XY")} {self.src()}', 'INX',
+                                      f'ST{r.choice("XY")} {r.choice(BYTES)}', 'TXA', 'TAY', f'LDA _ARR,{r.choice("XY")}']))
+            self.op(*r.choice([['LDA #$00', 'LDX #$00', 'LDY #$00']] * 3 + [[], [f'ST{r.choice("XY")} {r.choice(BYTES)}'], ['TXA'], ['TYA']]))
+        elif k == 4:                                # a variable changed in memory and loaded again (INC m / LDY m)
+            v = r.choice([*BYTES, '_VOL', '_ARR', '_ARR,X'])
+            self.op(f'LD{r.choice("XY")} {v.replace(",X", "")}')
+            between()
+            again = ['LDY', 'LDX', 'DEC', 'INC']
+            self.op(f'{r.choice(["INC", "DEC"])} {v}', f'{r.choice(again)} {v.replace(",X", "")}' if v[:4] != '_ARR' or r.random() < 0.5
+                    else r.choice(['LDY _ARR,X', 'LDX _ARR,Y', 'INC _ARR,X', 'DEC _ARR,X']))
+            if r.random() < 0.4:                    # the flags of the last one are used
+                skip_behind(f'INC {r.choice(BYTES)}')
+        else:                                       # a pull of the value A has again, with other flags (PHA / PLA)
+            self.op('PHA', r.choice([f'CPX {self.imm()}', f'CPY {self.src()}', f'BIT {self.src()}', f'INC {r.choice(BYTES)}',
+                                     'TAX', f'LDY {self.imm()}']), r.choice(['PLA', 'PLA', 'PLX', 'PLY'] if self.c02 else ['PLA']))
+            skip_behind(f'INC {r.choice(BYTES)}')
+
+    # Forms that the compiler writes rarely or never; regopt treats each of them on its own.
+    def rare(self):
+        r = self.r
+        forms = [[f'BIT {self.src()}'], ['CLV'], ['NOP'], [r.choice(['SEI', 'CLI'])],
+                 [f'{r.choice(["INC", "DEC", "ASL", "LSR", "ROL", "ROR"])} _ARR,X', *r.choice([[], [f'{r.choice(["LDY", "INC", "DEC", "ADC", "CMP"])} _ARR']])],
+                 # an access through a pointer to the volatile variable, marked as the compiler marks it
+                 ['LDY #$00', f'{r.choice(["LDA", "STA"])} (_R),Y\t; volatile access'],
+                 [f'LDA {self.imm()}', f'{r.choice(["AND", "ORA", "EOR", "ADC", "CMP"])} _VOL']]
+        if self.c02:
+            forms += [[f'{r.choice(["INC", "DEC"])} A'], [f'BIT {self.imm()}'], [f'{r.choice(["TRB", "TSB"])} {r.choice(BYTES)}'],
+                      [f'{r.choice(["LDA", "STA"])} (_R)\t; volatile access']]
+        if r.random() < 0.2:
+            self.op('PHP')
+            self.straight()
+            self.op('PLP')
+        elif r.random() < 0.1:                      # N and Z of BIT can be 1 together, and come back with PLP: BNE, then BMI
+            skip = self.new('else')
+            self.op(f'BIT {self.src()}', 'PHP', f'LDA {self.imm()}', 'PLP', f'BNE {skip}', f'BMI {skip}', f'INC {r.choice(BYTES)}')
+            self.code.append(skip + ':')
+        elif r.random() < 0.15:                     # code behind a JMP that nothing reaches, in the same segment
+            skip = self.new('else')
+            self.op(f'JMP {skip}')
+            self.straight()
+            self.code.append(skip + ':')
+        else:
+            self.op(*r.choice(forms))
 
     # An offset that walks through an element in a register and then moves in memory.
     def offset(self):
@@ -300,6 +479,8 @@ class Gen:
         self.routines.append(name)
 
     def program(self):
+        if self.seed in FIXED:
+            return list(FIXED[self.seed][1])
         self.op('JSR _MAIN', 'JMP *')
         for i in range(self.r.randrange(0, 5)):
             self.routine(f'_F{i}')
@@ -311,14 +492,15 @@ class Gen:
 
 
 # Parse the lines once: list of (op, mode, value) and the labels.
+# The instructions (op, mode, argument); a scope of `@` labels is one asm block (the same block can occur twice).
 def assemble(lines):
     prog, labels, scope = [], {}, 0
     for line in lines:
+        scope += line.strip() == '; ASM_BLOCK_BEGIN'
         code = line.split(';')[0].strip()
-        if not code:
+        if not code or code[0] == '.':                  # (directives: .segment)
             continue
         if code.endswith(':'):
-            scope += code[0] == '@'             # the names @x repeat
             labels[code[:-1].upper() + (str(scope) if code[0] == '@' else '')] = len(prog)
             continue
         op, _, operand = code.partition(' ')
@@ -329,7 +511,7 @@ def assemble(lines):
         if not o or o == 'A':
             result.append((op, 'imp', 0))
         elif op in ('JMP', 'BRA', 'JSR') or op in BRANCH:
-            result.append((op, 'rel', -1 if o == '*' else labels[o]))
+            result.append((op, 'rel', {'*': -1, '_OUTSIDE': -2}[o] if o in ('*', '_OUTSIDE') else labels[o]))
         elif o[:2] in ('#<', '#>'):
             result.append((op, 'imm', ADDR[o[2:]] >> (8 if o[1] == '>' else 0) & 255))
         elif o[0] == '#':
@@ -343,8 +525,30 @@ def assemble(lines):
             elif o.endswith((',X', ',Y')):
                 mode, name = 'abs' + o[-1].lower(), o[:-2]
             base, _, off = name.partition('+')
-            result.append((op, mode, ADDR[base] + int(off or 0)))
+            result.append((op, mode, int(base[1:], 16) if base[0] == '$' else ADDR[base] + int(off or 0)))
     return result
+
+
+# The addressing modes of every instruction (ca65 rejects the others); `zpx` / `zpy`: indexed, only in the zero page.
+_ALU = {'imm', 'abs', 'absx', 'absy', 'indy'}
+LEGAL = {**{op: _ALU for op in ('LDA', 'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP')}, 'STA': _ALU - {'imm'},
+         'LDX': {'imm', 'abs', 'absy'}, 'LDY': {'imm', 'abs', 'absx'}, 'STX': {'abs', 'zpy'}, 'STY': {'abs', 'zpx'},
+         'CPX': {'imm', 'abs'}, 'CPY': {'imm', 'abs'}, 'BIT': {'abs'},
+         **{op: {'imp', 'abs', 'absx'} for op in ('ASL', 'LSR', 'ROL', 'ROR')}, **{op: {'abs', 'absx'} for op in ('INC', 'DEC')}}
+LEGAL_65C02 = {**{op: LEGAL[op] | {'ind'} for op in ('LDA', 'STA', 'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP')}, 'BIT': {'imm', 'abs', 'absx'},
+               'INC': {'imp', 'abs', 'absx'}, 'DEC': {'imp', 'abs', 'absx'}, 'STZ': {'abs', 'absx'}, 'TRB': {'abs'}, 'TSB': {'abs'}}
+ONLY_65C02 = {'STZ', 'TRB', 'TSB', 'INA', 'DEA', 'PHX', 'PHY', 'PLX', 'PLY', 'BRA'}
+
+
+# A ValueError for an instruction that the processor does not have.
+def check_legal(prog, c02):
+    for op, mode, arg in prog:
+        if op in ONLY_65C02 and not c02:
+            raise ValueError(f'{op} on the 6502')
+        modes = (LEGAL_65C02 if c02 else {}).get(op, LEGAL.get(op))
+        zp = mode in ('absx', 'absy') and arg < 0x100 and f'zp{mode[-1]}'
+        if modes is not None and mode not in modes and zp not in modes:
+            raise ValueError(f'{op} with mode {mode}')
 
 
 BRANCH = {'BEQ': ('z', 1), 'BNE': ('z', 0), 'BCC': ('c', 0), 'BCS': ('c', 1), 'BMI': ('n', 1), 'BPL': ('n', 0),
@@ -354,9 +558,10 @@ BRANCH = {'BEQ': ('z', 1), 'BNE': ('z', 0), 'BCC': ('c', 0), 'BCS': ('c', 1), 'B
 # Run; returns (final memory, accesses to _VOL) or None when the limit is exceeded.
 def run(lines, seed):
     prog = assemble(lines)
+    check_legal(prog, Gen(seed).c02)
     rnd = random.Random(seed + 1)
     mem = {a: rnd.choice([0, 1, 2, 5, 0x80, 0xFF, rnd.randrange(256)]) for a in [*range(0x80, 0xA0), *range(0x2000, 0x2100), *range(0x3000, 0x3100)]}
-    mem[0x88], mem[0x89], mem[0x8C], mem[0x8D] = 0, 0x30, 0x80, 0x30
+    mem[0x88], mem[0x89], mem[0x8C], mem[0x8D], mem[0x8E], mem[0x8F] = 0, 0x30, 0x80, 0x30, ADDR['_VOL'], 0     # _R points to _VOL
     reg = {'A': 0x5A, 'X': 0x3C, 'Y': 0xC3}
     f = {'n': 0, 'z': 0, 'c': 0, 'v': 0}
     stack, trace, pc, steps = [], [], 0, 0
@@ -394,8 +599,8 @@ def run(lines, seed):
             addr = arg + reg[mode[-1].upper()]
         elif mode in ('ind', 'indy'):
             addr = (mem[arg] | mem[arg + 1] << 8) + (reg['Y'] if mode == 'indy' else 0)
-        if addr == vol:
-            trace.append((op[:2], steps if False else 0))
+        if addr == vol:                     # a read or a write, whatever instruction does it (CPX for CMP is the same read)
+            trace.append('write' if op in ('STA', 'STX', 'STY', 'STZ') else 'read')
             if op not in ('STA', 'STX', 'STY', 'STZ'):
                 mem[vol] = (mem[vol] * 5 + 1) & 255         # it changes by itself
         val = arg if mode == 'imm' else mem[addr] if addr is not None and not op.startswith('ST') else 0
@@ -411,6 +616,8 @@ def run(lines, seed):
             reg[op[2]] = nz(reg[op[2]] + 1 & 255)
         elif op in ('DEX', 'DEY', 'DEA'):
             reg[op[2]] = nz(reg[op[2]] - 1 & 255)
+        elif op in ('INC', 'DEC') and addr is None:              # INC A / DEC A
+            reg['A'] = nz(reg['A'] + (1 if op == 'INC' else -1) & 255)
         elif op == 'INC':
             mem[addr] = nz(val + 1 & 255)
         elif op == 'DEC':
@@ -442,10 +649,27 @@ def run(lines, seed):
             v = reg[{'CMP': 'A', 'CPX': 'X', 'CPY': 'Y'}[op]]
             f['c'] = int(v >= val)
             nz(v - val & 255)
+        elif op == 'BIT':
+            f['z'] = int(reg['A'] & val == 0)
+            if mode != 'imm':                                   # BIT # changes only Z
+                f['n'], f['v'] = val >> 7, val >> 6 & 1
+        elif op in ('TRB', 'TSB'):
+            f['z'] = int(reg['A'] & val == 0)
+            mem[addr] = val & ~reg['A'] & 255 if op == 'TRB' else val | reg['A']
         elif op == 'CLC':
             f['c'] = 0
         elif op == 'SEC':
             f['c'] = 1
+        elif op == 'CLV':
+            f['v'] = 0
+        elif op in ('NOP', 'SEI', 'CLI'):                       # (no interrupts here)
+            pass
+        elif op == 'PHP':
+            stack.append(f['n'] << 7 | f['v'] << 6 | f['z'] << 1 | f['c'])
+        elif op == 'PLP':
+            v = stack.pop()
+            assert isinstance(v, int)
+            f.update(n=v >> 7, v=v >> 6 & 1, z=v >> 1 & 1, c=v & 1)
         elif op in ('PHA', 'PHX', 'PHY'):
             stack.append(reg[op[2]])
         elif op in ('PLA', 'PLX', 'PLY'):
@@ -454,6 +678,8 @@ def run(lines, seed):
             reg[op[2]] = nz(v)
         else:
             raise ValueError(op)
+    if pc == -2:                        # code that nobody knows can use every register
+        trace.append(reg)
     return mem, trace, steps
 
 
@@ -464,7 +690,33 @@ def optimise(gen, code):
     return regopt.optimize_registers(code, is_65c02=gen.c02, volatile_labels={'_VOL'}, procedures={'_MAIN'})
 
 
+# In every process of the pool.
+def set_limits():
+    if not hasattr(signal, 'SIGALRM'):                               # Windows
+        return
+    import resource
+    resource.setrlimit(resource.RLIMIT_AS, (MEMORY, MEMORY))
+
+    def stop(_signal, _frame):
+        raise TimeoutError(f'more than {SECONDS} s')
+    signal.signal(signal.SIGALRM, stop)
+
+
+# Compare the program before and after the optimiser: (seed, verdict, executed instructions before, after).
 def check(seed):
+    limited = hasattr(signal, 'SIGALRM')
+    if limited:
+        signal.alarm(SECONDS)
+    try:
+        return compare(seed)
+    except TimeoutError as e:                                        # (in the generator or in the unchanged program)
+        return seed, f'error TimeoutError: {e}', 0, 0
+    finally:
+        if limited:
+            signal.alarm(0)
+
+
+def compare(seed):
     gen = Gen(seed)
     code = gen.program()
     try:
@@ -517,6 +769,7 @@ def reduce(seed):
 
 def main():
     args = [a for a in sys.argv[1:] if a not in ('--show', '--reduce')]
+    set_limits()
     sys.path.insert(0, os.path.abspath(next((a for a in args if not a.isdigit()), REPO)))
     if '--reduce' in sys.argv:
         gen, code = reduce(int(args[0]))
@@ -530,8 +783,8 @@ def main():
         return 0
     first, count = (int(a) for a in ([a for a in args if a.isdigit()] + ['0', '3000'][len([a for a in args if a.isdigit()]):]))
     tally, steps, bad = {}, [0, 0], 0
-    with multiprocessing.Pool() as pool:
-        for seed, verdict, a, b in pool.imap_unordered(check, range(first, first + count), 20):
+    with multiprocessing.Pool(initializer=set_limits) as pool:
+        for seed, verdict, a, b in pool.imap_unordered(check, [*FIXED, *range(first, first + count)], 20):
             key = verdict.split()[0]
             tally[key] = tally.get(key, 0) + 1
             steps[0] += a

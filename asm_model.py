@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from functools import lru_cache
-from typing import Any, TypeGuard, cast
+from typing import Any, Collection, TypeGuard, cast
 
 LABEL_RE = re.compile(r'^[A-Za-z_@.][\w$@.]*:')
 EQU_RE = re.compile(r'^([A-Za-z_][\w$]*)\s*=\s*(.+)$')
@@ -53,7 +53,7 @@ def parse_num(text: str) -> int | None:
 
 class Ins:
     """One instruction line inside a segment."""
-    __slots__ = ('idx', 'op', 'operand', 'mode', 'key', 'volatile', 'base', 'uid',
+    __slots__ = ('idx', 'op', 'operand', 'mode', 'value', 'key', 'volatile', 'base', 'uid',
                  'live_out', 'mem_out', 'proc', 'proc_local', 'side_lo', 'side_mem', 'falls', 'routine',
                  'marked', 'in_asm', 'target')
     _next_uid = 0
@@ -63,8 +63,12 @@ class Ins:
         self.op = op
         self.operand = operand
         self.mode = _mode(operand)
-        self.key: tuple | None = None      # canonical memory key of the operand (direct or pointer)
-        self.volatile = False      # VOLATILE / PORT / fixed address / unresolvable operand
+        # value number of an immediate operand, None for every other mode
+        self.value: tuple | None = imm_value(cast(str, operand)) if self.mode == 'imm' else None
+        # canonical memory key of the operand: a variable, the beginning of an indexed one, or a pointer; a direct operand
+        # has one exactly when it is not volatile
+        self.key: tuple | None = None
+        self.volatile = False      # VOLATILE / PORT / fixed address / unresolvable operand; also a pointer access with VOLATILE_MARK
         self.marked = False        # line carries VOLATILE_MARK
         self.base: str | None = None       # resolved base symbol
         self.proc: str = ''        # enclosing procedure label (last non-__ZAP_ label)
@@ -80,6 +84,13 @@ class Ins:
         self.target = ''                   # label of a jump, branch or call
         Ins._next_uid += 1
         self.uid = Ins._next_uid
+
+
+# Mnemonic (upper case) and operand of the code of an instruction line (without its comment).
+def split_instruction(code: str) -> tuple[str, str | None]:
+    """The operand keeps its spaces (`#<(label + 1)` of an asm block)."""
+    parts = code.split(None, 1)
+    return parts[0].upper(), parts[1].strip() if len(parts) > 1 else None
 
 
 # Addressing mode from the operand text.
@@ -125,7 +136,7 @@ def is_imm(v: tuple | None) -> TypeGuard[tuple]:
 class Resolver:
     """Resolves operand symbols through equates to canonical memory keys."""
 
-    def __init__(self, lines: list[str], volatile_labels: set[str]) -> None:
+    def __init__(self, lines: list[str], volatile_labels: Collection[str]) -> None:
         self.equ: dict[str, str] = {}
         self._known: dict[tuple, tuple] = {}        # (operand, procedure) → volatile, base, key, proc_local
         self.volatile_labels = {v.upper() for v in volatile_labels}
@@ -136,7 +147,7 @@ class Resolver:
                 self.equ[m.group(1).upper()] = m.group(2).strip()
 
     # Follow equates: (base, offset, numeric?).
-    def resolve(self, sym: str, off: int, depth: int = 0) -> tuple[str | None, int, bool]:
+    def resolve(self, sym: str, off: int = 0, depth: int = 0) -> tuple[str | None, int, bool]:
         """Resolve sym+off to a base symbol (or a numeric address)."""
         if depth > 20 or sym not in self.equ:
             return sym, off, False
@@ -150,10 +161,11 @@ class Resolver:
         o2 = cast(int, parse_num(m.group(3))) if m.group(3) else 0       # (SYMOFF_RE takes only numbers)
         return self.resolve(m.group(1).upper(), off - o2 if m.group(2) == '-' else off + o2, depth + 1)
 
-    # Fill key / volatile / local of an instruction from its operand.
-    def annotate(self, ins: Ins) -> None:
+    # Fill key / volatile / local of an instruction from its operand and the mark of its line.
+    def annotate(self, ins: Ins, line: str) -> None:
         """Memory operands only (immediates, implied and branch targets are skipped).  The optimiser reads
-        the same lines again and again, so the result for an operand is kept."""
+        the same lines again and again, so the result for an operand is kept.  VOLATILE_MARK makes the
+        access volatile (the compiler writes it only behind accesses through a pointer)."""
         if ins.mode in ('imp', 'acc', 'imm') or ins.op in ('JMP', 'JSR', 'BRA') or ins.op in BRANCH_FLAG:
             return
         place = (ins.operand, ins.proc)
@@ -163,6 +175,8 @@ class Resolver:
             self._known[place] = ins.volatile, ins.base, ins.key, ins.proc_local
         else:
             ins.volatile, ins.base, ins.key, ins.proc_local = known
+        if VOLATILE_MARK in line:
+            ins.volatile = ins.marked = True
 
     # The same for an operand that is seen for the first time.
     def _annotate_operand(self, ins: Ins) -> None:
