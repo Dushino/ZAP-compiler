@@ -745,6 +745,67 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
       1174 of 1174 (2 harmless ones).
       Survivors were checks that an invariant makes redundant (simplified), forms that neither the compiler nor asmfuzz.py wrote
       (asmfuzz: `rare()`, `pattern()`, `SHAPES`) and rules whose loss only makes the code worse (`tests/metrics-asmfuzz.lst`)
+    - [ ] The measuring tool counts faults as noticed that no test notices (found 2026-12-25 by the probes in asm_flow): `try_fault()` compiles
+      many programs in one folder and leaves the files of a case there; `.include "c.zap"` of `modules:search-for-included-files`
+      then finds the `c.zap` of another case instead of the one of `-I inc` ("Undefined function 'FC'", r = 29). 20 of the 300 faults
+      of the sample of 2026-12-22 are "noticed" this way. An empty folder for every program, then the files of parts 1 to 7 measured again
+    - [x] (DONE 2026-12-25: `LoopPass._moved` / `_taken`, a shape in asmfuzz.py) -O1 writes wrong code (found 2026-12-25 while reading `LoopPass._move_out` for part 8): in one pass a loop lets a register
+      in Y (or X) in front of it, relying on "Y = 5" at one of its two entries, though another loop, handled just before,
+      has taken Y for its test `LDA i / CMP n` (Y is dead there only because the first loop loads it again). Program: Y = 5 /
+      outer loop { if v: JMP a; Y = w; a: loop { Y = 5 / STY … } loop { A = 7 / STA … / LDA i / CMP n } }: STY stores the counter
+    - [x] (DONE 2026-12-25: only in front of the first branch or label and behind the last label, a shape in asmfuzz.py) -O1 writes wrong code (found 2026-12-25 while reading `_block_sets` for part 8): what an ASM block sets "for sure" counts all
+      instructions in front of its first label, also those that a branch skips: `CMP #5` / asm `lda v0 / beq @z / lsr a / @z: sta v1` /
+      `BCC`: the CMP is removed because `lsr a` sets the carry
+    - [x] (DONE 2026-12-25: `Flow.callers` with the calls of the blocks, `Code.jumped`; `asm.zap:procedure-with-a-loop-called-from-a-block-in-a-loop`, `…-that-a-block-jumps-to`) -O1 writes wrong code (found 2026-12-25 for part 8 while looking at who `Flow.returns` knows as callers): a loop keeps its counter in X
+      across an asm block with `jsr _P`, because P keeps X; then the loop in P takes X, too: `register_liveness` knows only the calls
+      of the generated code, for a procedure called from asm nothing is needed at its RTS. The loop ends too early. The calls of the
+      blocks are callers like the others; a procedure that asm code jumps to needs all registers
+    - [x] (DONE 2026-12-25: `Routine.returns_elsewhere`, shapes in asmfuzz.py) -O1 writes wrong code (found 2026-12-25 with a shape of asmfuzz.py for part 8): a routine that removes its return address
+      (`pla / pla / rts`) returns to the caller of its caller, but the registers that its caller loaded in front of the JSR count as
+      not needed there (`LDX v1 / LDY v2 / JSR _F0`: both loads are removed). The same with TXS
+    - [x] (DONE 2026-12-25: `Resolver.resolve()`, `Ins.anywhere`; `asm.zap:block-changes-an-element-written-as-a-sum`, shapes in asmfuzz.py) -O1 writes wrong code (found 2026-12-25 with shapes of asmfuzz.py for part 8), all in asm blocks: an operand with more than one
+      number (`inc table+2-1`, `inc table+0*2+1`, an equate `x = v+1-1`) is no change of the variable for it; `pha / plp` in a routine:
+      the register is not "read"; a routine with `tsx / inx / inx / txs`
+    - [x] (DONE 2026-12-25) Part 8: asm_flow (2091 faults) and asm_model (293) measured whole three times, the survivors worked through as in
+      part 7: simplified, a shape in asmfuzz.py, a case, or harmless.lst with the reason. 1522 of 1630 noticed, then 2746 of 2771 together with
+      regopt; the last 25 are noticed by 20 more shapes (each of them tried again)
+    - [ ] -O1 writes wrong code (found 2026-12-25 while reading the text passes for part 9): `JSR f / RTS` → `JMP f` also when f takes its
+      return address from the stack (`asm / pla / pla / rts / end`): proc inner() calls leave() as its last statement, leave() then
+      returns one routine too far (a = 65, expected 111). No tail call of a routine that `Routine.returns_elsewhere` knows
+    - [ ] Part 9: the passes for jumps and labels are written four times (`codegen_expr.peephole_optimize`, `_branch_threading`,
+      `_branch_inversion`, `_eliminate_dead_after_jump`, `short_jumps`, `_remove_unreferenced_labels`, jump_threading.py, label_cleanup.py),
+      each with its own reading of a line, and only the cases judge them: one module `jumps.py`, which asmfuzz.py runs behind regopt
+    - [ ] `#ZP` and `#BSS` of a local variable do nothing (found 2026-12-25 while reading `assign_zeropage()` for part 9): the shared places
+      of local variables are laid out before the modifiers are looked at. `byte a[4] #ZP` in a procedure is in BSS, `byte b #BSS` in the zero
+      page (DECL-17, DECL-18 without a word about local variables; the case `declarations:local-storage-modifier` looks only at the values)
+    - [ ] Part 9: the placement of variables is computed three times (`assign_zeropage`, `gen_vars_block`: segments, sizes, sum for the check;
+      about 560 lines), and the temporaries of the compiler go through `system_temp_slots` although they never share a place (each one
+      interferes with each other): one module `storage.py` with one list of places
+    - [ ] A `for` loop reads its bound again although a call inside changes it (found 2026-12-25 while reading the walkers for part 9): the
+      default value `@n` of a parameter becomes `::N` in a caller with its own local `n`; write_analysis did not recognise `::N` as the
+      global variable whose address is taken (`for i = 0 to n`, the call changes n from 6 to 3: i is 3 behind the loop, expected 6; FOR-6,
+      CALL-10)
+    - [ ] The text of a string changes when it looks like assembler (found 2026-12-25 while reading `emit()` for part 9): `p = "X+1+2 TMP0"`
+      is stored as `"X+3 __TMP0"`. The `.byte` lines of the strings go through `emit()`, which folds chains of offsets and gives the names of
+      temporaries and runtime routines (TMP0, MATH0, MUL16_AX …) their underscores (PROG-9)
+    - [ ] The IfStmt of an `elseif` has the place of the token behind its body: in the assembler file the comment in front of its code
+      shows the wrong line (found 2026-12-25 with the comparison of the outputs for part 9)
+    - [ ] A list of texts cannot be a constant (found 2026-12-25 while reading `_init_scalar()` for part 9): `const byte ^NAMES[2] =
+      {"red", "green"}` is "Initializer of constant data must be a constant expression", although the linker knows the address of a text
+      like that of a variable; in C it is the usual table of texts (ARR-20, CONST-1). The same list for a variable works
+    - [x] (DONE 2026-12-25: the same check as for a condition; `expressions.zap:constant-selector-above-32-bits`) `switch ($FFFFFFFF << 1)` is accepted (random program seed 198509 of `check_reference.py --random`, found 2026-12-25 in the checks of
+      part 8): the constant has more than 32 bits, an error in every other expression (EXPR-8)
+    - [ ] Wrong value when the target overlaps with its source (found 2026-12-25 while reading the stores for part 10), all variants: in a union with
+      `word pair[3]` and a struct that begins with a byte, `m.pair[i] = m.s.rest` stores the low byte into the high byte of the source
+      before that is read ($2222 instead of $3322). `_wide_overlap_conflict()` compares the texts of the operands, `m+2,Y` and `m+2` are
+      different ones; with constant indices it is right. Compare the distance of the two places instead (offset, scale of the index)
+    - [ ] The constants of the program that nothing uses leave the data in the program that their initializers mention (`const word P =
+      {@TABLE, 0}` keeps TABLE; found 2026-12-25 in the same place): `check_constant_data()` gives out labels
+    - [ ] Part 9: about fifteen functions walk through the syntax tree on their own (three walkers with callbacks in ast_walker.py, their
+      wrappers in compiler_pipeline.py, `_expr_has_calls`, `_expr_reads_port` … in codegen_expr.py): one generator `nodes()`; the names in the
+      tree are in upper case (tokenizer.py), the many `.upper()` behind it do nothing
+    - [ ] Part 9: the assembler texts of the runtime routines are written with `emit()` in codegen_expr.py, each with a list of its
+      temporaries kept by hand; most of their entries are called by one name only: one module `runtime.py` with texts
     - [x] (DONE 2026-12-25: `set_limits()`, an alarm in `check()`) asmfuzz.py runs without a limit of time and memory (found 2026-12-25: a wrong rule replaced TXA and LDA by each other for
       ever, 16 processes until they were stopped by hand): RLIMIT_AS 1 GiB and an alarm for every program (CLAUDE.md, Memory)
     - [x] (DONE 2026-12-25: 43 of them) The shapes that decide the last conditions of regopt are too rare in random programs (a branch or a JMP between TAY and
@@ -978,6 +1039,12 @@ Intended differences (documented, no change): LONG passed to a WORD parameter, W
 [x] (DONE 2026-12-15, no error of the compiler: all 4 variants give 1899 = $076B, like a model of the same algorithm in Python. The sieve of BYTE magazine (e.act) keeps only odd numbers, flags[i] is 2·i+3: 8192 flags are the odd numbers 3 … 16385, with 1899 primes (1900 up to 16385 with the 2). The calculator counts the primes up to 8192: 1028. The comment "should be 1028" in benchmarks.zap is wrong) (user, 2026-12-15) `test_e()` in benchmarks/benchmarks.zap gives another number of primes than https://pocitat.cz/prvocisla-kalkulacka/ — find out where the error is (compiler, the benchmark or the comparison)
 [x] (DONE 2026-12-15: `_emit_far_branch()`: `BEQ near / JMP next`, branch inversion shortens it when the label is near; test pass/374 (WORD and LONG), which the committed version cannot assemble) **Found 2026-12-15 by `switchcombo.py` (seed 34), older than the jump tables**: a SWITCH over a WORD / LONG value branches over the tests of a group of the same high bytes with `BNE next`; with about 20 values in one group that are not close enough for a table the distance is more than 127 bytes ("Range error", the program cannot be assembled)
 [x] (DONE 2026-12-15: `_movable_cases()`: the order of the tests stays (the first case is the fastest one), the body of the last test follows the chain when nothing falls into it or out of it; BYTE selectors) Case bodies are placed in source order; placing the body of the last test right after the chain would save its JMP
+[x] (DONE 2026-12-25: `Code.tables`, `Flow`; loops with a large switch 4 to 10 % faster) -O1 knows little about a routine with a jump table (found 2026-12-25 with a shape of asmfuzz.py; the code is right, only longer than
+  necessary): (1) `Routines._interrupt_variables` takes `JMP (table,X)` / `JMP (TMP0)` for the end of an interrupt handler that goes on in
+  the operating system, so nothing is assumed about any variable of the routine; (2) the labels of the table can be entered "from anywhere":
+  all registers are needed at the RTS behind them, no loop with a case label is closed. Leaving out the jump in (1) alone is wrong: a
+  handler with a `switch` would not be found any more. `Flow` should know where the jump goes: `.word` lines behind `__ZAP_jumptable_n`,
+  the table of `JMP (TMP0)` is the one of the last `LDA __ZAP_jumptable_n,X` in front of it (then `_place()` must not put code in front of it)
 
 ## Follow-ups of the mixed-width expression audit (2026-12-11)
 

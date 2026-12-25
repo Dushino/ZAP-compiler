@@ -734,6 +734,21 @@ proc main()
 end
 ;; error 3:15: Expected ']' after subscript
 
+;; case comparisons-with-constant-pointers  rule: PTR-9
+const word ^KP = $4000
+const word ^KQ = $4010
+byte r1, r2, r3, r4, r5, r6
+proc main()
+    word ^p = $4002
+    r1 = p == KP + 1
+    r2 = KP + 1 == p
+    r3 = p < KQ - 2
+    r4 = KP + 8 == KQ
+    r5 = (KP + 1) > p
+    r6 = KP != p
+end
+;; expect r1 = 1, r2 = 1, r3 = 1, r4 = 1, r5 = 0, r6 = 1
+
 ;; case comparison-of-pointers-to-structs  rule: PTR-9
 ; Two pointers to structs are compared as addresses, not as the structs behind them.
 struct Pt

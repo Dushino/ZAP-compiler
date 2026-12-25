@@ -4,8 +4,6 @@
 
 asm_flow.py | Code._instruction | ins.target = self._label(ins.operand or '') | without operand 2 of 'or'
     A jump, a call and a branch always have an operand; the text is only there for the type checker.
-asm_flow.py | Facts._step | regs, known = list(after[:3]), after[3] | 3 -> 4
-    Only the first three entries of the list are used.
 codegen_expr.py | CodeGen._branch_inversion | far_pos = -1 | 1 -> 2
     Every negative number means "not found".
 codegen_expr.py | CodeGen._branch_inversion | while k < len(result) and _is_transparent(result[k]): | Lt -> LtE
@@ -335,6 +333,8 @@ module_names.py | _renamed_key | return (names.get(key[0].upper(), key[0]), *key
     The same as the line above.
 module_system.py | ModuleSystem.parse_file | new_procs.append(replace(p, name=new_name, keep=True, noexport=True)) | True -> False
     #KEEP of a constructor (the reference says it has one): the start code calls it, so it stays without the modifier as well.
+sema_types.py | ExprType | @dataclass(frozen=True) | True -> False
+    Frozen only forbids changes; nothing changes the type of an expression or uses it as a key (dataclasses.replace makes new ones).
 symbols.py | StructFieldInfo | @dataclass(frozen=True) | True -> False
     Frozen only forbids changes; nothing changes a field description or uses it as a key.
 symbols.py | StructInfo | @dataclass(frozen=True) | True -> False

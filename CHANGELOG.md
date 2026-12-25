@@ -89,12 +89,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `return` is checked everywhere in a function, not only at its end: type, size of a constant, missing value, uninitialized variables.
 - `-D X=5` is an error, `-I` with a directory that does not exist a warning. Constants that depend on each other are reported as such.
 - Sums can be as long as you like; only values that wait for a right operand are limited (16).
+- `-O1` knows where the jump table of a `switch` leads: values stay in registers across it, and a call of a routine with such a
+  `switch` no longer counts as unknown code. A loop with a large `switch` takes 4 to 10 % less time.
 - `-O1` compiles large procedures 1.4 to 6.4 times faster (measured with the four slowest tests).
 
 ### Fixed
 
+- A constant in `switch` has at most 32 bits like everywhere: `switch ($FFFFFFFF << 1)` was accepted (EXPR-8).
 - `-6502 -O1` in decimal mode (`sed` in an `asm` block): `b = b + c` followed by `if b == 0` tested the flags of the sum, which
   the 6502 does not set by a decimal result (BLOCK-8). The limits of the decimal mode are in KNOWN_LIMITATIONS.
+- `-O1` with a procedure that an `asm` block calls (`jsr _P`) or jumps to in a loop: when both the loop and the procedure kept
+  a counter in X or Y, the loop ended too early.
+- `-O1` read an operand with more than one number in an `asm` block (`inc _TABLE+2-1`, `sta _TABLE+1*2`, `x = _V+1-1`) as no
+  change of the variable: the old value was used behind the block.
+- `-O1` with tricks in `asm` blocks: what a branch in the block skips was taken for done (`lda v / beq @x / lsr a / @x:`), a routine
+  that leaves its caller (`pla / pla / rts`, `txs`) or makes flags of a register (`pha / plp`) got wrong registers.
+- `-O1`: with two loops one behind the other, a register loaded in front of the second one could be overwritten by the test of the
+  first one.
 - `-O1`: a loop counter that the optimiser keeps in X or Y could leave the wrong value in A behind the loop (`TYA` came behind
   `DEY` when the step follows a label at once, at which A holds the counter).
 - Behind `(e)^` fields, elements and dereferences go on as behind a name: `(sp)^.next^.x`, `(sp)^.a[i] = 0` were errors, and

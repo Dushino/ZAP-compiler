@@ -9,11 +9,16 @@ from __future__ import annotations
 
 import re
 from functools import lru_cache
+from itertools import count
 from typing import Any, Collection, TypeGuard, cast
 
 LABEL_RE = re.compile(r'^[A-Za-z_@.][\w$@.]*:')
 EQU_RE = re.compile(r'^([A-Za-z_][\w$]*)\s*=\s*(.+)$')
-SYMOFF_RE = re.compile(r'^([A-Za-z_][\w$]*)\s*(?:([+-])\s*(\$[0-9A-Fa-f]+|%[01]+|\d+))?$')
+# Operands in upper case without spaces: the part without index and parentheses; a name and the numbers added to it; names
+_OPERAND_RE = re.compile(r'^\(?([^(),]+)(?:,[XY]|\)|\),Y|,X\))?$')
+_PLACE_RE = re.compile(r'^([A-Z_][\w$]*)((?:[+-](?:\$[0-9A-F]+|%[01]+|\d+))*)$')
+_TERM_RE = re.compile(r'([+-])([^+-]+)')
+_NAME_RE = re.compile(r'(?<![\w$])[A-Z_][\w$]*')
 
 BRANCH_FLAG: dict[str, str] = {'BEQ': 'Z', 'BNE': 'Z', 'BCC': 'C', 'BCS': 'C',
                                 'BMI': 'N', 'BPL': 'N', 'BVC': 'V', 'BVS': 'V'}
@@ -23,18 +28,29 @@ NZ: frozenset[str] = frozenset({'N', 'Z'})
 # `volatile byte ^p`): the access is never removed, merged with another one or reused.
 VOLATILE_MARK = '; volatile access'
 FLAGS: frozenset[str] = frozenset({'N', 'Z', 'C', 'V'})
-MEM_READ_OPS: frozenset[str] = frozenset({
-    'LDA', 'LDX', 'LDY', 'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY', 'BIT',
-    'ASL', 'LSR', 'ROL', 'ROR', 'INC', 'DEC', 'TRB', 'TSB'})
-MEM_WRITE_OPS: frozenset[str] = frozenset({
-    'STA', 'STX', 'STY', 'STZ', 'ASL', 'LSR', 'ROL', 'ROR', 'INC', 'DEC', 'TRB', 'TSB'})
+# Registers and flags that an instruction reads and those that it sets, apart from the index of its operand.  An instruction
+# without an entry (BRK, JSR of an unknown routine) reads everything.  tests/check_model.py compares it with the simulator.
+_USE_DEF: dict[str, tuple[str, str]] = {
+    'LDA': ('', 'ANZ'), 'LDX': ('', 'XNZ'), 'LDY': ('', 'YNZ'),
+    'STA': ('A', ''), 'STX': ('X', ''), 'STY': ('Y', ''), 'STZ': ('', ''),
+    'TAX': ('A', 'XNZ'), 'TAY': ('A', 'YNZ'), 'TXA': ('X', 'ANZ'), 'TYA': ('Y', 'ANZ'), 'TSX': ('', 'XNZ'), 'TXS': ('X', ''),
+    'ADC': ('AC', 'ACVNZ'), 'SBC': ('AC', 'ACVNZ'), 'AND': ('A', 'ANZ'), 'ORA': ('A', 'ANZ'), 'EOR': ('A', 'ANZ'),
+    'CMP': ('A', 'CNZ'), 'CPX': ('X', 'CNZ'), 'CPY': ('Y', 'CNZ'), 'BIT': ('A', 'VNZ'), 'TRB': ('A', 'Z'), 'TSB': ('A', 'Z'),
+    'ASL': ('', 'CNZ'), 'LSR': ('', 'CNZ'), 'ROL': ('C', 'CNZ'), 'ROR': ('C', 'CNZ'), 'INC': ('', 'NZ'), 'DEC': ('', 'NZ'),
+    'INA': ('A', 'ANZ'), 'DEA': ('A', 'ANZ'), 'INX': ('X', 'XNZ'), 'DEX': ('X', 'XNZ'), 'INY': ('Y', 'YNZ'), 'DEY': ('Y', 'YNZ'),
+    'CLC': ('', 'C'), 'SEC': ('', 'C'), 'CLV': ('', 'V'), 'CLD': ('', ''), 'SED': ('', ''), 'CLI': ('', ''), 'SEI': ('', ''),
+    'PHA': ('A', ''), 'PHX': ('X', ''), 'PHY': ('Y', ''), 'PHP': ('NZCV', ''),
+    'PLA': ('', 'ANZ'), 'PLX': ('', 'XNZ'), 'PLY': ('', 'YNZ'), 'PLP': ('', 'NZCV'),
+    # (what the target or the caller needs is known from the successors; RTI takes the flags from the stack)
+    'NOP': ('', ''), 'JMP': ('', ''), 'BRA': ('', ''), 'RTS': ('', ''), 'RTI': ('AXY', 'NZCV')}
+_USE_DEF |= {op: (flag, '') for op, flag in BRANCH_FLAG.items()}
+KNOWN_OPS: frozenset[str] = frozenset(_USE_DEF) | {'JSR', 'BRK'}
+_INDEX: dict[str, str] = {'absx': 'X', 'indx': 'X', 'absy': 'Y', 'indy': 'Y'}          # the register that an addressing mode reads
 STORE_OPS: frozenset[str] = frozenset({'STA', 'STX', 'STY', 'STZ'})
-KNOWN_OPS: frozenset[str] = frozenset({
-    'LDA', 'LDX', 'LDY', 'STA', 'STX', 'STY', 'STZ', 'TAX', 'TAY', 'TXA', 'TYA', 'TSX', 'TXS',
-    'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY', 'BIT', 'ASL', 'LSR', 'ROL', 'ROR',
-    'INC', 'DEC', 'INA', 'DEA', 'INX', 'DEX', 'INY', 'DEY', 'CLC', 'SEC', 'CLV', 'CLD', 'SED',
-    'CLI', 'SEI', 'PHA', 'PHX', 'PHY', 'PHP', 'PLA', 'PLX', 'PLY', 'PLP', 'TRB', 'TSB', 'NOP',
-    'JMP', 'JSR', 'RTS', 'RTI', 'BRK', 'BRA'} | set(BRANCH_FLAG))
+ON_A_OPS: frozenset[str] = frozenset({'ASL', 'LSR', 'ROL', 'ROR', 'INC', 'DEC'})        # they change A when they have no operand
+MEM_WRITE_OPS: frozenset[str] = STORE_OPS | ON_A_OPS | {'TRB', 'TSB'}
+MEM_READ_OPS: frozenset[str] = ON_A_OPS | {
+    'LDA', 'LDX', 'LDY', 'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY', 'BIT', 'TRB', 'TSB'}
 
 
 # Parse a ca65 numeric literal ($hex, %bin, decimal), or None.
@@ -46,7 +62,7 @@ def parse_num(text: str) -> int | None:
             return int(t[1:], 16)
         if t.startswith('%'):
             return int(t[1:], 2)
-        return int(t, 10)
+        return int(t)
     except ValueError:
         return None
 
@@ -54,9 +70,9 @@ def parse_num(text: str) -> int | None:
 class Ins:
     """One instruction line inside a segment."""
     __slots__ = ('idx', 'op', 'operand', 'mode', 'value', 'key', 'volatile', 'base', 'uid',
-                 'live_out', 'mem_out', 'proc', 'proc_local', 'side_lo', 'side_mem', 'falls', 'routine',
-                 'marked', 'in_asm', 'target')
-    _next_uid = 0
+                 'live_out', 'mem_out', 'proc', 'side_lo', 'side_mem', 'falls', 'routine',
+                 'marked', 'anywhere', 'target')
+    _uids = count()
 
     def __init__(self, idx: int, op: str, operand: str | None) -> None:
         self.idx = idx
@@ -70,27 +86,26 @@ class Ins:
         self.key: tuple | None = None
         self.volatile = False      # VOLATILE / PORT / fixed address / unresolvable operand; also a pointer access with VOLATILE_MARK
         self.marked = False        # line carries VOLATILE_MARK
+        self.anywhere = False      # an expression with a variable (`table + INDEX * 2` in an asm block): it can be any variable
         self.base: str | None = None       # resolved base symbol
         self.proc: str = ''        # enclosing procedure label (last non-__ZAP_ label)
-        self.proc_local = False    # operand is a slot-shared local of self.proc
-        self.live_out: frozenset[str] = ALL                    # set by the global liveness pass
-        self.mem_out: tuple[bool, frozenset] = (True, frozenset())
+        # set by the global liveness pass; falls: control may continue with the next instruction
+        self.live_out: frozenset[str] = ALL
+        self.mem_out: tuple[bool, frozenset]
+        self.falls: bool
         # liveness coming from successors other than the next instruction (branch target, exit)
         self.side_lo: frozenset[str] = frozenset()
         self.side_mem: tuple[bool, frozenset] = (False, frozenset())
-        self.falls = True                  # control may continue with the next instruction
-        self.routine: Any = None           # JSR: asm_flow.Routine, None when unknown
-        self.in_asm = False                # written by the user in an ASM block
+        self.routine: Any = None           # JSR: asm_flow.Routine
         self.target = ''                   # label of a jump, branch or call
-        Ins._next_uid += 1
-        self.uid = Ins._next_uid
+        self.uid = next(Ins._uids)
 
 
 # Mnemonic (upper case) and operand of the code of an instruction line (without its comment).
 def split_instruction(code: str) -> tuple[str, str | None]:
     """The operand keeps its spaces (`#<(label + 1)` of an asm block)."""
-    parts = code.split(None, 1)
-    return parts[0].upper(), parts[1].strip() if len(parts) > 1 else None
+    op, *operand = code.split(None, 1)
+    return op.upper(), operand[0].strip() if operand else None
 
 
 # Addressing mode from the operand text.
@@ -138,79 +153,47 @@ class Resolver:
 
     def __init__(self, lines: list[str], volatile_labels: Collection[str]) -> None:
         self.equ: dict[str, str] = {}
-        self._known: dict[tuple, tuple] = {}        # (operand, procedure) → volatile, base, key, proc_local
+        self._known: dict[str, tuple] = {}        # operand → key, anywhere
         self.volatile_labels = {v.upper() for v in volatile_labels}
         for line in lines:
-            code = line.split(';', 1)[0].strip()
-            m = EQU_RE.match(code)
-            if m and not code.endswith(':'):
-                self.equ[m.group(1).upper()] = m.group(2).strip()
+            m = EQU_RE.match(line.partition(';')[0].strip())
+            if m:
+                self.equ[m.group(1).upper()] = m.group(2).upper().replace(' ', '')
 
-    # Follow equates: (base, offset, numeric?).
-    def resolve(self, sym: str, off: int = 0, depth: int = 0) -> tuple[str | None, int, bool]:
-        """Resolve sym+off to a base symbol (or a numeric address)."""
-        if depth > 20 or sym not in self.equ:
-            return sym, off, False
-        expr = self.equ[sym].replace(' ', '')
-        n = parse_num(expr)
-        if n is not None:
-            return None, n + off, True
-        m = SYMOFF_RE.match(expr)
-        if not m:
-            return sym, off, False
-        o2 = cast(int, parse_num(m.group(3))) if m.group(3) else 0       # (SYMOFF_RE takes only numbers)
-        return self.resolve(m.group(1).upper(), off - o2 if m.group(2) == '-' else off + o2, depth + 1)
+    # Follow the equates of `name` or `name + number - number …` (upper case, no spaces): (base symbol, offset).
+    def resolve(self, text: str) -> tuple[str, int] | None:
+        """None: a volatile variable, a fixed address or another expression, about which nothing is known."""
+        equ, offsets = dict(self.equ), []
+        while (m := _PLACE_RE.match(text)) and m.group(1) not in self.volatile_labels:
+            offsets += [int(sign + str(parse_num(number))) for sign, number in _TERM_RE.findall(m.group(2))]
+            if m.group(1) not in equ:
+                return m.group(1), sum(offsets)
+            text = equ.pop(m.group(1))              # (each one once: names that stand for each other are an error of ca65)
+        return None
 
-    # Fill key / volatile / local of an instruction from its operand and the mark of its line.
+    # Fill key / volatile / local / anywhere of an instruction from its operand and the mark of its line.
     def annotate(self, ins: Ins, line: str) -> None:
         """Memory operands only (immediates, implied and branch targets are skipped).  The optimiser reads
         the same lines again and again, so the result for an operand is kept.  VOLATILE_MARK makes the
         access volatile (the compiler writes it only behind accesses through a pointer)."""
-        if ins.mode in ('imp', 'acc', 'imm') or ins.op in ('JMP', 'JSR', 'BRA') or ins.op in BRANCH_FLAG:
+        if not any(mem_rw(ins)):
             return
-        place = (ins.operand, ins.proc)
-        known = self._known.get(place)
-        if known is None:
-            self._annotate_operand(ins)
-            self._known[place] = ins.volatile, ins.base, ins.key, ins.proc_local
-        else:
-            ins.volatile, ins.base, ins.key, ins.proc_local = known
-        if VOLATILE_MARK in line:
-            ins.volatile = ins.marked = True
+        operand = cast(str, ins.operand)
+        if operand not in self._known:
+            self._known[operand] = self._find(operand)
+        ins.key, ins.anywhere = self._known[operand]
+        ins.base = ins.key[0] if ins.key else None
+        ins.marked = VOLATILE_MARK in line
+        ins.volatile = ins.key is None or ins.marked
 
-    # The same for an operand that is seen for the first time.
-    def _annotate_operand(self, ins: Ins) -> None:
-        """A new instruction: nothing is filled yet."""
-        o = (ins.operand or '').upper().replace(' ', '')
-        if ins.mode in ('absx', 'absy'):
-            o = o[:-2]
-        elif ins.mode in ('indy', 'indx'):
-            o = o[1:-3]
-        elif ins.mode == 'ind':
-            o = o[1:-1]
-        n = parse_num(o)
-        if n is not None:
-            ins.volatile = True
-            return
-        m = SYMOFF_RE.match(o)
-        if not m:
-            ins.volatile = True
-            return
-        name = m.group(1)
-        off = parse_num(m.group(3)) if m.group(3) else 0
-        if m.group(2) == '-':
-            off = -(off or 0)
-        if name in self.volatile_labels:
-            ins.volatile = True
-            return
-        base, off, numeric = self.resolve(name, off or 0)
-        if numeric or base is None or base in self.volatile_labels:
-            ins.volatile = True
-            return
-        ins.base = base
-        ins.key = (base, off)
-        ins.proc_local = (bool(ins.proc) and name.startswith(ins.proc + '$')
-                          and base.startswith('__LVSLOT'))
+    # (memory key, any variable) for the operand of an instruction.
+    def _find(self, operand: str) -> tuple[tuple[str, int] | None, bool]:
+        """The key is the one of the variable, of the beginning of an indexed one or of the pointer."""
+        text = operand.upper().replace(' ', '')
+        m = _OPERAND_RE.match(text)
+        name = m.group(1) if m else text
+        key = self.resolve(name)
+        return key, key is None and any(map(self.resolve, _NAME_RE.findall(name)))
 
 
 # Register / flag use and definition sets of an instruction.
@@ -223,85 +206,11 @@ def use_def(ins: Ins) -> tuple[frozenset[str], frozenset[str]]:
 @lru_cache(maxsize=None)
 def _use_def(op: str, mode: str) -> tuple[frozenset[str], frozenset[str]]:
     """There are only a few hundred of them."""
-    use: set[str] = set()
-    d: set[str] = set()
-    if mode in ('absx', 'indx'):
-        use.add('X')
-    if mode in ('absy', 'indy'):
-        use.add('Y')
-    if op in ('LDA', 'LDX', 'LDY'):
-        d |= {op[2]} | NZ
-    elif op in ('STA', 'STX', 'STY'):
-        use.add(op[2])
-    elif op == 'STZ':
-        pass
-    elif op in ('TAX', 'TAY'):
-        use.add('A'); d |= {op[2]} | NZ
-    elif op in ('TXA', 'TYA'):
-        use.add(op[1]); d |= {'A'} | NZ
-    elif op == 'TSX':
-        d |= {'X'} | NZ
-    elif op == 'TXS':
-        use.add('X')
-    elif op in ('ADC', 'SBC'):
-        use |= {'A', 'C'}; d |= {'A', 'C', 'V'} | NZ
-    elif op in ('AND', 'ORA', 'EOR'):
-        use.add('A'); d |= {'A'} | NZ
-    elif op == 'CMP':
-        use.add('A'); d |= {'C'} | NZ
-    elif op == 'CPX':
-        use.add('X'); d |= {'C'} | NZ
-    elif op == 'CPY':
-        use.add('Y'); d |= {'C'} | NZ
-    elif op == 'BIT':
-        use.add('A'); d |= {'Z'} if mode == 'imm' else {'Z', 'N', 'V'}
-    elif op in ('ASL', 'LSR', 'ROL', 'ROR'):
-        if mode in ('imp', 'acc'):
-            use.add('A'); d.add('A')
-        if op in ('ROL', 'ROR'):
-            use.add('C')
-        d |= {'C'} | NZ
-    elif op in ('INC', 'DEC'):
-        if mode in ('imp', 'acc'):
-            use.add('A'); d.add('A')
-        d |= NZ
-    elif op in ('INA', 'DEA'):
-        use.add('A'); d |= {'A'} | NZ
-    elif op in ('INX', 'DEX'):
-        use.add('X'); d |= {'X'} | NZ
-    elif op in ('INY', 'DEY'):
-        use.add('Y'); d |= {'Y'} | NZ
-    elif op in ('CLC', 'SEC'):
-        d.add('C')
-    elif op == 'CLV':
-        d.add('V')
-    elif op == 'PHA':
-        use.add('A')
-    elif op == 'PHX':
-        use.add('X')
-    elif op == 'PHY':
-        use.add('Y')
-    elif op == 'PHP':
-        use |= {'N', 'Z', 'C', 'V'}
-    elif op == 'PLA':
-        d |= {'A'} | NZ
-    elif op == 'PLX':
-        d |= {'X'} | NZ
-    elif op == 'PLY':
-        d |= {'Y'} | NZ
-    elif op == 'PLP':
-        d |= {'N', 'Z', 'C', 'V'}
-    elif op in BRANCH_FLAG:
-        use.add(BRANCH_FLAG[op])
-    elif op in ('TRB', 'TSB'):
-        use.add('A'); d.add('Z')
-    elif op in ('NOP', 'CLD', 'SED', 'CLI', 'SEI', 'JMP', 'BRA', 'RTS'):
-        pass            # (what the target / caller needs is known from the successors)
-    elif op == 'RTI':
-        use |= {'A', 'X', 'Y'}; d |= FLAGS     # (the flags come back from the stack)
-    else:
-        use |= ALL     # JSR of an unknown routine, BRK, unknown: everything is used
-    return frozenset(use), frozenset(d)
+    use, d = _USE_DEF.get(op, (ALL, ''))
+    if op == 'BIT' and mode == 'imm':
+        d = 'Z'                             # (N and V are bits of an operand in memory)
+    on_a = 'A' if op in ON_A_OPS and mode in ('imp', 'acc') else ''
+    return frozenset(use).union(on_a, _INDEX.get(mode, '')), frozenset(d).union(on_a)
 
 
 # (reads memory, writes memory) of an instruction with a memory operand.
@@ -314,6 +223,5 @@ def mem_rw(ins: Ins) -> tuple[bool, bool]:
 @lru_cache(maxsize=None)
 def _mem_rw(op: str, mode: str) -> tuple[bool, bool]:
     """See mem_rw()."""
-    if mode in ('imp', 'acc', 'imm') or op in ('JMP', 'JSR', 'BRA') or op in BRANCH_FLAG:
-        return False, False
-    return op in MEM_READ_OPS, op in MEM_WRITE_OPS
+    in_memory = mode not in ('imp', 'acc', 'imm')
+    return in_memory and op in MEM_READ_OPS, in_memory and op in MEM_WRITE_OPS

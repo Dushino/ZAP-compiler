@@ -189,3 +189,70 @@ proc main()
     end
 end
 ;; expect b = $60, r = 2, d = 0, s = 1
+
+;; case procedure-with-a-loop-called-from-a-block-in-a-loop  rule: BLOCK-7
+; The block and the procedure both have to leave the counter of the other loop alone, wherever it is kept.
+byte a[4] = {0, 0, 0, 0}, n = 0, r1, r2
+proc p()
+    byte k = 0
+    while k < 5
+        a[2] = a[2] + 1
+        k += 1
+    end
+end
+proc main()
+    byte i = 0
+    while i < 4
+        n = n + 3
+        asm
+            jsr _P
+        end
+        i += 1
+    end
+    r1 = n
+    r2 = a[2]
+end
+;; expect r1 = 12, r2 = 20
+
+;; case procedure-with-a-loop-that-a-block-jumps-to  rule: BLOCK-7
+byte a[4] = {0, 0, 0, 0}, n = 0, m = 0, r1, r2
+proc p()
+    byte k = 0
+    while k < 5
+        a[2] = a[2] + 1
+        k += 1
+    end
+end
+proc via() #asm
+    inc _M
+    jmp _P
+end
+proc main()
+    byte i = 0
+    while i < 4
+        n = n + 3
+        via()
+        i += 1
+    end
+    r1 = n
+    r2 = a[2]
+end
+;; expect r1 = 12, r2 = 20, m = 4
+
+;; case block-changes-an-element-written-as-a-sum  rule: BLOCK-7
+byte a[4] = {1, 2, 3, 4}, b[4] = {1, 2, 3, 4}, c[4] = {1, 2, 3, 4}, r, s, t
+proc main()
+    a[1] = 5
+    b[1] = 5
+    c[2] = 5
+    asm
+which = _B + 3 - 2
+        inc _A+2-1
+        inc which
+        inc _C+1*2
+    end
+    r = a[1]
+    s = b[1]
+    t = c[2]
+end
+;; expect r = 6, s = 6, t = 6

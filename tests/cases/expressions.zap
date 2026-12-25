@@ -353,6 +353,16 @@ proc main()
 end
 ;; error 4:26: Constant value 214748364750 (0x31FFFFFFCE) does not fit in LONG (0-4294967295)
 
+;; case constant-selector-above-32-bits  rule: EXPR-8, SWITCH-1
+byte r
+proc main()
+    switch ($FFFFFFFF << 1)
+        case 1
+            r = 1
+    end
+end
+;; error 3:23: Constant value 8589934590 (0x1FFFFFFFE) does not fit in LONG (0-4294967295)
+
 ;; case comparison-of-constants-above-32-bits  rule: EXPR-8, EXPR-11
 ; Inside of a constant expression the parts are exact; only the result has to fit.
 byte r, s

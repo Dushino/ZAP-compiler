@@ -1162,7 +1162,7 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
         while (state := tuple(ln.strip() for ln in cg.code)) not in seen:
             seen.add(state)
             cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02, volatile_labels=volatile_labels,
-                                         procedures=procedures, handlers=handlers, private=private, scratch=scratch)
+                                         procedures=procedures, private=private, scratch=scratch)
             cg.code, asm_blocks = hide_asm_blocks(cg.code, cg._instr_byte_size)
             cg.peephole_optimize()
             cg.code = restore_asm_blocks(cg.code, asm_blocks)

@@ -48,15 +48,14 @@ import bisect
 import re
 from typing import Any, Collection, cast
 
-from asm_flow import STORE_RUN, Code, Facts, Flow, LoopPass, Routine, Routines, effects, needed_before, stores_only
-from asm_model import (ALL, BRANCH_FLAG, NZ, STORE_OPS, VOLATILE_MARK, Ins, Resolver, is_imm, mem_rw,
+from asm_flow import STORE_RUN, Code, Facts, Flow, LoopPass, Routine, Routines, effects, needed_before, register_liveness, stores_only
+from asm_model import (ALL, BRANCH_FLAG, NZ, ON_A_OPS, STORE_OPS, VOLATILE_MARK, Ins, Resolver, is_imm, mem_rw,
                        split_instruction, use_def)
 
 # The only way into the decimal mode (an ASM block), for which ADC and SBC are not computed here
 _SED_RE = re.compile(r'\s*(?:@?\w+:)?\s*SED\b', re.IGNORECASE)
 # Instructions that compute a new value of A, X or Y from the old one
 _CHANGES: frozenset[str] = frozenset({'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'INA', 'DEA', 'INX', 'DEX', 'INY', 'DEY'})
-_ON_A: frozenset[str] = frozenset({'ASL', 'LSR', 'ROL', 'ROR', 'INC', 'DEC'})      # ... when they have no operand
 # Instructions that read a value, apart from the loads
 _VALUE_OPS: frozenset[str] = frozenset({'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP', 'CPX', 'CPY'})
 # Instructions whose only effects are register / flag results (removable when dead).
@@ -270,14 +269,11 @@ class _Segment:
         elif op in BRANCH_FLAG or op in ('NOP', 'CLD', 'SED', 'CLI', 'SEI', 'CLV'):
             pass
         elif op == 'JSR':
-            routine: Routine | None = ins.routine
+            routine: Routine = ins.routine
             st.nz, st.c = None, None
-            if routine is None:
-                st.reg, st.mem = {}, {}
-            else:
-                st.reg = {r: v for r, v in st.reg.items() if r in routine.keeps}
-                st.mem = {} if routine.wild else {
-                    k: v for k, v in st.mem.items() if k[0] != '*ind' and k[0] not in routine.writes}
+            st.reg = {r: v for r, v in st.reg.items() if r in routine.keeps}
+            st.mem = {} if routine.wild else {
+                k: v for k, v in st.mem.items() if k[0] != '*ind' and k[0] not in routine.writes}
         else:
             st = _State()   # JMP / BRA / RTS / RTI / BRK / unknown: nothing known afterwards
         return st
@@ -347,10 +343,9 @@ class _Optimizer:
     """Owns the line list and rewrites one segment at a time."""
 
     def __init__(self, lines: list[str], is_65c02: bool, volatile_labels: Collection[str], procedures: Collection[str],
-                 handlers: Collection[str], private: Collection[str], scratch: Collection[str]) -> None:
+                 private: Collection[str], scratch: Collection[str]) -> None:
         self.lines: list[str | None] = list(lines)
         self.procedures = {p.upper() for p in procedures}
-        self.handlers = {h.upper() for h in handlers}
         self.private, self.scratch = ({label.upper() for label in labels} for labels in (private, scratch))
         self.is_65c02 = is_65c02
         self.resolver = Resolver(lines, volatile_labels)
@@ -364,16 +359,16 @@ class _Optimizer:
         """Labels, ASM blocks, directives and data lines end a segment."""
         self.code = Code(self.lines, self.resolver)
         self.taken |= self.code.taken
-        self.flow = Flow(self.code.nodes, self.code.opaque)
+        self.flow = Flow(self.code.nodes, self.code)
         if self.routines is None:
-            self.routines = Routines(self.code, self.handlers)
-            private, scratch = ({str(self.resolver.resolve(label)[0]) for label in labels} for labels in (self.private, self.scratch))
+            self.routines = Routines(self.code)
+            private, scratch = ({place[0] for place in map(self.resolver.resolve, labels) if place} for labels in (self.private, self.scratch))
             self.routines.interrupt_writes -= private
             self.routines.interrupt_uses -= scratch
         self.routines.attach(self.code)
         segs: list[_Segment] = []
         cur: list[Ins] = []
-        for i, (kind, val) in enumerate([*self.code.nodes, ('mark', None)]):
+        for i, (kind, val) in enumerate(self.code.nodes):
             if kind == 'ins':
                 cur.append(cast(Ins, val))
             elif cur:
@@ -389,15 +384,11 @@ class _Optimizer:
             keys = self._read_keys[id(routine)] = frozenset(k for k in self.all_keys if k[0] in routine.looks_at)
         return keys
 
-    # Liveness before an instruction from the liveness after it.
-    def _live_before(self, ins: Ins, lo: frozenset[str], mo: tuple[bool, frozenset]
-                     ) -> tuple[frozenset[str], tuple[bool, frozenset]]:
-        """Transfer function shared by the global pass and the local update of a segment."""
-        use, d = use_def(ins)
+    # Variables live in front of an instruction from those live behind it.
+    def _mem_before(self, ins: Ins, mo: tuple[bool, frozenset]) -> tuple[bool, frozenset]:
+        """Shared by the global pass and the local update of a segment."""
         if ins.op == 'JSR':
-            routine: Routine | None = ins.routine
-            mi = _ALL_MEM if routine is None or routine.wild else _mem_union(mo, (False, self._keys_read_by(routine)))
-            return needed_before(('ins', ins), lo), mi
+            return _ALL_MEM if ins.routine.wild else _mem_union(mo, (False, self._keys_read_by(ins.routine)))
         mi = mo
         reads = mem_rw(ins)[0]
         k = ins.key if ins.mode == 'abs' else None
@@ -407,7 +398,7 @@ class _Optimizer:
             mi = (True, mi[1] | {k}) if mi[0] else (False, mi[1] - {k})
         elif ins.mode in ('ind', 'indx', 'indy'):
             if ins.key is None or ins.mode == 'indx':
-                return frozenset((lo - d) | use), _ALL_MEM
+                return _ALL_MEM
             # the pointer, and what it can point to
             mi = _mem_union(mi, (False, frozenset({ins.key, (ins.key[0], ins.key[1] + 1)})))
             if reads:
@@ -417,21 +408,22 @@ class _Optimizer:
                 mi = _mem_union(mi, (False, frozenset(c for c in self.all_keys if c[0] == ins.base)))
             else:
                 mi = _ALL_MEM       # a volatile variable: an interrupt may want the others
-        return frozenset((lo - d) | use), mi
+        return mi
+
+    # Registers, flags and variables live in front of an instruction whose liveness behind it is known.
+    def _live_before(self, ins: Ins) -> tuple[frozenset[str], tuple[bool, frozenset]]:
+        """For the local update of a segment."""
+        return needed_before(('ins', ins), ins.live_out), self._mem_before(ins, ins.mem_out)
 
     # Backward liveness of registers/flags and memory over the whole code (all nodes).
     def global_liveness(self) -> None:
-        """Unknown targets, RTI/BRK, barriers and the end: everything live.  JSR: what the
-        routine reads, and what is live after the call and can pass through the routine.
-        RTS: what is live after the calls it returns to, and see Flow.returns."""
+        """Registers and flags: see asm_flow.register_liveness().  Variables: unknown targets, barriers and the end:
+        everything live.  JSR: what the routine reads, and what is live after the call."""
         nodes, flow = self.code.nodes, self.flow
-        succ, exit_all, preds = flow.succ, flow.exit_all, flow.preds
         # instruction uid -> liveness at the entry of the node that follows it
         self.entry_live: dict[int, tuple[frozenset[str], tuple[bool, frozenset]]] = {}
         n = len(nodes)
-        rts_regs, returns_to, returns = flow.returns(
-            cast(Routines, self.routines), self.procedures, self.code.asm_calls)
-        all_mem = _ALL_MEM
+        live_in, live_out = register_liveness(self.code, flow, cast(Routines, self.routines), self.procedures)
         # Slot-shared locals of a procedure are dead at its RTS (their slots `__LVSLOT…` are no temporaries of the compiler).
         # __TMPn never carries a value out of a routine, __MATHn can (a LONG result).
         tmp_keys: set[tuple] = set()
@@ -443,7 +435,7 @@ class _Optimizer:
             opnd = cast(str, val.operand).upper().lstrip('(')
             if opnd.startswith(('__TMP', '__MATH')):
                 (tmp_keys if opnd.startswith('__TMP') else math_keys).add(val.key)
-            if val.proc_local:
+            if opnd.startswith(val.proc + '$') and val.key[0].startswith('__LVSLOT'):
                 proc_keys.setdefault(val.proc, set()).add(val.key)
         rts_mem: dict[str, tuple[bool, frozenset]] = {
             p: (True, frozenset(k | tmp_keys - math_keys)) for p, k in proc_keys.items()}
@@ -455,9 +447,7 @@ class _Optimizer:
         for p, keys in proc_keys.items():
             for k in keys:
                 self.lost.setdefault(k, set()).add(p)
-        live_in: list[frozenset[str]] = [frozenset()] * n
         mem_in: list[tuple[bool, frozenset]] = [_NO_MEM] * n
-        live_out: list[frozenset[str]] = [frozenset()] * n
         mem_out: list[tuple[bool, frozenset]] = [_NO_MEM] * n
         self.all_keys: frozenset = frozenset(v.key for k, v in nodes
                                              if k == 'ins' and v.key is not None)
@@ -467,34 +457,19 @@ class _Optimizer:
         while work:
             i = work.popitem()[0]
             kind, val = nodes[i]
-            lo: frozenset[str] = ALL if exit_all[i] else frozenset()
-            mo: tuple[bool, frozenset] = all_mem if exit_all[i] else _NO_MEM
+            mo: tuple[bool, frozenset] = _ALL_MEM if flow.exit_all[i] else _NO_MEM
             if kind == 'ins' and val.op == 'RTS':
-                lo = rts_regs.get(i, ALL).union(*(live_out[c] for c in returns_to.get(i, ())))
                 mo = rts_mem.get(val.proc, rts_default)
             elif kind == 'ins' and val.op == 'RTI':
-                mo = rti_mem.get(val.proc, all_mem)
-            elif kind == 'ins' and val.target == '*':
-                lo = frozenset()                                   # JMP * / BRA *, an endless loop: end of the program
-            for j in succ[i]:
-                lo = lo | live_in[j]
+                mo = rti_mem.get(val.proc, _ALL_MEM)
+            for j in flow.succ[i]:
                 mo = _mem_union(mo, mem_in[j])
-            if lo != live_out[i]:
-                work.update(dict.fromkeys(returns.get(i, ())))
-            live_out[i] = lo
             mem_out[i] = mo
-            if kind == 'barrier':
-                # a known ASM block reads only what it reads; it may read any variable
-                li, mi = needed_before(nodes[i], lo), all_mem
-            elif kind != 'ins':
-                li, mi = lo, mo
-            else:
-                ins = val
-                li, mi = self._live_before(ins, lo, mo)
-            if li != live_in[i] or mi != mem_in[i]:
-                live_in[i] = li
+            # (an ASM block may read any variable)
+            mi = _ALL_MEM if kind == 'barrier' else self._mem_before(val, mo) if kind == 'ins' else mo
+            if mi != mem_in[i]:
                 mem_in[i] = mi
-                work.update(dict.fromkeys(preds[i]))
+                work.update(dict.fromkeys(flow.preds[i]))
         self.live_in, self.mem_in = live_in, mem_in
         for i, (kind, val) in enumerate(nodes):
             if kind != 'ins':
@@ -503,10 +478,10 @@ class _Optimizer:
             ins.live_out, ins.mem_out = live_out[i], mem_out[i]
             ins.falls = flow.falls[i]
             target = flow.target[i]         # may be the node behind it as well
-            if ins.op in ('RTS', 'JMP', 'BRA'):
+            if not ins.falls:
                 ins.side_lo, ins.side_mem = live_out[i], mem_out[i]
-            elif exit_all[i]:
-                ins.side_lo, ins.side_mem = ALL, all_mem
+            elif flow.exit_all[i]:
+                ins.side_lo, ins.side_mem = ALL, _ALL_MEM
             if target is not None:
                 ins.side_lo = ins.side_lo | live_in[target]
                 ins.side_mem = _mem_union(ins.side_mem, mem_in[target])
@@ -766,7 +741,7 @@ class _Optimizer:
                     return True
 
             # --- result that is known → load of the result, or nothing ---
-            if (op in _CHANGES or op in _ON_A and mode in ('imp', 'acc')) and not ins.volatile and self._known_result(seg, i):
+            if (op in _CHANGES or op in ON_A_OPS and mode in ('imp', 'acc')) and not ins.volatile and self._known_result(seg, i):
                 return True
             # --- store into or change of a variable that nobody reads any more (or a read whose result nobody needs) ---
             if (mode == 'abs' and ins.key is not None and not use_def(ins)[1] & lo
@@ -902,8 +877,7 @@ class _Optimizer:
         del seg.st_in[first + 1:]
         # liveness: from the last changed instruction up, until it does not differ any more
         k = first + len(changed)
-        lo, mo = ((seg.tail_lo, seg.tail_mem) if k >= len(seg.ins)
-                  else self._live_before(seg.ins[k], seg.ins[k].live_out, seg.ins[k].mem_out))
+        lo, mo = (seg.tail_lo, seg.tail_mem) if k >= len(seg.ins) else self._live_before(seg.ins[k])
         for k in range(k - 1, -1, -1):
             ins = seg.ins[k]
             if not ins.falls:
@@ -912,7 +886,7 @@ class _Optimizer:
             if k < first and live_out == ins.live_out and mem_out == ins.mem_out:
                 break
             ins.live_out, ins.mem_out = live_out, mem_out
-            lo, mo = self._live_before(ins, live_out, mem_out)
+            lo, mo = self._live_before(ins)
 
     # What is known at the beginning of a segment from the paths that lead to it.
     def _entry_state(self, seg: _Segment, facts: Facts) -> _State:
@@ -985,13 +959,11 @@ class _Optimizer:
 
 # Entry point: optimise generated assembly lines.
 def optimize_registers(code: list[str], *, is_65c02: bool, volatile_labels: Collection[str] = frozenset(),
-                       procedures: Collection[str] = frozenset(), handlers: Collection[str] = frozenset(),
-                       private: Collection[str] = frozenset(), scratch: Collection[str] = frozenset()) -> list[str]:
-    """See module docstring.  procedures: labels of the routines that return no value; handlers: of
-    those declared as interrupt handlers; private: variables used only by the main program or only by
+                       procedures: Collection[str] = frozenset(), private: Collection[str] = frozenset(), scratch: Collection[str] = frozenset()) -> list[str]:
+    """See module docstring.  procedures: labels of the routines that return no value; private: variables used only by the main program or only by
     one handler, so that no interrupt changes them; scratch: those of them that lose their value at
     the end of a routine (the others can be initialized by the main program)."""
     lines: list[str] = []
     for element in code:
         lines.extend(element.split('\n'))
-    return _Optimizer(lines, is_65c02, volatile_labels, procedures, handlers, private, scratch).run()
+    return _Optimizer(lines, is_65c02, volatile_labels, procedures, private, scratch).run()

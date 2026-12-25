@@ -46,14 +46,13 @@ def changed_registers(body: list[str], routines: Routines | None = None) -> set[
     routines: what the routines of the finished program do."""
     lines: list[str | None] = [part for element in body for part in element.split("\n")]
     changed: set[str] = set()
-    for kind, ins in Code(lines, Resolver([line or "" for line in lines], set())).full:
+    for kind, ins in Code(lines, Resolver([line or "" for line in lines], set())).full[:-1]:         # (without the data at the end)
         if kind == "barrier":
             return set("AXYD")
         if kind != "ins":
             continue
         if ins.op == "JSR":
-            callee = routines.by_name.get(ins.target) if routines else None
-            changed |= {"D"} | (set("AXY") - callee.keeps if callee else set("AXY"))
+            changed |= {"D"} | (set("AXY") - routines.called(ins.target).keeps if routines else set("AXY"))
         else:
             changed |= use_def(ins)[1] & set("AXY") | ({"D"} if ins.op in ("ADC", "SBC") else set())
     return changed

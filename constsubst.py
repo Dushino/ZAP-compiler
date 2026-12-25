@@ -20,7 +20,6 @@ from ast_nodes import (
     IntLiteral,
     UnaryExpr,
     BinaryExpr,
-    BinOp,
     UnOp,
 )
 
@@ -67,7 +66,7 @@ def subst_const(expr: Expr, symtab: SymbolTable) -> Expr:
     if isinstance(expr, BinaryExpr):
         from sema import const_literal, pointee_of_constant
         sizes = [pointee_of_constant(side, symtab) for side in (expr.left, expr.right)]
-        if expr.op in (BinOp.ADD, BinOp.SUB) and sizes != [None, None]:
+        if sizes != [None, None]:
             # a constant pointer moves by elements (PTR-3): the value of the whole, or the pointer stays with its type
             try:
                 return const_literal(expr, symtab)

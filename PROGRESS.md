@@ -21,6 +21,32 @@
   stays, noticed by size and cycles), a struct declaration behind a statement, a local of a caller kept during a call from an
   `asm` block, a write-only port field of elements, 11 cases of the port directions.
 
+## Planted faults, condition 4, part 8 of 12: asm_flow, asm_model (2026-12-25)
+
+- Measured whole three times: 1522 of 1630 faults noticed; after the simplifications, together with regopt, 2746 of 2771; the last 25 were
+  tried again one by one with 20 more fixed programs and four conditions less: all noticed. 2 harmless ones.
+- Bugs of `-O1`, all of them wrong code: (1) in one pass a loop let a register in front of it, relying on its value at one entry, though
+  the loop before it had just taken the register for its test. (2) An asm block "sets for sure" what stands in front of its first
+  label, also behind a branch that skips it. (3) A loop kept its counter in X across an asm block with `jsr _P`, then the loop in `_P` took X,
+  too: the calls of the blocks are callers now, and a procedure that asm code jumps to needs all registers
+  (`asm.zap:procedure-with-a-loop-…`, BLOCK-7). (4) Operands with more than one number (`inc table+2-1`, `x = v+1-1`) were
+  no change of the variable (`asm.zap:block-changes-an-element-written-as-a-sum`). (5) A routine that takes its return address
+  (`pla / pla / rts`, `tsx … txs`) or makes flags of a register (`pha / plp`) got wrong registers.
+- Rewritten: asm_model has one table for what the instructions read and set (`_USE_DEF`), checked against the simulator by
+  `tests/check_model.py` (481 instructions of both processors, 0 differences; part of `make cases`); `Resolver.resolve()` for sums and
+  equates; `Ins.anywhere` for an operand that can be any variable. asm_flow: `Routines` walks also odd routines to their end; one web
+  of a register is changed once in a pass (`_take`), the loops in front of which a register is loaded exclude each other (`_moved`);
+  conditions that follow from others are gone (both files: 250 lines less).
+- `Flow` knows where a jump table leads (`Code.tables`): before, `JMP (table,X)` counted as the end of an interrupt handler, so nothing was
+  assumed about any variable of the routine, and its caller took it for unknown code. Loops with a large switch: 4 to 10 % faster.
+- asmfuzz.py: a new emulator (asm blocks in the fixed programs, equates, sums, instructions written as data, tables, `JMP (…)`, a real stack with
+  TSX / TXS, RTI, BRK, interrupts, code outside of the program); 95 more fixed programs, each with 16 contents of the memory. It
+  executes the same as the old one for all older programs.
+- `measure.py faults` counted faults as noticed that no test notices: the files of the case before were still in the folder, so
+  `.include` found the wrong one. Every program gets an empty folder now.
+- The random programs of the checks (seed 198509) found `switch ($FFFFFFFF << 1)`: a constant selector has at most 32 bits now, too
+  (EXPR-8, `expressions.zap:constant-selector-above-32-bits`).
+
 ## Planted faults, condition 4, part 7 of 12: regopt (2026-12-24, 2026-12-25)
 
 - Measured whole four times: 1249 of 1487 noticed, then 1225 of 1315, 1171 of 1176 and in the end **1174 of 1174** (2 harmless ones).

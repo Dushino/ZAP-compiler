@@ -10,6 +10,7 @@ compilation.
 """
 import functools
 import re
+import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -69,7 +70,9 @@ def interpreted(program: Path):
 
 # Compile one variant with the compiler of this process.
 def compile_test(test: Test, variant: str, compiler, folder: Path) -> tuple[list[str], Path | None]:
-    """Problems and the generated code."""
+    """Problems and the generated code.  The folder is emptied first: files of another program would be found by `.include`."""
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
     if test.case:
         return run_cases.compile_variant(test.case, variant, compiler, folder)
     if test.cli:
@@ -103,22 +106,14 @@ def execute_test(test: Test, variant: str, code_file: Path, simulator, headers: 
 def execute_asm(seed: int, code_file: Path) -> Result:
     """Size: the instructions of the optimised program; cycles: the instructions it executes (tests/metrics-asmfuzz.lst), so that
     a lost optimisation is noticed here, too."""
-    try:
-        before = asmfuzz.run(asmfuzz.Gen(seed).program(), seed)
-    except KeyError:                    # (as in asmfuzz.check(): an ASM block has changed Y in front of (_Q),Y)
-        before = None
-    if before is None:                  # a program that cannot run unchanged is skipped
-        return Result([])
     code = code_file.read_text(encoding="utf-8").splitlines()
     try:
-        after = asmfuzz.run(code, seed)
+        verdict, _, steps = asmfuzz.judge(asmfuzz.Gen(seed).program(), lambda: code, seed)
     except Exception as error:          # e.g. a pull from an empty stack: as asmfuzz.check() it is a failure  # noqa: BLE001
         return Result([f"the optimised program fails: {type(error).__name__} {error}"])
-    if after is None:
-        return Result(["the optimised program does not end"])
-    differences = [f"{a:04X}: {v:02X} -> {after[0][a]:02X}" for a, v in before[0].items() if after[0][a] != v]
-    return Result([f"the optimised program gives other values {differences[:4]}" + (" and another trace" if before[1] != after[1] else "")]
-                  if before[:2] != after[:2] else [], len(asmfuzz.assemble(code)), after[2])
+    if verdict == "skip":               # a program that cannot run unchanged
+        return Result([])
+    return Result([] if verdict == "ok" else [f"the optimised program: {verdict}"], len(asmfuzz.assemble(code)[0]), steps)
 
 
 # Run a program of tests/programs and compare its variables with the interpreter.

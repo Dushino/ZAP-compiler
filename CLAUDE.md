@@ -144,6 +144,7 @@ model of combo.py, in all 4 variants (`expressions`, `const`, `leaves`, `truth`,
 In the documentation, a syntax form with placeholders is a ```` ```zap-syntax ```` block (coloured on the website, not compiled); assembly is ```` ```asm ````. A code block inside a numbered list is indented by 3 spaces with a blank line before it (kramdown removes the indentation of the item from a block right below it).
 `ports.zap:every-volatile-access-stays` (its `;; code` lines) checks in `make tests` that volatile accesses stay in the code.
 
+`python3 tests/check_model.py` (~2 s, part of `make cases`) compares the table of the instructions in `asm_model.py` with the simulator.
 Run after changing `regopt.py`, `asm_flow.py` or `asm_model.py` (in `generated_tests/flow/`):
 `asmfuzz.py [seed] [count]` (random assembly before and after, run in an emulator; ~400 programs/s,
 `--reduce SEED` shows the shortest failing program), `fuzz.py [seed] [count]` (random ZAP programs,

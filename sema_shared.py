@@ -848,6 +848,8 @@ def validate_body_exprs(
                 if (is_array_name(st.expr, sw_type, symtab)
                         or (sw_type.sem_type.is_struct and not sw_type.sem_type.is_pointer)):
                     raise SemanticError("SWITCH expression must be a value", node=st.expr)
+                if sw_type.constant is not None:                # (EXPR-8)
+                    fitting_value(sw_type.constant.value, 4, st.expr)
 
                 seen_default = False
                 seen_values: set[int] = set()

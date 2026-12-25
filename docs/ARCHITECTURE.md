@@ -396,12 +396,16 @@ and missed aliases, branch targets, changed index registers and ASM blocks.
 User `asm … end` blocks are emitted verbatim. The text passes never see them:
 `asm_blocks.hide_asm_blocks()` replaces every block by one opaque line with its size, and
 `restore_asm_blocks()` puts it back. For `regopt.py` a block is one node that no rewrite touches; its
-instructions are only read. A *known* block (`AsmBlock.known`: only known instructions, labels of its own `@x`,
-branches to them, no exit, no `TSX` / `TXS`, balanced pushes without labels) has a summary: `reads` (registers and
-flags read before they are set), `writes` (what it may change), `sets` (what it sets for sure, for liveness).
+instructions are only read. A *known* block (`AsmBlock.known`: labels of its own `@x`,
+branches and jumps to them, left only at its end; a macro in it reads and changes everything) has a summary: `reads` (registers and
+flags read before they are set), `writes` (what it may change), `sets` (what it sets for sure, for liveness: in front of
+its first branch or label and behind its last label).
 `effects()`, `needed_before()`, `Flow.exit_all`, `Facts.writes_cell()`, `Facts._step()`, `update_uses()` and the
-routine summaries use it; any other block reads and changes everything. Decision of the user: what a block reads
-keeps the value that the generated code gives it, with `-O1` as without.
+routine summaries use it; any other block reads and changes everything. A block that calls a routine is a caller like the
+code of the compiler (`Flow.callers`): the registers that the routine keeps have to survive it. Decision of the user: what a
+block reads keeps the value that the generated code gives it, with `-O1` as without.
+An operand like `table+2-1` is resolved (`Resolver.resolve()`); one with a variable in another expression (`table+IDX*2`) can
+be any variable (`Ins.anywhere`).
 
 ### Register value tracking (`regopt.py`)
 
@@ -412,12 +416,15 @@ immediates, direct and indirect reads).
 
 Liveness of registers, flags and memory is computed over the whole program:
 
-- branch and `JMP` targets are known labels; an unknown target keeps everything live;
+- branch and `JMP` targets are known labels, a jump through the table of a `switch` goes to the labels in it (`Code.tables`);
+  an unknown target keeps everything live;
 - `JSR f`: what `f` reads, and what is live after the call and can pass through `f`; the math
   routines read only `__MATH0/1` and `__TMPn`;
 - `RTS`: what is live after the calls that can return there, and the registers that the routine
-  keeps. If it can be called from an unknown place (ASM block, table, `#KEEP`, `#EXPORT`), a
-  function needs all registers and a procedure none; slot-shared locals and `__TMPn` are dead.
+  keeps. If it can be called from an unknown place (ASM block, data, `#KEEP`, `#EXPORT`), a
+  function needs all registers and a procedure none, unless an ASM block jumps to it; a routine that takes its
+  return address (`PLA / PLA / RTS`, `TXS`) needs all of them; slot-shared locals and `__TMPn` are dead
+  (`Flow.returns()`, `register_liveness()`).
 
 An unknown ASM block changes everything that it can reach, a known one what its summary says; a known block
 without labels is stepped through like instructions. What the last instructions of a block do, behind its last label,
@@ -458,10 +465,11 @@ local, is optimised. A variable shared with an interrupt handler must therefore 
 
 | Class | What it computes |
 |---|---|
-| `Code` | Lines → nodes (instruction, label, barrier). An ASM block is one opaque node in `nodes`; in `full` its instructions are nodes as well |
-| `Code.taken` | Variables whose address is used (`#<name`, tables, names in ASM blocks). Only these can be changed or read through a pointer, by `POKE` or by unknown code such as the operating system |
-| `Flow` | Successors, predecessors, callers; labels whose address is used can be entered from anywhere |
-| `Routines` | Over the call tree (fixed point, recursion included): registers a routine keeps, reads, lets through; variables it reads and writes. Registers, stack and N/Z are followed symbolically, so `PHA … PLA` and `TXA / PHA … PLA / TAX` count as "keeps". `TSX`, `TXS`, taking the return address and unknown code: everything is changed |
+| `Code` | Lines → nodes (instruction, label, barrier). An ASM block is one opaque node in `nodes`; in `full` its instructions are nodes as well. The last node is data, so every instruction has a neighbour |
+| `Code.tables` | Jump tables of `switch` (`__ZAP_jumptable_n`): the labels in them. `JMP (table,X)` names its table, for `JMP (TMP0)` it is the one that the `LDA table,X` in front of it reads |
+| `Code.taken` | Variables whose address is used (`#<name`, data, names in ASM blocks). Only these can be changed or read through a pointer, by `POKE` or by unknown code such as the operating system |
+| `Flow` | Successors, predecessors, callers; labels whose address is used can be entered from anywhere; `outside`: what is needed where a node leaves the known code |
+| `Routines` | Over the call tree (fixed point, recursion included): registers a routine keeps, reads, lets through; variables it reads and writes. Registers, stack and N/Z are followed symbolically, so `PHA … PLA` and `TXA / PHA … PLA / TAX` count as "keeps". `TSX`, `TXS`, taking the return address, a stack of unknown depth at the `RTS` and unknown code: everything is changed |
 | `Facts` | Forward over the whole code: constants and variables whose value A, X and Y hold on every path to a node; variables with a known value |
 | `Loop` | Tree of loops = strongly connected parts of the graph, with all edges that enter them |
 | `LoopPass` | The rewrites below |

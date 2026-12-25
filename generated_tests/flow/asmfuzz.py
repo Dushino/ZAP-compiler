@@ -7,7 +7,7 @@ usage: asmfuzz.py [first-seed] [count] [compiler-dir]
        asmfuzz.py --show SEED [compiler-dir]      print a program before and after
        asmfuzz.py --reduce SEED [compiler-dir]    the same with the shortest program that fails
 """
-import multiprocessing, os, random, signal, sys, typing
+import functools, itertools, multiprocessing, os, random, re, signal, sys, typing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -21,7 +21,13 @@ BLOCKS = [['\tinc _v0'], ['\tldx #$01', '\tstx _v1'], ['\tsta _v2'], ['\tlda #$0
 BYTES = ['_V0', '_V1', '_V2', '_V3', '_W0', '_W0+1', '_W1', '_W1+1', '_ARR', '_ARR+1']     # (_ARR: also with an index)
 COUNTERS = [f'_C{i}' for i in range(12)]
 ADDR = {'_V0': 0x80, '_V1': 0x81, '_V2': 0x82, '_V3': 0x83, '_W0': 0x84, '_W1': 0x86, '_P': 0x88, '_VOL': 0x8A, '_Q': 0x8C,
-        '_R': 0x8E, '_ZA': 0x9C, '_ARR': 0x2000, '_BIG': 0x3000, **{c: 0x90 + i for i, c in enumerate(COUNTERS)}}
+        '_R': 0x8E, '__LVSLOT_1': 0x4F00, '_ZA': 0x9C, '_ARR': 0x2000, '_BIG': 0x3000, **{c: 0x90 + i for i, c in enumerate(COUNTERS)}}
+# Tables (.word), labels (the same address when the code in front of them changes), code outside of the program that nobody
+# knows (JMP *: the end), the first instruction
+TABLES, LABELS, OUTSIDE, END, CODE = 0x4000, 0x5000, 0x7FFE, 0x7FFF, 0x8000
+ADDR.update({'_OUTSIDE': OUTSIDE, '*': END})
+IRQ_STEPS = 23                          # a program with the label _IRQ is interrupted after so many instructions, again and again
+MEMORIES = 16                           # contents of the memory that a program of FIXED runs with
 LIMIT = 30000
 SECONDS, MEMORY = 20, 1 << 30           # for the optimiser and one program: a wrong rule can change the code back and forth for ever
 # Programs that found a fault of the optimiser, reduced, under a seed of their own (the measuring tools run them, too).
@@ -35,6 +41,9 @@ FIXED = {
 # instructions between `/`, the labels with `:` (without _MAIN they are the body of it).  _P points to _BIG, _P itself is 0.
 # New ones go to the end: their seeds (from 1 000 101) are the names in tests/metrics-asmfuzz.lst.
 SUM, HIGH, WORD = 'LDA _V0/CLC/ADC _V1', 'LDA _V2/ADC #$00', 'TAX/TYA/STA _W0/STX _W0+1'
+LAST = 'LDX _V1/STX _W0/LDY _V2/STY _W0+1'              # X and Y are not needed in front of it
+LAST_A = f'{LAST}/LDA _V3/STA _W1'                      # ... and A
+CASE, TABLE, CASES = 'LDA _V3/AND #$01/ASL A/TAX', '(__ZAP_jumptable_1,X)', '__ZAP_jumptable_1:/.word __ZAP_a, __ZAP_b'
 SHAPES = [
     # _store_bytes_early: allowed; a TAX right in front of the TAY and right behind it
     f'6502: {SUM}/TAY/{HIGH}/{WORD}',
@@ -91,11 +100,171 @@ SHAPES = [
     f'6502: LDX #$01/{SUM}/TAY/LDA _ARR,X/ADC #$00/TAX/TYA/STA _ARR+1/STX _ARR+2',
     # INC m / LDX m,Y is not the INC and the load of the same byte
     '6502: LDX _ARR/STX _V0/LDY #$01/INC _ARR/LDX _ARR,Y/STX _V1',
+    # asm_flow.py.  A register loaded in front of one loop and taken by the loop before it; what a block sets for sure; loops with a counter in X
+    # that an asm block connects: a block calls the procedure, or jumps to it
+    '6502: LDX _V3/LDY #$05/STY _W1/LDA #$00/STA _C2/__ZAP_o:/LDA _V3/BEQ __ZAP_q/JMP __ZAP_a/__ZAP_q:/LDY _V1/STY _W0/__ZAP_a:/LDY #$05/STY _V2/INC _C0/LDA _C0/'
+    'CMP #$03/BCC __ZAP_a/LDA #$00/STA _C1/__ZAP_b:/LDA #$07/STA _V0/INC _C1/LDA _C1/CMP #$03/BCC __ZAP_b/INC _C2/LDA _C2/CMP #$02/BCC __ZAP_o/STX _W1+1',
+    '6502: LDA _V2/CMP #$05/[/lda _v0/beq @z/lsr a/@z:/sta _v1/]/BCC __ZAP_a/INC _V3/__ZAP_a:',
+    '6502: _PROC0:/LDA #$00/STA _C0/__ZAP_a:/INC _V0/INC _C0/LDA _C0/CMP #$03/BCC __ZAP_a/RTS/_MAIN:/LDA #$00/STA _C1/__ZAP_b:/[/jsr _PROC0/]/INC _C1/LDA _C1/'
+    'CMP #$05/BCC __ZAP_b/RTS',
+    '6502: _MAIN:/LDA #$00/STA _C1/__ZAP_b:/[/jsr _PROC0/]/INC _C1/LDA _C1/CMP #$05/BCC __ZAP_b/RTS/_PROC0:/LDA #$00/STA _C0/__ZAP_a:/INC _V0/INC _C0/LDA _C0/'
+    'CMP #$03/BCC __ZAP_a/RTS',
+    '6502: _PROC0:/LDA #$00/STA _C0/__ZAP_a:/INC _V0/INC _C0/LDA _C0/CMP #$03/BCC __ZAP_a/RTS/[/_FOO:/inc _v1/jmp _PROC0/]/_MAIN:/LDA #$00/STA _C1/__ZAP_b:/JSR _FOO/'
+    'INC _C1/LDA _C1/CMP #$05/BCC __ZAP_b/RTS',
+    # operands: equates, sums, numbers of all kinds, in blocks too; instructions written as data; the address of a variable in a table
+    '6502: X1 = X2/X2 = _V0+1-1/LDA #$05/STA _V0/LDX _V1/INC X1/LDA _V0/STA _V2/STX _V3',
+    '6502: LDA #$05/STA _ARR+1/INC _ARR+%11-$1-1/LDA _ARR+1/STA _V2',
+    '6502: LDA #$05/STA _ARR+1/INC _ARR+2-1/LDA _ARR+1/STA _V2',
+    '6502: LDA #$05/STA _ARR+1/[/ldx #0/inc _arr + 1 , x/]/LDA _ARR+1/STA _V2',
+    '6502: LDA #$05/STA _ARR+1/[/ldx #0/lda #7/inc _arr+0*2+1/]/LDA _ARR+1/STA _V2',
+    '6502: LDA #$05/STA _V1/LDX _V2/[/.byte $86,$81/]/LDA _V1/STA _V3',
+    '6502: LDA __ZAP_t/STA _Q/LDA __ZAP_t+1/STA _Q+1/LDA #$05/STA _V0/LDY #$00/LDA #$09/STA (_Q),Y/LDA _V0/STA _V1/RTS/__ZAP_t:/.word _V0',
+    # blocks: with an RTS behind a label of their own, with branches, with an equate, with a label at the end
+    '6502: _F0:/LDA _V1/[/jmp @e/@e:/rts/]/_MAIN:/JSR _F0/STA _V2/RTS',
+    '6502: LDY #$05/[/lda _v1/bne @x/ldy #$05/@x:/]/STY _V2/LDY #$05/STY _V3',
+    '6502: LDA #$05/[/ldy #3/@l:/dey/beq @e/bne @l/@e:/]/STA _V0/LDA #$05/STA _V1',
+    '6502: LDA #$05/[/x1 = _v0/ldy x1/]/STA _V1/LDA #$05/STA _V2/STY _V3',
+    '6502: LDA #$05/LDX _V1/BMI __ZAP_a/[/lda #7/ldy _v2/bne @x/rts/@x:/]/__ZAP_a:/LDA #$05/STA _V3',
+    # names: exported ones; a routine whose address comes from an equate of a block; data in front of a routine; labels that
+    # differ only in upper and lower case
+    '6502: ; ZAP_EXPORTS _V0, _F0/LDA #$05/STA _V0/JSR _OUTSIDE/LDA _V0/STA _V1',
+    '6502: _F0:/LDA _V1/TAX/STA _V3/RTS/_MAIN:/JSR _F0/STA _W0/LDX _V0/STX _W0+1/[/go = _F0/lda #<go/sta _q/lda #>go/sta _q+1/]/JSR __ZAP_c/STX _V2/RTS/__ZAP_c:/'
+    'JMP (_Q)',
+    '6502: _MAIN:/JSR _F0/RTS/__ZAP_t:/.word $1234/_F0:/LDA _V0/TAX/STA _V1/RTS',
+    '6502: _F0:/INC _V0/RTS/[/_f0:/inc _v0/inc _v0/rts/]/_MAIN:/LDA #$05/STA _V0/JSR _F0/LDA _V0/STA _V2/RTS',
+    # _decided and _known_tests: the flags of the test are needed at the label; a negative counter; something else is loaded in the
+    # test; a load changes N and Z, but not C
+    '6502: LDA #$00/STA _C0/JMP __ZAP_c/__ZAP_b:/BEQ __ZAP_d/INC _V0/__ZAP_d:/INC _C0/__ZAP_c:/LDA _C0/CMP #$03/BCC __ZAP_b',
+    '6502: LDA #$80/STA _C0/JMP __ZAP_c/__ZAP_b:/INC _V0/DEC _C0/__ZAP_c:/LDA _C0/BMI __ZAP_b',
+    '6502: LDA #$00/STA _C0/JMP __ZAP_c/__ZAP_b:/INC _V0/INC _C0/__ZAP_c:/LDX _VOL/LDA _C0/CMP #$03/BCC __ZAP_b',
+    '6502: LDA #$00/STA _C0/JMP __ZAP_t/__ZAP_b:/LDX _VOL/STX _V0/LDY _VOL/STY _V3/INC _C0/__ZAP_t:/LDA _C0/CMP #$05/LDA _V1/BCC __ZAP_b/STA _V2',
+    '6502: LDA #$00/STA _C0/JMP __ZAP_t/__ZAP_b:/LDX _VOL/STX _V0/LDY _VOL/STY _V3/INC _C0/__ZAP_t:/LDA _C0/CMP #$05/BCS __ZAP_e/LDA _V1/BPL __ZAP_b/__ZAP_e:/STA _V2',
+    # _move_out: A is relied on, but the loop in front of it compares in Y
+    '6502: LDX #$00/STX _C0/STX _C1/LDX _V3/BEQ __ZAP_q/LDA _V1/STA _V0/JMP __ZAP_b/__ZAP_q:/__ZAP_a:/LDA #$07/STA _V1/INC _C0/LDA _C0/CMP #$03/BCC __ZAP_a/__ZAP_b:/'
+    'LDA _C0/STA _V2/LDA _C0/STA _ARR/INC _C1/LDX _C1/CPX #$03/BCC __ZAP_b',
+    # _compare_in_index: TAY on one way and TAX on the other, TAY on both; A is the result of the function; a call between; two other
+    # ways with a computed value; a label that is called; _keep wants Y in the same pass, too
+    '6502: LDA _V0/CMP #$05/BCS __ZAP_a/TAY/LDA #$01/STA _ARR,Y/JMP __ZAP_b/__ZAP_a:/TAX/LDA #$02/STA _ARR,X/__ZAP_b:',
+    '6502: LDA _V0/CMP #$05/BCS __ZAP_a/TAY/LDA #$01/STA _ARR,Y/JMP __ZAP_b/__ZAP_a:/TAY/LDA #$02/STA _ARR,Y/__ZAP_b:',
+    '6502: _F0:/LDA _V0/CMP #$05/BCS __ZAP_a/TAY/LDA #$01/STA _ARR,Y/__ZAP_a:/RTS/_MAIN:/JSR _F0/STA _V2/RTS',
+    '6502: _F0:/LDX _V3/BEQ __ZAP_r/LDA #$09/__ZAP_r:/RTS/_MAIN:/LDA _V0/CMP #$05/BCS __ZAP_a/JSR _F0/TAY/LDA #$07/STA _ARR,Y/__ZAP_a:/RTS',
+    '6502: LDX _V0/BMI __ZAP_u/LDA _V1/CLC/ADC _V2/JMP __ZAP_t/__ZAP_u:/LDA _V2/SEC/SBC _V3/JMP __ZAP_t/__ZAP_a:/LDA _C0/CMP #$03/BCS __ZAP_e/__ZAP_t:/TAY/LDA #$07/'
+    'STA _ARR,Y/INC _C0/JMP __ZAP_a/__ZAP_e:/STX _V3',
+    '6502: _F0:/LDA _V0/CMP #$05/BCS __ZAP_e/_F1:/TAY/LDA #$01/STA _ARR,Y/__ZAP_e:/RTS/_MAIN:/JSR _F0/LDA _V1/JSR _F1/RTS',
+    '6502: LDA #$04/STA _C1/__ZAP_a:/LDY _C0/LDA #$07/STA _ARR,Y/LDA _V1/CMP #$05/BCS __ZAP_x/TAY/LDA #$09/STA _ARR,Y/JMP __ZAP_e/__ZAP_x:/INC _C0/LSR _C1/'
+    f'BNE __ZAP_a/__ZAP_e:/{LAST_A}',
+    # _keep: a branch at the head; entered only by a branch; the flags are needed at the head; a call changes the counter behind the test
+    '6502: LDA #$00/STA _C0/LDX _V0/__ZAP_a:/BEQ __ZAP_c/INC _V1/__ZAP_c:/LDY _C0/LDA #$07/STA _ARR,Y/LDX _V3/STX _V2/INC _C0/LDA _C0/CMP #$03/BCC __ZAP_a',
+    '6502: LDA #$00/STA _C0/LDX _V0/BMI __ZAP_a/JMP __ZAP_e/__ZAP_a:/LDY _C0/LDA #$07/STA _ARR,Y/LDX _V3/STX _V2/INC _C0/LDA _C0/CMP #$03/BCC __ZAP_a/__ZAP_e:/'
+    f'{LAST_A}',
+    '6502: LDA #$00/STA _C0/LDA _V3/STA _V1/LDX _V0/__ZAP_a:/PHP/LDY _C0/LDA #$07/STA _ARR,Y/PLA/STA _VOL/LDX _V3/STX _W0/INC _C0/LDA _C0/CMP #$03/BCC __ZAP_a/'
+    f'{LAST_A}',
+    '6502: _F0:/INC _C0/RTS/_MAIN:/LDA #$00/STA _C0/__ZAP_a:/LDY _C0/LDA _VOL/STA _ARR,Y/LDY _V3/STY _V0/LDA _C0/CMP #$05/BCS __ZAP_e/JSR _F0/JMP __ZAP_a/__ZAP_e:/'
+    f'{LAST_A}/RTS',
+    # _add_in_register: far from Y; _compare_in_index wants Y in the same pass; a step with its carry, three of them; a part of an
+    # address; the flags of the sum are needed
+    '6502: LDY _V0/STY _V2/LDA _V0/CLC/ADC #$04/STA _V0',
+    '6502: LDY _V0/INY/LDA _V1/STA _ARR,Y/LDA _V1/CMP #$05/BCS __ZAP_e/TAY/LDA #$07/STA _ARR,Y/RTS/__ZAP_e:/LDA _V0/CLC/ADC #$02/STA _V0',
+    f'6502: LDY _V0/STY _V2/LDA _V0/CLC/ADC #$01/STA _V0/BCC __ZAP_a/INC _V1/__ZAP_a:/LDA #$07/LDY _V0/STA _ARR,Y/{LAST}',
+    '6502: LDY _V0/STY _V2/LDA _V0/CLC/ADC #$03/STA _V0/BCC __ZAP_a/INC _V1/__ZAP_a:',
+    f'6502: LDY _V0/STY _V2/LDA _V0/CLC/ADC #<_ARR+3/STA _V0/LDA #$07/LDY _V0/STA _ARR,Y/{LAST_A}',
+    '6502: LDY _V0/INY/STY _V2/INC _V1/LDA _V0/CLC/ADC #$01/STA _V0/BEQ __ZAP_a/INC _V3/__ZAP_a:',
+    # _borrow_in_register: a part of an address, SBC #5, SBC #1, V is needed; a case of a jump table begins at the label
+    '6502: LDY _V0/INY/LDA _V1/STA _ARR,Y/LDA _V0/BNE __ZAP_n/DEC _V2/__ZAP_n:/SEC/SBC #<_ARR/STA _V0',
+    '6502: LDY _V0/INY/LDA _V1/STA _ARR,Y/LDA _V0/BNE __ZAP_n/DEC _V2/__ZAP_n:/SEC/SBC #$05/STA _V0',
+    '6502: LDY _V0/INY/LDA _V1/STA _ARR,Y/LDA _V0/BNE __ZAP_n/DEC _V2/__ZAP_n:/SEC/SBC #$01/STA _V0',
+    '6502: LDY _V0/INY/LDA _V1/STA _ARR,Y/LDA _V0/BNE __ZAP_n/DEC _V2/__ZAP_n:/SEC/SBC #$02/STA _V0/BVC __ZAP_m/INC _V3/__ZAP_m:',
+    f'65C02: LDX _V3/BMI __ZAP_u/LDA _V0/LDX #$00/JMP {TABLE}/__ZAP_jumptable_1:/.word __ZAP_n/__ZAP_u:/LDY _V0/INY/LDA _V1/STA _ARR,Y/LDA _V0/BNE __ZAP_n/DEC _V2/'
+    f'__ZAP_n:/SEC/SBC #$02/STA _V0/{LAST_A}',
+    # _counter_in_free_register: X and Y are needed behind the loop; a loop in another one; entered by a call, too
+    '6502: LDA #$00/STA _C0/LDY _V0/LDX _V1/__ZAP_a:/INC _V3/INC _C0/LDA _C0/CMP #$03/BCC __ZAP_a/STX _V2/STY _V0',
+    '6502: LDA #$00/STA _C1/__ZAP_b:/LDA #$00/STA _C0/__ZAP_a:/INC _V0/INC _C0/LDA _C0/CMP #$03/BCC __ZAP_a/INC _C1/LDA _C1/CMP #$04/BCC __ZAP_b',
+    f'6502: _F0:/LDA #$00/STA _C0/_F1:/LDA _V1/STA _V2/STA _W0/INC _C0/LDA _C0/CMP #$08/BCC _F1/RTS/_MAIN:/JSR _F0/LDA #$06/STA _C0/JSR _F1/{LAST_A}/RTS',
+    # _store_from: X and Y are free only in the loop inside; the flags are needed at the head, behind the constant; the outer loop is
+    # entered only by a branch
+    '6502: LDA #$04/STA _C0/__ZAP_a:/LDX _VOL/STX _V1/LDY _VOL/STY _V3/LDA #$08/STA _C1/__ZAP_b:/LDA #$07/STA _V0/LDA _V2/STA _ARR/LSR _C1/BNE __ZAP_b/LSR _C0/'
+    f'BNE __ZAP_a/{LAST}',
+    f'6502: LDA #$04/STA _C0/LDA _V0/__ZAP_a:/BEQ __ZAP_c/INC _V3/__ZAP_c:/LDA #$05/STA _V1/LDA _V2/STA _W1/LSR _C0/BNE __ZAP_a/{LAST}',
+    '6502: LDA #$04/STA _C0/__ZAP_a:/LDA _V0/BMI __ZAP_u/LDA #$05/STA _V1/JMP __ZAP_t/__ZAP_u:/LDA _V3/STA _V2/__ZAP_t:/BMI __ZAP_e/INC _V0/__ZAP_e:/LSR _C0/'
+    f'BNE __ZAP_a/{LAST_A}',
+    '6502: LDA #$04/STA _C0/LDX _V0/BMI __ZAP_a/JMP __ZAP_e/__ZAP_a:/LDA #$08/STA _C1/__ZAP_b:/LDA #$07/STA _V3/LDA _V2/STA _ARR/LSR _C1/BNE __ZAP_b/LSR _C0/'
+    f'BNE __ZAP_a/__ZAP_e:/{LAST_A}',
+    # Routines: the return address is taken by PLA and with TXS; PHA / PLP; S is read; the flags of A, and writes of any variable, through
+    # two calls
+    '6502: _F0:/PLA/PLA/RTS/_MAIN:/JSR _F1/STX _V3/STY _V0/RTS/_F1:/LDX _V1/LDY _V2/JSR _F0/LDX #$09/LDY #$09/RTS',
+    '6502: _F0:/TSX/INX/INX/TXS/RTS/_MAIN:/JSR _F1/STY _V0/RTS/_F1:/LDY _V2/JSR _F0/LDY #$09/RTS',
+    '6502: _F0:/LDX #$00/PHA/PLP/RTS/_MAIN:/LDA _V0/AND #$FD/JSR _F0/BNE __ZAP_a/INC _V1/__ZAP_a:/RTS',
+    '6502: _F0:/PHA/TSX/LDA $0101,X/STA _V1/PLA/LDA #$00/RTS/_MAIN:/LDA _V0/JSR _F0/STA _V2/RTS',
+    '6502: _F0:/PHA/LDA _V1/STA _V2/PLA/RTS/_F1:/JSR _F0/BMI __ZAP_a/INC _V3/__ZAP_a:/RTS/_MAIN:/LDA _V0/JSR _F1/LDA #$00/STA _W0/RTS',
+    '6502: _F0:/[/inc _v0*1/]/RTS/_F1:/JSR _F0/INC _V3/RTS/_MAIN:/LDA #$05/STA _V0/JSR _F1/LDA _V0/STA _V2/RTS',
+    # interrupt handlers: a routine of them writes; one ends in the system; BRK does not end one
+    '6502: _F0:/LDA #$05/STA _V0/RTS/_IRQ:/PHA/JSR _F0/PLA/RTI/_MAIN:/LDA #$00/STA _V0/__ZAP_a:/LDA _V0/BEQ __ZAP_a/STA _V1/RTS',
+    '6502: _IRQ:/LDA _V0/STA _V1/LDA #$00/STA _V2/LDX #$03/JMP _OUTSIDE/_MAIN:/LDA #$00/STA _V1/LDA #$05/STA _V0/__ZAP_a:/LDA _V1/CMP #$05/BNE __ZAP_a/LDA #$07/'
+    'STA _V0/__ZAP_b:/LDA _V1/CMP #$07/BNE __ZAP_b/RTS',
+    '6502: LDX _V0/STX _V1/BMI __ZAP_a/INC _V3/__ZAP_a:/LDX _V1/STX _V2/LDA _V3/BRK',
+    # code that nobody knows is called: it uses the variables whose address it has; it gets the registers
+    '6502: LDA #$05/STA _V0/JSR _OUTSIDE/LDA #$05/STA _V0/STA _V1',
+    '6502: _F0:/JMP _OUTSIDE/_MAIN:/LDX #$05/LDY #$06/LDA _V0/JSR _F0/STX _V0/RTS',
+    # jump tables: what is known in front of them and needed behind them, also with LDA table,X; a jump behind a label has no table, nor has
+    # JMP label; a routine and an interrupt handler with a table; a loop entered only through a table, a loop around one
+    f'65C02: LDY _V0/STY _V1/{CASE}/JMP {TABLE}/__ZAP_a:/LDY _V0/STY _V2/JMP __ZAP_e/__ZAP_b:/STY _W0/__ZAP_e:/INC _W1/RTS/{CASES}',
+    f'6502: LDY _V0/STY _V1/{CASE}/LDA __ZAP_jumptable_1,X/STA _Q/LDA __ZAP_jumptable_1+1,X/STA _Q+1/JMP (_Q)/__ZAP_a:/LDY _V0/STY _V2/JMP __ZAP_e/__ZAP_b:/STY _W0/'
+    f'__ZAP_e:/INC _W1/RTS/{CASES}',
+    f'6502: LDY _V0/STY _V1/{CASE}/LDA __ZAP_jumptable_1,X/STA _Q/LDA __ZAP_jumptable_1+1,X/STA _Q+1/JMP (_Q)/__ZAP_a:/LDA #<_F0/STA _Q/LDA #>_F0/STA _Q+1/LDX _V2/'
+    f'JMP __ZAP_c/__ZAP_c:/JMP (_Q)/__ZAP_b:/STY _W0/RTS/_F0:/STX _W1/STY _W1+1/RTS/{CASES}',
+    '6502: LDX _V0/LDY #$00/LDA __ZAP_jumptable_1+2/CMP __ZAP_jumptable_1+3/BEQ __ZAP_c/LDA __ZAP_jumptable_1+2/JMP __ZAP_c/__ZAP_a:/__ZAP_b:/INC _V1/RTS/__ZAP_c:/'
+    f'STX _V3/RTS/{CASES}',
+    f'65C02: _F0:/{CASE}/JMP {TABLE}/__ZAP_a:/INC _V2/RTS/__ZAP_b:/INC _W0/RTS/_MAIN:/LDY #$05/STY _V0/JSR _F0/LDY _V0/STY _V1/LDY #$05/STY _W1/RTS/{CASES}',
+    f'65C02: _IRQ:/PHA/PHX/INC _V0/{CASE}/JMP {TABLE}/__ZAP_a:/INC _V2/__ZAP_b:/PLX/PLA/RTI/_MAIN:/LDA _V0/STA _V1/LDX #$14/__ZAP_c:/DEX/BNE __ZAP_c/LDX _V0/STX _W0/'
+    f'RTS/{CASES}',
+    f'65C02: LDA #$00/STA _C0/TAX/JMP {TABLE}/__ZAP_jumptable_1:/.word __ZAP_a/__ZAP_a:/LDA #$00/STA _C1/__ZAP_b:/LDA #$05/STA _V1/STA _V2/INC _C1/LDX _C1/CPX #$03/'
+    f'BCC __ZAP_b/INC _C0/LDA _C0/CMP #$02/BCC __ZAP_a/{LAST}',
+    f'65C02: LDA #$00/STA _C0/__ZAP_l:/LDA _C0/AND #$01/ASL A/TAX/JMP {TABLE}/__ZAP_a:/INC _V1/JMP __ZAP_n/__ZAP_b:/INC _V2/__ZAP_n:/INC _C0/LDA _C0/CMP #$06/'
+    f'BCC __ZAP_l/{LAST_A}/RTS/{CASES}',
+    # _transfers_of_a: the test stands right in front of a label.  A label whose address is used is entered with another X.  RTS as a jump
+    # to a routine that changes X
+    '6502: LDA _V0/__ZAP_a:/TAY/LDA #$07/STA _ARR,Y',
+    '6502: _F0:/LDX #$05/_F1:/STX _V1/LDX #$05/STX _V2/RTS/_MAIN:/JSR _F0/LDA #<_F1/STA _Q/LDA #>_F1/STA _Q+1/LDX #$09/JSR __ZAP_c/RTS/__ZAP_c:/JMP (_Q)',
+    '6502: _F0:/LDA #>(_F1-1)/PHA/LDA #<(_F1-1)/PHA/RTS/_F1:/LDX #$09/RTS/_MAIN:/LDX #$05/STX _V0/JSR _F0/LDX #$05/STX _V1/RTS',
+    # blocks: one jumps into another one; a label without @ in a block; regopt: what the block behind a segment reads, when the segment changed
+    '6502: LDY #$05/LDA #$07/STA _V0/[/ldx _v1/bpl foo/]/LDY _V2/STY _V3/RTS/[/foo:/sty _v3/lda _v0/sta _v2/rts/]',
+    '6502: LDX #$05/LDY _V2/BMI __ZAP_u/[/ldy #7/foo:/sty _v0/]/LDX #$05/STX _V1/RTS/__ZAP_u:/[/ldx #9/jmp foo/]',
+    '6502: LDA #$05/STA _V0/LDY _V2/LDX _V1/[/lda _v0/sta _v1/sty _v3/]/LDA #$07/STA _V0/LDY #$01/STY _W0',
+    # a loop entered only by a call: the loop inside of it, a constant in it
+    f'6502: _F0:/LDA #$08/STA _C1/__ZAP_b:/LDY #$05/STY _V3/LSR _C1/BNE __ZAP_b/LSR _C0/BNE _F0/RTS/_MAIN:/LDA #$04/STA _C0/JSR _F0/{LAST_A}/RTS',
+    f'6502: _F0:/INC _V3/_F1:/LDA #$05/STA _V1/LDA _V2/STA _W1/LSR _C0/BNE _F1/LDY _V3/STY _V0/RTS/_MAIN:/LDA #$04/STA _C0/JSR _F0/LDA #$03/STA _C0/JSR _F1/{LAST}/RTS',
+    # _move_out: in an outer loop, Y = v0 behind the second loop, but not any more when its LDY #5 stands in front of it
+    '6502: LDA #$02/STA _C2/LDA _V3/AND #$01/STA _C0/LDY _V0/STY _W0+1/__ZAP_o:/LDA _VOL/STA _W1+1/LDA #$00/STA _C1/LDX _V1/BMI __ZAP_l/LDY _V2/STY _W0/__ZAP_l:/'
+    'LDY _V0/STY _W1/INC _C1/LDA _C1/CMP #$03/BCC __ZAP_l/__ZAP_a:/LDA _C0/BEQ __ZAP_x/LDY #$05/STY _V0/DEC _C0/JMP __ZAP_a/__ZAP_x:/LSR _C2/BNE __ZAP_o',
+    # _borrow_in_register: a label that is called; an element; Y is wanted by _compare_in_index in the same pass.  _add_in_register: the
+    # carry of a sum, but Y is not the variable
+    '6502: _F0:/LDY _V0/INY/LDA _V1/STA _ARR,Y/LDA _V0/BNE _F1/DEC _V2/_F1:/SEC/SBC #$02/STA _V0/LDY _V3/STY _W0/RTS/_MAIN:/JSR _F0/LDA #$09/JSR _F1/RTS',
+    '6502: LDX _V3/LDY _V0/INY/LDA _V1/STA _ARR,Y/LDA _V0/BNE __ZAP_n/DEC _V2/__ZAP_n:/SEC/SBC #$02/STA _ARR,X',
+    '6502: LDY _V0/INY/LDA _V1/STA _ARR,Y/LDA _V3/CMP #$05/BCS __ZAP_e/TAY/LDA #$07/STA _ARR,Y/RTS/__ZAP_e:/LDA _V0/BNE __ZAP_n/DEC _V2/__ZAP_n:/SEC/SBC #$02/STA _V0',
+    '6502: LDA _V0/ORA #$FD/STA _V0/LDY _V0/INY/STY _V2/LDA _VOL/STA _V3/LDA _V0/CLC/ADC #$02/STA _V0/BCC __ZAP_a/INC _V1/__ZAP_a:',
+    # a jump table in front of another segment and of a routine
+    f'65C02: {CASE}/JMP {TABLE}/__ZAP_a:/JSR _F0/RTS/__ZAP_b:/INC _W0/RTS/{CASES}/.segment "CODE"/_F0:/LDA _V0/TAX/STA _V1/RTS',
+    # Routines: one changes what its caller has pushed; PLP makes C of a register; a loop pushes; PHA / PHP; two different values pushed
+    '6502: _F0:/TSX/LDA #$07/STA $0103,X/RTS/_F1:/PHA/JSR _F0/PLA/RTS/_MAIN:/LDA #$05/JSR _F1/STA _V1/LDA #$05/STA _V2/RTS',
+    '6502: _F0:/PHA/PLP/RTS/_MAIN:/LDA _V0/JSR _F0/BCC __ZAP_a/INC _V1/__ZAP_a:/LDA #$00/STA _V2/RTS',
+    '6502: _F0:/LDX #$03/BIT _V3/BMI __ZAP_a/INC _W0/__ZAP_a:/PHA/DEX/BNE __ZAP_a/PHP/PLP/PLA/PLA/PLA/RTS/_MAIN:/LDX _V1/LDY #$05/LDA _V0/JSR _F0/STA _V1/STY _V2/RTS',
+    '6502: _F0:/PHA/PHP/INC _V3/PLP/PLA/RTS/_MAIN:/LDX #$05/STX _V0/LDA _V2/JSR _F0/BCC __ZAP_a/LDX #$05/STX _V1/__ZAP_a:/STA _W0/RTS',
+    '6502: _F0:/LDX _V3/BMI __ZAP_a/LDA #$07/PHA/JMP __ZAP_b/__ZAP_a:/PHA/__ZAP_b:/PLA/RTS/_MAIN:/LDA #$05/JSR _F0/STA _V1/LDA #$05/STA _V2/RTS',
+    # a local variable of a procedure (its place is lost at the RTS) that has the value already
+    '6502: _PROC0:/_PROC0$K = __LVSLOT_1/LDA _VOL/STA _PROC0$K/LDX _V0/BMI __ZAP_a/LDY _V3/CPY _PROC0$K/BCS __ZAP_a/INC _V2/__ZAP_a:/STA _PROC0$K/LDA _V3/CLC/'
+    'ADC _PROC0$K/STA _V1/RTS/_MAIN:/JSR _PROC0/RTS',
 ]
-for _seed, _shape in enumerate(SHAPES, 1_000_101):
-    _cpu, _body = _shape.split(': ', 1)
-    _lines = [_part if _part.endswith(':') else '\t' + _part for _part in _body.split('/') if _part]
-    FIXED[_seed] = _cpu == '65C02', ['\tJSR _MAIN', '\tJMP *', *(_lines if '_MAIN:' in _lines else ['_MAIN:', *_lines, '\tRTS'])]
+
+
+# (65C02, lines) of one of the shapes; `[` and `]` are the ends of an asm block.
+def shape_program(shape):
+    cpu, body = shape.split(': ', 1)
+    marks = {'[': '; ASM_BLOCK_BEGIN', ']': '; ASM_BLOCK_END'}
+    lines = [marks.get(part, part if part.endswith(':') else '\t' + part) for part in body.split('/') if part]
+    return cpu == '65C02', ['\tJSR _MAIN', '\tJMP *', *(lines if '_MAIN:' in lines else ['_MAIN:', *lines, '\tRTS'])]
+
+
+FIXED.update((seed, shape_program(shape)) for seed, shape in enumerate(SHAPES, 1_000_101))
 
 
 class Gen:
@@ -491,46 +660,65 @@ class Gen:
         return self.code
 
 
-# Parse the lines once: list of (op, mode, value) and the labels.
-# The instructions (op, mode, argument); a scope of `@` labels is one asm block (the same block can occur twice).
+# Instructions of a block that are written as data, for which nobody knows what they do: opcode → operation, mode.
+AS_DATA = {0xE6: ('INC', 'abs'), 0x86: ('STX', 'abs'), 0xA2: ('LDX', 'imm')}
+NAME = re.compile(r'(?<![\w$%])[@A-Za-z_*][\w$@]*')
+
+
+# The program: instructions (op, mode, argument; a jump has the number of an instruction), {label: address}, {address of a label:
+# number of its instruction}, the bytes of the tables, variables whose address is used.
+# A scope of `@` labels is one asm block (the same block can occur twice).
 def assemble(lines):
-    prog, labels, scope = [], {}, 0
+    found, labels, starts, equates, tables, waiting, exported, scope = [], {}, {}, {}, [], [], [], 0
+
+    def full(text):                                     # `@` labels with their scope
+        return re.sub(r'@\w+', lambda m: f'{m.group()}{scope}', text)
+
+    def value(text):                        # a sum of numbers and names, also `<` / `>` of it
+        part = {'<': 0, '>': 8}.get(text[0])
+        if part is not None:
+            return value(text[1:]) >> part & 255
+        term = NAME.sub(lambda m: str(address(m.group())), text)
+        return int(term) if term.isdigit() else eval(term.replace('$', '0x').replace('%', '0b'), {})
+
+    def address(name):                                  # the names of the compiler are in upper case, blocks may write them in lower case
+        spelling = name if name in equates or name in labels else name.upper()
+        return value(equates[spelling]) if spelling in equates else ADDR[spelling] if spelling in ADDR else labels[spelling]
     for line in lines:
         scope += line.strip() == '; ASM_BLOCK_BEGIN'
-        code = line.split(';')[0].strip()
-        if not code or code[0] == '.':                  # (directives: .segment)
-            continue
-        if code.endswith(':'):
-            labels[code[:-1].upper() + (str(scope) if code[0] == '@' else '')] = len(prog)
-            continue
-        op, _, operand = code.partition(' ')
-        operand = operand.strip().upper() + (str(scope) if '@' in operand else '')
-        prog.append((op.upper(), operand))
-    result = []
-    for op, o in prog:
-        if not o or o == 'A':
-            result.append((op, 'imp', 0))
-        elif op in ('JMP', 'BRA', 'JSR') or op in BRANCH:
-            result.append((op, 'rel', {'*': -1, '_OUTSIDE': -2}[o] if o in ('*', '_OUTSIDE') else labels[o]))
-        elif o[:2] in ('#<', '#>'):
-            result.append((op, 'imm', ADDR[o[2:]] >> (8 if o[1] == '>' else 0) & 255))
-        elif o[0] == '#':
-            result.append((op, 'imm', int(o[1:].replace('$', '0x'), 0)))
-        else:
-            mode, name = 'abs', o
-            if o.endswith('),Y'):
-                mode, name = 'indy', o[1:-3]
-            elif o[0] == '(':
-                mode, name = 'ind', o[1:-1]
-            elif o.endswith((',X', ',Y')):
-                mode, name = 'abs' + o[-1].lower(), o[:-2]
-            base, _, off = name.partition('+')
-            result.append((op, mode, int(base[1:], 16) if base[0] == '$' else ADDR[base] + int(off or 0)))
-    return result
+        code = full(line.partition(';')[0].strip())
+        exported += line.partition('; ZAP_EXPORTS ')[2].replace(',', ' ').split()
+        if '=' in code:
+            name, _, expression = code.partition('=')
+            equates[name.strip()] = expression.replace(' ', '')
+        elif code.endswith(':'):
+            labels[code[:-1]] = LABELS + len(labels)
+            starts[LABELS + len(labels) - 1] = len(found)
+            waiting.append(code[:-1])
+        elif code.startswith('.word'):
+            labels.update((name, TABLES + 2 * len(tables)) for name in waiting)
+            tables += code[5:].replace(' ', '').split(',')
+        elif code.startswith('.byte'):
+            opcode, operand = code[5:].split(',')
+            found.append((*AS_DATA[value(opcode.strip())], operand.strip()))
+            waiting = []
+        elif code and code[0] != '.':                   # (.segment)
+            op, _, operand = code.partition(' ')
+            op, o = op.upper(), re.sub(r'(,[xy]\)?|^a|\),y)$', lambda m: m.group().upper(), operand.replace(' ', ''))
+            mode = ('imp' if o in ('', 'A') else 'imm' if o[0] == '#' else 'indy' if o.endswith('),Y') else 'indx' if o.endswith(',X)')
+                    else 'ind' if o[0] == '(' and o[-1] == ')' else 'absx' if o.endswith(',X') else 'absy' if o.endswith(',Y') else 'abs')
+            o = {'imm': o[1:], 'indy': o[1:-3], 'indx': o[1:-3], 'ind': o[1:-1], 'absx': o[:-2], 'absy': o[:-2], 'imp': '0'}.get(mode, o)
+            found.append((op, 'rel' if mode == 'abs' and (op in ('JMP', 'BRA', 'JSR') or op in BRANCH) else mode, o))
+            waiting = []
+    prog = [(op, mode, starts.get(value(o), value(o) - CODE) if mode == 'rel' else value(o)) for op, mode, o in found]
+    pointed = {ADDR[o[1:].upper()] for _, mode, o in found if mode == 'imm' and o[0] == '<' and o[1:].upper() in ADDR}
+    pointed.update(ADDR[name] for name in exported if name in ADDR)
+    words = [value(word) for word in tables]
+    return prog, labels, starts, {TABLES + i: byte for i, byte in enumerate(b for w in words for b in (w & 255, w >> 8))}, pointed
 
 
 # The addressing modes of every instruction (ca65 rejects the others); `zpx` / `zpy`: indexed, only in the zero page.
-_ALU = {'imm', 'abs', 'absx', 'absy', 'indy'}
+_ALU = {'imm', 'abs', 'absx', 'absy', 'indx', 'indy'}
 LEGAL = {**{op: _ALU for op in ('LDA', 'ADC', 'SBC', 'AND', 'ORA', 'EOR', 'CMP')}, 'STA': _ALU - {'imm'},
          'LDX': {'imm', 'abs', 'absy'}, 'LDY': {'imm', 'abs', 'absx'}, 'STX': {'abs', 'zpy'}, 'STY': {'abs', 'zpx'},
          'CPX': {'imm', 'abs'}, 'CPY': {'imm', 'abs'}, 'BIT': {'abs'},
@@ -549,31 +737,63 @@ def check_legal(prog, c02):
         zp = mode in ('absx', 'absy') and arg < 0x100 and f'zp{mode[-1]}'
         if modes is not None and mode not in modes and zp not in modes:
             raise ValueError(f'{op} with mode {mode}')
+        if mode == 'imm' and arg > 255:
+            raise ValueError(f'{op} #{arg}')
 
 
 BRANCH = {'BEQ': ('z', 1), 'BNE': ('z', 0), 'BCC': ('c', 0), 'BCS': ('c', 1), 'BMI': ('n', 1), 'BPL': ('n', 0),
           'BVC': ('v', 0), 'BVS': ('v', 1)}
 
 
-# Run; returns (final memory, accesses to _VOL) or None when the limit is exceeded.
-def run(lines, seed):
-    prog = assemble(lines)
+# Run; returns (final memory, accesses to _VOL, executed instructions) or None when the limit is exceeded.
+def run(lines, seed, content=0):
+    """content: which of the contents of the memory that belong to the program."""
+    prog, labels, starts, tables, pointed = assemble(lines)
     check_legal(prog, Gen(seed).c02)
-    rnd = random.Random(seed + 1)
+    rnd = random.Random(seed + 1 + 10_000_000 * content)
     mem = {a: rnd.choice([0, 1, 2, 5, 0x80, 0xFF, rnd.randrange(256)]) for a in [*range(0x80, 0xA0), *range(0x2000, 0x2100), *range(0x3000, 0x3100)]}
     mem[0x88], mem[0x89], mem[0x8C], mem[0x8D], mem[0x8E], mem[0x8F] = 0, 0x30, 0x80, 0x30, ADDR['_VOL'], 0     # _R points to _VOL
+    mem.update(dict.fromkeys(range(0x100, 0x200), 0))           # the stack
+    mem.update(tables)
     reg = {'A': 0x5A, 'X': 0x3C, 'Y': 0xC3}
     f = {'n': 0, 'z': 0, 'c': 0, 'v': 0}
-    stack, trace, pc, steps = [], [], 0, 0
+    trace, pc, steps, sp = [], 0, 0, 0xFF
     vol = ADDR['_VOL']
+    irq = labels.get('_IRQ', labels.get('_irq'))
+    interrupted = None                                          # registers and flags of the interrupted code
 
     def nz(v):
         f['n'], f['z'] = v >> 7, int(v == 0)
         return v
-    while pc >= 0:
+
+    def push(*values):
+        nonlocal sp
+        for v in values:
+            mem[0x100 + sp] = v
+            sp = sp - 1 & 255
+
+    def pull():
+        nonlocal sp
+        sp = sp + 1 & 255
+        return mem[0x100 + sp]
+
+    def flags():
+        return f['n'] << 7 | f['v'] << 6 | f['z'] << 1 | f['c']
+
+    def set_flags(v):
+        f.update(n=v >> 7, v=v >> 6 & 1, z=v >> 1 & 1, c=v & 1)
+    while pc >= 0 or interrupted:
         steps += 1
         if steps > LIMIT:
             return None
+        if irq is not None and not interrupted and steps % IRQ_STEPS == 0:
+            interrupted = dict(reg), dict(f)
+            push(CODE + pc >> 8, CODE + pc & 255, flags())
+            pc = starts[irq]
+        if pc == OUTSIDE - CODE:                                # the operating system ends the interrupt
+            (reg, f), interrupted = typing.cast(tuple, interrupted), None
+            set_flags(pull())
+            pc = (pull() | pull() << 8) - CODE
         op, mode, arg = prog[pc]
         pc += 1
         if op in BRANCH:
@@ -582,21 +802,38 @@ def run(lines, seed):
                 pc = arg
             continue
         if op in ('JMP', 'BRA'):
-            pc = arg
+            place = arg + (reg['X'] if mode == 'indx' else 0)
+            pc = arg if mode == 'rel' else starts[mem[place] | mem[place + 1] << 8]
+            continue
+        if op == 'JSR' and arg == OUTSIDE - CODE:               # it uses all registers and what it has the address of
+            trace.append((dict(reg), [mem[a] for a in sorted(pointed)]))
+            reg = {r: v ^ 0x55 for r, v in reg.items()}
+            f = {name: v ^ 1 for name, v in f.items()}
+            mem.update((a, mem[a] ^ 0x55) for a in pointed)
             continue
         if op == 'JSR':
-            stack.append(('ret', pc))
+            push(CODE + pc - 1 >> 8, CODE + pc - 1 & 255)
             pc = arg
             continue
         if op == 'RTS':
-            kind, pc = stack.pop()
-            assert kind == 'ret'
+            place = (pull() | pull() << 8) + 1
+            pc = starts.get(place, place - CODE)        # (a label: the program has pushed its address)
             continue
+        if op == 'RTI':
+            interrupted = None
+            set_flags(pull())
+            pc = (pull() | pull() << 8) - CODE
+            continue
+        if op == 'BRK':
+            pc = OUTSIDE - CODE
+            break
         addr: typing.Any = None             # None: the instruction has no address
         if mode == 'abs':
             addr = arg
         elif mode in ('absx', 'absy'):
             addr = arg + reg[mode[-1].upper()]
+        elif mode == 'indx':
+            addr = mem[arg + reg['X'] & 255] | mem[arg + reg['X'] + 1 & 255] << 8
         elif mode in ('ind', 'indy'):
             addr = (mem[arg] | mem[arg + 1] << 8) + (reg['Y'] if mode == 'indy' else 0)
         if addr == vol:                     # a read or a write, whatever instruction does it (CPX for CMP is the same read)
@@ -665,29 +902,38 @@ def run(lines, seed):
         elif op in ('NOP', 'SEI', 'CLI'):                       # (no interrupts here)
             pass
         elif op == 'PHP':
-            stack.append(f['n'] << 7 | f['v'] << 6 | f['z'] << 1 | f['c'])
+            push(flags())
         elif op == 'PLP':
-            v = stack.pop()
-            assert isinstance(v, int)
-            f.update(n=v >> 7, v=v >> 6 & 1, z=v >> 1 & 1, c=v & 1)
+            set_flags(pull())
         elif op in ('PHA', 'PHX', 'PHY'):
-            stack.append(reg[op[2]])
+            push(reg[op[2]])
         elif op in ('PLA', 'PLX', 'PLY'):
-            v = stack.pop()
-            assert isinstance(v, int)
-            reg[op[2]] = nz(v)
+            reg[op[2]] = nz(pull())
+        elif op == 'TSX':
+            reg['X'] = nz(sp)
+        elif op == 'TXS':
+            sp = reg['X']
         else:
             raise ValueError(op)
-    if pc == -2:                        # code that nobody knows can use every register
+    if pc == OUTSIDE - CODE:            # code that nobody knows can use every register
         trace.append(reg)
-    return mem, trace, steps
+    return {a: v for a, v in mem.items() if a < TABLES and a >> 8 != 1}, trace, steps      # (not the stack)
 
 
-# The optimised program.
+# The lines of the asm blocks, which nobody may change.
+def asm_blocks(lines):
+    inside, result = False, []
+    for line in itertools.chain.from_iterable(line.split('\n') for line in lines):
+        inside = line != '; ASM_BLOCK_END' and (inside or line == '; ASM_BLOCK_BEGIN')
+        result += [line] * inside
+    return result
+
+
 # The program optimised by the regopt of this process (main() chooses the compiler, the measuring tools load their own).
 def optimise(gen, code):
     import regopt
-    return regopt.optimize_registers(code, is_65c02=gen.c02, volatile_labels={'_VOL'}, procedures={'_MAIN'})
+    procedures = {line[:-1] for line in code if line in ('_MAIN:', '_IRQ:') or line.startswith('_PROC') and line.endswith(':')}
+    return regopt.optimize_registers(code, is_65c02=gen.c02, volatile_labels={'_VOL'}, procedures=procedures)
 
 
 # In every process of the pool.
@@ -703,7 +949,7 @@ def set_limits():
 
 
 # Compare the program before and after the optimiser: (seed, verdict, executed instructions before, after).
-def check(seed):
+def check(seed) -> tuple[int, str, int, int]:
     limited = hasattr(signal, 'SIGALRM')
     if limited:
         signal.alarm(SECONDS)
@@ -716,25 +962,41 @@ def check(seed):
             signal.alarm(0)
 
 
-def compare(seed):
+def compare(seed) -> tuple[int, str, int, int]:
     gen = Gen(seed)
     code = gen.program()
     try:
-        before = run(code, seed)
-    except KeyError:                    # an ASM block has changed Y in front of (_Q),Y
-        before = None
-    if before is None:
-        return seed, 'skip', 0, 0
-    try:
-        after = run(optimise(gen, code), seed)
+        return seed, *judge(code, functools.partial(optimise, gen, code), seed)
     except Exception as e:                                           # noqa: BLE001
         return seed, f'error {type(e).__name__}: {e}', 0, 0
-    if after is None:
-        return seed, 'does not end', 0, 0
-    if before[:2] != after[:2]:
-        diff = [f'{a:04X}: {v:02X} -> {after[0][a]:02X}' for a, v in before[0].items() if after[0][a] != v]
-        return seed, f'differs {diff[:6]} {"trace" if before[1] != after[1] else ""}', 0, 0
-    return seed, 'ok', before[2], after[2]
+
+
+# What the optimised program does: (verdict, executed instructions before, after); the verdict is ok, skip or what is wrong.
+def judge(code, optimised, seed) -> tuple[str, int, int]:
+    """optimised: a function that returns it.  A program that cannot run unchanged is skipped, but no fixed one."""
+    runs = []
+    for content in range(MEMORIES if seed in FIXED else 1):
+        try:
+            before = run(code, seed, content)
+        except KeyError:                # an ASM block has changed Y in front of (_Q),Y
+            before = None
+        if before is not None:
+            runs.append((content, before))
+    if not runs:
+        return 'cannot run' if seed in FIXED else 'skip', 0, 0
+    lines = optimised()
+    if asm_blocks(lines) != asm_blocks(code):
+        return 'asm block changed', 0, 0
+    steps = 0
+    for content, before in runs:
+        after = run(lines, seed, content)
+        if after is None:
+            return 'does not end', 0, 0
+        if before[:2] != after[:2]:
+            diff = [f'{a:04X}: {v:02X} -> {after[0].get(a, 0):02X}' for a, v in before[0].items() if after[0].get(a) != v]
+            return f'differs {diff[:6]} {"trace" if before[1] != after[1] else ""}', 0, 0
+        steps += after[2]
+    return 'ok', sum(before[2] for _, before in runs), steps
 
 
 # Leave out lines while the two versions still differ.
@@ -744,16 +1006,14 @@ def reduce(seed):
 
     def differs(lines):
         try:
-            a = run(lines, seed)
+            if run(lines, seed) is None:
+                return False
         except Exception:                                            # noqa: BLE001
-            return False
-        if a is None:
             return False
         try:
-            b = run(optimise(gen, lines), seed)
+            return judge(lines, functools.partial(optimise, gen, lines), seed)[0] not in ('ok', 'skip')
         except Exception:                                            # noqa: BLE001
             return True
-        return b is None or a[:2] != b[:2]
     size = len(code) // 2
     while size:
         i = 0
