@@ -4,10 +4,9 @@ nav_order: 2
 
 # ZAP! Programming Language - Getting Started Guide
 
-The author of this software stands in solidarity with 🇺🇦 Ukraine. 
-We believe in a world where international borders are respected and human rights are upheld. 
+The author of this software stands in solidarity with 🇺🇦 Ukraine.
+We believe in a world where international borders are respected and human rights are upheld.
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
-
 
 **Beginner's Guide to Programming in ZAP!**
 
@@ -60,58 +59,62 @@ ZAP! is a programming language designed for **8-bit systems**, particularly the 
 ### Prerequisites
 
 1. **ZAP!** - For compiling ZAP programs
-   - Download from: https://github.com/Dushino/ZAP-compiler/releases
+   - Download from: <https://github.com/Dushino/ZAP-compiler/releases>
 2. **CC65 Toolchain** - For assembling/linking ZAP! generated assembler source files
    - Includes ca65 (assembler) and ld65 (linker)
-   - Download from: https://cc65.github.io/
+   - Download from: <https://cc65.github.io/>
 3. **IDE** (optional) - For editing ZAP source code VS Code and Antigravity are supported
-   - Download from: https://code.visualstudio.com/
-   - Download from: https://antigravity.google/
+   - Download from: <https://code.visualstudio.com/>
+   - Download from: <https://antigravity.google/>
 4. **Python 3.x** (optional) - For ZAP! compiler development
-   - Download from: https://www.python.org/downloads/
-
+   - Download from: <https://www.python.org/downloads/>
 
 ### Setting Up ZAP!
 
 Just be sure zapc is in your PATH.
 
-### Installing CC65 
+### Installing CC65
 
 For Atari-specific development:
 
 **Ubuntu/Debian:**
+
 ```bash
 sudo apt-get install cc65
 ```
 
 **macOS (with Homebrew):**
+
 ```bash
 brew install cc65
 ```
 
 **Windows:**
-Download from: https://cc65.github.io/
+Download from: <https://cc65.github.io/>
 
 ### Building the Compiler from Source (Optional)
 
 If you want to build the ZAP! compiler executable from source (instead of using a pre-built release), you need Python 3.x and PyInstaller.
 
 1. Install PyInstaller:
-```bash
-pip install pyinstaller
-```
+
+   ```bash
+   pip install pyinstaller
+   ```
 
 2. Run the build script:
 
-**Windows:**
-```batch
-make_dist.bat
-```
+   **Windows:**
 
-**Linux/macOS:**
-```bash
-./make_dist.sh
-```
+   ```batch
+   make_dist.bat
+   ```
+
+   **Linux/macOS:**
+
+   ```bash
+   ./make_dist.sh
+   ```
 
 This creates a standalone `zapc` executable in the `dist/` directory. Copy it to a location in your PATH.
 
@@ -133,7 +136,6 @@ To build the file yourself (Node.js is needed): `cd IDE_Integration && ./create_
 
 **Note:** After installation, you must reload the editor for the changes to take effect.
 
-
 ---
 
 ## Your First Program
@@ -151,6 +153,7 @@ end
 ```
 
 This is the **minimal** ZAP program. Every program needs:
+
 1. A `main` procedure
 2. At least `proc main()` and `end`
 
@@ -197,6 +200,7 @@ ld65 -C cfg/my_atari.cfg exehdr.o first.o -o first.xex
 The linker needs a memory configuration; `cfg/my_atari.cfg` is made for the Atari.
 `exehdr.s` adds the header of an Atari executable file. Programs that include
 `lib/atari/atari_stdio.zap` get the header from the library and are linked without `exehdr.o`.
+
 ---
 
 ## Basic Concepts
@@ -204,6 +208,7 @@ The linker needs a memory configuration; `cfg/my_atari.cfg` is made for the Atar
 ### Procedures and Functions
 
 **Procedures** do things but don't return values:
+
 ```zap
 proc greet()
     ; Do something
@@ -211,6 +216,7 @@ end
 ```
 
 **Functions** return values:
+
 ```zap
 func byte add(byte a, byte b)
     return a + b
@@ -262,7 +268,7 @@ byte health = 100       ; With assignment
 ### Variable Types
 
 | Type | Range | Purpose |
-|------|-------|---------|
+| ------ | ------- | --------- |
 | `byte` | 0-255 | Small numbers, characters, ASCII values |
 | `word` | 0-65535 | Larger numbers, addresses |
 | `long` | 0-4294967295 | 32-bit counters, large values, timestamps |
@@ -309,6 +315,7 @@ The compiler checks all code paths to ensure variables are initialized before us
 ### Global vs Local Variables
 
 **Global** (available everywhere):
+
 ```zap
 byte game_over = 0
 
@@ -318,6 +325,7 @@ end
 ```
 
 **Local** (only in procedure):
+
 ```zap
 proc main()
     byte local_var = 10 ; Only here
@@ -333,6 +341,7 @@ end
 **Static variables** are local variables that persist their value between procedure calls. Unlike regular local variables (which are re-initialized on each procedure entry), static variables are initialized only once at program start, and retain their value across calls.
 
 **Syntax:**
+
 ```zap
 proc counter()
     static byte count = 0   ; Initialized once at program start
@@ -347,6 +356,7 @@ end
 ```
 
 **Rules for STATIC variables:**
+
 - Can only be used on **local variables** (inside procedures/functions)
 - Cannot be combined with `CONST`
 - **Must have an initializer** (the initial value)
@@ -354,12 +364,14 @@ end
 - The variable retains its value between procedure calls
 
 **Use cases:**
+
 - Call counters
 - State machines
 - Configuration flags
 - Resource pools
 
-**Example: Simple Call Counter**
+#### Example: Simple Call Counter
+
 ```zap
 func byte get_next_id()
     static byte next_id = 1
@@ -440,7 +452,7 @@ end
 ### Comparison Operators
 
 | Operator | Meaning | Example |
-|----------|---------|---------|
+| ---------- | --------- | --------- |
 | `==` | Equal to | `x == 5` |
 | `!=` | Not equal to | `x != 0` |
 | `<` | Less than | `x < 100` |
@@ -467,6 +479,7 @@ end
 ### Combining Conditions
 
 **AND (`&&`) - Both must be true:**
+
 ```zap
 proc enter_dungeon(byte level, byte health)
     if level >= 5 && health > 50
@@ -476,6 +489,7 @@ end
 ```
 
 **OR (`||`) - Either can be true:**
+
 ```zap
 proc is_ready(byte stamina, byte magic)
     if stamina > 20 || magic > 20
@@ -485,6 +499,7 @@ end
 ```
 
 **NOT (`!`) - Reverse the condition:**
+
 ```zap
 proc check_not_dead(byte health)
     if !(health == 0)
@@ -556,6 +571,7 @@ end
 ```
 
 **Infinite Loop:**
+
 ```zap
 proc main_game_loop()
     while 1         ; Always true - infinite loop
@@ -602,6 +618,7 @@ end
 ```
 
 **With Step:**
+
 ```zap
 byte i
 
@@ -613,6 +630,7 @@ end
 ```
 
 **Backwards (constant negative step):**
+
 ```zap
 byte i
 
@@ -671,6 +689,7 @@ end
 ```
 
 **Note:** Changes to parameters don't affect the original:
+
 ```zap
 byte x = 10
 
@@ -849,13 +868,16 @@ end
 
 ### Program Won't Compile
 
-**Error: "Undefined variable"**
+#### Error: "Undefined variable"
+
 ```zap
 proc main()
     x = 5   ; ERROR: x not declared
 end
 ```
+
 **Fix:** Declare the variable first:
+
 ```zap
 byte x
 proc main()
@@ -863,12 +885,15 @@ proc main()
 end
 ```
 
-**Error: "Duplicate variable"**
+#### Error: "Duplicate variable"
+
 ```zap
 byte x = 5
 byte x = 10  ; ERROR: x already exists
 ```
+
 **Fix:** Use different names or different scopes:
+
 ```zap
 byte global_x = 5
 proc test()
@@ -879,6 +904,7 @@ end
 ### Logic Errors
 
 **Loop doesn't execute:**
+
 ```zap
 for i = 10 to 5         ; Won't run - start > end
     ; Never runs
@@ -886,6 +912,7 @@ end
 ```
 
 **Need to count down? Use a constant negative step:**
+
 ```zap
 for i = 10 to 5 step -1
     ; Process i = 10, 9, 8, 7, 6
@@ -893,6 +920,7 @@ end
 ```
 
 **Variable changes don't persist:**
+
 ```zap
 byte my_var = 10
 
@@ -906,6 +934,7 @@ end
 ```
 
 **Fix:** Use return value or global:
+
 ```zap
 byte my_var = 10
 
@@ -917,11 +946,13 @@ end
 ### Performance Issues
 
 **Program too slow?**
+
 - Avoid nested loops in time-critical sections
 - Use byte arithmetic instead of word when possible
 - Consider using arrays for lookup tables instead of calculations
 
 **Running out of memory?**
+
 - Reduce array sizes
 - Check for memory-mapped I/O conflicts
 - Use fixed addresses for arrays to optimize placement
@@ -957,6 +988,7 @@ end
 ### Build a Project
 
 Create a simple game or utility:
+
 - Ball bouncing simulator
 - Menu system
 - Sprite controller
@@ -965,7 +997,7 @@ Create a simple game or utility:
 
 ### Join the Community
 
-- Report bugs or ask questions at: https://github.com/Dushino/ZAP-compiler
+- Report bugs or ask questions at: <https://github.com/Dushino/ZAP-compiler>
 - Read compiler documentation for advanced optimization options
 - Explore Atari 8-bit programming resources
 
@@ -1018,6 +1050,7 @@ end
 ## Appendix: Cheat Sheet
 
 ### Variable Declaration
+
 ```zap
 byte a                 ; 0-255
 word b                 ; 0-65535
@@ -1027,6 +1060,7 @@ const byte MAX = 10    ; Constant
 ```
 
 ### Control Flow
+
 ```zap-syntax
 if x == 5 ... elseif x == 3 ... else ... end
 while x < 10 ... end
@@ -1039,6 +1073,7 @@ return [value]
 ```
 
 ### Functions & Procedures
+
 ```zap-syntax
 proc name(params) ... end
 func type name(params) ... return value end
@@ -1046,6 +1081,7 @@ name(args)
 ```
 
 ### Arrays
+
 ```zap
 byte arr[10]
 byte list[] = {1,2,3}
@@ -1054,6 +1090,7 @@ arr[0] = value
 ```
 
 ### Operators
+
 ```text
 +, -, *, /, %          Math
 &, |, ^, ~, <<, >>     Bits

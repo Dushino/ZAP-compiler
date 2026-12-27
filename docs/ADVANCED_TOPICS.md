@@ -4,13 +4,11 @@ nav_order: 4
 
 # ZAP! Advanced Programming Topics
 
-The author of this software stands in solidarity with 🇺🇦 Ukraine. 
-We believe in a world where international borders are respected and human rights are upheld. 
+The author of this software stands in solidarity with 🇺🇦 Ukraine.
+We believe in a world where international borders are respected and human rights are upheld.
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
-
-**Advanced Concepts and Techniques for Expert ZAP! Programmers**
-
+**Advanced Concepts and Techniques for Expert ZAP! Programmers**  
 **Version**: 1.0.0  
 **Date**: December 2026  
 
@@ -64,6 +62,7 @@ byte ^ptr = @data   ; Get address of data, store in ptr
 ```
 
 **What's stored in `ptr`?**
+
 - The 16-bit memory address where `data` lives
 - Compiler assigns this address automatically
 
@@ -135,6 +134,7 @@ end
 ```
 
 **The scaling is automatic:**
+
 - `ptr + 1` moves 1 byte for `byte ^ptr`
 - 2 bytes for `word ^ptr`
 - 4 bytes for `long ^ptr`
@@ -174,12 +174,14 @@ byte ^ptr2 = ptr1       ; NOT pointer to ptr1, but copy of address
 ### Common Pointer Pitfalls
 
 **Invalid Dereference:**
+
 ```zap
 byte x = 10
 byte y = x^    ; ERROR: Cannot dereference non-pointer
 ```
 
 **Non-ZP Pointers:**
+
 ```zap
 byte ^ptr @$2000   ; Fixed address, not in zero-page
 byte v = ptr^      ; Works via TMP0 (slower), no ZP-only optimizations
@@ -225,11 +227,12 @@ end
 
 Special 256-byte area for fast operations:
 
-```
+```text
 $00-$FF = Zero-page
 ```
 
 Fastest and smallest code for:
+
 - Variables
 - Pointers
 - Temporary values
@@ -276,6 +279,7 @@ end
 ```
 
 **Benefits:**
+
 - Access hardware-mapped registers
 - Reserve specific memory for cartridge/OS
 - Create custom memory maps
@@ -293,7 +297,6 @@ byte var2 @$2000   ; the same memory as var1
 ### Dynamic Memory (Not Supported)
 
 ZAP! doesn't support malloc/free. All memory is static.
-
 
 ### Static Local Variables (Persistent State)
 
@@ -397,7 +400,6 @@ Static local variables occupy memory like global variables - they're allocated i
 
 ## Inline Assembly
 
-
 ### Basic ASM Block
 
 Embed raw 6502 assembly:
@@ -495,11 +497,14 @@ end
 ```
 
 **Key Points:**
+
 - Global variables: `my_var` → `_MY_VAR`
 - Local variables: `result` in `compute()` → `_COMPUTE$RESULT`
 - Parameters: `index` in `use_lookup()` → `_USE_LOOKUP$INDEX`
 - Procedures: `setup()` → `_SETUP`
 - Functions: `get_value()` → `_GET_VALUE`
+- The first instruction of the program: `GLOBAL_START`, the only name without a prefix. It is the start address for the header of an
+  executable file or for a jump that starts the program again
 
 #### Compiler-Generated Identifiers: Double Underscore Prefix
 
@@ -525,17 +530,19 @@ The compiler generates helper routines for complex operations:
 
 **Arithmetic** (the name gives the width of the operands; `_A` / `_AX`: the right operand is
 in registers):
+
 ```asm
 __MUL8, __MUL16_8, __MUL16, __MUL32       ; multiplication
 __DIV8, __DIV16_8, __DIV16, __DIV32       ; division
 __MOD8, __MOD16_8, __MOD16, __MOD32       ; modulo
-__ADD32, __SUB32, __NEG32                 ; 32-bit addition, subtraction, negation
+__NEG32                                   ; 32-bit negation
 __LSHIFT32, __RSHIFT32                    ; 32-bit shifts
 ```
 
-8- and 16-bit addition, subtraction, bit operations and comparisons are inline code.
+Addition, subtraction, bit operations and comparisons are inline code for all widths.
 
 **Memory operations:**
+
 ```asm
 __COPY_BYTES16  ; copy more than 256 bytes (TMP0=source, TMP2=destination, TMP4=count)
 __MEMCMP        ; compare two structs
@@ -559,6 +566,7 @@ end
 ```
 
 The labels describe the structure (the numbers are unique in the whole program):
+
 ```asm
 __ZAP_while_*, __ZAP_while_body_*, __ZAP_endwhile_*   ; WHILE
 __ZAP_repeat_*, __ZAP_repeat_cond_*, __ZAP_endrepeat_*  ; REPEAT
@@ -652,6 +660,7 @@ end                         ;       INC i+1 / INC _CLEAR_FLAGS$_FOR_PTR_1+1
                             ;       LDX i+1 / CPX #$20 / BNE loop
 ```
 
+- The same holds for elements behind a pointer that the loop does not change: `p[i]`, `s.ptr[i]`.
 - Elements of 1 byte: the pointer holds the address for the high byte of `i`, the low byte is
   in `Y`. Every array has its own pointer, but only once per 256 passes something has to be
   added to it.
@@ -693,8 +702,8 @@ end
 Without `-O1` a step in memory costs 10 cycles, so the hidden byte is used only for element sizes
 that are not a power of two, or when the product would be computed several times in one pass.
 
-In a `for` loop that does not change `i` and whose bounds are known well enough, a constant in the index is
-added to the address: `arr[i + 1]` is `LDY i / LDA arr+1,Y`.
+A constant in the index of such an array is added to the address, also outside of loops: `arr[i + 1]` is `LDY i / LDA arr+1,Y`. For
+`arr[i - 1]` with elements of more than one byte the bounds of the `for` loop have to show that `i * size` is less than 256.
 
 ##### Loops That Only Count
 
@@ -753,6 +762,7 @@ byte data[] = {1, 2, 3, 4, 5}
 ```
 
 Generates:
+
 ```asm
 __STR_DATA_1:    .byte "Hello", $00
 __ARRAY_DATA_1:  .byte $01, $02, $03, $04, $05
@@ -770,6 +780,7 @@ __LVSLOT_2:  .res 1
 #### Practical Examples
 
 **Calling a procedure from assembly:**
+
 ```zap
 proc clear_screen()
     ; Clear screen code
@@ -783,6 +794,7 @@ end
 ```
 
 **Accessing local variables (note `$` separator):**
+
 ```zap
 proc compute()
     byte result = 0
@@ -801,6 +813,7 @@ end
 ```
 
 **Passing through a compiler temp (advanced):**
+
 ```zap
 byte some_array[300]
 
@@ -821,6 +834,7 @@ end
 ```
 
 **Referencing array data:**
+
 ```zap
 byte lookup[] = {10, 20, 30, 40, 50}
 
@@ -852,7 +866,7 @@ grep "^__" myprogram.s          # See all compiler-generated symbols
 
 ### Calling Procedures from Assembly
 
-All procedures and functions are prefixed with `_` in assembly. See [Assembly Label Naming Convention](#assembly-label-naming-convention) for complete details. 
+All procedures and functions are prefixed with `_` in assembly. See [Assembly Label Naming Convention](#assembly-label-naming-convention) for complete details.
 The registers for the parameters are described in the Language Reference under [Register Calling Convention](ZAP_LANGUAGE_REFERENCE.md#register-calling-convention-procfunc). The compiler cannot verify hand-written calls, so compare them with the generated assembly when you change the parameters. A procedure may change all registers.
 
 ```zap
@@ -893,6 +907,7 @@ For compile-time diagnostics, ZAP provides the following directives (used outsid
 ### Assembly Gotchas
 
 **Segment switching is safe — the compiler restores the CODE segment automatically:**
+
 ```zap
 proc data_block() #KEEP
     asm
@@ -904,6 +919,7 @@ end
 ```
 
 **Be careful with labels:**
+
 ```zap
 proc skip_data()
     asm
@@ -919,6 +935,7 @@ Do not leave a procedure by `RTS` in the middle of a block unless you mean it; t
 adds its own `RTS` at the end.
 
 **Don't use END in assembly:**
+
 ```zap
 proc endless()
     asm
@@ -977,6 +994,7 @@ port byte POKEY_AUDC1 @$D201 #WR   ; Audio control 1 (write-only)
 ```
 
 The `port` prefix marks a variable as a hardware port. The compiler uses this to:
+
 - Skip optimization of port accesses (each read/write must happen as written; ports are volatile)
 - `#RD` restricts the port to read-only (compile error if you try to write)
 - `#WR` restricts the port to write-only (compile error if you try to read)
@@ -1395,6 +1413,7 @@ end
 ```
 
 Generated code for `i * 16`:
+
 ```asm
     LDX #$00
     STX __TMP4     ; high byte of the offset
@@ -1449,12 +1468,12 @@ non-power-of-2 constant with at most 3 set bits. This replaces the general `JSR 
 routine call with inline shifts and adds, which is several times faster:
 
 | Expression | Decomposition |
-|---|---|
-| `a * 3`  | 2 + 1 |
-| `a * 5`  | 4 + 1 |
-| `a * 6`  | (2 + 1) × 2 |
-| `a * 10` | (4 + 1) × 2 |
-| `a * 12` | (2 + 1) × 4 |
+| ---------- | ------------- |
+| `a * 3`    | 2 + 1         |
+| `a * 5`    | 4 + 1         |
+| `a * 6`    | (2 + 1) × 2   |
+| `a * 10`   | (4 + 1) × 2   |
+| `a * 12`   | (2 + 1) × 4   |
 
 Power-of-2 constants (`*2`, `*4`, `*8`, …) use pure shifts (even fewer instructions).
 For a `word` operand the limit is 2 set bits. Other constants fall back to the general routine.
@@ -1500,6 +1519,7 @@ zapc -6502 -O1 program.zap -o program.s
 ### Module Structure
 
 **library.zap** - Reusable module:
+
 ```zap
 .module "math"
 
@@ -1512,6 +1532,7 @@ end
 ```
 
 **program.zap** - Main program:
+
 ```zap
 .include "library.zap"
 
@@ -1522,7 +1543,7 @@ end
 
 ### Multi-Level Includes
 
-```
+```text
 main.zap
 ├── lib_graphics.zap
 │   └── lib_colors.zap
@@ -1560,7 +1581,7 @@ end
 
 Best practices:
 
-```
+```text
 project/
 ├── main.zap
 ├── lib/
@@ -1599,14 +1620,14 @@ ZAP! ships with a ready-to-use standard library in `lib/`. Include the modules y
 
 The `stdio` module uses conditional compilation to select the right platform backend:
 
-```
+```text
 -D ATARI  →  lib/atari/atari_stdio.zap  (screen + CIO file I/O)
 -D SBC    →  lib/sbc/sbc_stdio.zap      (not yet implemented)
 ```
 
 Standard library dependency tree:
 
-```
+```text
 errno  ←  types  ←  string
                         ↑
 errno  ←  types  ←  stdio  ←  [ATARI]  atari_stdio
@@ -1635,6 +1656,7 @@ zapc -O1 program.zap -o program.s
 ```
 
 Look for:
+
 - Excessive address calculations
 - Repeated dereferences
 - Inefficient loop bodies
@@ -1872,7 +1894,7 @@ _MY_PTR:  .res 2        ; _MY_PTR at ZP address
 
 ### How Variables Are Named
 
-```
+```text
 Global byte x          → _X
 Local byte x in TEST   → _TEST$X
 Pointer ptr            → _PTR (2 bytes)
@@ -1898,10 +1920,10 @@ __MATH1:      .res 4    ; second operand
 
 ### Function Return Type Validation
 
-`RoutineAnalyzer` in `sema_routine.py` validates every `return` statement against the function's declared return type. The rules are:
+The semantic analysis (`sema_routine.py`) validates every `return` statement against the function's declared return type. The rules are:
 
 | Declared type | Return expression | Result |
-|---|---|---|
+| --- | --- | --- |
 | Scalar (BYTE/WORD/LONG) | Any scalar or pointer | Allowed (widening/narrowing) |
 | Pointer (e.g. `byte ^`) | Scalar WORD or pointer | Allowed (pointers are WORD-compatible) |
 | Struct `S` | Same struct `S` | Allowed |
@@ -2024,12 +2046,13 @@ const word SCREEN = $4000
 ```
 
 Produces:
+
 ```asm
 _MAX = $64
 _SCREEN = $4000
 ```
 
-Every use of `MAX` in code is substituted with the literal value at compile time (via `constsubst.py`). There is nothing to modify — no RAM, no ROM address.
+Every use of `MAX` in code is substituted with the literal value at compile time (`constants.py`). There is nothing to modify — no RAM, no ROM address.
 
 #### Const Arrays and Structs — CODE Segment
 
@@ -2041,6 +2064,7 @@ const Point origin = {0, 0}
 ```
 
 Produces:
+
 ```asm
 ; In CODE segment (alongside executable code)
 __ARRAY_DATA_1:
@@ -2155,11 +2179,13 @@ This chapter explains where variables are stored, how local variables share memo
 The free part of the zero page is given by the linker configuration (`-cfg`) or by `-ZPSTART`; without them the compiler uses all 256 bytes.
 
 **System variables**, only those that the program needs:
+
 - `__TMP0`-`__TMP5`: temporaries, 2 bytes each
 - `__MATH0`, `__MATH1`: 4 bytes each
 - `__MATH_STACK`: intermediate results, as many bytes as the deepest expression needs (mostly 4, at most 32)
 
 **User variables**:
+
 - Pointers: ALL pointers without a fixed address must be in zero page
 - Arrays of pointers, if they fit
 - Variables marked `#ZP`
@@ -2183,11 +2209,13 @@ Besides the code it contains the data of constant arrays and structs, string lit
 #### Fixed-Address Variables
 
 Variables declared with `@address` syntax take no memory of the program:
+
 ```zap
 word port_a @$FF00
 ```
 
 They are emitted as symbols:
+
 ```asm
 _PORT_A                 = $FF00
 ```
@@ -2197,6 +2225,7 @@ They are always volatile: every access in the source is performed.
 #### Pointers and Pointer Arrays
 
 The 6502 indirect addressing `(addr),Y` requires the address to be in zero page:
+
 ```zap
 proc print(byte ^str)
     ; str is in zero page: LDA (_PRINT$STR),Y
@@ -2250,6 +2279,7 @@ Names that occur in an `asm` block, `static` and `volatile` variables and variab
 #### Shared Slot Naming
 
 In assembly output the locals are aliases of a slot:
+
 ```asm
 __LVSLOT_1:     .res 2
 __LVSLOT_2:     .res 1
@@ -2310,12 +2340,14 @@ The ZAP! compiler performs **definite-assignment analysis** to detect when local
 The compiler tracks the initialization state of all local variables (including procedure and function parameters) and reports an error if a variable is read before it has been assigned a value.
 
 **Reads that are checked** include:
+
 - Variable use in expressions, returns (also the values of a struct literal), and conditions
 - Index expressions (e.g., `arr[i]`, where `i` must be initialized)
 - Pointer dereference expressions (the pointer variable must be initialized)
 - Any arithmetic or logical use on the right-hand side
 
 **Scope of analysis**:
+
 - This analysis applies to **local variables** in procedures and functions
 - Parameters are treated as initialized at entry
 - Globals are not tracked with definite-assignment; they follow normal declaration and initialization rules
@@ -2330,7 +2362,8 @@ end
 ```
 
 This code will fail to compile with the error message:
-```
+
+```text
 example.zap:3:14: error: Use of uninitialized variable 'X'
 ```
 
@@ -2568,6 +2601,7 @@ end
 #### Struct Variables
 
 Struct variables are always considered initialized because:
+
 1. They can be partially initialized through field-by-field assignments
 2. They can be initialized through pointers (alias analysis is complex)
 3. Tracking individual field initialization would require sophisticated analysis
@@ -2637,7 +2671,7 @@ fn example() {
 
 ZAP!'s approach is similar to Rust's, catching errors at compile time.
 
-#### Java/C#
+#### Java/C\#
 
 Java and C# have the same rule for local variables; fields are set to zero. ZAP! does not clear global variables either.
 
@@ -2673,7 +2707,7 @@ ld65 -C cfg/my_atari.cfg -Ln program.lbl exehdr.o program.o -o program.xex
 
 The label file contains lines like
 
-```
+```text
 al 004006 ._MAIN
 ```
 

@@ -44,9 +44,9 @@ def changed_registers(body: list[str], routines: Routines | None = None) -> set[
     """A subset of A, X, Y; 'D' when the body needs the binary mode (ADC, SBC, calls).  Everything
     when it contains what is not an instruction (a macro, data) or calls an unknown routine.
     routines: what the routines of the finished program do."""
-    lines: list[str | None] = [part for element in body for part in element.split("\n")]
+    lines: list = [part for element in body for part in element.split("\n")]
     changed: set[str] = set()
-    for kind, ins in Code(lines, Resolver([line or "" for line in lines], set())).full[:-1]:         # (without the data at the end)
+    for kind, ins in Code(lines, Resolver(lines, set())).full[:-1]:         # (without the data at the end)
         if kind == "barrier":
             return set("AXYD")
         if kind != "ins":
@@ -87,7 +87,7 @@ def save_fewer_registers(code: list[str], handlers: set[str], is_65c02: bool) ->
         end = next((i for i in range(start, len(lines)) if lines[i].strip().upper() == "RTI"), start)
         saves = [i for i in range(start, end) if lines[i].endswith(_SAVE)]
         restores = [i for i in range(start, end) if lines[i].endswith(_RESTORE)]
-        if not saves or not restores:
+        if not restores:                # (it changes no register, or its body is assembler)
             continue
         marked = {*saves, *restores}
         body = [lines[i] for i in range(start, end) if i not in marked]
@@ -109,7 +109,7 @@ class InterruptContexts:
     def __init__(self, writes: WriteAnalysis, roots: set[str]) -> None:
         """roots: routines called from outside of all routines (MAIN, constructors, initializers).
         A handler is never called; a routine that installs it only mentions its name."""
-        self.handlers: list[str] = [h for h in writes.handlers if h in writes.declared or h not in roots | writes.called]
+        self.handlers: list[str] = [h for h in writes.handlers if h not in roots | writes.called]
 
         def reached(start: set[str]) -> set[str]:
             """The routines themselves and what they call, without handlers."""
@@ -144,17 +144,11 @@ class InterruptContexts:
         """(all of them, those that lose their value at the end of the routine).  routines: analyzed
         procedures and functions.  A local variable can share its place with others."""
         mentioned: set[str] = set().union(*writes.names.values())
-        own, common = [], set()
-        for r in routines:
-            name = r.ast.name.upper()
-            for sym in all_locals(r):
-                if name in self.shared or f"{name}${sym.name.upper()}" in mentioned:
-                    common.add(sym.shared_slot)
-                else:
-                    own.append(sym)
-        own = [sym for sym in own if sym.shared_slot is None or sym.shared_slot not in common]
+        own = [sym for r in routines for sym in all_locals(r)]
+        common = {sym.place for sym in own if sym.proc_name in self.shared or f"{sym.proc_name}${sym.name}" in mentioned}
+        own = [sym for sym in own if sym.place not in common]
         kept = {sym.asm_name() for sym in own if sym.is_static}
-        kept |= {sym.asm_name() for sym in global_symbols if sym.name.upper() in writes.one_context}
+        kept |= {sym.asm_name() for sym in global_symbols if sym.name in writes.one_context}
         alone = set(self.numbers()) - {self.of[name] for name in self.shared}
         lost = {sym.asm_name() for sym in own if not sym.is_static} | {context_name(n, name) for n in alone for name in TEMPS}
         return kept | lost, lost
@@ -162,31 +156,26 @@ class InterruptContexts:
     # Context of a routine.
     def number(self, routine: str) -> int:
         """0 when there are no interrupt handlers."""
-        return self.of.get(routine.upper(), 0)
+        return self.of.get(routine, 0)
 
     # Numbers of the contexts of all handlers.
-    def numbers(self) -> range:
+    def numbers(self) -> list[int]:
         """In the order of the handlers in the program."""
-        return range(1, len(self.handlers) + 1)
+        return [n for n, _handler in enumerate(self.handlers, 1)]
 
 
 # Replace the temporaries and the runtime routines in generated lines by those of a context.
 def rename(lines: list[str], n: int, routines: set[str]) -> list[str]:
     """routines: labels of the routines of the program, everything else behind JSR belongs to the
-    runtime.  ASM blocks of the user are not changed."""
+    runtime.  lines: without the ASM blocks of the user, which are not changed."""
     if not n:
         return lines
     result: list[str] = []
-    in_asm = False
     for line in lines:
-        stripped = line.strip()
-        if stripped in ("; ASM_BLOCK_BEGIN", "; ASM_BLOCK_END"):
-            in_asm = stripped.endswith("BEGIN")
-        if not in_asm:
-            line = _TEMP_RE.sub(lambda m: context_name(n, m.group(1)), line)
-            call = _JSR_RE.match(line)
-            if call and call.group(2).upper() not in routines:
-                line = call.group(1) + context_name(n, call.group(2)) + line[call.end():]
+        line = _TEMP_RE.sub(lambda m: context_name(n, m.group(1)), line)
+        call = _JSR_RE.match(line)
+        if call and call.group(2).upper() not in routines:
+            line = call.group(1) + context_name(n, call.group(2)) + line[call.end():]
         result.append(line)
     return result
 
@@ -201,9 +190,9 @@ def defined_labels(lines: list[str]) -> set[str]:
 def rename_runtime(lines: list[str], n: int) -> list[str]:
     """lines: the code of complete routines."""
     labels = defined_labels(lines)
-    if not n or not labels:
+    if not n:
         return lines
-    names = re.compile(rf"(?<![\w$])({'|'.join(map(re.escape, sorted(labels, key=len, reverse=True)))})(?![\w$])")
+    names = re.compile(rf"(?<![\w$])({'|'.join(map(re.escape, labels))})(?![\w$])")
     return [line if line.lstrip().startswith(";") else
             names.sub(lambda m: context_name(n, m.group(1)), _TEMP_RE.sub(lambda m: context_name(n, m.group(1)), line))
             for line in lines]

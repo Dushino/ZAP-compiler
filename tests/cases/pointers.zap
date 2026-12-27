@@ -5,7 +5,7 @@ byte ^p
 proc main()
     (p + 1 = 5
 end
-;; error 3:12: Expected ')' after expression
+;; error 3:12: Expected ')', got '='
 
 ;; case distance-of-constant-pointers-between-elements  rule: PTR-4
 const word ^P = $1000
@@ -13,7 +13,7 @@ const word ^Q = $1001
 const word D = P - Q
 proc main()
 end
-;; error 3:12: The distance of the two pointers is no whole number of elements
+;; error 3:18: The distance of the two pointers is no whole number of elements
 
 ;; case pointer-in-every-place  rule: PTR-1
 ; the ^ stands between the type and the name: variables, fields, parameters, results; every name of a declaration has its own
@@ -319,6 +319,14 @@ proc main()
 end
 ;; error 5:13: Offset of a pointer must be BYTE or WORD, use LOWW() for a LONG value
 
+;; case pointer-added-to-a-long-variable  rule: PTR-5, ASSIGN-1
+byte ^p
+long l = 1
+proc main()
+    l += p
+end
+;; error 4:5: Offset of a pointer must be BYTE or WORD, use LOWW() for a LONG value
+
 ;; case pointer-times-a-long  rule: PTR-6
 byte ^p
 long l = 1
@@ -455,6 +463,28 @@ proc main()
 end
 ;; expect q = $0406, q2 = $03FC, q3 = $0450, pp = $0506, q4 = $0404, q5 = $0404, d = 40, d2 = 3
 
+;; case distance-of-constant-pointers-is-a-constant  rule: CONST-7, PTR-4
+; The distance counts elements also where a constant is necessary: a constant, the size of an array, a label of switch.
+const word ^LAST = $1006
+const word ^FIRST = $1000
+const word COUNT = LAST - FIRST, TURNED = FIRST - LAST
+byte size, found
+word there, back
+proc main()
+    byte room[LAST - FIRST] = {1, 2, 4}
+    size = room[LAST - FIRST - 1] - 1
+    there = COUNT
+    back = TURNED
+    switch size
+        case LAST - FIRST
+            found = 1
+            break
+        default
+            found = 2
+    end
+end
+;; expect size = 3, there = 3, back = $FFFD, found = 1
+
 ;; case data-behind-a-constant-pointer  rule: PTR-3, PTR-7, PTR-15
 ; The words at $0610 … are reached through a constant pointer, moved and indexed; comparisons see the moved address.
 const word ^CELLS = $0610
@@ -543,14 +573,14 @@ byte g
 const word A = @g
 proc main()
 end
-;; error 2:12: Constant expression required
+;; error 2:16: Constant expression required
 
 ;; case address-as-the-size-of-an-array  rule: ADDR-7
 byte g
 byte arr[@g]
 proc main()
 end
-;; error 2:6: Constant expression required
+;; error 2:10: Constant expression required
 
 ;; case address-as-a-case-label  rule: ADDR-7
 byte g
@@ -669,7 +699,7 @@ byte ^p
 proc main()
     (p + 1) = 5
 end
-;; error 3:13: Expected '^' after parenthesized expression in assignment target
+;; error 3:13: Expected '^', '[' or '.' after the expression in assignment target
 
 ;; case array-of-pointers  rule: PTR-12
 byte a = 1
@@ -719,6 +749,41 @@ proc main()
 end
 ;; expect r1 = 4, cells = {1, 2, 3, 9, 5, 6}, r2 = 6, r3 = 16
 
+;; case index-behind-a-text  rule: PTR-15, CHAR-3
+; A text is its address, as in C: elements and the first character behind it, also as a number for the linker.
+byte n = 11
+word far = 4
+byte digit, second, first, last, moved
+byte ^p
+proc main()
+    digit = "0123456789ABCDEF"[n]
+    second = "abc"[1]
+    first = "xyz"^
+    last = "hello"[far]
+    p = "0123" + 2
+    moved = p^
+end
+;; expect digit = 'B', second = 'b', first = 'x', last = 'o', moved = '2'
+;; code main =1 __STR_DATA_\d,[XY]$
+;; code main =1 __STR_DATA_\d\+1$
+
+;; case element-of-a-text-as-a-target  rule: PTR-15
+; As in C (the text of all places with the same text changes).  Not called: the text is in the program.
+proc change() #keep
+    "abc"[1] = 'X'
+end
+proc main()
+end
+;; code change =1 STA __STR_DATA_\d\+1$
+
+;; case text-is-no-target  rule: PTR-15
+byte x
+proc main()
+    x = 1
+    "abc" = x
+end
+;; error 4:11: Expected '^', '[' or '.' after the expression in assignment target
+
 ;; case index-behind-a-number-in-parentheses  rule: PTR-15, PTR-2
 word w = 5
 byte r
@@ -732,7 +797,7 @@ byte ^p
 proc main()
     (p + 1)[2 = 3
 end
-;; error 3:15: Expected ']' after subscript
+;; error 3:15: Expected ']', got '='
 
 ;; case comparisons-with-constant-pointers  rule: PTR-9
 const word ^KP = $4000
@@ -837,6 +902,23 @@ proc main()
     b = 2 * @helper
 end
 ;; error 5:11: An address does not fit into a BYTE, use LOW() or HIGH()
+
+;; case distance-computed-from-the-address-of-a-routine-in-a-byte  rule: TYPE-9, ADDR-5
+byte a[4]
+byte ^p
+byte b
+proc main()
+    p = a
+    b = @main + p - @a
+end
+;; error 6:19: An address does not fit into a BYTE, use LOW() or HIGH()
+
+;; case routine-address-added-to-a-byte  rule: TYPE-9, ASSIGN-1
+byte b
+proc main()
+    b += @main
+end
+;; error 3:5: An address does not fit into a BYTE, use LOW() or HIGH()
 
 ;; case negated-routine-address-in-a-byte  rule: TYPE-9, ADDR-5
 byte b
@@ -1328,3 +1410,1160 @@ end
 ;; case error-in-the-first-line  rule: TYPE-9
 byte b = @b
 ;; error 1:10: An address does not fit into a BYTE, use LOW() or HIGH()
+
+;; case negative-index-of-a-pointer  rule: PTR-15, PTR-3
+; p points to ws[2], bp to bs[1]; ~$FFFF has 16 zeros
+struct Holder
+  word ^p
+  word ^pp[2]
+end
+word ws[4]
+Holder h
+word ^p, ^s
+byte ^bp
+byte bs[3]
+byte a, b, c
+word w, x, y, z, i
+func word ^at()
+  return @ws[2]
+end
+proc main()
+  ws[0] = 10 ws[1] = 11 ws[2] = 12 ws[3] = 13
+  bs[0] = 1 bs[1] = 2 bs[2] = 3
+  p = @ws[2] h.p = p h.pp[1] = p bp = @bs[1]
+  a = bp[-1]
+  bp[-1] = 7
+  b = bs[0]
+  w = p[-1]
+  x = p[-2] + h.p[-1]
+  y = at()[-1] + h.pp[1][-2]
+  p[-2] = 5
+  p[-1] += 3
+  s = @p[-1]
+  z = s^
+  c = bp[~$FFFF]
+  for i = 0 to 2
+    w += p[-1]
+  end
+end
+;; expect a = 1, b = 7, c = 2, w = 39, x = 21, y = 21, z = 14, ws = {5, 14, 12, 13}
+
+;; case pointer-compared-with-a-constant-declared-as-a-word  rule: PTR-9, EXPR-8
+; their type is word, their values are small
+const word K = 7
+enum word Size
+    SMALL = 7
+end
+struct Seven
+    byte a[7]
+end
+byte ^p
+byte n
+proc main()
+    p = 7 n = 0
+    if p == K n += 1 end
+    if p == Size.SMALL n += 2 end
+    if p == sizeof(Seven) n += 4 end
+    if p != loww($10007) n += 8 end
+end
+;; expect n = 7
+
+;; case result-of-a-comparison-with-a-small-constant-declared-as-a-word  rule: PTR-9, EXPR-8
+; as a value, not only in a condition
+const word K = 7
+enum word Size
+    SMALL = 7
+end
+struct Seven
+    byte a[7]
+end
+byte ^p
+byte equal, member, by_size, sum
+word different
+long below
+proc main()
+    p = 7
+    equal = p == K
+    member = Size.SMALL == p
+    by_size = p == sizeof(Seven)
+    different = p != K
+    below = p < K
+    sum = 1 + (p >= K)
+end
+;; expect equal = 1, member = 1, by_size = 1, different = 0, below = 0, sum = 2
+
+;; case pointer-compared-with-a-constant-declared-as-a-byte  rule: PTR-10
+; also with the value 0: only the literal 0 is the pointer to nothing
+const byte NOTHING = 0
+byte ^p
+byte n
+proc main()
+    n = p == NOTHING
+end
+;; error 6:11: Invalid pointer comparison
+
+;; case pointer-compared-with-a-member-with-the-value-0  rule: PTR-10
+enum Kind
+    NOTHING
+end
+byte ^p
+byte n
+proc main()
+    n = p != Kind.NOTHING
+end
+;; error 7:11: Invalid pointer comparison
+
+;; case pointer-compared-with-a-constant-declared-as-a-long  rule: PTR-10, EXPR-8
+const long K = 300
+byte ^p
+byte n
+proc main()
+    p = 7
+    if p == K n = 1 end
+end
+;; error 6:10: Invalid pointer comparison
+
+;; case number-plus-a-constant-pointer  rule: PTR-3, CONST-3
+; the pointer moves by elements on both sides of +, also with a member of an enum as the number
+const word ^P = $9000
+enum Color
+    RED = 1
+    GREEN
+end
+byte n = 3
+word a
+word b
+word c
+word d
+proc main()
+    a = n + P
+    b = P + Color.GREEN
+    c = Color.GREEN + P
+    (P + Color.GREEN)^ = $1234
+    P[Color.RED] = $5678
+    d = (Color.GREEN + P)^ + (n + P - 2)^
+end
+;; expect a = $9006, b = $9004, c = $9004, d = $68AC
+;; writes $9002-$9005
+
+;; case constant-pointer-as-an-index  rule: ARR-9
+const byte ^P = 4096
+byte a[4]
+byte r
+proc main()
+    r = a[P]
+end
+;; error 5:11: Array index must be BYTE or WORD, not a pointer
+
+;; case long-index-of-a-pointer-in-a-field  rule: ARR-9
+struct S
+    byte ^q
+end
+S s1
+long l
+byte r
+proc main()
+    r = s1.q[l]
+end
+;; error 8:14: Array index must be BYTE or WORD, use LOWW() for a LONG value
+
+;; case constants-in-the-distance-of-a-pointer  rule: PTR-7, CONST-5
+; a constant is only a number there: this is no write to a constant
+const byte K = 3
+;; writes $9003-$9004
+proc main()
+    byte ^p = $9000
+    (p - -K)^ = 1
+    (p + ~K + 8)^ = 2
+end
+;; expect r = 1
+byte r = 1
+
+;; case constant-pointers-between-elements-of-four-bytes  rule: PTR-4
+const long ^P = $1003
+const long ^Q = $1001
+const word D = P - Q
+proc main()
+end
+;; error 3:18: The distance of the two pointers is no whole number of elements
+
+;; case caret-in-front-of-a-target  rule: PTR-1
+byte ^x = 0
+proc main()
+    ^x = 1
+end
+;; error 3:5: Expected identifier or '(' in assignment target
+
+;; case arrays-of-pointers-as-addresses  rule: PTR-3, PTR-4, PTR-7, ARR-23
+; the name of an array of pointers moves by pointers (2 bytes), not by the data behind them; also array fields and rows
+struct Big
+    byte a
+    word b
+    byte c
+end
+struct Holder
+    byte tag
+    word words[4]
+    byte ^ptrs[3]
+    Big ^bigs[3]
+    Big list[3]
+end
+byte ^table[4]
+Big ^bp[4]
+word ^wp[4]
+word grid[3][4]
+Holder h
+Holder ^hp
+word i, r[12]
+byte b1 = 11, b2 = 22, q[8]
+Big x = {1, 2, 3}, y = {4, 5, 6}
+proc main()
+    i = 2
+    hp = @h
+    h.words[1] = 1234
+    r[0] = table + 1 - @table[0]
+    r[1] = bp + i - @bp[0]
+    r[2] = @table[1] + 1 - @table[0]
+    r[3] = wp + 3 - wp
+    r[4] = h.words + 1 - @h.words[0]
+    r[5] = h.words + i - @h.words[0]
+    r[6] = h.ptrs + i - @h.ptrs[0]
+    r[7] = hp^.bigs + 1 - @h.bigs[0]
+    r[8] = hp^.list + i - @h.list[0]
+    r[9] = grid[1] + 2 - @grid[0][0]
+    r[10] = @grid[2] - @grid[0][0]
+    table[1] = @b1
+    table[2] = @b2
+    q[0] = (table + 1)^^
+    q[1] = (table + i)^^
+    table^ = @b2
+    q[2] = table[0]^
+    (table + 3)^ = @b1
+    q[3] = table[3]^
+    bp[1] = @x
+    bp[2] = @y
+    q[4] = (bp + 1)^^.a
+    q[5] = (bp + i)^^.c
+    h.ptrs[2] = @b2
+    q[6] = (hp^.ptrs + 2)^^
+    r[11] = (h.words + 1)^
+    q[7] = table[1]^ + (table[2])^
+end
+;; expect r = {1, 2, 2, 3, 1, 2, 2, 1, 2, 6, 8, 1234}, q = {11, 22, 22, 11, 1, 6, 22, 33}
+
+;; case address-of-a-pointer  rule: PTR-3, PTR-4, PTR-1
+; @p is the address of 2 bytes, and the data there are a pointer
+struct Rec
+    byte ^link
+    word n
+end
+Rec s
+byte ^p
+byte b = 5, r[3]
+word v, w, d[3]
+proc main()
+    p = @b
+    s.link = @b
+    d[0] = @p + 1 - @p
+    d[1] = @s.link + 1 - @s.link
+    w = @p
+    v = @p + 1
+    d[2] = v - w
+    r[0] = (@p)^^
+    (@p)^ += 1
+    p -= 1
+    r[1] = p == @b
+    r[2] = (@s.link)^^
+end
+;; expect d = {1, 1, 2}, r = {5, 1, 5}
+
+;; case address-of-a-pointer-minus-a-pointer  rule: PTR-4
+byte ^p
+word w
+proc main()
+    w = @p - p
+end
+;; error 4:12: Cannot subtract pointers of different types
+
+;; case distances-in-elements-of-several-sizes  rule: ADDR-5, EXPR-25
+; more than 255 elements, in both directions; 4 bytes are divided with shifts, 3 bytes with a routine
+struct Three
+    byte x
+    word y
+end
+long a[400]
+Three c[400]
+long ^p
+long ^q
+Three ^s
+Three ^t
+word i = 390
+word j = 5
+word r[4]
+proc main()
+    p = @a[i]
+    q = @a[j]
+    s = @c[i]
+    t = @c[j]
+    r[0] = p - q
+    r[1] = q - p
+    r[2] = s - t
+    r[3] = t - s
+end
+;; expect r = {385, -385, 385, -385}
+
+;; case pointer-minus-up-to-256-bytes  rule: PTR-3, EXPR-25
+; up to 255 the high byte needs only the borrow
+byte ^p = $1234
+byte ^q
+byte ^r
+byte ^s
+proc by_255()
+    q = p - 255
+end
+proc by_256()
+    r = p - 256
+end
+proc by_257()
+    s = p - 257
+end
+proc main()
+    by_255()
+    by_256()
+    by_257()
+end
+;; expect q = $1135, r = $1134, s = $1133
+;; code by_255 =1 \bDEX$
+
+;; case peek-of-the-sum-of-two-bytes  rule: FN-10, EXPR-3
+; the address has 16 bits: $F0 + $50 is $140
+byte far @$0140
+byte base = $F0
+byte i = $50
+byte r
+proc main()
+    far = 77
+    r = peek(base + i)
+end
+;; expect r = 77
+
+;; case pointer-minus-a-variable  rule: PTR-3, EXPR-25
+struct Three
+    byte x
+    word y
+end
+byte ^p = $2000
+word ^q = $2000
+Three ^s = $2000
+byte b = 200
+word w = 300
+byte ^p1
+byte ^p2
+word ^q1
+word ^q2
+Three ^s1
+proc main()
+    p1 = p - b
+    p2 = p - w
+    q1 = q - b
+    q2 = q - w
+    s1 = s - w
+    q = q - b
+    p = p - w
+end
+;; expect p1 = $1F38, p2 = $1ED4, q1 = $1E70, q2 = $1DA8, s1 = $1C7C, q = $1E70, p = $1ED4
+
+;; case byte-added-to-a-pointer  rule: PTR-3, ASSIGN-1
+byte ^p = $20F0
+word ^q = $20F0
+long ^s = $20F0
+byte b = 100
+proc main()
+    p += b
+    q += b
+    s = b + s
+    p -= b
+    p += b
+end
+;; expect p = $2154, q = $21B8, s = $2280
+
+
+;; case elements-at-the-end-of-a-page-behind-a-pointer  rule: PTR-15
+; a constant up to 255 is in Y, a larger one is added to the pointer
+byte data[300]
+word words[200]
+byte ^p = data
+word ^q = words
+byte r[4]
+word s[4]
+proc bytes()
+    r[0] = p[0]
+    r[1] = p[255]
+end
+proc main()
+    word i
+    for i = 0 to 300
+        data[i] = i
+    end
+    for i = 0 to 200
+        words[i] = i * 3
+    end
+    bytes()
+    r[2] = p[256]
+    r[3] = peek(p + 255)
+    s[0] = q[126]
+    s[1] = q[127]
+    s[2] = q[128]
+    s[3] = q[199]
+end
+;; expect r = {0, 255, 0, 255}, s = {378, 381, 384, 597}
+;; code bytes =1 \bLDY #\$FF$
+
+;; case two-indices-behind-a-pointer  rule: PTR-3, PTR-7, PTR-14
+byte data[60]
+byte ^p = data
+byte ^pa[3] = {@data[5], @data[20], @data[40]} #ZP
+byte i = 3
+byte j = 10
+byte k = 2
+byte r[4]
+proc main()
+    byte n
+    for n = 0 to 60
+        data[n] = n + 100
+    end
+    r[0] = (p + i + j)^
+    r[1] = pa[k]^
+    r[2] = (pa[k] + i)^
+    r[3] = (pa[k] + 7)^
+end
+;; expect r = {113, 140, 143, 147}
+
+;; case variable-that-is-an-address-with-an-index  rule: FN-7, FN-10
+; outside of loops an element of one byte is reached with its index in Y
+byte data[300]
+byte i = 200
+byte r
+proc read()
+    r = peek(data + i)
+end
+proc write()
+    poke(data + i, 9)
+end
+proc main()
+    write()
+    read()
+end
+;; expect r = 9
+;; code read =1 \bLDA _DATA,Y$
+;; code write =1 \bSTA _DATA,Y$
+
+;; case variable-read-through-a-pointer-by-its-next-assignment  rule: PTR-2, ADDR-1
+; x = 5 stays because p points to x; nothing can read y between its two assignments
+byte r, s
+byte g = 7
+proc main()
+    byte x
+    byte y
+    byte ^p = @x
+    byte ^q = @g
+    x = 5
+    x = p^ + 1
+    y = 9
+    y = q^ + 1
+    r = x
+    s = y
+end
+;; expect r = 6
+;; expect s = 8
+;; code MAIN =1 #\$05
+;; code MAIN =0 #\$09
+
+;; case index-of-a-pointer-in-a-field-or-an-element  rule: PTR-15, ARR-8
+; One byte in memory goes into Y, also when it has no name of its own
+struct Pos
+    byte x
+    byte y
+end
+byte data[5] = {10, 20, 30, 40, 50}
+byte places[3] = {4, 1, 2}
+Pos at = {3, 1}
+byte ^p = @data #ZP
+word w = 258
+byte r, s, t
+proc main()
+    r = p[at.x]
+    s = p[places[1]]
+    p[at.y] = 7
+    t = p[low(w)]
+end
+;; expect r = 40
+;; expect s = 20
+;; expect data = {10, 7, 30, 40, 50}
+;; expect t = 30
+;; code MAIN =3 LDA \(_P\),Y
+;; code MAIN =1 STA \(_P\),Y
+
+;; case sums-with-the-address-of-a-routine  rule: ADDR-1, ADDR-5
+long la[80]
+word w, r1, r2
+byte r3, r4, r5
+proc f()
+    w += 1
+end
+proc main()
+    la[0] = 7
+    la[1] = 9
+    w = 4
+    r1 = @f + 1 + w
+    r3 = r1 - w - 1 == @f
+    w = @f
+    r4 = la[w == @f]                    ; 1
+    r2 = la[(w == @f) + (@f == w) - 2]  ; 0
+    r5 = peek(@f + (w - @f)) != 0       ; the first instruction of f is no BRK
+end
+;; expect r3 = 1, r4 = 9, r2 = 7, r5 = 1
+
+;; case negative-distance-of-pointers-to-structs-of-3-bytes  rule: PTR-4
+struct Rec
+    byte a
+    word v
+end
+Rec s[6]
+Rec ^p, ^q
+word d1, d2, d3
+long l
+proc main()
+    p = @s[2]
+    q = @s[5]
+    d1 = p - q
+    d2 = q - p
+    p = @s[4]
+    d3 = p - q
+    l = @s[0] - @s[1]
+end
+;; expect d1 = $FFFD, d2 = 3, d3 = $FFFF
+
+;; case sums-with-a-known-distance-in-a-long  rule: EXPR-3, PTR-4
+; A distance is a word, the sum with it is computed in 32 bits: 3 - 4 is -1, 2 + $FFFE is $10000
+word a[8]
+const long data[2] = {@a[3] - @a - 4, 2 + (@a[3] - @a[5])}
+const word words[2] = {@a[3] - @a - 4, 7}
+long below, carry, difference, first, second, negated, quotient, small
+word narrow, in_words
+byte equal
+proc main()
+    byte i = 0
+    below = @a[3] - @a - 4
+    carry = 2 + (@a[3] - @a[5])
+    difference = (@a[3] - @a) - (@a[5] - @a)
+    narrow = (@a[3] - @a) - (@a[5] - @a)
+    first = data[i]
+    second = data[i + 1]
+    equal = below == @a[3] - @a - 4
+    negated = -(@a[3] - @a - 4)
+    quotient = (@a[3] - @a - 4) / 65536
+    small = -(@a[3] - @a + 4)
+    in_words = words[i]
+end
+;; expect below = $FFFFFFFF, carry = $10000, difference = $FFFFFFFE, narrow = $FFFE, first = $FFFFFFFF, second = $10000, equal = 1
+;; expect negated = 1, quotient = $FFFF, small = -7, in_words = $FFFF
+
+;; case sum-below-0-with-a-known-distance-in-a-byte-of-constant-data  rule: ADDR-6, TYPE-6
+word a[8]
+const byte data[2] = {@a[3] - @a - 4, 7}
+byte r
+proc main()
+    byte i = 1
+    r = data[i]
+end
+;; error 2:34: Constant value 65535 (0xFFFF) does not fit in BYTE (0-255)
+
+;; case sums-with-the-distance-of-two-variables  rule: EXPR-3, PTR-4, ADDR-6
+; The linker computes the same as the program
+byte x[4]
+byte y[5]
+byte z[6]
+const long data[1] = {@x - @y + 65535}
+word xy, yx, zy
+long sum
+byte forward, backward, in_data, two, member
+proc main()
+    byte i = 0
+    xy = @x - @y
+    yx = @y - @x
+    zy = @z - @y
+    sum = @x - @y + 65535
+    forward = sum == xy + 65535
+    sum = @y - @x - 65535
+    backward = sum == yx - 65535
+    in_data = data[i] == xy + 65535
+    two = (@x - @y) - (@z - @y) == xy - zy
+    sum = (@x - @y) - (@z - @y)
+    member = sum == xy - zy
+end
+;; expect forward = 1, backward = 1, in_data = 1, two = 1, member = 1
+
+;; case sums-with-the-distance-of-elements-of-two-arrays  rule: EXPR-3, PTR-4, ADDR-6
+; Each distance is a word (one of the two directions is above $8000), what is computed with it has 32 bits
+byte x[4]
+byte y[5]
+word a[8]
+word xy, yx, far
+long sum
+byte offsets, forward, backward, negated, from_number, minus_number, plus_number, twice, together
+proc main()
+    xy = @x - @y
+    yx = @y - @x
+    far = @x[2] - @y[1]
+    sum = @x[2] - @y[1] + 65535
+    offsets = sum == far + 65535
+    sum = (@x - @y) - (@y - @x)
+    forward = sum == xy - yx
+    sum = (@y - @x) - (@x - @y)
+    backward = sum == yx - xy
+    sum = -(@x[2] - @y[1] - 4)
+    negated = sum == 4 - far
+    sum = (@a[3] - @a) - (@x - @y)
+    from_number = sum == 3 - xy
+    sum = (@x - @y) - (@a[3] - @a)
+    minus_number = sum == xy - 3
+    sum = (@x - @y) + (@a[3] - @a)
+    plus_number = sum == xy + 3
+    sum = (@x - @y) + (@x - @y)
+    twice = sum == xy + xy
+    sum = (@x - @y) + (@y - @x)
+    together = sum == 65536
+end
+;; expect offsets = 1, forward = 1, backward = 1, negated = 1, from_number = 1, minus_number = 1, plus_number = 1, twice = 1, together = 1
+
+;; case places-behind-a-constant-pointer-are-numbers  rule: ADDR-6, PTR-3
+; in the code, too: no sum for the assembler
+struct Pos
+    byte x
+    word y
+end
+const Pos ^SCREEN = $9610
+word place
+byte r
+proc main()
+    place = @SCREEN^.y
+    SCREEN^.x = 3
+    SCREEN[1].x = 4
+    r = SCREEN[1].x + SCREEN^.x
+end
+;; expect place = $9611, r = 7
+;; writes $9610, $9613
+;; code main =0 \$9610\+
+;; code main =1 #\$11\b
+
+;; case distance-of-elements-of-two-arrays  rule: PTR-4, ADDR-5
+; It counts words, also when only the linker knows the places
+word wa[4], wb[4]
+word w = 2
+word d
+byte r1, r2, r3
+word r4, r5
+proc main()
+    word ^p = @wa[1]
+    wa[2] = 1234
+    d = @wa[3] - @wb[0]
+    r1 = @wb[0] + d == @wa[3]
+    r2 = (@wb + w) - @wb == 2
+    r4 = p + 1                          ; the address of wa[2]
+    r3 = r4 == @wa[2]
+    r5 = wa + 2
+    r5 = r5 == r4
+end
+;; expect r1 = 1, r2 = 1, r3 = 1, r5 = 1
+
+;; case field-far-behind-a-pointer  rule: PTR-15, PTR-14
+; Y reaches the bytes 0 to 255 behind a pointer: 85 * 3 = 255 is one byte too far for a word, 36 * 7 + 1 = 253 for a long
+struct Three
+    word v
+    byte b
+end
+struct Seven
+    byte a
+    long v
+    word x
+end
+Three t[87]
+Seven s[38]
+word w1, w2
+long l1, l2
+byte n
+proc main()
+    Three ^p = @t[0], ^q = @t[1]
+    Seven ^r = @s[0]
+    p[85].v = $1234
+    w1 = p[85].v
+    q[84].b = 7
+    q[0].v = p[85].v
+    w2 = t[1].v
+    n = t[85].b
+    r[36].v = $11223344
+    l1 = r[36].v
+    r[1].v = r[36].v + 1
+    l2 = s[1].v
+end
+;; expect w1 = $1234, w2 = $1234, n = 7
+;; expect l1 = $11223344, l2 = $11223345
+
+;; case fields-of-two-pointers-with-other-offsets  rule: PTR-2, EXPR-3
+struct Head
+    byte h
+    word v
+    byte b
+end
+Head s = {1, $0203, 4}
+Head t = {5, $0607, 8}
+word w = $1122
+word r1, r2, r3
+proc main()
+    Head ^p = @s, ^q = @t
+    word ^x = @w
+    r1 = p^.v + q^.b                    ; $0203 + 8
+    p^.v = x^
+    r2 = s.v
+    x^ = q^.v
+    r3 = w
+end
+;; expect r1 = $020B, r2 = $1122, r3 = $0607
+
+;; case element-behind-the-exclusive-or-of-words  rule: EXPR-16, ARR-7
+; The address of the element is computed while the left side waits; the next statement can use it again
+struct Rec
+    byte a
+    word v
+    long l
+end
+Rec recs[50]
+word w1 = $00FF, r1, r2
+long l1 = $FFFFFFFF, l2 = $0F0F0F0F, r3, r4
+proc main()
+    byte i = 40
+    recs[i].v = 1000
+    recs[i].l = 5
+    r1 = (w1 ^ 3) + recs[i].v           ; $FC + 1000
+    recs[i].v = 7
+    r2 = recs[40].v
+    r3 = (l1 ^ l2) + recs[i].l          ; $F0F0F0F0 + 5
+    recs[i].l = 9
+    r4 = recs[40].l
+end
+;; expect r1 = 1252, r2 = 7, r3 = $F0F0F0F5, r4 = 9
+
+;; case constant-pointers-to-overlapping-data  rule: UNION-1, CONST-3, PTR-13
+; No byte is overwritten before it is read
+long there @$0610
+const long ^NEXT = $0611
+const long ^BACK = $060F
+long r1, r2
+proc main()
+    BACK^ = 0
+    there = $11223344
+    NEXT^ = there
+    r1 = NEXT^
+    there = $55667788
+    BACK^ = there
+    r2 = BACK^
+end
+;; expect r1 = $11223344, r2 = $55667788
+;; writes $060F-$0614
+
+;; case words-one-byte-apart-at-the-limit-of-a-page  rule: PTR-2, CONST-3
+; $1000 is written while the word at $0FFF is still read: both bytes are read first.
+const word ^HIGHER = $1000
+const word ^LOWER = $0FFF
+word r
+proc main()
+    LOWER^ = $1234
+    HIGHER^ = LOWER^
+    r = HIGHER^
+end
+;; expect r = $1234
+;; writes $0FFF-$1001
+
+;; case offset-that-is-negative-in-16-bits  rule: PTR-3, EXPR-5, CONST-12
+; ~2 and 65533 are -3 in 16 bits, also for elements with 2 bytes; the pointer of a variable moves in the same way
+byte r1, r2, r3
+word w1, w2
+byte a[8] = {1, 2, 3, 4, 5, 6, 7, 8}
+word e[4] = {100, 200, 300, 400}
+byte ^p = @a[7]
+proc main()
+    r1 = (@a[3] + ~2)^
+    (@a[5] + 65533)^ = 33
+    w1 = (@e[3] + ~1)^
+    w2 = (@e[2] - ~0)^
+    r2 = (p + ~2)^
+    p = @a[4] + ~1
+    r3 = p^
+end
+;; expect r1 = 1, w1 = 200, w2 = 400, r2 = 5, r3 = 33, a = {1, 2, 33, 4, 5, 6, 7, 8}
+
+;; case offset-that-depends-on-the-width  rule: EXPR-5, CONST-13
+; -5 >> 14 is $FFFB >> 14 = 3 in the 16 bits of an offset
+const byte ^PAGE = $0600
+byte a[8] = {1, 2, 3, 4, 5, 6, 7, 8}, r
+byte ^q1 = PAGE + (-5 >> 14), ^q2 = (-5 >> 14) + PAGE
+proc main()
+    r = (@a[0] + (-5 >> 14))^
+end
+;; expect r = 4, q1 = $0603, q2 = $0603
+
+;; case offset-that-divides-by-zero-in-its-width  rule: EXPR-5, CONST-14, CONST-13
+; -5 >> 20 is 0 in 16 bits; also in a procedure that nothing calls
+byte ^p, r
+proc unused()
+    r = (p + 5 / (-5 >> 20))^
+end
+proc main()
+end
+;; error 4:16: Division by zero in constant expression
+
+;; case constant-that-changes-one-byte-of-a-value-behind-a-pointer  rule: EXPR-1, PTR-2
+; The bytes that stay are left out: Y begins at the first one that changes, also when it is the third or the last one.
+long la[4] = {1, 2, 3, $00FF0004}
+word wa[2] = {1, 2}
+long ^pl = @la[0]
+word ^pw = @wa[0]
+byte i = 1
+proc main()
+    pl^ ^= 65536
+    pl[1] |= $01000000
+    pl[i + 1] ^= $100
+    pl[3] &= $FF00FFFF
+    pw^ |= $0100
+    pw[i] ^= $8000
+end
+;; expect la = {65537, $01000002, $103, 4}, wa = {$0101, $8002}
+
+;; case address-far-behind-an-array  rule: PTR-3
+; Where such a pointer leads is not defined, but the program can be linked.
+byte a[8], r
+byte never = 0
+proc main()
+    if never
+        r = (@a[3] + 39700)^
+        (@a[3] + 60000)^ = r
+        (@a[3] - 25500)^ = r
+    end
+end
+;; expect never = 0
+
+;; case address-far-in-front-of-a-variable-in-zero-page  rule: PTR-3, ADDR-6
+; Where such a pointer leads is not defined, but the program can be linked, and the distance is right.
+byte a[4] #ZP
+byte r = 0, i
+word w, d1, d2
+byte never = 0
+const word FAR_AWAY[2] = {@a - 200, @a + 60000}
+struct Place
+    byte kind
+    word where
+end
+const Place BEFORE = {1, @a - 200}
+word d3, d4, d5
+proc distance(word where)
+    d4 = w - where
+end
+proc main()
+    w = @a
+    d1 = w - FAR_AWAY[0]
+    d2 = FAR_AWAY[1] - w
+    d3 = w - BEFORE.where
+    distance(@a - 200)
+    d5 = @a + 200 - w
+    if never
+        r = (@a - 200)^
+        (a - 200)^ = r
+        poke(@a - 200, peek(@a - 201))
+        for i = 0 to 9
+            r += (@a - 200 + i)^
+            (a + i - 200)^ = r
+        end
+    end
+end
+;; expect d1 = 200, d2 = 60000, d3 = 200, d4 = 200, d5 = 200
+
+;; case address-behind-the-end-of-the-zero-page-or-of-the-memory  rule: PTR-3, ADDR-6
+; Where such an address leads is not defined, but the program can be linked.
+byte a[4] #ZP
+byte m[2][3] = {{1, 2, 3}, {4, 5, 6}} #ZP
+word wm[2][3] #ZP
+byte outside #BSS
+byte i = 1, j = 2, r = 0, right
+byte never = 0
+const word AWAY[1] = {@outside + 32000}
+proc main()
+    right = m[i][j - 1] + m[i - 1][j]
+    if never
+        r = (@a + 200)^
+        r += a[i + 200]
+        a[i + 200] = 1
+        r += m[i + 1][j + 125]
+        wm[i + 60][j + 60] = r
+        r += (@outside + 32000)^
+        r += peek(@a + 200)
+        for i = 0 to 9
+            r += (@a + 200 + i)^
+            r += a[i + 200]
+            wm[1][i + 100] = 5
+        end
+    end
+end
+;; expect right = 8, m = {1, 2, 3, 4, 5, 6}
+
+;; case addresses-at-both-ends-of-the-memory  rule: PTR-3, EXPR-5
+; An address has 16 bits: behind $FFFF comes 0.
+word high[2] @ $FFE0
+word low @ $0004
+byte first @ $0002
+word r1, r2, r3
+word i = 1
+const word BEHIND[1] = {@high + 18}
+word zero @ $0000
+word r4
+proc main()
+    low = $1234
+    zero = $5678
+    r4 = (high + 16)^
+    r1 = (high + 18)^
+    r2 = (high + 17 + i)^
+    (@first + 65532 + 6)^ = $56
+    r3 = (@first - 3 + 5)^
+    r3 += (@high[1] + 17)^ - BEHIND[0]
+end
+;; expect r1 = $1234, r2 = $1234, r3 = $12A8, r4 = $5678
+;; writes $0000-$0001, $0004-$0005
+
+;; case index-far-behind-a-constant-address  rule: PTR-3, EXPR-5
+; The compiler knows the address and the distance, the program only adds the index.
+const byte ^ BEGIN = $0600
+byte first @ $0600
+byte data[4] @ $8600
+byte i = 2
+byte r1, r2
+proc main()
+    data[2] = 7
+    r1 = (BEGIN + i + $8000)^
+    (@first + i + $8001)^ = 9
+    r2 = data[3]
+end
+;; expect r1 = 7, r2 = 9
+;; writes $8602-$8603
+
+;; case addresses-of-variables-that-overlap  rule: PTR-2, PTR-3
+; The compiler knows these addresses: both bytes are read before one of them is overwritten.
+word w[3] @ $0610
+word x @ $0611
+word z @ $0612
+word i = 1
+word r1, r2, r3, r4
+proc fill()
+    w[0] = $1101
+    w[1] = $2202
+    w[2] = $3305
+end
+proc main()
+    fill()
+    (@w[1])^ = x            ; x is $0211
+    r1 = w[1]
+    fill()
+    (w + 1)^ = x
+    r2 = w[1]
+    fill()
+    (w + i)^ = x
+    r3 = w[1]
+    fill()
+    x = (@z - 1)^           ; $1101
+    r4 = x
+end
+;; expect r1 = $0211, r2 = $0211, r3 = $0211, r4 = $1101
+;; writes $0610-$0615
+
+;; case address-of-a-field-beside-the-union  rule: UNION-1, PTR-2
+; (@u.in.q)^ is the field u.in.q: it shares a byte with u.w
+struct Inner
+    byte p
+    word q
+end
+union Both
+    Inner x
+    word w
+    long l
+end
+Both u
+word r1, r2
+proc main()
+    u.w = $1234
+    (@u.x.q)^ = u.w
+    r1 = u.x.q
+    u.w = $5678
+    u.x.q = (@u.w)^
+    r2 = u.x.q
+end
+;; expect r1 = $1234, r2 = $5678
+
+;; case long-fields-of-two-structs-with-other-offsets  rule: STRUCT-8
+; Fields of different variables never share a byte: they are copied without a detour.
+struct Late
+    byte b
+    long l
+end
+struct Early
+    long l
+    byte b
+end
+Late t = {1, 0}
+Early v = {123456, 2}
+proc main()
+    t.l = v.l
+end
+;; expect t = {byte 1, long 123456}, v = {long 123456, byte 2}
+
+;; case long-fields-behind-two-pointers-with-other-offsets  rule: PTR-2, STRUCT-8
+; Two pointers do not point into one value (as in C): the copy goes from byte to byte.
+struct Late
+    byte b
+    long l
+end
+struct Early
+    long l
+    byte b
+end
+Late t = {1, 0}
+Early v = {123456, 2}
+Late ^p = @t
+Early ^q = @v
+proc main()
+    p^.l = q^.l
+end
+;; expect t = {byte 1, long 123456}, v = {long 123456, byte 2}
+
+;; case word-in-an-array-at-the-same-address  rule: DECL-4, ARR-7
+; Variables at fixed addresses that share bytes with an element whose index is known only at run time.
+struct Three
+    word w
+    byte b
+end
+word wa[4] @ $0600
+word single @ $0603
+Three many[3] @ $0600
+word r1, r2
+byte i, j
+proc main()
+    j = 1
+    i = 1
+    wa[1] = $1234
+    single = wa[j]
+    r1 = single
+    wa[1] = $5678
+    many[i].w = wa[j]
+    r2 = many[1].w
+end
+;; expect r1 = $1234, r2 = $5678
+;; writes $0600-$0608
+
+;; case peek-at-a-negated-variable  rule: FN-10, EXPR-15
+; -w is a value, not the address of w.
+word w = -$0600
+word v = ~$0601
+byte a, b, c
+proc main()
+    poke($0600, 11)
+    poke($0601, 22)
+    a = peek(-w)
+    b = peek(~v)
+    poke(-w, a + b)
+    c = peek($0600)
+end
+;; expect a = 11, b = 22, c = 33
+;; writes $0600-$0601
+
+;; case peek-with-a-word-variable-and-an-offset  rule: FN-10, PTR-14
+; A WORD in zero page is a pointer for peek() and poke(): alone, with a constant up to 255, or with a BYTE variable; with everything else the address
+; is computed.
+byte data[320] @ $0600
+word w = $0600
+word far = $0600 #BSS
+word v = 300
+byte b = 100
+byte r[9]
+
+proc main()
+    byte n
+    for n = 0 to 200
+        data[n] = n
+    end
+    data[255] = 7
+    data[256] = 8
+    data[300] = 9
+    r[0] = peek(w)
+    r[1] = peek(w + 255)
+    r[2] = peek(w + 256)
+    r[3] = peek(w + b)
+    r[4] = peek(w + v)
+    r[5] = peek(w + b * 3)
+    r[6] = peek(far + 1)
+    r[7] = peek(far + b)
+    poke(far, 5)
+    r[8] = peek(far)
+end
+;; expect r = {0, 7, 8, 100, 9, 9, 1, 100, 5}
+;; writes $0600-$073F
+
+;; case peek-in-front-of-a-word-variable  rule: FN-10, CONST-1
+; A negative constant is no offset for a pointer in zero page.
+const word BACK = -1
+word w = $0601
+byte r1, r2
+proc main()
+    poke($0600, 33)
+    r1 = peek(w + (-1))
+    r2 = peek(w + BACK)
+end
+;; expect r1 = 33, r2 = 33
+;; writes $0600
+
+;; case high-bytes-of-a-long-behind-a-pointer  rule: PTR-2, EXPR-16
+; A comparison begins with the last byte.
+struct Two
+    long a
+    long b
+end
+Two s = {1, $12345678}
+Two ^p = @s
+long r, q, l = $12345679
+word w = $5678
+byte c1, c2, c3, c4
+proc main()
+    r = p^.b & $FFFFFF00
+    q = p^.b & $FF000000
+    c1 = p^.b < l
+    c2 = p^.b == l
+    c3 = loww(p^.b) >= w
+    c4 = highw(p^.b) < w
+end
+;; expect r = $12345600, q = $12000000, c1 = 1, c2 = 0, c3 = 1, c4 = 1
+
+;; case distance-of-constant-pointers-in-a-larger-expression  rule: PTR-3, PTR-4
+; The distance is a number and no pointer: it is known when the program is compiled, also beside a variable.
+const word ^SCREEN = $0610
+const word ^TOP = $0600
+byte b = 3
+byte table[12]
+word r1, r2
+byte r3
+proc main()
+    table[11] = 7
+    r1 = SCREEN - TOP + b
+    r2 = (SCREEN - TOP) * b
+    r3 = table[b + (SCREEN - TOP)]
+end
+;; expect r1 = 11, r2 = 24, r3 = 7
+;; code main =0 (SBC|LSR|ROR)
+;; code main =1 (LDX|LDY) _B
+;; code main =1 _TABLE\+8

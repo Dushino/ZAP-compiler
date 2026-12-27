@@ -122,7 +122,10 @@ def all_checks() -> list[Check]:
         Check("faults", "condition4", [[PY, "tests/measure/measure.py", "faults", "--suite", "cases", "--count", "{count}", "--seed", "{seed}"]],
               quick=40, count=300, judge=judge_faults),
         *(Check(f"random-{profile}", "condition5", [[PY, "tests/check_reference.py", "--random", "{count}", "--seed", "{seed}", "--profile", profile]],
-                quick=25, count=250) for profile in ("all", "loops", "switch", "flow")),
+                quick=25, count=250) for profile in ("all", "loops", "switch", "flow", "parts")),
+        Check("random-constants", "condition5", [[PY, "tests/check_reference.py", "--random", "{count}", "--seed", "{seed}", "--profile", "constants"]],
+              quick=2000, count=20000),
+        Check("statements", "condition5", [[PY, "tests/check_statements.py", "--count", "{count}", "--seed", "{seed}"]], quick=1000, count=0),
         Check("damage", "condition6", [[PY, "tests/check_damage.py", "--count", "{count}", "--seed", "{seed}"]], quick=2, count=8),
         Check("invariance", "condition6", [[PY, "tests/check_invariance.py"]], quick=0),
         Check("invariance-zero-page", "condition6", [[PY, "tests/check_invariance.py", "--change", "zero-page", "--zpstart", "0x82,180,205,225,240"]]),
@@ -258,10 +261,10 @@ def main() -> int:
         ok, summary, seconds = run(check, commands_of(check, options.quick, seed), OUT / "certify" / f"{check.name}.txt")
         results[check.name] = (ok, summary, seconds)
         print(f"{'✅' if ok else '❌'} {check.name:<22} {seconds:>6.0f} s  {summary}", flush=True)
-        if check.count:
+        if any("{seed}" in part for command in check.commands for part in command):
             count = check.quick if options.quick and check.quick else check.count
-            state["next"][check.name] = seed + count
-            if check.group == "condition5":
+            state["next"][check.name] = seed + max(count, 1)
+            if check.name.startswith("random-") and check.name != "random-constants":        # (these programs have one statement)
                 since = state["random"].setdefault(version, {"programs": 0, "since": datetime.date.today().isoformat()})
                 since["programs"] += count if ok else 0
             STATE.write_text(json.dumps(state, indent=1), encoding="utf-8")

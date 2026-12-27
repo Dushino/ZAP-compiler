@@ -8,6 +8,19 @@ proc main()
 end
 ;; error 4:5: Expression too complex: 17 values wait for the right operand at the same time, the limit is 16. Store a part of it in a variable.
 
+;; case upper-word-of-a-value-shifted-into-the-same-value  rule: FN-4, EXPR-17
+; The zeros go into the bytes that are read.
+long a[3] = {1, $AABBCCDD, 3}
+long b = $11223344, c = $11223344, d = $11223344, e = $11223344
+proc main()
+    a[1] = highw(a[1]) << (256 & 15)
+    b = highw(b) << 8
+    c = high(c) << 16
+    d = highw(d) >> 4
+    e = loww(e) << 16
+end
+;; expect a = {1, $AABB, 3}, b = $112200, c = $330000, d = $112, e = $33440000
+
 ;; case right-side-only-when-needed  rule: EXPR-22
 byte calls = 0, yes = 1, no = 0
 byte after_and, after_or, both
@@ -92,6 +105,24 @@ proc main()
     leave()
 end
 ;; expect b = 7, a = {1, 9, 3, 4}, d = 1
+
+;; case parenthesis-in-the-line-below-a-name  rule: LEX-13
+; It does not belong to the name: leave without parentheses is no call, and no target of an assignment.
+byte ^p
+proc leave()
+end
+proc main()
+    leave
+    (p)^ = 9
+end
+;; error 7:5: Expected '=', got '('
+
+;; case compound-assignment-instead-of-a-value  rule: ASSIGN-1
+byte b
+proc main()
+    b = += 1
+end
+;; error 3:9: Expected expression, got '+='
 
 ;; case parenthesis-behind-an-element-in-one-line  rule: LEX-13
 ; Only a ( right behind a name is a call: behind a[0] or f(1) a new statement begins.
@@ -196,6 +227,120 @@ proc main()
     la = -200 >> (5 << 1000)
 end
 ;; error 4:21: Constant value with 1003 bits does not fit in LONG
+
+;; case negative-count-that-depends-on-the-width  rule: EXPR-18, CONST-13, EXPR-17
+; -5 | 1 is -5; 200 % 251 or 200 % 65531 is 200: the counts are 200 - 300 (more than 16 bits, all of them fall out) and 200 - 198
+word w, x, y
+proc main()
+    w = 9 x = 9
+    w >>= 200 % (-5 | 1) - 300
+    y = x >> (200 % (-5 | 1) - 198)
+    x = x << (200 % (-5 | 1) - 300)
+end
+;; expect w = 0, x = 0, y = 2
+
+;; case constant-computed-in-the-width-of-the-whole-expression  rule: CONST-13, EXPR-3
+; 255 / -100 is 255 / 156 = 1 in 8 bits, but 255 / 4294967196 = 0 in the 32 bits of 70000; a comparison, an operand of ! && || and
+; low() … have their own width: -5 >> 1 is 125 in 8 bits, -5 >> 8 is 0 there, -300 / 1 is $FED4.  In a const, a list and a statement alike.
+const byte NARROW = 1 << (255 / -100)
+const byte WIDE = (1 << (255 / -100)) + 70000 - 70000
+const word EQUAL = (-5 >> 1) == 125
+const long LIST[3] = {high(-300 / 1), !(-5 >> 8), (-5 >> 8) || 0}
+byte r[3], b, c
+word w = (-5 >> 1) == 125, v
+long l0, l1, l2
+proc main()
+    r[0] = NARROW r[1] = WIDE r[2] = EQUAL
+    l0 = LIST[0] l1 = LIST[1] l2 = LIST[2]
+    b = 1 << (255 / -100)
+    c = (1 << (255 / -100)) + 70000 - 70000
+    v = (-5 >> 1) == 125
+end
+;; expect r = {2, 1, 1}, l0 = $FE, l1 = 1, l2 = 0, b = 2, c = 1, w = 1, v = 1
+
+;; case overflow-of-a-constant-that-depends-on-the-width  rule: CONST-13, TYPE-6
+; -5 >> 1 is 32765 in 16 bits: as at run time the product has only 16 bits.
+word w
+proc main()
+    w = ((-5 >> 1) * 1000) / 1000
+end
+;; error 4:20: Constant value 32765000 (0x1F3F448) does not fit in WORD (0-65535)
+
+;; case overflow-of-such-a-part-of-an-expression  rule: CONST-13, TYPE-8
+; 32765000 modulo 65536 is 62536; (125 + 200) modulo 256 is 69, also as the bound of a loop
+word w, one = 1
+byte b, n
+proc main()
+    byte i
+    w = one + ((-5 >> 1) * 1000) / 1000
+    b = low(one) - ((-5 >> 1) + 200)
+    n = 0
+    for i = 0 to (-5 >> 1) + 200
+        n += 1
+    end
+end
+;; expect w = 63, b = 188, n = 69
+
+;; case negative-number-divided-by-one-as-a-count  rule: CONST-13, EXPR-17
+; ~100000 / 1 is 4294867295 and no negative number, so is (~100 % 256) ^ ~2 in 32 bits: all bits fall out
+word w = 1
+byte r = 2, b = 3
+long l = 4
+proc main()
+    if w > ((-255 >> (~100000 / 1)) * 2)
+        r = 1
+    end
+    l = b << ((~100 % 256) ^ ~2)
+end
+;; expect r = 1, l = 0
+
+;; case count-far-above-the-width-of-a-negative-constant  rule: EXPR-17, CONST-13
+long l = 7
+proc main()
+    l = l - (-256 >> $80000000)
+end
+;; expect l = 7
+
+;; case second-operand-that-is-not-needed-in-a-constant  rule: EXPR-22, CONST-13
+; -5 >> 8 is 0 in 8 bits
+const byte YES = 1 || 5 / (-5 >> 8), NO = 0 && 5 % (-5 >> 8)
+byte r1 = YES, r2 = NO
+proc main()
+end
+;; expect r1 = 1, r2 = 0
+
+;; case operands-of-constant-operators-in-their-own-width  rule: EXPR-14, EXPR-9, CONST-13
+; -5 >> 8 is 0 in 8 bits and -1 is 255; 0 / 70000 counts as 0 in 8 bits: (0 | -5) / 2 is 251 / 2; ~$FFFFFFF0 is 15 in 32 bits
+byte both = 1 && (-5 >> 8), same = 255 == -1, half = (0 / 70000 | -5) / 2
+long l = ~$FFFFFFF0 / 3
+proc main()
+end
+;; expect both = 0, same = 1, half = 125, l = 5
+
+;; case truth-of-a-negative-constant-above-32-bits  rule: EXPR-14
+byte r1 = !(-5 << 40), r2 = (-5 << 40) && 1
+proc main()
+end
+;; expect r1 = 0, r2 = 1
+
+;; case condition-that-divides-by-zero-in-its-width  rule: CONST-14, CONST-13
+byte r
+proc main()
+    if 5 / (-5 >> 8)
+        r = 1
+    end
+end
+;; error 3:10: Division by zero in constant expression
+
+;; case part-that-divides-by-zero-is-no-error  rule: CONST-13
+; as every division at run time: it is never executed here
+byte r = 1, b = 0
+proc main()
+    if b
+        r = b ^ 5 / (-5 >> 8)
+    end
+end
+;; expect r = 1
 
 ;; case division-by-a-constant-above-32-bits  rule: EXPR-8, CONST-13
 word w
@@ -303,7 +448,7 @@ end
 
 ;; case expression-with-1001-operators  rule: PROG-8
 ; Every operator is a level of recursion in the compiler.
-const word K = 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
+const word K = 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + (1 + 1) + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
 proc main()
 end
 ;; error 2:16: Expression has more than 1000 operators: store a part of it in a variable
@@ -324,7 +469,7 @@ word r
 proc main()
     r = loww(w)
 end
-;; error 4:9: LOWW() requires a LONG argument
+;; error 4:14: LOWW() requires a LONG argument
 
 ;; case low-word-of-a-small-constant-as-an-argument  rule: FN-4
 ; The width of the constant decides: 7 is a byte, also where the value is only passed on.
@@ -335,13 +480,13 @@ end
 proc main()
     r = first(1, loww(7))
 end
-;; error 7:18: LOWW() requires a LONG argument
+;; error 7:23: LOWW() requires a LONG argument
 
 ;; case high-word-of-a-small-constant-in-an-initializer  rule: FN-4
 word g = highw(1000)
 proc main()
 end
-;; error 1:10: HIGHW() requires a LONG argument
+;; error 1:16: HIGHW() requires a LONG argument
 
 ;; case constant-condition-above-32-bits  rule: EXPR-8
 ; A constant condition is a constant part of its own: at most 32 bits.
@@ -732,7 +877,7 @@ end
 const byte K = 5 % 0
 proc main()
 end
-;; error 1:12: Modulo by zero in constant expression
+;; error 1:18: Modulo by zero in constant expression
 
 ;; case constant-comparisons  rule: EXPR-11, CONST-13
 ; Comparisons of constants are 1 or 0; a negative constant is compared with its bit pattern: -1 < 5 is 255 < 5.
@@ -1032,6 +1177,32 @@ proc main()
 end
 ;; expect s_less = 1, b_less = 0, b_not_less = 0, s_ge = 0, b_ge = 1
 
+;; case shift-of-a-part-of-an-address  rule: EXPR-17, FN-1
+; a number that only the linker knows is shifted in the variable, without MATH0
+byte a[3]
+word lo, hi
+long l, m, x, y
+byte r
+proc main()
+    l = low(@a) << 3
+    m = high(@a) << 17
+    lo = low(@a)
+    hi = high(@a)
+    x = lo
+    x *= 8
+    y = hi
+    y *= $20000
+    r = (l == x) + 2 * (m == y)
+    l = 0
+    m = 0
+    x = 0
+    y = 0
+    lo = 0
+    hi = 0
+end
+;; expect r = 3, l = 0, m = 0
+;; code main =0 MATH0
+
 ;; case byte-shifted-by-a-byte-count  rule: EXPR-17
 byte b = 3, big = $81, two = 2, zero = 0, three = 3
 byte shifted, unchanged, lost
@@ -1235,6 +1406,39 @@ proc main()
 end
 ;; expect w2 = 150, w3 = 0
 
+;; case variables-at-addresses-that-overlap  rule: VOL-6
+; a value is read completely before a byte of it is stored, also between two variables with fixed addresses
+byte area[8] @ $0600
+word low_part @ $0600
+word high_part @ $0601
+long all @ $0600
+long above @ $0602
+word x1, x2
+long y1, y2, y3
+proc fill()
+    all = $44332211
+    above = $88776655
+end
+proc main()
+    fill()
+    high_part = low_part
+    x1 = high_part
+    fill()
+    low_part = high_part
+    x2 = low_part
+    fill()
+    above = all
+    y1 = above
+    fill()
+    all = above + 1
+    y2 = all
+    fill()
+    above = all << 1
+    y3 = above
+end
+;; expect x1 = $2211, x2 = $5522, y1 = $66552211, y2 = $88776656, y3 = $CCAA4422
+;; writes $0600-$0605
+
 ;; case long-element-into-a-long-at-a-fixed-address  rule: VOL-6, EXPR-3
 ; (from the older test 254)
 long r7 @ $9C40
@@ -1261,3 +1465,679 @@ proc main()
     r = b + high(w)
 end
 ;; expect r = $17
+
+;; case sum-of-300-operands  rule: PROG-8, EXPR-1
+; The compiler looks at every part of a long expression once: this one needed two minutes before 2026-12-25.
+byte a = 1
+byte b = 2
+byte c = 3
+byte d = 4
+byte e = 5
+word w
+proc main()
+    w = (
+        a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e +
+        a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e +
+        a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e +
+        a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e +
+        a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e +
+        a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e +
+        a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e +
+        a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e +
+        a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e +
+        a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e + a + b + c + d + e
+    )
+end
+;; expect w = 900
+
+;; case constant-parts-are-numbers-for-the-code-around-them  rule: EXPR-8, CONST-7, PTR-4
+; also below a unary operator (the size of the code is recorded: a constant that is computed at run time makes it larger)
+const word ^P = $1006
+const word ^Q = $1000
+const word K = 5
+struct Small
+    byte a[3]
+end
+word i = 7
+word w1
+word w2
+word w3
+word w4
+word w5
+long l1
+proc main()
+    w1 = i * (P - Q)
+    w2 = (P != $1006) + i
+    w3 = i * -K
+    w4 = ~(i + 0)
+    w5 = i - ~K
+    l1 = i + sizeof(Small) / 100
+end
+;; expect w1 = 21, w2 = 7, w3 = $FFDD, w4 = $FFF8, w5 = 13, l1 = 7
+
+;; case short-results-in-a-long-behind-a-long-product  rule: EXPR-3, EXPR-18
+; the higher bytes are 0, whatever was in the place of the result before
+byte b1 = 200, b2 = 7
+word w1 = 50000, w2 = 300
+long big = $01020304, l1, r1, r2, r3, r4, r5, r6, r7, r8
+proc main()
+    l1 = big * big
+    r1 = b1 / b2
+    l1 = big * big
+    r2 = b1 % b2
+    l1 = big * big
+    r3 = w1 / b2
+    l1 = big * big
+    r4 = w1 % b2
+    l1 = big * big
+    r5 = w1 / w2
+    l1 = big * big
+    r6 = w1 % w2
+    l1 = big * big
+    r7 = b1 * b2
+    l1 = big * big
+    r8 = w1 * b2
+end
+;; expect l1 = $14191810, r1 = 28, r2 = 4, r3 = 7142, r4 = 6, r5 = 166, r6 = 200, r7 = 1400, r8 = 350000
+
+;; case long-sums-with-a-computed-operand  rule: EXPR-3, EXPR-18
+; every byte of the result goes to its place at once, except when that place is still to be read (union)
+struct Behind
+    byte x
+    long y
+end
+union Both
+    long l
+    word w[2]
+    Behind s
+end
+byte ba[2] = {1, $F0}, i = 1, one = 1, two = 2, b200 = 200
+word wa[2] = {2, $FFFF}, w = 1, w50000 = 50000
+long big = $01020304, low = $00FFFFFF, m = $10001
+long ^p = @low
+long r1 = $01020304, r2, r3, r4, r5, r6, r7, r8, r9, ul, vy
+Both u, v
+byte vx
+func long all_ones()
+    return $FFFFFFFF
+end
+proc add_element()
+    r1 += wa[w]
+end
+proc main()
+    add_element()
+    r2 = p^ + 1
+    r3 = all_ones() + big
+    r4 = big - all_ones()
+    r5 = all_ones() - wa[w]
+    r6 = ba[i] | big
+    r7 = big ^ (m * m)
+    r8 = w50000 + b200 * b200
+    r9 = (one - two) + big
+    u.l = big
+    u.l = big - u.w[i]
+    v.l = big
+    v.s.y = all_ones() + v.l
+    ul = u.l
+    vx = v.s.x
+    vy = v.s.y
+end
+;; code ADD_ELEMENT =0 MATH
+;; expect r1 = $01030303, r2 = $01000000, r3 = $01020303, r4 = $01020305, r5 = $FFFF0000, r6 = $010203F4, r7 = $01000305, r8 = 90000, r9 = $01020303
+;; expect ul = $01020202, vy = $01020303, vx = 4
+
+;; case long-constants-with-zero-bytes  rule: EXPR-3, EXPR-10, EXPR-16
+; a byte that is 0 on both sides, a byte that is only copied behind one that is 0
+byte b = 255
+long m = $12345678
+long r[5]
+proc main()
+    r[0] = b + $1000001
+    r[1] = b - $1000001
+    r[2] = m & $FF00FF00
+    r[3] = m | $FF0000
+    r[4] = m ^ $FF000000
+end
+;; expect r = {$01000100, $FF0000FE, $12005600, $12FF5678, $ED345678}
+
+;; case comparisons-with-multiples-of-256  rule: EXPR-11, EXPR-9
+; the value is in A and X; for < and >= only the high byte counts, for == and != both
+byte r = 0
+func word get(word v)
+    return v
+end
+proc main()
+    if get($300) == $300
+        r += 1
+    end
+    if get($301) == $300
+        r += 100
+    end
+    if get($301) != $300
+        r += 2
+    end
+    if get($2FF) < $300
+        r += 4
+    end
+    if get($300) < $300
+        r += 100
+    end
+    if get($300) >= $300
+        r += 8
+    end
+    if get($300) > $2FF
+        r += 16
+    end
+end
+;; expect r = 31
+
+;; case comparisons-that-are-always-true-call-the-function  rule: EXPR-11, EXPR-24
+byte calls = 0
+byte r = 0
+func byte next()
+    calls += 1
+    return calls
+end
+proc main()
+    if next() <= 255
+        r += 1
+    end
+    if next() >= 0
+        r += 2
+    end
+    if next() > 255
+        r += 100
+    end
+end
+;; expect calls = 3, r = 3
+
+;; case word-comparison-behind-a-loop-with-one  rule: EXPR-11, FOR-7
+; the condition of a loop tests the high bytes first, which is longer; behind the loop it is the shorter form again
+word a = 1
+word b = 700
+word c = $0205
+word d = $0206
+byte r
+proc main()
+    while a < b
+        a += 100
+    end
+    if c < d
+        r = 1
+    end
+end
+;; expect a = 701, r = 1
+;; code main =1 \bSBC _D\+1$
+
+;; case byte-compared-with-a-long-constant-of-a-small-value  rule: EXPR-9, CONST-9
+const long K = 5
+byte b = 5
+long l = $1000005
+byte r = 0
+proc main()
+    if b == K
+        r += 1
+    end
+    if b < K
+        r += 100
+    end
+    if b >= K
+        r += 2
+    end
+    if l < K
+        r += 100
+    end
+    if l != K
+        r += 4
+    end
+end
+;; expect r = 7
+
+;; case as-many-values-waiting-as-possible  rule: PROG-8, EXPR-1
+; 8 LONG values, 16 values on the CPU stack
+long a = 5
+long r
+word w = 1
+word v
+proc main()
+    r = (a + 1) ^ ((a + 2) * ((a + 3) ^ ((a + 4) * ((a + 5) ^ ((a + 6) * ((a + 7) ^ ((a + 8) * (a + 9))))))))
+    v = w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1)
+end
+;; expect r = $1F542, v = 1
+
+;; case too-many-values-waiting-behind-minus-signs  rule: PROG-8
+; -(...) has no operand of its own that waits, but the values in it count.
+word w = 1
+word v
+proc main()
+    v = w - -(w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w - (w + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1))
+end
+;; error 5:5: Expression too complex: 17 values wait for the right operand at the same time, the limit is 16. Store a part of it in a variable.
+
+;; case products-with-83-258-and-259  rule: EXPR-1, EXPR-3
+; A product in 8 bits is always made of shifts and additions; 255 * 258 is the last one in 16 bits that starts without a carry.
+byte b = 255, c = 200, p
+word w1, w2, w3
+proc main()
+    p = c * 83
+    w1 = b * 257
+    w2 = b * 258
+    w3 = b * 259
+end
+;; expect p = $D8, w1 = 65535, w2 = 254, w3 = 509
+
+;; case quotient-and-remainder-of-a-negative-divisor  rule: CONST-13
+; -8 and -1 are no powers of two: in the width of the operation they are large numbers.
+word w = $FFFB
+long l = $FFFFFFF9
+word q, r, s
+long ql, rl
+proc main()
+    q = w / -8
+    r = w % -8
+    s = w % -1
+    ql = l / -8
+    rl = l % -8
+end
+;; expect q = 1, r = 3, s = $FFFB, ql = 1, rl = 1
+
+;; case sum-that-is-stored-and-used-at-once  rule: EXPR-1
+; The sum is still in the registers behind the store.
+word w = 3, v = $1234, r1 = 0, r2 = 0
+byte zero = 0, low1
+func word f(word p)
+    return p + 1
+end
+proc g(word p)
+    r2 += p
+end
+proc main()
+    w = f(v) + v        ; $2469
+    g(w)
+    r1 = f(v) - v       ; 1
+    if r1 == 0
+        zero = 1
+    end
+    w = f(v) + r1       ; $1236
+    if w != 0
+        w = w + f(3)    ; + 4
+    end
+    r1 = f(v) + v
+    low1 = low(r1)
+end
+;; expect w = $123A, r1 = $2469, r2 = $2469, zero = 0, low1 = $69
+
+;; case index-that-stays-in-a-register-beside-a-long-value  rule: EXPR-1, ARR-7
+; The second operand is computed while the product waits; its index is used again by the next statement.
+byte a[4] = {1, 2, 3, 4}
+byte b[4] = {200, 100, 50, 25}
+byte i = 1, j = 2, x = 0
+long l = $01020304, r = 0
+proc main()
+    r = (l * 5) + (a[i] & b[j])
+    x = b[j]
+end
+;; expect r = $050A0F16, x = 50
+
+;; case remainder-of-a-division-by-one  rule: EXPR-1
+; It is 0; the operand is still evaluated, and no division is needed.
+word w = 777
+word q, r
+byte calls = 0
+func word next()
+    calls += 1
+    return w
+end
+proc main()
+    q = next() / 1
+    r = next() % 1
+end
+;; expect q = 777, r = 0, calls = 2
+;; code main =0 JSR __(MOD|DIV)
+
+;; case constant-in-front-of-a-call  rule: EXPR-1, CALL-3
+; The constant is not kept while the function runs.
+byte n = 0
+byte b, c
+word w, v
+long l
+func byte count()
+    n += 1
+    return n
+end
+func word large()
+    n += 1
+    return 1000
+end
+func long larger()
+    n += 1
+    return 100000
+end
+proc main()
+    b = 3 + count()
+    c = 200 - count()
+    w = 1000 - large()
+    v = 7 ^ large()
+    l = 5 * larger()
+end
+;; expect b = 4, c = 198, w = 0, v = 1007, l = 500000, n = 5
+
+;; case shifted-sum-with-a-quotient-in-a-byte  rule: EXPR-3, EXPR-9
+; The quotient needs all bits of 200 + 100 although only the low byte is stored; !x has no bits above the first one.
+byte a = 200, b = 100, c = 3, r, s, x, q, i, j
+byte t[8] = {10, 11, 12, 13, 14, 15, 16, 17}
+word w = 1, v
+proc main()
+    x = 0
+    r = (w + (a + b) / c) << 1
+    q = ((a + b) / c << 1) + w
+    j = t[(c ^ 0) / b]
+    i = t[c << !x >> !a]
+    s = w + !(a / c)
+    v = w + !x
+end
+;; expect r = 202, s = 1, v = 2, q = 201, i = 16, j = 10
+
+;; case byte-minus-a-word-into-the-word  rule: EXPR-3, EXPR-10
+word w = 50
+word x = 300
+byte b = 200
+proc main()
+    w = b - w
+    x = b - x
+end
+;; expect w = 150, x = -100
+
+;; case divisions-by-a-computed-value  rule: EXPR-1
+; the divisor is computed first, the dividend stays where it is
+word w = 5000
+word x = 7
+word y = 6
+byte b = 200
+byte c = 5
+byte d = 4
+word r[4]
+long l = 100000
+long q
+proc main()
+    r[0] = w / (x + y)
+    r[1] = w % (x + y)
+    r[2] = b / (c + d)
+    r[3] = b % (c + d)
+    q = l / (x + y)
+end
+;; expect r = {384, 8, 22, 2}, q = 7692
+
+;; case quotients-and-remainders-by-powers-of-two  rule: EXPR-1, EXPR-5
+; also as arguments, in sums and by more than 255
+word w = 54321
+long l = $12345678
+byte b = 205
+word r[8]
+long q
+byte s[2]
+proc store(byte i, word value)
+    r[i] = value
+end
+proc main()
+    store(0, w % 512)
+    store(1, w % 256)
+    store(2, w / 512)
+    r[3] = w % 1024 + b
+    r[4] = b + w / 256
+    r[5] = l % 65536
+    r[6] = l / 65536
+    r[7] = b % 256 + b
+    q = l % 256 * 256
+    s[0] = w % 8 + 1
+    s[1] = b / 16
+end
+;; expect r = {49, 49, 106, 254, 417, $5678, $1234, 410}, q = $7800, s = {2, 12}
+
+;; case products-with-constants-above-256  rule: EXPR-1, EXPR-3
+byte b = 255
+byte c = 200
+word w = 1000
+word r[6]
+proc main()
+    r[0] = b * 257
+    r[1] = b * 258
+    r[2] = b * 259
+    r[3] = c * $10001
+    r[4] = w * $10001
+    r[5] = w * 257
+end
+;; expect r = {65535, 254, 509, 200, 1000, 60392}
+
+;; case high-byte-of-an-address-and-of-a-volatile-value  rule: FN-1, ARR-16, VOL-1
+; the high byte of a sum with 8 bits is 0, the volatile variables are read all the same
+struct Line
+    byte n
+    byte text[7]
+end
+byte grid[4][100]
+Line lines[60]
+volatile byte v = 3
+byte i = 3
+byte r[2]
+byte same[2]
+byte zero
+word a
+proc main()
+    a = grid[i]
+    r[0] = high(grid[i])
+    same[0] = r[0] == a / 256
+    a = lines[i].text
+    r[1] = high(lines[i].text)
+    same[1] = r[1] == a / 256
+    zero = high(v + 1)
+end
+;; expect same = {1, 1}, zero = 0
+;; warning 21:12: HIGH() of a BYTE expression is always 0
+;; code main =1 \b[A-Z]{3} _V$
+
+;; case shift-counts-with-a-limit  rule: EXPR-17
+; All bits of the count are used; n & 255 and n % 256 have only 8 of them, n & 256 and n % 257 can be 256
+word w = $0F00
+word n = $0102
+word m = 256
+word r1, r2, r3, r4, r5, r6
+long l = $01000000
+long l1, l2
+proc main()
+    r1 = w >> (n & 255)                 ; 2
+    r2 = w >> (n & 256)                 ; 256
+    r3 = w >> (n % 256)                 ; 2
+    r4 = w >> (n % 257)                 ; 258 % 257 = 1
+    r5 = w >> (m % 257)                 ; 256
+    r6 = w >> (7 & n)                   ; 2
+    l1 = l >> (n & 255)
+    l2 = l >> (m % 257)
+end
+;; expect r1 = $03C0, r2 = 0, r3 = $03C0, r4 = $0780, r5 = 0, r6 = $03C0
+;; expect l1 = $00400000, l2 = 0
+
+;; case products-with-negative-powers-of-two  rule: EXPR-1, EXPR-7
+long l = 100
+word w = 1000
+byte b = 9
+long r1, r2
+word r3, r4
+byte r5
+proc main()
+    r1 = l * -2
+    r2 = l * 0
+    r3 = w * -4
+    r4 = w * 0
+    r5 = b * -8
+end
+;; expect r1 = -200, r2 = 0
+;; expect r3 = -4000, r4 = 0
+;; expect r5 = 184
+
+;; case parts-of-a-quotient-that-is-shifted  rule: EXPR-3, EXPR-1
+; The low byte of (w / 3) << 1 needs all bytes of w; a truth value has one byte
+word w = 600, v = 2
+byte r1, r2, r3
+proc main()
+    r1 = low((w / 3) << 1)              ; 400
+    r2 = low(w + !(v / 3))              ; 600 + 1
+    r3 = low(w + (v > 1))
+end
+;; expect r1 = $90, r2 = $59, r3 = $59
+
+;; case every-byte-of-a-volatile-long-is-read  rule: VOL-1
+; Also when the result has only some of them
+volatile long vl = $12345678
+byte b
+word w
+long l = 1000
+byte less
+proc shift_right()
+    b = vl >> 1
+end
+proc shift_left()
+    b = low(vl << 1)
+end
+proc compare()
+    less = 0
+    if l * 3 < vl
+        less = 1
+    end
+end
+proc middle()
+    w = loww(vl >> 8)
+end
+proc main()
+    shift_right()
+    shift_left()
+    compare()
+    middle()
+end
+;; expect b = $F0, less = 1, w = $3456
+;; code shift_right =4 \bLDA _VL
+;; code shift_left =4 \bLDA _VL
+;; code compare =4 \bLDA _VL
+;; code middle =4 \bLDA _VL
+
+;; case address-in-a-long  rule: ADDR-4, EXPR-3
+; The bytes above an address are 0; with a constant of 32 bits the sum has 32 bits
+word x
+long l = $FFFFFFFF
+long m, k
+byte r1, r2, r3, r4
+proc f()
+    x = 1
+end
+proc main()
+    l = @x
+    r1 = highw(l) == 0 && loww(l) == @x
+    m = @f + $10000
+    r2 = highw(m) == 1 && loww(m) == @f
+    k = $10000 + @f
+    r3 = k == m
+    x = 5 - @f
+    r4 = x + @f == 5
+end
+;; expect r1 = 1, r2 = 1, r3 = 1, r4 = 1
+
+;; case known-address-in-a-long  rule: ADDR-4, EXPR-3
+; The compiler knows the number: the two high bytes are 0 wherever the address goes.
+byte place @ $1234
+long a, b, c, d
+word w = 1
+func long given(long x)
+    return x
+end
+func long known()
+    return @place
+end
+proc main()
+    a = $FFFFFFFF
+    a = @place
+    b = given(@place)
+    c = known()
+    d = loww(a) + w
+end
+;; expect a = $1234, b = $1234, c = $1234, d = $1235
+
+;; case long-sum-with-a-product-and-an-element  rule: EXPR-1, EXPR-11
+; The index of the element is in a register while the bytes are added or compared
+long la[4] = {$01020304, $7FFFFFFF, 5, 4000000000}
+word w = 1000
+long l
+byte r1, r2
+proc main()
+    byte i = 1, b = 200
+    l = (w * b) + la[i]                 ; 1000 * 200 = 200000 in 32 bits
+    r1 = 0
+    if (l * 3) < la[i + 2]
+        r1 = 1                          ; ($7FFFFFFF + 200000) * 3 = 2148083647 modulo 2^32
+    end
+    r2 = (l * 3) > la[i - 1]
+end
+;; expect l = 2147683647, r1 = 1, r2 = 1
+
+;; case byte-and-word-compared  rule: EXPR-9, EXPR-11
+byte b = 200
+word w = 456, v = 200
+byte r1, r2, r3, r4
+proc main()
+    r1 = b < w
+    r2 = b >= w
+    r3 = b == v
+    r4 = w < b
+end
+;; expect r1 = 1, r2 = 0, r3 = 1, r4 = 0
+
+;; case conditions-from-the-last-operation-of-a-function  rule: EXPR-14, ASM-3
+; The flags behind a call belong to the instruction in front of RTS, not always to the result
+word w
+byte r1, r2, r3, r4
+func byte half()
+    return low(w >> 1)
+end
+func byte zero() #asm
+    LDA #0
+    LDX #1
+    RTS
+end
+func byte one() #asm
+    LDA #1
+    LDX #0
+    RTS
+end
+proc main()
+    r1 = 0
+    r2 = 0
+    r3 = 0
+    r4 = 0
+    w = 2
+    if half()
+        r1 = 1
+    end
+    w = 1
+    if half()
+        r2 = 1
+    end
+    if zero()
+        r3 = 1
+    end
+    if one()
+        r4 = 1
+    end
+end
+;; expect r1 = 1, r2 = 0, r3 = 0, r4 = 1
+
+;; case negated-and-with-a-constant  rule: EXPR-14
+byte a = 0, b = 5
+byte r1, r2, r3
+proc main()
+    r1 = 0
+    if !(a && 1)
+        r1 = 1
+    end
+    r2 = !(b && 1)
+    r3 = !(b || 0)
+end
+;; expect r1 = 1, r2 = 0, r3 = 0

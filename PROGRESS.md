@@ -1,5 +1,175 @@
 # Progress Tracker
 
+## Findings of the second certification: `high()` of a byte as an operand, addresses at the ends of the memory (2026-12-27)
+
+- Four regressions of part 12. Conditions had been removed because no test noticed it: `b < high(c)` became `LDX` without an operand (rejected by ca65), and
+  `long l = high(b) - high(c)` stored what A held. `high()` of a byte is 0 in every byte without being a constant that is folded. `wide and …` in
+  `_emit_direct_compare()` / `_emit_narrow_compare()` and `k and …` in `_emit_alu_bytes()` are back, with cases that notice their absence.
+  `pl^ ^= 65536` with a `long ^` changed byte 3 instead of byte 2 (`_walk()` moves the index from where it is), and `la[1] = highw(la[1]) << 0` was 0
+  (`_may_overlap()`: the target and the source can both be a part of a value).
+- Five thousand random programs had not found the second one: `check_reference.py --profile parts` (many short statements with `low()` … `highw()` of all widths as operands)
+  finds both in 40 programs, found the other two in 1500, and is a part of `make certify`; `cmpcombo.py` compares every kind of operand with `high(byte)`, too.
+- `high(v)` of a volatile byte reads it in every expression (VOL-2 says it now); as an operand, or alone, the read was left out.
+- An address in front of the beginning or behind the end of the memory. `CodeGen.can_link()` is the only place that says whether label+off can be written; else the
+  program computes the address. That was wrong for `a[i - 240]` with an array in zero page, a correct program that ld65 rejected. For variables at fixed addresses
+  `_inside_memory()` (in `emit()`) writes the address modulo 2^16 as a number; in constant data it is `$FFFF&(label-200)`. The same behind the end:
+  `(@a + 200)^` with a in zero page was above $FF; an offset inside of the variable or a little in front of it is one for the linker, no other.
+- `p -= q` with two pointers is an error (ASSIGN-4, as in C); `check_damage.py` knows the names of variables in the copies of routines.
+- `Symbol.always_outside` (#BSS, arrays and structs without #ZP) is the one rule for what never gets a place in zero page: storage.py gives out the places with it, and
+  the loops, which are planned before that, need no hidden pointer for `a[w - 120]` of such an array.
+- `measure.py faults` names entries of `harmless.lst` that have no fault any more (status 1), and those whose fault a test notices.
+- `measure.py faults --again FILE` tries every fault again, first with the test that noticed it before. It took over the result while the function of the fault was
+  the same, also when that test had changed: the third certification found `_MAX_INDEX_STEPS` 3 → 4, whose only case had lost its steps in the index register
+  (now `arrays.zap:element-and-variable-plus-four-as-an-index`). Percentages are rounded down: 100 % only when nothing is missing.
+- The whole measurement with it: six more of 11922 faults were noticed by nobody. Behind them: `poke(w1 + w2 + i, x)` / `peek(i + w)` with the counter i of the
+  loop had no hidden pointer since part 12 (`LoopCodegen._summands()`: a WORD variable that `analyse_address()` calls the pointer can be the counter, too);
+  `long l = high(b) << 2` went through MATH0 without need (`_emit_wide_shift_assign()`); a check of the command line took exponential time for a code that does
+  not match (`check_cli.layout()`); the others got cases (`which locals pointers can reach` for a routine that is not the last one, one byte of `__MATH_STACK`).
+
+## Findings of the fourth certification: distances in lists, ports of an ordinary struct (2026-12-27)
+
+- The distance of two addresses in a BYTE of a list of a variable (`byte b[2] = {@x - @y, 1}`, `s = {@x - @y, 3}`, `{@wa[300] - @wa[0], 1}`) was rejected; it takes the
+  low byte, as in an assignment. A regression of part 12: one function made the bytes of constant data and of the lists of variables, with the checks for
+  constants. They are in `CodeGen._check_constant()` now, which only `check_constants()` calls; `_constant_bytes()` makes bytes and nothing else.
+- Constant data can contain the distance of two variables (ADDR-6, the reference says it now); in a `byte` it needs `low()`.
+- `port Dev D @addr` with an ordinary struct makes all fields ports. The compiler did that already; the reference says it now, the interpreter accepts it.
+- `check_damage.py` found both. One run damages every case 8 times; with 150 damages of every case (218754 programs) it found two more, both in the head of `for`.
+- So every kind of value was put into every place: `tests/check_statements.py` (new, 110898 programs with one statement each, a check of `make certify`) compares verdict and
+  values with the interpreter. What it found, and where it is repaired:
+  - internal errors, regressions of part 12: `for p = a to b step l` with a pointer and a `long` step (now "Offset of a pointer must be BYTE or WORD", also for a
+    constant above 16 bits); `peek(@routine)`, `poke(@routine, x)` (`_take_apart()`; the address is used directly now, not through a pointer);
+  - `b = p == K` with `const word K = 5` (`sizeof()`, an enum member of a word) was rejected, only `if p == K` worked: the code generator checked the rule again behind
+    the folding, where K is the number 5. `ExprTypeChecker(checked=True)` gives types and does not check comparisons;
+  - `l = @wa[3] - @wa - 4` in a `long`: a sum with a distance known to the linker or the compiler was computed in 16 bits. `_static_operand()` gives
+    four bytes for a sum of words (EXPR-3), a distance in it is cut to 16 bits; `(@x - @y) - (@z - @y)` had no parentheses in the code for the linker;
+  - accepted without a message: an element of an array of pointers or a pointer field as the `step`, or as the bound of a number, a string as the bound. The
+    head of `for` and the comparisons have one check now (`sema_shared.check_comparison()`);
+  - in the interpreter: `b += @main`, `poke(-b, x)`, a comparison of a pointer with a constant 0 that is not the literal `0`.
+- The fifth `make certify` (the whole one, 117 minutes) passed all 62 checks; the six conditions of chapter 2 of TEST_PLAN.md hold.
+
+## Form of the documents: markdownlint (2026-12-27)
+
+- 2329 findings in 25 `*.md` files, none is left; `.markdownlint.jsonc` has the rules for this repository with the reasons (tabs in assembly, long lines, equal
+  headings in the changelog, `ZAP!` at the end of a heading). The VS Code extension uses the file.
+- Shown wrongly before: the paragraph about `exehdr.s` in GETTING_STARTED was a heading (a line `---` right below it); all items of a section of ToDo.md were one
+  paragraph (they are `- [ ]` lists now), so an open code span changed the text behind it; `*`, `_` and `<mem>` outside of code.
+- `make pdf` (`make_pdf.js`) writes the PDF files of `docs/*.md` that are older than their source, with the code of the VS Code extension Markdown PDF outside of the
+  editor: the same look as by hand. Links to other documents lead to the website or the repository; they were `file:///home/…`. The tags `{% raw %}` are left out.
+- The rest is form: blank lines around lists, code blocks and headings, languages of code blocks, separator lines and columns of tables. The text that a reader sees
+  was compared before and after.
+
+## Constants that depend on the width: one value in every place (2026-12-27)
+
+- `make certify` found one statement among 1000 random programs where the compiler and the interpreter disagree (`(l2 >> 1) ^ 'A' << ((0 - 300) >> 3)`). A generator
+  of constant expressions with negative numbers in 26 kinds of places (`check_reference.py --random N --profile constants`, `zapref/programs.py: constant_program()`)
+  then found a difference in one of 40 programs, now none in 140000; it is a part of `make certify` (20000 programs, about a minute).
+- The reason: `/ % >>` of a negative number work with its bits in the width of the whole expression (CONST-13), but const declarations, lists and labels computed
+  each operator in the width of the place or of its operands. The value of such a constant is a `Pending` now (`constfold.py`), computed by `value_in()`
+  when the width is known; everything that is computed with it wraps as at run time, so it does not matter whether the compiler or the program does it. For a
+  whole value an overflow is an error. `ExprType.value` keeps it, `ExprType.constant` is the value that is known without a width.
+- `x / 1` → x and `x % 2^n` → `x & (2^n - 1)` are no longer done for a constant x (-5 / 1 is not the negative number -5): two internal errors.
+- `sema._constant()` and the labels of `switch` are checked by the type check, too: `case 300 >> -7`, `byte a[loww(7)]` were accepted.
+- Enum: 0 follows -1, as in C. Offsets of addresses are 16 bits: `(@a[3] + ~2)^` is `a[0]`; an address far behind its object is computed by the program.
+- The two new cases for `__MATH_STACK` look at its size in the code instead of the address of the variable behind it (`check_invariance.py` moves the variables).
+
+## Planted faults, condition 4, part 12 of 12: the faults that were left (2026-12-26, 2026-12-27)
+
+- **Condition 4 of chapter 2 of TEST_PLAN.md holds**: of all 12144 faults that `measure.py faults` can plant into the compiler, 11953 are noticed by the
+  cases, the programs of `tests/programs` or the 2000 programs of asmfuzz.py; 191 change nothing that matters (`tests/measure/harmless.lst`, each with its reason).
+- Size and cycles of the 930 cases and programs that part 8 had, too: default -11.7 % / -6.3 %, 6502 -13.8 % / -6.7 %, O1 -6.8 % / -6.0 %, 6502-O1 -6.8 % / -6.1 %.
+- The small files measured again after the parts 9 to 12: 3001 of 3175 noticed; every other one got a case, went away with a simpler code or is in
+  `tests/measure/harmless.lst` with its reason.
+- Bugs found by the new cases: `(P + Color.GREEN)^ = x` with a constant pointer P ended with "Undefined variable 'COLOR'" (`constants._subst()` returns
+  the pointer with the values of all its other parts); a second `.module` in a file was accepted; `const byte K = K + 1` in a routine took the
+  global K; a source, an output or an included file that cannot be opened was reported like a mistake of the compiler (`errors.print_exception()`: one place
+  for all exceptions). Interpreter: a private name behind a public one of another file, a function named `constructor`, the name of an array field of a port.
+- An element of a port struct is reached with an index register like any other element (it was computed with a pointer, also in loops). What
+  is special about a port is a rule now (PORT-9): it is read once and written once, never by `INC` or `ASL`.
+- Simpler: `Symbol.place` (the label of the memory, also a shared one) instead of three copies; `is_volatile` alone where a port or a fixed address was asked
+  for as well (both are always volatile); no `initializer_exprs()` (the walkers know lists); `else_body` is always a list; interrupts.py works on code
+  without the asm blocks; storage.py counts once whether everything found room.
+- Loops that write through a pointer (`p[w] = 1` with a WORD index, `s.q[w] = 1`, `t.words[i] = 500`) have a hidden pointer now, as those that read: 12 cycles
+  for a byte instead of about 40. Behind the checks `p[i]` becomes `(p + i)^` (`_elements_behind_pointers()`): the name at the beginning of a target
+  is the variable that is written, and the generator has only one way for data behind pointers. `transform_tree()` keeps a node that is there twice one node.
+- A `switch` gets a jump table only when it is not longer than the chain with its ranges: 60 values of one body are one test of 7 bytes, not 120 bytes.
+- Size and speed of the programs of tests/programs, which nobody had looked at since part 10 (61 were worse than recorded, the sums better):
+  `make tests` compares them now (`check_reference.py programs`), not only the cases. Found with it and corrected: a LONG value was moved to
+  MATH_STACK and back although the other operand does not use MATH0, and a right one from MATH0 to MATH1 only to be added (`_gen_beside_long()`,
+  `_gen_long_operands()` returns the bytes of both operands where they are; ADD32 and SUB32 are gone, LSHIFT32 / RSHIFT32 take the count
+  from Y); the check of part 10 for a pointer into the middle of the source made every `p^ = q^ + w` go through temporaries (up to 50 % slower
+  loops): in C that is undefined, and now here (reference, Pointer Constraints); an element `s[i].a[k]` of a small array had no hidden pointer in
+  the inner loop. What is still worse is intended: inline `+ -` of LONG instead of a call (faster, up to 10 % larger), hidden pointers for
+  writes in loops with one or two passes, and `loops-39`, where the old code did not see that `pw[i] = x` can change a variable whose address was taken.
+- Ports are volatile wherever they are (PSTRUCT-7): with -O1 a register read twice behind an ordinary pointer to a `port struct`, or a field `port byte`
+  of an ordinary struct, was read once (`SemType.has_port`, `StructFieldInfo.is_port`).
+- parser.py: `Token.matches()`, one function for binary operators; the message "Expected '}}'" had one brace too many; 24 new cases for its messages and limits.
+- `table + 1` of an array of pointers moved by the size of the data behind them, not by 2 bytes: a type did not know that it is the address of a
+  pointer (`SemType.to_pointer`); found by a case for `peek()` in a loop, compared with the interpreter.
+- codegen_loops.py, 100 lines shorter: `ForRange` has the number of passes, the last and the final value (`_enters_once()`, `_sum_width()`, `_serves()`, a second
+  table for constant high bytes and the lower limit are gone), `LoopPointer.uses` replaces a table beside the pointers, elements that are more than
+  256 bytes apart get a pointer each, `split_index()` works for every BYTE index.
+- Arrays at fixed addresses around the end of zero page: `emit()` writes `a:` in front of an operand with an index that begins below $0100 when the array
+  ends behind it (`CodeGen.crossing_labels`), else ca65 takes the form for zero page, which wraps; `split_index()` moves no label below address 0.
+- LONG sums with a computed operand (`l += b[w]`, `l = f() + m`) go directly into the variable (`_gen_long_in_place()`); a shorter left operand is only
+  as wide as it is; the count of a shift that is the sum of two BYTE values is computed in 16 bits.
+- -O1: `MATH0` … counted as needed at every `RTS`, so stores into them stayed at the end of procedures. Now it is computed from the calls
+  (`asm_flow.Return`), a LONG result for ASM blocks stays; asmfuzz.py has such a temporary in every eighth program and four fixed shapes.
+  An access to a volatile variable does not keep the temporaries either: no interrupt handler wants to have them.
+- `a & b` is computed only in the bytes of the shorter operand (`_operand_width()`): `w & b` in 8 bits, `w & (v << n)` in 16 instead of 32.
+- Two regressions of the same day, found by random programs: an enum in an argument inside of an index was taken for a variable
+  (`ast_walker.variables_in()`), the hidden offset of a loop had no place when the zero page was full (`Symbol.has_place`).
+- `peek()` / `poke()`: one analysis of their address (`analyse_address()`) for the plan of a loop and for the code: `poke(w, 1)` and `peek(w + b)` in a loop
+  had a hidden pointer that was moved and never used, `peek(arr + w)` computed the whole address in every pass. `near[i - 1]` of an array in zero page
+  (also every small array of pointers) needs no computation of `i - 1` (`_ZP_DISTANCE`).
+- `for b = s to ~200` warned that the loop never ends: the check of the bounds computed `~` in 32 bits, not in the width of the variable.
+- codegen_loops.py: 30 new cases for the faults that nobody noticed, among them `a[i - k]`, `@a[i]` beside `a[i]`, `i = i + s + t`, a BYTE counter with a WORD
+  bound, the limits of `i * 2` in the index register; 28 harmless entries (weights of the estimate, places that do not exist).
+- codegen_expr.py, part 1 (`_emit_*`, 1176 faults, 127 of them unnoticed): volatile variables are shifted in their place only by one bit
+  (`_emit_wide_shift_assign()`: `v <<= 8` read only some bytes, `v <<= 2` wrote twice); arguments wait on the CPU stack only when a later one can run
+  the routine again or change them (`_emit_call_args()`); X and Y are filled first also beside a WORD in A/X; one test for equal high bytes in
+  `_emit_direct_compare()`, no second conversion of constants in `_emit_wide_compare_ops()`; `_emit_wide_store()` was not used any more; a copy of 129 bytes
+  counts down, too. `peeked_labels`: what PEEK / POKE reach by the name of a variable stays with -O1.
+- codegen_expr.py, part 2 (`_gen_*`, 1597 faults, 157 unnoticed): -O1 read an element of a volatile array with more than 256 bytes once for
+  `a = va[i]` / `b = va[i]`: only accesses behind volatile pointers were marked. Now every volatile object is (`_is_volatile_object()`), so such
+  arrays can have hidden pointers in loops and their index in Y, too. `x / 8` and `x % 8` become `x >> 3` and `x & 7` in one place (constfold.py), which
+  makes the operands of a remainder narrower; `_gen_mul_const()` is only for products. `_multiply_steps()` has no
+  cycles as parameters any more: for every constant up to 65535 they gave the same steps. `p += b` with a pointer to bytes is computed in its place.
+- probes.py finds the programs concerned also for the code generator: it looks at the largest part of an expression around a fault that has no side effect.
+- codegen_expr.py, part 3 (everything else): the read of a port behind an ordinary pointer was left out when the next statement overwrites the variable
+  (`_expr_reads_port()`, every variant); `poke(loww(base + k), 7)` in a loop ended with a KeyError; `t[one << (i + 156)]` computed the count of the shift
+  in 8 bits (`_low_byte_exact()`). About 50 conditions that can never decide are gone (`_may_overlap()`, `_store_extended()`, `_wide_operand_bytes()`, `_index_cache_key()`,
+  `_gen_location_at()` …). Two equal computed indices share a register (`ws[b + d] = ws[b + d] | 7`), a volatile argument is loaded at the end like
+  the others. 45 new cases (addresses in constant data, structs that wait on the stack, indices with overflow, sums with the address of a routine, overlapping fields …).
+- probes.py: a fault in a default value of a parameter or in a constant of a class concerns only the programs that use it.
+  While the value for one fault is computed, functions that call themselves compute with this fault and compare nothing (all faults on every level took
+  hours). A job at its time limit ends the processes that it has started.
+- codegen_expr.py, what was left (150 faults): 41 more cases (index registers behind blocks and branches, sums at the limits of a page, `peek()` with computed
+  parts, structs that wait, runtime routines that only an initializer of a global variable needs …), 63 harmless entries with their reasons. Simpler:
+  `analyse_address()` has one answer for the plan of a loop and for the code (a WORD variable is always the pointer: `peek(w + x)` with a computed x is
+  shorter), `_index_reg_holds()` keeps the position and the line of the load, `_width()`, `_store_slots()`, `_may_overlap()`, `_value_needs()` without
+  conditions that nothing reaches.
+- An assignment to a volatile target has no mark for the optimiser any more: `res[0] = p^` kept the read behind an ordinary pointer although -O1 knows
+  the value (up to 80 bytes in programs of `tests/programs`), and a store through a pointer is never left out, with or without a mark.
+- The other files measured once more: 5089 of 5244 noticed, 114 harmless, 41 open. They got 12 cases (division by a negative constant, a local struct whose
+  array field was assigned as an address keeps its place, `#PORT` behind a field, constant data with names of array fields …) or 9 entries as harmless. Simpler:
+  the type check of an array name needs no `reading=False`, `crossing_labels` has one condition less, one test for a power of two in constfold.py.
+- The optimiser measured again (2706 of 2726 noticed), and what was left led to two mistakes of `-O1` with ASM blocks: a `jsr` to a name that is no label of
+  the program (`.proc`, `.scope`, an equate, `:+`) counted as the operating system (now only a number does, `Resolver.is_number()`; `.proc name` is a label);
+  a label in the middle of a procedure was no entry (`Flow.returns()`). Simpler: `results` (label → bytes of the result) instead of two sets of names,
+  the returns are computed once for registers and memory, every shared place that a routine uses is dead behind it (3 cases shorter).
+- `(@w[1])^ = x` and `(w + 1)^ = x` with variables at fixed addresses that overlap partly overwrote a byte before it was read: `_storage()` takes the address
+  from the label now (`CodeGen.fixed_labels`, which also replaces `crossing_labels`), not from the name at the beginning of the target.
+  The interpreter calls an assignment undefined when its target and a value that it reads overlap partly and a pointer that is no constant leads to one of them (PTR-2).
+- The last 33 of codegen_expr.py: one rule for volatile data (`_is_volatile_object()` works on the place that `_analyse_location()` finds; the walk over
+  sums and addresses is gone), `emit()` asks `fixed_labels` for the zero page, `_marked()` knows only its own block; cases for fields of a union in a
+  loop (every field can have a hidden pointer of its own with the same offset in Y, so `_may_overlap()` has to compare pointers, too), an index register
+  that is still valid beside a waiting LONG value, `!` and a comparison as an index, volatile data at a computed address, a handler with a small zero page.
+- The last three, all of the optimiser: a label of an ASM block that other blocks call (two cases); `_store_bytes_early()` also for a volatile target:
+  only accesses to ordinary variables are between its two stores.
+- `for j = 511 to n + 0` ended with an AttributeError (a regression of this part, found by loopfuzz.py): `loop_operand()` gives the simplified bound,
+  `needs_variable()` asks it.
+- asmfuzz.py: fixed shapes for jumps.py; `measure.py faults --again FILE` leaves out what was noticed before (or is listed as harmless) in functions that are the same, and adds the earlier results to the new ones.
+
 ## Planted faults, condition 4 (2026-12-23)
 
 - The known faults of the three samples and the 17 small files measured whole (1456 of 1777 noticed, 82 %). Simplifications
@@ -20,6 +190,76 @@
 - New cases: array field of an element of a small struct array, struct fields of elements copied in a loop (the hidden pointer
   stays, noticed by size and cycles), a struct declaration behind a statement, a local of a caller kept during a call from an
   `asm` block, a write-only port field of elements, 11 cases of the port directions.
+
+## Planted faults, condition 4, part 12 of 12: files, parser and semantic analysis rewritten (2026-12-25)
+
+- tokenizer.py, preprocessor.py, module_system.py, parser.py: 1557 lines of the parser became 755 (one `RoutineDecl`, one function for structs,
+  unions and port structs, one for the modifiers, one for the levels of the operators, one for the postfixes in expressions and targets);
+  a table of regular expressions for the tokens; every file is read and preprocessed once.
+- sema*.py, symbols.py, constants.py (new; constsubst.py is gone): 3140 → 2360 lines. One `SymbolTable` knows the structs, enums and routines of a
+  program and is the only argument of the analyses; declarations are functions; `_BodyChecker` has one method for every statement;
+  `sema_shared._origin()` follows a place to its variable or pointer, for ports and for constants; one check of calls for expressions and
+  statements. constfold.py computes the operators with a table.
+- Bugs of ports: a pointer variable to a `port struct … #RD` could not be assigned, `@` of a write-only port was a read; a read-only port as the
+  variable of a `for` loop, reading an element of an array field with `#WR` and a local instance of a port struct were accepted;
+  `#RD` / `#WR` behind the name of a struct had no effect behind a pointer and in a nested struct (17 cases in `ports.zap`).
+- Bugs of the parser and of the files: `foo` / `(p)^ = 1` in two lines was a call; `.module` inside of a routine was accepted; an error of the
+  preprocessor in an included file named the main file; blanks of Unicode were accepted. Better messages for a missing `end` and unknown types.
+- A sum of 250 terms needed more than 100 s, now 0.3 s.
+- dce.py computes the conditions with named constants (a routine called only in `if DEBUG` is left out), the generator has no second copy for
+  constant conditions; a type error that only the generator finds is an error of the compiler (AssertionError); errors.py: one way to
+  print an error, every error has a place.
+- `low(s)` / `loww(b)` with a wrong argument are reported at the argument; the interpreter rejects `l += p` (PTR-5), found by check_damage.py.
+- The nodes ExprInit and StringInit are gone: an initializer is an expression or a list. With it `byte ^p = "hello"` works (it was an error,
+  though `p = "hello"` and lists of texts work) and errors in constant expressions are reported at their own place.
+- `static byte s = q` read a parameter or a local variable at the start of the program (STATIC-7: an error now); names of copies and of private
+  names of modules avoid every name that the program uses (`module_names.new_name()`).
+- Found by check_damage.py, too: `"0123456789ABCDEF"[n]` was rejected (now `LDY n / LDA text,Y`); numbers with more than 4300 digits crashed the
+  compiler, a constant expression has a limit of 1024 bits now.
+- `subst_const()` puts constants also into indices, dereferenced addresses and fields: no name of a constant or of an enum is left
+  in a folded expression (the code generator hid the error of such a name with an `except`).
+- Constant data and constant arguments are computed in the width of their place: `const byte t[1] = {-5 >> 1}` was rejected, and so was `~$FFFFFFFF`
+  (0 in 32 bits) in constant data, as an argument, a condition or a bound. `p[-1]` with a pointer variable is accepted, as `(p - 1)^`.
+- jumps.py follows the jumps behind a label only once: a program with 2500 nested `if` needs 2 s instead of 58 s.
+- The generated code is the same as before (194 programs compared, size and speed of all cases unchanged).
+- check_messages.py uses the collection of `tests/measure/messages.py`: six messages of the command line had no test (`check_cli.py`).
+
+## Planted faults, condition 4, part 11 of 12: one way to compute a value (2026-12-25)
+
+- `gen_value(expr, width)` replaces nine functions and four flags of the generator (`assign_target_type`, `force_word_result`, `suppress_byte_return_x`,
+  `_promoted_operands`) that said from outside in how many bytes something has to be computed: the width is an argument now, and
+  `_computed_width()` is the only place with the rule. `_gen_operands()` decides for all operators which operand stays in memory.
+  codegen_expr.py has 4030 lines (8790 before part 9).
+- One function for addresses (`_gen_address()`), also for `p + n` (`p^.arr + 1` added two constants one after the other) and for the hidden
+  pointers of loops, which changed the text of finished code before.
+- Bugs: a `volatile` WORD or LONG was not read completely when only its low bytes are wanted, and a comparison of a volatile WORD
+  stopped behind the first byte that decides (VOL-1; `ports.zap:every-byte-of-a-volatile-value-is-read`); `f(10).arr[i]` ended with an
+  AssertionError (only in part 10; `structs.zap:element-of-an-array-field-of-a-result`).
+- `+ - & | ^` of LONG values are computed inline when the right operand is addressable (no copy to MATH1, no `JSR ADD32`): about 40
+  cycles less for each; a value of one or two bytes changes the higher bytes only after a carry.
+- memory/MEMORY.md without the notes about code that no longer exists.
+
+## Planted faults, condition 4, parts 9 and 10 of 12: codegen_expr.py taken apart (2026-12-25)
+
+- codegen_expr.py has 4730 lines instead of 8790, the compiler 5000 lines less. Size and speed of all programs: 0.1 to 0.2 % shorter and
+  0.4 to 0.5 % faster in all four variants.
+- Part 9, what is no code generation got a place of its own: `jumps.py` (jumps, branches, unreachable code, labels; it was written four
+  times, `jump_threading.py` and `label_cleanup.py` are gone; asmfuzz.py judges it behind regopt), `storage.py` (zero page or BSS; the
+  sums were computed three times), `runtime.py` (texts of the runtime routines with their temporaries read from the text). One
+  generator `ast_walker.nodes()` instead of about fifteen functions with their own recursion. A procedure and a function are one
+  `AnalyzedRoutine` for every analysis and for the code generator. Text of the user never goes through `emit()`'s replacements.
+- Part 10, one way for every store: `_analyse_location()` / `_gen_location()` for every address, `_gen_memory_store()` → `_store_at()` for every
+  store, `_emit_block_copy()` for every copy, `_emit_init_slots()` for every list.
+- Bugs: `-O1` made a tail call of a routine that takes its return address (`asm.zap:tail-call-of-a-routine-that-removes-its-return-address`);
+  `#ZP` / `#BSS` had no effect for local variables; a `for` loop read its bound again when a local variable hides it
+  (`::N` in a default value); the text of a string changed when it looks like assembler; a list of texts was rejected as a constant; the
+  data of unused constants stayed in the program when other unused constants mention them; a store into a union whose place
+  overlaps with the source of the value (also variables at overlapping fixed addresses); the comment
+  in front of an `elseif` showed the wrong line.
+- The checks of the two parts found two mistakes of the tools: the reference interpreter did not take the distance of two constant pointers for
+  a constant (`pointers.zap:distance-of-constant-pointers-is-a-constant`), and asmfuzz.py wrote programs that read behind the variable a
+  pointer points to.
+- Deleted: `generated_tests/opt_audit/bench.py`, `bench_cmp.py`, `report_metrics.py`, `rule_ablation.py` (they measured the older tests).
 
 ## Planted faults, condition 4, part 8 of 12: asm_flow, asm_model (2026-12-25)
 
@@ -1017,7 +1257,6 @@ the simulator; `test_functional.py` runs them there.
 - Errors in constant data are reported at the wrong value, not at the statement that uses the data.
 - Tests pass/367 (vectors, tables and calls through them, with interrupts), 368, 369, fail/197–202.
 
-
 ## -O1 behind ASM blocks (2026-12-14)
 
 - **Proposal of the user**: `sta _ASCII_TO_SCREEN$CH / ; ASM_BLOCK_END / LDA _ASCII_TO_SCREEN$CH`: the load is not needed. `AsmBlock.tail` are the
@@ -1144,7 +1383,7 @@ Verification, 0 differences at the end: `make tests` 319 pass + 190 fail, `asmfu
   ones (end at a multiple of 65536, countdown over three bytes, WORD counter with an end above 65535 …) are in test 351.
 
 | Loop, cycles with `-O1` | LONG before | LONG now | WORD |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `for i = 0 to 1000 / big[i] = 7` | 69 523 | 14 100 | 14 100 |
 | `for i = 0 to 500 / wa[i] = 0` | 49 269 | 11 075 | 11 075 |
 | `while i < 500 / wa[i] = wa[i + 1] / i += 1` | 118 268 | 25 120 | 21 824 |
@@ -1155,6 +1394,7 @@ Verification, 0 differences at the end: `make tests` 318 pass + 190 fail (351 wa
 `indexcombo.py` 89 424 results, `loopfuzz.py` 2 000 programs, `loopmix.py` 936, `cmpcombo.py` 12 960 comparisons, `storecombo.py` 38 376,
 `combo.py` 23 484 and 3 × 7 380 truth values, `ptrcombo.py` 27 520, `irqfuzz.py` 250 programs with 408 016 interrupts, `smallzp.py`
 3 170 runs. The other tests need 0.07 % fewer cycles; with `-O1` only test 259 is slower (4 cycles, see ToDo.md).
+
 ## `__MATH_STACK` only as large as needed (2026-12-13)
 
 - **`codegen_expr.py`**: `_detect_temp_usage()` returns the temporaries of a context with their sizes; the size of
@@ -1257,6 +1497,7 @@ All tests against the state before: size −1.39 % (65C02) / −1.42 % (6502) wi
 no test is larger or slower.
 
 Verification, 0 differences at the end:
+
 - `make tests` 311 pass + 178 fail (new: 344, 345); `asmfuzz.py` 120 000 + 30 000, `fuzz.py` 1 500, `irqfuzz.py` 80
   programs with 136 471 interrupts, `loopfuzz.py` 1 500 (2 wrong, see above) and 1 200 after the correction,
   `loopmix.py` 936 programs, `smallzp.py` 3 090 runs, `far.py` 4 105
@@ -1302,7 +1543,7 @@ Programs without handlers: the code of 682 compilations and of the BIOS is the s
   `INC` / `DEC` no longer forget a known constant; `DEC i / BNE` as a counter in a free register.
 
 | 300 passes (6502, -O1) | Before | Now |
-|---|---|---|
+| --- | --- | --- |
 | `wa[i] = 0` | 11 477 | 6 676 (−42 %) |
 | `wa[i] = wb[i]` | 20 505 | 9 694 (−53 %) |
 | `s += wa[i]` | 17 482 | 10 280 (−41 %) |
@@ -1315,6 +1556,7 @@ Programs without handlers: the code of 682 compilations and of the BIOS is the s
 All tests: cycles −5.6 % (65C02) / −6.1 % (6502) with -O1, −4.6 % without it; size −0.2 % / ±0.
 
 Verification on the final version, 0 differences:
+
 - `make tests` 308 pass + 178 fail (new: 342); asmfuzz 200 000 (a new generator for the steps of an
   offset), fuzz 1 483 programs; combo 23 484, leaves 5 × 29 880, storecombo 38 376, ptrcombo 28 256,
   const 19 064, truth 7 380, argcombo 179 136, cmpcombo 12 960 × 4; `far.py` 4 105; examples 132 builds.
@@ -1376,7 +1618,7 @@ compared in memory.
 ### Errors found
 
 | Error | Since |
-|---|---|
+| --- | --- |
 | `for i = 0 to n` over an array longer than 256 bytes used wrong elements when the body changed `i`, called a procedure with a similar loop, contained another such loop, or kept a value in TMP2 | loop strength reduction, without -O1 too |
 | `w <= 256` (any multiple of 256) was true for 257 – 511; also `!(w > 256)`, `256 >= w` and loops counting down to 256 | always, without -O1 too |
 | `#<LABEL-n` was emitted without parentheses: wrong high byte, or `Range error` in ca65, for `(@arr - 3 + w)^` | always |
@@ -1402,7 +1644,7 @@ compared in memory.
   without -O1 −0.9 % / −1.7 %. Compile time of benchmarks.zap with -O1: 0.38 → 0.47 s.
 
 | Loop (6502, -O1) | Before | Now |
-|---|---|---|
+| --- | --- | --- |
 | `for i = 0 to 8192 / flags[i] = 1` | 221 555 cycles | 82 512 (−63 %) |
 | the whole sieve of `test_e()` | 1 350 132 | 1 053 809 (−22 %) |
 | `test_c()`: `for I = 1 to 3001 / X = X + 1` | 64 829 | 45 166 (−30 %) |
@@ -1434,7 +1676,7 @@ find out from the call tree which registers a called routine changes.
 ### Errors found by the new random tests
 
 | Error | Since |
-|---|---|
+| --- | --- |
 | Locals sharing a slot after SWITCH / a skipped loop (see above) | always, without -O1 too |
 | Index register cache (`_index_reg_holds`): a label reached by a branch from before the cached load was taken for unreachable, so Y was used although the load had been skipped | since C1, without -O1 too |
 | `suppress_byte_return_x` of `b = f(...)` was inherited by the arguments: BYTE → WORD parameter without `LDX #0`; the shortcut for a single argument did not use `_gen_arg_value` | always, without -O1 too |
@@ -1466,7 +1708,7 @@ documentation against the compiler found further errors, which were corrected as
 ### Errors found
 
 | Source | Wrong result |
-|---|---|
+| --- | --- |
 | `word / byte`, `word % byte`, divisor > 128 | DIV16_8 / MOD16_8 lost the 9th bit of the remainder (60001 / 251 = 0) |
 | `l & ~$0F`, `b == ~$0F`, `w = b * -3` | `~` folded in 16 bits; negative constants zero-extended from 8 bits |
 | `if 0 … else …` | `dce.py` removed the ELSE branch |
@@ -1526,7 +1768,7 @@ affected parts of the code generator were replaced instead of patched.
 ### Errors found (all of them also in the previous versions)
 
 | Source | Wrong result |
-|---|---|
+| --- | --- |
 | `a + f(x) + 1`, `w & f(x)`, `p + f(x)` | left operand kept in `__MATH0` / `__TMP1` / the target, destroyed by the call |
 | `g - a[i] * 2`, `g + (a[i] - a[i-1])`, `(a & 48) ^ ~b` | the same without a call |
 | `x = 5` / `x = f()` with `f` reading `x` | first store removed (AST dead-store elimination) |
@@ -1603,6 +1845,7 @@ affected parts of the code generator were replaced instead of patched.
 A FOR loop with a plain variable as `to` bound or `step` compared against the variable in
 every pass. When the loop changed the variable, the number of passes differed from the
 documented "bound and step are evaluated once". Examples:
+
 - `for i = 0 to n` with `n = 10` in the body ran 10 passes instead of 4;
 - the same happened through a call that changed a global bound, through a pointer and in
   an ASM block.
@@ -1770,6 +2013,7 @@ every statement).
 ### Method
 
 New tool `generated_tests/opt_audit/rule_ablation.py`:
+
 - It finds the rules of `peephole_optimize()` through the AST: the `if` blocks of the
   main loop and the helper passes.
 - It builds a copy of the compiler with one rule disabled.
@@ -1812,7 +2056,7 @@ re-enable variants.
 `_gen_switch` (new, replaces the inline handler) evaluates the selector once:
 
 | Selector | Where it is kept | Comparisons |
-|---|---|---|
+| --- | --- | --- |
 | BYTE | A | `CMP #k / BEQ case` |
 | WORD / pointer | A (low) / X (high) | one `CPX #hi` per distinct high byte, then `CMP #lo` |
 | LONG, or WORD with a single high byte | memory: the variable itself, or MATH0 for a computed one | upper bytes tested once per group, low byte in A |
@@ -1872,6 +2116,7 @@ re-enable variants.
 
 `generated_tests/combo/combo.py` builds a matrix and checks it against a Python model of
 the rule:
+
 - operands: BYTE / WORD / LONG in all pairs;
 - expressions (205): all operators, shifts by constant / variable, unary, nested mixed
   expressions;
@@ -1884,7 +2129,8 @@ Every program is built and simulated in all 4 variants: 23 484 results, all corr
 
 ### Bugs found and fixed (all pre-existing unless noted)
 
-**Optimisation passes**
+#### Optimisation passes
+
 1. Chained WORD "`(x ± y) op const`" optimisation treated every `op` except `+` as `-`:
    `(b1 - b2) >> 1` computed `b1 - b2 - 1`.
 2. Peephole "`LDY #N … DEY … LDY #N-1`" compared whole lines with `"JSR"`, so it never
@@ -1977,13 +2223,14 @@ Every program is built and simulated in all 4 variants: 23 484 results, all corr
 Measured on the test suite, against the state after the symmetric promotion:
 
 | Variant | Bytes | Cycles |
-|---|---|---|
+| --- | --- | --- |
 | -O1 | −0.50 % | −0.85 % |
 | no -O1 | −0.44 % | −1.46 % |
 
 Examples: 152-for-loop-types −88 B, 204-word-index-array −544 cycles.
 
 New test `tests/pass/265-for-loop-rotation` covers:
+
 - constant, variable and expression bounds, zero-trip loops;
 - step 2 / −1, break, continue, nested loops;
 - strength-reduced loop, `return` inside a loop;
@@ -1998,6 +2245,7 @@ Full suite: 231 pass + 150 fail, 0 errors. Examples and BIOS compile.
 A BYTE `+` or `-` sub-expression in a wider context is now computed in that width. Carry
 (`+`) and borrow (`-`) behave the same: `word w = a - b` with a=100, b=200 gives `$FF9C`
 (it used to give `$009C`). The context can be:
+
 - a WORD/LONG target, array element, struct field, argument or return value;
 - a pointer offset (`q + (a - b)` moves back);
 - an array index (`big[a - b + 300]` → index 200);
@@ -2043,6 +2291,7 @@ expected carry. `.ref` is unchanged: all 41 checks pass.
 One helper (`_wide_operand_bytes`) describes an addressable WORD/LONG value as byte
 operands — constants, scalar variables (narrower ones zero-extended), fields of struct
 variables, elements / fields of small arrays (index in Y, a second one in X). On top:
+
 - compares (`==`, `!=`, `<`, `>=`, `>`, `<=`) byte by byte straight from memory:
   `larr2[1] == $DEADBEEF` 37 → 12 instructions;
 - copies (assignments, WORD/LONG call parameters) byte by byte, no `__MATH0` round trip;
@@ -2479,6 +2728,7 @@ and bytes 2–3 were hard-coded to `$00`.
 
 `codegen_expr.py` (`_emit_call_args` direct-store and deferred-store paths):
 Split the old `else` branch into two:
+
 - **RPN-safe BinaryExpr with `_arg_width >= 2`** (WORD-result): set
   `assign_target_type = LONG` before `gen_expr`. This triggers `_long_target_widen=True`
   in `rpn_eval_to_code`, which promotes operand widths to 4 and uses 32-bit routines
@@ -2490,11 +2740,13 @@ Split the old `else` branch into two:
 ### Tests (manual simulation)
 
 All 5 verified:
+
 1. `checkl(w1 - w2 - $2000, $2000)` — SUB chain ✓
 2. `checkl(w1 - w2, $4000)` — SUB 2-op ✓
 3. `checkl(loww(l1) * 2, $B43E)` — MUL with CallExpr ✓
 4. `checkl(w1 * w2, $10000)` — MUL overflow (w1=w2=$100) ✓ (was broken)
 5. `checkl(w1 / w2, $FF)` — DIV ✓
+
 - `checkl(b1+b2, 0)` with b1=b2=128: still 0 (8-bit wrap preserved) ✓
 - Full regression suite: 211 pass + 139 fail, zero errors.
 
@@ -2671,6 +2923,7 @@ immediate values, so no codegen change was needed.
 ## Feature: LONG pointer/array/struct correctness fixes (2026-06-15)
 
 ### Problem
+
 Three LONG codegen bugs were found while adding targeted tests:
 
 1. **LONG array store via variable index with constant RHS** (`larr[byte_i] = $AABBCCDD`):
@@ -2719,6 +2972,7 @@ Three LONG codegen bugs were found while adding targeted tests:
 ## Feature: LONG-target type-width widening for RHS arithmetic (2026-06-15)
 
 ### Problem
+
 Expressions like `long l = byte_a + byte_b` or `long l = word_a * word_b` silently produced
 wrong results. Byte operands ran through 8-bit ADD (overflow lost) and word operands ran through
 16-bit MUL (upper bits lost). The LONG assignment target had no mechanism to promote operands to
@@ -2779,6 +3033,7 @@ causing wrong values to be stored in LONG variables under `-O1`.
 ## Feature: WORD-target type-width widening for RHS arithmetic (2026-06-15)
 
 ### Problem
+
 Expressions like `word w = byte_a + byte_b` or `word w = byte_a * byte_b` silently truncated
 results to 8 bits, losing the high byte. The type system always gave byte operands width=1, so
 8-bit routines were selected even when the WORD assignment target required 16-bit arithmetic.
@@ -2786,6 +3041,7 @@ A separate direct-optimization path for `word_var = byte_var + imm` read `byte_v
 as the high byte of the byte operand.
 
 ### Root Cause
+
 The `assign_target_type` mechanism only performed BYTE-target narrowing (reducing operands to 1
 byte). No widening existed: a WORD target did not force operands or routines up to 16-bit. The
 direct `word_var = var + imm` optimizer at line ~13505 assumed `var` was a WORD variable.
@@ -2813,27 +3069,29 @@ direct `word_var = var + imm` optimizer at line ~13505 assumed `var` was a WORD 
 - **`tests/pass/217-byte-target-word-operands/`**: Narrowing regression — `byte b = word_a + word_b` still gives low byte
 - **`tests/pass/218-word-target-mixed-chain/`**: Chain covering shift-add, inline const add (small and word-size constant), power-of-2 multiply — all in WORD context
 
-The author of this software stands in solidarity with 🇺🇦 Ukraine. 
-We believe in a world where international borders are respected and human rights are upheld. 
+The author of this software stands in solidarity with 🇺🇦 Ukraine.
+We believe in a world where international borders are respected and human rights are upheld.
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
-
 
 ---
 
 ## Fix: Shift-add result width mismatch drops high byte (2026-06-15)
 
 ### Problem
+
 `p1 = 40*y + x` (with p1 word, x/y byte) always stored 0 in the high byte of p1, even when
 `40*y` overflows a byte (e.g. y=7 → 280 = $0118). The correct high byte was computed by the
 shift-add but then discarded.
 
 ### Root Cause
+
 `get_expr_width(40*y)` returns 1 (byte) because 40 ≤ 255 and `y` is byte. So the `BinaryExpr`
 for `40*y + x` also gets node.width = 1. The shift-add however hardcodes `eval_stack.append(("AX", 2))` — a 16-bit result. The subsequent ADD BINOP handler used `node.width` (=1) for the result
 eval_stack entry: `eval_stack.append(("MATH0", node.width))` = ("MATH0", 1). With width=1, the
 word store emitted `LDX #$00` instead of `LDX MATH0+1`, zeroing the high byte.
 
 ### Change
+
 - **`codegen_expr.py`** (routine ADD/SUB eval_stack append, line ~1074): replaced `node.width`
   with `max(node.width, left_width, right_width)` for the MATH0 result entry. This respects the
   actual width carried on the eval_stack by prior operations (e.g. shift-add) even when the type
@@ -2844,6 +3102,7 @@ word store emitted `LDX #$00` instead of `LDX MATH0+1`, zeroing the high byte.
 ## Fix: Stale MATH0+1 in inline word-constant ADD/SUB (2026-06-14)
 
 ### Problem
+
 When computing `word_expr + word_constant` where the left operand is in A:X registers and the
 constant has a non-zero high byte (e.g. `$7800 + 40*y + x`), the inline ADD16 code path read
 `MATH0+1` for the high byte of the left operand without first storing X there. The result was
@@ -2852,12 +3111,14 @@ constant's high byte on top of stale state. In `GOTOXY`, this caused `cursor_ptr
 `$7800` on every invocation instead of being deterministically `$7800 + 40*y + x`.
 
 ### Root Cause
+
 In `codegen_expr.py` (`_inline_add_sub_const` path, `BinOp.ADD`/`BinOp.SUB` with non-zero high
 byte): `STX MATH0+1` was only emitted when `_iac_hi == 0` (needed for the INC/DEC carry
 trick). When `_iac_hi != 0`, the code did `LDA MATH0+1; ADC #$hi` without ever storing X to
 MATH0+1, so it used stale data.
 
 ### Change
+
 - **`codegen_expr.py`** (inline add/sub constant path, lines ~1022-1025): Changed condition
   from `if _iac_a_has_low and _iac_hi == 0` to `if _iac_a_has_low` so that `STX MATH0+1` is
   always emitted when the left operand is in A:X registers — regardless of the constant's high byte.
@@ -2868,6 +3129,7 @@ MATH0+1, so it used stale data.
 ## Fix: #keep local variable gets no memory slot + spurious name rewrite (2026-06-09)
 
 ### Problem
+
 A local variable declared with `#keep` inside a proc (e.g. `word tmp1 #keep`) that is only
 referenced inside an ASM block was given no memory slot and no equate was emitted. ASM blocks
 are raw strings invisible to the AST walker, so `tmp1` appeared unused and was pruned.
@@ -2879,12 +3141,14 @@ As a side effect, the detector incorrectly inferred that the system temp `__TMP1
 and allocated an extra 2 bytes for it.
 
 ### Root Causes
+
 1. `prune_unused_locals` kept locals only if they were referenced in the body or had a fixed
    address. The `sym.is_keep` flag was never checked.
 2. `_build_internal_name_regex` used `(?<![A-Za-z0-9_])` as word boundary, which does not
    exclude `$` — so `$TMP1` (inside `_SET_2K_MEM$TMP1`) incorrectly matched the rewrite rule.
 
 ### Changes
+
 - **`compiler_pipeline.py`** (`prune_unused_locals`) — Added `or getattr(sym, 'is_keep', False)`
   to the symbol retention predicate, so `#keep` locals are never pruned regardless of whether
   they appear in the AST body.
@@ -2893,7 +3157,8 @@ and allocated an extra 2 bytes for it.
   containing `$TMP1` (e.g. `_SET_2K_MEM$TMP1`) are not rewritten.
 
 ### Correct usage for `#keep` locals in ASM blocks
-```
+
+```text
 word tmp1 #keep
 asm
     stz _SET_2K_MEM$TMP1     ; single underscore — use the declarator name uppercased
@@ -2902,6 +3167,7 @@ end
 ```
 
 ### Tests
+
 All 177 pass tests compile without error.
 
 ---
@@ -2909,11 +3175,13 @@ All 177 pass tests compile without error.
 ## Add GLOBAL_START label before globals initialization (2026-06-09)
 
 ### Change
+
 Added `GLOBAL_START:` label immediately after `.segment "CODE"` and before the globals
 initialization block, so the reset vector can jump directly to the program entry point.
 
 Generated output:
-```
+
+```asm
 .segment "CODE"
 GLOBAL_START:
 ; Globals initialization
@@ -2923,9 +3191,11 @@ GLOBAL_START:
 ```
 
 ### Files
+
 - **`codegen_expr.py`** (`gen_globals_header`) — one-line addition: `self.emit("GLOBAL_START:")`
 
 ### Tests
+
 All 177 pass tests compile without error.
 
 ---
@@ -2933,26 +3203,31 @@ All 177 pass tests compile without error.
 ## Fix: #port struct field reads dead-store eliminated (2026-06-07)
 
 ### Problem
+
 `_elim_dead_stores` (AST-level pass) correctly skips elimination when the LHS is a PORT
 variable, but did NOT check whether the RHS reads from a port variable or port struct field.
 
 In code like:
-```
+
+```text
 tmp = ACIA.STATUS
 tmp = ACIA.CONTROL
 tmp = ACIA.COMMAND
 tmp = ACIA.DATA
 ```
+
 The first three reads were eliminated as "dead stores" because `tmp` is immediately overwritten.
 However, reading a hardware port has observable side effects (clearing flags, advancing FIFOs)
 that must not be suppressed.
 
 ### Root Cause
+
 `_lhs_is_port` guarded writes to port LHS, but there was no equivalent guard for RHS port reads.
 `sema.py` already propagates `is_port=True` from a `#port` struct definition to any variable of
 that struct type, so the information was available — it just wasn't being checked for the RHS.
 
 ### Changes
+
 - **`codegen_expr.py`** — Added `_expr_reads_port(expr)` helper (~30 lines) that recursively
   walks an expression tree and returns True if any node reads from a PORT variable or PORT struct
   field (via `Identifier`, `FieldAccess`, `BinaryExpr`, `UnaryExpr`, `SubscriptExpr`,
@@ -2961,6 +3236,7 @@ that struct type, so the information was available — it just wasn't being chec
   guard so dead-store elimination never suppresses a port read.
 
 ### Tests
+
 - **211-port-struct-no-dead-store**: declares a 4-field `#port` struct, reads all 4 fields
   consecutively into `tmp` (the exact bug pattern), then accumulates them independently into
   a sum. Checks that `result = $0A` ($01+$02+$03+$04). All 8 LDA instructions appear in the
@@ -2972,6 +3248,7 @@ that struct type, so the information was available — it just wasn't being chec
 ## Fix: module proc/func labels missing when `label_cleanup` drops them (2026-06-07)
 
 ### Problem
+
 Procedures (and functions) defined in an included module (e.g. `vectors.zap`) were compiled
 correctly by `gen_proc`, which emits their entry-point label (e.g. `_NMI_HANDLER:`). However,
 the standalone `cleanup_labels` pass in `label_cleanup.py` subsequently removed those labels
@@ -2980,6 +3257,7 @@ handlers are referenced only via `.word _NMI_HANDLER` in a vector table, which t
 did not recognise as a reference.
 
 ### Root Cause
+
 `label_cleanup.cleanup_labels` was removing any label not reachable via JMP/JSR/Bxx or a
 `#<`/`#>` immediate. This violated the stated design rule (CLAUDE.md): *"Only `__ZAP_*`
 prefixed labels are compiler-generated internal labels. All other labels must be preserved by
@@ -2987,11 +3265,13 @@ optimization passes."* The internal `_remove_unreferenced_labels` in `codegen_ex
 implemented this rule correctly (only removes `__ZAP_*`); `label_cleanup.py` did not.
 
 ### Changes
+
 - **`label_cleanup.py`** — Rewrote `cleanup_labels` to only remove `__ZAP_*` prefixed labels
   that are unreferenced. All other labels (user proc/func entries, ASM-block labels, math
   routines, variable declarations) are kept unconditionally. ASM blocks are skipped entirely.
 
 ### Tests
+
 - All 176 pass tests still compile without error.
 - Manual verification: `vectors.zap` module procs now emit `_VECTORS:`, `_NMI_HANDLER:`,
   `_IRQ_HANDLER:`, `_RESET_HANDLER:` labels in the output.
@@ -3001,11 +3281,13 @@ implemented this rule correctly (only removes `__ZAP_*`); `label_cleanup.py` did
 ## `#asm` on `proc`/`func`: emit equates before body; extend to `func` (2026-06-06)
 
 ### Problem
+
 `proc #asm` previously had an early return that fired BEFORE parameter name equates and local
 variable equates were emitted. Raw assembly in the body could not reference `_PROCNAME$PARAM`
 symbols. Also, `#asm` was not supported on `func` declarations at all.
 
 ### Changes
+
 - **`ast_nodes.py`** — Added `pure_asm: bool` and `asm_body: str` fields to `FuncDecl`
 - **`parser.py`** (`parse_func`) — Added `#ASM` DECLMOD handling; consumes `TOK_ASM_BLOCK` and
   returns early with `pure_asm=True`, matching the existing `parse_proc` behaviour
@@ -3017,6 +3299,7 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 - **`module_system.py`** — Extended `func #asm` body-skip logic alongside existing `proc #asm`
 
 ### Tests
+
 - **209-pure-asm-proc-params**: `proc my_poke(byte val) #asm` — verifies param equate generated
   and assembly can reference `_MY_POKE$VAL`; stores to fixed address 0x4200, ref: `4200: 42`
 - **210-pure-asm-func**: `func byte add_bytes(byte a, byte b) #asm` — verifies func #asm works
@@ -3024,6 +3307,7 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 - All 176 pass + 139 fail tests pass.
 
 ### VS Code / IDE
+
 - **`zap.tmLanguage.json`** — Added `proc-asm-block` as the first repository entry and first
   include in the top-level patterns array. `begin` matches any `proc`/`func` declaration line
   that contains `#asm`; `beginCaptures` applies `#keywords`, `#attributes`, `#storage-types`,
@@ -3051,11 +3335,13 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 ## GitHub Pages site with ZAP! syntax highlighting (2026-04-15)
 
 ### Phase 1 — Restructure
+
 - Renamed `DOC/` → `docs/` (via `git mv`, preserves history)
 - Updated references in: `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/feature_request.md`, `IDE_Integration/dushino.zap-language/README.md`, `lib/README.md`, `CLAUDE.md`
 - Historical log entries in `PROGRESS.md` and `memory/MEMORY.md` intentionally left as-is
 
 ### Phase 2 — Jekyll scaffold
+
 - `docs/_config.yml` — `just-the-docs` remote theme, kramdown with highlighter disabled (so Prism handles all highlighting), search enabled, "Edit on GitHub" link
 - `docs/index.md` — landing page adapted from README with quickstart and nav buttons
 - `docs/Gemfile` — pins `github-pages` gem so local preview matches GitHub's build
@@ -3063,25 +3349,30 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 - `docs/PROGRESS.md` (stale 176-line duplicate from old `DOC/`) excluded from Jekyll build via `_config.yml` — flagged for removal separately
 
 ### Phase 3 — Prism.js integration
+
 - `docs/_includes/head_custom.html` — loads Prism 1.29.0 from cdnjs with SRI hashes, imports bash/python/json/yaml/makefile/batch built-in languages, loads custom ZAP! language, triggers `highlightAll()` on DOMContentLoaded
 - Style tweaks for code blocks (border-radius, font, color accents for ZAP!-specific tokens)
 
 ### Phase 4 — Custom ZAP! language for Prism
+
 - `docs/assets/prism/prism-zap.js` — ~100 lines of JavaScript
 - Ports all patterns from `IDE_Integration/dushino.zap-language/syntaxes/zap.tmLanguage.json`
 - Covers: comments (block + line), strings with escapes, preprocessor directives, attribute modifiers, types (`byte`/`word`/`long`), storage (`const`/`static`), control-flow keywords, numbers (hex/binary/decimal/char literal), function calls, `@` address operator, operators, punctuation
 - Case-insensitive patterns (ZAP! is case-insensitive for identifiers)
 
 ### Phase 6 — README polish
+
 - Added "Docs" badge linking to `dushino.github.io/ZAP-compiler/`
 - Added "Browse online" callout above the doc file list
 
 ### Next (user action)
+
 - Push changes to GitHub
 - Repo Settings → Pages → Source: Deploy from a branch → `main` / `/docs` → Save
 - Wait ~1 min for first build, then visit the Pages URL to verify
 
 ### Flagged for approval (destructive)
+
 - `docs/PROGRESS.md` — stale 176-line duplicate of the root `PROGRESS.md`. Should be deleted with `git rm docs/PROGRESS.md` once confirmed it's not referenced anywhere important.
 
 ---
@@ -3089,25 +3380,30 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 ## Public release preparation (2026-04-14)
 
 ### Project files added
+
 - `CONTRIBUTING.md` — bug report / feature request / PR rules
 - `CODE_OF_CONDUCT.md` — short, project-specific community standards
 - `SECURITY.md` — vulnerability reporting policy and scope
 - `CHANGELOG.md` — Keep a Changelog format, populated from project history
 
 ### .github/ infrastructure
+
 - Issue templates: `bug_report.md`, `feature_request.md`, `config.yml` (links blank issues to Discussions)
 - Pull request template with test/docs checklist
 - CI workflow `.github/workflows/test.yml`: runs `make tests` on Ubuntu with cc65, plus Python compileall lint
 
 ### Personal path cleanup
+
 - `make_dist.bat` / `make_dist.sh` now use `ZAPC_INSTALL_DIR` env var (default `~/local/bin` / `%USERPROFILE%\local\bin`)
 - `work/go.bat` / `benchmarks/go.bat` now use `ALTIRRA` env var
 - `.gitignore` extended: `.venv/`, `venv/`, `*.spec`, `generated_tests/*.s`, `work/*.s`, `benchmarks/*.s`, `Internal_DOC/`
 
 ### Version sync
+
 - IDE extension `package.json` version aligned to compiler `0.9.4` (was `1.0.0`)
 
 ### README rewrite
+
 - Added badges (license, version, CI, PRs welcome)
 - Added Quickstart with Hello World example
 - Added direct install instructions (binary + source build)
@@ -3115,11 +3411,13 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 - Linked all DOC/ files
 
 ### Documentation
+
 - Added "Building the Compiler from Source" section to `DOC/GETTING_STARTED.md`
 - Documents `make_dist.sh` / `make_dist.bat` scripts and PyInstaller requirement
 - Fixed stray unclosed code block in "Setting Up ZAP!" section
 
 ### Flagged for user approval (destructive ops)
+
 - 226 already-tracked generated `.s` files in `generated_tests/`, `work/`, `benchmarks/` contain personal paths in source comments — need `git rm --cached` to untrack
 - `_backup/amber/` contains 3 unused icon backup files — candidate for removal
 - `Internal_DOC/` (todo.md, building_blocks.md, prompts.md) tracked but now gitignored — needs `git rm --cached -r` to untrack
@@ -3129,17 +3427,20 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 ## Standard library redesign: ERRNO, CIO, print functions (2026-04-02)
 
 ### ERRNO enum — Atari CIO status codes
+
 - Replaced POSIX-based ERRNO enum (76 entries) with native Atari CIO status byte values (28 entries)
 - `ERRNO.OK = 0` (API level), `ERRNO.SUCCESS = 1` (raw CIO), errors at $80-$FF
 - All atari_stdio.zap references updated to new names (e.g., `EBADF` -> `NOT_OPEN`, `ENODEV` -> `NONEXISTENT_DEV`)
 
 ### CIO function redesign
+
 - Removed special-case return semantics for single-byte GetChr (was returning char in A, now always returns status)
 - Status read from Y register (`sty _CIO_RV`) instead of `IOCB[ch].ICSTA` (ICSTA was unreliable)
 - Bit 7 check for success/error: `(rv & $80) == 0` -> `ERRNO.OK` (CIO returns various success codes like $01, $03)
 - `cio_char` module-level byte stores accumulator value after CIO call
 
 ### File I/O fixes
+
 - `fgetc`: uses `@cio_char` as 1-byte buffer (accumulator unreliable on EOF); returns char for both OK and EOF status
 - `fputc`: implemented — stores char in `cio_char`, passes `@cio_char` with len=1 to CIO PutChr
 - `fputs`: implemented — passes string pointer and `strlen(str)` to CIO PutChr
@@ -3147,6 +3448,7 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 - `checkeof` removed from `fwrite`
 
 ### BCD decimal print engine (shared)
+
 - Unified `printb`/`printw`/`printl` via shared 6502 BCD double-dabble algorithm (`SED` mode)
 - `print_convert()`: 32-iteration ASM loop converts 32-bit binary to 10 packed BCD digits (~960 cycles fixed)
 - `print_decimal()`: shared output with leading-zero suppression and right-alignment
@@ -3156,10 +3458,12 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 - `putxw(word)`: 4-digit hex via `HIGH()`/`LOW()` + `putx()` (new)
 
 ### Documentation
+
 - STDLIB.md: ERRNO table, File I/O section, CIO internals, KEY enum, print functions all updated
 - atari_stdio.zap: header comments updated
 
 ### New tests
+
 - **pass/207-print-decimal**: printb/printw/printl/putxw with all argument combinations
 - **fail/printb-word-arg**: printb rejects word argument
 - **fail/printw-long-arg**: printw rejects long argument
@@ -3171,7 +3475,8 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 
 ## Argument width validation for proc/func calls (2026-04-02)
 
-### Compile-time type width checking:
+### Compile-time type width checking
+
 - Passing a wider type to a narrower parameter is now a compile-time error (WORD->BYTE, LONG->BYTE, LONG->WORD)
 - **Exception**: constant expressions that fit in the parameter width are allowed (e.g., `foo(42)` for BYTE param)
 - Error messages suggest correct narrowing functions: `LOW()`, `HIGH()`, `LOWW()`, `HIGHW()`
@@ -3179,7 +3484,8 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 - `ProcSymbol` and `FuncSymbol` now store `param_types: list[SemType]` for per-parameter type info
 - All 3 call sites covered: proc body calls, func body calls, function-as-expression calls
 
-### New tests:
+### New tests
+
 - **pass/206-arg-width-valid**: All valid combinations (same type, narrower-to-wider, constants that fit, LOW/HIGH/LOWW/HIGHW narrowing, pointer-to-pointer)
 - **fail/145-arg-word-to-byte**: WORD var to BYTE param
 - **fail/146-arg-long-to-byte**: LONG var to BYTE param
@@ -3192,12 +3498,14 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 
 ## PEEK/POKE type validation (2026-04-02)
 
-### Type checking added:
+### Type checking added
+
 - **PEEK(address)**: address must be BYTE or WORD; LONG rejected with hint to use LOWW()/HIGHW()
 - **POKE(address, value)**: address must be BYTE or WORD (same rule); value must be BYTE — WORD rejected with LOW()/HIGH() hint, LONG rejected with LOW()/HIGH()/LOWW()/HIGHW() hint
 - Validation shared via `validate_poke_types()` in sema_shared.py (called from both sema_proc.py and sema_func.py)
 
-### New tests:
+### New tests
+
 - **pass/205-peek-poke**: PEEK/POKE with byte addr, word addr, literal addr, expression addr, LOWW/HIGHW of long addr; POKE with byte value, LOW/HIGH of word, LOW/HIGH of LOWW/HIGHW of long
 - **fail/141-peek-long-addr**: PEEK with raw LONG address
 - **fail/142-poke-long-addr**: POKE with raw LONG address
@@ -3214,7 +3522,8 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 **ZAP! is 45.4% faster than Action!** — down from 1.88s at start of optimization work.
 **Broke the 1-second barrier (0.992s), then reached 0.830s with LSR Step 3!**
 
-### Optimizations implemented:
+### Optimizations implemented
+
 - **OPT-D**: Dead low-byte CMP when const_lo==0 in word-vs-constant comparisons
 - **OPT-B/A**: TMP2 round-trip elimination for constant byte array stores
 - **OPT-C**: Inline ADD16/SUB16 with constant (skip JSR overhead)
@@ -3222,7 +3531,7 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 - **OPT-G**: Direct hi-byte load for word Identifier index (skip LDX/TXA)
 - **MATH0 round-trip peephole**: Eliminate STA/LDA MATH0 across BCC/INC/label gaps
 - **Branch threading**: Bxx label → Bxx far_target when label is JMP trampoline
-- **Unreferenced label removal**: Clean __ZAP_* labels after threading (respects ASM blocks)
+- **Unreferenced label removal**: Clean `__ZAP_*` labels after threading (respects ASM blocks)
 - **Branch inversion fix**: BCC body / JMP end / body: → BCS end (label-aware)
 - **Loop strength reduction Step 1**: Running pointer in TMP0 for `arr[loop_var]` in simple for loops
 - **Loop strength reduction Step 2**: Dedicated TMP2 pointer for `arr[loop_var]` reads in complex for loops (if/while in body)
@@ -3232,9 +3541,10 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 - **Shift scratch optimization**: Power-of-2 shift uses MATH0 directly when followed by inline add
 - **Dead register elimination**: LDX addr / STX addr → remove STX; dead LDX across BCC/INC/label
 
-### Benchmark journey:
+### Benchmark journey
+
 | Point | Time | vs Action! |
-|-------|------|-----------|
+| ------- | ------ | ----------- |
 | Start (no optimizations) | 1.88s | 24% slower |
 | After peephole opts | 1.158s | 24% faster |
 | After LSR Step 1 (init loop) | 1.108s | 27% faster |
@@ -3242,7 +3552,8 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 | After LSR Step 2 (main loop) | **0.992s** | 34.7% faster |
 | After LSR Step 3 (inner loop) | **0.830s** | **45.4% faster** |
 
-### Code quality improvements:
+### Code quality improvements
+
 - Eliminated global mutable state in dce.py (stmt_src passed as parameter)
 - Narrowed exception catches in compiler.py (was `except Exception`)
 - Modernized type hints across 12 files (Optional→X|None, List→list, etc.)
@@ -3269,7 +3580,7 @@ symbols. Also, `#asm` was not supported on `func` declarations at all.
 
 **Problem 4 — GT/GE completely broken**: GT used `BCS lbl_true / BNE lbl_true` which covers all cases (always true). GE had similar unreachable-branch issues.
 
-**Problem 5 — LDX #$00 clobbered word index**: In `_gen_subscript()`, for byte-element arrays (`element_width == 1`) with a word index, the code zeroed X (`LDX #$00`) after `gen_expr(index)` loaded the 16-bit index into A/X. This discarded the high byte, making array access wrong for indices >= 256.
+**Problem 5 — `LDX #$00` clobbered word index**: In `_gen_subscript()`, for byte-element arrays (`element_width == 1`) with a word index, the code zeroed X (`LDX #$00`) after `gen_expr(index)` loaded the 16-bit index into A/X. This discarded the high byte, making array access wrong for indices >= 256.
 
 **Fix**: Rewrote all four relational operators (LT/LE/GT/GE) in the word-vs-constant path to match the correct algorithms already present in the A/X-preloaded path (lines 15607-15665). For the subscript bug, added a type check: only zero X when the index is BYTE-typed.
 
@@ -3335,13 +3646,15 @@ Also added matching narrowing in the RPN evaluator for when the RPN path is used
 ## OPT-14: TMP0 round-trip elimination for 16-bit add after call (2026-03-24)
 
 **Pattern** (11 instructions):
-```
+
+```asm
 STA __TMP0; STX __TMP0+1; PLA; TAX; PLA; STA __MATH0; STX __MATH0+1;
 LDA __TMP0; STA __MATH1; LDA __TMP0+1; STA __MATH1+1
 ```
 
 **Replacement** (6 instructions):
-```
+
+```asm
 STA __MATH1; STX __MATH1+1; PLA; STA __MATH0+1; PLA; STA __MATH0
 ```
 
@@ -3356,6 +3669,7 @@ STA __MATH1; STX __MATH1+1; PLA; STA __MATH0+1; PLA; STA __MATH0
 **Problem**: Multiple bugs in the Atari CIO-based file I/O functions prevented correct file read/write operations. The test program `test_stdio.zap` wrote "Hello!" to a file, read it back, but `puts(buf)` showed only 'o' instead of "Hello" (a compiler slot-aliasing bug, fixed separately) and all file operations used wrong success checks.
 
 **Bugs fixed**:
+
 1. `fclose`, `fread`, `fwrite`: checked `rv != 1` for error, but `CIO()` remaps Atari OK (1) → 0, so success = 0. Changed to `rv != 0`. The success path was dead code before this fix.
 2. `checkeof`: checked `errno == 1` to clear EOF, but callers pass CIO's remapped value (0 = OK). Changed to `errno == 0`. EOF flag could never be cleared.
 3. `fread`, `fwrite`: `checkeof` was only called in the (dead) success path. Moved before the error check so EOF (status 136) is always recorded.
@@ -3371,6 +3685,7 @@ STA __MATH1; STX __MATH1+1; PLA; STA __MATH0+1; PLA; STA __MATH0
 **Problem**: When a function call like `fwrite(fd, buf, strlen(buf))` had a nested call in a later argument, the codegen stored earlier memory-parameter values to their shared `__LVSLOT` slots before evaluating later arguments. If the nested call (`strlen`) used the same `__LVSLOT` for its own parameter, it clobbered the previously stored value. This caused `fwrite` to receive a corrupted buffer address — the exact bug observed in `test_stdio.zap` where `puts(buf)` showed only 'o' instead of "Hello".
 
 **Root cause**: Two-layer problem:
+
 1. **Codegen** (`_emit_call_args`): stored parameter slot values left-to-right immediately, without protecting them from nested `gen_expr` calls in later arguments.
 2. **Liveness analysis** (`share_locals_liveness`): did not create interference edges between a callee's earlier parameters and the locals/params of functions called during evaluation of later arguments ("sibling-call" pattern).
 
@@ -3381,6 +3696,7 @@ STA __MATH1; STX __MATH1+1; PLA; STA __MATH0+1; PLA; STA __MATH0
 **Files changed**: `codegen_expr.py` (`_emit_call_args`), `compiler_pipeline.py` (`share_locals_liveness`).
 
 **Tests**: 168 pass + 128 fail tests all green. Two new regression tests added:
+
 - `tests/pass/201-nested-call-args` — pointer/word params with nested calls
 - `tests/pass/202-deferred-param-store` — exact fwrite/strlen pattern with 3 memory params
 
@@ -3401,28 +3717,33 @@ STA __MATH1; STX __MATH1+1; PLA; STA __MATH0+1; PLA; STA __MATH0
 **Goal**: Minimise 16-bit operations to 8-bit when the compiler can prove at compile time that values fit in a byte.
 
 ### PREREQ: Array bounds info at codegen time
+
 - Computed `_max_byte_offset = array_size * element_width` from `sym.array_dims` / `sym.array_len` in `_gen_subscript()`.
 - `_offset_fits_byte = True` when max offset ≤ 255.
 
 ### OPT-A: Array subscript carry elimination
+
 **Where**: `_gen_subscript()` fast path (element_width==2, const base label).
 **Before** (12 instr): `ASL A; TAX; LDA #$00; ROL A; TAY; CLC; TXA; ADC #<lbl; STA TMP0; TYA; ADC #>lbl; STA TMP0+1`
 **After** (7 instr): `ASL A; CLC; ADC #<lbl; STA TMP0; LDA #>lbl; ADC #$00; STA TMP0+1`
 **Savings**: 5 instr × 3 instances in test_stdio = 15 instructions.
 
 ### OPT-B: Shift-multiply carry elimination
+
 **Where**: `_gen_index_multiply()` power-of-2 and shift-add paths.
 **Before** (e.g. ×16): `STA TMP3; LDA #$00; (ASL TMP3; ROL A)×4; TAX; LDA TMP3` (12 instr)
 **After**: `(ASL A)×4; LDX #$00` (5 instr)
 **Savings**: 7 instr × 2 instances = 14 instructions.
 
 ### OPT-C: WORD == 0 / != 0 → ORA pattern
+
 **Where**: RPN evaluator (16-bit comparison), `_gen_relational()`, `_emit_relational_branch_impl()`.
 **Before**: `LDA MATH0; CMP MATH1; BNE ...; LDA MATH0+1; CMP MATH1+1; BNE ...`
 **After**: `LDA MATH0; ORA MATH0+1; BNE/BEQ ...`
 **Savings**: 2 instr per comparison, 2 instances in test_stdio.
 
 ### OPT-E: WORD array index carry elimination
+
 **Where**: `gen_assign()` subscript store path (element_width==2).
 **Before**: `ASL A; LDX #$00; BCC skip; INX; skip:` (5 instr)
 **After**: `ASL A; LDX #$00` (2 instr)
@@ -3435,6 +3756,7 @@ STA __MATH1; STX __MATH1+1; PLA; STA __MATH0+1; PLA; STA __MATH0
 ## Bugfix: Two Peephole Optimizer Safety Issues (2026-03-17)
 
 ### Bug 1: `_replace_transfer_sta_with_direct_store` — wrong A-liveness check
+
 **Symptom**: `-6502 -O1` variant of test 164 (struct-array-pow2-index) produced wrong values. The peephole removed `TXA; STA addr` → `STX addr`, but A's value (set by TXA) was needed by a subsequent `ASL A` sequence.
 
 **Root cause**: `A_LOAD_MNEMONICS` included `ASL`, `LSR`, `ROL`, `ROR`, `ADC`, `SBC`, `AND`, `ORA`, `EOR`. These all **read A first** (A = A op operand), so A is live before them — they are not dead-A points. Only `LDA`, `TXA`, `TYA`, `PLA` truly reload A from scratch.
@@ -3442,6 +3764,7 @@ STA __MATH1; STX __MATH1+1; PLA; STA __MATH0+1; PLA; STA __MATH0
 **Fix** (`codegen_expr.py`): Removed all read-modify-write mnemonics from `A_LOAD_MNEMONICS`, keeping only `{"LDA", "TXA", "TYA", "PLA"}`.
 
 ### Bug 2: `_indirect_word_load_store` — aliased pointer/store corruption
+
 **Symptom**: `-6502 -O1` variant of test 103 (array_of_pointers) produced wrong pointer dereferences. The peephole reordered stores to write `addr+1` before the second `LDA (ptr),Y`, but `addr` and `ptr` were aliased via equates (both = `__LVSLOT_1`).
 
 **Root cause**: Writing `addr+1` corrupted the pointer before the second indirect load when the store destination and the pointer variable shared the same zero-page slot.
@@ -3473,6 +3796,7 @@ STA __MATH1; STX __MATH1+1; PLA; STA __MATH0+1; PLA; STA __MATH0
 **Pattern**: When loading a WORD value from `(ptr),Y` (high byte first, then low byte) and immediately storing to a variable, the `TAX` / `STX var+1` round-trip is unnecessary — the high byte can be stored directly from A.
 
 **Before** (7 instructions):
+
 ```asm
 LDA (__TMP0),Y   ; high byte
 TAX              ; save in X (unnecessary)
@@ -3483,6 +3807,7 @@ STX _CURPTR+1    ; from X (unnecessary round-trip)
 ```
 
 **After** (5 instructions):
+
 ```asm
 LDA (__TMP0),Y   ; high byte
 STA _CURPTR+1    ; store directly from A
@@ -3502,6 +3827,7 @@ STA _CURPTR
 **Change**: Moved `_branch_inversion()` from `-O1`-only (inside `peephole_optimize()`) to always run in the pipeline (before jump threading and label cleanup). This is a safe, size-reducing pass — replaces `Bxx skip; JMP target; skip:` with `B~xx target` when the target is within ±127 bytes.
 
 **Example** (`repeat/until` loop):
+
 ```asm
 ; Before:                    ; After:
 CMP #$03                    CMP #$03
@@ -3509,6 +3835,7 @@ BEQ __ZAP_endrepeat_36      BNE __ZAP_repeat_34
 JMP __ZAP_repeat_34
 __ZAP_endrepeat_36:
 ```
+
 Saves 3 bytes per inverted branch (the JMP is eliminated).
 
 **Fix** (`compiler_pipeline.py`): Added `cg.code = cg._branch_inversion(cg.code)` unconditionally before `jump_threading()`.
@@ -3533,16 +3860,19 @@ Saves 3 bytes per inverted branch (the JMP is eliminated).
 ## Optimisation: Eliminate Unnecessary LDX #$00 for BYTE Values (2026-03-17)
 
 **Symptom**: `LDX #$00` was emitted after loading BYTE values in contexts where X is never used:
+
 1. BYTE struct field loads in 8-bit comparisons (`if IOCB[i].ICHID == 255` — X unused by CMP)
 2. BYTE variable loads before pointer stores (`dst^ = val` — only A stored via `STA (ptr),Y`)
 
 **Root Cause**: Three locations did not honour `suppress_byte_return_x`:
+
 1. `_emit_field_via_ptr` (BYTE load path) checked `target_is_byte` and `force_word_result` but NOT `suppress_byte_return_x`
 2. `_gen_relational` did not set `suppress_byte_return_x` for 8-bit comparisons before evaluating operands
 3. `_emit_relational_branch` (used by `if`/`while`) — same issue as above
 4. DerefExpr ZP assignment path did not set `suppress_byte_return_x` before `gen_expr(rhs)` for BYTE targets
 
 **Fix** (`codegen_expr.py`):
+
 1. `_emit_field_via_ptr`: Added `and not self.suppress_byte_return_x` to the LDX #$00 guard
 2. `_gen_relational`: Set `suppress_byte_return_x = True` for 8-bit comparisons around operand evaluation
 3. `_emit_relational_branch`: Wrapper sets `suppress_byte_return_x = True` when both operands are BYTE (non-pointer)
@@ -3559,11 +3889,13 @@ Saves 3 bytes per inverted branch (the JMP is eliminated).
 **Root Cause**: `gen_assign` always saved the RHS value (A/X) to TMP2 before calling `_gen_field_access`, even when the RHS was a simple variable that could be reloaded directly. The store path in `_emit_field_via_ptr` then loaded from TMP2 instead of the original source.
 
 **Fix** (`codegen_expr.py`):
+
 1. Added `rhs_asm` / `rhs_hi_asm` optional parameters to `_emit_field_via_ptr` — when provided, loads from the original source instead of TMP2.
 2. Propagated these parameters through `_gen_field_access` to all store paths (SubscriptExpr, DerefExpr, Identifier base, nested FieldAccess).
 3. Added early-exit in `gen_assign` before `gen_expr(rhs)`: when LHS is FieldAccess and RHS is Identifier or IntLiteral, skip `gen_expr(rhs)` and TMP2 save entirely, passing the source ASM name directly.
 
 **Before** (9 instructions):
+
 ```asm
 LDA _CIO_LEN      ; gen_expr
 LDX _CIO_LEN+1
@@ -3577,6 +3909,7 @@ STA (__TMP0),Y
 ```
 
 **After** (6 instructions):
+
 ```asm
 LDA _CIO_LEN       ; load directly from source
 LDY #$08
@@ -3595,6 +3928,7 @@ STA (__TMP0),Y
 ## IDE: Code Formatting (2026-03-16)
 
 **Document formatter** (`extension.js`): `formatZapDocument()` registered via `registerDocumentFormattingEditProvider`. Triggered by Shift+Alt+F / right-click → Format Document. Normalises indentation using two regex rules:
+
 - Decrease level **before** line: `end`, `else`, `elseif`, `until`, `case`, `.else`, `.endif`
 - Increase level **after** line: `proc`, `func`, `if`, `elseif`, `else`, `while`, `for`, `repeat`, `switch`, `case`, `asm`, `struct`, `enum`, `.ifdef`, `.ifndef`, `.else`
 
@@ -3627,6 +3961,7 @@ For `array[var_index]` where element_size=2 and base is a constant label, added 
 ### Phase 2: LONG datatype gap fixes
 
 Four concrete LONG gaps fixed:
+
 1. **`_gen_subscript` struct field element_width** (`codegen_expr.py:8357`): Added `elif field_info.base_type == "LONG": element_width = 4`. Previously fell to `else → nested_struct.size or 2`.
 2. **`gen_vars_block` ZP allocation** (`codegen_expr.py:6685`): Added `elif sym.type.base == "LONG": element_size = 4`. Previously allocated 1 byte per LONG element.
 3. **`_gen_multidim_subscript` LONG load** (`codegen_expr.py`): Added `element_width == 4` branch for multi-dimensional LONG array subscript load (4 bytes via `(TMP0),Y` → MATH0).
@@ -3653,6 +3988,7 @@ The fix: skip the upfront `TMP0` load entirely. Instead, evaluate the index firs
 ### OPT-3: Carry-zero tracking after `ROL A` with A=#$00
 
 In `_eliminate_redundant_imm_lda`, added `known_carry_zero: bool` tracking:
+
 - After `ROL A` when `known_a == 0`: carry is provably 0 (old bit 7 of `#$00` = 0). Set `known_carry_zero = True`.
 - When `CLC` and `known_carry_zero == True`: CLC is redundant — skip it.
 - Reset on: labels, unconditional control flow, conditional branches, `SEC`/`CMP`/`CPX`/`CPY`, and any A-modifying instruction.
@@ -3718,6 +4054,7 @@ Confirmed 1 site in test_stdio.zap (fopen CIO zero-init block: `TYA; STA _CIO_LE
 Third-pass peephole `_replace_imm_load_with_transfer()` added to `codegen_expr.py`.
 
 When a register already holds a known immediate value and another register is about to be loaded with the same value, replaces the load with a register transfer instruction:
+
 - `LDA #imm` → `TXA` (when X holds imm) or `TYA` (when Y holds imm)
 - `LDX #imm` → `TAX` (when A holds imm)
 - `LDY #imm` → `TAY` (when A holds imm)
@@ -3735,6 +4072,7 @@ Verified on `work/test_stdio.zap`: 6 replacements including `LDY #$00` → `TAY`
 `DOC/ZAP_LANGUAGE_REFERENCE.md` line 2047 updated — pointer types (`byte^`, `word^`, `long^`, struct pointers) added to the list of valid struct field types. New "Pointer Fields" subsection added with code example covering field declaration, address assignment, write/read through pointer fields, and struct-pointer field access. Linked-list example intentionally omitted (no heap allocator).
 
 Regression test `tests/pass/177-struct-pointer-fields` added — 4 checks:
+
 - `byte^` field: write and read through pointer (bdata via h.bptr^)
 - `word^` field: write and read through pointer (wdata via h.wptr^)
 - `Target^` field: write and read a struct field through pointer (tdata.val1 via h.sptr^.val1)
@@ -3750,11 +4088,13 @@ Regression test `tests/pass/177-struct-pointer-fields` added — 4 checks:
 
 New `_pre_optimize_reorder_stores()` method (runs before `peephole_optimize()`) detects:
 
-    [Block A: LDA #imm + LDX/LDY #imm + STA/STX/STY/STZ stores]
-    [Block B: LDA mem_src + STA/STX/STY stores]
-    [Block C: LDA #same_imm + LDX/LDY #imm + STA/STX/STY/STZ stores]
+```text
+[Block A: LDA #imm + LDX/LDY #imm + STA/STX/STY/STZ stores]
+[Block B: LDA mem_src + STA/STX/STY stores]
+[Block C: LDA #same_imm + LDX/LDY #imm + STA/STX/STY/STZ stores]
+```
 
-and reorders to [A][C][B] so the subsequent peephole eliminates redundant `LDA #imm`.
+and reorders to `[A][C][B]` so the subsequent peephole eliminates redundant `LDA #imm`.
 Handles `LDX #same_imm` within blocks; safety checks: no PORT, no source/dest overlap; iterates to convergence.
 
 **Effect on fopen() CIO call**: 4 instructions → 7 stores in one A-load.
@@ -3776,6 +4116,7 @@ ca65 equate lines (e.g. `_FOPEN_I = __LVSLOT_16`) emitted between a `STA addr / 
 ### Phase 4: Struct Base Address Memoization
 
 When `arr[idx].field` appears 2+ times in a proc (across branches or JSR calls), the compiler now:
+
 1. Pre-scans the proc body in `_predeclare_struct_base_memos()` (compiler_pipeline.py) and declares a proc-local `WORD` variable `__SBM_N` for each unique `(arr, idx)` pair.
 2. On first compute: saves TMP0 to `__SBM_N` (4 extra instructions).
 3. On subsequent uses (after branch/label/JSR): restores TMP0 from `__SBM_N` (4 instructions) instead of recomputing from scratch (~23 instructions).
@@ -3817,6 +4158,7 @@ When A and X hold the same immediate (most common case: #$00), LDX is redundant 
 Added sema check in `sema.py` (~line 231): rejects any struct whose total size exceeds 255 bytes. Rationale: field offsets are loaded as 8-bit immediates (`LDY #offset`); offset 256 would overflow.
 
 **New tests:**
+
 - `tests/pass/174-struct-field-zp-access/` — Phase 1, 2, 3 with Point/Rect structs and struct pointer (5 checks)
 - `tests/pass/175-struct-array-base-cache/` — Phase 3 cache invalidation in for loop (8 checks)
 - `tests/fail/struct-too-large/` — struct with 256 bytes rejected with correct error location and message
@@ -3828,7 +4170,8 @@ Added sema check in `sema.py` (~line 231): rejects any struct whose total size e
 ## Fix: `ptr += byte_var` high byte reads wrong memory (`ADC sym+1` for BYTE var) (2026-03-12)
 
 **Bug:** `dst += m` where `dst: byte^` and `m: byte` generated:
-```
+
+```asm
 LDA _DST+1
 ADC _M+1    ← BUG: M is 1 byte wide, reads garbage
 STA _DST+1
@@ -3842,6 +4185,7 @@ STA _DST+1
 - Lines 11120-11127 (assign direct var+var): used `_sym_operand` (now fixed via fix #1)
 
 **Fix:**
+
 1. `codegen_expr.py:_sym_operand` — when `low_byte=False` and sym is BYTE (non-pointer, non-WORD): return `"#$00"` instead of `sym+1`. BYTE variables have a logical high byte of 0; `ADC #$00` / `LDA #$00` correctly propagates the carry.
 2. Lines 5688-5692: replaced raw `x_asm+1` / `y_asm+1` with `self._sym_operand(x_sym/y_sym, low_byte=False)`.
 3. Lines 11249-11253: same replacement.
@@ -3867,6 +4211,7 @@ STA _DST+1
 **Extended fix** for all data types (BYTE, WORD, LONG, struct pointer parameters).
 
 Added `_load_sym_base_addr(sym)` helper that replaces `_load_sym_addr` in all subscript code paths:
+
 - `_gen_subscript` single-dim general path (already fixed; now uses the helper)
 - `_gen_multidim_subscript` compile-time-constant index path
 - `_gen_multidim_subscript` runtime index path
@@ -3908,10 +4253,12 @@ Example: `return` then `max -= m` on the next line → `error: Expected identifi
 Added comprehensive documentation for all ZAP! standard library files in `work/lib/`.
 
 **New files:**
+
 - `DOC/STDLIB.md` — full API reference: all modules, exports, function signatures, return values, hardware register tables, usage examples, and implementation status matrix
 - `work/lib/README.md` — quick-reference index with module names, dependency graph, and summary API tables
 
 **Updated source files (inline header comments added):**
+
 - `work/lib/errno.zap` — module header with description and export list
 - `work/lib/types.zap` — module header with description and export list
 - `work/lib/string.zap` — module header with full export list and return-value convention note
@@ -3922,6 +4269,7 @@ Added comprehensive documentation for all ZAP! standard library files in `work/l
 - `work/lib/atari/PIA.zap` — hardware file header describing PORTA/PORTB roles
 
 **Updated documentation files:**
+
 - `DOC/README.md` — added "Standard Library" section with module table and link to STDLIB.md
 - `DOC/ADVANCED_TOPICS.md` — added stdlib usage examples and reference to STDLIB.md in "Module System Deep Dive" section
 
@@ -3937,6 +4285,7 @@ Example: `a = b + undefined_var` reported col 5 (statement start) instead of col
 **Root cause:** `sema_expr.py` called `self.symtab.lookup(expr.name)` without `node=expr`, so `SymbolTable.lookup` raised `SemanticError` with `node=None` — `e.line=None, e.col=None`. Error handlers fell back to the statement's position.
 
 **Fix:**
+
 - `sema_expr.py:47` — pass `node=expr` to identifier lookup; removed dead `except KeyError` block
 - `sema_expr.py:354` — pass `node=arg` in SIZEOF lookup; changed `except KeyError` → `except SemanticError`
 - `symbols.py:ScopedSymbolTable.lookup` — pass `node` through to local table so errors from both local and global scope carry the node
@@ -3952,11 +4301,13 @@ Example: `a = b + undefined_var` reported col 5 (statement start) instead of col
 **Problem:** Error positions off by ~3 lines in multi-file projects (e.g. `string.zap:124:9` instead of `121:9`).
 
 **Root cause:** Line numbers were being mapped from clean-source → original-file *twice*:
+
 - `map_stmt_info()` (in `sema_shared.py`) correctly maps clean→original line, returns it in `(fname, orig_line, col)`
 - Error handlers in `sema_proc.py` didn't set `_line_mapped = True` on the resulting error
 - `compiler.py`'s except-block then re-applied `orig_map` (121 → 124)
 
 **Files fixed:**
+
 - `sema_proc.py` — 5 sites: `_validate_expr`, `_on_call_stmt`, `_on_return_stmt`, and 2 sites in `analyze_call()`: added `orig_map` guard (`if e.line is not None`) + `_line_mapped = True`
 - `sema_shared.py` — `_raise_with_stmt_info()`: same guard + flag
 - `sema_func.py` — 2 sites (`validate_expr` + return-stmt handler): guarded the already-present `orig_map` step with `if e_line is not None`
@@ -3980,26 +4331,32 @@ Example: `a = b + undefined_var` reported col 5 (statement start) instead of col
 
 ## Error reporting system repair (2026-03-11)
 
-**Phase 1: Critical infrastructure fixes**
+### Phase 1: Critical infrastructure fixes
+
 - `compiler_pipeline.py:1536`: Fixed "missing main" detection — `ProcTable.lookup()` raises `SemanticError`, not `KeyError`; `except` now catches both. User-friendly message "Program must have a 'main()' procedure" now works.
 - `codegen_expr.py`: Fixed 7 error sites using `getattr(self, 'current_expr', None)` (always None) — replaced with actual expression nodes from call context (`operand`, `struct_expr`).
 - `errors.py:print_exception()`: No longer leaks Python exception class names (e.g. `SemanticError:`) in user-facing output. `CompileError` subclasses use `e.message`, non-compiler exceptions still show class name for debugging.
 - `codegen_expr.py:_str_to_bytes()` and `_str_to_asm_directive()`: converted from `@staticmethod` to instance methods so they can use `_raise_error()` for proper location info.
 - `codegen_expr.py:9880`: Changed bare `raise SemanticError(...)` to `self._raise_error(...)` for proper location.
 
-**Phase 2: Preprocessor location info**
+### Phase 2: Preprocessor location info
+
 - `preprocessor.py`: `.ifdef`/`.ifndef` stack now tracks opening line number; "Unclosed .ifdef/.ifndef" error reports the line of the opening directive.
 
-**Phase 3: Message quality**
+### Phase 3: Message quality
+
 - `sema_expr.py`, `sema_proc.py`: Fixed pluralization — "expects 1 parameter" (was "expects 1 parameters"), "1 was provided" (was "1 were provided").
 
-**Phase 4: Stale .ref files updated**
+### Phase 4: Stale .ref files updated
+
 - 002-byte-type-error, 006-if-statement-error, 008-while-loop-error, 013-comparison-operators-error
 
-**Phase 5: Populated 33 empty fail test directories**
+### Phase 5: Populated 33 empty fail test directories
+
 - 009, 012, 015, 017, 020, 021, 022, 025, 027, 029, 031, 033, 035, 036, 038, 039, 042, 043, 046, 048, 049, 051, 054, 056, 057, 058, 059, 060, 061, 062, 063, 064, 065
 
-**Phase 6: Created 18 new fail tests for untested error paths**
+### Phase 6: Created 18 new fail tests for untested error paths
+
 - missing-asm-end, static-global-error, static-const-error, static-no-init-error, port-const-error, port-no-addr-error, port-array-error, port-pointer-error, port-init-error, const-no-init-error, list-init-scalar-error, switch-no-case-error, repeat-no-until-error, continue-outside-loop, preproc-ifdef-unclosed, preproc-else-no-ifdef, preproc-endif-no-ifdef, sizeof-non-struct-error
 
 **Test results:** 162 pass tests compile, 123 fail tests correctly rejected, 0 regressions.
@@ -4007,6 +4364,7 @@ Example: `a = b + undefined_var` reported col 5 (statement start) instead of col
 ---
 
 ## Generated label numbering fix (2026-03-10)
+
 `__ZAP_NOCARRY_ARRFIELD_{id(expr)}` labels replaced with sequential `new_label()` counter.
 All 7 NOCARRY_* sites in `codegen_expr.py` now emit short readable labels like `__ZAP_NOCARRY_ARRFIELD_134`.
 
@@ -4014,18 +4372,21 @@ All 7 NOCARRY_* sites in `codegen_expr.py` now emit short readable labels like `
 
 ## Liveness / slot-sharing and codegen fixes (2026-03-10)
 
-**Bug 1: `KeyError` on undefined identifiers reported as `1:1`**
+### Bug 1: `KeyError` on undefined identifiers reported as `1:1`
+
 - `SymbolTable.lookup()` now raises `SemanticError("Undefined variable '...'")` instead of leaking `KeyError`
 - `ScopedSymbolTable.lookup()` catches `SemanticError` (not `KeyError`) from local table
 - `constsubst.py`: wraps lookup in `try/except SemanticError`; unknown identifiers return expr unchanged
 - Result: `test.zap:30:5: error: Undefined variable 'TEXT1'` instead of `test.zap:1:1: error: KeyError: 'TEXT1'`
 
-**Bug 2: Wrong second byte argument in two-BYTE-param function calls**
+### Bug 2: Wrong second byte argument in two-BYTE-param function calls
+
 - `_emit_call_args` `reorder_regs` path for `"two_bytes"`: X was loaded first, then A was evaluated — but A evaluation (e.g. pointer field access) clobbers X
 - Fix: evaluate A argument first, then load X (IntLiteral/simple Identifier never touches A)
 - Example: `CIO(fd^.fd, 9, ...)` was passing command=garbage instead of 9
 
 **Bug 3: Liveness analysis misses call-argument variables in `call_live_across`**
+
 - `CallStmt`: updated `call_live_across` with `live` only, not argument variables (`uses`)
 - `AssignStmt`: used `live | uses_lhs` but not `uses_rhs`
 - Effect: variables used ONLY as call arguments (not live after) not marked as interfering with callee locals → slot aliasing
@@ -4045,6 +4406,7 @@ that immediate value, across arbitrarily long sequences of A-safe instructions.
 `peephole_optimize()` after the existing single-pass loop.
 
 **Algorithm**:
+
 - Tracks `known_a: int | None` — current known A immediate value
 - `LDA #imm`: if `known_a == imm` → remove (redundant); else set `known_a = imm`
 - A-safe instructions (STA/STX/STY/STZ/LDX/LDY/CMP/CPX/CPY/BIT/TAX/TAY/PHA/PHX/PHY/INX/
@@ -4053,6 +4415,7 @@ that immediate value, across arbitrarily long sequences of A-safe instructions.
 - All other instructions (TXA/TYA/PLA/ADC/SBC/AND/ORA/EOR/shifts/LDA mem): reset `known_a = None`
 
 **Example eliminated pattern** (from CIO-style code):
+
 ```asm
 LDA #$00           ; ← kept
 LDX #$00
@@ -4075,6 +4438,7 @@ All 162 pass + 73 fail tests pass.
 ## String literal high-byte fix: unified \xHH handling (2026-03-10)
 
 **Bugs fixed:**
+
 1. `UnicodeEncodeError: 'ascii' codec` when string literal with `\x80`–`\xFF` was used as a
    function argument or in a short (≤3 char) variable initializer — reported as `file:1:1`
 2. Divergent code paths: `const byte arr[] = "...\x9b"` worked; same string as function
@@ -4082,6 +4446,7 @@ All 162 pass + 73 fail tests pass.
 3. Raw non-ASCII source characters in string literals silently accepted
 
 **Changes:**
+
 - `codegen_expr.py`: two static helpers `_str_to_bytes()` and `_str_to_asm_directive()`;
   both `.encode('ascii')` calls replaced
 - `codegen_expr.py:_gen_string_data()`: emits `.byte "ASCII", $9B, $00` readable mixed format
@@ -4103,6 +4468,7 @@ time and emits a direct `LDA #<offset; LDX #>offset` pair instead of a runtime m
 `int | None`. Returns `None` for any runtime expression.
 
 **Changed locations:**
+
 - `_gen_subscript()` fast path: folded index replaces `isinstance(index, IntLiteral)` check
 - `_gen_subscript()` general path: const-fold skips `gen_expr` + multiply block entirely
 - `_gen_multidim_subscript()`: per-index fold; all-const → compile-time total offset
@@ -4143,6 +4509,7 @@ for all compile-time element-size multiplications with optimal shift sequences:
 **After**: 14 instructions (4 shifts + bookkeeping)
 
 **Changed locations:**
+
 - `_gen_subscript()` — array index × element_width (replaces broken elem_width==2 path too)
 - `_gen_add()` — pointer arithmetic offset scaling
 - `_gen_sub()` — pointer arithmetic offset scaling (had same `ptr_elem_size==2` only bug)
@@ -4161,7 +4528,7 @@ of what precedes or follows). Forward liveness scan verifies X is overwritten be
 read; if so, the `LDX #0` is simply skipped. This covers `LDX #0; CMP`, `LDX #0; STA`,
 and any other following instruction.
 
-**2. LDX <mem>; [non-X code]; TXA → [non-X code]; LDA <mem>**: when X is loaded from a
+**2. `LDX <mem>; [non-X code]; TXA` → `[non-X code]; LDA <mem>`**: when X is loaded from a
 memory address and the only subsequent use is `TXA` (copy X→A, before X is overwritten),
 replace `TXA` with `LDA <mem>` and remove the `LDX`. Safe because `LDA` does not affect
 carry. Both forward scans (scan1: LDX→TXA, scan2: after TXA to X overwrite) are required
@@ -4198,7 +4565,7 @@ across 100+ lines of `CLC/LDA/ADC/STA/BCC/INC` + labels before X is overwritten.
 
 Fixed and generalised an existing (broken) peephole rule in `codegen_expr.py`:
 
-```
+```text
 Before:  LDX #$00 / CLC / ADC <mem> / STA <mem> / TXA
 After:   CLC / ADC <mem> / STA <mem> / LDA #$00
 ```
@@ -4219,7 +4586,7 @@ the rewrite uses direct string splitting instead.
 Added a 7→6 instruction peephole rule for loading a WORD via an indirect ZP pointer and storing it to a memory destination:
 
 | Before | After |
-|---|---|
+| --- | --- |
 | `LDY #1` | `LDY #1` |
 | `LDA (ptr),Y` | `LDA (ptr),Y` |
 | `TAX` | `STA dst+1` |
@@ -4245,7 +4612,7 @@ generator back to the caller, but when the caller immediately stores with `STA /
 three transfer instructions are dead (STA/STX never modify the carry flag or accumulator).
 
 | Pattern | Before | After | Saved |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | ADD → store | `ADC mem; TAY; LDA x; ADC mem+1; TAX; TYA; STA dst; STX dst+1` | `ADC mem; STA dst; LDA x; ADC dst+1; STA dst+1` | 3 instr |
 | SUB → store | `LDA a; SBC b; TAY; LDA c; SBC d; TAX; TYA; STA dst; STX dst+1` | `LDA a; SBC b; STA dst; LDA c; SBC d; STA dst+1` | 3 instr |
 | AND/ORA/EOR → store | `op mem; TAY; TXA; op mem+1; TAX; TYA; STA dst; STX dst+1` | `op mem; STA dst; TXA; op mem+1; STA dst+1` | 3 instr |
@@ -4263,7 +4630,7 @@ PORT-mapped destinations are excluded from the optimization.
 Scanned all 25 compiler `.py` files and removed 5 categories of dead code:
 
 | | File | What | Lines |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | A | `identifier.py` | Entire file deleted — legacy `Identifier`/`Identifiers` classes, never imported anywhere | −147 |
 | B | `label_cleanup.py` L114–116 | Unreachable `if label not in used` inner check — control only reaches that line when `label in used`; removed the dead branch and replaced comment | −5 |
 | C | `compiler.py` L41 | `return ""` after unconditional `sys.exit(1)` | −1 |
@@ -4290,7 +4657,7 @@ second block was entirely unreachable and was an outdated snapshot from before
 `#PORT`, `#RD`, `#WR` support was added to the first path:
 
 | Feature | First path (active) | Second path (dead) |
-|---|---|---|
+| --- | --- | --- |
 | `CONST`/`STATIC` modifiers | ✅ | ❌ missing |
 | `#PORT`, `#RD`, `#WR` | ✅ | ❌ missing |
 | `port_rd`/`port_wr` in Declaration | ✅ | ❌ missing |
@@ -4332,6 +4699,7 @@ while `_emit_relational_branch_impl` used `sym.asm_name()` (always memory — mi
 the const-immediate optimization).
 
 **Fix**:
+
 - Added `CodeGen._simple_byte_operand(self, rhs, is_16bit)` after `_sym_operand`.
 - Removed both local closures (−40 lines of duplicate code).
 - Updated 3 call sites to `self._simple_byte_operand(…, is_16bit)`.
@@ -4358,11 +4726,13 @@ the const-immediate optimization).
   `COPY_BYTES16` (already in the codegen but not guarded).
 - **Wired both passes into the pipeline** (`compiler_pipeline.py`) after the
   optional peephole optimizer and before `_format_assembly`:
-  ```
+
+  ```python
   cg.code = jump_threading(cg.code)
   cg.code = cleanup_labels(cg.code)
   cg.code = _format_assembly(cg.code, …)
   ```
+
   Previously both modules were dead code (never called).  Now the pipeline
   matches the architecture documented in `DOC/ARCHITECTURE.md`.
 
@@ -4384,6 +4754,7 @@ analysis helpers duplicated between `ProcAnalyzer` (sema_proc.py) and
 applied to the other.
 
 **Solution**:
+
 - New file `sema_shared.py` (~310 lines) with all shared module-level functions:
   - `map_debug_line` / `attach_source_text` — debug line mapping and error annotation
   - `map_stmt_info` — source-location lookup for a statement node
@@ -4407,6 +4778,7 @@ applied to the other.
   from both analyzer methods.
 
 **Files changed**:
+
 - `sema_shared.py` — new, ~310 lines
 - `sema_proc.py` — reduced from ~737 to ~210 lines (−527 lines)
 - `sema_func.py` — reduced from ~565 to ~215 lines (−350 lines)
@@ -4429,6 +4801,7 @@ same AST node types (BinaryExpr, UnaryExpr, IfStmt, ForStmt, SwitchStmt, …).
 Adding a new AST node type previously required updating all 11 functions.
 
 **Solution**:
+
 - New file `ast_walker.py` with three generic walkers:
   - `walk_expr(expr, *, on_identifier, on_call_expr)`
   - `walk_stmt(stmt, *, on_call_stmt, on_identifier, on_call_expr)`
@@ -4443,6 +4816,7 @@ Adding a new AST node type previously required updating all 11 functions.
   callback closures across the three Family-1 wrappers.
 
 **Files changed**:
+
 - `ast_walker.py` — new, ~170 lines (traversal logic + docstrings)
 - `compiler_pipeline.py` — removed ~490 lines of duplicated traversal, added
   ~100 lines of thin wrappers and helpers; net ~−390 lines
@@ -4458,22 +4832,25 @@ Adding a new AST node type previously required updating all 11 functions.
 Fixed two bugs in `compiler_pipeline.py:share_locals_liveness()` that caused excessive false interference edges in the graph coloring, leading to over-allocation of memory slots for local variables and parameters.
 
 **Bug 1 — `sym_size()` checked `is_struct` before `is_pointer`** (line 1072):
+
 - For pointer-to-struct types (e.g. `FILE^`), `sym_size()` was returning `struct_info.size` instead of `type.width` (pointer size)
 - Fix: added `if sym.type.is_pointer: return sym.type.width` before the `is_struct` check
 
 **Bug 2 — `call_live_across` incorrectly included call arguments** (line 776):
+
 - In `_liveness_block()`, for `AssignStmt` with a call in the RHS (e.g. `rv = CIO(filename, 0, mode)`), the argument variables (`filename`, `mode`, etc.) were added to `call_live_across` via `uses_rhs`
 - Arguments are consumed at the call point — they are NOT live inside the callee — so this created false interference between caller argument variables and all callee locals
 - Fix: changed `update(live | uses_rhs | uses_lhs)` to `update(live | uses_lhs)` — argument variables dropped, LHS addressing variables retained
 
 **Bug 3 — same issue in `_liveness_inits()`** (line 1035):
+
 - Initializer argument variables were included in `call_live_across` via `uses`
 - Fix: changed `update(live | uses)` to `update(live)`
 
 ### Impact on test_stdio.zap
 
 | Metric | Before | After |
-|--------|--------|-------|
+| -------- | -------- | ------- |
 | User variable slots (count) | 26 | 17 |
 | User variable slots (bytes, ZP) | 36 | 22 |
 | User variable slots (bytes, BSS) | 6 | 4 |
@@ -4493,17 +4870,19 @@ Notable improvements: FOPEN.FILENAME + FWRITE.BUFFER + MEMCPY.PTR1 + MEMSET.PTR 
 Extended the TMP-slot conditional-emission pattern to cover `MATH_STACK`, `MATH0`, and `MATH1`. Previously these three slots were **always** emitted in ZP regardless of whether the program used WORD/LONG arithmetic. Now they are only allocated when actually referenced in the generated code.
 
 **Changes in `codegen_expr.py`**:
+
 - `_detect_temp_usage()`: added `MATH_STACK`, `MATH0`, `MATH1` to the code scan set, and added flag-based prediction `if math_routines_needed: add MATH0+MATH1` (needed because math library routines are emitted by `gen_file_footer()` *after* the scan runs)
 - `emit_memory_map()` (both `gen_vars_block` and `gen_vars` copies): added `if internal_name not in temps_in_use: continue` guard for MATH slots, mirroring the existing TMP guard
 - Slot-sizing loop: extended single TMP condition to cover all system temps uniformly
 
 **Changes in `compiler_pipeline.py`**:
+
 - Fixed wrong sizes in `system_temps` list: `MATH_STACK` 8 → 32, `MATH1` 2 → 4 (the interference graph now uses the correct size classes)
 
 ### Impact on test_stdio.zap (BYTE-only program, no WORD/LONG arithmetic)
 
 | Metric | Before | After |
-|--------|--------|-------|
+| -------- | -------- | ------- |
 | MATH_STACK (ZP) | 32 bytes | 0 (removed) |
 | MATH0 (ZP) | 4 bytes | 0 (removed) |
 | MATH1 (ZP) | 4 bytes | 0 (removed) |
@@ -4527,12 +4906,14 @@ Fixed type checking in `sema_expr.py` to allow comparing a pointer with a WORD v
 **Root cause**: The comparison check (`_is_zero_literal`) only accepted `IntLiteral(0)`. Using `const word NULL = $0000` and then `if ptr == NULL` failed at sema because `NULL` is still an `Identifier` at sema time (constant substitution runs later in the pipeline).
 
 **Fix** in `sema_expr.py` (BinaryExpr comparison section):
+
 - Old rule: pointer vs non-pointer allowed only if non-pointer side is `IntLiteral` with value 0
 - New rule: also allow if non-pointer side has base="WORD" (and is not a struct or pointer itself)
 
 **Preserved behavior**: `x == "string"` (BYTE value vs string pointer) still fails with "Invalid pointer comparison" because `x` is BYTE, not WORD — the test `026-equality-error` is unaffected.
 
 **Allowed patterns**:
+
 - `ptr == NULL` — `const word NULL = $0000` compared to pointer ✓
 - `ptr != NULL` — negated ✓
 - `NULL == ptr` — reversed (WORD on left, pointer on right) ✓
@@ -4551,6 +4932,7 @@ Fixed type checking in `sema_expr.py` to allow comparing a pointer with a WORD v
 Implemented full LONG (32-bit) struct field read/write support in `codegen_expr.py`.
 
 **Load paths (L1-L6)** in `_gen_field_access`:
+
 - L1: `ptr^.field` (is_deref=True) via 4-byte (TMP0),Y indirect load into MATH0
 - L2: `ident.field` (Identifier base) via 4-byte direct load into MATH0
 - L3: `arr[i].field` (SubscriptExpr base) via 4-byte (TMP0),Y indirect load into MATH0
@@ -4559,11 +4941,13 @@ Implemented full LONG (32-bit) struct field read/write support in `codegen_expr.
 - L6: `myfunc().field` (CallExpr base) via 4-byte direct load from return buffer
 
 **Store paths (S1-S7)** in `_gen_field_access` + `gen_assign`:
+
 - S1: fast path in `gen_assign` — direct Identifier.field LONG store from MATH0 (returns early)
 - S2: staging fix — skip TMP2 staging for LONG (MATH0 already has value)
 - S3-S7: mirror of L1-L5 store directions (MATH0 → field via direct or indirect addressing)
 
 **Additional bugs found and fixed**:
+
 - **LONG store MATH0 overwrite**: In non-is_deref branch, SubscriptExpr and nested FieldAccess load sections were emitting LONG loads (clobbering MATH0) even during store operations. Fixed with `field_width == 4 and load_only` guard.
 - **DerefExpr case missing**: `FieldAccess(is_deref=False, object=DerefExpr)` reached the error else-branch. Added `elif isinstance(expr.object, DerefExpr)` in both load and store sections.
 - **LONG argument passing**: `_emit_call_args` used `STA asm; STX asm+1` for all non-1-byte args, truncating LONG to 2 bytes. Added `if width == 4:` case copying all 4 MATH0 bytes to parameter slot.
@@ -4571,11 +4955,13 @@ Implemented full LONG (32-bit) struct field read/write support in `codegen_expr.
 **Test**: `tests/pass/164-struct-long-field/` — 6 checks, all 4 variants (65C02, 65C02 -O1, 6502, 6502 -O1) pass with result=$06.
 
 ### What remains
+
 - GAP-22, GAP-23, GAP-24, GAP-25 (see building_blocks.md).
 
 ---
 
 ## What was done
+
 - Initialized tracking documents (`task.md` and `PROGRESS.md`).
 - Reviewed project root directory and `README.md`.
 - Read and summarized the overall compiler architecture (`compiler.py`, `compiler_pipeline.py`).
@@ -4592,24 +4978,25 @@ Implemented full LONG (32-bit) struct field read/write support in `codegen_expr.
 - Updated `DOC/ZAP_LANGUAGE_REFERENCE.md` to explicitly list arithmetic, relational, bitwise and logical operations supported on Enum objects.
 - Analyzed the codebase and generated a new fresh architecture summary artifact (`architecture_summary.md`).
 - Investigated mathematical and logical expression evaluation across ALL combinations of datatypes (BYTE, WORD, LONG, pointers, arrays, enums) and operators (+, -, *, /, %, ~, !, @). Identified gaps such as pointer-distance subtractions acting invalid, and `VALUE - PTR` being permitted. Presented findings in the `expression_matrix.md` artifact table.
-- Implemented C-style pointer math constraints in `sema_expr.py`. 
-    - Operations `PTR + INT` / `INT + PTR` and `PTR - INT` are permitted.
-    - Operation `PTR - PTR` computes element-wise offset correctly.
-    - Added valid boundary blocking for operations like `PTR + PTR`, multiplying pointers, etc.
+- Implemented C-style pointer math constraints in `sema_expr.py`.
+  - Operations `PTR + INT` / `INT + PTR` and `PTR - INT` are permitted.
+  - Operation `PTR - PTR` computes element-wise offset correctly.
+  - Added valid boundary blocking for operations like `PTR + PTR`, multiplying pointers, etc.
 - Intercepted allowed pointer arithmetic in code generation before passing expressions down to the RPN evaluation stack (`codegen_expr.py:ast_to_rpn`).
-    - Successfully inject `MUL sizeof(T)` AST-to-RPN instructions for pointer incrementing natively.
-    - Successfully inject `DIV sizeof(T)` AST-to-RPN instructions for calculating the difference element-count.
+  - Successfully inject `MUL sizeof(T)` AST-to-RPN instructions for pointer incrementing natively.
+  - Successfully inject `DIV sizeof(T)` AST-to-RPN instructions for calculating the difference element-count.
 - Added comprehensive unit tests asserting all the above operations (and their relation checking variants / `for` loop constraints) at `tests/pass/136-pointer-math.zap`.
 - Fixed a bug in `codegen_expr.py` where `for` loops conditionally lost pointer dimensionality and implicitly cleared the pointer MSB extending from an 8-bit native width.
 - Fixed an issue in `sema_expr.py` where pointer relational type checking was overly permissive, unexpectedly passing failing generic integration tests (`013` and `026`).
 - Documented all C-style strict pointer arithmetic constraints and allowed relational comparisons inside `DOC/ZAP_LANGUAGE_REFERENCE.md` and `DOC/ADVANCED_TOPICS.md`.
 - Implemented fixes for 32-bit `LONG` truncation bugs across control flow expressions (`codegen_expr.py`).
-    - **FOR Loops**: Dynamic bounds and steps natively allocate 4-byte temporary variables (instead of assuming 1-byte) when tracking 32-bit fields, maintaining data precision during high-range iterations.
-    - **Truthiness Evaluation**: Branches (`IF`, `WHILE`, `REPEAT`) parsing a 32-bit condition expression safely bitwise-OR collapse (`ORA`) all four individual bytes into the central Accumulator before branching, supporting full-range truth checks without incorrectly evaluating high-byte truth values as 0. 
-    - **SWITCH / CASE Statements**: Dynamically sized temporary variable allocations. Native byte comparison generated statically across literal cases and dynamic variable cases up to 32-bits via multi-byte sequence checks instead of 16-bit truncations.
+  - **FOR Loops**: Dynamic bounds and steps natively allocate 4-byte temporary variables (instead of assuming 1-byte) when tracking 32-bit fields, maintaining data precision during high-range iterations.
+  - **Truthiness Evaluation**: Branches (`IF`, `WHILE`, `REPEAT`) parsing a 32-bit condition expression safely bitwise-OR collapse (`ORA`) all four individual bytes into the central Accumulator before branching, supporting full-range truth checks without incorrectly evaluating high-byte truth values as 0.
+  - **SWITCH / CASE Statements**: Dynamically sized temporary variable allocations. Native byte comparison generated statically across literal cases and dynamic variable cases up to 32-bits via multi-byte sequence checks instead of 16-bit truncations.
 - Modified memory slot generation in `codegen_expr.py` to allow CA65 to successfully link `.res` shared aliased `LONG` memory overlaps.
 
 ## What remains
+
 - None.
 
 ---
@@ -4621,12 +5008,14 @@ Audited all user-facing documentation for correctness and completeness regarding
 ### Changes
 
 **`DOC/grammar.ebnf`**:
+
 - Added `"long"` to `base_type` production — was silently missing, making the grammar technically wrong.
 - Updated header comment to record the change.
 - Added a `LONG Type` section in the `NOTES` block documenting FOR bounds, SWITCH case, and truthiness rules.
 - Updated the CONST note to include `long` in the list of supported types.
 
 **`DOC/ZAP_LANGUAGE_REFERENCE.md`**:
+
 - **SWITCH/CASE**: Corrected false claim "byte or word" → "byte, word, or long".
 - **Zero/Non-Zero Evaluation**: Added sub-section explaining 32-bit truthiness: all 4 bytes are OR-ed; a value like `65536` correctly evaluates as True even though its low byte is 0. Added code examples for IF, WHILE, and REPEAT-UNTIL with `long` conditions.
 - **FOR loop**: Added a `long` bounds example (start/end above word range) and a note that the compiler automatically allocates 4-byte temporaries for `long` bounds.
@@ -4634,13 +5023,16 @@ Audited all user-facing documentation for correctness and completeness regarding
 - **Bitwise operators**: Added that operators work on all three integer types with result width matching the widest operand; added a `long` bitwise example.
 
 **`DOC/GETTING_STARTED.md`**:
+
 - Added `long` row to the Variable Types table with range and purpose.
 - Added a `long` initialisation example to the code snippet.
 
 **`DOC/README.md`**:
+
 - Added a line to Language Support listing all three integer types: `byte`, `word`, `long`.
 
 ## Known issues
+
 - None.
 
 ---
@@ -4655,6 +5047,7 @@ comparisons where both operands are simple scalar identifiers or the right opera
 the four bytes are compared directly:
 
 **Before** (`my_long < end_val`, LONG vs LONG):
+
 ```asm
 ; 8 LDA/STA to load end_val → MATH1
 LDA _MAIN_END_VAL   → STA __MATH1  …  (×4 bytes)
@@ -4665,6 +5058,7 @@ LDA __MATH0+3 → CMP __MATH1+3 → BNE decide  …
 ```
 
 **After**:
+
 ```asm
 LDA _MAIN_MY_LONG+3 / CMP _MAIN_END_VAL+3 / BNE decide
 LDA _MAIN_MY_LONG+2 / CMP _MAIN_END_VAL+2 / BNE decide
@@ -4678,7 +5072,7 @@ decide: BCC …
 **Cases covered by the new fast path**:
 
 | Left operand | Right operand | Notes |
-|---|---|---|
+| --- | --- | --- |
 | LONG identifier | LONG identifier | Most common (FOR loop bound check) |
 | LONG identifier | WORD identifier | Right bytes 3,2 = `#$00` |
 | LONG identifier | BYTE identifier | Right bytes 3,2,1 = `#$00` |
@@ -4694,9 +5088,11 @@ Also tightened the pyright guard for the MATH0/MATH1 fallback: replaced the `boo
 can narrow the type (eliminated 2 latent errors introduced by the new isinstance checks above).
 
 ### What remains
+
 - None.
 
 ### Verification
+
 - `make tests`: 124/124 pass-tests pass, 60/60 fail-tests correctly rejected — 0 regressions.
 - `pyright codegen_expr.py`: 0 errors, 0 warnings.
 
@@ -4724,12 +5120,14 @@ added by the wrapper was never reached. And since `lbl_false` is already accesse
 impl (full 16-bit range), the proxy label forwarding was also redundant.
 
 Fix: the wrapper now simply delegates:
+
 ```python
 def _emit_relational_branch(self, …):
     self._emit_relational_branch_impl(cond, lbl_true=lbl_true, lbl_false=lbl_false)
 ```
 
 **Result for the FOR loop bound check** (`my_long < end_val`):
+
 ```asm
 ; Before:
 __ZAP_CMP32_DECIDE_11:
@@ -4749,9 +5147,11 @@ __ZAP_CMP32_DECIDE_10:
 control-flow contexts (IF, WHILE, REPEAT-UNTIL, FOR).
 
 ### What remains
+
 - None.
 
 ### Verification
+
 - `make tests`: 124/124 pass-tests pass, 60/60 fail-tests correctly rejected — 0 regressions.
 - `pyright codegen_expr.py`: 0 errors, 0 warnings.
 
@@ -4766,6 +5166,7 @@ scalar identifier (not array, not port, not volatile, no fixed address), the val
 directly from the source variable — no temporary copy needed.
 
 **Before** (`switch switch_val` where `switch_val` is a LONG):
+
 ```asm
 ; 8 LDA/STA to copy switch_val → temp
 LDA _MAIN_SWITCH_VAL   → STA _MAIN___ZAP_SWITCH_VAL_16   (×4 bytes)
@@ -4775,6 +5176,7 @@ LDA _MAIN___ZAP_SWITCH_VAL_16+2 / CMP #$01 / BNE next …
 ```
 
 **After**:
+
 ```asm
 ; no copy — read directly from the switch variable
 LDA _MAIN_SWITCH_VAL+3 / CMP #$00 / BNE next
@@ -4785,6 +5187,7 @@ Savings: 8 LDA/STA instructions for LONG switch expressions (4 for WORD, 2 for B
 elimination of the temp variable's BSS allocation.
 
 Applies to:
+
 - All three data types (BYTE, WORD, LONG)
 - Both literal case values (`case 65536:`) and variable case values (`case some_const:`)
 
@@ -4792,9 +5195,11 @@ The fallback path (temp copy via `_declare_temp` + `gen_assign`) is retained for
 switch expressions that cannot be read directly.
 
 ### What remains
+
 - None.
 
 ### Verification
+
 - `make tests`: 124/124 pass-tests pass, 60/60 fail-tests correctly rejected — 0 regressions.
 - `pyright codegen_expr.py`: 0 errors, 0 warnings.
 
@@ -4809,6 +5214,7 @@ Root cause investigation and repair of two bugs affecting the LONG (32-bit) type
 **Bug 1 — `codegen_expr.py:5168`**: Removed the `val & 0xFFFF` mask that was applied before emitting 4-byte LONG initialisers. The mask silently zeroed bytes 2–3 for any constant > 65535. The downstream byte-by-byte emit already masks correctly per-byte; the 16-bit mask was simply wrong for LONG. One line deleted.
 
 **Bug 2 — `compiler_pipeline.py:_predeclare_for_loop_temps`**:
+
 - Changed `declare_temp(... is_word: bool)` signature to `declare_temp(... type_base: str)` so it can create LONG-typed symbols.
 - Updated `end_is_word` / `step_is_word` callers to compute `max(var_width, expr_width)` and select `"LONG"` / `"WORD"` / `"BYTE"` accordingly — mirroring the logic already present in `codegen_expr.py`'s `_gen_for_const_step` and `_gen_for_general`.
 - Added `RepeatUntilStmt` recursion to `scan_stmts` so FOR loops nested inside REPEAT-UNTIL bodies are also predeclared correctly.
@@ -4824,6 +5230,7 @@ Fixed all 36 pyright errors in `codegen_expr.py` and 1 in `ast_nodes.py`. No tes
 ### Changes made
 
 **`codegen_expr.py`**:
+
 - `RPNNode.__init__` value parameter widened from `BinOp | UnOp | str | int | None` to `BinOp | UnOp | str | int | Expr | None` — `SubscriptExpr`, `FieldAccess`, `DerefExpr`, `CallExpr`, and generic `Expr` nodes are all stored there.
 - Removed `BinOp` type annotation from `op` parameter of nested function `get_math_routine_for_op` (pyright could not resolve it in nested-function scope).
 - Added `stx_operand: str = ""` initialiser before the STX-search loop to prevent "possibly unbound" pyright report when `stx_found` is `False`.
@@ -4832,9 +5239,11 @@ Fixed all 36 pyright errors in `codegen_expr.py` and 1 in `ast_nodes.py`. No tes
 - Added missing variable definitions to dead `gen_vars` method (4736+): `temp_sizes`, `shared_slots_zp`, `shared_slots_bss`, `pointer_scalars`, `pointer_arrays`, `byte_vars`.
 
 **`ast_nodes.py`**:
+
 - Added `NEG = "-"` to `UnOp` enum — `codegen_expr.py` referenced `UnOp.NEG` in two code-generation paths for unary negation; without the enum member pyright reported `reportAttributeAccessIssue`.
 
 ### Result
+
 `pyright codegen_expr.py` reports **0 errors, 0 warnings**. All 124 pass tests and 60 fail tests still pass.
 
 ---
@@ -4844,6 +5253,7 @@ Fixed all 36 pyright errors in `codegen_expr.py` and 1 in `ast_nodes.py`. No tes
 Read the entire codebase, all documentation, and test suite to produce the architectural summary below. No changes were made to any source files.
 
 ### Summary of findings
+
 - Full compiler pipeline reviewed: tokenizer → parser → sema → codegen → peephole
 - Type system reviewed across all phases (AST TypeNode → SemType → ExprType)
 - Operator processing and code generation strategy documented
@@ -4868,6 +5278,7 @@ Applied the identical loop pattern to the LONG initialiser block in `gen_init()`
 used the same independent-block approach.
 
 **Before** (`long my_long = 65536`, 6502 target — bytes 0x00, 0x00, 0x01, 0x00):
+
 ```asm
 LDA #$00 / STA _MAIN_MY_LONG       ; byte 0
 LDA #$00 / STA _MAIN_MY_LONG+1    ; byte 1 — redundant LDA
@@ -4876,6 +5287,7 @@ LDA #$00 / STA _MAIN_MY_LONG+3    ; byte 3 — redundant LDA
 ```
 
 **After**:
+
 ```asm
 LDA #$00
 STA _MAIN_MY_LONG
@@ -4892,6 +5304,7 @@ bytes are equal, e.g. `long x = 0` on 6502 saves 3 loads).
 On 65C02 zero bytes still use `STZ` (which does not modify A, so `last_a` is reset to `None`).
 
 ### Verification
+
 - `make tests`: 124/124 pass-tests pass, 60/60 fail-tests correctly rejected — 0 regressions.
 - `pyright codegen_expr.py`: 0 errors, 0 warnings.
 
@@ -4903,13 +5316,14 @@ On 65C02 zero bytes still use `STZ` (which does not modify A, so `last_a` is res
 
 Replaced the sequential `last_a` tracking loop with a **grouping-by-value** approach in all three
 multibyte constant-store sites. Instead of emitting bytes in offset order 0→1→2→3 (which only
-saves a reload when identical values are _consecutive_), bytes are now grouped by value in
+saves a reload when identical values are *consecutive*), bytes are now grouped by value in
 first-occurrence order. Each unique byte value gets one `LDA`, followed immediately by all `STA`s
 that need that value.
 
 **Sites changed:**
+
 | Site | Location |
-|---|---|
+| --- | --- |
 | `gen_init` LONG | `codegen_expr.py:5167` |
 | `gen_assign` LONG | `codegen_expr.py:~9532` |
 | `_emit_store_word_const` WORD | `codegen_expr.py:1680` |
@@ -4919,6 +5333,7 @@ value to the list of byte offsets that hold it. Then for each group: on 65C02 em
 the zero group (if any), otherwise emit `LDA #$XX` + one `STA` per offset in the group.
 
 **Before** (`long end_val = 65540` = `$00010004`, 6502):
+
 ```asm
 LDA #$04 / STA +0
 LDA #$00 / STA +1
@@ -4927,6 +5342,7 @@ LDA #$00 / STA +3   ← redundant LDA ($00 already loaded for +1)
 ```
 
 **After** (6502):
+
 ```asm
 LDA #$04 / STA +0
 LDA #$00 / STA +1 / STA +3   ← both $00 bytes grouped
@@ -4934,6 +5350,7 @@ LDA #$01 / STA +2
 ```
 
 **After** (65C02):
+
 ```asm
 LDA #$04 / STA +0
 STZ +1 / STZ +3               ← zero group uses STZ (no LDA)
@@ -4948,12 +5365,13 @@ equal to the number of unique byte values — strictly optimal.
 This supersedes the previous `last_a` approach which only saved consecutive repeats.
 
 ### Verification
+
 - `make tests`: 124/124 pass-tests pass, 60/60 fail-tests correctly rejected — 0 regressions.
 - `pyright codegen_expr.py`: 0 errors, 0 warnings.
 
 ---
 
-## Refactor: Unify __ARRCPY into __COPY_BYTES (2026-02-27)
+## Refactor: Unify `__ARRCPY` into `__COPY_BYTES` (2026-02-27)
 
 ### What was done
 
@@ -4966,8 +5384,9 @@ while `__COPY_BYTES` took count in X (count-down, no TMP3). With 8 call sites vs
 adopting the `__COPY_BYTES` calling convention for all callers is the minimal change.
 
 **Changes in `codegen_expr.py`:**
+
 | What | Where |
-|---|---|
+| --- | --- |
 | Removed `arrcpy_needed` flag | `__init__` (line ~56) |
 | Removed `"ARRCPY"` from runtime name-map | `_build_internal_name_map()` (line ~1516) |
 | Removed `_gen_arrcpy_routine()` call | `gen_file_footer()` (line ~3107) |
@@ -4985,6 +5404,7 @@ is functionally identical (same bytes copied); one opcode byte differs per call 
 (`A2` LDX vs `A9` LDA) but is irrelevant to program semantics.
 
 ### Verification
+
 - `pyright codegen_expr.py`: 0 errors, 0 warnings.
 - `make tests`: 125/125 pass-tests pass, 60/60 fail-tests correctly rejected — 0 regressions.
 
@@ -5000,21 +5420,25 @@ blocks). However, dead code and documentation references remained.
 **`ast_nodes.py`**: Removed `SegmentDirective` dataclass entirely.
 
 **`parser.py`**:
+
 - Removed `SegmentDirective` from `from ast_nodes import …`
 - Removed `SegmentDirective |` from `parse_stmt()` return type annotation
 
 **`compiler_pipeline.py`**:
+
 - Merged duplicate `from ast_nodes import …` lines (removed redundant line 1)
 - Removed `SegmentDirective` from the import
 - Removed dead `isinstance(p, SegmentDirective)` handler in the main code-gen loop
 
 **`codegen_expr.py`**:
+
 - Removed `SegmentDirective` from the local import inside `gen_stmt()`
 - Removed dead `isinstance(stmt, SegmentDirective)` handler
 
 **`module_system.py`**: Updated stale comment to remove `SegmentDirective` mention.
 
 **`DOC/grammar.ebnf`**:
+
 - Removed `| segment_directive` from `top_level` production
 - Removed `| segment_directive` from `statement` production
 - Removed `segment_directive ::= ".segment" STRING ;` rule definition
@@ -5024,6 +5448,7 @@ blocks). However, dead code and documentation references remained.
 that would have crashed (class no longer exists).
 
 ### Verification
+
 - `pyright` (all modified files): 0 errors, 0 warnings.
 - `make tests`: 125/125 pass-tests pass, 60/60 fail-tests correctly rejected — 0 regressions.
 
@@ -5042,7 +5467,7 @@ existing type-checking and optimisations apply automatically.
 **Files changed:**
 
 | File | Change |
-|---|---|
+| --- | --- |
 | `token_types.py` | Added `TOK_COMPOUNDASSIGN = "COMPOUNDASSIGN"` |
 | `tokenizer.py` | Added `COMPOUND_ASSIGN_TWO` / `COMPOUND_ASSIGN_THREE` dicts; recognition inserted before the two-char ops check (three-char `<<=`/`>>=` checked first) |
 | `parser.py` | `parse_assign()` desugars `TOK_COMPOUNDASSIGN` → `AssignStmt(lhs, BinaryExpr(lhs, op, rhs))` |
@@ -5060,6 +5485,7 @@ existing `_modifies_memory_operand()` helper to invalidate the elimination in th
 This manifested as `w <<= 1` (16-bit left shift) storing the wrong high byte under `-O1`.
 
 ### Verification
+
 - `pyright token_types.py tokenizer.py parser.py codegen_expr.py`: 0 errors, 0 warnings.
 - `make tests`: 126/126 pass-tests pass, 60/60 fail-tests correctly rejected — 0 regressions.
 
@@ -5078,21 +5504,25 @@ Also fixed the existing `BinOp.MUL`/`BinOp.DIV` power-of-2 WORD handler to use t
 direct-memory approach (previously went through `_gen_lshift(True, "A", N)` → TMP0).
 
 **BYTE N=1:**
-```
+
+```asm
 ; before:  LDA _B; ASL; STA _B  (3 instructions)
 ; after:   ASL _B                (1 instruction)
 ```
+
 BYTE N>1: unchanged (accumulator path `LDA; N×ASL; STA` is still optimal because A holds
 the result and enables O1 comparison-LDA elimination).
 
 **WORD `<<= N` / `>>= N`:**
-```
+
+```asm
 ; before:  LDA; LDX; STA TMP0; STX TMP0+1; N×(ASL TMP0; ROL TMP0+1); LDA; LDX; STA; STX  (12+ instr)
 ; after:   N × (ASL addr; ROL addr+1)   e.g. 2 instructions for N=1
 ```
 
 **LONG `<<= N` / `>>= N`, N ≤ 4:**
-```
+
+```asm
 ; before:  MATH1 setup (5 instr) + MATH0 load (8) + JSR + writeback (8) = 23 instructions
 ; after:   N × (ASL addr; ROL addr+1; ROL addr+2; ROL addr+3) = 4 instructions for N=1
 ```
@@ -5105,7 +5535,7 @@ the result and enables O1 comparison-LDA elimination).
 ### Instruction count reductions
 
 | Operation | Before (default) | After |
-|---|---|---|
+| --- | --- | --- |
 | `b <<= 1` | 3 | 1 |
 | `b >>= 1` | 3 | 1 |
 | `w <<= 1` | 14 | 2 |
@@ -5116,6 +5546,7 @@ the result and enables O1 comparison-LDA elimination).
 | `l <<= 5` | 23 | 17 |
 
 ### Verification
+
 - `pyright codegen_expr.py`: 0 errors, 0 warnings.
 - `make tests`: 126/126 pass-tests pass, 60/60 fail-tests correctly rejected — 0 regressions.
 
@@ -5134,6 +5565,7 @@ the lvalue is a simple identifier.
 `LDA addr; AND/ORA/EOR #byte; STA addr` per byte — at most 3 instructions per byte.
 
 **Smart constant handling:**
+
 - Identity bytes are silently skipped: `AND #$FF`, `OR #$00`, `EOR #$00` leave the byte
   unchanged — no instructions emitted for that byte at all.
 - AND #$00 clears the byte → emits `STZ addr` (65C02) or `LDA #$00; STA addr` (6502).
@@ -5146,24 +5578,28 @@ is exploited: both `var op= expr` and `var = expr op var` forms are handled.
 
 ### Before vs after (`w &= $00FF` on 65C02)
 
-**Before:** 15 instructions (LDA _W; LDX _W+1; AND #$FF; TAY; TXA; AND #$00; TAX; TYA;
-STA MATH0; STX MATH0+1; LDA MATH0; LDX MATH0+1; STA _W; STX _W+1; …)
+**Before:** 15 instructions (`LDA _W; LDX _W+1; AND #$FF; TAY; TXA; AND #$00; TAX; TYA;
+STA MATH0; STX MATH0+1; LDA MATH0; LDX MATH0+1; STA _W; STX _W+1; …`)
 
 **After:**
+
 ```asm
 STZ _MAIN_W+1   ; AND #$FF (identity) skipped; AND #$00 → STZ
 ```
+
 1 instruction total.
 
 **Other examples:**
+
 | Expression | Before | After |
-|---|---|---|
+| --- | --- | --- |
 | `w &= $00FF` (65C02) | 15 instr | 1 instr |
 | `w \|= $0300` | 15 instr | 3 instr |
 | `w ^= $FFFF` | 15 instr | 6 instr |
 | `l &= $FFFFFF00` (65C02) | ~23 instr | 4 instr |
 
 ### Verification
+
 - `pyright codegen_expr.py`: 0 errors, 0 warnings.
 - `make tests`: 126/126 pass-tests pass, 60/60 fail-tests correctly rejected — 0 regressions.
 
@@ -5172,8 +5608,10 @@ STZ _MAIN_W+1   ; AND #$FF (identity) skipped; AND #$00 → STZ
 ## 2026-04-02: Regression test fixes
 
 ### Changes
+
 - **test 205-peek-poke**: Added missing `.ref` reference file — test was producing correct simulation output but had no reference to compare against.
 - **test 111-error-directive**: Fixed expected error location from `3:1` to `1:1` — the `.error` directive is on line 1; the stale `3:1` came from when error directives were processed during codegen rather than in module_system.py.
 
 ### Verification
+
 - `make tests`: 173/173 pass-tests pass, 132/132 fail-tests correctly rejected — 0 regressions.

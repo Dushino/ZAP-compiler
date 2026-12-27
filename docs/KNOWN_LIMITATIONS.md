@@ -4,8 +4,8 @@ nav_order: 7
 
 # ZAP! Known Limitations & Workarounds
 
-The author of this software stands in solidarity with 🇺🇦 Ukraine. 
-We believe in a world where international borders are respected and human rights are upheld. 
+The author of this software stands in solidarity with 🇺🇦 Ukraine.
+We believe in a world where international borders are respected and human rights are upheld.
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 **A quick-reference guide to what ZAP! intentionally does not support and how to work around each constraint.**
@@ -30,6 +30,7 @@ All pointers are 2 bytes (WORD). The maximum addressable memory is 64 KB ($0000-
 The 6502 zero-page ($00-$FF) is shared between system temporaries (MATH_STACK, TMP0-TMP5) and user variables. Programs with many pointers or small variables can exhaust it. Use `-cfg <path>` to automatically read the ZP budget from your ld65 linker config, or `-ZPSTART <addr>` to set it manually (e.g., `-ZPSTART 0x82` for Atari 8-bit). Pointers and global scalars that do not fit go to BSS (a pointer there is copied into zero-page for every access, which is slower); `#ZP` variables, local scalars and the temporaries of the compiler that do not fit are an error at compile time ("Zero page overflow").
 
 **Workaround:** Reduce pointer count; keep addresses in WORD variables outside of zero-page:
+
 ```zap
 ; Instead of many pointers:
 byte ^ptr1, ^ptr2, ^ptr3      ; 6 ZP bytes
@@ -46,6 +47,7 @@ word addr3 #BSS
 ZAP! has no signed integer types. BYTE is 0-255, WORD is 0-65535, LONG is 0-4294967295.
 
 **Workaround:** Implement signed logic manually. For example, treat values >= 128 as negative for BYTE:
+
 ```zap
 func byte is_negative(byte val)
     if val >= 128
@@ -60,6 +62,7 @@ end
 There are no float or double types. All arithmetic is integer.
 
 **Workaround:** Use fixed-point arithmetic with lookup tables:
+
 ```zap
 ; Fixed-point 8.8: high byte = integer, low byte = fraction
 word fixed_value = $0180     ; 1.5 in 8.8 format
@@ -73,6 +76,7 @@ byte sine_table[] = {0, 13, 26, 38, 50, 61, 71, 78, 83, 86, 88}
 ZAP! does not support `malloc`/`free` or any heap allocation. All memory is statically allocated at compile time.
 
 **Workaround:** Use fixed-size arrays as object pools:
+
 ```zap
 const byte MAX_SPRITES = 10
 byte sprite_x[MAX_SPRITES]
@@ -99,6 +103,7 @@ variables. The compiler warns; mark the routine
 [`#copy`](ZAP_LANGUAGE_REFERENCE.md#routines-called-by-interrupt-handlers-copy) to give the handler its own copy.
 
 **Workaround:** Rewrite recursive algorithms iteratively, using explicit arrays as a manual stack:
+
 ```zap
 ; Instead of recursive tree traversal:
 byte stack[32]
@@ -201,7 +206,7 @@ end
 
 - Requires a fixed address (`@$xxxx`)
 - Cannot be used on arrays or pointers
-- Cannot have an initializer 
+- Cannot have an initializer
 - `#RD` and `#WR` modifiers are only valid together with `port`
 
 ```zap
@@ -230,6 +235,7 @@ byte list[] = {1, 2, 3}      ; OK: explicit initializer list
 ```
 
 **Workaround:** Use a loop to fill the array:
+
 ```zap
 byte arr[10]
 byte i
@@ -248,6 +254,7 @@ end
 
 A constant negative step counts down. The bound is exclusive, so the loop runs while
 `i > end`:
+
 ```zap
 byte i
 proc count_down()
@@ -256,6 +263,7 @@ proc count_down()
     end
 end
 ```
+
 A step held in a variable is always treated as positive (unsigned). To count down by a
 variable amount, use a `while` loop.
 
@@ -283,6 +291,7 @@ a warning when the bounds are constants.
 There is no labeled break or multi-level break. `break` exits only the immediately enclosing loop or switch. `continue` skips to the next iteration of the immediately enclosing loop.
 
 **Workaround:** Use a flag variable:
+
 ```zap
 byte done = 0
 byte i, j
@@ -338,6 +347,7 @@ Each case value must be unique within the same switch statement.
 An expression can have at most 1000 binary operators, also counted in its arguments and indices ("Expression has more than 1000 operators"); at most 16 values can wait for their right operand at the same time ("Expression too complex: … values wait for the right operand at the same time"), and parentheses can be nested 500 times.
 
 **Workaround:** Break complex expressions into temporary variables:
+
 ```zap
 ; Instead of one huge expression:
 ; result = a + b * (c + d * (e + f * (g + h * (i + j))))
@@ -501,6 +511,7 @@ instance is named (`D.f`), not behind a pointer to it.
 Assigning one struct array to another (`dst = src` where both are arrays of structs) is not supported.
 
 **Workaround:** Copy element by element in a loop:
+
 ```zap
 struct Point
     byte x
@@ -537,6 +548,7 @@ The compiler does not insert bounds checks at runtime. Accessing an out-of-bound
 ### Struct Field Access on Function Call Re-Evaluates
 
 Accessing different fields of a function return value causes the function to be called multiple times:
+
 ```zap
 struct Point
     byte x
@@ -556,6 +568,7 @@ end
 ```
 
 **Workaround:** Store the result in a temporary struct:
+
 ```zap
 proc one_call()
     Point p = make_point(10, 20)    ; single call
@@ -581,6 +594,7 @@ Functions and procedures accept a fixed number of parameters. There is no `...` 
 All parameters (including structs) are copied when passed. Modifying a parameter inside a procedure does not affect the caller's variable.
 
 **Workaround:** Pass a pointer to modify the original:
+
 ```zap
 proc set_value(byte ^ptr, byte val)
     ptr^ = val
@@ -664,6 +678,7 @@ The `main()` entry point must be in the top-level program file, not in a module.
 ### Module Name Must Be Quoted
 
 The `.module` directive requires a quoted string:
+
 ```zap
 .module "math_lib"       ; OK
 ; .module math_lib       ; ERROR
@@ -688,7 +703,8 @@ end
 
 `.ifdef` and `.ifndef` are processed by the ZAP! preprocessor everywhere, also inside `asm` blocks, and test the symbols of ZAP! (`.define`, `-D`). A `.define NAME text` with a text in an `asm` block is also passed on to the assembler, where it is a macro. The other conditional directives of ca65 (`.if`, `.ifblank`, ... with their `.else` and `.endif`) are left to the assembler.
 
-**Notes**
+**Notes:**
+
 - The compiler automatically restores the CODE segment after each `asm ... end` block, so manual `.segment "CODE"` is not needed.
 - ZAP compiler does not check anything inside an `asm` block — the content is copied verbatim into the generated assembly.
 - If you need assembly only to include data (as shown above), use `#keep` to prevent the procedure from being optimized away when it is not called.

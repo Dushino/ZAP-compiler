@@ -90,7 +90,7 @@ enum Flags
 end
 proc main()
 end
-;; error 2:5: Enum member 'FLAGS.WRITE' is used before it has a value
+;; error 2:18: Enum member 'FLAGS.WRITE' is used before it has a value
 
 ;; case member-of-itself  rule: ENUM-5
 enum Flags
@@ -98,7 +98,7 @@ enum Flags
 end
 proc main()
 end
-;; error 2:5: Enum member 'FLAGS.READ' is used before it has a value
+;; error 2:18: Enum member 'FLAGS.READ' is used before it has a value
 
 ;; case value-too-large  rule: ENUM-6
 enum Small
@@ -192,7 +192,29 @@ end
 const byte K = Mode.NOPE
 proc main()
 end
-;; error 4:12: Enum 'MODE' has no member 'NOPE'
+;; error 4:21: Enum 'MODE' has no member 'NOPE'
+
+;; case counting-from-a-negative-value  rule: ENUM-3, TYPE-5
+; As in C 0 follows -1; ~0 is the number $FFFF.
+enum word Move
+    BACK = -2
+    LAST
+    NONE
+    NEXT
+end
+word r[4]
+proc main()
+    r[0] = Move.BACK r[1] = Move.LAST r[2] = Move.NONE r[3] = Move.NEXT
+end
+;; expect r = {$FFFE, $FFFF, 0, 1}
+
+;; case value-that-breaks-a-rule-of-an-operator  rule: FN-4, ENUM-4
+enum byte Mode
+    ONE = low(highw(1))
+end
+proc main()
+end
+;; error 2:21: HIGHW() requires a LONG argument
 
 ;; case complement-in-the-width-of-the-base-type  rule: ENUM-4, CONST-12
 ; ~1 is 254 in a byte enum and 65534 in a word enum.
@@ -306,3 +328,146 @@ proc main()
     res = finish()
 end
 ;; expect res = 3, calls = 1, last_cmd = 12
+
+;; case members-in-an-offset-of-an-address  rule: ENUM-9, PTR-3
+; NEAR & 1 is 1: the element in front of pw, the one behind pp and pb
+enum Place
+    NEAR = 3
+    FAR = 4
+end
+struct Point
+    byte x
+    word y
+end
+Point ps[4]
+word ws[4]
+byte bs[4] = {0, 0, 0, 0}
+byte a, b
+word w
+word ^pw
+Point ^pp
+volatile byte ^pb
+proc main()
+    pw = @ws[2] pp = @ps[2] pb = @bs[1]
+    ws[0] = 0 ws[2] = 0 ws[3] = 0
+    (pw - (Place.NEAR & 1))^ = 0x1234
+    w = (pw - (Place.NEAR & 1))^ + 1
+    (pp + (Place.NEAR & 1))^.x = 5
+    a = ps[3].x
+    (pb + (Place.NEAR & 1))^ = 7
+    b = (pb + (Place.NEAR & 1))^
+end
+;; expect ws = {0, 4660, 0, 0}, w = 4661, a = 5, b = 7, bs = {0, 0, 7, 0}
+
+;; case members-in-an-index-in-a-loop  rule: ENUM-9, FOR-1
+; elements 1 to 3 of all arrays, then row 1 of the table
+enum Place
+    NEAR = 3
+    FAR = 4
+end
+byte bs[4]
+word ws[4]
+long ls[2][3]
+word ^pw
+byte i
+proc main()
+    pw = @ws[0]
+    bs[0] = 9 ws[0] = 9
+    for i = 0 to 3
+        bs[i + (Place.NEAR & 1)] = i
+        (pw + (i + (Place.NEAR & 1)))^ = i * 2
+        ls[0][i] = 0
+        ls[Place.NEAR & 1][i] = i + Place.FAR
+    end
+end
+;; expect bs = {9, 0, 1, 2}, ws = {9, 0, 2, 4}, ls = {0, 0, 0, 4, 5, 6}
+
+;; case member-in-front-of-a-pointer-in-a-loop  rule: ENUM-9, PTR-3, PTR-4
+; 5 - NEAR is 2: in every pass the distance from the first word to the one two behind it
+enum Place
+    NEAR = 3
+end
+word ws[4]
+word ^pw
+word far
+byte i
+proc main()
+    pw = @ws[1]
+    far = 0
+    for i = 0 to 3
+        far += 5 - Place.NEAR + pw - @ws
+    end
+end
+;; expect far = 9
+
+;; case address-of-a-member  rule: ADDR-2
+enum Color
+    RED = 5
+end
+byte ^p
+proc main()
+    p = @Color.RED
+end
+;; error 6:9: A constant has no address (only constant arrays and structs are in memory)
+
+;; case port-modifier-at-an-enum  rule: ENUM-1
+enum Color #PORT
+    RED
+end
+proc main()
+end
+;; error 1:12: Unsupported enum modifier 'PORT'
+
+;; case member-as-an-argument-in-an-index  rule: ENUM-9
+; the enum in front of the member is no variable, also where an index is looked through for variables
+enum Mode
+    OFF, SLOW, FAST
+end
+struct Pt
+    byte x
+    byte y
+end
+byte ba[8] = {0, 0, 0, 0, 0, 0, 0, 0}, i
+long big[100]
+long r
+func Pt make(byte a, byte b)
+    Pt p
+    p.x = a
+    p.y = b
+    return p
+end
+func byte twice(byte a)
+    return a + a
+end
+proc main()
+    poke(@ba[make(1, Mode.SLOW).y & 3], 7)
+    ba[twice(Mode.FAST)] = 8
+    r = peek(@ba[twice(Mode.SLOW) - Mode.SLOW]) + ba[make(4, Mode.OFF).x]
+    for i = 0 to 3
+        big[i + twice(Mode.FAST)] = i + 1
+        poke(@ba[i + make(5, Mode.SLOW).x], 9)
+    end
+    r += big[4] + big[5] + big[6]
+end
+;; expect ba = {0, 7, 0, 0, 8, 9, 9, 9}, r = 21
+
+;; case members-in-two-assignments-to-one-variable  rule: ENUM-8, ENUM-9
+; the first one is left out: nothing reads its value
+enum Color
+    RED = 5
+    GREEN = 9
+end
+struct Pair
+    byte a
+    byte b
+end
+Pair p
+byte x
+proc main()
+    x = Color.RED
+    x = Color.GREEN
+    p = {Color.RED, Color.GREEN}
+    p = {Color.GREEN, x}
+    x = p.a - p.b + Color.RED
+end
+;; expect x = 5

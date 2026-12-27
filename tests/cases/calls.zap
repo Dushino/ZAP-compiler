@@ -5,7 +5,7 @@ byte x
 proc main()
     x.y(2)
 end
-;; error 3:8: Call target must be identifier
+;; error 3:8: Expected '=', got '('
 
 ;; case number-as-the-type-of-a-result  rule: CALL-3
 func 5 f()
@@ -21,6 +21,21 @@ end
 proc main()
 end
 ;; error 1:8: Expected type for parameter, got number
+
+;; case unknown-type-of-a-parameter  rule: STRUCT-3, CALL-2
+proc f(point p)
+end
+proc main()
+end
+;; error 1:8: Unknown type 'POINT'
+
+;; case unknown-type-of-a-result  rule: STRUCT-3, CALL-3
+func point f()
+    return 1
+end
+proc main()
+end
+;; error 1:6: Unknown type 'POINT'
 
 ;; case wide-argument-in-a-function  rule: CALL-6
 ; The same check as in a procedure.
@@ -281,6 +296,96 @@ proc main()
     r3 = sum(list[i], change())         ; 220 + 10
 end
 ;; expect r1 = 395, r2 = 495, r3 = 230
+
+;; case structs-of-6-and-64-bytes-that-wait  rule: EXPR-23
+; A struct that the later argument could change waits on the CPU stack: up to 6 bytes one by one, up to 64 in a loop
+struct Three
+    word a
+    word b
+    word c
+end
+struct Block
+    byte a[64]
+end
+Three s, t
+Three ^p
+Block big, other
+word r, r2
+byte r3
+func word sum3(Three v, word n)
+    if n == 9999
+        s.b += 1
+        t.b += 1
+    end
+    return v.a + v.b + v.c + n
+end
+func byte sum_block(Block v, byte n)
+    if n == 99
+        big.a[63] += 1
+    end
+    return v.a[0] + v.a[62] + v.a[63] + n
+end
+proc main()
+    byte i
+    for i = 0 to 64
+        big.a[i] = 0
+        other.a[i] = 0
+    end
+    s = {100, 20, 3}
+    t = {1000, 200, 30}
+    p = @t
+    r = sum3(s, sum3(t, 4))           ; 123 + 1234
+    r2 = sum3(p^, sum3(s, 5))         ; 1230 + 128
+    big.a[0] = 1
+    big.a[62] = 2
+    big.a[63] = 3
+    other.a[0] = 10
+    other.a[62] = 20
+    other.a[63] = 30
+    r3 = sum_block(big, sum_block(other, 100))
+end
+;; expect r = 1357
+;; expect r2 = 1358
+;; expect r3 = 166
+
+;; case struct-of-7-bytes-that-waits  rule: EXPR-23
+; One byte more than those that go to the stack one by one.
+struct Seven
+    byte a[7]
+end
+Seven s = {{1, 2, 3, 4, 5, 6, 7}}, t = {{11, 12, 13, 14, 15, 16, 17}}
+byte r
+func byte ends(Seven v, byte n)
+    if n == 99
+        s.a[0] += 1
+        t.a[0] += 1
+    end
+    return v.a[0] + v.a[6] + n
+end
+proc main()
+    r = ends(s, ends(t, 5))
+end
+;; expect r = 41
+
+;; case struct-argument-between-a-call-and-the-same-function  rule: EXPR-23
+; Nothing behind the struct changes it, so it is copied into the parameter at the end; what stands in front of it does not matter.
+struct Two
+    byte a
+    word b
+end
+Two s = {1, 2}, t = {3, 4}
+byte r
+func byte change()
+    s.b += 1
+    return 5
+end
+func byte total(byte x, Two v, byte y)
+    return x + v.a + y
+end
+proc main()
+    r = total(change(), s, total(1, t, 2))
+end
+;; expect r = 12, s = {byte 1, word 3}
 
 ;; case too-long-struct-waits  rule: EXPR-23
 struct Record
@@ -747,6 +852,12 @@ proc main(byte x = 1)
 end
 ;; error 2:16: 'MAIN' cannot have parameters: it is called by the start code, not by the program
 
+;; case main-as-a-function-with-a-parameter  rule: CALL-1
+func byte main(byte x)
+    return x
+end
+;; error 1:21: 'MAIN' cannot have parameters: it is called by the start code, not by the program
+
 ;; case procedure-declared-behind-its-call  rule: CALL-2
 byte r
 word w
@@ -836,7 +947,7 @@ proc main()
     (low(r))
     r = 2
 end
-;; error 5:5: Expected '^' after parenthesized expression in assignment target
+;; error 5:5: Expected '^', '[' or '.' after the expression in assignment target
 
 ;; case function-call-as-an-expression-and-a-statement  rule: CALL-3
 ; The call has the type of the function; as a statement its result is thrown away, but the function runs.
@@ -948,6 +1059,37 @@ proc main()
     r3 = pick(1)
 end
 ;; expect r1 = 30, r2 = 5, r3 = 9
+
+;; case address-of-a-hidden-global-as-default-value  rule: CALL-10, FOR-6
+;; expect passes = 6
+;; expect sum = 15
+;; expect behind = 6
+;; expect behind2 = 6
+;; expect n = 3
+; The bound of the loops is evaluated once, although a call inside changes n through the address of its default value
+byte n = 6
+byte passes = 0, sum = 0, behind, behind2
+proc hit(byte ^p = @n)
+    p^ = 3
+end
+proc caller()
+    byte n = 1
+    if n == 1 hit() end
+end
+proc main()
+    byte i
+    for i = 0 to n
+        caller()
+        passes += 1
+    end
+    behind = i
+    n = 6
+    for i = 0 to n
+        caller()
+        sum += i
+    end
+    behind2 = i
+end
 
 ;; case skipped-arguments  rule: CALL-11
 byte m, sp, fl
@@ -1334,7 +1476,7 @@ end
 proc main()
     one(1, 2)
 end
-;; error 8:12: Function 'ONE' expects 1 parameter, but 2 were provided
+;; error 8:5: Function 'ONE' expects 1 parameter, but 2 were provided
 
 ;; case skipped-argument-too-many-for-a-function-as-a-statement  rule: CALL-12, CALL-3
 ; An empty argument too many has no place of its own: the message is at the call.
@@ -1850,3 +1992,262 @@ proc main()
 end
 ;; warning 7:5: Recursive call of 'G' overwrites N of 'F', which is needed after the call (local variables are not stored on a stack)
 ;; expect r = 1
+
+;; case recursion-needs-an-argument-of-another-function  rule: CALL-22
+byte r
+func byte twice(byte a)
+    return a * 2
+end
+func byte down(byte n)
+    if n == 0
+        return 1
+    end
+    return down(n - 1) + twice(n)
+end
+proc main()
+    r = down(0)
+end
+;; expect r = 1
+;; warning 9:5: Recursive call of 'DOWN' overwrites N of 'DOWN', which is needed after the call (local variables are not stored on a stack)
+
+;; case comma-behind-the-last-parameter  rule: CALL-4
+proc f(byte a,)
+end
+proc main()
+end
+;; error 1:15: Expected type for parameter, got ')'
+
+;; case computed-arguments-in-registers-and-in-memory  rule: CALL-15
+; a, b and c are in A, X and Y; the sum for d is computed when they are known already
+byte r[4]
+proc f(byte a, byte b, byte c, byte d)
+    r[0] = a
+    r[1] = b
+    r[2] = c
+    r[3] = d
+end
+proc main()
+    byte p = 10
+    byte q = 20
+    f(p + 1, q + 2, p + q, q - p)
+end
+;; expect r = {11, 22, 30, 10}
+
+;; case computed-arguments-behind-a-plain-one  rule: CALL-15
+; n is loaded at the end; the word sum has to leave Y alone or wait on the stack
+byte r[3]
+word w
+byte b
+proc f(byte a, byte x, byte y)
+    r[0] = a
+    r[1] = x
+    r[2] = y
+end
+proc g(word a, byte y)
+    w = a
+    b = y
+end
+proc main()
+    byte n = 7
+    byte p = 10
+    word v = $12F0
+    f(n, p + 1, p + 2)
+    g(v + 1, p + 5)
+    g(v + v, p + 6)
+end
+;; expect r = {7, 11, 12}, w = $25E0, b = 16
+
+;; case plain-arguments-in-front-of-a-call-that-does-not-change-them  rule: CALL-15, DECL-10
+; nothing has to wait on the stack: next() changes only its own variables, which have other places than the parameters of f
+byte r[5]
+word s
+func byte next(byte v)
+    byte t1 = v + 1
+    byte t2 = t1 + 1
+    word t3 = t2 + 1
+    return t1 + t2 + t3
+end
+proc f(byte a, byte b, byte c, byte d, word e, byte x)
+    r[0] = a
+    r[1] = b
+    r[2] = c
+    r[3] = d
+    r[4] = x
+    s = e
+end
+proc main()
+    byte n = 7
+    word m = $1234
+    f(n, 1, 3, n + 2, m + 3, next(3))
+end
+;; expect r = {7, 1, 3, 9, 15}, s = $1237
+;; code main =0 \b(PLA|PLX|PLY)$
+
+;; case argument-changed-by-a-later-call-of-another-routine-that-calls-it  rule: CALL-22
+; g() calls f() again: the value for d waits until all arguments are known
+byte sum = 0
+byte last
+func byte g(byte v)
+    if v == 0
+        return 5
+    end
+    f(0, 0, 0, 100, 0)
+    return v
+end
+proc f(byte a, byte b, byte c, byte d, byte e)
+    sum += d
+    last = d
+end
+proc main()
+    byte n = 7
+    f(1, 2, 3, n + 1, g(1))
+end
+;; expect sum = 108, last = 8
+
+;; case parameter-read-through-a-pointer-by-an-argument  rule: CALL-22, ADDR-1
+; look() reads d, which has the value of this call until all arguments of the next one are known
+byte r
+byte ^gp
+func byte look()
+    return gp^
+end
+proc f(byte a, byte b, byte c, byte d, byte e)
+    if a == 0
+        r = d * 10 + e
+        return
+    end
+    gp = @d
+    f(0, 0, 0, 9, look())
+end
+proc main()
+    f(1, 0, 0, 5, 0)
+end
+;; expect r = 95
+
+;; case own-call-with-a-list-that-does-not-read-the-parameter  rule: CALL-22, STRUCT-15
+; nothing waits on the stack; a variable of the caller with the name of the parameter is another one
+struct Pt
+    byte x
+    byte y
+end
+byte r[4]
+proc f(byte n, Pt p)
+    if n == 0
+        r[0] = p.x
+        r[1] = p.y
+        return
+    end
+    f(0, {n + 3, n + 4})
+end
+proc g(byte v)
+    Pt p
+    p.x = v
+    p.y = v + 1
+    f(0, {p.y, p.x})
+end
+proc main()
+    f(1, {8, 9})
+    r[2] = r[0]
+    r[3] = r[1]
+    g(20)
+end
+;; expect r = {21, 20, 4, 5}
+;; code F =0 \bPL[AXY]$
+;; code G =0 \bPL[AXY]$
+
+;; case own-call-that-passes-its-parameter-on  rule: CALL-22
+; d stays as it is, so the value for e can be stored at once
+byte r
+proc f(byte a, byte b, byte c, byte d, byte e)
+    if a == 0
+        r = d + e
+        return
+    end
+    f(0, b, c, d, d + 1)
+end
+proc main()
+    f(1, 2, 3, 40, 0)
+end
+;; expect r = 81
+;; code F =0 \bPL[AXY]$
+
+;; case address-as-an-argument-beside-a-call  rule: CALL-15, ADDR-1
+byte v = 6
+byte r
+func byte next(byte n)
+    v += 1
+    return n + 1
+end
+proc add(byte ^p, byte n)
+    r = p^ + n
+end
+proc main()
+    add(@v, next(3))
+end
+;; expect r = 11
+;; code main =0 \bPL[AXY]$
+
+;; case division-in-front-of-other-arguments  rule: CALL-15
+; the routine for the division needs X and Y
+byte r[3]
+proc f(byte a, byte b, byte c)
+    r[0] = a
+    r[1] = b
+    r[2] = c
+end
+proc main()
+    byte x = 100
+    byte y = 7
+    f(x / y, y + 1, x + 1)
+end
+;; expect r = {14, 8, 101}
+
+;; case argument-that-calls-the-routine-through-its-address  rule: CALL-22, ADDR-8
+; The asm block of g calls f through a pointer and writes its parameters in memory: the value of x has to wait
+word vector = @f
+byte x = 50
+byte r, s
+func byte f(byte a, byte b, byte c, byte d, byte e)
+    return d - e
+end
+func byte g()
+    asm
+        lda #9
+        sta _F$D
+        sta _F$E
+        lda #1
+        jsr @call
+        jmp @done
+    @call:
+        jmp (_VECTOR)
+    @done:
+    end
+    return 3
+end
+proc main()
+    r = f(1, 2, 3, x, g())
+    s = f(1, 2, 3, x, r)
+end
+;; expect r = 47
+;; expect s = 3
+
+;; case plain-argument-in-front-of-calls  rule: EXPR-23
+; Arguments for registers that nothing changes are loaded last, the computed ones wait on the stack
+byte x = 5, y = 9
+word w = $1234
+word r1, r2, r3
+func byte twice(byte n)
+    return n * 2
+end
+func word join(byte a, byte b)
+    return a * 256 + b
+end
+func word add(word a, byte b)
+    return a + b
+end
+proc main()
+    r1 = join(x, twice(3))
+    r2 = add(w, twice(y))
+    r3 = join(-x, y - 1)
+end
+;; expect r1 = $0506, r2 = $1246, r3 = $FB08

@@ -6,7 +6,9 @@ if, switch, while, repeat, for, break and continue, local variables without a va
 
 Profiles (step 16) give some parts more weight: "loops" (loops over large arrays with byte and word counters, the hidden
 pointers of codegen_loops.py; earlier loopfuzz.py), "switch" (large switch statements: jump tables, ranges, sparse labels,
-fall-through, every selector; earlier switchcombo.py), "flow" (deeper branches and loops with calls; earlier fuzz.py)."""
+fall-through, every selector; earlier switchcombo.py), "flow" (deeper branches and loops with calls; earlier fuzz.py), "parts" (many short
+statements whose operands are mostly low(), high(), loww(), highw() of values with every width: high() of a byte is 0 without being a constant).
+"constants" makes programs of another kind: one constant expression in one of the places that a constant can have."""
 import random
 
 from . import NotYet, Rejected, Undefined, run
@@ -104,7 +106,7 @@ ARITHMETIC = ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"]
 LOCALS = ["byte lb", "word lw", "long ll"]          # without a value: a statement that reads them first breaks DECL-11
 STEPS = 6_000                                       # statements of the interpreter: a longer program does not end (and needs too many cycles)
 COMPARISONS = ["==", "!=", "<", ">", "<=", ">="]
-PROFILES = {"all": 40, "loops": 12, "switch": 20, "flow": 30}     # profile → statements of main()
+PROFILES = {"all": 40, "loops": 12, "switch": 20, "flow": 30, "parts": 60, "constants": 0}     # profile → statements of main(); 0: see constant_program()
 
 
 class Generator:
@@ -200,9 +202,38 @@ class Generator:
         return self.pick("p1", "p2", "origin", f"list[{self.index(4, depth - 1)}]", "one.at", "pp^", f"make(low({sub()}), {sub()})", f"{{{sub()}, {sub()}}}",
                          f"{{p1.x, {sub()}}}", "{low(p1.y), p1.x}", "items[1].at")
 
+    # An operand of the profile "parts".
+    def part(self) -> str:
+        """A byte, word or long value, or some of its bytes; also elements with an index that is computed, and constants of bytes that
+        have a rule of their own (nothing to add, a mask that keeps everything …)."""
+        byte = self.pick(*BYTES, "b1", "b2", "ba[b3 & 3]", "pb^", "p1.x", "list[b3 & 3].x", "fb(b1)", "b1 + b2")
+        word = self.pick(*WORDS, "w1", "w2", "wa[b3 & 3]", "pw^", "p1.y", "list[b3 & 3].y", "fw(3)", "w1 + w2")
+        long = self.pick(*LONGS, "l1", "l2", "la[b3 & 1]", "pl^", "one.total", "l1 + l2")
+        number = "$" + "".join(self.pick("00", "00", "01", "7F", "80", "FF", "3C") for _ in range(self.random.choice((1, 2, 4))))
+        return self.random.choices((f"high({byte})", f"low({byte})", f"({byte})", f"low({word})", f"high({word})", f"({word})", f"low({long})", f"high({long})",
+                                    f"loww({long})", f"highw({long})", f"({long})", number), (6, 1, 2, 2, 3, 2, 1, 1, 2, 3, 2, 5))[0]
+
+    # A statement of the profile "parts".
+    def part_statement(self) -> str:
+        """One or two operators, a comparison, a call or an index."""
+        op = self.random.choice(ARITHMETIC)
+        right = f"({self.part()} | 1)" if op in "/%" else f"({self.part()} & 15)" if op in ("<<", ">>") else self.part()
+        value = f"{self.part()} {op} {right}"
+        compared = f"{self.part()} {self.random.choice(COMPARISONS)} {self.part()}"
+        target = self.pick(*BYTES, *WORDS, *LONGS, "ba[b3 & 3]", "wa[b3 & 3]", "la[b3 & 1]", "la[c2]", "wa[c2]", "far[b1 & 127]", "list[c2].y", "items[c2 & 1].total",
+                           "pw^", "pl^", "pw^", "pl^", "pl[1]", "pw[c2]", "pp^.y", "pp^.x", "one.link^")
+        k = self.random.randrange(16)
+        return (f"{target} = {value}" if k < 5 else f"{target} = ({value}) {self.pick('+', '-', '&', '|', '^')} {self.part()}" if k < 7 else
+                f"{target} {op}= {right}" if k < 9 else f"{target} = {compared}" if k < 11 else f"if {compared} counter += 1 end" if k < 13 else
+                self.pick(f"{target} = {self.pick('-', '~', '!')}{self.part()}", f"if {self.part()} counter += 1 end", f"{target} = {self.part()}",
+                          f"{target} = big[{self.part()} & 511]", f"big[{self.part()} & 255] = low({self.part()})", f"{target} = fl({self.part()}, low({self.part()}))",
+                          f"{target} = fw({self.part()})", f"p1 = make(low({self.part()}), {self.part()})", f"switch {self.part()} case 0 counter += 1 end"))
+
     # One statement.
     def statement(self, nesting: int = 0, loop: bool = False) -> str:
         """In one line, also with a body (LEX-13).  nesting: of the loops and branches around it; loop: inside of a loop."""
+        if self.profile == "parts":
+            return self.part_statement()
         if self.profile == "loops" and nesting < 2 and self.chance(0.6 if nesting == 0 else 0.25):
             return self.array_loop(nesting)
         if self.profile == "switch" and nesting < 2 and self.chance(0.5 if nesting == 0 else 0.2):
@@ -407,3 +438,75 @@ class Generator:
 def assemble(statements: list[str]) -> str:
     """The declarations are always the same."""
     return HEAD + "proc main()\n" + "".join(f"    {s}\n" for s in [*LOCALS, *statements]) + "end\n"
+
+
+# ---- One constant expression in one place -------------------------------------------------------
+
+CONSTANTS = """const byte KB = 5
+const word KW = 300
+const long KL = 70000
+enum word Place
+    NEAR = -3
+    FAR = 17
+end
+byte b = 3
+word w = 700
+long l = 100003
+"""
+SMALL = ("0", "1", "2", "3", "5", "7", "8", "9", "31", "100", "200", "255", "256", "300")
+LARGE = ("1000", "40000", "65535", "65536", "100000", "$7FFFFFFF", "$80000000", "$FFFFFFFF", "KB", "KW", "KL", "Place.NEAR", "Place.FAR")
+ARITHMETIC = ("+", "-", "*", "/", "%", ">>", "<<", "&", "|", "^")
+
+
+# A constant expression.
+def constant(chance: random.Random, depth: int) -> str:
+    """Many negative numbers in / % >>: their bits depend on the width of the expression (CONST-13)."""
+    k = chance.random()
+    if depth == 0 or k < 0.12:
+        number = chance.choice(SMALL if chance.random() < 0.75 else LARGE)
+        return chance.choices((f"-{number}", f"~{number}", number), (40, 6, 54))[0]
+    if k < 0.2:
+        return f"{chance.choice('-~!-~')}({constant(chance, depth - 1)})"
+    if k < 0.25:
+        return f"{chance.choice(('low', 'high', 'loww', 'highw'))}({constant(chance, depth - 1)})"
+    operators = ("==", "!=", "<", ">=", ">", "<=", "&&", "||") if k < 0.32 else (*ARITHMETIC, "/", "%", ">>", ">>", "<<")
+    return f"({constant(chance, depth - 1)} {chance.choice(operators)} {constant(chance, depth - 1)})"
+
+
+# A program with a constant expression, which can break rules.
+def constant_program(seed: int) -> str:
+    """The same seed gives the same program."""
+    chance = random.Random(seed)
+    e = constant(chance, chance.choice((1, 2, 2, 3, 3)))
+    t, v = chance.choice(("byte", "word", "long")), chance.choice("bwl")
+    op, few = chance.choice((*ARITHMETIC, "==", "<", ">=")), v if v != "l" else "b"
+    counted = f"        n += 1\n        if n == 20\n            break\n        end\n    end\n    r = n\n"
+    eight = "{1, 2, 3, 4, 5, 6, 7, 8}"
+    outside, inside = chance.choice((
+        (f"{t} r = {e}\n", ""),
+        (f"const {t} K = {e}\n{t} r\nlong q\n", "    r = K\n    q = K + 1\n"),
+        (f"{t} r[3] = {{1, {e}, 2}}\n", ""),
+        (f"const {t} R[3] = {{1, {e}, 2}}\nlong q\n", "    q = R[b - 2]\n"),
+        (f"byte r[{e} & 255]\n", "    r[0] = 1\n"),
+        (f"byte r @ $0600 + ({e} & 255)\n", "    r = 1\n"),
+        (f"enum word More\n    ONE = {e}\n    TWO\nend\nlong r\n", "    r = More.TWO\n"),
+        (f"{t} r\n", f"    {t} x = {e}\n    r = x\n"),
+        (f"{t} r\n", f"    r = {e}\n"),
+        (f"{t} r\n", f"    r = {v} {op} {e}\n"),
+        (f"{t} r\n", f"    r = {e} {op} {v}\n"),
+        (f"{t} r\n", f"    r = {v} {op} {e} + {v}\n"),
+        (f"{t} r = 77\n", f"    r {chance.choice(ARITHMETIC)}= {e}\n"),
+        ("byte r\n", f"    r = 1\n    if {e}\n        r = 2\n    end\n"),
+        ("byte r\n", f"    r = 1\n    if {v} {chance.choice(('==', '<', '>'))} {e}\n        r = 2\n    end\n"),
+        (f"{t} r\n{t} a[8] = {eight}\n", f"    r = a[{e} & 7]\n"),
+        (f"{t} r\n{t} a[8] = {eight}\n", f"    r = a[{few} * {e} & 7]\n"),
+        (f"byte r\nbyte a[8] = {eight}\n", f"    r = (@a[3] + {e})^\n"),
+        (f"{t} r\nfunc {t} f({t} x)\n    return x\nend\n", f"    r = f({e})\n"),
+        (f"{t} r\nfunc {t} f({t} x = {e})\n    return x\nend\n", "    r = f()\n"),
+        (f"{t} r\nfunc {t} f()\n    return {e}\nend\n", "    r = f()\n"),
+        (f"{t} r\n", f"    r = {chance.choice(('low', 'high', 'loww', 'highw'))}({v} {op} {e})\n"),
+        ("byte r\n", f"    switch {v}\n        case {e}\n            r = 1\n            break\n        default\n            r = 2\n    end\n"),
+        ("byte r\n", f"    switch {e}\n        case 1\n            r = 1\n            break\n        default\n            r = 2\n    end\n"),
+        (f"{t} r\n", f"    {t} i\n    byte n = 0\n    for i = {chance.choice(('0', e))} to {e}\n{counted}"),
+        (f"{t} r\n", f"    {t} i\n    byte n = 0\n    for i = 100 to 0 step {e}\n{counted}")))
+    return f"{CONSTANTS}{outside}proc main()\n{inside}end\n"

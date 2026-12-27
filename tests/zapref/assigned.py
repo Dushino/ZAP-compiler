@@ -66,13 +66,24 @@ class Assignments:
             info = self.routine.names.get(node.name)
             if info is None or info.node is not node:
                 continue                                    # declared twice
-            if node.initial is not None:
+            if node.initial is not None and info.is_static:
+                self.read_at_start(info, node.initial)
+            elif node.initial is not None:
                 self.read(node.initial, state)
                 if info in self.tracked:
                     state = state | {info}
         self.rule = "DECL-11"
         self.block(self.routine.node.body, state)
         return self.problems
+
+    # The initializer of a static variable.
+    def read_at_start(self, static: "VariableInfo", initial: t.Expr) -> None:
+        """STATIC-7: it runs once, before any routine: neither parameters nor other variables of the routine have a value, nor itself."""
+        rule, tracked = self.rule, self.tracked
+        self.rule = "STATIC-7"
+        self.tracked = tracked | {info for info in self.routine.names.values() if (info.is_param or info is static) and isinstance(info.kind, (NumberKind, PointerKind))}
+        self.read(initial, frozenset())
+        self.rule, self.tracked = rule, tracked
 
     # Statements one after the other.
     def block(self, statements: list[t.Statement], state: State) -> State:

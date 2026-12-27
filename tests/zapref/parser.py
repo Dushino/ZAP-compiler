@@ -201,10 +201,10 @@ class Parser:
         name = self.name()
         self.expect("(")
         params: list[t.Variable] = []
-        while not self.sees(")"):
+        if not self.sees(")"):
             params.append(self.parameter())
-            if not self.accept(","):
-                break
+            while self.accept(","):
+                params.append(self.parameter())
         self.expect(")")
         modifiers = self.modifiers()
         if self.now.kind == "asm":

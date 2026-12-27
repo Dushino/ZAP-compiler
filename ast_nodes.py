@@ -7,7 +7,6 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
-from symbols import SemType
 
 
 class ASTNode:
@@ -35,6 +34,7 @@ class ErrorDirective(ASTNode):
     message: str
     line: int = 0
     col: int = 0
+    filename: str = ""
 
 
 @dataclass(frozen=True)
@@ -43,6 +43,7 @@ class WarningDirective(ASTNode):
     message: str
     line: int = 0
     col: int = 0
+    filename: str = ""
 
 
 @dataclass(frozen=True)
@@ -51,13 +52,14 @@ class InfoDirective(ASTNode):
     message: str
     line: int = 0
     col: int = 0
+    filename: str = ""
 
 
 @dataclass(frozen=True)
 class TypeNode(ASTNode):
     """Type specifier with base name and pointer flag."""
     base: str            # "byte", "word"
-    is_pointer: bool     # True pokud ^
+    is_pointer: bool     # True with a ^
 
     def __repr__(self) -> str:
         """Return a concise type representation for debugging."""
@@ -65,27 +67,13 @@ class TypeNode(ASTNode):
         return f"Type({self.base}{p})"
 
 
-class InitValue(ASTNode):
-    """Base class for initializer expressions."""
-    pass
-
-
 @dataclass(frozen=True)
-class ExprInit(InitValue):
-    """Initializer that wraps a single expression."""
-    expr: "Expr"
-
-    def __repr__(self) -> str:
-        """Return a readable initializer representation."""
-        return f"InitExpr({self.expr})"
-
-
-@dataclass(frozen=True)
-class ListInit(InitValue):
-    """Initializer with a list of expressions or nested initializers."""
-    values: list["Expr | InitValue"]  # Can contain expressions or nested initializers
+class ListInit(ASTNode):
+    """{ … }: the values of an array, a struct or a union."""
+    values: "list[Expr | ListInit]"
     line: int = 0
     col: int = 0
+    filename: str = ""
     field: str | None = None    # { .FIELD = value } for a union; then there is one value
 
     def __repr__(self) -> str:
@@ -95,24 +83,12 @@ class ListInit(InitValue):
 
 
 @dataclass(frozen=True)
-class StringInit(InitValue):
-    """Initializer for string literals."""
-    value: str
-    line: int = 0
-    col: int = 0
-
-    def __repr__(self) -> str:
-        """Return a readable string-initializer representation."""
-        return f'InitString("{self.value}")'
-
-
-@dataclass(frozen=True)
 class Declarator(ASTNode):
     """Declarator for a single variable instance."""
     name: str
     is_pointer: bool = False              # True if this declarator has ^ (C-style per-declarator pointer)
-    address: "Expr | None" = None         # None = bez @
-    initializer: InitValue | None = None
+    address: "Expr | None" = None         # None: no @
+    initializer: "Expr | ListInit | None" = None
     array_sizes: "list[Expr] | None" = None  # Multi-dimensional: [size1, size2, ...]
     line: int = 0
     col: int = 0
@@ -139,7 +115,7 @@ class Declarator(ASTNode):
 class Declaration(ASTNode):
     """Variable declaration with type and one or more declarators."""
     is_const: bool
-    type: TypeNode
+    type: TypeNode           # without a ^: every declarator has its own one
     declarators: list[Declarator]
     is_static: bool = False  # True if STATIC modifier was present
     is_volatile: bool = False  # True if VOLATILE modifier was present (never cached / optimized away)
@@ -171,10 +147,9 @@ class StructField(ASTNode):
     type: TypeNode
     name: str
     array_sizes: "list[Expr] | None" = None  # Multi-dimensional array: [size1, size2, ...]
-    # Port modifiers on a field: None = unspecified, True/False explicit
     is_port: bool = False
-    port_rd: bool | None = None
-    port_wr: bool | None = None
+    port_rd: bool = False    # #RD, #WR: directions of its own
+    port_wr: bool = False
     line: int = 0
     col: int = 0
     filename: str = ""
@@ -187,9 +162,9 @@ class StructField(ASTNode):
         mods = []
         if self.is_port:
             mods.append("#PORT")
-        if self.port_rd is True:
+        if self.port_rd:
             mods.append("#RD")
-        if self.port_wr is True:
+        if self.port_wr:
             mods.append("#WR")
         mods_str = (" " + " ".join(mods)) if mods else ""
         return f"StructField({self.type} {self.name}{array_str}{mods_str})"
@@ -201,13 +176,11 @@ class StructDef(ASTNode):
     name: str
     fields: list[StructField]
     is_union: bool = False           # True when defined with 'union' keyword
-    # Optional struct-level port defaults
-    is_port: bool = False
-    port_rd: bool | None = None
-    port_wr: bool | None = None
+    is_port: bool = False            # port struct
+    port_rd: bool = False            # #RD, #WR: directions of the fields without any
+    port_wr: bool = False
     # Declaration modifiers
     noexport: bool = False  # #NOEXPORT prevents exporting from a module
-    export: bool = False    # #EXPORT forces export even in non-module files
     line: int = 0
     col: int = 0
     filename: str = ""
@@ -217,9 +190,9 @@ class StructDef(ASTNode):
         mods = []
         if self.is_port:
             mods.append("#PORT")
-        if self.port_rd is True:
+        if self.port_rd:
             mods.append("#RD")
-        if self.port_wr is True:
+        if self.port_wr:
             mods.append("#WR")
         mods_str = (" " + " ".join(mods)) if mods else ""
         fields_str = ", ".join(repr(f) for f in self.fields)
@@ -268,7 +241,7 @@ class StringLiteral(Expr):
 @dataclass(frozen=True)
 class StructLiteral(Expr):
     """Struct literal expression: { ... }, the same form as ListInit"""
-    values: list["Expr | InitValue"]
+    values: list["Expr | ListInit"]
     line: int = 0
     col: int = 0
     filename: str = ""
@@ -277,7 +250,7 @@ class StructLiteral(Expr):
     @property
     def initializer(self) -> ListInit:
         """The same list as an initializer."""
-        return ListInit(self.values, line=self.line, col=self.col, field=self.field)
+        return ListInit(self.values, self.line, self.col, self.filename, self.field)
 
     def __repr__(self) -> str:
         """Return a readable struct-literal representation."""
@@ -413,26 +386,6 @@ class CallExpr(Expr):
 
 
 @dataclass(frozen=True)
-class FuncDecl:
-    """Function declaration node."""
-    name: str
-    ret_type: TypeNode        # byte / word
-    params: list[Parameter]
-    locals: list[Declaration]
-    body: list                # statementy
-    # Declaration modifiers
-    keep: bool = False      # #KEEP prevents dead-code elimination of unused func
-    noexport: bool = False  # #NOEXPORT prevents export even in non-module files
-    export: bool = False
-    pure_asm: bool = False  # #ASM - entire body is raw assembly, no return sequence emitted
-    asm_body: str = ""      # raw assembly text for pure_asm funcs
-    copy: bool = False      # #COPY - interrupt handlers that call it get their own copy (routine_copies.py)
-    line: int = 0
-    col: int = 0
-    filename: str = ""
-
-
-@dataclass(frozen=True)
 class Parameter:
     """Function/procedure parameter definition."""
     type: TypeNode
@@ -443,24 +396,32 @@ class Parameter:
     col: int = 0
     filename: str = ""
 
+
 @dataclass(frozen=True)
-class ProcDecl:
-    """Procedure declaration node."""
+class RoutineDecl:
+    """A procedure or a function."""
     name: str
+    ret_type: TypeNode | None   # None: a procedure
     params: list[Parameter]
     locals: list[Declaration]
     body: list
     # Declaration modifiers
-    keep: bool = False      # #KEEP prevents dead-code elimination of unused proc
+    keep: bool = False      # #KEEP prevents dead-code elimination of an unused routine
     noexport: bool = False  # #NOEXPORT prevents exporting from a module
     export: bool = False    # #EXPORT forces export even in non-module files
-    interrupt: bool = False  # #INTERRUPT - interrupt handler: saves registers, ends with RTI, cannot be called
+    interrupt: bool = False  # #INTERRUPT - interrupt handler: saves registers, ends with RTI, cannot be called (only procedures)
     pure_asm: bool = False  # #ASM - entire body is raw assembly, no RTS emitted
-    asm_body: str = ""      # raw assembly text for pure_asm procs
+    asm_body: str = ""      # raw assembly text of a pure_asm routine
     copy: bool = False      # #COPY - interrupt handlers that call it get their own copy (routine_copies.py)
     line: int = 0
     col: int = 0
     filename: str = ""
+
+    # What messages call it.
+    @property
+    def kind(self) -> str:
+        """In lower case."""
+        return "procedure" if self.ret_type is None else "function"
 
 
 @dataclass(frozen=True)
@@ -495,19 +456,11 @@ class ReturnStmt:
 
 
 
-@dataclass
-class FuncSymbol:
-    """Lightweight function symbol for type checking."""
-    name: str
-    ret_type: SemType
-
-
 @dataclass(frozen=False)
 class Program:
     """Top-level program container for declarations and procedures."""
     decls: list
     procs: list
-    # funcs: list
     debug: dict = field(default_factory=dict)         # positions in the source (parser.py, module_system.py)
     # Exports collected during module resolution
     exports: set[str] = field(default_factory=set)
@@ -533,7 +486,6 @@ class EnumDecl(ASTNode):
     items: list[EnumItem]
     # Declaration modifiers
     noexport: bool = False  # #NOEXPORT prevents exporting from a module
-    export: bool = False    # #EXPORT forces export even in non-module files
     line: int = 0
     col: int = 0
     filename: str = ""
@@ -544,7 +496,7 @@ class IfStmt:
     """If/else statement node."""
     cond: Expr
     then_body: list
-    else_body: list | None
+    else_body: list             # empty without ELSE
     line: int = 0
     col: int = 0
     filename: str = ""

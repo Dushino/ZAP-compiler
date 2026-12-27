@@ -133,6 +133,40 @@ proc main()
 end
 ;; expect letter = 'e', same = 1
 
+;; case table-of-texts-as-a-constant  rule: ARR-20, CONST-1, CONST-5
+; The linker knows the address of a text like that of a variable.
+struct Item
+    byte ^text
+    word value
+end
+const byte ^names[3] = {"red", "green", "red"}
+const word places[2] = {"red", 5}
+const Item items[2] = {{"one", 1}, {"two", $1234}}     ; 'o' + 't' = 227
+byte letter, same, sum = 0
+word value
+proc main()
+    byte i
+    letter = names[1][4]
+    same = names[0] == names[2] && places[0] == names[0]
+    for i = 0 to 2
+        sum += items[i].text^
+    end
+    value = items[1].value
+end
+;; expect letter = 'n', same = 1, sum = 227, value = $1234
+
+;; case data-of-unused-constants  rule: CONST-1, CONST-5
+; What only the initializer of an unused constant mentions is not in the program.
+const byte other[4] = {$11, $22, $33, $44}
+const word unused[2] = {"text of nobody", @other[1]}
+const byte table[6] = {9, 8, 7, 6, 5, 4}
+byte i = 2, n
+proc main()
+    n = table[i]
+end
+;; expect n = 7
+;; code * =0 text of nobody|\$22, \$33
+
 ;; case strings-at-run-time  rule: ARR-19, STRUCT-11, STRUCT-15
 struct Person
     byte name[8]
@@ -370,11 +404,44 @@ proc main()
 end
 ;; error 1:6: List initializer for scalar
 
+;; case text-as-the-initial-value-of-a-pointer  rule: ARR-20
+; As in C: the address of the text, also as a part of an expression and in a word.
+byte ^p = "hello"
+word w = "abc" + 1
+byte r1, r2, r3, r4, calls = 0
+proc show(byte ^text = "xyz")
+    r4 = text[2]
+end
+proc main()
+    byte ^q = "second"
+    static byte ^s = "kept"
+    byte copy[4] = ("two")
+    byte ^second = w
+    r1 = p[4]
+    r2 = second^
+    r3 = q[3] + s[1] - copy[2]
+    show()
+end
+;; expect r1 = 'o', r2 = 'b', r3 = 'e', r4 = 'z'
+
+;; case text-as-a-scalar-constant  rule: CONST-8, ARR-20
+; The address is known only to the linker; a table of texts can be a constant.
+const byte ^NAME = "hello"
+proc main()
+end
+;; error 2:20: Constant expression required
+
+;; case part-of-a-text-for-an-array  rule: ARR-6
+byte a[4] = "abc" + 1
+proc main()
+end
+;; error 1:6: Invalid array initializer
+
 ;; case string-for-a-scalar  rule: ARR-21, CHAR-3
 byte b = "x"
 proc main()
 end
-;; error 1:6: String initializer for scalar
+;; error 1:10: A string is an address, it does not fit into a BYTE (one character is 'A')
 
 ;; case empty-list  rule: ARR-3
 byte a[] = {}
@@ -568,3 +635,339 @@ proc main()
     r2 = a
 end
 ;; expect r1 = 11, r2 = 1
+
+;; case addresses-with-an-offset-in-constant-data  rule: CONST-8
+;; expect r0 = 1
+;; expect r1 = 1
+;; expect r2 = 1
+struct S byte b  byte ^p  end
+byte a[300]
+const S one = {7, @a[290]}
+const byte ^q[2] = {@a[290], @a[3]}
+S v[3] = {{1, @a[290]}, {2, @a[280]}, {3, @a[270]}}
+byte r0, r1, r2
+proc main()
+    r0 = one.p == @a + 290
+    r1 = q[0] == @a + 290 && q[1] == @a + 3
+    r2 = v[1].p == @a + 280 && v[2].p == @a + 270 && v[0].p == @a + 290
+end
+
+;; case constant-data-that-depends-on-the-width-of-its-place  rule: CONST-13, CONST-12
+; -5 is $FB, $FFFB or $FFFFFFFB; ~5 is $FA; ~$FF is 0 in 8 bits, ~$FFFF in 16, ~$FFFFFFFF in 32
+struct Mixed
+    byte b
+    word w
+    long l
+end
+const byte cb[3] = {-5 >> 1, ~5 >> 1, ~$FF}
+const word cw[3] = {-5 >> 1, ~$FFFF, ~$FF}
+const long cl[3] = {-5 >> 1, ~$FFFFFFFF, ~$FFFF}
+const Mixed cs = {~$FF, -5 >> 1, ~$FFFFFFFF}
+byte b0, b1, b2, sb
+word w0, w1, w2, sw
+long l0, l1, l2, sl, g = ~$FFFFFFFF
+byte i
+proc main()
+    i = 1
+    b0 = cb[i - 1] b1 = cb[i] b2 = cb[i + 1]
+    w0 = cw[i - 1] w1 = cw[i] w2 = cw[i + 1]
+    l0 = cl[i - 1] l1 = cl[i] l2 = cl[i + 1]
+    sb = cs.b sw = cs.w sl = cs.l
+end
+;; expect b0 = 125, b1 = 125, b2 = 0, sb = 0
+;; expect w0 = 32765, w1 = 0, w2 = 65280, sw = 32765
+;; expect l0 = 2147483645, l1 = 0, l2 = 4294901760, sl = 0, g = 0
+
+;; case arguments-that-depend-on-the-width-of-the-parameter  rule: CONST-13, CONST-12, CALL-6
+; a list of a local variable and arguments have the width of their places, too
+long l, m
+word w
+byte b
+func long more(long x, byte y)
+    return x + y
+end
+func word twice(word x, byte y)
+    return x * 2 + y
+end
+func byte part(byte x)
+    return x
+end
+proc main()
+    byte t[2] = {-5 >> 1, ~$FF}
+    l = more(~$FFFFFFFF, 1)
+    m = more(-5 >> 1, 2)
+    w = twice(-5 >> 14, ~$FF)
+    b = part(~5 >> 1) + t[0] - t[1]
+end
+;; expect l = 1, m = 2147483647, w = 6, b = 250
+
+;; case values-without-a-comma  rule: ARR-4
+byte a[2] = {1 2}
+proc main()
+end
+;; error 1:16: Expected '}', got number
+
+;; case list-of-512-bytes-copied-from-rom  rule: ARR-5, ARR-4
+; two whole pages: nothing behind the array is written
+proc main()
+    long table[128] = {
+        0, 1000003, 2000006, 3000009, 4000012, 5000015, 6000018, 7000021,
+        8000024, 9000027, 10000030, 11000033, 12000036, 13000039, 14000042, 15000045,
+        16000048, 17000051, 18000054, 19000057, 20000060, 21000063, 22000066, 23000069,
+        24000072, 25000075, 26000078, 27000081, 28000084, 29000087, 30000090, 31000093,
+        32000096, 33000099, 34000102, 35000105, 36000108, 37000111, 38000114, 39000117,
+        40000120, 41000123, 42000126, 43000129, 44000132, 45000135, 46000138, 47000141,
+        48000144, 49000147, 50000150, 51000153, 52000156, 53000159, 54000162, 55000165,
+        56000168, 57000171, 58000174, 59000177, 60000180, 61000183, 62000186, 63000189,
+        64000192, 65000195, 66000198, 67000201, 68000204, 69000207, 70000210, 71000213,
+        72000216, 73000219, 74000222, 75000225, 76000228, 77000231, 78000234, 79000237,
+        80000240, 81000243, 82000246, 83000249, 84000252, 85000255, 86000258, 87000261,
+        88000264, 89000267, 90000270, 91000273, 92000276, 93000279, 94000282, 95000285,
+        96000288, 97000291, 98000294, 99000297, 100000300, 101000303, 102000306, 103000309,
+        104000312, 105000315, 106000318, 107000321, 108000324, 109000327, 110000330, 111000333,
+        112000336, 113000339, 114000342, 115000345, 116000348, 117000351, 118000354, 119000357,
+        120000360, 121000363, 122000366, 123000369, 124000372, 125000375, 126000378, 127000381}
+    byte behind[4] = {1, 2, 3, 4}
+    byte k
+    sum = 0
+    for k = 0 to 128
+        sum += table[k]
+        table[k] = 0
+    end
+    fill(@table)
+    last = table[127]
+    b = behind[0] + behind[3]
+end
+long sum, last
+byte b, neighbours[8] = {1, 2, 3, 4, 5, 6, 7, 8}
+proc fill(long ^p)
+    (p + 127)^ = 5
+end
+;; expect sum = 3833057088, last = long 5, b = 5, neighbours = {1, 2, 3, 4, 5, 6, 7, 8}
+
+;; case known-addresses-and-distances-in-constant-data  rule: ADDR-6, ADDR-5, PTR-4
+; Places behind a constant pointer and the distance of two elements are numbers, also in a long and as an argument
+struct Pos
+    byte x
+    word y
+end
+byte data[4] = {10, 20, 30, 40}
+const Pos ^SCREEN = $0610
+const word places[3] = {@SCREEN^.y, @SCREEN[1], @data[3] - @data[1]}
+const byte parts[3] = {low(@SCREEN^.y), high(@SCREEN^.y), @data[3] - @data[1]}
+const long wide[2] = {@SCREEN^.y, @data}
+word passed, w2, w3
+byte r, s, t, u
+long l
+word high_part
+proc take(word a)
+    passed = a
+end
+proc main()
+    byte i = 1
+    take(@SCREEN^.y)
+    w2 = places[i]
+    w3 = places[i + 1]
+    r = parts[i - 1]
+    s = parts[i]
+    t = parts[i + 1]
+    l = wide[i - 1]
+    high_part = highw(wide[i])
+    u = loww(wide[i]) == @data
+end
+;; expect passed = $0611
+;; expect w2 = $0613
+;; expect w3 = 2
+;; expect r = $11
+;; expect s = 6
+;; expect t = 2
+;; expect l = $0611
+;; expect high_part = 0
+;; expect u = 1
+
+;; case distance-of-two-variables-in-a-byte-of-constant-data  rule: ADDR-6
+; Only the linker knows it
+byte data[4]
+byte other[4]
+const byte b[2] = {@data - @other, 1}
+byte r
+proc main()
+    byte i = 1
+    r = b[i]
+end
+;; error 4:26: An address does not fit into a BYTE, use LOW() or HIGH()
+
+;; case distance-of-two-variables-in-constant-data  rule: ADDR-6
+; The linker writes it into the program; a byte of it is taken with low()
+byte first[4]
+byte second[4]
+const word far[2] = {@second[1] - @first, 5}
+const byte near[2] = {low(@second[1] - @first), 6}
+byte there, same
+proc main()
+    byte i = 0
+    there = @first + far[i] == @second[1]
+    same = near[i] == low(@second[1] - @first)
+end
+;; expect there = 1
+;; expect same = 1
+
+;; case long-distance-in-a-byte-of-constant-data  rule: ADDR-6, TYPE-6
+word wide[400]
+const byte b[3] = {@wide[255] - @wide[0], @wide[300] - @wide[0], 1}
+byte r
+proc main()
+    byte i = 1
+    r = b[i]
+end
+;; error 2:54: Constant value 300 (0x12C) does not fit in BYTE (0-255)
+
+;; case distances-in-bytes-of-a-list-of-a-variable  rule: ADDR-6, TYPE-7
+; Computed when the program runs, as the right side of an assignment: the byte takes the low byte
+struct Pair
+    byte a
+    byte b
+end
+byte first[4]
+byte second[4]
+word wide[400]
+byte list[2] = {@second - @first, 7}
+byte large[2] = {@wide[300] - @wide[0], 8}
+Pair p, q
+byte direct
+byte in_list, in_own, in_struct, in_argument
+proc take(Pair x)
+    q = x
+end
+proc main()
+    byte own[2] = {@second - @first, 9}
+    word far = @second - @first
+    direct = low(far)
+    p = {@second - @first, 10}
+    take({@second - @first, 11})
+    in_list = list[0] == direct
+    in_own = own[0] == direct && own[1] == 9
+    in_struct = p.a == direct
+    in_argument = q.a == direct
+end
+;; expect in_list = 1
+;; expect in_own = 1
+;; expect in_struct = 1
+;; expect in_argument = 1
+;; expect large = {44, 8}
+
+;; case constant-array-with-a-constant-that-a-local-hides  rule: CONST-1, DECL-13
+; The names in an initializer belong to the place of its declaration
+const byte K = 1
+const byte t[3] = {K, K + 1, 9}
+byte r, s, u
+proc main()
+    const byte K = 7
+    const byte own[2] = {K, K + 1}
+    byte i = 1
+    r = t[i]
+    s = own[i]
+    u = K
+end
+;; expect r = 2
+;; expect s = 8
+;; expect u = 7
+
+;; case text-constant-with-several-dimensions  rule: ARR-19, ARR-17, CONST-5
+; The characters fill the rows one after the other, behind them follow zeros; the data begin behind the last ones without a gap
+const byte grid[2][4] = "abcdefg"
+const byte odd[5] = "xy"
+const byte after[3] = {1, 2, 3}
+byte a, b, z, o, zero, first
+proc main()
+    byte i = 1
+    a = grid[0][i]
+    b = grid[i][2]
+    z = grid[i][3]
+    o = odd[i]
+    zero = odd[i + 3]
+    first = after[i - 1]
+end
+;; expect a = 'b'
+;; expect b = 'g'
+;; expect z = 0
+;; expect o = 'y'
+;; expect zero = 0
+;; expect first = 1
+
+;; case nine-constants-in-a-row  rule: ARR-4, ARR-5
+; Up to 8 bytes are stored one by one, more are copied
+byte r8[8], r9[9]
+proc main()
+    byte t8[8] = {1, 2, 3, 4, 5, 6, 7, 8}
+    byte t9[9] = {11, 12, 13, 14, 15, 16, 17, 18, 19}
+    byte i
+    for i = 0 to 8
+        r8[i] = t8[i]
+    end
+    for i = 0 to 9
+        r9[i] = t9[i]
+    end
+end
+;; expect r8 = {1, 2, 3, 4, 5, 6, 7, 8}
+;; expect r9 = {11, 12, 13, 14, 15, 16, 17, 18, 19}
+
+;; case volatile-array-gets-its-initial-values-upwards  rule: VOL-4
+; Without `volatile` the loop counts down
+byte sum
+proc plain()
+    byte t[9] = {1, 2, 3, 4, 5, 6, 7, 8, 9}
+    sum += t[sum & 7]
+end
+proc registers()
+    volatile byte t[9] = {1, 2, 3, 4, 5, 6, 7, 8, 9}
+    sum += t[sum & 7]
+end
+proc main()
+    sum = 1
+    plain()
+    registers()
+end
+;; expect sum = 7
+;; code plain =1 \bDEX$
+;; code registers =1 \bINX$
+
+;; case names-of-array-fields-in-global-initializers  rule: ARR-16, DECL-8
+; The name of an array field is its address, also with an offset, in a list and as an argument: constant data, no code.
+struct Box
+    byte n
+    byte data[3]
+end
+struct Dual
+    byte ^p
+    word w
+end
+Box s = {1, "ab"}
+Box t = {2, {4, 5, 6}}
+Box many[3]
+byte ^p1 = s.data + 1
+byte ^ps[3] = {s.data, t.data + 2, many[1].data}
+Dual two = {t.data, 7}
+Dual twos[2] = {{s.data, 1}, {many[2].data, 2}}
+byte k = 1
+byte ^p2 = t.data + k
+byte ^p3 = many[k].data
+byte v = peek(s.data)
+byte r[10]
+proc main()
+    many[1].data[0] = 11
+    many[2].data[0] = 12
+    r[0] = p1^
+    r[1] = ps[0]^
+    r[2] = ps[1]^
+    r[3] = ps[2]^
+    r[4] = two.p^
+    r[5] = twos[0].p^
+    r[6] = twos[1].p^
+    r[7] = p2^
+    r[8] = p3^
+    r[9] = v
+end
+;; expect r = {98, 97, 6, 11, 4, 97, 12, 5, 11, 97}
+;; code * =1 \.word \$FFFF&\(_S\+1\), \$FFFF&\(_T\+3\), \$FFFF&\(_MANY\+5\)
+;; code * =1 \.word \$FFFF&\(_S\+1\), \$0001, \$FFFF&\(_MANY\+9\), \$0002

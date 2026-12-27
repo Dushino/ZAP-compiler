@@ -2,17 +2,15 @@
 nav_order: 3
 ---
 
-{% raw %}
-
 # ZAP! Language Reference Manual
 
-The author of this software stands in solidarity with 🇺🇦 Ukraine. 
-We believe in a world where international borders are respected and human rights are upheld. 
+{% raw %}
+
+The author of this software stands in solidarity with 🇺🇦 Ukraine.
+We believe in a world where international borders are respected and human rights are upheld.
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
-
-**Complete Guide to the ZAP! Programming Language**
-
+**Complete Guide to the ZAP! Programming Language**  
 **Version**: 1.0.0  
 **Date**: December 2026  
 **Target Platforms**: Atari 8-bit, 6502-based systems
@@ -73,6 +71,7 @@ assembling and linking.
 ### Program Structure
 
 A ZAP program consists of:
+
 - **Global variable declarations** - Data shared across procedures
 - **Procedure definitions** - Blocks of code called by other procedures. The program starts with `main()`, which every
   program must have; it has no parameters, because nobody could pass them
@@ -82,6 +81,7 @@ A ZAP program consists of:
 ### Case Sensitivity
 
 ZAP! is case-insensitive:
+
 ```zap
 byte myVar
 byte x = MYVAR  ; Reference to myVar - valid
@@ -89,6 +89,7 @@ byte x = MYVAR  ; Reference to myVar - valid
 ```
 
 However, strings and character literals preserve case:
+
 ```zap
 byte x = 'A'    ; Character 'A' (value 65)
 byte msg[] = "Hello"  ; String preserved as-is
@@ -127,12 +128,14 @@ end                                 end
   When a private name exists in another file, too, its label in the generated assembly gets the name of the module:
   `_STATE__DISK`. Characters of the module name other than letters, digits and `_` become `_`, and when that label is
   taken already, a number follows (`_STATE__DISK2`). In the `asm` blocks of the module write `_STATE` as always.
+
 - **Local names.** A parameter or a local variable hides a global identifier of the same name in its routine. `E.MEMBER` and
   `sizeof(S)` still mean the enum and the struct, unless the local `E` or `S` is a struct variable.
 
 ### Comments
 
 Single-line comments begin with `;` and extend to end of line:
+
 ```zap
 proc main()
     ; This is a comment
@@ -156,6 +159,7 @@ The source is a UTF-8 text, with or without a byte order mark. Its last line nee
 
 Block comments are written between `/*` and `*/` and may span several lines, but do not contain each other (not in `asm`
 blocks, which have only the comments of ca65):
+
 ```zap
 /* This is a comment
    with two lines */
@@ -211,8 +215,8 @@ long mask = $FFFFFFFF
 
 ZAP! has no signed integer types, but the 6502 processor represents negative values naturally using two's complement arithmetic. ZAP! supports negative constants as a shorthand for their two's complement bit patterns. The place where the constant is used decides the width:
 
-| Literal | in a `byte` | in a `word`   | in a `long`        |
-|---------|-------------|---------------|--------------------|
+| Literal | in a `byte` | in a `word`   | in a `long`            |
+| ------- | ----------- | ------------- | ---------------------- |
 | `-1`    | 255 ($FF)   | 65535 ($FFFF) | 4294967295 ($FFFFFFFF) |
 | `-5`    | 251 ($FB)   | 65531 ($FFFB) | 4294967291 ($FFFFFFFB) |
 | `-128`  | 128 ($80)   | 65408 ($FF80) | 4294967168 ($FFFFFF80) |
@@ -259,16 +263,19 @@ byte binary_65 = '\b01000001' ; Binary escape (value 65, same as 'A')
 **Character Escapes** (in character and string literals):
 
 Standard Control Characters:
+
 - `\n` - Line feed (10). The Atari ends a line with EOL (155), write `\x9B` there
 - `\t` - Tab (9)
 - `\0` - Null byte (0)
 
 Quote and Backslash:
+
 - `\"` - Double quote
 - `\'` - Single quote
 - `\\` - Backslash
 
 Numeric Escape Sequences:
+
 - `\xHH` - Hexadecimal byte (1-2 hex digits: 0-9, a-f, A-F)
   - Example: `\xFF` (255), `\x41` (65/'A'), `\x0` (0)
 - `\OOO` - Octal byte (1-3 octal digits: 0-7)
@@ -291,6 +298,7 @@ byte code = '\101'                 ; Letter 'A' using octal
 ```
 
 The compiler emits string literals in readable ca65 assembly format, keeping printable ASCII as quoted strings and encoding non-printable or high bytes as individual `$XX` hex values:
+
 ```asm
 ; "HELLO\x9B" compiles to:
 .byte "HELLO", $9B, $00
@@ -375,7 +383,8 @@ end
 - Can **only be used on local variables** (inside procedures/functions)
 - Cannot be combined with `const` modifier
 - **Must have an initializer** - static variables require an initial value
-- The initializer is evaluated once at program startup
+- The initializer is evaluated once at program startup: it cannot read parameters and other local variables, which have no value there
+  (constants, other static variables in front of it, variables at a fixed address and addresses are possible)
 - The variable retains its value between calls
 
 **Invalid usage:**
@@ -413,7 +422,7 @@ handler, the hardware), declare the variable
 global and local variables, also together with `static`.
 
 | Variable | Memory | Value between calls | Initializer executed | `-O1` may reuse a value it has read or written |
-|----------|--------|---------------------|----------------------|------------------------------------------------|
+| ---------- | -------- | --------------------- | ---------------------- | ------------------------------------------------ |
 | local | only while its routine runs, shared with other routines | lost | at every call | yes |
 | `static` local | its own, the whole time | kept | once, at the start | yes |
 | global | its own, the whole time | kept | once, at the start | yes |
@@ -495,7 +504,11 @@ end
   [order is not defined](#order-of-evaluation)).
 - The value is never kept in a register for a later read.
 - A store is never removed, even when it is overwritten before the program reads it.
-- `low(v)`, `high(v)`, `loww(v)` and `highw(v)` read only the bytes that they return.
+- A read of a `word`, a `long` or a pointer reads all its bytes, also when fewer are enough for the result (`b = c + vw`,
+  `vw < 256`). Only `low(v)`, `high(v)`, `loww(v)` and `highw(v)` read just the bytes that they return (`high(v)` of a `byte` reads it, too).
+- `v = v + n`, `v += n` and `v -= n` with a constant or a `byte` may leave out the high bytes that do not change; a `port` is
+  always read and written as a whole.
+- A copy of a `volatile` struct begins with its first byte and ends with its last one.
 - An array index or loop variable that is `volatile` is reloaded for every access, and a
   `volatile` `for` bound is read once into a hidden temporary (like an expression).
 
@@ -514,7 +527,7 @@ written byte by byte, and an interrupt can come between the bytes. See
   volatile: every `p^`, `p^.field`, `p[i]` and `(p + n)^` in the source is performed. An
   array of volatile pointers (`volatile byte ^pa[2]`) works the same way.
 - An ordinary pointer to a volatile variable (`p = @flag`) does not protect the accesses
-  through it. Declare the pointer `volatile`.
+  through it. Declare the pointer `volatile`. (Only a pointer to a [port struct](#port-structs-port-struct-with-field-level-rd--wr) needs it not.)
 
 ```zap
 volatile byte flag             ; changed by an interrupt handler
@@ -540,17 +553,22 @@ port byte DATA_PORT @$D201 #WR       ; write-only port
 ```
 
 **Rules and semantic constraints (enforced by `sema.py`):**
+
 - `port` requires an explicit address (`@ NUMBER`); e.g., `@$D200`.
 - `port` **cannot** be combined with `const` or `static`.
-- `port` cannot be used on arrays, pointer types or local variables.
+- `port` cannot be used on arrays, pointer types or local variables. A variable of an ordinary struct can be a port: `port Dev D @$D300 #RD` makes
+  every field of D a port with this direction, as for an instance of a [port struct](#port-structs-port-struct-with-field-level-rd--wr).
 - `port` variables **cannot** have initializers (hardware ports cannot be initialized).
 - `#RD` and `#WR` are only valid together with `port`. If neither `#RD` nor `#WR` is specified, the port allows both read and write accesses by default.
-- Every read and write of a port is performed (ports are volatile).
+- Every read and write of a port is performed (ports are volatile). `P += n`, `P <<= n` … read the port once and write it once, all its bytes, and
+  never with an instruction like `INC` or `ASL`, which writes twice on a 6502.
 - `port` is a reserved word; it cannot be used as a name.
 - The older suffix spelling `byte X @addr #PORT` is still accepted with a deprecation warning.
-- Attempting to `WRITE` to an `#RD`-only port or `READ` from a `#WR`-only port is flagged as a semantic error.
+- A write to a port with only `#RD` (an assignment, or a `for` loop with it as its variable) and a read of a port with only `#WR` are errors. `@PORT` is
+  neither, nor is the name of an array field: as in C, the address of something does not read it.
 
 Use cases:
+
 - Represent memory-mapped or I/O ports in platform-specific library modules.
 - Document hardware access permissions with `#RD`/`#WR` so semantic checks can catch misuse.
 - For devices with multiple registers, declare a `port struct` and use field-level `#RD`/`#WR`. See **Port Structs** in the Structs chapter.
@@ -579,8 +597,9 @@ END
 ```
 
 **Key points:**
+
 - The base type is optional and defaults to `byte`. Use `word` when values may exceed the `byte` range.
-- If a member has no explicit value, it takes the previous member's value + 1, or 0 for the first member.
+- If a member has no explicit value, it takes the previous member's value + 1 (0 behind -1), or 0 for the first member.
 - An explicit value is any [constant expression](#constant-expressions): it may use constants, members of other enums and `SIZEOF()`, also those declared later.
 - It may also use the members of the same enum that are written above it, with the name of the enum: `BOTH = Flags.READ | Flags.WRITE`.
 - Values must fit into the base type like every constant: -128 to 255 for `byte`, -32768 to 65535 for `word`. A negative value is stored as two's complement.
@@ -648,13 +667,15 @@ END
 const word w1 = Big.A
 ```
 
-**Common errors (semantic checks performed by `EnumAnalyzer` in `sema.py`):**
+**Common errors (semantic checks of `sema.py`):**
+
 - "Enum value N out of range for byte" — an explicit or inferred value does not fit into the base type.
 - "Enum member 'NAME' duplicated in enum 'X'" — duplicate member names within the same enum.
 - "Enum member 'X.NAME' is used before it has a value" — a value uses its own member or one below it.
 - "Enum base type 'TYPE' is not supported" — only `byte` and `word` are supported base types.
 
 **Usage notes:**
+
 - Use enums for readable, self-documenting constants and to define sets of related identifiers or flags.
 - Enum members can be used wherever `const` values are allowed: initializers, array dimensions, compile-time expressions, arithmetic expressions (+, -, *, /, %), logical expressions (&&, ||, !), bitwise expressions (&, |, ^, <<, >>) and comparison operations (<, >, ==, <=, >=).
 - Only `.` is supported for qualification (colon `:` is not supported).
@@ -678,6 +699,7 @@ port byte DATA_PORT @$D201 #WR
 ```
 
 Modifiers:
+
 - `#KEEP` — Prevents the symbol (procedure, function, global variable, or const) from being removed by dead-code elimination even if it is not referenced elsewhere.
 - `#NOEXPORT` — In a `.module` file: the name belongs to the module. Using it in another file is an error, and other files may use the same name for something else (see [Names](#names)).
 - `#EXPORT` — Changes nothing about the visibility: everything without `#NOEXPORT` is visible. It only says that code outside of the program may use the routine or variable.
@@ -690,6 +712,7 @@ Modifiers:
 #### Pure Assembly Procedures and Functions (#ASM)
 
 The `#asm` modifier turns the entire body into verbatim assembly code. The compiler still emits the standard infrastructure before the body:
+
 - Parameter name equates (`_PROCNAME$PARAMNAME = actual_slot`) so the assembly can reference parameters by name
 - Register→slot stores for register-passed arguments
 
@@ -698,6 +721,7 @@ After that infrastructure, the raw assembly body is emitted verbatim. No automat
 **Interrupt handlers** can be written in assembler as well, see [below](#interrupt-handlers-interrupt).
 
 **Parameterized proc — write a byte to an address:**
+
 ```zap
 proc my_poke(byte val) #asm
     ; _MY_POKE$VAL is an equate pointing to val's ZP slot
@@ -708,6 +732,7 @@ end
 ```
 
 **Pure-asm func — returns a value in register A:**
+
 ```zap
 func byte add_bytes(byte a, byte b) #asm
     ; _ADD_BYTES$A and _ADD_BYTES$B are equates for the ZP slots
@@ -719,6 +744,7 @@ end
 ```
 
 Rules and notes for `#asm` procedures and functions:
+
 - `#asm` is valid on both `proc` and `func` declarations.
 - Parameter name equates (`_PROCNAME$PARAM`) are emitted before the body so the assembly can reference ZAP parameters by name.
 - The body may contain any ca65 assembly syntax: instructions, directives, labels, comments.
@@ -842,12 +868,13 @@ end
 - An interrupt handler itself cannot have `#copy`.
 
 Rules and notes (general modifiers):
+
 - What an including file sees:
 
   - from a `.module` file: everything except the names marked `#NOEXPORT`;
   - from a plain file: everything. `#EXPORT` and `#NOEXPORT` have no effect there.
-- Code outside of the program (a program loaded later, a separate assembler file) may call only routines with `#KEEP` or
-  `#EXPORT`. `-O1` assumes that it sees all calls of the others.
+- Code outside of the program (a program loaded later, a separate assembler file, a routine of the operating system) may call
+  only routines and read or change only variables with `#KEEP` or `#EXPORT`. `-O1` assumes that it sees all uses of the others.
 - `#RD` and `#WR` are only valid on port declarations (`port` prefix; see "Port Variables"), on port struct definitions and on their fields.
 - Modifiers may be combined (e.g., `#KEEP #NOEXPORT`) and are parsed in any order.
 - `#NOEXPORT` and `#EXPORT` are for global variables, constants, types, `proc` and `func`. A local variable can have `#KEEP`, when only
@@ -887,6 +914,7 @@ See [Pointers](#pointers) section for detailed information.
 ### Variable Declaration
 
 Basic syntax:
+
 ```zap-syntax
 [const | static | volatile | port] type [^]name [[size]] [@ address] [= initializer] [#modifiers]
 ```
@@ -917,6 +945,7 @@ end
 **Global variables** are visible from all procedures and functions.
 
 **Local variables** are visible only within their procedure/function:
+
 ```zap
 byte x = 10             ; Global x
 
@@ -949,19 +978,23 @@ usually hardware registers or locations shared with the OS, e.g. the VBI frame c
 ### Variable Initialization
 
 **Scalar initialization**:
+
 ```zap
 byte x = 42
 word y = 1000
 ```
 
 **Array initialization** (see [Arrays](#arrays--strings)):
+
 ```zap
 byte arr[] = {1, 2, 3, 4, 5}
 ```
 
-**String initialization** (see [Strings](#strings)):
+**String initialization** (see [Strings](#strings)): an array gets the characters, a pointer the address of the text.
+
 ```zap
 byte text[] = "Hello"
+byte ^message = "Hello"
 ```
 
 ### Uninitialized Variable Detection
@@ -1003,7 +1036,7 @@ end
 **Behavior by type and context:**
 
 | Variable without an initializer | Global | Local | Static local |
-|---------------------------------|--------|-------|--------------|
+| --------------------------------- | -------- | ------- | -------------- |
 | byte / word / long / pointer | not checked, undefined value | **Compile error** if read before write | **Compile error** (initializer required) |
 | array, struct | not checked, undefined value | not checked, undefined value | **Compile error** (initializer required) |
 
@@ -1012,6 +1045,7 @@ end
 > before. Give it an initializer or assign it before the first use.
 
 Additional rules:
+
 - `const` variables, fixed-address (`@addr`) variables, and parameters are always considered initialized.
 - FOR loop variables are initialized by the loop start expression.
 - **Local arrays** and **local structs** are not checked by definite-assignment analysis (a known limitation).
@@ -1062,6 +1096,7 @@ A `^` in front of the type (`^byte p`) is an error, see [Pointer Types](#pointer
 ### Storage Modifiers: `#ZP` and `#BSS`
 
 By default, the compiler automatically decides where to allocate global and local variables:
+
 - Pointer scalars and frequently-used variables go to **zero-page** (faster access)
 - Arrays and structs go to **BSS** (RAM that is not part of the program file and is not cleared)
 
@@ -1077,11 +1112,15 @@ byte   buf[16]    #ZP    ; array forced to ZP (16 bytes consumed)
 byte   data[256]  #BSS   ; force into BSS — skip ZP, even if it would normally be promoted
 ```
 
+Both also work for local variables. Such a variable has a place of its own; other local variables share theirs when they are never needed at the
+same time.
+
 **`#ZP`** has highest priority in zero-page allocation — these variables are placed first, before the automatic promotion heuristics run. If the zero-page budget is exhausted, the compiler reports an error pointing to the declaration.
 
 **`#BSS`** prevents a variable from being placed in zero-page under any circumstances, even if the automatic allocator would normally promote it. Useful for large buffers that should never consume precious ZP space.
 
 **Restrictions:**
+
 - `#ZP` and `#BSS` cannot be combined on the same variable
 - Neither modifier can be used with `const` (constants have no storage)
 - Neither modifier can be used with fixed-address variables (`@ address`)
@@ -1102,7 +1141,7 @@ byte y      #ZP       ; correct: modifier after declarator (no initializer)
 ### Arithmetic Operators
 
 | Operator | Example | Result | Notes |
-|----------|---------|--------|-------|
+| ---------- | --------- | -------- | ------- |
 | `+` | `5 + 3` | `8` | Addition (8/16/32-bit) |
 | `-` | `5 - 3` | `2` | Subtraction (8/16/32-bit) |
 | `*` | `5 * 3` | `15` | Multiplication (8/16/32-bit) |
@@ -1141,7 +1180,7 @@ is then truncated to the target.
 - **Operators.** The rule covers `+ - * / % & | ^ << >>` and unary `-` and `~`.
 - **Target.** The target is the variable, array element, struct field, parameter or return
   value that receives the result.
-- **Indices.** An array index and the offset of a pointer are addresses in memory, their target has 16 bits: `far[b + 1]` with a `byte` `b`
+- **Indices.** An array index, the offset of a pointer and the address of `peek()` / `poke()` are addresses in memory, their target has 16 bits: `far[b + 1]` with a `byte` `b`
   of 255 is `far[256]`.
 - **Neutral contexts.** An `if` / `while` condition or the operand of
   another expression have no target. There W is just the width of the widest operand.
@@ -1153,7 +1192,7 @@ is then truncated to the target.
 **Summary table:**
 
 | Target | Operands | Evaluation Width | Result Behavior |
-|--------|----------|------------------|-----------------|
+| -------- | ---------- | ------------------ | ----------------- |
 | `byte` | all `byte` | 8-bit | Wraps 0-255 |
 | `word` | all `byte` | 16-bit | Carry / borrow kept |
 | `long` | all `byte` | 32-bit | Carry / borrow kept |
@@ -1161,7 +1200,7 @@ is then truncated to the target.
 | `byte` | pointer, address | — | **Error**: use `LOW()` or `HIGH()` |
 | `word` | any `word`/pointer | 16-bit | Full 16-bit result |
 | `long` | any `word`/pointer | 32-bit | Carry / borrow kept |
-| `any`  | any `long` | 32-bit | Truncated if target is narrower |
+| `any` | any `long` | 32-bit | Truncated if target is narrower |
 
 Addition and subtraction are symmetric: a carry (`+`) and a borrow (`-`) both reach the
 high bytes.
@@ -1199,7 +1238,7 @@ Because everything is unsigned, a borrow makes a value large rather than negativ
 All comparison operators work on `byte`, `word`, and `long` operands. The result is always a `byte` (`0` for false, `1` for true).
 
 | Operator | Example | Meaning |
-|----------|---------|---------|
+| ---------- | --------- | --------- |
 | `==` | `x == 5` | Equal |
 | `!=` | `x != 5` | Not equal |
 | `<` | `x < 5` | Less than |
@@ -1264,7 +1303,7 @@ end
 ### Logical Operators
 
 | Operator | Example | Meaning |
-|----------|---------|---------|
+| ---------- | --------- | --------- |
 | `&&` | `a && b` | Logical AND (short-circuit) |
 | `\|\|` | `a \|\| b` | Logical OR (short-circuit) |
 | `!` | `!a` | Logical NOT |
@@ -1291,14 +1330,14 @@ proc logical_example()
 end
 ```
 
-**Boolean Representation**
+#### Boolean Representation
 
 ZAP! represents boolean results as **byte** values. The compiler emits `0` for false and `1` for true. When a boolean is used in a word context, it is zero-extended to 16 bits. This keeps logic operations compact while preserving correct behavior in mixed-width expressions.
 
 ### Unary Operators
 
 | Operator | Example | Meaning | Result type |
-|----------|---------|---------|-------------|
+| ---------- | --------- | --------- | ------------- |
 | `-` | `-x` | Arithmetic negation | Same as operand (byte/word/long) |
 | `!` | `!flag` | Logical NOT (0→1, non-zero→0) | byte |
 | `~` | `~mask` | Bitwise NOT | Same as operand (byte/word/long) |
@@ -1326,14 +1365,14 @@ byte inv = ~flag        ; bitwise NOT → 254 ($FE)
 ```
 
 > **Note**: Negative constant array indices are not allowed. `arr[-1]` is a compile-time error.
-> Use pointer arithmetic (`ptr - 1`) for negative offsets.
+> Behind a pointer they are: `p[-1]` is `(p - 1)^`, the element in front of the one `p` points to.
 
 ### Bitwise Operators
 
 Bitwise operators perform bit-level manipulation on numeric values. They work on `byte`, `word`, and `long` operands. The result type matches the widest operand.
 
 | Operator | Example | Meaning |
-|----------|---------|---------|
+| ---------- | --------- | --------- |
 | `&` | `a & b` | Bitwise AND |
 | `\|` | `a \| b` | Bitwise OR |
 | `^` | `a ^ b` | Bitwise XOR |
@@ -1377,7 +1416,7 @@ end
 The `@` operator (when used in expressions) gives the 16-bit address of any object in memory. This is distinct from the `@` address specifier used in declarations.
 
 | Example | Address of | Arithmetic |
-|---------|------------|------------|
+| --------- | ------------ | ------------ |
 | `@var`, `@p` | a variable, also a pointer variable itself | in elements |
 | `@arr`, `@arr[i]`, `@m[1]` | an array, an element, a row | in elements |
 | `@s.field`, `@sp^.field` | a field | in elements |
@@ -1394,8 +1433,9 @@ of the element: with `word wa[10]`, `@wa + 1` is the address of `wa[1]` (2 bytes
 value and `@wa[5] - @wa[2]` is 3. The address of a routine is a plain `word`.
 
 **No code for constant addresses.** An address without a computed index, also with constants added or subtracted, is
-an expression for the assembler: `@arr + 5`, `low(@wa[3])`, `@vbi - 1`. It can be used in the data of constant arrays
-and structs:
+an expression for the assembler: `@arr + 5`, `low(@wa[3])`, `@vbi - 1`; so is a place behind a constant pointer (`@SCREEN^.y`)
+and the distance of two elements of an array (`@wa[5] - @wa[2]`) or of two variables. It can be used in the data of constant arrays
+and structs (in a `byte` the distance of two variables needs `low()`, because only the linker knows whether it fits):
 
 ```zap
 byte title[20]
@@ -1516,14 +1556,14 @@ Extract the low or high **word** (16-bit half) of a `long` value.
 - Works in constant expressions.
 - Can be combined with `low()`/`high()` to extract any individual byte of a `long`:
 
-| Expression | Result for `$12345678` |
-|---|---|
-| `low(n)`          | `$78` — byte 0 |
-| `high(n)`         | `$56` — byte 1 |
-| `loww(n)`         | `$5678` — bytes 0-1 |
-| `highw(n)`        | `$1234` — bytes 2-3 |
-| `low(highw(n))`   | `$34` — byte 2 |
-| `high(highw(n))`  | `$12` — byte 3 |
+| Expression       | Result for `$12345678` |
+| ---------------- | ---------------------- |
+| `low(n)`         | `$78` — byte 0         |
+| `high(n)`        | `$56` — byte 1         |
+| `loww(n)`        | `$5678` — bytes 0-1    |
+| `highw(n)`       | `$1234` — bytes 2-3    |
+| `low(highw(n))`  | `$34` — byte 2         |
+| `high(highw(n))` | `$12` — byte 3         |
 
 ```zap
 long  varL = $12345678
@@ -1619,7 +1659,7 @@ Operators of the same level are computed from left to right: `10 - 3 - 2` is 5.
 
 > **Note**: A comparison binds tighter than `&`, `^` and `|`: `a & 1 == 0` means
 > `a & (1 == 0)`. Write `(a & 1) == 0`.
-
+>
 > **Note**: After a name, `^` followed by `-` is a dereference: `p ^ -1` means `p^ - 1`, and so is `(5) ^ -1`.
 > For XOR write `p ^ (-1)`. Only behind a number literal `^` is always the XOR: `5 ^ -1`.
 
@@ -1688,18 +1728,20 @@ the target `lhs` is evaluated only once, like in C:
   (`p^ += g()`).
 - A `volatile` variable or `peek()` in an index is read once.
 
-| Operator | Equivalent to | Types |
-|----------|--------------|-------|
+| Operator     | Equivalent to   | Types                                 |
+| ------------ | --------------- | ------------------------------------- |
 | `x += expr`  | `x = x + expr`  | byte, word, long, pointer (`+=` only) |
 | `x -= expr`  | `x = x - expr`  | byte, word, long, pointer (`-=` only) |
-| `x *= expr`  | `x = x * expr`  | byte, word, long |
-| `x /= expr`  | `x = x / expr`  | byte, word, long |
-| `x %= expr`  | `x = x % expr`  | byte, word, long |
-| `x &= expr`  | `x = x & expr`  | byte, word, long |
-| `x \|= expr` | `x = x \| expr` | byte, word, long |
-| `x ^= expr`  | `x = x ^ expr`  | byte, word, long |
-| `x <<= expr` | `x = x << expr` | byte, word, long |
-| `x >>= expr` | `x = x >> expr` | byte, word, long |
+| `x *= expr`  | `x = x * expr`  | byte, word, long                      |
+| `x /= expr`  | `x = x / expr`  | byte, word, long                      |
+| `x %= expr`  | `x = x % expr`  | byte, word, long                      |
+| `x &= expr`  | `x = x & expr`  | byte, word, long                      |
+| `x \|= expr` | `x = x \| expr` | byte, word, long                      |
+| `x ^= expr`  | `x = x ^ expr`  | byte, word, long                      |
+| `x <<= expr` | `x = x << expr` | byte, word, long                      |
+| `x >>= expr` | `x = x >> expr` | byte, word, long                      |
+
+A pointer is moved by a number of elements: `p -= q` with two pointers is an error, as in C. Their distance is `p - q`.
 
 All lvalue forms are supported on the left-hand side: plain variables, array elements,
 struct fields, and pointer dereferences.
@@ -1794,13 +1836,13 @@ end
 
 **Key Features:**
 
-1.  **Expression Type**: The switch expression can be a `byte`, `word`, `long` or pointer value: a variable, an array element, a struct field, a dereference (`p^`) or any other expression. An array name or a whole struct is rejected.
-2.  **Case Labels**: Any [constant expression](#constant-expressions): `case 5`, `case MAX - 1`, `case 1 << 3`, `case Color.RED`, `case SIZEOF(Point)`. The value must fit into the type of the switch expression. Variables and function calls are not allowed, and two labels with the same value are an error. Several labels written one below the other share the body that follows them.
-3.  **Fall-through**: ZAP! `switch` statements have **C-like fall-through behavior**. If a `case` block does not end with `break`, execution continues into the next `case` block.
-4.  **Default**: The `default` block executes if no case matches. It is optional and can appear only once.
-5.  **Break**: The `break` statement exits the `switch` structure.
-6.  **Continue**: The `continue` statement inside a `switch` is **not** a switch operation — it targets the nearest *enclosing loop* and jumps to its next iteration. This lets you skip the rest of the current loop iteration from inside a switch case.
-7.  **One-time dispatch**: The switch expression is evaluated once before any case body runs. Modifying the switch variable inside a case body does not cause a different case to be selected.
+1. **Expression Type**: The switch expression can be a `byte`, `word`, `long` or pointer value: a variable, an array element, a struct field, a dereference (`p^`) or any other expression. An array name or a whole struct is rejected.
+2. **Case Labels**: Any [constant expression](#constant-expressions): `case 5`, `case MAX - 1`, `case 1 << 3`, `case Color.RED`, `case SIZEOF(Point)`. The value must fit into the type of the switch expression (of `switch K` with a `const word K` a `word`, whatever its value is). Variables and function calls are not allowed, and two labels with the same value are an error. Several labels written one below the other share the body that follows them.
+3. **Fall-through**: ZAP! `switch` statements have **C-like fall-through behavior**. If a `case` block does not end with `break`, execution continues into the next `case` block.
+4. **Default**: The `default` block executes if no case matches. It is optional and can appear only once.
+5. **Break**: The `break` statement exits the `switch` structure.
+6. **Continue**: The `continue` statement inside a `switch` is **not** a switch operation — it targets the nearest *enclosing loop* and jumps to its next iteration. This lets you skip the rest of the current loop iteration from inside a switch case.
+7. **One-time dispatch**: The switch expression is evaluated once before any case body runs. Modifying the switch variable inside a case body does not cause a different case to be selected.
 
 **Example with Break (No Fall-through):**
 
@@ -2039,7 +2081,7 @@ end
 
 **Semantics:** The `to` bound is exclusive (C-like). With a positive step the loop runs
 while `i < end`. With a constant negative step it runs while `i > end`. A step held in a
-variable is always treated as positive. A constant step of 0 is an error ("FOR step cannot
+variable is always treated as positive, and so are `~n` and a quotient like `-9 / 2` (they are numbers without a sign). A constant step of 0 is an error ("FOR step cannot
 be 0"); a step in a variable is not checked: with the value 0 the loop does not end. The `to` bound and the step are evaluated once,
 before the first iteration and after the start is assigned (`for i = 1 to i + 3` runs to 4): changing the bound or step variable inside the loop does not
 change the number of passes. The loop variable must not wrap around past 0 or past its
@@ -2050,7 +2092,7 @@ Behind the loop the variable has the value that ended it, or that of the pass wi
 is 12. A change of the variable in the body has an effect on the following passes.
 To include a specific last value, set `to` one step past it (e.g., `for i = 0 to 10` includes 9 with step 1; `for i = 0 to 110 step 10` includes 100).
 
-**Data types:** The loop variable may be `byte`, `word`, `long`, or a pointer; the name of an array or a struct is an error. The `to` bound and `step` are widened to match the loop variable type. The step is a number, also for a pointer (it moves by elements); the bound is compared with the variable like in `<`: an address only with a pointer or a `word`.
+**Data types:** The loop variable may be `byte`, `word`, `long`, or a pointer; the name of an array or a struct is an error. The `to` bound and `step` are widened to match the loop variable type. The step is a number, also for a pointer (it moves by elements; the step is a `byte` or a `word` then, as in `p + n`); the bound is compared with the variable like in `<`: an address only with a pointer or a `word`.
 
 **LONG bounds:** The loop variable, `to`-bound, and `step` may all be `long`. The compiler allocates 4-byte temporaries for the bounds automatically.
 
@@ -2203,6 +2245,7 @@ end
 ### Zero/Non-Zero Evaluation
 
 In conditional statements (`if`, `while`, `repeat-until`), the condition expression evaluates as:
+
 - **Zero** - False
 - **Non-zero** - True
 
@@ -2370,8 +2413,9 @@ end
 ```
 
 **Narrowing functions:**
+
 | From | To | Use |
-|------|----|-----|
+| ------ | ---- | ----- |
 | WORD | BYTE | `LOW(expr)` or `HIGH(expr)` |
 | LONG | WORD | `LOWW(expr)` or `HIGHW(expr)` |
 | LONG | BYTE | `LOW(LOWW(expr))`, `HIGH(LOWW(expr))`, etc. |
@@ -2455,6 +2499,7 @@ end
 ```
 
 **Rules:**
+
 - A skipped argument must have a corresponding default value in the declaration.
 - Trailing arguments with defaults can simply be omitted (no trailing commas needed).
 
@@ -2475,6 +2520,7 @@ end
 ### Return Statement
 
 In procedures (returns to caller; a value is an error):
+
 ```zap
 proc early_exit(byte x)
     if x == 0
@@ -2486,6 +2532,7 @@ end
 ```
 
 In functions (required, must have value):
+
 ```zap
 func byte get_value()
     byte x = 42
@@ -2707,6 +2754,7 @@ end
 ```
 
 Notes:
+
 - The literal values must correspond to the struct fields in declaration order.
 - Each value is evaluated like the right side of an assignment to its field: `{b1 + b2, 5}` keeps the carry when the first field is a `word`.
 - Nested struct fields use a nested literal `{outer_field, {inner_field, ...}}`.
@@ -2876,6 +2924,17 @@ proc string_example()
 end
 ```
 
+A text in an expression is the address of its first character, as in C. It can have an index directly:
+
+```zap
+byte n = 11
+byte digit
+
+proc show_digit()
+    digit = "0123456789ABCDEF"[n]    ; 'B'
+end
+```
+
 ### Array Address Specification
 
 ```zap
@@ -2934,7 +2993,8 @@ const byte names[][6] = {"one", "two", "three"}     ; a string for every row, th
 - Lists and values cannot be mixed in one list: `{{1, 2}, 3, 4}`. Strings and lists can: `{"ab", {1, 2, 3}}`.
 - In an array of `byte` a string is a row of characters, never a block of several rows: `{"ab", {"c", "d"}}` for a
   `byte cube[2][2][3]` is an error. In an array of `word` or of pointers it is the address of the text:
-  `byte ^names[2] = {"one", "two"}`. Such a table needs only as much memory as the texts, plus 2 bytes for each of them.
+  `byte ^names[2] = {"one", "two"}`, also as a constant: `const byte ^names[2] = {"one", "two"}`. Such a table needs only as much
+  memory as the texts, plus 2 bytes for each of them.
 
 #### Partial Subscripting
 
@@ -2971,7 +3031,7 @@ end
 
 - **Maximum size**: A struct may not exceed **255 bytes** total. This limit exists because field offsets are loaded as 8-bit immediate values (`LDY #offset`). The compiler rejects struct definitions that exceed this limit:
 
-  ```
+  ```text
   error: Struct 'BIGSTRUCT' is 256 bytes — maximum struct size is 255 bytes
   ```
 
@@ -3341,12 +3401,12 @@ VIA VIA1 @$9C00         ; instance at fixed hardware address
 
 **Field modifier rules:**
 
-| Field declaration | Read allowed | Write allowed |
-|---|---|---|
-| `byte F`          | yes (inherits the struct default — both) | yes |
-| `byte F #RD`      | yes | **no** — compile error |
-| `byte F #WR`      | **no** — compile error | yes |
-| `byte F #RD #WR`  | yes | yes |
+| Field declaration | Read allowed                             | Write allowed          |
+| ----------------- | ---------------------------------------- | ---------------------- |
+| `byte F`          | yes (inherits the struct default — both) | yes                    |
+| `byte F #RD`      | yes                                      | **no** — compile error |
+| `byte F #WR`      | **no** — compile error                   | yes                    |
+| `byte F #RD #WR`  | yes                                      | yes                    |
 
 **Accessing fields:**
 
@@ -3363,7 +3423,8 @@ end
 
 The modifier of a field holds for every access to it: in an element (`chips[i].CTRL`), in a struct inside another one
 (`board.via.CTRL`), behind a pointer (`p^.CTRL`, `(p + 1)^.CTRL`) and in the result of a function (`get().CTRL`). An index or a
-pointer in front of the field is read, also when the field is written.
+pointer in front of the field is read, also when the field is written. The address of a field (`@VIA1.CTRL`) is neither a read nor a
+write.
 
 **Struct-level direction defaults:**
 
@@ -3377,8 +3438,13 @@ port struct ReadOnlyChip #RD
 end
 ```
 
+The default holds for every access to such a field, too, also behind a pointer. The pointer itself is an ordinary variable.
+
 A single field of an ordinary struct can be a port too: `port byte HW` inside the struct
 body. Its `#RD` / `#WR` holds for every access to it, as above.
+
+**Every access is performed:** a port struct and a struct with a port in it are `volatile` as a whole, like a struct with a volatile member in C. This
+holds also behind an ordinary pointer: `while !(p^.STATUS & $80)` with `VIA ^p` reads the register in every pass.
 
 **Instance declaration and direction override:**
 
@@ -3386,12 +3452,12 @@ An instance of a port struct is a port automatically, so the `port` prefix on th
 is optional. With the prefix, an instance can also take `#RD` or `#WR` to override the
 direction for all fields that have no field-level modifier:
 
-| Instance declaration | Unqualified field direction |
-|---|---|
-| `MyPort P @addr`           | both read and write (inherits the struct default) |
-| `port MyPort P @addr`      | both read and write (same — the prefix is redundant) |
-| `port MyPort P @addr #RD`  | read-only (unqualified fields become read-only) |
-| `port MyPort P @addr #WR`  | write-only (unqualified fields become write-only) |
+| Instance declaration      | Unqualified field direction                          |
+| ------------------------- | ---------------------------------------------------- |
+| `MyPort P @addr`          | both read and write (inherits the struct default)    |
+| `port MyPort P @addr`     | both read and write (same — the prefix is redundant) |
+| `port MyPort P @addr #RD` | read-only (unqualified fields become read-only)      |
+| `port MyPort P @addr #WR` | write-only (unqualified fields become write-only)    |
 
 Field-level modifiers (`#RD`, `#WR`, `#RD #WR`) always override the instance direction:
 
@@ -3410,10 +3476,11 @@ end
 ```
 
 **Constraint summary:**
+
 - The `port` prefix on the instance variable is optional when the struct type is a port
   struct. With it, the instance gets the port validation checks (address required, no
   array, no pointer, no initializer).
-- The instance variable must have an explicit `@address`. Without the prefix it can also be an array: several devices one behind the other.
+- The instance variable is global and must have an explicit `@address`. Without the prefix it can also be an array: several devices one behind the other.
 - Port variables cannot have initializers.
 - `#RD` and `#WR` on an instance variable require the `port` prefix on the same
   declaration; without it they are a compile error.
@@ -3596,6 +3663,7 @@ end
 ```
 
 **Supported Math Operations**:
+
 - **`PTR + INT`** / **`INT + PTR`**: Moves the pointer forward by `INT` elements (scaled by `sizeof(type)`).
 - **`PTR - INT`**: Moves the pointer backward by `INT` elements (scaled by `sizeof(type)`).
 - **`PTR - PTR`**: Computes the difference between two pointers in elements. Both pointers must be of the same type. Returns a `WORD`;
@@ -3604,6 +3672,7 @@ end
 `INT` is a `byte` or a `word`. A `long` offset is an error: write `ptr + loww(l)`.
 
 **Unsupported Math Operations**:
+
 - `PTR + PTR`, multiplying pointers, dividing pointers, and all bitwise operations (`&`, `|`, `^`, `<<`, `>>`) on pointers are compilation errors.
 
 ### Parenthesized Pointer Dereference
@@ -3643,6 +3712,7 @@ Point ^sptr = @pts
 ```
 
 **Rules:**
+
 - The `^` is required immediately after `(expr)` — `(expr) = val` without `^` is not valid. (`(expr)[i]` is `(expr + i)^`, see
   [Pointers as Arrays](#pointers-as-arrays), and `(s).field` is `s.field`.)
 - Behind `(expr)^` fields, elements and dereferences go on as behind a name, also in a target: `(sptr + 1)^.next^.x`,
@@ -3651,6 +3721,7 @@ Point ^sptr = @pts
 - Writing through a pointer derived from a `const` address in the same expression is a compile
   error (a pointer variable that holds such an address is not followed, see
   [const](#const---constant-values)):
+
   ```zap
   const byte data[3] = {1, 2, 3}
 
@@ -3658,6 +3729,7 @@ Point ^sptr = @pts
       (@data + 1)^ = 99     ; ERROR: Cannot write through pointer to const 'DATA'
   end
   ```
+
 - Port (`port`) write-permission checks do not apply to `(expr)^` writes, since the base variable cannot be statically determined from a computed pointer expression. Use `ptr^` (simple identifier) for port access where `#WR` checking is needed.
 
 ### Pointers Returned by Functions
@@ -3703,7 +3775,7 @@ Pointers can be compared using relational operators (`==`, `!=`, `<`, `>`, `<=`,
 - You can compare a pointer against the literal constant `0` (null check). `if p`, `!p` and `p && x` test the same, see
   [Zero/Non-Zero Evaluation](#zeronon-zero-evaluation).
 - You can compare a pointer against any **`word`** value — because pointers are 16-bit, `word` is the natural type for storing and testing pointer values. This enables proper null pointer checks using named constants.
-- Comparing a pointer against a `byte` variable is a compile error, and so is every comparison with a string: `"a"` is the address
+- Comparing a pointer against a `byte` is a compile error, also against a `byte` constant or an enum member with the value 0, and so is every comparison with a string: `"a"` is the address
   of its text.
 
 ```zap
@@ -3758,6 +3830,7 @@ end
 ```
 
 **Key rules for NULL pointer usage:**
+
 - `ptr = NULL` — assigning a `word` value to a pointer is always allowed.
 - `ptr == NULL` — comparing a pointer with a `word` value is allowed (pointer and `word` are both 16-bit).
 - `NULL == ptr` — reversed comparison also works.
@@ -3774,8 +3847,11 @@ byte ^table[2] = {@a, @b}
 
 proc main()
     table[1]^ = 5       ; b = 5
+    (table + 1)^^ = 6   ; the same element: table + n moves by pointers (2 bytes)
 end
 ```
+
+The address of a pointer variable (`@p`) moves by 2 bytes, too, and `(@p)^` is the pointer. Such an address can be kept in a `word` or passed to `peek()`.
 
 ### Fixed-Address Pointers
 
@@ -3793,6 +3869,9 @@ access, so it is slower.
   and is copied into zero-page for every access, which is slower; the most used pointers get the zero-page first
   (see [Allocation Order](ADVANCED_TOPICS.md#allocation-order))
 - Fixed-address pointers are always at their specified location
+- A `word`, `long` or struct that an assignment reads and its target must not overlap partly when a pointer leads to one of them:
+  after `p = @w` and `p` moved by one byte (through a `byte ^`), `p^ = w` and `w = p^` have no defined value, as in C. Fields of
+  a [union](#unions), variables at fixed addresses and data behind constant pointers that overlap are copied correctly
 
 ---
 
@@ -3817,7 +3896,8 @@ end
 **Notes:**
 
 - The module name in the `.module` directive **must** be enclosed in double quotes (e.g., `.module "lib_math"`). The compiler enforces this and will raise an error for unquoted module names.
-- Two modules of a program cannot have the same name.
+- Two modules of a program cannot have the same name, and a file has only one `.module` directive.
+- The directive stands outside of procedures and functions, usually in the first line.
 - Files declared as modules cannot define `main()`, neither as a procedure nor as a function. The `main()` entry point belongs in the top-level program that includes modules, not in library modules.
 - The `.module` directive itself only accepts a module name (string). Use declaration modifiers (`#NOEXPORT`, `#EXPORT`, `#KEEP`) on individual declarations, `proc`, or `func` to control export and keep behavior.
 - A module is checked alone with `zapc --module lib_math.zap`.
@@ -3842,7 +3922,7 @@ declarations of the file are global.
 
 Modules may declare an optional special procedure named `Constructor()` that is invoked at program initialization. Key points:
 
-- Declaration: `PROC Constructor()` at top level inside a `.module "name"` file. It has no parameters.
+- Declaration: `PROC Constructor()` at top level inside a `.module "name"` file. It has no parameters. A function named `constructor` is like any other function.
 - Constructors are forbidden in non-module files and a compile-time error is raised if found.
 - Constructors behave as if annotated `#KEEP #NOEXPORT` so they are preserved and not exported.
 - The compiler mangles constructor names to `__CONSTRUCTOR__<module_name>` to avoid label collisions.
@@ -3861,7 +3941,7 @@ END
 
 Includes are resolved relative to the including file's directory, then in the directories given by `-I`:
 
-```
+```text
 project/
   main.zap          (includes "lib/math.zap")
   lib/
@@ -3902,7 +3982,7 @@ ZAP supports several directives for conditional compilation, module management, 
 ### Preprocessor Directives
 
 | Directive | Description |
-|-----------|-------------|
+| ----------- | ------------- |
 | `.define SYMBOL` | Defines a symbol for use in conditional blocks. |
 | `.undef SYMBOL` | Undefines a previously defined symbol. |
 | `.ifdef SYMBOL` | Compiles the following block only if `SYMBOL` is defined. |
@@ -3911,6 +3991,7 @@ ZAP supports several directives for conditional compilation, module management, 
 | `.endif` | Ends a conditional block. |
 
 **Example:**
+
 ```zap
 .define DEBUG
 
@@ -3931,12 +4012,13 @@ follow it, and directives inside of comments are only text. There is no `.elseif
 ### Module and Inclusion Directives
 
 | Directive | Description |
-|-----------|-------------|
+| ----------- | ------------- |
 | `.module "name"` | Declares the current file as a module. Enclosed code is scoped to the module. |
 | `.include "path/to/file.zap"` | Includes another ZAP source file. |
 | `.incbin "path/to/file.bin"` | Includes a binary file directly into the output (outside of procedures). |
 
 **Example:**
+
 ```zap
 .module "graphics"
 .include "utils.zap"
@@ -3953,7 +4035,7 @@ assembler belong into an `asm` block.
 ### Diagnostic Directives
 
 | Directive | Description |
-|-----------|-------------|
+| ----------- | ------------- |
 | `.error "message"` | Emits a compilation error with the specified message and stops compilation. |
 | `.warning "message"` | Emits a compilation warning but processing continues. |
 | `.info "message"` | Emits an informational message during compilation. |
@@ -3961,6 +4043,7 @@ assembler belong into an `asm` block.
 They can be written outside of routines and between the statements of a routine.
 
 **Example:**
+
 ```zap
 .ifdef DEMO_VERSION
     .warning "Compiling demo version - features restricted"
@@ -4047,9 +4130,14 @@ end
   `~$0F | $12345678` is computed in 32 bits and does not fit into a `word`; `LOWW(~$0F | $12345678)` does.
 - All values are unsigned. `/`, `%`, `>>` and comparisons therefore work with the bit
   pattern of a negative number in the width of the expression: `(5 - 15) / 5` in a `word` is
-  65526 / 5. Such a part of a larger expression counts by its widest operand, not by its value: `-5 / 65536` is a `long`.
+  65526 / 5. Such a constant counts by its widest operand, not by its value: `-5 / 65536` is a `long`. A comparison, `!`, `&&`, `||`
+  and `LOW()` … inside of it have a width of their own, as everywhere: `-5 >> 1 == 125` is 1, also in a `word`.
+- What is computed with the result of such an operation wraps like at run time: `x + (-5 / 2 + 200)` in a `byte` is `x + 69`. A divisor of
+  this kind that is 0 is not found by the compiler, and a count of this kind has no sign. Where the constant is the whole value for a place, or
+  where a constant is required, a result that does not fit into the width is an error: `byte b = -5 / 2 + 200`.
 - Division by zero is an error.
-- `<<` is exact, too: `1 << 40` and `1 << 100` do not fit into a `long`, `(1 << 40) & $FF` is 0.
+- `<<` is exact, too: `1 << 40` and `1 << 100` do not fit into a `long`, `(1 << 40) & $FF` is 0. No number on the way may have
+  more than 1024 bits.
 
 ### Dead Code Elimination
 
@@ -4234,7 +4322,7 @@ zapc -6502 -O1 program.zap -o program.s
 same arguments.
 
 | Option | Meaning |
-|--------|---------|
+| -------- | --------- |
 | `-6502` | Code for the 6502. Default: 65C02 |
 | `-O1` | Optimizer on |
 | `-o <file.s>` | Output file. Default: standard output |
@@ -4289,20 +4377,23 @@ All messages are listed in [Error Messages](ERROR_MESSAGES.md).
 
 ### Common Errors
 
-**"Undefined variable"**
+#### "Undefined variable"
+
 ```zap
 proc main()
     x = 5   ; ERROR: Undefined variable 'X'
 end
 ```
 
-**"Variable already defined"**
+#### "Variable already defined"
+
 ```zap
 byte x = 5
 byte x = 10  ; ERROR: Variable 'X' already defined
 ```
 
-**Argument too wide**
+#### Argument too wide
+
 ```zap
 proc show(byte value)
 end
@@ -4318,6 +4409,7 @@ An assignment of a wider variable (`some_byte = total`) is not an error; it stor
 fit (`some_byte = 1000`) and an address (`some_byte = @total`, `some_byte = "A"`) are errors.
 
 **"Undefined function"** (also for procedures)
+
 ```zap
 proc main()
     undefined_proc()    ; ERROR: Undefined function 'UNDEFINED_PROC'
@@ -4345,8 +4437,8 @@ end
 - Arrays up to 256 bytes are indexed directly; larger ones need a computed address
 - A `switch` compares its cases one after the other (4 cycles per case tested, 3 or more consecutive values
   of one case together in 8 cycles). From 8 values close to
-  each other (with the same high bytes; 14 on the 6502) it jumps through a table: about 18 cycles on the
-  65C02, 31 on the 6502, whichever case is selected
+  each other (with the same high bytes; 14 on the 6502; values tested together count as two) it jumps through a table, when that
+  is not longer: about 18 cycles on the 65C02, 31 on the 6502, whichever case is selected
 
 ### Optimization Levels
 
@@ -4396,7 +4488,7 @@ end
 ## Revision History
 
 | Date | Compiler | Changes |
-|------|----------|---------|
+| ------ | ---------- | --------- |
 | Jan 2026 | 0.9 | Initial comprehensive reference |
 | Dec 2026 | 1.0.0 | Checked against the compiler: every example compiles; describes the release 1.0.0 |
 
@@ -4412,6 +4504,6 @@ end
 ---
 
 **For questions, issues, or suggestions regarding the ZAP! language, please visit the repository:**
-https://github.com/Dushino/ZAP-compiler
+<https://github.com/Dushino/ZAP-compiler>
 
 {% endraw %}

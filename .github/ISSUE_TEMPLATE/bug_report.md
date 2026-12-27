@@ -21,7 +21,7 @@ end
 
 The exact command you used (including all flags):
 
-```
+```bash
 zapc -6502 -O1 bug.zap -o bug.s
 ```
 
@@ -29,7 +29,7 @@ zapc -6502 -O1 bug.zap -o bug.s
 
 What did the compiler actually do? Paste the full error message, stack trace, or describe the wrong generated code.
 
-```
+```text
 <paste compiler output here>
 ```
 
@@ -53,6 +53,7 @@ Describe the expected behavior or correct output.
 ---
 
 **Checklist before submitting:**
+
 - [ ] My `.zap` file is minimal and self-contained
 - [ ] I included the exact compiler command
 - [ ] I described both what happened and what should happen

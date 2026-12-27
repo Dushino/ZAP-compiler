@@ -1,31 +1,27 @@
-
 # The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 # We believe in a world where international borders are respected and human rights are upheld. 
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
+"""Type check of expressions: the type, the kind and the constant value of every expression, and its errors."""
+
 from dataclasses import replace
-from typing import Any, Literal, cast
-from symbols import FuncSymbol, SemType, Symbol, StructInfo, StructFieldInfo, SymbolLookup, SymbolTable, FuncTable, find_enum, type_key
-from constfold import const_width, eval_binary, eval_unary, fitting_value, fold_expr, stored_value
-from constsubst import subst_const
-from errors import NotConstantError, SemanticError, warn_once
-from sema import const_literal
-from sema_types import ExprKind, ExprType
-from sema_shared import address_comparable, is_array_name, port_access_allowed, port_place_allowed, routine_operand
+from typing import Any
 from ast_nodes import (
-    Expr, IntLiteral, StringLiteral, Identifier, DerefExpr, CallExpr,
-    BinaryExpr, UnaryExpr, BinOp, UnOp, SubscriptExpr, FieldAccess, StructLiteral
+    BinaryExpr, BinOp, CallExpr, DerefExpr, Expr, FieldAccess, Identifier, IntLiteral, StringLiteral, StructLiteral, SubscriptExpr,
+    UnaryExpr, UnOp,
 )
+from ast_walker import PURE_BUILTINS
+from constants import const_literal, enum_member, subst_const
+from constfold import Constant, constant_width, eval_binary, eval_unary, fitting_value, value_in
+from errors import NotConstantError, SemanticError, warn_once
+from sema_shared import check_address_argument, check_call, check_comparison, check_port, is_array_name, routine_operand
+from sema_types import BYTE_VALUE, WORD_VALUE, ExprKind, ExprType
+from symbols import BYTE, NUMBERS, Scope, SemType, Symbol
 
-
-def promote(a: SemType, b: SemType) -> SemType:
-    """Promote two scalar types to a common arithmetic type (pointers are handled before: they are ADDR)."""
-    if a.base == "LONG" or b.base == "LONG":
-        return SemType("LONG", False)
-    if a.base == "WORD" or b.base == "WORD":
-        return SemType("WORD", False)
-    return SemType("BYTE", False)
+_COMPARISONS = frozenset({BinOp.EQ, BinOp.NE, BinOp.LT, BinOp.GT, BinOp.LE, BinOp.GE})
+_LOGICAL = frozenset({BinOp.LAND, BinOp.LOR})
+_BITWISE = frozenset({BinOp.BAND, BinOp.BOR, BinOp.BXOR, BinOp.LSHIFT, BinOp.RSHIFT})
 
 
 # h.ptr[i], pa[k][i]: subscript of a pointer stored in a field or an array element.
@@ -35,426 +31,122 @@ def pointer_subscript(expr: SubscriptExpr) -> Expr:
     return DerefExpr(BinaryExpr(expr.array, BinOp.ADD, expr.index, **pos), **pos)
 
 
+# Type of a constant: the smallest one that holds its value (-128..255 → BYTE).
+def _constant_type(value: Constant) -> ExprType:
+    """A constant part of an expression counts by its value, not by the types of its operands."""
+    return ExprType(NUMBERS[constant_width(value)], ExprKind.VALUE, value)
+
+
 class ExprTypeChecker:
-    """Type-checks expressions and computes value categories."""
-    def __init__(self, symtab: SymbolLookup, func_table: FuncTable, struct_registry) -> None:
-        """Initialize with symbol lookup, function table, and struct registry."""
-        self.symtab: SymbolLookup = symtab
-        self.func_table: FuncTable = func_table
-        self.struct_registry = struct_registry
+    """check() for the expressions of one scope."""
+    def __init__(self, symtab: Scope, checked: bool = False) -> None:
+        """symtab: the global table or the scope of a routine (the code generator exchanges it).  checked: only the types are asked for, of
+        expressions that the semantic analysis has accepted; named constants are numbers there, with the type of their value."""
+        self.symtab: Scope = symtab
+        self._checked: bool = checked
         # Results of check() by id of the expression and of the symbol table, with both objects (their ids stay unique while
         # they are kept here): a long chain a + b + c + … is asked for at every level, which made it quadratic
-        self._known: dict[tuple[int, int, bool], tuple[Any, Any, "ExprType"]] = {}
+        self._known: dict[tuple[int, int, bool], tuple[Any, Any, ExprType]] = {}
 
-    # Literal, named constant or enum member.
-    def _is_constant(self, expr: Expr) -> bool:
-        """Such values depend on the configuration of the program, not on its logic."""
-        if isinstance(expr, IntLiteral):
-            return True
-        try:
-            if isinstance(expr, Identifier):
-                return self.symtab.lookup(expr.name).is_const
-            if isinstance(expr, FieldAccess) and isinstance(expr.object, Identifier):
-                self.symtab.lookup(expr.object.name)
-                return False        # field of a struct variable
-        except (KeyError, SemanticError):
-            return isinstance(expr, FieldAccess)    # EnumName.Member
-        return False
-
-    # True for an array field without an index (st.a, p^.a, arr[i].a): as a value it is its address, like the name of an array.
-    def is_array_field(self, expr) -> bool:
-        """The check of a field gives ADDR only for an array field.  An expression with an error is no array field here:
-        the check of its statement reports the error."""
-        if not isinstance(expr, FieldAccess):
-            return False
-        try:
-            return self.check(expr, read_check_enabled=False).kind == ExprKind.ADDR
-        except SemanticError:
-            return False
-
-    # Error for a routine hidden in its module (#NOEXPORT).
-    def _check_routine_visible(self, name: str, node: Expr) -> None:
-        """The same rules as for a call."""
-        procs, funcs = cast(tuple, getattr(getattr(self.symtab, "parent", self.symtab), "routines"))
-        (procs if procs.defines(name) else funcs).lookup(name, node=node)
-
-    # Value of a constant expression.
-    def _constant(self, expr: Expr) -> int | None:
-        """Numbers, named constants, enum members, SIZEOF() … and arithmetic with them; None for anything else."""
-        try:
-            return const_literal(expr, self.symtab, self.struct_registry).value
-        except NotConstantError:
-            return None
-
-    # Type of a constant: the smallest one that holds its value (-128..255 → BYTE).
-    @staticmethod
-    def _constant_type(value: IntLiteral) -> ExprType:
-        """A constant part of an expression counts by its value, not by the types of its operands."""
-        return ExprType(SemType({1: "BYTE", 2: "WORD", 4: "LONG"}[const_width(value)], False), ExprKind.VALUE, value)
-
-    def check(self, expr, read_check_enabled: bool = True) -> ExprType:
-        """Type-check an expression and return its semantic type info, with the value of a constant."""
-        key = (id(expr), id(self.symtab), read_check_enabled)
+    def check(self, expr, reading: bool = True) -> ExprType:
+        """The type of an expression, with the value of a constant.  reading: False for the target of an assignment and where only
+        the type is asked for; #RD / #WR of a port are not checked then."""
+        key = (id(expr), id(self.symtab), reading)
         known = self._known.get(key)
         if known is not None:
             return known[2]
-        result: ExprType = self._check(expr, read_check_enabled)
-        if result.constant is None and result.kind == ExprKind.VALUE:        # named constants, enum members, LOW(K), SIZEOF()
+        result: ExprType = self._CHECKS[type(expr)](self, expr, reading)
+        if result.value is None and result.kind == ExprKind.VALUE:           # named constants, enum members, LOW(K), SIZEOF()
             try:
-                result = replace(result, constant=const_literal(expr, self.symtab, self.struct_registry))
+                result = replace(result, value=const_literal(expr, self.symtab))
             except NotConstantError:
                 pass
         self._known[key] = (expr, self.symtab, result)
         return result
 
-    # Types of two operands, constants by their value.
-    def _operands(self, expr: BinaryExpr, lt: ExprType, rt: ExprType) -> tuple[SemType, SemType]:
-        """A constant above 32 bits has no type; it is only possible inside of a constant expression."""
-        types: list[SemType] = []
-        for side, t, other in ((expr.left, lt, rt), (expr.right, rt, lt)):
-            if t.constant is not None and other.constant is None and not t.constant.complement and stored_value(t.constant.value, 4) is None:
-                fitting_value(t.constant.value, 4, side)
-            types.append(self._constant_type(t.constant).sem_type if t.constant is not None else t.sem_type)
-        return types[0], types[1]
+    # True for an array field without an index (st.a, p^.a, arr[i].a): as a value it is its address, like the name of an array.
+    def is_array_field(self, expr) -> bool:
+        """The check of a field gives ADDR only for an array field.  An expression with an error is no array field here:
+        the check of its statement reports the error."""
+        try:
+            return isinstance(expr, FieldAccess) and self.check(expr).kind == ExprKind.ADDR
+        except SemanticError:
+            return False
 
-    # Type of a comparison, && and ||.
-    def _truth_type(self, expr: BinaryExpr, lt: ExprType, rt: ExprType) -> ExprType:
-        """0 or 1"""
-        self._operands(expr, lt, rt)
-        return ExprType(SemType("BYTE", False), ExprKind.VALUE)
+    # A number.
+    def _number(self, expr: IntLiteral, _reading: bool) -> ExprType:
+        """Of any size; where it is used it has to fit."""
+        return _constant_type(expr)
 
-    # Type of an operation with numbers.
-    def _arithmetic_type(self, expr: BinaryExpr, lt: ExprType, rt: ExprType) -> ExprType:
-        """The operation itself is computed when both operands are constants."""
-        left, right = self._operands(expr, lt, rt)
-        if lt.constant is not None and rt.constant is not None:
-            value = eval_binary(expr.op, lt.constant, rt.constant, node=expr)
-            if value is not None:
-                return self._constant_type(value)
-            # None: / % >> of a negative number depend on the width of the expression, which is at least that of the operands.
-            # The operation is computed at run time, so its operands have at most 32 bits (EXPR-8).
-            for side, c in ((expr.left, lt.constant), (expr.right, rt.constant)):
-                if not c.complement and stored_value(c.value, 4) is None:
-                    fitting_value(c.value, 4, side)
-        return ExprType(promote(left, right), ExprKind.VALUE)
+    # "text"
+    def _string(self, _expr: StringLiteral, _reading: bool) -> ExprType:
+        """The address of its characters."""
+        return ExprType(BYTE.pointer, ExprKind.ADDR)
 
-    # The work of check().
-    def _check(self, expr, read_check_enabled: bool) -> ExprType:
-        """One expression; its parts are checked with check()."""
-        if isinstance(expr, IntLiteral):
-            return self._constant_type(expr)
+    # { … }
+    def _struct_literal(self, _expr: StructLiteral, _reading: bool) -> ExprType:
+        """The place where it is stored knows its type, see sema_shared.check_stored_value()."""
+        return ExprType(SemType("STRUCT_LITERAL"), ExprKind.VALUE)
 
-        if isinstance(expr, StringLiteral):
-            # String literals evaluate to a pointer to constant byte data
-            return ExprType(SemType("BYTE", True), ExprKind.ADDR)
+    # A variable or a constant.
+    def _name(self, expr: Identifier, reading: bool) -> ExprType:
+        """An array is its address."""
+        sym: Symbol = self.symtab.lookup(expr.name, node=expr)
+        if sym.is_array or sym.type.is_pointer:
+            return ExprType(sym.type.pointer if sym.is_array else sym.type, ExprKind.ADDR)
+        if reading:
+            check_port(expr, self, write=False)
+        return ExprType(sym.type, ExprKind.VALUE)
 
-        if isinstance(expr, Identifier):
-            sym: Symbol = self.symtab.lookup(expr.name, node=expr)
-            if sym.is_array:
-                # Array addresses are 16-bit pointers even if they point to BYTE
-                # But preserve struct information
-                return ExprType(
-                    SemType(
-                        base=sym.type.base,
-                        is_pointer=True,
-                        is_struct=sym.type.is_struct,
-                        struct_info=sym.type.struct_info
-                    ),
-                    ExprKind.ADDR
-                )
+    # p^
+    def _deref(self, expr: DerefExpr, _reading: bool) -> ExprType:
+        """The pointer is read, also for a write behind it: a pointer variable, field or element, an array, an address."""
+        t: SemType = self.check(expr.pointer).sem_type
+        if not t.is_pointer:
+            raise SemanticError("Cannot dereference non-pointer", node=expr)
+        return ExprType(t.pointee, ExprKind.LVALUE)
 
-            if sym.type.is_pointer:
-                return ExprType(
-                    sym.type,        # ← PONECHAT is_pointer = True
-                    ExprKind.ADDR
-                )
-
-            # This is a read (value) use of the identifier - enforce read permission for ports
-            if read_check_enabled and not port_access_allowed(sym, None, write=False):
-                raise SemanticError("Read from write-only port", node=expr)
-
-            return ExprType(sym.type, ExprKind.VALUE)
-
-        if isinstance(expr, DerefExpr):
-            base: ExprType = self.check(expr.pointer)             # (the pointer is read, also for a write behind it)
-            if not base.sem_type.is_pointer:          # (a pointer variable, field or element, an array, an address)
-                raise SemanticError("Cannot dereference non-pointer", node=expr)
-            
-            # When dereferencing, preserve struct information if the pointed-to type is a struct
-            result_type = SemType(
-                base=base.sem_type.base,
-                is_pointer=False,
-                is_struct=base.sem_type.is_struct,
-                struct_info=base.sem_type.struct_info
-            )
-            return ExprType(result_type, ExprKind.LVALUE)
-
-        if isinstance(expr, SubscriptExpr):
-            arr_t: ExprType = self.check(expr.array, read_check_enabled=read_check_enabled)
-            if arr_t.sem_type.is_pointer and (arr_t.kind == ExprKind.LVALUE or isinstance(expr.array, CallExpr)):
-                self._check_index_type(expr.index)
-                return self.check(pointer_subscript(expr), read_check_enabled=read_check_enabled)
-            if arr_t.kind != ExprKind.ADDR:
-                raise SemanticError("Subscript requires array address", node=expr)
-            
-            index: int | None = self._constant(expr.index)
-            depth, dims, pointer_elements, in_field = self._array_shape(expr, read_check_enabled)
-            if index is not None:
-                if index < 0:
-                    raise SemanticError(f"Array index cannot be negative: {index}", node=expr.index)
-                if depth <= len(dims) and index >= dims[depth - 1]:
-                    where: str = "struct field dimension" if in_field else "array dimension"
-                    raise SemanticError(f"Array index {index} is out of bounds for {where} {depth - 1} with size {dims[depth - 1]}", node=expr.index)
+    # a[i]
+    def _subscript(self, expr: SubscriptExpr, reading: bool) -> ExprType:
+        """With dimensions left the result is the address of a row, else an element; indexing a pointer variable or field gives the data
+        behind it."""
+        array: ExprType = self.check(expr.array, reading)
+        if array.sem_type.is_pointer and (array.kind == ExprKind.LVALUE or isinstance(expr.array, CallExpr)):
             self._check_index_type(expr.index)
-            # With dimensions left the result is the address of a row; else an element, a pointer only in an array of pointers
-            # (indexing a pointer variable or field gives the data behind it, see above)
-            row: bool = depth < len(dims)
-            element = SemType(arr_t.sem_type.base, row or pointer_elements, arr_t.sem_type.is_struct, arr_t.sem_type.struct_info)
-            return ExprType(element, ExprKind.ADDR if row else ExprKind.LVALUE)
+            return self.check(pointer_subscript(expr), reading)
+        if array.kind != ExprKind.ADDR:
+            raise SemanticError("Subscript requires array address", node=expr)
 
-        if isinstance(expr, StructLiteral):
-            # Struct literals are only valid when the context expects a struct value.
-            return ExprType(SemType("STRUCT_LITERAL", False, is_struct=True), ExprKind.VALUE)
+        depth, dims, in_field = self._array_shape(expr)
+        known: Constant | None = self.check(expr.index).value
+        index: IntLiteral | None = value_in(known, 2) if known is not None else None        # (EXPR-5)
+        if index is not None and depth < len(dims):         # (nothing is known about the data behind a pointer)
+            if index.value < 0:
+                raise SemanticError(f"Array index cannot be negative: {index.value}", node=expr.index)
+            if index.value >= dims[depth]:
+                where: str = "struct field dimension" if in_field else "array dimension"
+                raise SemanticError(f"Array index {index.value} is out of bounds for {where} {depth} with size {dims[depth]}", node=expr.index)
+        self._check_index_type(expr.index)
+        row: bool = depth + 1 < len(dims)
+        if reading and not row:
+            check_port(expr, self, write=False)
+        return array if row else ExprType(array.sem_type.pointee, ExprKind.LVALUE)
 
-        if isinstance(expr, BinaryExpr):
-            lt: ExprType = self.check(expr.left)
-            rt: ExprType = self.check(expr.right)
-            op: BinOp = expr.op
-
-            if (lt.sem_type.is_struct and not lt.sem_type.is_pointer) or (
-                rt.sem_type.is_struct and not rt.sem_type.is_pointer
-            ):
-                # Allow == and != between two struct values of the same size (type need not match)
-                if op in {BinOp.EQ, BinOp.NE}:
-                    both = (lt.sem_type.is_struct and not lt.sem_type.is_pointer and
-                            rt.sem_type.is_struct and not rt.sem_type.is_pointer)
-                    if not both:
-                        raise SemanticError(
-                            "Struct comparison requires both operands to be struct values", node=expr)
-                    lt_size, rt_size = lt.sem_type.width, rt.sem_type.width       # (a struct has 1 to 255 bytes)
-                    if lt_size != rt_size:
-                        raise SemanticError(
-                            f"Cannot compare structs of different sizes ({lt_size} vs {rt_size} bytes)",
-                            node=expr)
-                    return ExprType(SemType("BYTE", False), ExprKind.VALUE)
-                raise SemanticError("Struct values cannot be used in binary expressions", node=expr)
-
-            # Convert LVALUE to VALUE when used in expression context (reading)
-            # LVALUE means "location that can be written to", but when used in
-            # an expression, we're reading from it (e.g., ptr^ + 1 or arr[i] + 1).
-            # A pointer read from a field or an element is an address like a pointer variable.
-            if lt.kind == ExprKind.LVALUE:
-                lt = ExprType(lt.sem_type, ExprKind.ADDR if lt.sem_type.is_pointer else ExprKind.VALUE)
-            if rt.kind == ExprKind.LVALUE:
-                rt = ExprType(rt.sem_type, ExprKind.ADDR if rt.sem_type.is_pointer else ExprKind.VALUE)
-
-            # aritmetika
-            if op in {
-                BinOp.ADD, BinOp.SUB, BinOp.MUL, BinOp.DIV, BinOp.MOD
-            }:
-                if op in {BinOp.DIV, BinOp.MOD} and rt.constant is not None and rt.constant.value == 0:
-                    raise SemanticError("Division by zero", node=expr.right)
-                
-                if lt.kind == ExprKind.ADDR or rt.kind == ExprKind.ADDR:
-                    for side, t in ((expr.left, lt), (expr.right, rt)):
-                        if t.kind == ExprKind.VALUE and op in {BinOp.ADD, BinOp.SUB}:
-                            self._check_not_long(side, t, "Offset of a pointer")
-                    # (the kinds are ADDR and VALUE here, at least one of them ADDR)
-                    if op == BinOp.ADD:
-                        if lt.kind == rt.kind:
-                            raise SemanticError("Cannot add two pointers", node=expr)
-                        return ExprType((lt if lt.kind == ExprKind.ADDR else rt).sem_type, ExprKind.ADDR)
-
-                    if op == BinOp.SUB and lt.kind == ExprKind.ADDR:
-                        if rt.kind == ExprKind.VALUE:
-                            return ExprType(lt.sem_type, ExprKind.ADDR)
-                        if lt.sem_type.base != rt.sem_type.base:        # (struct names differ from byte, word and long)
-                            raise SemanticError("Cannot subtract pointers of different types", node=expr)
-                        return ExprType(SemType("WORD", False), ExprKind.VALUE)
-
-                    raise SemanticError("Invalid pointer arithmetic", node=expr)
-
-                return self._arithmetic_type(expr, lt, rt)
-
-            # relational
-            if op in {
-                BinOp.EQ, BinOp.NE,
-                BinOp.LT, BinOp.GT, BinOp.LE, BinOp.GE
-            }:
-                if isinstance(expr.left, StringLiteral) or isinstance(expr.right, StringLiteral):
-                    raise SemanticError("A string cannot be compared, it is the address of its text (one character is 'A')", node=expr)
-
-                if ExprKind.ADDR in (lt.kind, rt.kind):
-                    if not address_comparable(lt, expr.left, rt, expr.right):
-                        raise SemanticError("Invalid pointer comparison", node=expr)
-                    return ExprType(SemType("BYTE", False), ExprKind.VALUE)
-
-                return self._arithmetic_type(expr, lt, rt) if lt.constant and rt.constant else self._truth_type(expr, lt, rt)
-
-            # logical
-            if op in {BinOp.LAND, BinOp.LOR}:
-                # a pointer is true when it is not 0, as in C
-                return self._arithmetic_type(expr, lt, rt) if lt.constant and rt.constant else self._truth_type(expr, lt, rt)
-
-            # bitwise
-            if op in {BinOp.BAND, BinOp.BOR, BinOp.BXOR, BinOp.LSHIFT, BinOp.RSHIFT}:
-                if lt.kind != ExprKind.VALUE or rt.kind != ExprKind.VALUE:
-                    raise SemanticError("Bitwise operator requires values", node=expr)
-                if op in {BinOp.LSHIFT, BinOp.RSHIFT} and rt.constant is not None and rt.constant.value < 0:
-                    raise SemanticError("Negative shift count", node=expr)
-                return self._arithmetic_type(expr, lt, rt)
-
-        # unary operators
-        if isinstance(expr, UnaryExpr):
-            # Handle address-of operator (@)
-            if expr.op == UnOp.ADDROF:
-                routine: str | None = routine_operand(expr.expr, self.symtab)
-                if routine is not None:
-                    self._check_routine_visible(routine, expr)
-                    return ExprType(SemType("WORD", False), ExprKind.VALUE)     # code has no element type
-                # everything else that can be addressed is in memory: variables, elements, fields, p^
-                operand_t: ExprType = self.check(expr.expr)
-                # constant arrays and structs are in memory; a scalar constant, also a pointer, is only a value
-                in_memory = (operand_t.sem_type.is_struct and not operand_t.sem_type.is_pointer
-                             or is_array_name(expr.expr, operand_t, self.symtab))
-                if self._is_constant(expr.expr) and not isinstance(expr.expr, IntLiteral) and not in_memory:
-                    raise SemanticError("A constant has no address (only constant arrays and structs are in memory)", node=expr)
-                if not isinstance(expr.expr, (Identifier, SubscriptExpr, FieldAccess, DerefExpr)):
-                    raise SemanticError("Cannot take address of this expression", node=expr)
-                
-                # Address-of always returns WORD pointer to the operand's type
-                base_type: str = operand_t.sem_type.base
-                is_struct: bool = operand_t.sem_type.is_struct
-                struct_info: StructInfo | None = operand_t.sem_type.struct_info
-                
-                return ExprType(
-                    SemType(base=base_type, is_pointer=True, is_struct=is_struct, struct_info=struct_info),
-                    ExprKind.ADDR
-                )
-            
-            t: ExprType = self.check(expr.expr)
-            if t.sem_type.is_struct and not t.sem_type.is_pointer:
-                raise SemanticError("Struct values cannot be used with an operator", node=expr)
-            # Convert LVALUE to VALUE when reading (e.g., !ptr^ or -ptr^ or ~ptr^)
-            if t.kind == ExprKind.LVALUE:
-                t = ExprType(t.sem_type, ExprKind.VALUE)
-            
-            if expr.op in {UnOp.BNOT, UnOp.NEG} and t.sem_type.is_pointer:
-                raise SemanticError(f"Operator '{expr.op.value}' cannot be used with a pointer", node=expr)
-            if t.constant is not None:
-                return self._constant_type(eval_unary(expr.op, t.constant, node=expr))
-            # For bitwise NOT (~) and arithmetic negation (-), preserve the operand type
-            if expr.op in {UnOp.BNOT, UnOp.NEG}:
-                return ExprType(t.sem_type, ExprKind.VALUE)
-
-            # For logical NOT (!), return BYTE
-            return ExprType(SemType("BYTE", False), ExprKind.VALUE)
-
-        # funkce
-        if isinstance(expr, CallExpr):
-            name_upper = expr.name.upper()
-            if name_upper == "PEEK":
-                if len(expr.args) != 1:
-                    raise SemanticError("PEEK() expects exactly one argument", node=expr)
-                # Type-check the address argument (must be BYTE or WORD, not LONG)
-                addr_t = self.check(expr.args[0], read_check_enabled=read_check_enabled)
-                if addr_t.sem_type.is_struct and not addr_t.sem_type.is_pointer:
-                    raise SemanticError("PEEK() address must be a value, not a struct", node=expr.args[0])
-                if addr_t.sem_type.base.upper() == "LONG" and not addr_t.sem_type.is_pointer:
-                    raise SemanticError(
-                        "PEEK() address must be BYTE or WORD, use LOWW() or HIGHW() for LONG values",
-                        node=expr)
-                return ExprType(SemType("BYTE", False), ExprKind.VALUE)
-
-            if name_upper in {"LOW", "HIGH", "SIZEOF", "LOWW", "HIGHW"}:
-                if len(expr.args) != 1:
-                    raise SemanticError(f"{name_upper}() expects exactly one argument", node=expr)
-
-                arg = expr.args[0]
-
-                if name_upper == "SIZEOF":          # (check() computes its value with const_sizeof(), which checks the argument)
-                    return ExprType(SemType("WORD", False), ExprKind.VALUE)
-
-                # LOWW / HIGHW — return low/high WORD of a LONG
-                if name_upper in {"LOWW", "HIGHW"}:
-                    arg_t: ExprType = self.check(arg, read_check_enabled=read_check_enabled)
-                    if arg_t.sem_type.base.upper() != "LONG" or arg_t.sem_type.is_pointer:
-                        raise SemanticError(f"{name_upper}() requires a LONG argument", node=expr)
-                    return ExprType(SemType("WORD", False), ExprKind.VALUE)
-
-                # LOW/HIGH — return one byte of a scalar/pointer value
-                arg_t = self.check(arg, read_check_enabled=read_check_enabled)
-                if arg_t.sem_type.is_struct and not arg_t.sem_type.is_pointer:
-                    raise SemanticError("LOW/HIGH not supported for struct values", node=expr)
-                if name_upper == "HIGH" and arg_t.sem_type.width == 1 and not self._is_constant(arg):
-                    warn_once(expr, "HIGH() of a BYTE expression is always 0")
-                return ExprType(SemType("BYTE", False), ExprKind.VALUE)
-
-            fs: FuncSymbol = self.func_table.lookup(expr.name, node=expr)
-            # Allow arguments from required_params to param_count
-            if len(expr.args) < fs.required_params or len(expr.args) > fs.param_count:
-                _n, _g = fs.param_count, len(expr.args)
-                raise SemanticError(f"Function '{expr.name}' expects {_n} parameter{'s' if _n != 1 else ''}, but {_g} {'were' if _g != 1 else 'was'} provided", node=expr)
-            # Validate argument widths against parameter types
-            if fs.param_types:
-                from sema_shared import validate_call_arg_widths
-                validate_call_arg_widths(self, expr, fs.param_types, fs.name)
-            # A returned pointer is an address like a pointer variable: f()^, f() + 1, f()^.field
-            return ExprType(fs.ret_type, ExprKind.ADDR if fs.ret_type.is_pointer else ExprKind.VALUE)
-
-        # struct field access: obj.field or ptr^.field
-        if isinstance(expr, FieldAccess):
-            # First, check for qualified enum access: EnumName.Member
-            if isinstance(expr.object, Identifier):
-                enum_def = find_enum(self.symtab, expr.object.name, expr.object)
-                if enum_def:
-                    if expr.field.upper() not in enum_def['members']:
-                        raise SemanticError(f"Enum '{expr.object.name}' has no member '{expr.field}'", node=expr)
-                    # Return value with enum base type
-                    return ExprType(SemType(enum_def['base'], False), ExprKind.VALUE)
-
-            # Check the object type (no read of a port instance: the direction of the field decides, PSTRUCT-3)
-            obj_type: ExprType = self.check(expr.object, read_check_enabled=False)
-            
-            # For deref field access (ptr^.field), object is a DerefExpr which is LVALUE of struct type
-            # For direct field access (obj.field), object can be LVALUE or VALUE of struct type
-            if obj_type.sem_type.is_pointer and not is_array_name(expr.object, obj_type, self.symtab):     # (STRUCT-8)
-                raise SemanticError("A pointer has no fields: write '^' in front of '.'", node=expr)
-            if obj_type.kind not in (ExprKind.VALUE, ExprKind.LVALUE):
-                raise SemanticError("Field access requires struct value or lvalue", node=expr)
-            
-            base_type_name: str = obj_type.sem_type.base
-            
-            # Look up struct definition
-            struct_info = self.struct_registry.lookup(base_type_name.upper())
-            if not struct_info:
-                raise SemanticError(f"'{base_type_name}' is not a defined struct", node=expr)
-            
-            # Look up field
-            field_info = struct_info.get_field(expr.field.upper())
-            if not field_info:
-                raise SemanticError(f"Struct '{base_type_name}' has no field '{expr.field}'", node=expr)
-            
-            # Create field type, preserving struct information if the field is a struct
-            field_sem_type = SemType(field_info.base_type, field_info.is_pointer)
-            
-            # If field is a nested struct, look it up and create SemType with struct_info
-            if field_info.base_type.upper() in self.struct_registry._structs:
-                nested_struct = self.struct_registry.lookup(field_info.base_type.upper())
-                field_sem_type = SemType(field_info.base_type, field_info.is_pointer, 
-                                        is_struct=True, struct_info=nested_struct)
-            
-            # If field is an array, return ADDR (pointer to array), not LVALUE
-            if field_info.array_sizes:
-                # Address-of an array field - still treat as ADDR; no read permission check here
-                return ExprType(field_sem_type, ExprKind.ADDR)
-
-            if read_check_enabled and not port_place_allowed(expr, False, self.symtab, lambda e: self.check(e, read_check_enabled=False).sem_type):
-                raise SemanticError("Read from write-only port", node=expr)
-
-            return ExprType(field_sem_type, ExprKind.LVALUE)
-
-        raise AssertionError(f"the parser makes no expression {type(expr).__name__}")
+    # The array that a chain of indices begins with.
+    def _array_shape(self, expr: SubscriptExpr) -> tuple[int, list[int], bool]:
+        """(number of indices in front of that of expr, dimensions of the array, it is a field of a struct).
+        The base is the name of an array or pointer, or an array field: the parser makes (e)[i] into (e + i)^, and
+        f()[i] and the element of a pointer field are pointer elements (pointer_subscript())."""
+        depth, base = 0, expr.array
+        while isinstance(base, SubscriptExpr):
+            depth, base = depth + 1, base.array
+        if isinstance(base, Identifier):
+            return depth, self.symtab.lookup(base.name).array_dims or [], False
+        assert isinstance(base, FieldAccess)
+        info = self.check(base.object, reading=False).sem_type.struct_info
+        field = info.get_field(base.field) if info is not None else None
+        assert field is not None, "the check of the field has found it"
+        return depth, field.array_sizes, True
 
     # An index is a BYTE or a WORD.
     def _check_index_type(self, index: Expr) -> None:
@@ -462,28 +154,163 @@ class ExprTypeChecker:
         t: ExprType = self.check(index)
         if t.sem_type.is_pointer or t.sem_type.is_struct:
             raise SemanticError(f"Array index must be BYTE or WORD, not a {'pointer' if t.sem_type.is_pointer else 'struct'}", node=index)
-        self._check_not_long(index, t, "Array index")
+        self.check_not_long(index, t, "Array index")
 
     # An address has 16 bits: a distance in memory (index, offset of a pointer) is never LONG.
-    def _check_not_long(self, distance: Expr, t: ExprType, what: str) -> None:
+    def check_not_long(self, distance: Expr, t: ExprType, what: str) -> None:
         """t: its type.  The value of a constant decides, not the type it was declared with."""
-        if (self._constant_type(t.constant) if t.constant is not None else t).sem_type.base == "LONG":
+        if (_constant_type(t.constant) if t.constant is not None else t).sem_type.is_long:
             hint: str = f"{t.constant.value} is too large" if t.constant is not None else "use LOWW() for a LONG value"
             raise SemanticError(f"{what} must be BYTE or WORD, {hint}", node=distance)
 
-    # The array that a chain of indices begins with.
-    def _array_shape(self, expr: SubscriptExpr, read_check_enabled: bool) -> tuple[int, list[int], bool, bool]:
-        """(number of indices up to expr, dimensions of the array, its elements are pointers, it is a field of a struct).
-        The base is the name of an array or pointer, or an array field: the parser makes (e)[i] into (e + i)^, and
-        f()[i] and the element of a pointer field are pointer elements (pointer_subscript())."""
-        depth, base = 0, expr
-        while isinstance(base, SubscriptExpr):
-            depth, base = depth + 1, base.array
-        if isinstance(base, Identifier):
-            sym: Symbol = self.symtab.lookup(base.name)
-            return depth, list(sym.array_dims or []), sym.is_array and sym.type.is_pointer, False     # (p[i] of a pointer p: its data)
-        field_access = cast(FieldAccess, base)
-        info = cast(StructInfo, self.struct_registry.lookup(self.check(field_access.object, read_check_enabled=read_check_enabled).sem_type.base))
-        field = cast(StructFieldInfo, info.get_field(field_access.field))     # (the check of the field has found it)
-        return depth, list(field.array_sizes), field.is_pointer, True
+    # EnumName.Member, s.field, p^.field
+    def _field(self, expr: FieldAccess, reading: bool) -> ExprType:
+        """The object is not read: the direction of the field decides (PSTRUCT-3)."""
+        if member := enum_member(expr, self.symtab):
+            return ExprType(member[0].type, ExprKind.VALUE)
+        t: ExprType = self.check(expr.object, reading=False)
+        if t.sem_type.is_pointer and not is_array_name(expr.object, t, self.symtab):     # (STRUCT-8)
+            raise SemanticError("A pointer has no fields: write '^' in front of '.'", node=expr)
+        if t.kind == ExprKind.ADDR:
+            raise SemanticError("Field access requires struct value or lvalue", node=expr)
+        info = t.sem_type.struct_info
+        if info is None:
+            raise SemanticError(f"'{t.sem_type.base}' is not a defined struct", node=expr)
+        field = info.get_field(expr.field)
+        if field is None:
+            raise SemanticError(f"Struct '{info.name}' has no field '{expr.field}'", node=expr)
+        field_t: SemType = self.symtab.top.structs.element_type(field)
+        if field.array_sizes:
+            return ExprType(field_t.pointer, ExprKind.ADDR)
+        if reading:
+            check_port(expr, self, write=False)
+        return ExprType(field_t, ExprKind.LVALUE)
 
+    # An operator with two operands.
+    def _binary(self, expr: BinaryExpr, _reading: bool) -> ExprType:
+        """Both operands are read."""
+        op: BinOp = expr.op
+        left, right = self.check(expr.left).read(), self.check(expr.right).read()
+        if left.sem_type.is_struct_value or right.sem_type.is_struct_value:
+            return self._struct_comparison(expr, left.sem_type, right.sem_type)
+        address: bool = ExprKind.ADDR in (left.kind, right.kind)
+        if op in _COMPARISONS:
+            if not self._checked:
+                check_comparison(left, expr.left, right, expr.right, expr)
+        elif op not in _LOGICAL and address:            # (p && q: a pointer is true when it is not 0, as in C)
+            if op in _BITWISE:
+                raise SemanticError("Bitwise operator requires values", node=expr)
+            return self._pointer_arithmetic(expr, left, right)
+        if right.constant is not None:
+            if op in (BinOp.DIV, BinOp.MOD) and right.constant.value == 0:
+                raise SemanticError("Division by zero", node=expr.right)
+            if op in (BinOp.LSHIFT, BinOp.RSHIFT) and right.constant.value < 0:
+                raise SemanticError("Negative shift count", node=expr)
+
+        operands = ((expr.left, left), (expr.right, right))
+        if left.value is not None and right.value is not None:
+            return _constant_type(eval_binary(op, left.value, right.value, node=expr))
+        for side, t in operands:                        # computed at run time: its operands have at most 32 bits (EXPR-8)
+            if t.constant is not None and not t.constant.complement:
+                fitting_value(t.constant.value, 4, side)
+        if op in _COMPARISONS or op in _LOGICAL:
+            return BYTE_VALUE                           # 0 or 1
+        return ExprType(NUMBERS[max(constant_width(t.value) if t.value is not None else t.sem_type.width for _, t in operands)], ExprKind.VALUE)
+
+    # s == t, s != t
+    def _struct_comparison(self, expr: BinaryExpr, left: SemType, right: SemType) -> ExprType:
+        """Two structs of one size; their types can be different."""
+        if expr.op not in (BinOp.EQ, BinOp.NE):
+            raise SemanticError("Struct values cannot be used in binary expressions", node=expr)
+        if not left.is_struct_value or not right.is_struct_value:
+            raise SemanticError("Struct comparison requires both operands to be struct values", node=expr)
+        if left.width != right.width:
+            raise SemanticError(f"Cannot compare structs of different sizes ({left.width} vs {right.width} bytes)", node=expr)
+        return BYTE_VALUE
+
+    # p + n, n + p, p - n, p - q
+    def _pointer_arithmetic(self, expr: BinaryExpr, left: ExprType, right: ExprType) -> ExprType:
+        """At least one operand is an address, the other one can be a number."""
+        both: bool = left.kind == right.kind
+        if expr.op in (BinOp.ADD, BinOp.SUB):
+            for side, t in ((expr.left, left), (expr.right, right)):
+                if t.kind == ExprKind.VALUE:
+                    self.check_not_long(side, t, "Offset of a pointer")
+                    if t.value is not None:
+                        value_in(t.value, 2)        # (a division by 0 in it)
+        if expr.op == BinOp.ADD:
+            if both:
+                raise SemanticError("Cannot add two pointers", node=expr)
+            return left if left.kind == ExprKind.ADDR else right
+        if expr.op != BinOp.SUB or left.kind != ExprKind.ADDR:
+            raise SemanticError("Invalid pointer arithmetic", node=expr)
+        if not both:
+            return left
+        if (left.sem_type.base, left.sem_type.to_pointer) != (right.sem_type.base, right.sem_type.to_pointer):      # (every struct has its name)
+            raise SemanticError("Cannot subtract pointers of different types", node=expr)
+        return WORD_VALUE
+
+    # An operator with one operand.
+    def _unary(self, expr: UnaryExpr, _reading: bool) -> ExprType:
+        """! gives 0 or 1, ~ and - keep the type."""
+        if expr.op == UnOp.ADDROF:
+            return self._address(expr)
+        t: ExprType = self.check(expr.expr)
+        if t.sem_type.is_struct_value:
+            raise SemanticError("Struct values cannot be used with an operator", node=expr)
+        if expr.op != UnOp.NOT and t.sem_type.is_pointer:
+            raise SemanticError(f"Operator '{expr.op.value}' cannot be used with a pointer", node=expr)
+        if t.value is not None:
+            return _constant_type(eval_unary(expr.op, t.value, node=expr))
+        return BYTE_VALUE if expr.op == UnOp.NOT else ExprType(t.sem_type, ExprKind.VALUE)
+
+    # @x
+    def _address(self, expr: UnaryExpr) -> ExprType:
+        """Of everything in memory: variables, constant arrays and structs, elements, fields, p^; nothing is read there (PORT-5)."""
+        place = expr.expr
+        routine: str | None = routine_operand(place, self.symtab)
+        if routine is not None:
+            self.symtab.top.routine(routine, node=expr)         # (the same rules as for a call)
+            return WORD_VALUE                                   # code has no element type
+        t: ExprType = self.check(place, reading=False)
+        if not isinstance(place, (Identifier, SubscriptExpr, FieldAccess, DerefExpr)):
+            raise SemanticError("Cannot take address of this expression", node=expr)
+        constant: bool = t.constant is not None or isinstance(place, Identifier) and self.symtab.lookup(place.name).is_const
+        if constant and not t.sem_type.is_struct_value and not is_array_name(place, t, self.symtab):
+            raise SemanticError("A constant has no address (only constant arrays and structs are in memory)", node=expr)
+        return ExprType(t.sem_type if is_array_name(place, t, self.symtab) else t.sem_type.pointer, ExprKind.ADDR)
+
+    # f(…)
+    def _call(self, expr: CallExpr, _reading: bool) -> ExprType:
+        """A returned pointer is an address like a pointer variable: f()^, f() + 1, f()^.field"""
+        if expr.name in PURE_BUILTINS:
+            return self._builtin(expr)
+        result: SemType | None = check_call(expr, self).ret_type
+        if result is None:
+            raise SemanticError(f"Undefined function '{expr.name}'", node=expr)
+        return ExprType(result, ExprKind.ADDR if result.is_pointer else ExprKind.VALUE)
+
+    # LOW(x), HIGH(x), LOWW(x), HIGHW(x), PEEK(address), SIZEOF(type)
+    def _builtin(self, expr: CallExpr) -> ExprType:
+        """A part of a value, the byte at an address or a size."""
+        name: str = expr.name
+        if len(expr.args) != 1:
+            raise SemanticError(f"{name}() expects exactly one argument", node=expr)
+        if name == "SIZEOF":                # (const_literal() checks the argument)
+            return WORD_VALUE
+        t: ExprType = self.check(expr.args[0])
+        if name == "PEEK":
+            check_address_argument(expr, self)
+        elif name in ("LOWW", "HIGHW"):
+            if not t.sem_type.is_long:
+                raise SemanticError(f"{name}() requires a LONG argument", node=expr.args[0])
+            return WORD_VALUE
+        elif t.sem_type.is_struct_value:
+            raise SemanticError(f"{name}() argument must be a value, not a struct", node=expr.args[0])
+        elif name == "HIGH" and t.sem_type.is_byte and not isinstance(subst_const(expr.args[0], self.symtab), IntLiteral):
+            # (the value of a named constant depends on the configuration of the program, not on its logic)
+            warn_once(expr, "HIGH() of a BYTE expression is always 0")
+        return BYTE_VALUE
+
+    _CHECKS = {IntLiteral: _number, StringLiteral: _string, StructLiteral: _struct_literal, Identifier: _name, DerefExpr: _deref,
+               SubscriptExpr: _subscript, FieldAccess: _field, BinaryExpr: _binary, UnaryExpr: _unary, CallExpr: _call}

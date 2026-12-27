@@ -6,6 +6,7 @@
 
 import re
 import sys
+from typing import Any
 
 # Internal name of a private name of a module → its name in the source, see module_names.py
 internal_names: dict[str, str] = {}
@@ -18,24 +19,12 @@ def shown_names(message: str) -> str:
 
 
 class CompileError(Exception):
-    """Base class for compiler errors with optional source context.
-
-    Stores line/column and optional filename/source snippet for diagnostics.
-    """
-    def __init__(self, message, line=None, col=None, node=None):
-        """Initialize an error and normalize source position fields."""
+    """An error in the program with its place: that of a node, or a line and a column of a file."""
+    def __init__(self, message: str, line: int = 1, col: int = 1, node: Any = None, filename: str = ""):
+        """Without a file it is the one that is compiled, see print_exception()."""
         super().__init__(message)
-        self.message = message
-        # If a node with position info was provided, prefer that
-        if node is not None:
-            line = getattr(node, "line", line)
-            col = getattr(node, "col", col)
-        # line 0 of a node that the compiler made means "unknown"; a column 0 or None is printed as 1 (print_error)
-        self.line = line or None
-        self.col = col
-        # Optional extra context — auto-extract filename from node if available
-        node_filename = getattr(node, "filename", None) if node is not None else None
-        self.filename: str | None = node_filename if node_filename else None
+        self.message: str = message
+        self.line, self.col, self.filename = (line, col, filename) if node is None else (node.line, node.col, node.filename)
 
 
 class SyntaxError(CompileError):
@@ -57,9 +46,10 @@ class TokenizerError(CompileError):
     """Raised for lexical/tokenization errors in the input."""
     pass
 
-def print_error(line: int, col: int | None, msg: str, filename: str | None = None, severity: str = "error"):
-    """Emit a single-line diagnostic formatted for editor parsing; a place is known (a line from 1), a column not always."""
-    print(f"{filename or '<input>'}:{line}:{col or 1}: {severity}: {shown_names(msg)}", file=sys.stderr)
+# A message in the form that editors know.
+def print_error(line: int, col: int, msg: str, filename: str, severity: str = "error") -> None:
+    """FILE:LINE:COLUMN: error: TEXT"""
+    print(f"{filename}:{line}:{col}: {severity}: {shown_names(msg)}", file=sys.stderr)
 
 
 _warned: set[tuple] = set()
@@ -72,23 +62,21 @@ def reset_warnings() -> None:
 
 
 # Warning at the position of an AST node.
-def warn_once(node, message: str) -> None:
+def warn_once(node: Any, message: str) -> None:
     """One message per source position (expressions are checked several times)."""
-    line, col, fname = node.line, node.col, node.filename
-    if line and (fname, line, col, message) not in _warned:       # (a node that the compiler made has no place)
-        _warned.add((fname, line, col, message))
-        print_error(line, col, message, filename=fname, severity='warning')
+    place = node.line, node.col, message, node.filename
+    if place not in _warned:
+        _warned.add(place)
+        print_error(*place, severity="warning")
 
 
-def print_exception(e: Exception, filename: str | None = None):
-    """Format and print an exception using the compiler's error style."""
-    if isinstance(e, CompileError) and e.line is not None:
-        print_error(e.line, e.col, e.message, filename=e.filename or filename, severity="error")
-    else:
-        fname = filename or "<internal>"
-        if isinstance(e, CompileError):
-            # Use the clean message without Python exception class name
-            print(f"{fname}:1:1: error: {shown_names(e.message)}", file=sys.stderr)
-        else:
-            # Non-compiler exceptions: include the class name for debugging
-            print(f"{fname}:1:1: error: {e.__class__.__name__}: {e}", file=sys.stderr)
+# The error that ended the compilation of a file.
+def print_exception(e: Exception, filename: str) -> None:
+    """In one line, without a traceback; what is not expected here is a mistake of the compiler: with the name of its class."""
+    if isinstance(e, OSError):                      # the source, an included file or the output
+        e = CompileError(f"Cannot open '{e.filename}': {e.strerror}", filename="<cli>")
+    elif isinstance(e, RecursionError):
+        e = CompileError("Nested too deeply: move a part into a procedure or store it in a variable")
+    elif not isinstance(e, CompileError):
+        e = CompileError(f"{type(e).__name__}: {e}")
+    print_error(e.line, e.col, e.message, e.filename or filename)

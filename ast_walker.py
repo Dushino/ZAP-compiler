@@ -4,51 +4,102 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
-"""ast_walker.py — Generic AST traversal for the ZAP compiler.
-
-Provides three recursive walker functions that visit every node in an
-expression, statement, or initializer tree.  Callers supply callbacks for
-the semantically-interesting nodes; this module handles all structural
-recursion.
-
-    walk_expr(expr, *, on_identifier=None, on_call_expr=None, on_unary_expr=None)
-    walk_stmt(stmt, *, on_call_stmt=None, on_identifier=None, on_call_expr=None, on_unary_expr=None)
-    walk_initializer(init, *, on_identifier=None, on_call_expr=None, on_unary_expr=None)
-
-Callback signatures
--------------------
-on_identifier(node: Identifier) -> None
-    Called for every Identifier leaf.  No further recursion from this node.
-
-on_call_expr(node: CallExpr) -> None
-    Called for every CallExpr before its argument list is walked.
-
-on_call_stmt(node: CallStmt) -> None
-    Called for every CallStmt before its argument list is walked.
-
-on_unary_expr(node: UnaryExpr) -> None
-    Called for every UnaryExpr (e.g. @x address-of) before its operand is walked.
-
-All callbacks default to None (no-op).  The walker always recurses fully
-regardless of which callbacks are provided.
-
-Adding new AST node types
--------------------------
-When a new expression node type is added to the language, add a branch to
-walk_expr().  When a new statement node type is added, add a branch to
-walk_stmt().  No other file needs to change to pick up the new traversal in
-all consumers (prune_unused, prune_unused_locals, liveness analysis, etc.).
-"""
+"""Walks through the syntax tree: every analysis that looks for something in expressions, statements or initializers asks nodes()
+or one of the functions made of it.  The names in the tree are in upper case (tokenizer.py); `::` (symbols.GLOBAL_SCOPE) in front of
+a name marks a global one that a local one hides (default values of parameters, CALL-10): it stays in the results."""
 
 import re
 from dataclasses import fields, is_dataclass, replace
-from typing import Any, Callable, cast
+from functools import lru_cache
+from typing import Any, Callable, Iterator, cast
+
+from ast_nodes import (
+    AsmBlock, AssignStmt, CallExpr, CallStmt, FieldAccess, ForStmt, Identifier, IfStmt, RepeatUntilStmt, SubscriptExpr, SwitchStmt, UnaryExpr, UnOp, WhileStmt,
+)
+from errors import SemanticError
+from symbols import Symbol
+
+_POSITION: tuple[str, ...] = ("line", "col", "filename")
+
+
+# Names of the fields of a class of nodes, None for any other type.
+@lru_cache(maxsize=None)
+def _parts(cls: type) -> tuple[str, ...] | None:
+    """Without the position in the source."""
+    return tuple(f.name for f in fields(cls) if f.name not in _POSITION) if is_dataclass(cls) else None
+
+
+# The nodes of a tree, from the outside inwards and in the order of the source.
+def nodes(*trees: Any) -> Iterator[Any]:
+    """trees: statements, expressions, initializers, lists of them or None."""
+    waiting: list = list(reversed(trees))
+    while waiting:
+        node = waiting.pop()
+        if isinstance(node, list):
+            waiting += reversed(node)
+        elif parts := _parts(type(node)):
+            yield node
+            waiting += [getattr(node, name) for name in reversed(parts)]
+
+
+# Every name in a program: declared, called or used.
+def all_names(*trees: Any) -> set[str]:
+    """What a name that the compiler makes must not be (also not one that is only used: that is an error of the user)."""
+    return {node.name for node in nodes(*trees) if isinstance(getattr(node, "name", None), str)}
+
+
+# Names of the variables in expressions and statements; also of the enum in front of a member and of a type in SIZEOF().
+def variable_names(*trees: Any) -> set[str]:
+    """Names in ASM blocks are not among them, see asm_names()."""
+    return {node.name for node in nodes(*trees) if isinstance(node, Identifier)}
+
+
+# The variables in expressions and statements with their symbols, one for every time that they are mentioned.
+def variables_in(tree: Any, symtab: Any) -> Iterator[tuple[Identifier, Symbol]]:
+    """Names that are no variable (an enum in front of a member, a type in SIZEOF(), a routine behind @) are left out."""
+    for node in nodes(tree):
+        if isinstance(node, Identifier):
+            try:
+                yield node, symtab.lookup(node.name)
+            except SemanticError:
+                pass
+
+
+# Only their symbols.
+def symbols_in(tree: Any, symtab: Any) -> Iterator[Symbol]:
+    """See variables_in()."""
+    return (sym for _, sym in variables_in(tree, symtab))
+
+
+# Names of the routines that expressions and statements call, also inside of arguments: f(g(x)) → F, G.
+def called_names(*trees: Any) -> set[str]:
+    """Also the built-in functions and every name in an ASM block (JSR _F): the callers select the names that they mean."""
+    found: set[str] = set()
+    for node in nodes(*trees):
+        if isinstance(node, (CallExpr, CallStmt)):
+            found.add(node.name)
+        elif isinstance(node, AsmBlock):
+            found |= asm_names(node.text)
+    return found
+
+
+# Names whose address is taken with @, as a whole or a part of them.
+def address_taken_names(*trees: Any) -> set[str]:
+    """@a, @a[i], @a.f; the address behind a pointer (@p^) takes that of no variable."""
+    return {name for node in nodes(*trees) if isinstance(node, UnaryExpr) and node.op == UnOp.ADDROF and (name := root_name(node.expr))}
+
+
+# The variable that a target or the operand of @ is a part of, None behind a pointer.
+def root_name(place: Any) -> str | None:
+    """`a[i].f` → A."""
+    while isinstance(place, (FieldAccess, SubscriptExpr)):
+        place = place.object if isinstance(place, FieldAccess) else place.array
+    return place.name if isinstance(place, Identifier) else None
 
 
 # Copy of an expression with every name of a variable or type mapped.
 def map_identifiers(node: Any, fn: Callable) -> Any:
     """fn(Identifier) returns the replacement; every other node is copied (default values of parameters, one copy per call)."""
-    from ast_nodes import Identifier
     if isinstance(node, Identifier):
         return fn(node)
     if isinstance(node, list):
@@ -59,94 +110,25 @@ def map_identifiers(node: Any, fn: Callable) -> Any:
 
 
 # Rebuild a tree of dataclasses and lists from the bottom: fn(node) gives a replacement or None.
-def transform_tree(node, fn: Callable, moved: list):
-    """Unchanged parts stay the same objects; moved collects (old, new) of the rebuilt nodes."""
-    if isinstance(node, list):
-        new_list = [transform_tree(x, fn, moved) for x in node]
-        return node if all(a is b for a, b in zip(new_list, node)) else new_list
-    if not is_dataclass(node):
-        return node
-    changes = {}
-    for f in fields(node):
-        value = getattr(node, f.name)
-        new_value = transform_tree(value, fn, moved)
-        if new_value is not value:
-            changes[f.name] = new_value
-    new = replace(cast(Any, node), **changes) if changes else node        # (a node, no class)
-    result = fn(new)
-    if result is not None:
-        new = result
-    if new is not node:
-        moved.append((node, new))
-    return new
+def transform_tree(tree, fn: Callable):
+    """Unchanged parts stay the same objects, and a node that is there twice stays one: the target of a compound assignment."""
+    known: dict[int, Any] = {}
 
+    def visit(node):
+        """The new node."""
+        if isinstance(node, list):
+            new_list = [visit(x) for x in node]
+            return node if all(a is b for a, b in zip(new_list, node)) else new_list
+        if not is_dataclass(node):
+            return node
+        if id(node) not in known:
+            changes = {f.name: value for f in fields(node) if (value := visit(getattr(node, f.name))) is not getattr(node, f.name)}
+            new = replace(cast(Any, node), **changes) if changes else node        # (a node, no class)
+            result = fn(new)
+            known[id(node)] = new if result is None else result
+        return known[id(node)]
 
-def walk_expr(
-    expr,
-    *,
-    on_identifier: Callable | None = None,
-    on_call_expr: Callable | None = None,
-    on_unary_expr: Callable | None = None,
-) -> None:
-    """Recursively visit every node in an expression tree.
-
-    Handled node types (in dispatch order; None, literals and other nodes have nothing to visit):
-        Identifier                 — calls on_identifier if provided
-        FieldAccess                — recurses into .object
-        CallExpr                   — calls on_call_expr if provided, then recurses into .args
-        BinaryExpr                 — recurses into .left and .right
-        UnaryExpr                  — recurses into .expr
-        DerefExpr                  — recurses into .pointer
-        SubscriptExpr              — recurses into .array and .index
-        StructLiteral              — recurses into its values and nested lists
-    """
-    from ast_nodes import (
-        Identifier, BinaryExpr, UnaryExpr, DerefExpr, SubscriptExpr, CallExpr, FieldAccess, StructLiteral,
-    )
-
-    kw = dict(on_identifier=on_identifier, on_call_expr=on_call_expr, on_unary_expr=on_unary_expr)
-
-    if isinstance(expr, Identifier):
-        if on_identifier is not None:
-            on_identifier(expr)
-        return
-
-    if isinstance(expr, FieldAccess):
-        # Recurse into the object (e.g. the struct variable in global.field).
-        walk_expr(expr.object, **kw)
-        return
-
-    if isinstance(expr, CallExpr):
-        if on_call_expr is not None:
-            on_call_expr(expr)
-        for a in expr.args:
-            walk_expr(a, **kw)
-        return
-
-    if isinstance(expr, BinaryExpr):
-        walk_expr(expr.left, **kw)
-        walk_expr(expr.right, **kw)
-        return
-
-    if isinstance(expr, UnaryExpr):
-        if on_unary_expr is not None:
-            on_unary_expr(expr)
-        walk_expr(expr.expr, **kw)
-        return
-
-    if isinstance(expr, DerefExpr):
-        walk_expr(expr.pointer, **kw)
-        return
-
-    if isinstance(expr, SubscriptExpr):
-        walk_expr(expr.array, **kw)
-        walk_expr(expr.index, **kw)
-        return
-
-    if isinstance(expr, StructLiteral):
-        for v in expr.values:
-            walk_initializer(v, **kw)          # (also an expression)
-        return
+    return visit(tree)
 
 
 # ZAP names in assembler text: _NAME (global, procedure) and _PROC$NAME (local), upper case.
@@ -158,153 +140,12 @@ def asm_names(text: str) -> set[str]:
     return found
 
 
-def walk_stmt(
-    stmt,
-    *,
-    on_call_stmt: Callable | None = None,
-    on_identifier: Callable | None = None,
-    on_call_expr: Callable | None = None,
-    on_unary_expr: Callable | None = None,
-    on_asm: Callable | None = None,
-) -> None:
-    """Recursively visit every node in a statement tree.
-
-    on_call_stmt and on_call_expr/on_identifier are forwarded to nested
-    walk_stmt and walk_expr calls respectively throughout the full tree.
-
-    Handled statement types:
-        BreakStmt, ContinueStmt    — no sub-expressions (nothing matches them)
-        AsmBlock                   — calls on_asm(asm_names(text)) if provided
-        CallStmt                   — calls on_call_stmt if provided, recurses into .args
-        AssignStmt                 — recurses into .lhs and .rhs
-        ReturnStmt                 — recurses into .expr
-        IfStmt                     — recurses into .cond, .then_body, .else_body
-        WhileStmt                  — recurses into .cond, .body
-        RepeatUntilStmt            — recurses into .body, .cond
-        ForStmt                    — recurses into .var, .start, .end, .step, .body
-        SwitchStmt                 — recurses into .expr, case .labels, case .body
-    """
-    from ast_nodes import (
-        CallStmt, AssignStmt, ReturnStmt, IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt, AsmBlock,
-    )
-
-    if isinstance(stmt, AsmBlock):
-        if on_asm is not None:
-            on_asm(asm_names(stmt.text))
-        return
-
-    # Keyword arguments forwarded to every recursive call.
-    kw_expr = dict(on_identifier=on_identifier, on_call_expr=on_call_expr, on_unary_expr=on_unary_expr)
-    kw_stmt = dict(on_call_stmt=on_call_stmt, on_asm=on_asm, **kw_expr)
-
-    if isinstance(stmt, CallStmt):
-        # Parser emits CallStmt for both proc calls and func calls used as
-        # statements (return value discarded).
-        if on_call_stmt is not None:
-            on_call_stmt(stmt)
-        for a in stmt.args:
-            walk_expr(a, **kw_expr)
-        return
-
-    if isinstance(stmt, AssignStmt):
-        walk_expr(stmt.lhs, **kw_expr)
-        walk_expr(stmt.rhs, **kw_expr)
-        return
-
-    if isinstance(stmt, ReturnStmt):
-        walk_expr(stmt.expr, **kw_expr)
-        return
-
-    if isinstance(stmt, IfStmt):
-        walk_expr(stmt.cond, **kw_expr)
-        for s in stmt.then_body:
-            walk_stmt(s, **kw_stmt)
-        if stmt.else_body:
-            for s in stmt.else_body:
-                walk_stmt(s, **kw_stmt)
-        return
-
-    if isinstance(stmt, WhileStmt):
-        walk_expr(stmt.cond, **kw_expr)
-        for s in stmt.body:
-            walk_stmt(s, **kw_stmt)
-        return
-
-    if isinstance(stmt, RepeatUntilStmt):
-        for s in stmt.body:
-            walk_stmt(s, **kw_stmt)
-        walk_expr(stmt.cond, **kw_expr)
-        return
-
-    if isinstance(stmt, ForStmt):
-        walk_expr(stmt.var, **kw_expr)
-        walk_expr(stmt.start, **kw_expr)
-        walk_expr(stmt.end, **kw_expr)
-        if stmt.step is not None:
-            walk_expr(stmt.step, **kw_expr)
-        for s in stmt.body:
-            walk_stmt(s, **kw_stmt)
-        return
-
-    if isinstance(stmt, SwitchStmt):
-        walk_expr(stmt.expr, **kw_expr)
-        for case in stmt.cases:
-            for label in case.labels:
-                walk_expr(label, **kw_expr)
-            for s in case.body:
-                walk_stmt(s, **kw_stmt)
-        return
-
-
-# The expressions of an initializer, nested lists included; a string and no initializer have none.
-def initializer_exprs(init) -> list:
-    """ExprInit gives its expression, a plain expression itself."""
-    from ast_nodes import ExprInit, ListInit, StringInit
-    if init is None or isinstance(init, StringInit):
-        return []
-    if isinstance(init, ListInit):
-        return [e for v in init.values for e in initializer_exprs(v)]
-    return [init.expr if isinstance(init, ExprInit) else init]
-
-
 # The initializers of local declarations as assignments, in their order: they run in front of the body at every call.
 def initializer_statements(declarations) -> list:
     """For the analyses that walk statements (calls, names).  A static local gets its value once, at the start of the
     program: its initializer is left out."""
-    from ast_nodes import AssignStmt, Identifier
-    return [AssignStmt(Identifier(d.name, line=d.line, col=d.col, filename=d.filename), e, line=d.line, col=d.col, filename=d.filename)
-            for decl in declarations if not decl.is_static
-            for d in decl.declarators for e in initializer_exprs(d.initializer)]
-
-
-def walk_initializer(
-    init,
-    *,
-    on_identifier: Callable | None = None,
-    on_call_expr: Callable | None = None,
-    on_unary_expr: Callable | None = None,
-) -> None:
-    """Recursively visit every expression node reachable from an initializer.
-
-    ListInit.values may contain ExprInit, ListInit, StringInit wrappers, or
-    plain expression nodes — all cases are handled.
-
-    Handled initializer types:
-        ExprInit     — recurses into .expr
-        ListInit     — recurses into each value
-        StringInit   — no sub-expressions
-        expression   — a value of a list
-    """
-    from ast_nodes import ExprInit, ListInit, StringInit
-
-    kw = dict(on_identifier=on_identifier, on_call_expr=on_call_expr, on_unary_expr=on_unary_expr)
-    if isinstance(init, ExprInit):
-        walk_expr(init.expr, **kw)
-    elif isinstance(init, ListInit):
-        for v in init.values:
-            walk_initializer(v, **kw)
-    elif not isinstance(init, StringInit):
-        walk_expr(init, **kw)          # a value of a list (None and a string have no expressions)
+    return [AssignStmt(Identifier(d.name, line=d.line, col=d.col, filename=d.filename), d.initializer, line=d.line, col=d.col, filename=d.filename)
+            for decl in declarations if not decl.is_static for d in decl.declarators if d.initializer is not None]
 
 
 # Built-in functions that neither write memory nor call user code.
@@ -313,117 +154,54 @@ PURE_BUILTINS: frozenset[str] = PART_BUILTINS | {'PEEK'}
 BUILTIN_CALLS: frozenset[str] = PURE_BUILTINS | {'POKE'}       # no routine is called for them
 
 
-# Names (upper-case) of variables used as the root of an @ operand in a routine.
-def address_taken_names(stmts: list, locals_: list) -> set[str]:
-    """Walks the statements and the initializers of locals_ (Symbols with .init)."""
-    from ast_nodes import UnOp, Identifier, SubscriptExpr, FieldAccess
-    names: set[str] = set()
-
-    def _on_unary(node) -> None:
-        if node.op != UnOp.ADDROF:
-            return
-        cur = node.expr
-        while True:
-            if isinstance(cur, Identifier):
-                names.add(cur.name.upper())
-                return
-            if isinstance(cur, SubscriptExpr):
-                cur = cur.array
-            elif isinstance(cur, FieldAccess):
-                cur = cur.object
-            else:
-                return
-
-    for st in stmts:
-        walk_stmt(st, on_unary_expr=_on_unary)
-    for sym in locals_:
-        walk_initializer(sym.init, on_unary_expr=_on_unary)
-    return names
-
-
 # Comparable form of an expression: its position in the source does not matter.
 def expr_key(node: Any) -> Any:
-    """Names are compared without case."""
+    """Equal for equal expressions."""
     if isinstance(node, (list, tuple)):
         return tuple(expr_key(v) for v in node)
-    if not is_dataclass(node):
-        return node.upper() if isinstance(node, str) else node
-    return (type(node).__name__, *(expr_key(getattr(node, f.name)) for f in fields(node)
-                                   if f.name not in ("line", "col", "filename")))
+    parts = _parts(type(node))
+    return node if parts is None else (type(node).__name__, *(expr_key(getattr(node, name)) for name in parts))
 
 
-# True when the statements may change the variable `name` (case-insensitive).
+# True when the statements may change the variable `name`.
 def stmts_may_write(name: str, stmts: list, pointers: bool, calls: Callable[[str], bool], direct: bool) -> bool:
-    """Direct writes: an assignment whose target is rooted at the variable, a FOR loop
-    with it as loop variable or an ASM block.
-    pointers: POKE and a store through a pointer may change it, too; calls(routine): so may a
-    call of the routine (see write_analysis.py).  `@name` in the statements makes the variable taken, so
-    that the callers pass pointers=True and calls that return True.  direct=False (for a scalar variable)
-    leaves out the assignments `name = …`.  Conservative: True when unsure."""
-    from ast_nodes import (
-        AssignStmt, CallStmt, ForStmt, IfStmt, WhileStmt, RepeatUntilStmt, SwitchStmt,
-        AsmBlock, Identifier, SubscriptExpr, FieldAccess,
-    )
-    target = name.upper()
-
-    def _root(lhs) -> str | None:
-        """The variable at the root of a target, None behind a pointer."""
-        cur = lhs
-        while isinstance(cur, (FieldAccess, SubscriptExpr)):
-            cur = cur.object if isinstance(cur, FieldAccess) else cur.array
-        return cur.name.upper() if isinstance(cur, Identifier) else None
-
-    def _call_writes(node) -> bool:
-        """A call of a routine (or POKE) that may change the variable."""
-        callee = node.name.upper()
-        return callee not in PURE_BUILTINS and (pointers if callee == "POKE" else calls(node.name))
-
-    def _calls_write(walk: Callable, part) -> bool:
-        """A call in an expression or a simple statement."""
-        found: list[bool] = []
-        walk(part, on_call_expr=lambda node: found.append(_call_writes(node)))
-        return any(found)
-
-    def _writes(st) -> bool:
-        """The statement or one nested in it."""
-        if isinstance(st, AsmBlock):
+    """Direct writes: an assignment whose target is a part of the variable, a FOR loop with it as loop variable or an ASM block.
+    pointers: POKE and a store through a pointer may change it, too; calls(routine): so may a call of the routine (see
+    write_analysis.py).  `@name` in the statements makes the variable taken, so that the callers pass pointers=True and calls
+    that return True.  direct=False (for a scalar variable) leaves out the assignments `name = …`.  Conservative: True when unsure."""
+    for node in nodes(stmts):
+        if isinstance(node, AsmBlock):
             return True
-        if isinstance(st, AssignStmt):
-            root = _root(st.lhs)
-            if root == target and direct or pointers and root is None:
+        if isinstance(node, AssignStmt):
+            root = root_name(node.lhs)
+            if root == name and direct or pointers and root is None:
                 return True
-        if isinstance(st, ForStmt) and st.var.name.upper() == target:
+        if isinstance(node, ForStmt) and node.var.name == name:
             return True
-        if isinstance(st, CallStmt) and _call_writes(st):
+        if isinstance(node, (CallExpr, CallStmt)) and node.name not in PURE_BUILTINS and (pointers if node.name == "POKE" else calls(node.name)):
             return True
-        if isinstance(st, (IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt)):    # its own expressions, the nested statements
-            return any(_calls_write(walk_expr, e) for e in stmt_exprs(st)) or any(_writes(s) for body in stmt_bodies(st) for s in body)
-        return _calls_write(walk_stmt, st)
-
-    return any(_writes(st) for st in stmts)
-
-
-# Expressions owned directly by a compound statement (not those of nested statements).
-def stmt_exprs(st) -> list:
-    """Condition / selector / bounds of IF, WHILE, REPEAT, FOR and SWITCH."""
-    from ast_nodes import IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt
-    if isinstance(st, (IfStmt, WhileStmt, RepeatUntilStmt)):
-        return [st.cond]
-    if isinstance(st, ForStmt):
-        return [e for e in (st.var, st.start, st.end, st.step) if e is not None]
-    if isinstance(st, SwitchStmt):
-        return [st.expr] + [lab for c in st.cases for lab in c.labels]
-    return []
+    return False
 
 
 # Statement lists nested in a compound statement.
 def stmt_bodies(st) -> list:
     """then/else, loop bodies and case bodies."""
-    from ast_nodes import IfStmt, WhileStmt, RepeatUntilStmt, ForStmt, SwitchStmt
     if isinstance(st, IfStmt):
-        return [st.then_body] + ([st.else_body] if st.else_body else [])
+        return [st.then_body, st.else_body]
     if isinstance(st, (WhileStmt, RepeatUntilStmt, ForStmt)):
         return [st.body]
     if isinstance(st, SwitchStmt):
         return [c.body for c in st.cases]
     return []
+
+
+# The statement with fn(body) in place of every list of statements in it.
+def map_bodies(st, fn: Callable[[list], list]):
+    """The counterpart of stmt_bodies(); any other statement stays as it is."""
+    if isinstance(st, IfStmt):
+        return replace(st, then_body=fn(st.then_body), else_body=fn(st.else_body))
+    if isinstance(st, (WhileStmt, RepeatUntilStmt, ForStmt)):
+        return replace(st, body=fn(st.body))
+    if isinstance(st, SwitchStmt):
+        return replace(st, cases=[replace(case, body=fn(case.body)) for case in st.cases])
+    return st

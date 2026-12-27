@@ -481,6 +481,35 @@ end
 ;; code tick =1 \bJSR _SCALED__TICK2$
 ;; compile
 
+;; case name-of-a-copy-that-is-only-called  rule: IRQ-12, CALL-2
+; The name of the copy is no name of the program: a call of it is an error as without the copy.
+word w, htotal
+func word scaled(byte a) #copy
+    return a * 3
+end
+proc tick() #interrupt
+    htotal = scaled(3)
+end
+proc main()
+    w = scaled(1) + scaled__tick(2)
+end
+;; error 10:21: Undefined function 'SCALED__TICK'
+
+;; case name-of-a-copy-that-a-variable-has  rule: IRQ-12
+word w, htotal
+byte scaled__tick = 5
+func word scaled(byte a) #copy
+    return a * 3
+end
+proc tick() #interrupt
+    htotal = scaled(3)
+end
+proc main()
+    w = scaled(1) + scaled__tick
+end
+;; code tick =1 \bJSR _SCALED__TICK2$
+;; compile
+
 ;; case copy-for-a-routine-that-nobody-calls  rule: IRQ-12
 ; SPARE is never called: it can be called from outside, so it belongs to the program, and the handler gets a copy of SCALED.
 word w, htotal
@@ -1457,5 +1486,426 @@ proc main()
     end
 end
 ;; expect r = 25, s = 29, t = 34, u = 30, passes = 1
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case shared-routine-called-only-by-the-initializer-of-a-variable  rule: IRQ-11
+; the initializers of global variables belong to the main program
+func byte triple(byte x)
+    return x * 3
+end
+byte g = triple(3)
+byte h
+proc vbi() #interrupt
+    byte t = triple(2)
+    h = t
+end
+proc main()
+end
+;; warning 2:1: 'TRIPLE' is called by the interrupt handler 'VBI' and by the main program: an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
+;; compile
+
+;; case copy-of-an-assembler-routine-with-a-label  rule: IRQ-15, ASM-4
+byte r
+func byte count(byte n) #asm #copy
+    ldx #0                  ; label: no label here
+loop:
+    inx
+    cpx _COUNT$N
+    bne loop
+    txa
+    rts
+end
+proc tick() #interrupt
+    r = count(3)
+end
+proc main()
+    r = count(5)
+end
+;; error 2:1: 'COUNT' cannot be copied for the interrupt handler 'TICK' (#COPY): its ASM block defines 'loop'
+
+;; case copy-for-a-handler-when-main-calls-itself  rule: IRQ-12, CALL-22
+; main() is the main program also when a routine calls it, and SCALED belongs to it
+byte n = 0
+word w
+word htotal
+func word scaled(byte a) #copy
+    return a * 3
+end
+proc tick() #interrupt
+    htotal = scaled(3)
+end
+proc main()
+    n += 1
+    w = scaled(n)
+    if n < 3
+        main()
+    end
+end
+;; code tick =1 \bJSR _SCALED__TICK$
+;; compile
+
+;; case call-of-the-original-in-an-asm-block-of-a-handler  rule: IRQ-12, IRQ-11
+; The call in ZAP goes to the copy, the block names the original: both are in the program, the warning stays
+byte r
+byte h1
+byte h2
+func byte add(byte a) #copy
+    return a + 3
+end
+proc tick() #interrupt
+    h1 = add(1)
+    asm
+        lda #2
+        jsr _ADD
+        sta _H2
+    end
+end
+proc main()
+    r = add(5)
+end
+;; warning 5:1: 'ADD' is called by the interrupt handler 'TICK' and by the main program: an interrupt during the call overwrites its variables (mark it #COPY, or SEI / CLI around the call)
+;; code tick =1 \bJSR _ADD__TICK$
+;; code tick =1 \bjsr _ADD$
+;; compile
+
+;; case register-changed-by-the-last-instruction-of-a-handler  rule: IRQ-1
+; X is changed by nothing else
+volatile byte done = 0
+byte rx
+word irq_vector @$FFFE
+proc tick() #interrupt
+    done = $80
+    asm
+        LDX #7
+    end
+end
+proc main()
+    irq_vector = @tick
+    asm
+        LDX #$22
+        CLI
+    @wait:
+        BIT _DONE
+        BPL @wait
+        STX _RX
+    end
+end
+;; expect rx = $22
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case data-in-the-code-of-a-handler  rule: IRQ-1
+; the compiler cannot know what .byte $E8 (INX) and .byte $C8 (INY) do: it saves every register
+volatile byte done = 0
+byte ra, rx, ry
+word irq_vector @$FFFE
+proc tick() #interrupt
+    asm
+        .byte $E8, $C8, $8A
+    end
+    done += $80
+end
+proc main()
+    irq_vector = @tick
+    asm
+        LDA #$11
+        LDX #$22
+        LDY #$33
+        CLI
+    @wait:
+        BIT _DONE
+        BPL @wait
+        STA _RA
+        STX _RX
+        STY _RY
+    end
+end
+;; expect ra = $11, rx = $22, ry = $33
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case loop-of-a-handler-over-variables-of-its-own  rule: IRQ-3
+; nothing else changes level and n: the loop compares with n itself, and level stays in a register
+volatile byte done = 0
+byte level = 0, n = 4
+byte arr[8] = {0, 0, 0, 0, 0, 0, 0, 0}
+word irq_vector @$FFFE
+proc tick() #interrupt
+    byte i
+    level += 3
+    for i = 0 to n
+        arr[i] = level
+    end
+    done = $80
+end
+proc main()
+    irq_vector = @tick
+    asm
+        CLI
+    @wait:
+        BIT _DONE
+        BPL @wait
+    end
+end
+;; expect level = 3, arr = {3, 3, 3, 3, 0, 0, 0, 0}
+;; irq 2000
+;; writes $FFFE-$FFFF
+;; code tick =2 \b_N$
+
+;; case rti-in-the-third-line-of-a-block  rule: IRQ-8
+proc vbi() #INTERRUPT
+    asm
+        nop
+        nop
+        rti
+    end
+end
+proc main()
+end
+;; error 5:9: RTI in a procedure with #INTERRUPT: the compiler restores the registers and adds RTI itself (leave the procedure with 'return', or write it completely in assembler: #INTERRUPT #ASM)
+
+;; case rti-in-the-line-of-asm  rule: IRQ-8
+proc vbi() #INTERRUPT
+    asm nop
+    end
+    asm rti
+    end
+end
+proc main()
+end
+;; error 4:9: RTI in a procedure with #INTERRUPT: the compiler restores the registers and adds RTI itself (leave the procedure with 'return', or write it completely in assembler: #INTERRUPT #ASM)
+
+;; case handler-with-functions-in-assembler  rule: IRQ-3, ASM-3
+; The LONG result of a function in assembler is in __MATH0, the handler has temporaries of its own; a BYTE and a WORD stay in the registers
+volatile byte done = 0
+long total
+byte b
+word w, irq_vector @$FFFE
+func long stamp() #asm
+    LDA #$04
+    STA __MATH0
+    LDA #$03
+    STA __MATH0+1
+    LDA #$02
+    STA __MATH0+2
+    LDA #$01
+    STA __MATH0+3
+    RTS
+end
+func byte small() #asm
+    LDA #7
+    RTS
+end
+func word middle(word n)
+    return n + 1
+end
+proc tick() #interrupt
+    total = stamp() + 1
+    b = small() + 1
+    w = middle(499)
+    done = 1
+end
+proc main()
+    irq_vector = @tick
+    asm
+        CLI
+    end
+    repeat
+    until done
+end
+;; expect total = $01020305, b = 8, w = 500
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case warning-in-a-program-with-a-handler  rule: DIR-10, IRQ-3
+; The code of a routine is generated more than once to find out which temporaries it needs: the message is printed once
+volatile byte done = 0
+long n
+word irq_vector @$FFFE
+proc tick() #interrupt
+    n *= 3
+    .warning "in the handler"
+    done = 1
+end
+proc main()
+    n = 5
+    irq_vector = @tick
+    asm
+        CLI
+    end
+    .info "in main"
+    repeat
+    until done
+end
+;; expect n = 15
+;; warning 7:5: in the handler
+;; info 16:5: in main
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case handler-with-data-in-a-block  rule: IRQ-1
+; What the assembler makes of .byte or a macro is not known: all registers are saved. $A2 is LDX #, $A0 is LDY #
+volatile byte done = 0
+byte x, y
+word irq_vector @$FFFE
+proc tick() #interrupt
+    asm
+        .byte $A2, 1
+        .byte $A0, 2
+    end
+    done = 1
+end
+proc main()
+    irq_vector = @tick
+    asm
+        LDX #7
+        LDY #8
+        CLI
+@wait:  LDA _DONE
+        BEQ @wait
+        STX _X
+        STY _Y
+    end
+end
+;; expect x = 7, y = 8
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case index-of-a-handler-in-the-program-in-front-of-it  rule: IRQ-3, ARR-7
+; The code of the handler is generated on trial first: what it left in a register says nothing about the code of main().
+volatile byte done = 0
+byte t[8] = {10, 11, 12, 13, 14, 15, 16, 17}
+byte i = 3
+byte a, b, x, y
+byte g[4]
+byte h[4]
+word irq_vector @$FFFE
+proc main()
+    irq_vector = @tick
+    a = 16
+    g[0] = 1
+    g[1] = 2
+    g[2] = 3
+    g[3] = 4
+    b = 7
+    x = t[i]
+    asm
+        CLI
+    @wait:
+        BIT _DONE
+        BPL @wait
+    end
+end
+proc tick() #interrupt
+    h[0] = 1
+    h[1] = 2
+    h[2] = 3
+    h[3] = 4
+    y = t[i]
+    done = $80
+end
+;; expect a = 16, b = 7, x = 13, y = 13, g = {1, 2, 3, 4}, h = {1, 2, 3, 4}
+;; irq 2000
+;; writes $FFFE-$FFFF
+
+;; case zero-page-that-a-program-with-a-handler-fills  rule: IRQ-3, PROG-2
+; The temporaries of the handler and those of the program need room beside the variables.
+;; flags -ZPSTART 0xC0
+volatile byte done = 0
+word x = 300, y = 5, z
+long l = 70000, m = 3, n
+word a[10]
+word c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23, c24
+word irq_vector @$FFFE
+proc tick() #interrupt
+    z = x * y + 1
+    done = $80
+end
+proc main()
+    c1 = 1
+    c2 = c1 + 1
+    c3 = c2 + 1
+    c4 = c3 + 1
+    c5 = c4 + 1
+    c6 = c5 + 1
+    c7 = c6 + 1
+    c8 = c7 + 1
+    c9 = c8 + 1
+    c10 = c9 + 1
+    c11 = c10 + 1
+    c12 = c11 + 1
+    c13 = c12 + 1
+    c14 = c13 + 1
+    c15 = c14 + 1
+    c16 = c15 + 1
+    c17 = c16 + 1
+    c18 = c17 + 1
+    c19 = c18 + 1
+    c20 = c19 + 1
+    c21 = c20 + 1
+    c22 = c21 + 1
+    c23 = c22 + 1
+    c24 = c23 + 1
+    n = l * m
+    irq_vector = @tick
+    asm
+        CLI
+    @wait:
+        BIT _DONE
+        BPL @wait
+    end
+end
+;; expect z = 1501, n = 210000, c24 = 24
+;; irq 9000
+;; writes $FFFE-$FFFF
+
+;; case routine-of-a-handler-that-needs-a-temporary-only-on-trial  rule: IRQ-11
+; The pointer has a place in the zero page in the end, so the routine that both call has no temporaries: no warning.
+;; flags -ZPSTART 220
+byte data[4] = {1, 2, 3, 4}
+byte ^p = data
+volatile byte x #BSS
+volatile byte y #BSS
+proc get()
+    x = p^
+end
+proc tick() #INTERRUPT
+    get()
+end
+proc main()
+    word w = 300
+    get()
+    y = low(w / 7)
+end
+;; expect x = 1, y = 42
+
+;; case global-variables-of-the-handler-alone  rule: IRQ-3, FOR-1
+; Nothing else mentions n, sum and last: in the handler they are variables like any other, also in its loops
+volatile byte done = 0
+word n, sum, last
+word table[150]
+word irq_vector @$FFFE
+proc tick() #interrupt
+    for n = 0 to 150
+        table[n] = n * 2
+    end
+    sum = 0
+    for n = 0 to 150
+        sum += table[n]
+        last = sum
+        last += 1
+    end
+    done = 1
+end
+proc main()
+    irq_vector = @tick
+    asm
+        CLI
+    end
+    repeat
+    until done
+end
+;; expect n = 150, sum = 22350, last = 22351
 ;; irq 2000
 ;; writes $FFFE-$FFFF

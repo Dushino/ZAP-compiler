@@ -60,8 +60,6 @@ def expected(a, b, access_a, access_b, include):
     first, later = KINDS[a][0], KINDS[b][0]
     if include == 'b_in_a':                     # mb.zap comes first
         first, later = later, first
-    if {first, later} <= {'struct', 'union'}:
-        return f"{later.capitalize()} 'N' already defined as a {first}"
     if first == later:
         return f"{later.capitalize()} 'N' already defined"
     return f"{later.capitalize()} 'N' conflicts with existing {first}"

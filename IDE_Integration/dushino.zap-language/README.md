@@ -1,7 +1,6 @@
-The author of this software stands in solidarity with 🇺🇦 Ukraine. We believe in a world where international borders are respected and human rights are upheld. We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
-
-
 # ZAP Language Support for VS Code
+
+The author of this software stands in solidarity with 🇺🇦 Ukraine. We believe in a world where international borders are respected and human rights are upheld. We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 Full-featured language support for the [ZAP programming language](https://github.com/Dushino/ZAP-compiler) — a modern high-level language targeting 6502/65C02 processors (Atari 8-bit, C64, NES, Apple II).
 
@@ -10,12 +9,15 @@ Full-featured language support for the [ZAP programming language](https://github
 ## Features
 
 ### Syntax Highlighting
+
 Full colorization of keywords, types, literals, operators, preprocessor directives, and inline ca65 assembly blocks (`asm ... end`).
 
 ### Code Folding
+
 Collapse `proc`, `func`, `if`, `while`, `for`, `repeat`, `switch`, `struct`, `enum`, `asm` blocks and `case`/`default`/`break` sections.
 
 ### IntelliSense — Struct Member Completions
+
 Type `fd.` on a `FILE`-typed variable and get a popup listing all fields with types and comments.
 
 ```text
@@ -24,6 +26,7 @@ fd.          ; → fd : byte, error : ERRNO, eof : BOOL
 ```
 
 ### IntelliSense — Enum Member Completions
+
 Type `ICAX1_Mode.` to see all enum members with their values.
 
 ```text
@@ -31,10 +34,13 @@ ICAX1_Mode.  ; → Read = 4, Write = 8, Append = 9, ...
 ```
 
 ### IntelliSense — Identifier Completions
+
 Typing any identifier prefix shows all declared symbols from the current file and all `.include`d files: variables, constants, procedures, functions, struct types, and enum types — each with its full signature.
 
 ### Hover Information
+
 Hover over any identifier to see:
+
 - **Variables** — type name; if struct-typed, the full field list
 - **Procedures/Functions** — complete signature with all parameters and default values
 - **Struct types** — all fields with types and comments
@@ -43,6 +49,7 @@ Hover over any identifier to see:
 - **`EnumName.Member`** — value of that enum member
 
 ### Signature Help
+
 While typing a call, a tooltip appears showing the full signature with the current parameter highlighted. Updates live as you type `,` to move to the next argument.
 
 ```text
@@ -51,6 +58,7 @@ rv = fopen(      ; shows: proc fopen(byte ^fd, byte ^name, byte mode)
 ```
 
 ### Go to Definition — F12
+
 - **F12 on a proc/func name** → jumps to its declaration (follows `.include` chains)
 - **F12 on a variable** → jumps to its declaration line
 - **F12 on `fd.error`** (cursor on `error`) → jumps to the `error` field inside `struct FILE`
@@ -58,14 +66,16 @@ rv = fopen(      ; shows: proc fopen(byte ^fd, byte ^name, byte mode)
 - **Ctrl+Click** works the same way
 
 ### Find All References — Shift+F12
+
 - **Shift+F12 on a name** → lists every use across the current file and all included files
 - **Shift+F12 on `fd.error`** (cursor on `error`) → lists every `.error` member access
 - Right-click → **Find All References** works the same way
 
 ### Document Symbols / Outline
+
 The **Outline** panel (View → Open View → Outline) shows the full symbol tree of the current file:
 
-```
+```text
 ▼ FILE                struct
     fd                  byte
     error               ERRNO
@@ -82,6 +92,7 @@ The **Outline** panel (View → Open View → Outline) shows the full symbol tre
 The breadcrumb bar at the top of the editor also uses this — it shows which proc/func/struct you are currently inside.
 
 ### Inline Compiler Diagnostics
+
 The compiler runs automatically and error squiggles appear in the editor:
 
 - **On save** — runs immediately
@@ -93,10 +104,11 @@ The compiler runs automatically and error squiggles appear in the editor:
 > **Requires** `zapc` to be in your `PATH`.
 
 ### Code Snippets
+
 Type a prefix and press **Tab** to expand:
 
 | Prefix | Expands to |
-|--------|-----------|
+| -------- | ----------- |
 | `proc` | Procedure skeleton with tab stops |
 | `func` | Function skeleton with return type and value |
 | `struct` | Struct with one field |
@@ -133,8 +145,9 @@ Also works with local models via Ollama (set `zap.ai.endpoint` to `http://localh
 > AI completions are optional and disabled by default. See [IDE Integration Guide](https://github.com/Dushino/ZAP-compiler/blob/main/docs/IDE_INTEGRATION.md) for full setup.
 
 ### Build Integration
+
 | Shortcut | Action |
-|----------|--------|
+| ---------- | -------- |
 | **Ctrl+Shift+Z** | Quick compile current file (output in ZAP Compiler terminal) |
 | **Ctrl+Alt+Z** | Run `zap: Build ZAP project` task |
 | **Ctrl+Shift+B** | VS Code build task picker |
@@ -156,6 +169,7 @@ All IntelliSense features follow `.include` directives recursively. Symbols defi
 ## Supported Syntax
 
 ### Keywords
+
 Control flow: `IF`, `ELSE`, `ELSEIF`, `WHILE`, `FOR`, `TO`, `STEP`, `REPEAT`, `UNTIL`, `SWITCH`, `CASE`, `DEFAULT`, `RETURN`, `BREAK`, `CONTINUE`, `END`
 
 Declarations: `PROC`, `FUNC`, `STRUCT`, `UNION`, `ENUM`
@@ -167,18 +181,22 @@ Type modifiers: `CONST`, `STATIC`, `VOLATILE` (shared with an interrupt handler 
 Inline assembler: `ASM … END` (embedded ca65 syntax highlighting)
 
 ### Data Types
+
 `BYTE`, `WORD`, `LONG`, structs; a pointer has `^` in front of its name in every place: `byte ^p`, a field `Node ^next`, a parameter `byte ^s`, a result `func byte ^find()`
 
 ### Declaration Modifiers
+
 `#RD`, `#WR` — port access direction (`port byte JOY @$D300 #RD`); `#PORT` suffix is deprecated
 `#KEEP`, `#NOEXPORT`, `#EXPORT` — symbol visibility
 `#ZP`, `#BSS` — place of a variable (zero page or normal RAM)
 `#INTERRUPT` — interrupt handler: the compiler saves the registers and ends the procedure with `RTI`; `#ASM` — body written completely in assembler; `#COPY` — interrupt handlers that call the routine get their own copy
 
 ### Preprocessor
+
 `.module`, `.include`, `.incbin`, `.define`, `.undef`, `.ifdef`, `.ifndef`, `.else`, `.endif`, `.error`, `.warning`, `.info`
 
 ### Built-in Functions & Commands
+
 `low()`, `high()`, `loww()`, `highw()`, `sizeof()`, `peek()`, `poke()`
 
 ---

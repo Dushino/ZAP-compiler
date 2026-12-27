@@ -504,7 +504,7 @@ end
 ;; flags -cfg nothing.cfg
 proc main()
 end
-;; error <cli>:1:1: Linker config file not found: nothing.cfg
+;; error <cli>:1:1: Cannot open 'nothing.cfg': No such file or directory
 
 ;; case configuration-without-a-zero-page  rule: PROG-5
 ;; flags -cfg nozp.cfg
@@ -837,7 +837,7 @@ end
 .include "b.zap"
 proc main()
 end
-;; error b.zap:1:1: Struct definition error: Struct 'P' already defined as a struct
+;; error b.zap:1:1: Struct 'P' already defined
 ;; file a.zap
 struct P
     byte x
@@ -856,7 +856,7 @@ union P
 end
 proc main()
 end
-;; error 4:1: Union definition error: Union 'P' already defined as a struct
+;; error 4:1: Union 'P' conflicts with existing struct
 
 ;; case private-struct-used-elsewhere  rule: MODIF-4, MOD-11
 .include "m.zap"
@@ -895,7 +895,7 @@ end
 
 ;; case constructors-of-similar-module-names  rule: MOD-5, MOD-1
 ; a-b and a_b are two modules: both constructors run.
-;; code * =1 ^__CONSTRUCTOR__a_b:
+;; code * =1 ^__CONSTRUCTOR__A_B:
 .include "x.zap"
 .include "y.zap"
 byte r = 0
@@ -1514,6 +1514,40 @@ end
 ;; expect n = 1
 ;; code * =0 ^_TRACE:
 
+;; case routine-that-only-a-false-named-constant-calls-is-not-in-the-program  rule: PROG-1
+; the condition is computed like everywhere: a constant, a member of an enum, an expression with them, a local constant
+const byte DEBUG = 0
+enum Level
+    OFF, ON
+end
+byte n = 0
+proc trace()
+    n = 99
+end
+proc check()
+    const byte VERBOSE = DEBUG + 2
+    if VERBOSE > 2
+        trace()
+    elseif VERBOSE == 2
+        n += 1
+        return
+    end
+    trace()
+end
+proc main()
+    check()
+    if DEBUG
+        trace()
+    else
+        n += 10
+    end
+    while Level.OFF || DEBUG
+        trace()
+    end
+end
+;; expect n = 11
+;; code * =0 ^_TRACE:
+
 ;; case where-the-variables-are  rule: PROG-2
 ; cfg/my_atari.cfg puts the program (with its constant data) in front of BSS
 struct Pair
@@ -1738,3 +1772,368 @@ proc main()
     end
 end
 ;; expect hot = 88
+;; code * =1 LVSLOT_\d+:
+
+;; case left-out-statements-at-the-beginning  rule: PROG-1
+byte n = 1
+proc main()
+    if 0
+        n = 2
+    end
+    while 0
+        n = 3
+    end
+    n += 4
+end
+;; expect n = 5
+
+;; case routine-that-only-dead-code-inside-of-other-statements-calls  rule: PROG-1
+; dead code is found in the branches of IF and SWITCH and in the bodies of all loops
+byte n = 0
+byte r = 0
+proc never()
+    r = 200
+end
+proc main()
+    byte i
+    repeat
+        n += 1
+        if n == 2
+            r += 1
+            if 0 never() end
+        else
+            r += 10
+            if 0 never() end
+        end
+        switch n
+            case 1
+                r += 100
+                break
+                never()
+        end
+    until n == 3
+    for i = 0 to 2
+        r += 2
+        continue
+        never()
+    end
+    while n < 5
+        n += 1
+        if 0 never() end
+    end
+    repeat
+        n += 1
+        if 0 never() end
+    until n > 5
+end
+;; expect n = 6, r = 125
+;; code * =0 _NEVER\b
+
+;; case result-of-a-routine-that-can-be-called-from-outside  rule: MODIF-6
+; The program uses only the low byte of the results: -O1 leaves out the code for the high byte only where nobody else can call
+;; compile
+byte r
+func word kept(byte n) #keep
+    return $1234 + n
+end
+func word exported(byte n) #export
+    return $5678 + n
+end
+proc main()
+    r = low(kept(r)) + low(exported(r))
+end
+;; code KEPT =1 LDX #\$12
+;; code EXPORTED =1 LDX #\$56
+
+;; case variable-that-unknown-code-can-read  rule: MODIF-6
+; -O1 may leave out a store in front of another one, but not when the routine of the system between them can read the variable
+;; compile
+byte kept #keep
+byte exported #export
+proc system()
+    asm
+        jsr $E000
+    end
+end
+proc main()
+    kept = 1
+    exported = 2
+    system()
+    kept = 3
+    exported = 4
+end
+;; code MAIN =2 STA _KEPT
+;; code MAIN =2 STA _EXPORTED
+
+;; case names-of-a-module-checked-alone-that-others-can-use  rule: MOD-3, MODIF-6
+; -O1 knows that the programs with this module can use everything except the names with #NOEXPORT
+;; flags --module
+;; compile
+.module "sound"
+.include "plain.zap"
+byte r
+byte seen
+byte secret #noexport
+func word open(byte n)
+    return $1234 + n
+end
+func word hidden(byte n) #noexport
+    return $5678 + n
+end
+proc system()
+    asm
+        jsr $E000
+    end
+end
+proc constructor()
+    r = low(open(r)) + low(hidden(r)) + low(third(r))
+    seen = 1
+    secret = 2
+    also = 3
+    system()
+    seen = 4
+    secret = 5
+    also = 6
+end
+;; code OPEN =1 LDX #\$12
+;; code THIRD =1 LDX #\$33
+;; code * =2 STA _SEEN
+;; code * =2 STA _ALSO
+;; file plain.zap
+byte also
+func word third(byte n)
+    return $3344 + n
+end
+
+;; case file-with-two-module-names  rule: MOD-1
+.include "a.zap"
+proc main()
+end
+;; error a.zap:2:9: Second .module directive in this file, it is the module 'first' already
+;; file a.zap
+.module "first"
+.module "second"
+
+;; case include-of-the-assembler-in-an-asm-block  rule: BLOCK-2, MOD-4
+; .include in a block belongs to ca65: the compiler does not look for the file
+;; compile
+proc main()
+    asm
+        .include "table.inc"
+    end
+end
+;; code MAIN =1 \.include "table\.inc"$
+
+;; case other-things-with-the-name-constructor  rule: MOD-5, LEX-3
+; only a procedure is the constructor of a module: a function is called like any other, a struct is a type
+.include "a.zap"
+.include "b.zap"
+byte r
+proc main()
+    r = constructor() + value()
+end
+;; expect r = 12, n = 0, c = 5
+;; file a.zap
+.module "a"
+byte n = 4
+func byte constructor()
+    n = 0
+    return 7
+end
+;; file b.zap
+.module "b"
+struct Constructor #noexport
+    byte v
+end
+Constructor c = {5}
+func byte value()
+    return c.v
+end
+
+;; case private-names-in-the-head-of-a-routine  rule: MODIF-4, LEX-3
+; the types of parameters and results and the default values mean the names of their module
+.include "a.zap"
+.include "b.zap"
+byte ra
+byte rb
+proc main()
+    ra = first()
+    rb = second()
+end
+;; expect ra = 34, rb = 108
+;; file a.zap
+.module "a"
+const byte PACE = 4 #noexport
+struct Cell #noexport
+    byte x
+    byte y
+end
+Cell ca = {10, 20}
+func Cell turned(Cell c) #noexport
+    return {c.y, c.x}
+end
+func byte part(Cell ^p, byte n = PACE) #noexport
+    return p^.x + p^.y + n
+end
+func byte first()
+    ca = turned(ca)
+    return part(@ca)
+end
+;; file b.zap
+.module "b"
+const byte PACE = 5 #noexport
+struct Cell #noexport
+    word w
+    byte x
+    byte y
+end
+Cell cb = {1000, 1, 2}
+func Cell turned(Cell c) #noexport
+    return {c.w, c.y, 100 + c.x}
+end
+func byte part(Cell ^p, byte n = PACE) #noexport
+    return p^.x + p^.y + n
+end
+func byte second()
+    cb = turned(cb)
+    return part(@cb)
+end
+
+;; case private-name-behind-a-public-one  rule: LEX-3, MODIF-4
+; every file sees its own one, whichever comes first
+.include "a.zap"
+.include "b.zap"
+byte r
+proc main()
+    r = v() + f()
+end
+;; expect r = 10
+;; file a.zap
+.module "a"
+func byte f()
+    return 7
+end
+;; file b.zap
+.module "b"
+byte f = 3 #noexport
+func byte v()
+    return f
+end
+
+;; case zero-page-for-a-pointer-before-an-array-of-pointers  rule: PROG-2, PTR-14
+; there is room for one of them: a pointer in BSS is copied for every access, the elements of the array are copied anyway
+;; flags -ZPSTART 247
+byte arr[8] = {1, 2, 3, 4, 5, 6, 7, 8}
+byte ^pa[2]
+byte ^p
+byte r
+byte inside
+proc main()
+    pa[0] = @arr
+    pa[1] = @arr[4]
+    p = @arr[2]
+    r = pa[0]^ + pa[1]^ + p^ + p[1]
+    inside = (@p < 256) + 2 * (@pa < 256)
+end
+;; expect r = 13, inside = 1
+
+;; case zero-page-when-few-temporaries-are-needed  rule: PROG-2
+; the compiler keeps room for all its temporaries; when a pointer does not fit then, it counts those that the program needs
+;; flags -ZPSTART 200
+byte arr[300]
+byte ^p1
+byte ^p2
+byte ^p3
+byte r
+byte inside
+proc main()
+    p1 = @arr
+    p2 = p1 + 1
+    p3 = p2 + 1
+    p1^ = 1
+    p2^ = 2
+    p3^ = 3
+    r = p1^ + p2^ + p3^
+    inside = (@p1 < 256) + (@p2 < 256) + (@p3 < 256)
+end
+;; expect r = 6, inside = 3
+
+;; case function-named-constructor-with-a-parameter  rule: MOD-5
+byte n
+func byte constructor(byte a)
+    return a + 1
+end
+proc main()
+    n = constructor(4)
+end
+;; expect n = 5
+
+;; case dead-code-inside-of-loops-and-switch  rule: PROG-1
+; A branch with a false constant is left out wherever it stands, also as the first statement: nothing calls trace()
+byte n = 0
+proc trace()
+    n = 99
+end
+proc main()
+    byte i
+    if 0
+        trace()
+    end
+    for i = 0 to 2
+        if 0
+            trace()
+        end
+        n += 1
+    end
+    while n < 4
+        if 0
+            trace()
+        end
+        n += 1
+    end
+    repeat
+        if 0
+            trace()
+        end
+        n += 1
+    until n > 5
+    switch n
+        case 6
+            if 0
+                trace()
+            end
+            n = 10
+            break
+        default
+            if 0
+                trace()
+            end
+            n = 20
+    end
+end
+;; expect n = 10
+;; code * =0 ^_TRACE:
+
+;; case names-of-an-included-file-that-is-no-module  rule: MODIF-4, MODIF-6
+; #NOEXPORT makes only the names of a module private: with -O1 the result of the function in the plain file stays complete.
+;; flags --module
+;; compile
+.module "Tools"
+.include "part.zap"
+func word own(byte n) #noexport
+    return $1234 + n
+end
+byte r
+proc constructor()
+    r = low(shared(r)) + low(own(r))
+    asm
+        ldx #0
+    end
+end
+;; file part.zap
+func word shared(byte n) #noexport
+    return $5678 + n
+end
+;; code OWN =0 LDX #\$12
+;; code SHARED =1 LDX #\$56
+;; only O1, 6502-O1

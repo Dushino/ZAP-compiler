@@ -34,7 +34,6 @@ class SourceLine(NamedTuple):
     text: str
     code: str       # the line without comments, in the same columns
     in_asm: bool    # line of an ASM block
-    rest: str       # what must stay when a directive is taken out of the line: ends of block comments
 
 
 @dataclass
@@ -56,12 +55,13 @@ def valid_symbol(name: str) -> bool:
 
 
 class Preprocessor:
-    def __init__(self, predefined_symbols: set[str] | None = None):
-        """Initialize the preprocessor with optional predefined symbols."""
-        self.defined_symbols: set[str] = predefined_symbols.copy() if predefined_symbols else set()
-        self.kept: list[SourceLine] = []            # result of the last process()
-        self._in_asm: bool                              # inside of an ASM block (set by process())
-        self._comment: tuple[int, int] | None = None    # line and column of the open block comment
+    # predefined_symbols: those of -D, in upper case.
+    def __init__(self, predefined_symbols: set[str]) -> None:
+        """One preprocessor for all files of a program: .define in one of them holds in the next ones."""
+        self.defined_symbols: set[str] = predefined_symbols
+        # Where process() is in the file:
+        self._in_asm: bool                              # inside of an ASM block
+        self._comment: tuple[int, int] | None           # line and column of the open block comment
 
     # The line without its comments.
     def _code(self, line: str, number: int) -> str:
@@ -107,12 +107,10 @@ class Preprocessor:
             raise PreprocessorError(f"Invalid symbol '{words[0]}' (letters, digits and _ only; a symbol has no value)", number, col)
         return words[0].upper()
 
-    def process(self, source: str) -> tuple[str, set[str]]:
-        """Process conditional directives and return filtered source and symbols.
-
-        `kept` has the compiled lines with their numbers for later diagnostics.
-        """
-        self.kept = []
+    # Carry out the conditional directives of a file.
+    def process(self, source: str) -> list[SourceLine]:
+        """The lines that are compiled."""
+        kept: list[SourceLine] = []
         self._in_asm, self._comment = False, None
         stack = [_Conditional(True, True, 0, False, False)]
         for number, line in enumerate(source.split('\n'), 1):
@@ -123,16 +121,16 @@ class Preprocessor:
             # A comment may end in front of the directive and another one may start behind it
             rest = ('*/' if was_comment and was_active else '') + ('/*' if self._comment and stack[-1].active else '')
             if removed and rest:
-                self.kept.append(SourceLine(number, rest, '', was_asm, rest))
+                kept.append(SourceLine(number, rest, '', was_asm))
             elif not removed and was_active:
-                self.kept.append(SourceLine(number, line, code, was_asm, rest))
+                kept.append(SourceLine(number, line, code, was_asm))
 
         if len(stack) > 1:
             comment = cast(tuple[int, int] | None, self._comment)       # (set while the lines were read)
             if comment:
                 raise PreprocessorError("Missing */ at EOF", *comment)
             raise PreprocessorError("Unclosed .ifdef/.ifndef (missing .endif)", line=stack[-1].line, col=1)
-        return '\n'.join(line.text for line in self.kept), self.defined_symbols
+        return kept
 
     # Carry out one directive.
     def _directive(self, match: re.Match[str], number: int, in_asm: bool, stack: list[_Conditional]) -> bool:

@@ -11,7 +11,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 Every program of the tests compiles in **four variants** (default 65C02, `-6502`, `-O1`, and `-6502 -O1`) to catch regressions across
 the full matrix of supported targets. There are two kinds:
 
-- the **cases** in `tests/cases/` (1140): many small programs in one file with the expected result next to the source, written from
+- the **cases** in `tests/cases/` (about 1600): many small programs in one file with the expected result next to the source, written from
   the numbered rules of `tests/RULES.md`, see [Cases](#cases);
 - the **programs** in `tests/programs/` (291): generated and long systematic programs without expected values in the file, judged by
   the reference interpreter, see [Measuring the tests](#measuring-the-tests).
@@ -32,7 +32,7 @@ python3 tests/run_cases.py --keep /tmp/x loops:step-zero        # keeps the gene
 A case starts with `;; case NAME` and ends at the next one. Everything in between is the program, with `;;` lines that say
 what is expected. They are comments for the compiler, so an editor shows the file like any other ZAP source:
 
-```
+```text
 ;; case step-negative-constant  rule: FOR-6
 byte n = 0
 proc main()
@@ -56,7 +56,7 @@ Every case is compiled alone, in all four variants. The compiler must print exac
 is not expected is a failure, too. Line 1 is the line behind `;; case`; the `;;` lines count.
 
 | Line | Meaning |
-|---|---|
+| --- | --- |
 | `;; case NAME  rule: FOR-6, FOR-9` | Begin of a case; the numbers of the rules in [RULES.md](RULES.md) that it checks |
 | `;; expect n = 3, w = {-3, 1000}` | Values of global and static variables at the end of the program. A list has a value for every element; `'c'` is one character, `"text"` the list of its characters (without a 0 at the end). `routine.name` is a static variable of a routine |
 | `;; expect p = {byte 1, word 1000}` | `byte`, `word` or `long` sets the width of this value and the following ones: for structs and for variables with a fixed address. `...` as the last value: the rest is not checked |
@@ -102,7 +102,8 @@ cd tests; python3 -m zapref program.zap         # the variables at the end, or w
 python3 tests/check_reference.py                # every case and older test: the compiler against the interpreter
 python3 tests/check_reference.py cases --all    # also the programs that cannot be compared, with the reason
 python3 tests/check_reference.py --random 600   # random programs in all four variants, shortened when they differ
-python3 tests/check_reference.py --random 300 --profile switch   # profiles: loops, switch, flow (more weight on these parts)
+python3 tests/check_reference.py --random 300 --profile switch   # profiles: loops, switch, flow, parts (more weight on these parts)
+python3 tests/check_reference.py --random 20000 --profile constants   # one constant expression in one place (about a minute)
 python3 tests/check_reference.py --matrix const  # the programs of a matrix of generated_tests/combo in all four variants
 python3 tests/check_reference.py programs       # only the programs of tests/programs (about 30 s)
 ```
@@ -111,7 +112,8 @@ python3 tests/check_reference.py programs       # only the programs of tests/pro
 also the addresses in pointers. A program that one of the two rejects has to be rejected by the other one, too, in the same file and
 line. A random program contains only statements whose result is defined: expressions, assignments, calls, `if`, `switch` and loops with
 `break` and `continue` in one line each, and local variables without a value; its statements that break a rule are tried alone, and the
-compiler has to reject them as well. A difference is a mistake in one of the two: the reference decides, or it has to be corrected.
+compiler has to reject them as well. The profile `constants` makes another kind of program: a constant expression with many negative numbers in one
+of 26 places (declaration, list, size, label, argument, index, condition, loop …), which both have to reject in the same line or compute alike. A difference is a mistake in one of the two: the reference decides, or it has to be corrected.
 
 The older tests were written for a simulator that starts with zeros in the memory, and some of them read global variables that have
 no value. For them both start with zeros (only global variables and memory with numbers, not local ones, which share their memory);
@@ -151,6 +153,19 @@ against the same `;; expect` (`;; code` is left out, a change may move instructi
 The interpreter checks a change first: a change that it rejects, or after which it computes other values, is not used (`--verbose`
 lists them with the reason); `unconst` and `literals` keep only the constants and numbers for which it computes the same values.
 
+## Every value in every place
+
+```bash
+python3 tests/check_statements.py                    # about 111000 programs with one statement each (6 minutes)
+python3 tests/check_statements.py loops --count 2000 # one group (loops, places, assignments, operators), some of its programs
+```
+
+`check_statements.py` puts 60 kinds of values (numbers of every size, constants, enum members, variables, pointers, addresses, strings, structs, calls, …) into
+every place of a statement: the start, bound and step of a loop with every variable, conditions, labels, indices, arguments, lists, initial values, every target
+with every assignment operator, and every pair of them with every operator. The compiler and the interpreter have to accept the program, or to reject it in the same
+line, and to compute the same values. The seed decides which program is compiled in which variant and where the result of an operator goes to. Random programs do not
+replace it: they contain only correct statements.
+
 ## Damaged programs
 
 ```bash
@@ -168,7 +183,8 @@ the program is the user's assembler, which the compiler copies as it is. Both re
 
 ## Size and speed
 
-`tests/metrics.lst` contains the size and the number of cycles of every case and program in the four variants.
+`tests/metrics.lst` contains the size and the number of cycles of every case and program in the four variants; `run_cases.py` compares
+the cases with it, `check_reference.py programs` the programs of `tests/programs`, so `make tests` does both.
 A program that gets larger or slower is an error, so that a lost optimisation is noticed although all results are right. When
 the change is intended (a corrected bug can need more code), accept the new values and commit the file; `git diff` then shows
 what the change costs:
@@ -190,17 +206,20 @@ python3 tests/measure/measure.py coverage sema_routine      # the places of the 
 python3 tests/measure/measure.py messages                   # messages that no test expects
 python3 tests/measure/measure.py faults --count 300         # plants 300 faults, one at a time
 python3 tests/measure/measure.py faults --count 0 constfold # all possible faults of a file
+python3 tests/measure/measure.py faults --count 0 --again RESULTS.json constfold     # faster: first with the test that noticed the fault then (a copy of tests/measure/out/faults-files.json)
 ```
 
 A planted fault is a small change in the compiler: another comparison, an opposite condition, a number plus one, a missing
 statement. All tests that run this line are tried until one of them notices it. The faults that nobody noticed are printed:
 a missing test, or a change without consequences. Those are listed in `tests/measure/harmless.lst` with the reason and do not count
-any more. `--suite cases` measures the cases with the programs, `--suite programs` the programs alone.
+any more; an entry whose fault does not exist any more is an error, one whose fault a test notices is printed. `--again` leaves out only harmless
+ones whose function is the same; every other fault is tried with the present tests. `--suite cases` measures the cases with the programs, `--suite programs` the programs alone.
 
 The programs that run a line of the optimiser are nearly all of them, and one that notices nothing takes as long as the others. So
-for `regopt.py`, `asm_flow.py` and `asm_model.py`, all programs are compiled once with the unchanged compiler, in which every changed
-expression is evaluated beside the unchanged one (`tests/measure/probes.py`, 2 minutes for all faults of a file together). A fault
-is tried only with the programs in which its expression has had another value; in the others it cannot change anything.
+for the optimiser and the code generator (`FILES` in `tests/measure/probes.py`), all programs are compiled once with the unchanged compiler, in which
+every changed expression is evaluated beside the unchanged one (2 minutes for all faults of a file together): the largest part of it
+around the change that has no side effect (`PURE` lists the functions that can be called twice). A fault is tried only with the programs in which
+this value was different; in the others it cannot change anything.
 
 `tests/programs/` holds a fixed choice of generated programs: every n-th program of the 13 matrices of `generated_tests/combo`, 66
 programs of `generated_tests/flow/loopfuzz.py` and every 24th of `loopmix.py` (249 programs, written by
@@ -226,7 +245,7 @@ ideas of the shorter older tests became cases.
 
 ## Directory Structure
 
-```
+```text
 tests/
 ├── cases/            Files with many small cases (see above)
 ├── programs/         Programs judged by the reference interpreter (make_programs.py writes the generated ones)
@@ -235,6 +254,7 @@ tests/
 │                     check_model.py what the optimiser knows about the instructions (asm_model.py) against the simulator
 ├── check_reference.py   The compiler against the reference interpreter (cases, programs, random programs, matrices)
 ├── check_invariance.py  Changes of the cases that must not change their results
+├── check_statements.py  Every kind of value in every place of a statement, against the interpreter
 ├── check_damage.py      Damaged cases: an error with a place or code that the assembler accepts
 ├── certify.py        All checks before a release (make certify)
 ├── metrics.lst       Recorded size and speed of all cases and programs
@@ -248,11 +268,13 @@ Before running the tests you need:
 
 - **Python 3** (3.14 for the measuring tool) — to run the compiler and the tests
 - **cc65 toolchain** (`ca65`, `ld65`) — to assemble and link the generated code. Install via `apt-get install cc65` (Ubuntu/Debian),
-  `brew install cc65` (macOS), or from https://cc65.github.io/ (Windows)
-- **6502 simulator** — the runner imports it to execute the programs. Install it from https://github.com/Dushino/6502_simulator:
+  `brew install cc65` (macOS), or from <https://cc65.github.io/> (Windows)
+- **6502 simulator** — the runner imports it to execute the programs. Install it from <https://github.com/Dushino/6502_simulator>:
+
   ```bash
   pip install git+https://github.com/Dushino/6502_simulator.git
   ```
+
   A checkout next to the compiler (`../6502_cmd_line_simulator`) or in the folder of `ZAP_SIMULATOR` works as well. A simulator that
   does not count the cycles of taken branches is too old for the size and speed records; the runner says so.
 
@@ -280,12 +302,12 @@ python3 tests/certify.py --list     # the checks and their commands
 ```
 
 | Condition | Checks |
-|---|---|
+| --- | --- |
 | 1. every rule has a case for what it allows and for what it forbids | `run_cases.py --rules` |
 | 2. every message has a test, unreachable ones are `assert`s | `measure.py messages`, `check_messages.py` (the documented messages exist) |
 | 3. the expected values are confirmed by the interpreter | the cases, `check_reference.py programs`, `check_reference.py --all cases` (prints why a case cannot be compared: assembler, a result that depends on an address or on the order of evaluation) |
 | 4. every planted fault is noticed or harmless | `measure.py faults --suite cases` (300 faults, another sample in every run) |
-| 5. random programs find no difference | `check_reference.py --random` with every profile |
+| 5. random programs find no difference | `check_reference.py --random` with every profile, `check_statements.py` |
 | 6. no exception, no code that ca65 / ld65 reject | `check_damage.py`, `check_invariance.py` (also with small zero pages), `smallzp.py` |
 
 Then come the documentation (`check_docs.py`, `check_directives.py`), the fuzzers of `generated_tests/flow` and the matrices of

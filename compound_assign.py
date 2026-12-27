@@ -21,7 +21,8 @@ from dataclasses import replace
 from typing import Callable, cast
 
 from ast_nodes import AssignStmt, BinaryExpr, BinOp, CallExpr, DerefExpr, Expr, FieldAccess, Identifier, SubscriptExpr, UnaryExpr, UnOp
-from ast_walker import BUILTIN_CALLS, PART_BUILTINS, stmt_bodies, walk_expr
+from ast_walker import BUILTIN_CALLS, PART_BUILTINS, called_names, stmt_bodies
+from constants import enum_member
 from sema_expr import ExprTypeChecker
 from sema_types import ExprKind
 from symbols import SemType, Symbol
@@ -31,9 +32,7 @@ from write_analysis import WriteAnalysis
 # True when an expression calls a routine.
 def _calls_routine(e: Expr) -> bool:
     """LOW(), PEEK() … are not calls."""
-    found: list[str] = []
-    walk_expr(e, on_call_expr=lambda node: found.append(node.name.upper()))
-    return any(name not in BUILTIN_CALLS for name in found)
+    return bool(called_names(e) - BUILTIN_CALLS)
 
 
 class _Target:
@@ -56,31 +55,31 @@ class _Target:
     def place(self, e: Expr) -> Expr:
         """Only the indices and pointers in it are values."""
         if isinstance(e, SubscriptExpr):           # (the name of an array, a row and an array field are addresses: places)
-            return self._same(e, array=self.value_of(e.array), index=self.value_of(e.index))
+            return replace(e, array=self.value_of(e.array), index=self.value_of(e.index))
         if isinstance(e, FieldAccess):
-            return self._same(e, object=self.place(e.object))       # (behind ^. the object is a DerefExpr)
+            return replace(e, object=self.place(e.object))       # (behind ^. the object is a DerefExpr)
         if isinstance(e, DerefExpr):
-            return self._same(e, pointer=self.value_of(e.pointer))
+            return replace(e, pointer=self.value_of(e.pointer))
         return e
 
     # A value that the place depends on.
     def value_of(self, e: Expr) -> Expr:
         """Parts that could have another value the second time are stored."""
         if isinstance(e, CallExpr):
-            if e.name.upper() in PART_BUILTINS:
-                return e if e.name.upper() == "SIZEOF" else self._same(e, args=[self.value_of(a) for a in e.args])
+            if e.name in PART_BUILTINS:
+                return e if e.name == "SIZEOF" else replace(e, args=[self.value_of(a) for a in e.args])
             return self._store(e)
         if isinstance(e, BinaryExpr):
             if e.op in (BinOp.LAND, BinOp.LOR):
                 return self._store(e)                   # (the right side is not always evaluated; shorter than twice)
-            return self._same(e, left=self.value_of(e.left), right=self.value_of(e.right))
+            return replace(e, left=self.value_of(e.left), right=self.value_of(e.right))
         if isinstance(e, UnaryExpr):
-            return self._same(e, expr=self.place(e.expr) if e.op == UnOp.ADDROF else self.value_of(e.expr))
+            return replace(e, expr=self.place(e.expr) if e.op == UnOp.ADDROF else self.value_of(e.expr))
         if isinstance(e, Identifier):
             return self._store(e) if self._variable_changes(e) else e
         if isinstance(e, (SubscriptExpr, FieldAccess, DerefExpr)):
             t = self.tc.check(e)
-            if t.kind == ExprKind.ADDR or self._is_constant(e):
+            if t.kind == ExprKind.ADDR or enum_member(e, self.tc.symtab):
                 return self.place(e)                    # an address or an enum member
             volatile_pointer: bool = t.sem_type.is_pointer and self._root_is_volatile(e)
             if not volatile_pointer and (self.value_calls or self._root_is_volatile(e)):
@@ -88,23 +87,10 @@ class _Target:
             return self.place(e)
         return e
 
-    # The node with changed parts, or the node itself.
-    @staticmethod
-    def _same(e, **parts):
-        """Keeps the identity of unchanged nodes."""
-        return replace(e, **parts) if any(
-            any(a is not b for a, b in zip(new, getattr(e, k))) if isinstance(new, list) else new is not getattr(e, k)
-            for k, new in parts.items()) else e
-
     # Symbol of a variable or a constant.
     def _symbol(self, e: Identifier) -> Symbol:
         """Seen from the routine."""
         return self.tc.symtab.lookup(e.name, node=e)
-
-    # True for EnumName.Member.
-    def _is_constant(self, e: Expr) -> bool:
-        """Looks like a field of a variable."""
-        return self.tc._is_constant(e)
 
     # True when a value is read from volatile memory, from a port or through a volatile pointer.
     def _root_is_volatile(self, e: Expr) -> bool:
@@ -130,31 +116,24 @@ class _Target:
             return False            # an address (nothing writes a constant: may_write() knows it)
         if sym.is_volatile:         # (also a port and a variable at a fixed address)
             return not sym.type.is_pointer
-        if sym.proc_name and e.name.upper() not in self.writes.taken_locals:
+        if sym.proc_name and e.name not in self.writes.taken_locals:
             return False            # only recursion can change it (also a static one), and that would change the hidden variable, too
-        return self.value_calls and self.writes.may_write(e.name.lstrip(":"), sym, [AssignStmt(Identifier("_"), self.value)])
+        return self.writes.may_write(e.name, sym, [AssignStmt(Identifier("_"), self.value)])
 
 
 # Split the compound assignments of all routines whose target must not be evaluated twice.
-def evaluate_targets_once(routines: list, checker: Callable, writes: WriteAnalysis, stmt_src: dict[int, tuple]) -> set[int]:
-    """checker(routine) is its ExprTypeChecker.  Returns id() of the statements that continue the one
-    before (same position in the source)."""
-    continued: set[int] = set()
+def evaluate_targets_once(routines: list, writes: WriteAnalysis) -> None:
+    """The new statements have the position of the old one."""
     count = 0
 
     def split(stmts: list, tc: ExprTypeChecker, routine) -> None:
         """Nested statements first."""
-        nonlocal count
-        table = routine.symtab.local
-
         def declare(t: SemType) -> str:
             """Users cannot write names that begin with '_'."""
             nonlocal count
             count += 1
             name = f"_ONCE_{count}"
-            table._symbols[table._key(name)] = Symbol(
-                name=name, type=t, is_const=False, const_value=None, is_array=False, init=None,
-                proc_name=routine.ast.name)
+            routine.symtab.local.define(Symbol(name, t, proc_name=routine.ast.name))
             return name
 
         n = 0
@@ -172,15 +151,9 @@ def evaluate_targets_once(routines: list, checker: Callable, writes: WriteAnalys
             new = [AssignStmt(Identifier(name, line=st.line, col=st.col, filename=st.filename), value, line=st.line, col=st.col,
                               filename=st.filename) for name, value in target.stored]
             new.append(replace(st, lhs=lhs, rhs=replace(st.rhs, left=lhs)))
-            for part in new:
-                if id(st) in stmt_src:
-                    stmt_src[id(part)] = stmt_src[id(st)]
-            continued.update(id(part) for part in new[1:])
             stmts[n - 1:n] = new
             n += len(new) - 1
 
     for routine in routines:
-        if getattr(routine.symtab, "local", None) is not None:
-            writes.enter(routine)
-            split(routine.ast.body, checker(routine), routine)
-    return continued
+        writes.enter(routine)
+        split(routine.ast.body, ExprTypeChecker(routine.symtab), routine)

@@ -224,6 +224,34 @@ proc main()
 end
 ;; error 5:11: Constant value with 71 bits does not fit in LONG
 
+;; case constant-with-1024-bits  rule: CONST-11
+; The longest number of a constant expression; 0 can be shifted by any count.
+byte b = (1 << 1023) >> 1022
+byte c = 5 + (0 << $FFFFFFFF)
+proc main()
+end
+;; expect b = 2, c = 5
+
+;; case constant-with-1025-bits  rule: CONST-11
+; Also when only a part of the number is used.
+byte b = (1 << 1024) >> 1022
+proc main()
+end
+;; error 2:13: A number in a constant expression has more than 1024 bits
+
+;; case product-with-more-than-1024-bits  rule: CONST-11
+long l
+proc main()
+    l = l + (1 << 1000) * (1 << 100) * 0
+end
+;; error 3:25: A number in a constant expression has more than 1024 bits
+
+;; case count-that-would-need-all-memory  rule: CONST-11
+const byte ^names = 1 << 99 << $FFFFFFFF
+proc main()
+end
+;; error 1:29: A number in a constant expression has more than 1024 bits
+
 ;; case whole-memory  rule: ARR-12
 ; The largest array, and only at the address 0.
 byte memory[65536] @$0000
@@ -488,3 +516,18 @@ proc main()
     b = Place.FAR / ((-5 >> 7) | 1)
 end
 ;; expect b = 128
+
+;; case complement-of-the-largest-number-as-a-condition  rule: CONST-12, IF-3
+; it is 0 in 32 bits
+byte b, c, n
+long l
+proc main()
+    b = 0 c = 0 n = 0
+    if ~$FFFFFFFF b = 1 else b = 2 end
+    for l = ~$FFFFFFFF to 2 n += 1 end
+    switch ~$FFFFFFFF
+        case 0
+            c = 3
+    end
+end
+;; expect b = 2, c = 3, n = 2, l = 2

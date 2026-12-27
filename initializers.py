@@ -12,7 +12,7 @@ the places of the values from it."""
 from math import prod
 from typing import Any, Sequence, TypeGuard, cast
 
-from ast_nodes import Expr, ExprInit, IntLiteral, ListInit, StringInit, StringLiteral
+from ast_nodes import Expr, IntLiteral, ListInit, StringLiteral
 from errors import SemanticError
 from symbols import SemType, StructInfo, StructRegistry
 
@@ -23,7 +23,7 @@ Slot = tuple[int, SemType, Expr]
 # A string in a list for BYTE elements: the characters of a row, not an address.
 def _is_row(value: Any, t: SemType) -> TypeGuard[StringLiteral]:
     """For other types it is the address of the text."""
-    return isinstance(value, StringLiteral) and t.base.upper() == "BYTE" and not t.is_pointer
+    return isinstance(value, StringLiteral) and t.is_byte
 
 
 # True for a list with one list per element of the first dimension, False for a list of all values.
@@ -38,9 +38,9 @@ def _is_nested(init: ListInit, dims: Sequence[int | None], t: SemType) -> bool:
 
 
 # Size of the first dimension of an array declared with [].
-def first_dimension(init: ListInit | StringInit, dims: Sequence[int | None], t: SemType) -> int:
+def first_dimension(init: ListInit | StringLiteral, dims: Sequence[int | None], t: SemType) -> int:
     """The other dimensions are known; a string gives only the size of an array with one dimension."""
-    if isinstance(init, StringInit):
+    if isinstance(init, StringLiteral):
         return len(init.value) + 1                  # with its 0
     if _is_nested(init, dims, t):
         return len(init.values)
@@ -81,7 +81,7 @@ def init_slots(init: Any, t: SemType, dims: Sequence[int] | None, registry: Stru
         step = t.width * prod(rest)
         return [slot for k, v in enumerate(init.values) for slot in init_slots(v, t, rest, registry, offset + k * step)]
 
-    if t.is_struct and not t.is_pointer:
+    if t.is_struct_value:
         info = t.struct_info
         assert info is not None
         if not isinstance(init, ListInit):
@@ -93,8 +93,6 @@ def init_slots(init: Any, t: SemType, dims: Sequence[int] | None, registry: Stru
         return [slot for f, v in zip(info.fields, init.values)
                 for slot in init_slots(v, registry.element_type(f), f.array_sizes, registry, offset + f.offset)]
 
-    if isinstance(init, ExprInit):
-        init = init.expr
     if not isinstance(init, Expr):
         raise SemanticError("Initializer of a scalar must be an expression", node=init)
     return [(offset, t, init)]
@@ -105,7 +103,7 @@ def _union_slots(init: ListInit, info: StructInfo, registry: StructRegistry, off
     """The value belongs to the first field or to the one that the list names: { .FIELD = value }."""
     if len(init.values) != 1:
         raise SemanticError(f"Union '{info.name}' takes one value, for its first field or for a named one {{ .FIELD = value }}", node=node or init)
-    f = info.get_field(init.field.upper()) if init.field else info.fields[0]
+    f = info.get_field(init.field) if init.field else info.fields[0]
     if f is None:
         raise SemanticError(f"Union '{info.name}' has no field '{init.field}'", node=init)
     t, dims = registry.element_type(f), f.array_sizes

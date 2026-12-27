@@ -17,12 +17,11 @@ import re
 from dataclasses import replace
 from typing import Any, Iterator, cast
 
-from ast_nodes import (AsmBlock, CallExpr, CallStmt, Declaration, EnumDecl, FuncDecl, Identifier, Program, ProcDecl,
+from ast_nodes import (AsmBlock, CallExpr, CallStmt, Declaration, EnumDecl, Identifier, Program, RoutineDecl,
                        StructDef, TypeNode)
-from ast_walker import transform_tree
+from ast_walker import all_names, transform_tree
 from errors import SemanticError, internal_names
 
-_KINDS = {EnumDecl: 'enum', ProcDecl: 'procedure', FuncDecl: 'function'}
 
 
 # Global identifiers of a program or of one file.
@@ -31,11 +30,11 @@ def _global_names(program: Program) -> Iterator[tuple[str, str, Any, bool]]:
     for d in list(program.decls) + list(program.procs):
         if isinstance(d, Declaration):
             for x in d.declarators:
-                yield x.name.upper(), 'variable', x, d.noexport
+                yield x.name, 'variable', x, d.noexport
         elif isinstance(d, StructDef):
-            yield d.name.upper(), 'union' if d.is_union else 'struct', d, d.noexport
-        elif type(d) in _KINDS:
-            yield d.name.upper(), _KINDS[type(d)], d, d.noexport
+            yield d.name, 'union' if d.is_union else 'struct', d, d.noexport
+        elif isinstance(d, (EnumDecl, RoutineDecl)):
+            yield d.name, 'enum' if isinstance(d, EnumDecl) else d.kind, d, d.noexport
 
 
 # A name must not be declared twice in the whole program.
@@ -49,10 +48,20 @@ def check_global_names(program: Program) -> None:
     for *_, name, kind, node in sorted(found, key=lambda x: x[:3]):
         if name not in first:
             first[name] = kind
-        elif first[name] == kind and kind not in ('struct', 'union'):
-            raise SemanticError(f"{kind.capitalize()} '{node.name}' already defined", node=node)
-        elif not {first[name], kind} <= {'struct', 'union'}:        # two of these: StructRegistry.define()
-            raise SemanticError(f"{kind.capitalize()} '{node.name}' conflicts with existing {first[name]}", node=node)
+        else:
+            raise SemanticError(f"{kind.capitalize()} '{node.name}' already defined" if first[name] == kind
+                                else f"{kind.capitalize()} '{node.name}' conflicts with existing {first[name]}", node=node)
+
+
+# A name that nobody uses, like the wanted one.
+def new_name(wanted: str, taken: set[str]) -> str:
+    """Numbered when it is taken; it is taken then."""
+    name, n = wanted, 1
+    while name in taken:
+        n += 1
+        name = f"{wanted}{n}"
+    taken.add(name)
+    return name
 
 
 # Internal names for private names that exist in another file, too.
@@ -68,9 +77,7 @@ def separate_private_names(modules: list) -> None:
         for name, _, _, noexport in _global_names(m.program):
             private = m.is_module and noexport and owners.get(name, {}).get(m.filepath, True)
             owners.setdefault(name, {})[m.filepath] = private
-        taken |= {d.name.upper() for r in m.program.procs if isinstance(r, (ProcDecl, FuncDecl)) for d in _local_nodes(r)}
-        taken |= {s.upper() for s in m.defined_symbols}
-    taken |= owners.keys()
+        taken |= all_names(m.program.decls, m.program.procs) | set(m.defined_symbols)
     renames: dict[str, dict[str, str]] = {}         # file → name: internal name
     for name, files in owners.items():
         private = [f for f, p in files.items() if p]
@@ -81,13 +88,8 @@ def separate_private_names(modules: list) -> None:
         names = renames.get(m.filepath, {})
         module = re.sub(r'\W', '_', m.module_name or '', flags=re.ASCII).upper()
         for name in names:
-            new, n = f"{name}__{module}", 1
-            while new in taken:
-                n += 1
-                new = f"{name}__{module}{n}"
-            taken.add(new)
-            names[name] = new
-            internal_names[new] = name
+            names[name] = new_name(f"{name}__{module}", taken)
+            internal_names[names[name]] = name
         if names:
             _rename_globals(m, names)
 
@@ -100,60 +102,40 @@ def _local_nodes(routine) -> list:
 
 # Change the names of global identifiers and every use of them in one file.
 def _rename_globals(m, names: dict[str, str]) -> None:
-    """names: upper case → internal name.  The debug maps of the file follow."""
-    program, debug = m.program, m.program.debug
+    """names: upper case → internal name."""
+    program = m.program
     label = re.compile(r'"[^"\n]*"|(?<![\w$@.])_(' + '|'.join(map(re.escape, names)) + r')(?!\w)', re.IGNORECASE)
 
     def asm(text: str) -> str:
         """Labels _NAME and _NAME$LOCAL in assembly; strings stay."""
         return label.sub(lambda x: '_' + names[x[1].upper()] if x[1] else x[0], text)
 
-    def renamed(node, hidden: set[str], moved: list):
+    def renamed(node, hidden: set[str]):
         """A tree with the new names; hidden: names that mean a parameter or a local variable there."""
         def fn(n):
             if isinstance(n, AsmBlock):
                 text = asm(n.text)
                 return replace(n, text=text) if text != n.text else None
             if isinstance(n, TypeNode):
-                return replace(n, base=names[n.base.upper()]) if n.base.upper() in names else None
-            if isinstance(n, (CallExpr, CallStmt)) or isinstance(n, Identifier) and n.name.upper() not in hidden:
-                return replace(n, name=names[n.name.upper()]) if n.name.upper() in names else None
+                return replace(n, base=names[n.base]) if n.base in names else None
+            if isinstance(n, (CallExpr, CallStmt)) or isinstance(n, Identifier) and n.name not in hidden:
+                return replace(n, name=names[n.name]) if n.name in names else None
             return None
-        return transform_tree(node, fn, moved)
+        return transform_tree(node, fn)
 
-    def top(node, moved: list):
+    def top(node):
         """One declaration or routine of the file."""
-        if isinstance(node, (ProcDecl, FuncDecl)):
-            hidden = {x.name.upper() for x in _local_nodes(node)}
-            parts = {part: renamed(getattr(node, part), hidden, moved) for part in ('locals', 'body')}
-            parts['params'] = renamed(node.params, set(), moved)        # default values: global names
-            if isinstance(node, FuncDecl):
-                parts['ret_type'] = renamed(node.ret_type, set(), moved)
+        if isinstance(node, RoutineDecl):
+            hidden = {x.name for x in _local_nodes(node)}
+            parts = {part: renamed(getattr(node, part), hidden) for part in ('locals', 'body')}
+            parts |= {part: renamed(getattr(node, part), set()) for part in ('params', 'ret_type')}       # default values: global names
             node = replace(node, asm_body=asm(node.asm_body), **parts)
         else:
-            node = renamed(node, set(), moved)
+            node = renamed(node, set())
         if isinstance(node, Declaration):
-            return replace(node, declarators=[replace(x, name=names.get(x.name.upper(), x.name)) for x in node.declarators])
-        name: str = getattr(node, 'name', '').upper()
+            return replace(node, declarators=[replace(x, name=names.get(x.name, x.name)) for x in node.declarators])
+        name: str = getattr(node, 'name', '')
         return replace(cast(Any, node), name=names[name]) if name in names else node
 
-    moved: list[tuple[Any, Any]] = []
-    program.decls = [top(d, moved) for d in program.decls]
-    program.procs = [top(p, moved) for p in program.procs]
-    m.declarations, m.top_level_items = program.decls, list(program.procs)
-    m.procedures = [p for p in program.procs if isinstance(p, ProcDecl)]
-    m.functions = [p for p in program.procs if isinstance(p, FuncDecl)]
-
-    stmt_src: dict = debug['stmt_src']
-    for new, info in [(new, stmt_src.pop(id(old))) for old, new in moved if id(old) in stmt_src]:
-        stmt_src[id(new)] = info
-    for key in ('global_decl_src', 'proc_src', 'local_decl_src'):
-        debug[key] = {_renamed_key(k, names): v for k, v in debug[key].items()}
-
-
-# Key of a debug map: a global name, or (routine, local variable).
-def _renamed_key(key, names: dict[str, str]):
-    """The same key when its global name does not change."""
-    if isinstance(key, tuple):
-        return (names.get(key[0].upper(), key[0]), *key[1:])
-    return names.get(key.upper(), key)
+    program.decls = [top(d) for d in program.decls]
+    program.procs = [top(p) for p in program.procs]

@@ -5,6 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ---
 
 ## Git Rules — STRICT
+
 - NEVER run `git push` under any circumstances
 - NEVER run `git push --force`
 - NEVER run `git revert`
@@ -13,6 +14,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Always ask for explicit user approval before any git operation
 - The user makes the commits. After every finished step propose a commit message in the report: only keywords that say what was solved, in English like the existing history, no prose
 - A numbered step or part names both numbers in its commit message: `step 20 of 20`, `planted faults part 5 of 12`, not `step 20` or `part 5`. The total comes from the plan (TEST_PLAN.md, ToDo.md …); when the plan changes, write the new total there and use it from then on
+- The last but one step before every commit: all `*.md` files have to be without errors and warnings of markdownlint. Check all of them, not only the
+  changed ones, correct what is found, and check again (rules: `.markdownlint.jsonc`, the same as in VS Code):
+  `git ls-files -co --exclude-standard '*.md' | xargs npx --yes markdownlint-cli2`.
+  `--fix` only for the form (blank lines, spaces at the end of a line): MD037 and MD038 usually mean a code span that is not closed or a `*`, `_`
+  or `$` outside of code, and have to be corrected by hand
+- The last step before every commit: `make pdf` writes the PDF files of all `docs/*.md` that are newer than their PDF file (`make_pdf.js`, the VS Code
+  extension Markdown PDF without the editor); they belong to the commit. After it no `docs/*.md` may change, otherwise repeat both steps
 
 When you see `git push` in the user's prompt, STOP and ask for clarification. Do NOT interpret "push" as a command to push code. Treat "push" as a keyword that requires explicit confirmation. If you are unsure about any git operation, refuse to perform it.
 
@@ -56,6 +64,9 @@ make cases CASES="initializers:string*"
 # Everything before a release: the conditions of chapter 2 of TEST_PLAN.md, matrices, fuzzers, random programs, planted faults
 make certify                    # several hours; QUICK=1: about 20 minutes; CHECKS="rules random": some checks
 
+# PDF files of docs/*.md that are older than their .md file (`make -B pdf`: all of them)
+make pdf
+
 # Clean all generated artefacts
 make clean
 ```
@@ -67,6 +78,7 @@ Compiler flags: `-6502` (target 6502 vs default 65c02), `-O1` (peephole optimisa
 ## Test System
 
 ### Cases
+
 `tests/cases/*.zap`: many small programs in one file, each with `;; case NAME  rule: ID` in front of it and `;; expect n = 3`,
 `;; error 4:9: message` or `;; warning …` lines (also `;; code`, `;; writes`, `;; irq`, `;; file`). `tests/run_cases.py` runs them in 4
 variants, `tests/check_runner.py` checks the runner.
@@ -75,14 +87,17 @@ reference. The runner also reports variables that are read before they have a va
 The rules of the language have numbers in `tests/RULES.md`; a change of the language changes the reference, the rule and its cases.
 `python3 tests/run_cases.py --rules [AREA …]` prints the rules without a case. `tests/zapref/` is the reference interpreter, written from the
 documentation only (never copy or import anything of the compiler); `python3 tests/check_reference.py` compares it with the compiler
-(cases, the programs of `tests/programs`, `--random N` programs; `--profile loops|switch|flow` gives loops over
-large arrays, large switch statements or deep branches with calls more weight). Run it after changing the language, the checks or the code generation. `TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
+(cases, the programs of `tests/programs`, `--random N` programs; `--profile loops|switch|flow|parts` gives loops over
+large arrays, large switch statements, deep branches with calls or `low()` … `highw()` as operands more weight; `--profile constants` puts one constant expression into one place,
+20000 programs a minute: run it after changing `constfold.py`, `constants.py` or a check of constants). Run it after changing the language, the checks or the code generation. `TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
 `python3 tests/check_invariance.py [--change NAME] [CASES]` (~2 min) changes every case that runs in ways that must not change its
 values (other names, also those of the compiler; another zero page; dead code; main in a procedure; the declarations in an included
 file, a module or in reverse order; constants and numbers as variables) and runs it in all 4 variants; run it after changing names,
 the placement of variables or the code generation. A name that the compiler invents for a hidden variable starts with `_` (a user's
 name cannot). The runner compiles a case without `-cfg` / `-ZPSTART` with `-cfg cfg/my_atari.cfg`, the configuration it links with.
 `--zpstart 0x82,180,205,225,240` gives the change `zero-page` several starts.
+`python3 tests/check_statements.py [GROUP] [--count N] [--seed S]` (all: ~6 min) puts every kind of value into every place of a statement (groups `loops`, `places`,
+`assignments`, `operators`) and compares verdict and values with the interpreter; run it after changing the semantic analysis, constants or addresses.
 `python3 tests/check_damage.py [--count N] [--seed S] [CASES]` (~15 s) deletes, doubles, exchanges or replaces tokens of the cases: an
 error with a place or code that ca65 / ld65 accept, never a Python exception; differences with the interpreter are listed. Run it
 after changing the parser or the checks.
@@ -95,16 +110,18 @@ choice of programs of the matrices, of loopfuzz.py and of loopmix.py judged by t
 optimiser, with size and executed instructions in `tests/metrics-asmfuzz.lst`; `tests/programs/make_programs.py` writes them again after a generator changed). Harmless ones go into `tests/measure/harmless.lst` with the reason.
 
 ### Programs judged by the interpreter
+
 `tests/programs/*.zap` have no expected values: `check_reference.py programs` (part of `make tests`) compiles them in all 4 variants
 and compares every variable with the reference interpreter, on a memory with zeros. `make_programs.py` writes the programs of the
 matrices, loopfuzz.py and loopmix.py again after a generator changed; the files `older-NNN-name.zap` are the long programs of the
 retired older tests and are never written again.
 
 ### Four variants per program
+
 Every case and program is compiled four ways; all four must pass:
 
 | Variant | Flags |
-|---|---|
+| --- | --- |
 | `default` | *(none — 65c02, no opt)* |
 | `6502` | `-6502` |
 | `O1` | `-O1` |
@@ -114,10 +131,11 @@ The runner (`tests/run_cases.py`): compile → assemble (ca65) → link (ld65, `
 the same process) → compare the variables with `;; expect`; for an error case the messages, with line and column.
 
 ### Matrices checked against a model
+
 Run the matching one after changing code generation (all 4 variants, results computed in Python):
 
 | Command (in `generated_tests/combo/`) | Checks |
-|---|---|
+| --- | --- |
 | `combo.py [context]` | 205 BYTE/WORD/LONG expressions in 30 contexts |
 | `combo.py --truth [--leaves]` | truth values (`if e`, `!e`, `e == 0`, `if f()`); run it also with `COMBO_VARS=1` and `2` |
 | `combo.py --leaves [context]` | the same expressions with calls, elements, dereferences and fields as operands |
@@ -154,12 +172,13 @@ loops over arrays against a model in Python, ~3/s), `loopmix.py` (every combinat
 elements in one statement, ~8 min) and `check_loops.py`.
 Run after changing temporaries, slots, runtime routines or `interrupts.py`: `irqfuzz.py [seed] [count]`
 (programs interrupted at random instructions, ~1/s).
-Size and cycles of the cases and programs are recorded in `tests/metrics.lst`: a case that gets larger or slower fails in `make tests`.
-`make metrics` also measures the programs and shows the sums and the largest differences, `make metrics ACCEPT=1` records new values; do it only when the loss is intended and say it in the report.
+Size and cycles of the cases and programs are recorded in `tests/metrics.lst`: a case or program that gets larger or slower fails in `make tests`.
+`make metrics` shows the sums and the largest differences, `make metrics ACCEPT=1` records new values; do it only when the loss is intended and say it in the report.
 Run after changing what is placed in zero page: `smallzp.py` (the programs of tests/programs with zero pages of
 different sizes against the interpreter) and `tests/check_invariance.py --change zero-page --zpstart 0x82,180,205,225,240`.
 
 ### Rules for new tests
+
 - New regression tests are cases in `tests/cases/`, with a rule number and expected values written from the rule.
 - A case that expects an error states the complete message with line and column.
 - Temporary/development files go in the scratchpad of the session or in `generated_tests/`, not in the project root.
@@ -172,77 +191,95 @@ A traditional multi-phase pipeline in Python, targeting ca65 assembly for 6502/6
 
 ### Pipeline
 
-```
+```text
 Source text
   │
-  ├─ tokenizer.py       Lexical analysis → token stream
-  ├─ preprocessor.py    .define / .ifdef / .endif
-  ├─ parser.py          Recursive-descent → frozen-dataclass AST
-  ├─ module_system.py   .include resolution, merged Program AST
+  ├─ module_system.py   reads every file once, .include / .module, merged Program AST; for every file:
+  ├─ preprocessor.py    .define / .ifdef / .endif → the lines that stay
+  ├─ tokenizer.py       one regular expression for every kind of token
+  ├─ parser.py          Recursive-descent → frozen-dataclass AST (RoutineDecl: procedure or function)
   ├─ module_names.py    one name = one identifier; internal names for #NOEXPORT names of modules
   ├─ routine_copies.py  #COPY: own copies of routines for the interrupt handlers that call them
   │
-  ├─ sema.py            Declarations, structs, enums (DeclarationAnalyzer)
-  ├─ sema_routine.py    Procedures and functions: signatures, parameters, locals, bodies, calls, results
-  ├─ sema_expr.py       ExprTypeChecker — computes BYTE/WORD/LONG for every expr
+  ├─ sema.py            Declarations: structs, enums, variables, constants
+  ├─ sema_routine.py    Procedures and functions: signatures, parameters, locals, statements, definite assignment
+  ├─ sema_expr.py       ExprTypeChecker — type, kind and constant value of every expression
+  ├─ sema_shared.py     Values for their places, targets of assignments, ports, calls
   ├─ initializers.py    Which value of an initializer belongs to which element or field (sema and codegen)
   │
-  ├─ constsubst.py      Replace const references with literals
-  ├─ constfold.py       Fold compile-time arithmetic
+  ├─ constants.py       Values of constant expressions and of the names in them
+  ├─ constfold.py       Fold compile-time arithmetic; x / 8 → x >> 3, x % 8 → x & 7
   │
   ├─ compound_assign.py The target of `a[f()] += 1` is evaluated once (hidden variables _ONCE_n)
-  ├─ codegen_expr.py    Code generation (~10 k lines — see below)
+  ├─ codegen_expr.py    Code generation (~4000 lines — see below)
   ├─ codegen_loops.py   FOR / WHILE / REPEAT, hidden pointers of arrays in loops
   ├─ interrupts.py      Own temporaries and slots for code that runs in interrupts
   ├─ write_analysis.py  What can change a variable (assignments, calls, pointers, interrupts)
+  ├─ storage.py         Places of the variables: zero page or BSS
+  ├─ runtime.py         Texts of the runtime routines
   │
   ├─ regopt.py          -O1 only: value tracking and liveness of registers, flags and memory;
-  │                     alternates with CodeGen.peephole_optimize (control flow only)
+  │                     alternates with jumps.py (control flow only)
   ├─ asm_flow.py        used by regopt: control flow graph, what routines do (call tree),
-  │                     values across labels, loops; asm_model.py: one instruction
+  │                     values across labels, loops, tail calls; asm_model.py: one instruction
   ├─ asm_blocks.py      hides user ASM blocks from the text passes
-  ├─ jump_threading.py  } post-process generated assembly
-  └─ label_cleanup.py   }
+  └─ jumps.py           jumps, branches, unreachable code, unused labels (always; last pass finish_jumps)
 ```
 
 ### codegen_expr.py internals
 
 This is the largest and most complex file. Key concepts:
 
+- **Routines**: `AnalyzedRoutine` (`sema_routine.py`) is a procedure (`ret_type` None) or a function; `gen_routine()` and every analysis treat both alike.
+- **Lines**: only `emit()`; it adds the prefix `__` to temporaries and runtime routines. Text of the user (ASM blocks, strings, comments) never goes through these replacements.
+- **Walking the AST**: only `ast_walker.nodes()` and the functions made of it (`variable_names`, `symbols_in`, `called_names` …); no analysis of its own recursion.
 - **Result registers**: byte → `A`; word/pointer → `A` (low) + `X` (high); 32-bit → `MATH0`…`MATH0+3`.
 - **MATH scratch**: `MATH0`/`MATH1` are 4-byte zeropage slots used by all 32-bit routines. `MATH_STACK` saves/restores them during nested expressions.
-- **`assign_target_type`** (CodeGen field): carries the LHS type into expression codegen. With a LONG target the whole arithmetic tree is computed in 32 bits. ADD/SUB promotion is symmetric: a BYTE `+`/`-` in any wider context (WORD/LONG target, element, field, argument, return value, pointer offset, array index, WORD-typed operand) is computed in that width, so carry and borrow both reach the high bytes.
-- **`force_word_result`**: forces 16-bit evaluation (preserves carry to bit 15) without widening to 32 bits.
-- **`_gen_in_context(expr, target, suppress_x, force_word)`**: sets these flags (and `suppress_byte_return_x`), calls `gen_expr()` and restores them;
-  the only call of `gen_expr()` outside of itself. `_gen_operand()`, `_gen_byte_value()`, `_gen_index_value()`, `_gen_own_width()` use it.
-- **`_gen_binary`** → `_gen_inline_alu` (8/16-bit `+ - & | ^`, inline), `_gen_shift`, `_gen_mul_div_const` / `_gen_mul_div_16`, `_gen_math_binop` (32-bit). Operands are evaluated by `_gen_operand(expr, wide)`.
+- **`gen_value(expr, width)`**: the only way to compute a value: its low 1, 2 or 4 bytes → A, A/X, MATH0. The place that needs the value gives the
+  width; there is no state for it. `_computed_width()` says in how many bytes `+ - * …` are computed (`/ % >>` need all bytes of their
+  operands), `_width(expr)` how many bytes a value has. `gen_value(e, 2)` sets X, behind `gen_value(e, 1)` it is undefined.
+- **`_gen_binary`** → `_gen_alu` (8/16-bit `+ - & | ^`, inline), `_gen_pointer_arithmetic`, `_gen_shift`, `_gen_mul_const` / `_gen_mul_div_16`,
+  `_gen_long` (32-bit). `_gen_operands()` decides which operand stays in memory and which one waits.
 - **`_gen_with_saved_left`**: keeps a value while other code runs. It generates that code first and uses TMP1 only when the code neither mentions TMP1 nor calls anything, else the CPU stack. Never assume that a temporary survives an expression: use this function.
-- **`_analyse_location` / `_gen_location`**: the only address computation for elements, fields and `p^` (load and store): label or pointer + offset + Σ index × scale. Indices are evaluated first, so they may contain calls.
+- **`_analyse_location` / `_gen_location`**: the only address computation for elements, fields and `p^` (load and store, also for the elements of small arrays with their index in X or Y): label or pointer + offset + Σ index × scale. Indices are evaluated first, so they may contain calls. The only store: `_gen_memory_store()` → `_store_at()`.
 - **`SemType.is_long` / `pointee_size`**: use these instead of `base == "LONG"` (a `long ^` is a 16-bit value) and instead of computing the pointer scale by hand.
 - **Temporaries**: write `TMP0`, `MATH0` … and `JSR ADD32` as always; `gen_routine()` renames them for code of interrupt handlers (`__IRQn_TMP0`). Never build such a name by hand after the code was generated; use `_temp_name()`.
 - **Loop pointers** (`codegen_loops.py`): `plan()` runs before the variables get addresses, `location()` is asked by `_gen_location` first, `gen_index_assign()` moves the pointers at every assignment to their index variable. Ask `cg.writes.may_write()` whether a loop changes a variable; never guess it from the statements.
-- **`_gen_store_value(lhs_t, rhs, rhs_t)`**: the single RHS evaluation path — assignments, array elements, struct fields, `ptr^ =`, return values (`ReturnStmt`) and arguments (`_gen_arg_value`, used by `_emit_call_args` for register, stacked and memory parameters). Result: BYTE → A, WORD/pointer → A/X, LONG → MATH0. An expression is evaluated in max(target width, widest operand); narrowing to the target is used only when it cannot change the low bytes (no LONG operand, no `/ % >>`).
-- **`_gen_math_binop(expr, lt, rt, width)`**: 32-bit operations in MATH0/MATH1 (and the entry for `* / %`). The left value waits in MATH_STACK, or on the CPU stack when the right operand contains a call (MATH_STACK has fixed offsets that a callee would overwrite).
+- **32 bits**: `_gen_long()` puts its result into MATH0; a value stays where it is until it is used: only `_gen_beside_long()` keeps one while other
+  code runs (in MATH0 when that code does not use it, else in MATH_STACK, beside a call on the CPU stack: MATH_STACK has fixed offsets that a
+  callee would overwrite), `+ - & | ^` and comparisons take their operands from there. `l = a + b` with a computed operand stores every byte of the
+  result into the variable at once (`_gen_long_in_place()`).
+- **Addresses**: `_gen_address(where, dest)` computes an address that `_analyse_location()` / `_analyse_pointer()` took apart, into A/X or a pointer; also for
+  `@x`, `p + n` and the hidden pointers of loops.
+- **label+off**: ask `can_link()` before a constant goes into the address of a label: in zero page `label-240` is below 0 and `label+200` above $FF, ld65 rejects both.
+- **`high()` of a byte** is 0 in every byte of an operand (`#$00`) and is not folded: a condition for "this is a constant 0" has to hold for it, too.
+- **Volatile**: a volatile value is read with all its bytes, also when fewer are wanted (VOL-1). `_direct_operand(…, whole)` and
+  `_wide_operand_bytes(…, allow_volatile)` give None when the caller would leave out bytes.
 - **Byte-wise code for WORD / LONG** (`_try_wide_assign` → `_prepare_operands`): copies, `+ - & | ^` and constant shifts without
-  MATH0, also behind pointers (`_pointed_bytes`). A byte is stored before the next one is read: ask `_bytes_can_be_moved()`
-  (pointer to the destination, `p = p^.next`, locals that share a place: compare `Symbol.shared_slot`, not names).
+  MATH0, also behind pointers. `_wide_operand_bytes()` is the only place that gives the bytes of a value in memory. A byte is stored before
+  the next one is read: ask `_bytes_can_be_moved()` (parts of a union, `p = p^.next`, locals that share a place: compare `_storage()`, not names; a pointer
+  into the middle of a value that is read is undefined, as in C).
 - **8/16-bit comparisons**: only `_emit_narrow_compare()` / `_emit_direct_compare()`. Never park a value in `MATH_STACK` while code
   that may call something runs; `_gen_with_saved_left()` decides.
 - **Copies of blocks** (structs, arrays, initial values): only `_emit_block_copy()`.
 - **Values of a list and arguments that have to wait**: on the CPU stack, only with `_push_value()` / `_push_struct()` / `_push_slots()` and
   `_pop_bytes()` / `_pop_to_label()`. Never in a hidden variable: those are static, and a recursive call overwrites them. Ask `_may_run(expr, routine)`
   whether evaluating something can run a routine again (its parameters, locals and result have fixed addresses).
-- **Constants**: `sema.eval_const_expr()` is the only evaluator for places that need a constant (const, enum, array size, address, case); `constfold.eval_binary` shares the operators. `IntLiteral.complement` marks the result of `~`: take its value with `const_value(lit, width)`. A negative literal has ones in all higher bits — never zero-extend it from its type.
+- **Constants**: `constants.eval_const_expr()` is the only evaluator for places that need a constant (const, enum, array size, address, case); `constfold.eval_binary` shares the operators. `IntLiteral.complement` marks the result of `~`: take its value with `const_value(lit, width)`. A negative literal has ones in all higher bits — never zero-extend it from its type. A constant with `/ % >>` of a negative number has the value `constfold.Pending` until the width of the whole expression is known (`value_in()`); it wraps as at run time.
 - **`sema_shared.check_stored_value()`**: the only check of a value for its place (assignment, argument, default, result, list, `poke`, start
   of `for`): a constant has to fit, an address does not fit into a BYTE. Generators of random programs must not write such constants.
-- **`initializers.init_slots`** / `_emit_init_value`: the only assignment of initializer values to memory; sema checks with the same
+- **`initializers.init_slots`** / `_gen_slot`: the only assignment of initializer values to memory; sema checks with the same
   function, so a wrong form must never be found only by the code generator.
 - **Default arguments** are filled into the AST by `compiler_pipeline._fill_default_args`; codegen never sees a missing argument.
-- **`_volatile_access`**: set while code for data behind a `volatile` pointer, `PEEK` or `POKE` is emitted; `emit()` then marks indirect accesses with `; volatile access` for regopt.
+- **Elements behind pointers**: `p[i]` is `(p + i)^` behind the checks (`_elements_behind_pointers()`); a `SubscriptExpr` in the analyses and in codegen
+  is always an element of an array or of an array field, and `root_name(target)` is the variable that an assignment writes (None: behind a pointer).
+- **`_volatile_access`**: set (`_marked()`) while code that reads volatile data (also behind a pointer) or for `PEEK` is emitted; `emit()` then marks indirect accesses with `; volatile access` for regopt.
+  A volatile target of an assignment needs no mark: the optimiser never leaves out a store through a pointer.
 
 ### Key data structures
+
 - `ast_nodes.py` — frozen dataclasses for every AST node.
-- `symbols.py` — `SymbolTable`, `Symbol`, `SemType` (base `BYTE`/`WORD`/`LONG`/struct/enum + `is_pointer`, `is_array`, `is_const`).
+- `symbols.py` — `SymbolTable` (variables, `structs`, `enums`, `routines`; every scope knows `top` and `local`), `Symbol`, `SemType` (base `BYTE`/`WORD`/`LONG`/struct + `is_pointer`; `is_byte`, `is_long`, `is_struct_value`, `width`, `pointer`, `pointee`).
 - `sema_types.py` — `ExprKind` (VALUE vs ADDR) + `ExprType` (SemType + kind).
 - `errors.py` — `CompileError`; `print_error()` formats source-location-aware messages.
 
@@ -258,16 +295,16 @@ This is the largest and most complex file. Key concepts:
 ## Findings — write them down first
 
 When you find a bug, a gap in the tests, or anything that is missing while you work on something
-else: **first write it into `ToDo.md`, then solve the items one by one.** This also holds for things
+else: **first write it into `ToDo.md` (`- [ ] …`), then solve the items one by one.** This also holds for things
 that you want to fix right away, and for suspicions that still have to be checked. Tick an item off
-(`[x]` … DONE date) only when it is solved and tested. The aim is that nothing that was found once is forgotten.
+(`- [x]` … DONE date) only when it is solved and tested. The aim is that nothing that was found once is forgotten.
 
 ---
 
 ## After Every Change
 
 | What changed | What to update |
-|---|---|
+| --- | --- |
 | Compiler source (`*.py`) | `PROGRESS.md` |
 | Grammar / new language feature | `docs/` cross-check + `PROGRESS.md` |
 | Grammar / implementation / docs | `IDE_Integration/` cross-check |
@@ -281,7 +318,7 @@ that you want to fix right away, and for suspicions that still have to be checke
 ## Code Generation Rules
 
 - `ASM…END` blocks must **never** be optimised by peephole passes. Labels, instructions, and directives inside ASM blocks are user-controlled and must be emitted verbatim. New text passes run between `hide_asm_blocks()` and `restore_asm_blocks()`.
-- Rules that depend on register/flag/memory values or liveness belong to `regopt.py`, not to text patterns in `peephole_optimize`; rules that look across labels, calls or loops belong to `asm_flow.LoopPass`.
+- Rules that depend on register/flag/memory values or liveness belong to `regopt.py`, not to `jumps.py`; rules that look across labels, calls or loops belong to `asm_flow.LoopPass`.
 - A conditional branch reaches only 127 bytes: branch to a nearby label and `JMP` to labels whose distance is not known (`lbl_false`, end of a body).
 - Only `__ZAP_*`-prefixed labels are compiler-generated internal labels. All other labels must be preserved by optimisation passes.
 

@@ -79,7 +79,7 @@ class Lexer:
                 if self.raw_body:
                     self.raw_body = False
                     self.read_asm()
-            elif self.text[self.at].isspace():
+            elif self.text[self.at].isascii() and self.text[self.at].isspace():
                 self.skip(1)
             elif self.text[self.at] == ";":
                 self.skip(len(self.match(r"[^\n]*")))

@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # Functions and exceptions whose text argument the user can see
-REPORTS = re.compile(r"(Semantic|Syntax|Tokenizer|Preprocessor|NotConstant|CfgParse|Compile)Error$|^_?(raise_)?(item_|stmt_|cli_|ret_type_)?error"
-                     r"|^_cli_error_in_source$|^warn|^print$")
+REPORTS = re.compile(r"(Semantic|Syntax|Tokenizer|Preprocessor|NotConstant|Compile)Error$|^_?(raise_)?(item_|stmt_|cli_|ret_type_)?error"
+                     r"|_or_error$|^warn|^print$")
 
 
 @dataclass
@@ -65,7 +65,7 @@ def source_messages(directory: Path) -> list[Message]:
             name = getattr(node.func, "attr", getattr(node.func, "id", ""))
             if not REPORTS.search(name):
                 continue
-            for argument in node.args:
+            for argument in [text for a in node.args for text in ([a.body, a.orelse] if isinstance(a, ast.IfExp) else [a])]:
                 parts = text_parts(argument)
                 if not parts:
                     continue
@@ -89,11 +89,7 @@ def source_messages(directory: Path) -> list[Message]:
 
 
 # Messages that no test can reach in a reasonable time, with the reason.
-UNTESTABLE = {
-    "Expression too long or nested too deeply: store a part of it in a variable":
-        "a RecursionError of Python: expressions are limited by the parser (PROG-8), so only thousands of nested statements reach "
-        "it, and they need minutes to compile",
-}
+UNTESTABLE: dict[str, str] = {}
 
 
 # Messages that no test expects.

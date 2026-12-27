@@ -4,10 +4,9 @@ nav_order: 5
 
 # ZAP! Standard Library Reference
 
-The author of this software stands in solidarity with 🇺🇦 Ukraine. 
-We believe in a world where international borders are respected and human rights are upheld. 
+The author of this software stands in solidarity with 🇺🇦 Ukraine.
+We believe in a world where international borders are respected and human rights are upheld.
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
-
 
 This document describes all modules and hardware-definition files shipped with the ZAP! compiler in the `lib/` directory.
 
@@ -52,7 +51,7 @@ zapc program.zap -D ATARI -6502 -o program.s
 
 ## Module Dependency Tree
 
-```
+```text
 errno
 └── (no dependencies)
 
@@ -90,7 +89,7 @@ Defines the `ERRNO` enum with Atari CIO status byte values. `OK = 0` is the API-
 ### Enum `ERRNO`
 
 | Value | Code | Meaning |
-|-------|------|---------|
+| ------- | ------ | --------- |
 | 0 | `OK` | No error (API level) |
 | 1 | `SUCCESS` | Operation complete (raw CIO) |
 | 128 | `BRK_KEY` | BREAK key abort |
@@ -163,7 +162,7 @@ end
 ### Constants
 
 | Name | Type | Value | Meaning |
-|------|------|-------|---------|
+| ------ | ------ | ------- | --------- |
 | `NULL` | `word` | `$0000` | Null pointer |
 | `FILE_HANDLE_MAX` | `byte` | `4` | Maximum simultaneously open file handles |
 
@@ -279,7 +278,7 @@ Copies up to `max` characters from `src` to `dst`. Stops at (and includes) the n
 
 Acts as a thin coordinator that selects the platform-specific I/O implementation at compile time via preprocessor directives.
 
-```
+```text
 -D ATARI  →  includes lib/atari/atari_stdio.zap
 -D SBC    →  includes lib/sbc/sbc_stdio.zap  (not yet implemented)
 ```
@@ -287,7 +286,7 @@ Acts as a thin coordinator that selects the platform-specific I/O implementation
 ### Exported symbols
 
 | Symbol | Kind | Description |
-|--------|------|-------------|
+| -------- | ------ | ------------- |
 | `putx`, `putxw` | proc | Hexadecimal output of a `byte` / `word` |
 | `printb`, `printw`, `printl` | proc | Decimal output of a `byte` / `word` / `long` |
 | `CONSTRUCTOR` | proc | Module init stub (empty; actual init is in platform file) |
@@ -326,7 +325,7 @@ Complete Atari 8-bit I/O library. Provides direct-mapped text-mode screen output
 ### Screen Constants
 
 | Name | Type | Value | Meaning |
-|------|------|-------|---------|
+| ------ | ------ | ------- | --------- |
 | `SCREEN_X_SIZE` | `const byte` | `40` | Screen width in characters |
 | `SCREEN_Y_SIZE` | `const byte` | `24` | Screen height in characters |
 
@@ -335,7 +334,7 @@ Complete Atari 8-bit I/O library. Provides direct-mapped text-mode screen output
 ATASCII key codes for special keys, used with `getchar()`, `getcblink()`, and `gets()`:
 
 | Value | Name | Key |
-|-------|------|-----|
+| ------- | ------ | ----- |
 | `$9B` | `Key.ENTER` | Return / Enter |
 | `$1E` | `Key.LEFT` | Left arrow |
 | `$1F` | `Key.RIGHT` | Right arrow |
@@ -354,7 +353,7 @@ ATASCII key codes for special keys, used with `getchar()`, `getcblink()`, and `g
 ### Hardware Variables
 
 | Name | Address | Description |
-|------|---------|-------------|
+| ------ | --------- | ------------- |
 | `KBHIT` | `@764` | Keyboard status — 255 = no key pressed |
 | `TIMER` | `@20` | Atari vertical blank counter (60 Hz) |
 | `kbcode` | `@$D209` | POKEY keyboard scan code |
@@ -388,7 +387,7 @@ IOCB_Block IOCB[8] @$0340   ; 8 CIO channels
 CIO command codes written to `IOCB.ICCOM`:
 
 | Value | Name | Description |
-|-------|------|-------------|
+| ------- | ------ | ------------- |
 | `$03` | `Open` | Open device/file |
 | `$0C` | `Close` | Close device/file |
 | `$07` | `GetChr` | Read character(s) / buffer |
@@ -404,7 +403,7 @@ CIO command codes written to `IOCB.ICCOM`:
 File access modes written to `IOCB.ICAX1` when opening a file (DOS 2.0):
 
 | Value | Name | Description |
-|-------|------|-------------|
+| ------- | ------ | ------------- |
 | `4` | `Read` | Input; position to start of file |
 | `6` | `Directory` | Read disk directory |
 | `8` | `Write` | Output; position to start (overwrites) |
@@ -424,6 +423,7 @@ Clears the screen and resets the cursor to position (0, 0).
 #### `proc putchar(byte ch)`
 
 Outputs one character at the current cursor position and advances the cursor. Handles:
+
 - `'\n'` (newline) — calls `crlf()` to move to next line, scroll if needed
 - `'\t'` (tab) — advances to the next 4-character tab stop
 - `'\0'` (null) — ignored
@@ -789,7 +789,7 @@ Defines register layouts for the CTIA/GTIA (Color Television Interface Adapter /
 #### `port struct GTIA_RD_struct #RD` — Read registers at `$D000`
 
 | Offset | Field | Description |
-|--------|-------|-------------|
+| -------- | ------- | ------------- |
 | `$00–$03` | `M0PF–M3PF` | Missile 0–3 vs. playfield collision bits |
 | `$04–$07` | `P0PF–P3PF` | Player 0–3 vs. playfield collision bits |
 | `$08–$0B` | `M0PL–M3PL` | Missile 0–3 vs. player collision bits |
@@ -801,7 +801,7 @@ Defines register layouts for the CTIA/GTIA (Color Television Interface Adapter /
 #### `port struct GTIA_WR_struct #WR` — Write registers at `$D000`
 
 | Offset | Field | Description |
-|--------|-------|-------------|
+| -------- | ------- | ------------- |
 | `$00–$03` | `HPOSP0–HPOSP3` | Player 0–3 horizontal position |
 | `$04–$07` | `HPOSM0–HPOSM3` | Missile 0–3 horizontal position |
 | `$08–$0B` | `SIZEP0–SIZEP3` | Player 0–3 size (1×/2×/4× width) |
@@ -818,6 +818,7 @@ Defines register layouts for the CTIA/GTIA (Color Television Interface Adapter /
 | `$1F` | `CONSOL` | Sound/speaker control |
 
 Hardware instances:
+
 ```zap-syntax
 GTIA_RD_struct GTIA_RD @$D000   ; read from this struct
 GTIA_WR_struct GTIA_WR @$D000   ; write to this struct
@@ -826,7 +827,7 @@ GTIA_WR_struct GTIA_WR @$D000   ; write to this struct
 #### Shadow Registers (OS RAM)
 
 | Name | Address | Description |
-|------|---------|-------------|
+| ------ | --------- | ------------- |
 | `PCOLR0–PCOLR3` | `704–707` | Player/missile 0–3 color shadows |
 | `COLOR0–COLOR4` | `708–712` | Playfield 0–3 + background color shadows |
 | `M0COLOR–M3COLOR` | `713–716` | Missile 0–3 color shadows |
@@ -837,7 +838,7 @@ GTIA_WR_struct GTIA_WR @$D000   ; write to this struct
 16 base hue values (add 2–14 in steps of 2 for brightness):
 
 | Member | Value | Color |
-|----------|-------|-------|
+| ---------- | ------- | ------- |
 | `BLACK` | `$00` | Black |
 | `RUST` | `$10` | Rust |
 | `RED_ORANGE` | `$20` | Red-orange |
@@ -856,6 +857,7 @@ GTIA_WR_struct GTIA_WR @$D000   ; write to this struct
 | `ORANGE` | `$F0` | Orange |
 
 Example — set background to medium blue, brightness 8:
+
 ```zap
 .include "lib/atari/atari_gtia.zap"
 
@@ -877,7 +879,7 @@ Defines register layouts for the POKEY (Programmable Operator Keyboard Interface
 #### `port struct POKEY_RD_struct #RD` — Read registers at `$D200`
 
 | Offset | Field | Description |
-|--------|-------|-------------|
+| -------- | ------- | ------------- |
 | `$00–$07` | `POT0–POT7` | Potentiometer (paddle) inputs |
 | `$08` | `ALLPOT` | Potentiometer port status |
 | `$09` | `KBCODE` | Keyboard scan code |
@@ -889,7 +891,7 @@ Defines register layouts for the POKEY (Programmable Operator Keyboard Interface
 #### `port struct POKEY_WR_struct #WR` — Write registers at `$D200`
 
 | Offset | Field | Description |
-|--------|-------|-------------|
+| -------- | ------- | ------------- |
 | `$00,$02,$04,$06` | `AUDF1–AUDF4` | Audio channel 1–4 frequency |
 | `$01,$03,$05,$07` | `AUDC1–AUDC4` | Audio channel 1–4 control |
 | `$08` | `AUDCTL` | Audio control (clock, filter, poly) |
@@ -901,6 +903,7 @@ Defines register layouts for the POKEY (Programmable Operator Keyboard Interface
 | `$0E` | `SKCTL` | Serial/keyboard control |
 
 Hardware instances:
+
 ```zap-syntax
 POKEY_WR_struct POKEY_WR @$D200
 POKEY_RD_struct POKEY_RD @$D200
@@ -909,13 +912,14 @@ POKEY_RD_struct POKEY_RD @$D200
 #### Shadow Registers (OS RAM)
 
 | Name | Address | Description |
-|------|---------|-------------|
+| ------ | --------- | ------------- |
 | `PADDL0–PADDL7` | `624–631` | Paddle 0–7 position (0–228) |
 | `STICK0–STICK3` | `632–635` | Joystick 0–3 direction bits |
 | `PTRIG0–PTRIG7` | `636–643` | Paddle trigger 0–7 (0=pressed) |
 | `STRIG0–STRIG3` | `644–647` | Joystick trigger 0–3 (0=pressed) |
 
 Example — play a tone on channel 1:
+
 ```zap
 .include "lib/atari/atari_pokey.zap"
 
@@ -938,18 +942,20 @@ Defines register layout for the PIA (Motorola 6520 Peripheral Interface Adapter)
 #### `port struct PIA_RD_struct` — Registers at `$D300`
 
 | Offset | Field | Description |
-|--------|-------|-------------|
+| -------- | ------- | ------------- |
 | `$00` | `PORTA` | Port A — joystick directions (bits 0–7) |
 | `$01` | `PORTB` | Port B — XL/XE bank-switching and OS/BASIC control |
 | `$02` | `PACTL` | Port A control register |
 | `$03` | `PBCTL` | Port B control register |
 
 Hardware instance:
+
 ```zap-syntax
 PIA_RD_struct PIA @$D300
 ```
 
 Example — read joystick 0 direction:
+
 ```zap
 .include "lib/atari/PIA.zap"
 
@@ -965,7 +971,7 @@ On Atari XL/XE, `PORTB` controls OS ROM bank-switching and the built-in BASIC RO
 ## Implementation Status Matrix
 
 | Module / File | Exports | Status |
-|---------------|---------|--------|
+| --------------- | --------- | -------- |
 | `errno.zap` | `ERRNO` enum (34 values) | Complete |
 | `types.zap` | `BOOL`, `FILE`, `NULL`, `FILE_HANDLE_MAX` | Complete |
 | `string.zap` | `memchr`, `memcmp`, `strlen`, `strncmp`, `strnchr`, `memcpy`, `memset`, `strncat`, `strncpy` | Complete |
@@ -994,6 +1000,7 @@ end
 ```
 
 Compile:
+
 ```bash
 zapc hello.zap -D ATARI -6502 -o hello.s
 ```

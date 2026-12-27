@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Comparison matrix: kind of the left side x operator x constant (limits of bytes and words,
 multiples of 256) x values around it x use (if, value, while, both orders), also with a variable on
-the right.  Results are computed in Python.
+the right, and 0 as `high(byte)`, whose bytes are constants in the code although it is not folded.
+Results are computed in Python.
 
 usage: cmpcombo.py [filter] [compiler-dir]        (filter on "kind op constant use")
 """
@@ -21,7 +22,7 @@ WIDTH = {'b': 1, 'w': 2, 'l': 4}
 # kind of the left side: (text, statement that gives it the value of x)
 KINDS = {'var': ('x', ''), 'global': ('g', 'g = x'), 'element': ('a[i]', 'a[i] = x'), 'big': ('e[w0]', 'e[w0] = x'),
          'field': ('s.f', 's.f = x'), 'deref': ('p^', 'g = x'), 'sum': ('(x + z)', ''), 'call': ('fn(x)', '')}
-USES = ['if', 'value', 'while', 'swapped', 'variable', 'not']
+USES = ['if', 'value', 'while', 'swapped', 'variable', 'not', 'high', 'swapped-high']      # the last two: only for 0
 
 
 # Values around a constant that fit into the type.
@@ -47,7 +48,8 @@ def program(t, kind, use, cases):
         elif use == 'while':
             lines += [f'        while {cond}', '            bits |= mask', '            break', '        end']
         else:
-            cond = {'if': cond, 'swapped': f'{c} {SWAP[op]} {text}', 'variable': f'{text} {op} m', 'not': f'!({cond})'}[use]
+            cond = {'if': cond, 'swapped': f'{c} {SWAP[op]} {text}', 'variable': f'{text} {op} m', 'not': f'!({cond})',
+                    'high': f'{text} {op} high(k)', 'swapped-high': f'high(k) {SWAP[op]} {text}'}[use]
             lines += [f'        if {cond}', '            bits |= mask', '        end']
         lines += ['        mask = mask << 1', '    end', f'    r[{n}] = bits', 'end']
     return '\n'.join(lines + ['proc main()'] + [f'    t{n}()' for n in range(len(cases))] + ['end', ''])
@@ -94,7 +96,7 @@ def main():
     for t in TYPES:
         for kind in KINDS:
             for use in USES:
-                cases = [(op, c, values(t, c)) for c in CONSTS if c < 1 << 8 * WIDTH[t] for op in OPS
+                cases = [(op, c, values(t, c)) for c in (CONSTS if 'high' not in use else [0]) if c < 1 << 8 * WIDTH[t] for op in OPS
                          if flt in f'{t} {kind} {op} {c} {use}']
                 for k in range(0, len(cases), 40):
                     jobs.append((t, kind, use, cases[k:k + 40], len(jobs)))

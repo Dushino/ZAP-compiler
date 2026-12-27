@@ -28,6 +28,12 @@ proc main()
 end
 ;; error 1:9: Unknown character: á
 
+;; case no-break-space-between-words  rule: PROG-9
+byte b
+proc main()
+end
+;; error 1:5: Unknown character: U+00A0
+
 ;; case comment-in-another-alphabet  rule: PROG-9
 /* Příliš žluťoučký kůň */
 byte a = 5          ; úpěl ďábelské ódy
@@ -61,6 +67,26 @@ word COUNT
 proc main()
 end
 ;; error 2:6: Variable 'COUNT' already defined
+
+;; case name-of-a-type-in-the-line-below-its-keyword  rule: LEX-13, LEX-3
+; The types are used in front of their definition.
+Point p
+Mode m = Mode.ON
+struct
+Point
+    byte x
+    byte y
+end
+enum byte
+Mode
+    OFF
+    ON
+end
+proc main()
+    p.x = m
+    p.y = m + 1
+end
+;; expect p = {1, 2}, m = 1
 
 ;; case names-of-different-kinds  rule: LEX-3
 struct Point
@@ -268,6 +294,12 @@ proc main()
 end
 ;; error 2:16: Invalid character 'w' in number
 
+;; case underscore-behind-a-number  rule: LEX-8
+byte a = 5_
+proc main()
+end
+;; error 1:11: '_' is not allowed as first character
+
 ;; case digit-behind-a-binary-number  rule: LEX-8
 byte b = 0b12
 proc main()
@@ -309,6 +341,20 @@ byte a = '
 proc main()
 end
 ;; error 1:10: Missing end of character literal
+
+;; case text-that-looks-like-assembler  rule: CHAR-3, CHAR-8
+; The names and the sums of the compiler are not looked for in the texts of the user.
+byte text[22] = ""
+proc main()
+    byte ^p
+    byte i = 0
+    p = "TMP0+1+2 #<a+3 \"MUL32"
+    while p[i]
+        text[i] = p[i]
+        i += 1
+    end
+end
+;; expect text = {'T', 'M', 'P', '0', '+', '1', '+', '2', ' ', '#', '<', 'a', '+', '3', ' ', '"', 'M', 'U', 'L', '3', '2', 0}
 
 ;; case escapes  rule: CHAR-4, CHAR-8
 byte n = '\n', t = '\t', z = '\0', dq = '\"', sq = '\'', bs = '\\'
@@ -772,3 +818,105 @@ proc main()
     r2 = two()
 end
 ;; expect r1 = 6, r2 = 302
+
+;; case texts-like-operators-and-keywords  rule: LEX-2
+const byte ^p[8] = {"-", "~", "@", "!", "+", "end", "struct", "^"}
+byte ^q = "-"
+byte r[8]
+byte i
+proc main()
+    for i = 0 to 8
+        q = p[i]
+        r[i] = q^
+    end
+end
+;; expect r = {45, 126, 64, 33, 43, 101, 115, 94}
+
+;; case text-in-the-place-of-an-operator  rule: LEX-2
+byte a = 1, b = 2, c
+proc main()
+    c = a "+" b
+end
+;; error 3:15: Expected '^', '[' or '.' after the expression in assignment target
+
+;; case text-with-the-name-of-a-struct  rule: LEX-2
+"POINT" p
+struct Point
+    byte x
+end
+proc main()
+end
+;; error 1:1: Expected declaration, PROC, FUNC, STRUCT, or UNION
+
+;; case text-in-the-place-of-a-keyword  rule: LEX-2
+byte a = 1
+proc main()
+    a = 2
+"END"
+end
+;; error 5:1: Expected '^', '[' or '.' after the expression in assignment target
+
+;; case number-in-front-of-a-name  rule: LEX-13
+5 x
+proc main()
+end
+;; error 1:1: Expected declaration, PROC, FUNC, STRUCT, or UNION
+
+;; case name-at-the-end-of-the-file  rule: LEX-15
+proc main()
+end
+foo
+;; error 3:1: Expected declaration, PROC, FUNC, STRUCT, or UNION, got identifier 'FOO'
+
+;; case return-and-end-in-one-line  rule: LEX-13
+byte a = 1, n = 0
+proc f()
+    if a return end
+    n = 7
+end
+proc main()
+    f()
+    n += 1
+end
+;; expect n = 1
+
+;; case text-at-the-beginning-of-a-statement  rule: LEX-13, PTR-15
+; the text belongs to the next statement, not to the field
+struct Pair
+    byte x
+    byte y
+end
+Pair s = {5, 6}
+byte b, c
+proc main()
+    b = s.x
+    "abc"[1] = 'b'
+    c = s.y
+end
+;; expect b = 5, c = 6
+
+;; case local-variable-with-the-name-of-its-struct  rule: LEX-4
+struct Point
+    byte x
+    byte y
+end
+byte n
+proc main()
+    Point Point = {1, 2}
+    Point.x = 7
+    n = Point.x + Point.y
+end
+;; expect n = 9
+
+;; case caret-without-a-type-behind-it  rule: LEX-13
+^ 5
+proc main()
+end
+;; error 1:1: Expected declaration, PROC, FUNC, STRUCT, or UNION
+
+;; case operator-where-an-index-ends  rule: EXPR-1
+byte a[4]
+proc main()
+    a[1 ! 2] = 3
+end
+;; error 3:9: Expected ']', got '!'

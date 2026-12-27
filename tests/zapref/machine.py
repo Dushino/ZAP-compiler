@@ -12,7 +12,7 @@ from typing import Any, Callable, Sequence
 
 from . import tree as t
 from .checker import Checker, EnumInfo, RoutineInfo, Slot, VariableInfo
-from .constants import exact, widest_operand
+from .constants import depends_on_width, exact, widest_operand
 from .kinds import BYTE, WORD, ArrayKind, Kind, NumberKind, PointerKind, StructKind
 from .memory import FIXED, Address, AddressByte, Block, Cell, Memory, Spot, Value, split
 from .report import NotYet, Place, Undefined
@@ -229,7 +229,7 @@ class Machine:
             case t.CallStatement(call=call) if call.name == "POKE":
                 address, value = call.args
                 assert address is not None and value is not None
-                where, what = self.together([address, value], [lambda: self.value(address), lambda: self.converted(BYTE, value)])
+                where, what = self.together([address, value], [lambda: self.value(address, 2), lambda: self.converted(BYTE, value)])
                 self.memory.store(self.behind(where, BYTE), what)
             case t.CallStatement(call=call) if call not in self.checker.infos:     # CALL-3: LOW(), PEEK() … as a statement
                 self.value(call)
@@ -329,8 +329,10 @@ class Machine:
     def execute_assignment(self, statement: t.Assign) -> None:
         """The target is evaluated once (ASSIGN-2)."""
         target, value, kind = statement.target, statement.value, self.checker.kinds[statement.target]
+        self.memory.values = []
         if not statement.op:
             spot, cells = self.together([target, value], [lambda: self.locate(target), lambda: self.value_cells(kind, value)])
+            self.check_overlap(spot, statement.place)
             self.memory.put(spot.block, spot.offset, cells)
             return
 
@@ -350,7 +352,16 @@ class Machine:
             size = max(kind.size, given.size if isinstance(given, NumberKind) else 2)
             (spot, old), right = self.together([target, value], [place_and_value, lambda: self.value(value, size)])
             result = self.calculate(statement.op, old, right, size, statement.place)
+        self.check_overlap(spot, statement.place)
         self.memory.store(spot, result)
+
+    # PTR-2: what an assignment reads and its target overlap completely or not at all.
+    def check_overlap(self, target: Spot, place: Place) -> None:
+        """As in C.  The compiler knows variables, constant pointers and the fields of one union, also behind a pointer.  A target of one byte
+        is written at once."""
+        for spot in self.memory.values:
+            if target.root != spot.root and target.kind.size > 1 and target.overlaps_partly(spot):
+                raise Undefined("a value is read that overlaps its target partly", place)
 
     # Evaluate a value and store it.
     def assign(self, spot: Spot, value: t.Expr) -> None:
@@ -362,7 +373,9 @@ class Machine:
         """Numbers, pointers, structs, whole arrays and lists."""
         if isinstance(value, t.List):
             result = Spot(Block("result of a list", kind.size), 0, kind)
+            read = len(self.memory.values)
             self.store_slots(result, self.checker.list_slots(kind, value, 0))
+            del self.memory.values[read:]                                   # (all of it is computed before anything is stored)
             return [result.block.cells.get(k) for k in range(kind.size)]
         if isinstance(kind, (StructKind, ArrayKind)):
             return self.memory.cells(self.locate(value))
@@ -400,7 +413,7 @@ class Machine:
                 assert isinstance(struct, StructKind)
                 return spot.part(*struct.fields[e.name])
             case t.Deref():
-                return self.behind(self.value(e.base), kinds[e])
+                return self.behind(self.value(e.base), kinds[e], self.is_known_address(e.base))
             case t.Index():
                 base = kinds[e.base]
                 if isinstance(base, ArrayKind):
@@ -408,7 +421,7 @@ class Machine:
                     return spot.part(self.number(index) * base.row.size, base.row)
                 assert isinstance(base, PointerKind)
                 pointer, index = self.together([e.base, e.index], [lambda: self.value(e.base), lambda: self.value(e.index, 2)])
-                return self.behind(self.moved(pointer, index, base, 1), base.target)
+                return self.behind(self.moved(pointer, index, base, 1), base.target, self.is_known_address(e.base))
             case t.Call():
                 kind = kinds[e]
                 block = Block(f"result of {e.name}", kind.size)
@@ -418,11 +431,19 @@ class Machine:
 
     # What a pointer points to.
     @staticmethod
-    def behind(pointer: Value, kind: Kind) -> Spot:
-        """A number is a fixed address."""
+    def behind(pointer: Value, kind: Kind, known: bool = True) -> Spot:
+        """A number is a fixed address.  known: see Spot.root."""
         if isinstance(pointer, AddressByte):
             raise Undefined("the result depends on an address")
-        return Spot(pointer.block, pointer.offset, kind) if isinstance(pointer, Address) else Spot(FIXED, pointer, kind)
+        block, offset = (pointer.block, pointer.offset) if isinstance(pointer, Address) else (FIXED, pointer)
+        return Spot(block, offset, kind, None if known else (block, offset))
+
+    # True for a constant, `@place` and the name of an array, also moved.
+    def is_known_address(self, e: t.Expr) -> bool:
+        """No pointer in the memory leads there."""
+        if e in self.checker.constant or isinstance(self.checker.kinds[e], ArrayKind) or isinstance(e, t.Unary):
+            return True
+        return isinstance(e, t.Binary) and any(isinstance(self.checker.decayed(x), PointerKind) and self.is_known_address(x) for x in (e.left, e.right))
 
     # Pointer plus or minus some elements.
     def moved(self, pointer: Value, distance: Value, kind: PointerKind, sign: int) -> Value:
@@ -462,7 +483,7 @@ class Machine:
     def evaluate(self, e: t.Expr, size: int) -> Value:
         """Every operation is computed in this width, modulo 2^W (TYPE-8)."""
         checker = self.checker
-        if e in checker.constant:
+        if e in checker.constant and not depends_on_width(checker, e):
             return exact(checker, e, min(max(size, widest_operand(checker, e)), 4)) % (1 << 8 * size)
         kind = checker.kinds[e]
         if isinstance(kind, ArrayKind):
@@ -611,7 +632,7 @@ class Machine:
         """FN"""
         argument = e.args[0]
         assert argument is not None
-        value = self.value(argument)
+        value = self.value(argument, 2 if e.name == "PEEK" else 0)          # (an address has 16 bits, EXPR-5)
         if e.name == "PEEK":
             return self.memory.load(self.behind(value, BYTE))
         if isinstance(value, Address) and e.name in ("LOW", "HIGH"):
@@ -646,6 +667,7 @@ class Machine:
         for param, cells in zip(info.params, arguments):
             self.memory.put(self.blocks[param], 0, cells)
         self.calls.append(activation)
+        values, self.memory.values = self.memory.values, []                 # (those of the assignment that calls)
         result: list[Cell | None] = []
         try:
             for local in info.names.values():
@@ -658,6 +680,7 @@ class Machine:
             result = end.cells
         finally:
             self.calls.pop()
+            self.memory.values = values
             for block in activation.blocks:                                 # DECL-10: gone, also for an outer call
                 self.memory.put(block, 0, [None] * block.size)
                 block.exists = nested

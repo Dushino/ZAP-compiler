@@ -84,9 +84,8 @@ declarator      ::= [ "^" ] IDENT
 array_spec      ::= "[" [ const_expression ] "]" { "[" [ const_expression ] "]" } ;  (* multi-dimensional *)
 address_spec    ::= "@" const_expression ;
 
-initializer     ::= "=" expression             (* scalar init *)
-                  | "=" STRING                 (* byte[] string init, NUL-terminated *)
-                  | "=" array_init ;           (* list init for arrays and structs *)
+initializer     ::= "=" init_value ;           (* a list for arrays, structs and unions; a string fills an array of byte with
+                                                  its characters and a 0 behind them, for everything else it is an address *)
 
 array_init      ::= "{" [ init_list [ "," ] ] "}"
                   | "{" "." IDENT "=" init_value [ "," ] "}" ;  (* one field of a union *)
@@ -342,7 +341,7 @@ expr_list       ::= expression { "," expression } ;
    - ARRAY PARAMETERS: Parameters declared with [] suffix are passed as pointers to the array.
    - UNIFIED EXPRESSION / L-VALUE GRAMMAR: Expressions and l-values share the same postfix_expr
      rule. Any chain of subscript ([expr]), field access (.field) and dereference (^) can follow a
-     name, a call or a parenthesized expression (e.g., ptr^.member1^.member2[i], arr[i].field,
+     name, a call, a string or a parenthesized expression (e.g., ptr^.member1^.member2[i], arr[i].field,
      fn(x).result^.data). Only a name can be called: "(" behind "]" or ")" begins a new statement. Whether a postfix_expr is a valid assignment target (l-value) is
      determined by semantic analysis, not the grammar — just like C.
    - CARET DISAMBIGUATION: The parser uses lookahead to distinguish ^ (postfix pointer dereference)

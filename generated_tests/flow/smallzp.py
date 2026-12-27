@@ -29,13 +29,13 @@ def check(path: Path, start: str, variant: str, folder: Path, headers: Path) -> 
     text = path.read_text(encoding="utf-8")
     case = runner.Case(path.stem, path, 1, files={path.name: text.splitlines()}, flags=["-ZPSTART", start], cycles=100 * runner.MAX_CYCLES)
     try:
-        errors, ram, addresses, sizes = check_reference.observe(case, variant, folder, headers, zeroed=True)
+        seen = check_reference.observe(case, variant, folder, headers, zeroed=True)
     except runner.CaseError as error:
         return "full" if "overflows memory area" in str(error) or "Range error" in str(error) else str(error)[:200]
-    if errors:
-        return "full" if "ero page" in errors[0] else errors[0][:200]
+    if seen.errors:
+        return "full" if "ero page" in seen.errors[0] else seen.errors[0][:200]
     machine = zapref.run(text, path.name, zeroed=True, steps=check_reference.PROGRAM_STEPS)
-    problems, _compared = check_reference.differences(machine, ram, addresses, sizes)
+    problems, _compared = check_reference.differences(machine, seen.ram, seen.addresses, seen.sizes)
     return problems[0] if problems else "ok"
 
 

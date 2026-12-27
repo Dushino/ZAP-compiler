@@ -19,7 +19,7 @@ import sys
 import types
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 import suites
 from suites import ROOT, Test
@@ -36,11 +36,13 @@ HARMLESS = Path(__file__).resolve().parent / "harmless.lst"
 SKIPPED = {"ast_nodes.py", "version.py"}             # declarations only
 MEMORY = 1 << 30                                        # limit of one compilation: a fault can make an endless list
 AREAS = {"front end": ("tokenizer", "token_types", "parser", "preprocessor", "module_system", "module_names", "compiler", "errors", "cfgparser"),
-         "semantics": ("sema", "sema_expr", "sema_routine", "sema_shared", "sema_types", "symbols", "constfold", "constsubst", "initializers"),
-         "optimiser": ("regopt", "asm_flow", "asm_model", "asm_blocks", "jump_threading", "label_cleanup", "dce")}
+         "semantics": ("sema", "sema_expr", "sema_routine", "sema_shared", "sema_types", "symbols", "constfold", "constants", "initializers"),
+         "optimiser": ("regopt", "asm_flow", "asm_model", "asm_blocks", "jumps", "dce")}
 
 SWAPS: dict[type, type] = {ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt,
                            ast.Is: ast.IsNot, ast.IsNot: ast.Is, ast.In: ast.NotIn, ast.NotIn: ast.In}
+RUNTIME = "runtime.py"                                  # its texts are assembler
+BRANCHES = {"BCC": "BCS", "BCS": "BCC", "BEQ": "BNE", "BNE": "BEQ"}
 
 
 @dataclass
@@ -75,9 +77,31 @@ def is_comment(statement: ast.stmt) -> bool:
     return isinstance(text, ast.Constant) and isinstance(text.value, str) and (not text.value or text.value.lstrip().startswith(";"))
 
 
+# Possible faults of an assembler text: (line, label in front of it, instruction, change, changed text).
+def assembler_faults(text: str) -> Iterator[tuple[int, str, str, str, str]]:
+    """Without one instruction or one byte of `ZERO a b …`, the opposite branch, another number."""
+    lines, label = text.split("\n"), ""
+    for i, line in enumerate(lines):
+        code = line.strip()
+        op, *operands = code.split() or [""]
+        if code.endswith(":"):
+            label = code[:-1]
+        elif code and code[0] not in ";{":
+            changes = [("delete the instruction", "")]
+            if op == "ZERO":
+                changes += [(f"without {operand}", " ".join([op, *operands[:k], *operands[k + 1:]])) for k, operand in enumerate(operands) if len(operands) > 1]
+            if op in BRANCHES:
+                changes.append((f"{op} -> {BRANCHES[op]}", " ".join([BRANCHES[op], *operands])))
+            if operands and operands[0].startswith("#"):
+                number = operands[0][1:]
+                new = f"${int(number[1:], 16) + 1 & 255:02X}" if number[0] == "$" else str(int(number) + 1)
+                changes.append((f"{number} -> {new}", f"{op} #{new}"))
+            yield from ((i, label, code, change, "\n".join([*lines[:i], new_line, *lines[i + 1:]])) for change, new_line in changes)
+
+
 # All possible faults of one file: the fault, the function that puts it into the tree and the node that it changes.
 def possible_faults(tree: ast.Module, source: str, file: str) -> list[tuple[Fault, Callable[[], None], ast.AST]]:
-    """Conditions, operators, numbers, statements without a result."""
+    """Conditions, operators, numbers, statements without a result, instructions of the runtime routines."""
     found: list[tuple[int, int, str, str, Callable[[], None], ast.AST]] = []
     lines = source.splitlines()
 
@@ -118,6 +142,9 @@ def possible_faults(tree: ast.Module, source: str, file: str) -> list[tuple[Faul
         elif isinstance(node, ast.Constant) and type(node.value) is bool:
             truth = node.value
             add(node, f"{truth} -> {not truth}", lambda: setattr(node, "value", not truth))
+        elif file == RUNTIME and isinstance(node, ast.Constant) and isinstance(node.value, str) and "\n    " in node.value:
+            for i, label, _, change, text in assembler_faults(node.value):
+                found.append((node.lineno + i, 0, label or function, change, lambda text=text: setattr(node, "value", text), node))
         for child in ast.iter_child_nodes(node):
             visit(child, function)
 
@@ -127,6 +154,24 @@ def possible_faults(tree: ast.Module, source: str, file: str) -> list[tuple[Faul
         fault = Fault(file, line, function or "<module>", lines[line - 1].strip(), change)
         seen[fault.key] += 1
         result.append((Fault(fault.file, fault.line, fault.function, fault.source, fault.change, seen[fault.key]), apply, node))
+    return result
+
+
+# Hashes of the functions: a fault that was noticed once needs no second run while its function stays the same.
+def function_codes(directory: Path, file: str) -> dict[str, str]:
+    """Name as in Fault.function → hash.  Comments and lines do not count; a function inside of another one has the hash of the outer one."""
+    result: dict[str, str] = {}
+
+    def visit(node: ast.AST, name: str, code: str) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            name = f"{name}.{node.name}" if name else node.name
+            if isinstance(node, ast.FunctionDef):
+                code = code or hashlib.sha256(ast.unparse(node).encode()).hexdigest()[:16]
+                result[name] = code
+        for child in ast.iter_child_nodes(node):
+            visit(child, name, code)
+
+    visit(ast.parse((directory / file).read_text(encoding="utf-8-sig")), "", "")
     return result
 
 
@@ -155,13 +200,31 @@ def known_harmless() -> dict[str, str]:
 
 
 # Programs that run the line of a fault, the fast ones first.
-def users_of_line(fault: Fault, tests: dict[str, Test], reference: dict, starts: list[int]) -> list[Item]:
-    """(test, variant).  A line that runs when the compiler is loaded concerns all of them."""
+def users_of_line(fault: Fault, tests: dict[str, Test], reference: dict, starts: list[int], routines: set[str]) -> list[Item]:
+    """(test, variant).  A line that runs when the compiler is loaded concerns all of them; one of the text of runtime routines only
+    the programs that contain one of these routines."""
     lines = reference["lines"].get(fault.file, {})
     begin = starts[bisect.bisect_right(starts, fault.line) - 1] if starts and starts[0] <= fault.line else fault.line
     users = lines.get(fault.line, 0) or lines.get(begin, 0)
     items = [item for index, item in enumerate(reference["items"]) if item[0] in tests and (users & LOADING or users & LOADING << 1 + index)]
+    if routines:
+        labels = [f"\n__{name}:\n" for name in routines]
+        items = [(name, variant) for name, variant in items if any(label in (reference["tests"][name][variant]["code"] or "") for label in labels)]
     return sorted(items, key=lambda item: (reference["tests"][item[0]][item[1]]["seconds"], item))
+
+
+# The runtime routines that a fault of runtime.py changes.
+def changed_routines(directory: Path, position: int) -> set[str]:
+    """Several routines can contain the same text."""
+    source = (directory / RUNTIME).read_text(encoding="utf-8")
+    texts: list[dict[str, str]] = []
+    for planted in (False, True):
+        tree, names = ast.parse(source), {"__name__": "runtime"}
+        if planted:
+            possible_faults(tree, source, RUNTIME)[position][1]()
+        exec(compile(ast.fix_missing_locations(tree), RUNTIME, "exec"), names)
+        texts.append(names["ROUTINES"])                 # type: ignore[arg-type]
+    return {name for name, text in texts[0].items() if texts[1].get(name) != text}
 
 
 # ---------------------------------------------------------------------------
@@ -243,15 +306,17 @@ def try_fault(fault: Fault, position: int, items: list[Item], tests: dict[str, T
 
 
 # Try many faults, several at the same time.
-def run(chosen: list[tuple[Fault, int]], tests: list[Test], reference: dict, directory: Path, folder: Path, headers: Path, recorded: dict, jobs: int, report: Callable[[int, int], None]) -> list[dict]:
-    """The result of every fault in the order of `chosen`.  The programs that judge the faults also run without a fault: when one of
-    them fails or has other code, the tool is wrong and the results are worth nothing."""
+def run(chosen: list[tuple[Fault, int]], tests: list[Test], reference: dict, directory: Path, folder: Path, headers: Path, recorded: dict, jobs: int, report: Callable[[int, int], None], before: dict[str, str]) -> list[dict]:
+    """The result of every fault in the order of `chosen`.  before: key of a fault → `test [variant]` that noticed it earlier, this one is
+    tried first.  The programs that judge the faults also run without a fault: when one of them fails or has other code, the tool is
+    wrong and the results are worth nothing."""
     by_name = {test.name: test for test in tests}
     starts = {}
     for file in {fault.file for fault, _ in chosen}:
         tree = ast.parse((directory / file).read_text(encoding="utf-8-sig"))
         starts[file] = sorted({node.lineno for node in ast.walk(tree) if isinstance(node, ast.stmt)})
-    entries = [(fault, position, users_of_line(fault, by_name, reference, starts[fault.file])) for fault, position in chosen]
+    entries = [(fault, position, users_of_line(fault, by_name, reference, starts[fault.file], changed_routines(directory, position) if fault.file == RUNTIME else set()))
+               for fault, position in chosen]
     entries.append((Fault("sema.py", 0, "", "", "no change"), -1, [item for item in reference["items"] if item[0] in by_name]))
     results: list[dict[str, Any]] = [{"key": fault.key, "file": fault.file, "line": fault.line, "possible": len(items), "programs": 0, "changed": 0, "noticed": "", "by": "",
                                       "state": "nothing changed" if items else "not run"} for fault, _, items in entries]
@@ -271,7 +336,8 @@ def run(chosen: list[tuple[Fault, int]], tests: list[Test], reference: dict, dir
                 entry |= {key: answer[key] for key in ("state", "noticed", "by")}
             report(count, len(work))
 
-    try_parts([(0, i, items[:FIRST]) for i, (_, _, items) in enumerate(entries) if items])
+    try_parts([(0, i, some) for i, (fault, _, items) in enumerate(entries) if fault.key in before and (some := [item for item in items if "{} [{}]".format(*item) == before[fault.key]])])
+    try_parts([(0, i, items[:FIRST]) for i, (_, _, items) in enumerate(entries) if items and results[i]["state"] not in ("noticed", "tool error")])
     left = {i: items[FIRST:] for i, (_, _, items) in enumerate(entries) if len(items) > FIRST and results[i]["state"] not in ("noticed", "tool error")}
     for file in sorted({entries[i][0].file for i in left} & probes.FILES):
         some = [i for i in left if entries[i][0].file == file and entries[i][1] >= 0]

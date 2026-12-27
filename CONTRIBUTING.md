@@ -1,7 +1,7 @@
 # Contributing to ZAP! Compiler
 
-The author of this software stands in solidarity with 🇺🇦 Ukraine. 
-We believe in a world where international borders are respected and human rights are upheld. 
+The author of this software stands in solidarity with 🇺🇦 Ukraine.
+We believe in a world where international borders are respected and human rights are upheld.
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 Thank you for your interest in contributing to the ZAP! compiler! This document explains how to report bugs, request features, and submit pull requests.
@@ -31,7 +31,7 @@ Thank you for your interest in contributing to the ZAP! compiler! This document 
 
 ### Good Bug Report Example
 
-```
+```text
 File: bug.zap
 ---
 byte x = 10
@@ -82,18 +82,20 @@ Environment: Windows 11, zapc 1.0
 - **Python 3.x** compatible, no external dependencies in the compiler itself (PyInstaller is build-only)
 - Follow existing code style — no auto-formatters that rewrite untouched code
 - Add docstring comments before new functions/methods
-- Never break the compilation pipeline order: preprocessor → modules → tokenizer → parser → sema → constsubst → constfold → DCE → codegen → jump threading → label cleanup
+- Never break the compilation pipeline order: modules (preprocessor → tokenizer → parser for every file) → names → sema → constants / constfold → DCE → codegen → regopt (`-O1`) ↔ jumps
 
 ### Testing Requirements (Mandatory)
 
 Every PR must pass the full test suite. Run:
 
 **Windows:**
+
 ```batch
 make.bat tests
 ```
 
 **Linux/macOS:**
+
 ```bash
 make tests
 ```
@@ -108,7 +110,8 @@ To run the full suite you need:
 
 - **Python 3.x** — to run the ZAP! compiler (3.14 for the measuring tool and `make certify`)
 - **cc65 toolchain** (`ca65`, `ld65`, `da65`) — to assemble and link. See [cc65.github.io](https://cc65.github.io/) for installation
-- **6502 simulator** — the test runner imports it to execute the programs. Install from https://github.com/Dushino/6502_simulator:
+- **6502 simulator** — the test runner imports it to execute the programs. Install from <https://github.com/Dushino/6502_simulator>:
+
   ```bash
   pip install git+https://github.com/Dushino/6502_simulator.git
   # some matrices of generated_tests call it as a command: pip installs '6502-simulator' (hyphen), they expect an underscore
@@ -121,7 +124,7 @@ See [tests/README.md](tests/README.md) for more details on the test harness and 
 
 Tests are small **cases** in the files of `tests/cases/`, each with its expected result next to the source:
 
-```
+```text
 ;; case step-negative-constant  rule: FOR-3
 byte n = 0
 proc main()

@@ -1,9 +1,8 @@
 # ZAP! Compiler — Progress & Status
 
-The author of this software stands in solidarity with 🇺🇦 Ukraine. 
-We believe in a world where international borders are respected and human rights are upheld. 
+The author of this software stands in solidarity with 🇺🇦 Ukraine.
+We believe in a world where international borders are respected and human rights are upheld.
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
-
 
 **Current version**: 1.0.0 (2026-12-15)
 **Test suite**: 363 pass-tests · 242 fail-tests · all passing in 4 variants (65C02, 6502, each with and without `-O1`)
@@ -17,7 +16,7 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 ### Language
 
 | Feature | Status |
-|---|---|
+| --- | --- |
 | `byte`, `word`, `long` scalar types | Done |
 | Pointer types (`byte^`, `word^`) and dereference (`ptr^`) | Done |
 | Address-of operator (`@var`) | Done |
@@ -31,7 +30,7 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 | One-dimensional arrays with explicit or inferred size | Done |
 | Multi-dimensional arrays (2D, 3D, …) | Done |
 | Array `ListInit` initializer `{v0, v1, …}` | Done |
-| Array `StringInit` initializer `"string"` | Done |
+| String as the initializer of an array | Done |
 | Large array initialization (> 255 bytes) via `COPY_BYTES16` | Done |
 | Array-to-array copy (`dst = src`) for BYTE, WORD, LONG, and multi-dim arrays | Done |
 | Structs with field offsets, nested structs | Done |
@@ -66,7 +65,7 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 ### Preprocessor
 
 | Feature | Status |
-|---|---|
+| --- | --- |
 | `.define NAME` / `.undef NAME` | Done |
 | `.ifdef` / `.ifndef` / `.else` / `.endif` | Done |
 | `.include "file"` | Done |
@@ -85,7 +84,7 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 ### Code Generation & Optimization
 
 | Feature | Status |
-|---|---|
+| --- | --- |
 | One evaluation path for every expression (width rule, constants, addresses) | Done |
 | Fast-path BYTE arithmetic (3–9 instr instead of 15+) | Done |
 | Fast-path WORD arithmetic | Done |
@@ -107,7 +106,7 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 ### Module System
 
 | Feature | Status |
-|---|---|
+| --- | --- |
 | `.module` file compilation | Done |
 | Exported / unexported symbols per module | Done |
 | Module constructors (`proc Constructor()`) | Done |
@@ -117,7 +116,7 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 ### Tooling
 
 | Feature | Status |
-|---|---|
+| --- | --- |
 | Error messages with `file:line:col: error: message` format | Done |
 | VS Code extension (syntax highlighting, build task) | Done |
 | VS Code AI inline completions (Anthropic Claude / OpenAI) | Done |
@@ -131,16 +130,19 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 Tests live in `tests/pass/` (must compile and run correctly) and `tests/fail/` (must be rejected by the compiler).
 
 **Running all tests:**
+
 ```bash
 make tests
 ```
 
 **Running a single test:**
+
 ```bash
 make test pass/144-array-copy
 ```
 
 Each pass-test directory contains:
+
 - `.zap` — source code
 - `.json` — simulator config: `{"max_cycles": N, "dump_memory": ["0xADDR-0xADDR"]}`
 - `.ref` — expected memory dump (one line per 8 bytes, e.g. `9C40: 03 00 00 00 …`)
@@ -150,7 +152,7 @@ Each pass-test directory contains:
 ## Known Bugs Fixed
 
 | Bug | Fix |
-|---|---|
+| --- | --- |
 | Arrays with ≥ 256 bytes used 8-bit copy count → infinite loop at program start | Added `COPY_BYTES16` routine and 3-way size split in array initialization |
 | `ADC #0A` emitted instead of `ADC #$0A` (ca65 rejects bare decimal) | Added `$` prefix in all hex emit paths |
 | Empty array inferred from `arr[] = {}` silently produced `.res 0` | `sema.py` now raises error for zero-length `ListInit` |
@@ -168,7 +170,7 @@ Each pass-test directory contains:
 ## Open Items
 
 | Item | Priority |
-|---|---|
+| --- | --- |
 | Add GitHub Linguist entry for ZAP! syntax highlighting on GitHub | Low |
 | VS Code: "Build: ZAP: Compile current file" command palette hotkey review | Low |
 | Auto short-branch generation (replace `JMP` with `BRA`/`Bxx` where range allows) | Done |

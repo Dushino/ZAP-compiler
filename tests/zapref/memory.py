@@ -58,11 +58,18 @@ class Spot:
     block: Block
     offset: int
     kind: Kind
+    root: "tuple[Block, int] | None" = None     # beginning of the object behind the pointer that leads there; None: the compiler knows the place
 
     # A part of this object.
     def part(self, offset: int, kind: Kind) -> "Spot":
         """Offset in bytes from its beginning."""
-        return Spot(self.block, self.offset + offset, kind)
+        return Spot(self.block, self.offset + offset, kind, self.root)
+
+    # True when the objects share some bytes, but do not begin at the same one.
+    def overlaps_partly(self, other: "Spot") -> bool:
+        """Only a block at the fixed addresses can be reached with several names."""
+        first, second = sorted((self, other), key=lambda spot: spot.offset)
+        return self.block is other.block and first.offset < second.offset < first.offset + first.kind.size
 
     @property
     def address(self) -> Value:
@@ -78,6 +85,7 @@ class Memory:
         self.recording = 0                                              # number of open records
         self.undo: list[tuple[Block, int, Cell | None]] = []            # what the writes have replaced
         self.reads: list[tuple[Block, int]] = []
+        self.values: list[Spot] = []                                    # places of the values that the current assignment reads
 
     # Check that an access stays inside of its object.
     @staticmethod
@@ -95,6 +103,7 @@ class Memory:
         if block is FIXED:
             offset &= 0xFFFF
         self.check_bounds(block, offset, size)
+        self.values.append(spot)
         if self.recording:
             self.reads += [(block, k) for k in range(offset, offset + size)]
         return [block.cells.get(k, block.fill) for k in range(offset, offset + size)]

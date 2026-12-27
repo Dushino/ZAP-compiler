@@ -8,8 +8,7 @@ The author of this software stands in solidarity with 🇺🇦 Ukraine.
 We believe in a world where international borders are respected and human rights are upheld.
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
-**VS Code Extension for the ZAP Programming Language**
-
+**VS Code Extension for the ZAP Programming Language**  
 **Version**: 1.0.0  
 **Date**: December 2026  
 
@@ -122,7 +121,8 @@ fd.           ; ← type dot here
 ```
 
 The popup shows:
-```
+
+```text
 fd      byte   — handle
 error   ERRNO  — error code
 eof     BOOL   — EOF reached
@@ -145,7 +145,8 @@ ICAX1_Mode.   ; ← type dot here
 ```
 
 The popup shows:
-```
+
+```text
 Read       = 4
 Directory  = 6
 Write      = 8
@@ -164,7 +165,7 @@ While typing any identifier, VS Code automatically shows a completion list of al
 **What is listed:**
 
 | Symbol kind | Example detail shown |
-|-------------|---------------------|
+| ------------- | --------------------- |
 | Variable | `byte rv` |
 | Variable (struct) | `FILE fd` |
 | Constant | `const byte FILE_HANDLE_MAX` |
@@ -186,7 +187,8 @@ fopen(│fd│, │name│, │mode│)
 Hover the mouse over any identifier (without clicking) to see a tooltip.
 
 **Variable:**
-```
+
+```text
 FILE fd
 
 Fields:
@@ -196,18 +198,21 @@ Fields:
 ```
 
 **Procedure:**
+
 ```zap-syntax
 proc fopen(byte ^fd, byte ^name, byte mode)
 ```
 
 **Function with defaults:**
+
 ```zap-syntax
 func byte CIO(byte ch, byte command, word adr = 0, word len = 0,
               byte aux1 = 0, byte aux2 = 0, byte aux3 = 0)
 ```
 
 **Struct type:**
-```
+
+```text
 struct FILE
 
 Fields:
@@ -217,7 +222,8 @@ Fields:
 ```
 
 **Enum type:**
-```
+
+```text
 enum ICAX1_Mode
 
 Members:
@@ -227,12 +233,14 @@ Members:
 ```
 
 **Member access** — hover on `error` in `fd.error`:
-```
+
+```text
 FILE.error : ERRNO
 ```
 
 **Enum member** — hover on `Write` in `ICAX1_Mode.Write`:
-```
+
+```text
 ICAX1_Mode.Write = 8
 Member of enum ICAX1_Mode
 ```
@@ -254,7 +262,8 @@ rv = fopen(
 ```
 
 After the first comma:
-```
+
+```text
 ;  proc fopen(byte ^fd, byte ^name, byte mode)
 ;                        ^^^^^^^^^
 ```
@@ -268,7 +277,7 @@ Works for all procedures and functions, including those with default parameter v
 Press **F12** (or **Ctrl+Click**) on any identifier to jump to where it is declared.
 
 | What you click | Where you land |
-|----------------|----------------|
+| ---------------- | ---------------- |
 | `fopen` | `proc fopen(...)` in `atari_stdio.zap` |
 | `fd` | `FILE fd` declaration in the current file |
 | `FILE` | `struct FILE` definition in `types.zap` |
@@ -302,7 +311,7 @@ Open the **Outline** panel with **View → Open View → Outline** (or the Explo
 
 The outline shows a full tree of the current file's symbols:
 
-```
+```text
 ▶ FILE                    struct
 ▶ ICAX1_Mode              enum
 ▶ CONSTRUCTOR             proc  ()
@@ -319,7 +328,7 @@ Clicking any entry jumps directly to that symbol.
 
 The **breadcrumb bar** at the top of each editor tab shows which symbol the cursor is currently inside:
 
-```
+```text
 atari_stdio.zap  >  fopen  >  ...
 ```
 
@@ -332,12 +341,13 @@ Errors reported by `zapc` appear as **red squiggles** directly in the editor —
 **Trigger conditions:**
 
 | Event | Delay |
-|-------|-------|
+| ------- | ------- |
 | File opened | Immediate |
 | File saved (`Ctrl+S`) | Immediate |
 | Typing stopped | 1.5 s after last keystroke |
 
 **Reading errors:**
+
 - Hover over a squiggle to read the full error message.
 - The **Problems panel** (`Ctrl+Shift+M`) lists all errors with file, line, and column.
 - Errors in **included files** appear in those files directly when they are open.
@@ -364,7 +374,7 @@ The extension supports AI-powered inline code suggestions (ghost text), similar 
 2. **Configure settings** in VS Code (`File → Preferences → Settings`, search for "zap.ai"):
 
    | Setting | Default | Description |
-   |---------|---------|-------------|
+   | --------- | --------- | ------------- |
    | `zap.ai.enabled` | `false` | Enable/disable AI completions |
    | `zap.ai.provider` | `anthropic` | AI provider: `anthropic` or `openai` |
    | `zap.ai.apiKey` | (empty) | Your API key |
@@ -386,6 +396,7 @@ Once configured, ghost text suggestions appear automatically as you type inside 
 - A spinning icon appears while a request is in flight.
 
 **What the AI knows about ZAP!:**
+
 - All ZAP! syntax: `proc`, `func`, `if/else/end`, `while`, `for`, `repeat/until`, `switch/case`
 - Data types: `byte`, `word`, `long`, pointers, structs, enums, arrays
 - Built-in functions: `PEEK()`, `POKE()`, `LOW()`, `HIGH()`, `SIZEOF()`
@@ -396,7 +407,7 @@ The AI reads the surrounding code context (up to 100 lines before and 30 lines a
 #### Supported Providers
 
 | Provider | Endpoint | Models |
-|----------|----------|--------|
+| ---------- | ---------- | -------- |
 | **Anthropic** | `https://api.anthropic.com` | `claude-sonnet-4-6-20250514`, `claude-haiku-4-5-20251001`, etc. |
 | **OpenAI** | `https://api.openai.com` | `gpt-4o`, `gpt-4o-mini`, etc. |
 | **Ollama** (local) | Set `zap.ai.endpoint` to `http://localhost:11434` and `zap.ai.provider` to `openai` | Any Ollama model |
@@ -412,6 +423,7 @@ Type a short prefix and press **Tab** to insert a full code template. Tab stops 
 #### Control Flow
 
 **`if` → if block:**
+
 ```zap
 if condition
     │cursor│
@@ -419,6 +431,7 @@ end
 ```
 
 **`ife` → if/else:**
+
 ```zap
 if condition
 
@@ -428,6 +441,7 @@ end
 ```
 
 **`ifee` → if/elseif/else:**
+
 ```zap
 if condition
 
@@ -439,6 +453,7 @@ end
 ```
 
 **`while` → while loop:**
+
 ```zap
 while condition
     │cursor│
@@ -446,6 +461,7 @@ end
 ```
 
 **`for` → for loop:**
+
 ```zap
 for i = 0 to N
     │cursor│
@@ -453,6 +469,7 @@ end
 ```
 
 **`ford` → for loop counting down:**
+
 ```zap
 for i = N to 0 step -1
     │cursor│
@@ -460,6 +477,7 @@ end
 ```
 
 **`fors` → for with step:**
+
 ```zap
 for i = 0 to N step 2
     │cursor│
@@ -467,6 +485,7 @@ end
 ```
 
 **`repeat` → repeat/until:**
+
 ```zap
 repeat
     │cursor│
@@ -474,6 +493,7 @@ until condition
 ```
 
 **`switch` → switch with case and default:**
+
 ```zap
 switch variable
     case value
@@ -486,6 +506,7 @@ end
 ```
 
 **`case` → single case block:**
+
 ```zap
 case value
     │cursor│
@@ -495,6 +516,7 @@ break
 #### Declarations
 
 **`proc` → procedure:**
+
 ```zap
 proc name()
     │cursor│
@@ -502,6 +524,7 @@ end
 ```
 
 **`func` → function:**
+
 ```zap
 func byte name()
     │cursor│
@@ -510,6 +533,7 @@ end
 ```
 
 **`struct` → struct type:**
+
 ```zap
 struct Name
     byte field
@@ -517,6 +541,7 @@ end
 ```
 
 **`enum` → enum type:**
+
 ```zap
 enum Name
     Member1,
@@ -525,6 +550,7 @@ end
 ```
 
 **`asm` → inline assembly block:**
+
 ```zap
 asm
     │cursor│
@@ -534,7 +560,7 @@ end
 #### Variables and Constants
 
 | Prefix | Expands to |
-|--------|-----------|
+| -------- | ----------- |
 | `byte` | `byte name = 0` |
 | `word` | `word name = 0` |
 | `long` | `long name = 0` |
@@ -547,7 +573,7 @@ end
 #### Preprocessor
 
 | Prefix | Expands to |
-|--------|-----------|
+| -------- | ----------- |
 | `.module` | `.module "name"` |
 | `.include` | `.include "file.zap"` |
 | `.define` | `.define SYMBOL` |
@@ -559,7 +585,7 @@ end
 ### Build Integration
 
 | Shortcut | Action |
-|----------|--------|
+| ---------- | -------- |
 | **Ctrl+Shift+Z** | Compile current file — output appears in the *ZAP Compiler* terminal panel |
 | **Ctrl+Alt+Z** | Run the *zap: Build ZAP project* task |
 | **Ctrl+Shift+B** | Open VS Code build task picker |
@@ -573,7 +599,7 @@ Right-click a `.zap` file in the Explorer → **ZAP: Compile current file** also
 ## Keyboard Shortcuts
 
 | Key | Action |
-|-----|--------|
+| ----- | -------- |
 | **Ctrl+Shift+Z** | Quick compile |
 | **Ctrl+Alt+Z** | Build task |
 | **F12** | Go to Definition |

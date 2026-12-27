@@ -11,13 +11,33 @@ end
 proc main()
     until 1
 end
-;; error 2:5: Unexpected block terminator UNTIL
+;; error 2:5: Expected END, got keyword 'UNTIL'
+
+;; case missing-end-in-front-of-a-procedure  rule: IF-1, LEX-13
+; Reported where the next procedure begins, not as a mistake in an assignment.
+byte x
+proc f()
+    if x
+        x = 1
+end
+proc main()
+end
+;; error 7:1: Expected END, got keyword 'PROC'
+
+;; case repeat-closed-with-end  rule: WHILE-2
+byte x
+proc main()
+    repeat
+        x = 1
+    end
+end
+;; error 5:5: Expected UNTIL, got keyword 'END'
 
 ;; case else-without-if  rule: IF-1
 proc main()
     else
 end
-;; error 2:5: Unexpected block terminator ELSE
+;; error 2:5: Expected END, got keyword 'ELSE'
 
 ;; case statement-before-the-first-case  rule: SWITCH-6
 byte x
@@ -146,7 +166,7 @@ proc main()
         case 1
     end
 end
-;; error 6:12: SWITCH expression must be a value
+;; error 6:12: SWITCH expression must be a value, not a struct
 
 ;; case case-labels-are-constant-expressions  rule: SWITCH-2
 const byte K = 3
@@ -165,6 +185,48 @@ proc main()
     end
 end
 ;; expect r = 1
+
+;; case case-label-with-a-negative-count  rule: SWITCH-2, EXPR-18
+byte r
+proc main()
+    switch r
+        case 300 >> -7
+            r = 1
+    end
+end
+;; error 4:18: Negative shift count
+
+;; case case-label-with-the-word-of-a-byte  rule: SWITCH-2, FN-4
+byte r
+proc main()
+    switch r
+        case loww(7)
+            r = 1
+    end
+end
+;; error 4:19: LOWW() requires a LONG argument
+
+;; case case-labels-in-the-width-of-the-whole-expression  rule: SWITCH-2, CONST-13
+; 255 / -100 is 1 in 8 bits and 0 in the 32 bits of 70000; the value of the switch is computed in its own width: -5 >> 1 is 125
+byte r = 1, s
+proc main()
+    switch r
+        case 255 / -100 + 70000 - 70000
+            r = 7
+            break
+        case 255 / -100
+            r = 8
+            break
+    end
+    switch -5 >> 1
+        case 125
+            s = 1
+            break
+        default
+            s = 2
+    end
+end
+;; expect r = 8, s = 1
 
 ;; case case-label-with-a-variable  rule: SWITCH-2
 byte v, other
@@ -1851,6 +1913,15 @@ proc main()
 end
 ;; error 3:5: Invalid pointer arithmetic
 
+;; case pointer-minus-assigned-a-pointer  rule: ASSIGN-4
+; The distance of two pointers is a number; `p = p - q` assigns it.
+byte ^p
+byte ^q
+proc main()
+    p -= q
+end
+;; error 5:10: A pointer can only be moved by a number, not by a pointer
+
 ;; case break-in-a-routine-nobody-calls  rule: WHILE-5
 ; Routines that nobody calls are checked, too.
 proc unused()
@@ -1976,7 +2047,7 @@ end
 
 ;; case repeat-without-until  rule: WHILE-2
 ;; noeol
-;; error 7:13: Expected UNTIL to close REPEAT block
+;; error 7:13: Expected UNTIL, got end of file
 ; from the older test repeat-no-until-error: the file ends in the body (without a line end, so that its end is fixed)
 proc main()
   byte x = 0
@@ -2152,3 +2223,383 @@ proc main()
     end
 end
 ;; expect a = {0, 0, 5, 0}, calls = 1
+
+;; case value-of-a-switch-with-a-declared-type  rule: SWITCH-2, EXPR-8
+; K, the member and sizeof() are words with a small value: -1 is $FFFF, another label than 255, and 300 fits
+const word K = 7
+enum word Size
+    SMALL = 7
+end
+struct Seven
+    byte a[7]
+end
+byte r, s, t
+proc main()
+    r = 0 s = 0 t = 0
+    switch K
+        case 255
+            r = 1 break
+        case -1
+            r = 2 break
+        case 7
+            r = 3
+    end
+    switch Size.SMALL
+        case 300
+            s = 1 break
+        default
+            s = 2
+    end
+    switch sizeof(Seven)
+        case $FF
+            t = 1 break
+        case $FFFF
+            t = 2 break
+        case 7
+            t = 3
+    end
+end
+;; expect r = 3, s = 2, t = 3
+
+;; case value-of-a-switch-that-counts-by-its-value  rule: SWITCH-3, EXPR-8
+; 7 has 8 bits: -1 is 255
+proc main()
+    switch 7
+        case 255
+        case -1
+    end
+end
+;; error 5:14: Duplicate CASE label
+
+;; case pointer-in-an-element-changed-through-the-name-of-the-array  rule: FOR-1, PTR-5
+; ps = list takes the address without @: ps^.p = @b changes list[0].p in the middle of the loop
+struct Buffer
+    byte ^p
+    byte n
+end
+byte a[4] = {1, 2, 3, 4}, b[4] = {10, 20, 30, 40}
+byte sum = 0
+Buffer list[2]
+Buffer ^ps
+byte i
+proc main()
+    list[0].p = @a
+    ps = list
+    for i = 0 to 4
+        sum += list[0].p[i]
+        sum += list[0].p[i]
+        if i == 1
+            ps^.p = @b
+        end
+    end
+end
+;; expect sum = 146
+
+;; case endless-loop-with-a-break-of-a-loop-inside  rule: FOR-7
+; the break leaves only the loop inside, also from an if in it; the one in the second loop leaves the loop itself
+byte i, n
+proc main()
+    for i = 0 to 256
+        while n < 5
+            if n == 3
+                break
+            end
+            n += 1
+        end
+    end
+end
+proc other() #keep
+    for i = 0 to 256
+        if n == 3
+            break
+        end
+    end
+end
+;; compile
+;; warning 4:5: FOR loop never ends: BYTE variable 'I' cannot reach the bound 256
+
+;; case range-of-a-case-instead-of-a-table  rule: SWITCH-4
+; 62 values, but only three tests: a table of 124 bytes would be the wrong way; the 65C02 takes one for ten bodies
+byte s, k
+word r = 0
+proc one()
+    switch s
+        case 0
+            r += 1
+            break
+        case 1 case 2 case 3 case 4 case 5 case 6 case 7 case 8 case 9 case 10
+        case 11 case 12 case 13 case 14 case 15 case 16 case 17 case 18 case 19 case 20
+        case 21 case 22 case 23 case 24 case 25 case 26 case 27 case 28 case 29 case 30
+        case 31 case 32 case 33 case 34 case 35 case 36 case 37 case 38 case 39 case 40
+        case 41 case 42 case 43 case 44 case 45 case 46 case 47 case 48 case 49 case 50
+        case 51 case 52 case 53 case 54 case 55 case 56 case 57 case 58 case 59 case 60
+            r += 100
+            break
+        case 61
+            r += 1000
+            break
+    end
+end
+proc ten()
+    switch s
+        case 10 r += 1 break
+        case 11 r += 2 break
+        case 12 r += 3 break
+        case 13 r += 4 break
+        case 14 r += 5 break
+        case 15 r += 6 break
+        case 16 r += 7 break
+        case 17 r += 8 break
+        case 18 r += 9 break
+        case 19 r += 10 break
+    end
+end
+proc main()
+    for k = 0 to 80
+        s = k
+        one()
+        ten()
+    end
+end
+;; expect r = 7056
+;; code one =0 \bTAX\b
+
+;; case case-behind-default  rule: SWITCH-6, SWITCH-4
+; labels that share a body with default, on both sides of it
+byte r[6], i
+proc main()
+    for i = 0 to 6
+        switch i
+        case 1
+            r[i] = 10
+            break
+        case 2 default case 3
+            r[i] = 20
+            break
+        case 4
+            r[i] = 30
+        end
+    end
+end
+;; expect r = {20, 10, 20, 20, 30, 20}
+
+;; case tables-and-chains-at-the-limit  rule: SWITCH-4, SWITCH-1
+; seven values: a chain is faster; six values and a range of three: the table is just shorter; with a gap it is not
+byte s, k
+long r = 0
+proc seven()
+    switch s
+        case 1 r += 1 break
+        case 2 r += 2 break
+        case 3 r += 3 break
+        case 4 r += 4 break
+        case 5 r += 5 break
+        case 6 r += 6 break
+        case 7 r += 7 break
+    end
+end
+proc with_a_range()
+    switch s
+        case 10 r += 10 break
+        case 11 case 12 case 13 r += 100 break
+        case 14 r += 14 break
+        case 15 r += 15 break
+        case 16 r += 16 break
+        case 17 r += 17 break
+        case 18 r += 18 break
+    end
+end
+proc with_a_range_and_a_gap()
+    switch s
+        case 20 r += 20 break
+        case 21 case 22 case 23 r += 1000 break
+        case 25 r += 25 break
+        case 26 r += 26 break
+        case 27 r += 27 break
+        case 28 r += 28 break
+        case 29 r += 29 break
+    end
+end
+proc main()
+    for k = 0 to 255
+        s = k
+        seven()
+        with_a_range()
+        with_a_range_and_a_gap()
+    end
+end
+;; expect r = 3573
+;; code seven =0 \bTAX$
+;; code with_a_range_and_a_gap =0 \bTAX$
+
+;; case switch-with-as-many-values-as-a-table-needs  rule: SWITCH-1, SWITCH-7
+; 8 values in 10 places and 14 values in 17: a jump table is as long as the comparisons
+byte first[11], second[19]
+func byte few(byte n)
+    byte r = 255
+    switch n
+        case 0
+            r = 1
+            break
+        case 1
+            r = 4
+            break
+        case 2
+            r = 7
+            break
+        case 4
+            r = 13
+            break
+        case 5
+            r = 16
+            break
+        case 6
+            r = 19
+            break
+        case 8
+            r = 25
+            break
+        case 9
+            r = 28
+            break
+    end
+    return r
+end
+func byte many(byte n)
+    byte r = 255
+    switch n
+        case 20
+            r = 61
+            break
+        case 21
+            r = 64
+            break
+        case 22
+            r = 67
+            break
+        case 23
+            r = 70
+            break
+        case 25
+            r = 76
+            break
+        case 26
+            r = 79
+            break
+        case 27
+            r = 82
+            break
+        case 28
+            r = 85
+            break
+        case 30
+            r = 91
+            break
+        case 31
+            r = 94
+            break
+        case 32
+            r = 97
+            break
+        case 33
+            r = 100
+            break
+        case 35
+            r = 106
+            break
+        case 36
+            r = 109
+            break
+    end
+    return r
+end
+proc main()
+    byte i
+    for i = 0 to 11
+        first[i] = few(i)
+    end
+    for i = 0 to 19
+        second[i] = many(i + 19)
+    end
+end
+;; expect first = {1, 4, 7, 255, 13, 16, 19, 255, 25, 28, 255}
+;; expect second = {255, 61, 64, 67, 70, 255, 76, 79, 82, 85, 255, 91, 94, 97, 100, 255, 106, 109, 255}
+
+;; case table-of-a-switch-whose-last-case-ends-it  rule: SWITCH-1
+; The jump through the table is the end of the tests: the bodies stay in their order, and the last one needs no jump behind the switch.
+byte r, k
+proc main()
+    r = 0
+    for k = 8 to 28
+        switch k
+        case 10
+            r += 3
+            break
+        case 11
+            r += 6
+            break
+        case 12
+            r += 2
+            break
+        case 13
+            r += 5
+            break
+        case 14
+            r += 1
+            break
+        case 15
+            r += 4
+            break
+        case 16
+            r += 7
+            break
+        case 17
+            r += 3
+            break
+        case 18
+            r += 6
+            break
+        case 19
+            r += 2
+            break
+        case 20
+            r += 5
+            break
+        case 21
+            r += 1
+            break
+        case 22
+            r += 4
+            break
+        case 23
+            r += 7
+            break
+        case 24
+            r += 3
+            break
+        case 25
+            r += 6
+            break
+        end
+    end
+end
+;; expect r = 65
+
+;; case return-beside-a-jump-to-the-end  rule: IF-1, CALL-17
+; Both ways of the inner condition leave the procedure: nothing has to be compared
+byte a = 1, b = 1, n = 0
+proc f()
+    if a
+        if b
+            return
+        end
+    else
+        n = 1
+    end
+end
+proc main()
+    f()
+    a = 0
+    f()
+end
+;; expect n = 1

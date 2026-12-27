@@ -21,79 +21,61 @@ import re
 from dataclasses import replace
 from typing import Any, Callable
 
-from ast_nodes import AsmBlock, CallExpr, CallStmt, FuncDecl, Identifier, ProcDecl, UnaryExpr, UnOp
-from ast_walker import asm_names, initializer_statements, transform_tree, walk_stmt
+from ast_nodes import AsmBlock, CallExpr, CallStmt, Identifier, RoutineDecl, UnaryExpr, UnOp
+from ast_walker import address_taken_names, all_names, asm_names, called_names, initializer_statements, nodes, transform_tree
 from errors import SemanticError
+from module_names import new_name
 
 # a label or an equate at the start of a line of an ASM block (cheap local labels @x are allowed)
 _DEFINITION_RE = re.compile(r'^\s*([A-Za-z_]\w*)\s*(?::|=|\.set\b)', re.IGNORECASE)
 
 
-# Make the copies and redirect the calls of the handlers; the program and its debug maps are changed.
+# Make the copies and redirect the calls of the handlers; the program is changed.
 def make_routine_copies(program) -> None:
-    """Nothing happens without a routine with #COPY and an interrupt handler."""
-    routines = [p for p in program.procs if isinstance(p, (ProcDecl, FuncDecl))]
-    if not any(r.copy for r in routines) or not any(getattr(r, 'interrupt', False) for r in routines):
-        return
-    debug: dict = program.debug
+    """The copies come behind all routines."""
+    routines: dict[str, RoutineDecl] = {p.name: p for p in program.procs if isinstance(p, RoutineDecl)}
+    handlers = [name for name, r in routines.items() if r.interrupt]
     made: dict[tuple[str, str], str] = {}              # (routine, handler) → name of the copy
-    while True:
-        by_name = {r.name.upper(): r for r in program.procs if isinstance(r, (ProcDecl, FuncDecl))}
-        addressed: set[str] = set()
-        calls = {name: _called(r, addressed) & by_name.keys() for name, r in by_name.items()}
-        handlers = [name for name, r in by_name.items() if getattr(r, 'interrupt', False)]
-        reach = {h: _reach({h}, calls) for h in handlers}
-        main = _reach(_main_roots(by_name, calls, handlers, program) | (addressed & by_name.keys()) - set(handlers), calls)
+    taken: set[str] = all_names(program.decls, program.procs)
+    changed = True
+    while changed:
         changed = False
+        addressed: set[str] = set()
+        calls = {name: _called(r, addressed) & routines.keys() for name, r in routines.items()}
+        reach = {h: _reach({h}, calls) for h in handlers}
+        main = _reach(_main_roots(calls, handlers, program) | (addressed & routines.keys()) - set(handlers), calls)
         for h in handlers:
             others = main.union(*(reach[o] for o in handlers if o != h))
-            # code that runs only for h: what only h reaches, and the copies made for it
-            mine = {n for n in reach[h] if n not in others} | {made[k].upper() for k in made if k[1] == h}
+            mine = reach[h] - others                    # code that runs only for h, also the copies made for it
             renames: dict[str, str] = {}
             for name in sorted(set().union(*(calls[x] for x in mine)) & others):
-                original = by_name[name]
-                if not original.copy or _owner(name, main, handlers, reach) == h:
+                if not routines[name].copy or _owner(name, main, handlers, reach) == h:
                     continue
                 if (name, h) not in made:
-                    made[(name, h)] = _new_name(f"{original.name}__{by_name[h].name}", by_name)
-                    program.procs.append(_copy_routine(original, made[(name, h)], by_name[h].name, debug))
-                    by_name[made[(name, h)].upper()] = program.procs[-1]
-                renames[name] = made[(name, h)]
-            for i, p in enumerate(program.procs):
-                if renames and isinstance(p, (ProcDecl, FuncDecl)) and p.name.upper() in mine:
-                    new = _rename_calls(p, renames, debug)
-                    if new is not p:
-                        program.procs[i] = new
-                        changed = True
-        if not changed:
-            return
+                    made[name, h] = new_name(f"{name}__{h}", taken)
+                    routines[made[name, h]] = _copy_routine(routines[name], made[name, h], h)
+                renames[name] = made[name, h]
+            for name in mine:
+                new = _rename_calls(routines[name], renames)
+                changed |= new is not routines[name]    # (a call in an ASM block goes to the original)
+                routines[name] = new
+    program.procs = [routines.pop(p.name) if isinstance(p, RoutineDecl) else p for p in program.procs] + [*routines.values()]
 
 
 # Names of the routines that a routine calls (upper case); addressed collects those whose address it uses.
 def _called(r, addressed: set[str] | None = None) -> set[str]:
     """ASM blocks count with every name they mention."""
-    names: set[str] = set()
-    on_asm: Callable = names.update
-    if r.pure_asm:
-        on_asm(asm_names(r.asm_body))
-
-    def on_unary(e) -> None:
-        """@routine: called from wherever its address goes (an interrupt vector: by the processor)."""
-        if e.op == UnOp.ADDROF and isinstance(e.expr, Identifier) and addressed is not None:
-            addressed.add(e.expr.name.upper())
-    for st in initializer_statements(r.locals) + r.body:        # (the initializers of locals run at every call)
-        walk_stmt(st, on_call_stmt=lambda n: names.add(n.name.upper()), on_call_expr=lambda n: names.add(n.name.upper()),
-                  on_unary_expr=on_unary, on_asm=on_asm)
-    return names
+    trees = initializer_statements(r.locals) + r.body           # (the initializers of locals run at every call)
+    if addressed is not None:
+        addressed |= address_taken_names(trees)                 # called from wherever the address goes (a vector: by the processor)
+    return called_names(trees) | (asm_names(r.asm_body) if r.pure_asm else set())
 
 
 # Routines that the main program starts from: MAIN, constructors and every routine that nobody calls.
-def _main_roots(by_name: dict, calls: dict, handlers: list[str], program) -> set[str]:
+def _main_roots(calls: dict[str, set[str]], handlers: list[str], program) -> set[str]:
     """A routine that no routine calls can be called from outside (a module, an address)."""
-    called = set().union(*calls.values()) if calls else set()
-    roots = {n for n in by_name if n not in called and n not in handlers}
-    roots |= {"MAIN"} | {str(c).upper() for c in program.constructors}
-    return roots & by_name.keys()
+    called = set(handlers).union(*calls.values())
+    return {n for n in calls if n not in called or n in ("MAIN", *program.constructors)}
 
 
 # Routines reachable from the given ones (including them).
@@ -116,71 +98,44 @@ def _owner(name: str, main: set[str], handlers: list[str], reach: dict[str, set[
     return next(h for h in handlers if name in reach[h])
 
 
-# A name that no routine has yet.
-def _new_name(wanted: str, by_name: dict) -> str:
-    """Numbered when it is taken."""
-    name, n = wanted, 1
-    while name.upper() in by_name:
-        n += 1
-        name = f"{wanted}{n}"
-    return name
-
-
 # The copy of a routine under a new name; ASM blocks refer to its own variables.
-def _copy_routine(r, name: str, handler: str, debug: dict):
+def _copy_routine(r, name: str, handler: str):
     """An ASM block that defines a label or an equate is an error."""
-    texts = ([r.asm_body] if r.pure_asm else []) + [b.text for b in _asm_blocks(r.body)]
-    for text in texts:
+    for text in [r.asm_body, *(b.text for b in _asm_blocks(r.body))]:
         for line in text.splitlines():
-            m = _DEFINITION_RE.match(line.split(';', 1)[0])
+            m = _DEFINITION_RE.match(line.partition(';')[0])
             if m:
                 raise SemanticError(f"'{r.name}' cannot be copied for the interrupt handler '{handler}' (#COPY): "
                                     f"its ASM block defines '{m.group(1)}'", node=r)
-    memo: dict[int, Any] = {}
-    body, locals_, params = (copy.deepcopy(part, memo) for part in (r.body, r.locals, r.params))
-    old, new = re.escape(f"_{r.name.upper()}$"), f"_{name.upper()}$"
+    body, locals_, params = copy.deepcopy((r.body, r.locals, r.params))
+    old, new = re.escape(f"_{r.name}$"), f"_{name}$"
 
     def own_names(node):
         """ASM blocks: `_NAME$x` → `_COPY$x`."""
         if isinstance(node, AsmBlock):
             return replace(node, text=re.sub(old, lambda m: new, node.text, flags=re.IGNORECASE))
         return None
-    body = transform_tree(body, own_names, [])
-    asm_body = re.sub(old, lambda m: new, r.asm_body, flags=re.IGNORECASE) if r.pure_asm else r.asm_body
-    stmt_src: dict = debug.get('stmt_src') or {}
-    for key, value in list(stmt_src.items()):
-        if key in memo:
-            stmt_src[id(memo[key])] = value
-    proc_src: dict = debug.get('proc_src') or {}
-    if r.name in proc_src:
-        proc_src[name] = proc_src[r.name]
-    return replace(r, name=name, body=body, locals=locals_, params=params, asm_body=asm_body, copy=False,
-                   keep=False, export=False, noexport=True)
+    body = transform_tree(body, own_names)
+    asm_body = re.sub(old, lambda m: new, r.asm_body, flags=re.IGNORECASE)
+    return replace(r, name=name, body=body, locals=locals_, params=params, asm_body=asm_body, keep=False, export=False)
 
 
 # ASM blocks among the statements, nested ones, too.
 def _asm_blocks(stmts: list) -> list[AsmBlock]:
     """In the order of the source."""
-    found: list[AsmBlock] = []
-    transform_tree(stmts, lambda n: found.append(n) if isinstance(n, AsmBlock) else None, [])
-    return found
+    return [node for node in nodes(stmts) if isinstance(node, AsmBlock)]
 
 
 # A routine whose calls go to other routines: name → new name.
-def _rename_calls(r, renames: dict[str, str], debug: dict):
-    """The same object when nothing changes; the source lines of changed statements move with them."""
+def _rename_calls(r, renames: dict[str, str]):
+    """The same object when nothing changes."""
     def call(node):
         """CallStmt and CallExpr."""
-        if isinstance(node, (CallStmt, CallExpr)) and node.name.upper() in renames:
-            return replace(node, name=renames[node.name.upper()])
+        if isinstance(node, (CallStmt, CallExpr)) and node.name in renames:
+            return replace(node, name=renames[node.name])
         return None
-    moved: list[tuple[Any, Any]] = []
-    body = transform_tree(r.body, call, moved)
-    locals_ = transform_tree(r.locals, call, moved)
+    body = transform_tree(r.body, call)
+    locals_ = transform_tree(r.locals, call)
     if body is r.body and locals_ is r.locals:
         return r
-    stmt_src: dict = debug.get('stmt_src') or {}
-    for old, new in moved:
-        if id(old) in stmt_src:
-            stmt_src[id(new)] = stmt_src[id(old)]
     return replace(r, body=body, locals=locals_)

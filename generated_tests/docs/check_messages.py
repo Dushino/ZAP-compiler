@@ -7,22 +7,15 @@ when a documented message is not found: a message counts as found when a case of
 expects it word for word, when the fixed parts of a text of the sources occur in it, or when it
 is a text of the sources with other values in the places of the values.
 """
-import ast, glob, os, re, sys
+import glob, os, re, sys
+from pathlib import Path
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-doc = open(ROOT + '/docs/ERROR_MESSAGES.md', encoding='utf-8').read()
+sys.path.insert(0, ROOT + '/tests/measure')
+from messages import source_messages
 
-texts = {}      # message -> file:line
-for f in glob.glob(ROOT + '/*.py'):
-    for node in ast.walk(ast.parse(open(f, encoding='utf-8-sig').read())):
-        if isinstance(node, (ast.Call, ast.Assign)):
-            args = node.args if isinstance(node, ast.Call) else [node.value]
-            name = getattr(getattr(node, 'func', None), 'attr', getattr(getattr(node, 'func', None), 'id', '')) if isinstance(node, ast.Call) else 'msg'
-            if not re.search(r'error|warn|msg|print', name, re.I):
-                continue
-            for a in [b for a in args for b in ([a.body, a.orelse] if isinstance(a, ast.IfExp) else [a])]:
-                s = ''.join(str(v.value) if isinstance(v, ast.Constant) else '\0' for v in a.values) if isinstance(a, ast.JoinedStr) else a.value if isinstance(a, ast.Constant) and isinstance(a.value, str) else None
-                if s and len(s) > 8 and ' ' in s:
-                    texts[re.sub(r'^.*?\b(?:error|warning): ', '', s)] = f"{os.path.basename(f)}:{node.lineno}"
+doc = open(ROOT + '/docs/ERROR_MESSAGES.md', encoding='utf-8').read()
+# message with \0 in the places of the values -> file:line
+texts = {''.join('\0' if part is None else part for part in m.parts): m.place for m in source_messages(Path(ROOT))}
 documented = re.findall(r'^(?:error|warning): (.*)$', doc, re.M)
 
 

@@ -12,7 +12,7 @@ python3 tests/run_cases.py --rules FOR SWITCH   # only these areas, with the nam
 The sign behind the number says what the tests have to show:
 
 | Sign | Necessary tests |
-|---|---|
+| --- | --- |
 | (+) | what the rule allows: a program with the right result |
 | (-) | what the rule forbids: an error or a warning with its exact text |
 | (+-) | both |
@@ -114,9 +114,9 @@ The sign behind the number says what the tests have to show:
 - **CONST-8** (-) It is required in `const` declarations, array sizes, fixed addresses, `enum` values and `case` labels: a variable or a call is an error there.
 - **CONST-9** (+) Constants, enums and structs can be used before they are declared.
 - **CONST-10** (-) Constants that depend on each other are an error.
-- **CONST-11** (+-) The result is exact, without overflow (`200 + 100` is 300) and then has to fit into its place; `<<` is exact, too.
+- **CONST-11** (+-) The result is exact, without overflow (`200 + 100` is 300) and then has to fit into its place; `<<` is exact, too. A number with more than 1024 bits on the way is an error.
 - **CONST-12** (+) `~x` is -x - 1; a negative result of an expression with `~` is the unsigned number with these bits in the width of the expression: `~$0F` is $F0 in a `byte` and $FFF0 in a `word`.
-- **CONST-13** (+) `/`, `%`, `>>` and comparisons work with the bit pattern of a negative number in the width of the expression: `(5 - 15) / 5` in a `word` is 65526 / 5. Such a part of a larger expression counts by its widest operand.
+- **CONST-13** (+) `/`, `%`, `>>` and comparisons work with the bit pattern of a negative number in the width of the expression: `(5 - 15) / 5` in a `word` is 65526 / 5. Such a constant counts by its widest operand, not by its value, and is a number without a sign (as a step of `for` it counts upwards). It is computed as at run time: everything in it wraps in the width of the expression (`x + (-5 / 2 + 200)` in a `byte` is x + 69). When it is a whole value for a place, or a constant is required, a result that does not fit into the width is an error. A comparison, `!`, `&&`, `||` and `low()` … in it have their own width. A division by such a part is no error when it is 0, nor is a negative count.
 - **CONST-14** (-) Division by zero in a constant expression is an error.
 
 ## STATIC — Static local variables
@@ -129,15 +129,16 @@ The sign behind the number says what the tests have to show:
 - **STATIC-4** (-) `static` needs an initializer.
 - **STATIC-5** (-) `static` and `const` cannot be combined.
 - **STATIC-6** (+) `static` and `volatile` can be combined.
+- **STATIC-7** (-) Its initializer runs before any routine: it cannot read a parameter or another local variable, except constants, static variables in front of it and variables at a fixed address. Arrays and structs are not checked (DECL-12).
 
 ## VOL — Volatile variables
 
 ### [volatile](../docs/ZAP_LANGUAGE_REFERENCE.md#volatile---variables-shared-with-interrupts-or-hardware)
 
-- **VOL-1** (+) Every read and every write of a `volatile` variable in the source is performed exactly once, in the order of the statements.
-- **VOL-2** (+) `low(v)`, `high(v)`, `loww(v)` and `highw(v)` read only the bytes that they return.
+- **VOL-1** (+) Every read and every write of a `volatile` variable in the source is performed exactly once, in the order of the statements, with all its bytes; only `v += n` may leave out the high bytes that do not change (not of a port).
+- **VOL-2** (+) `low(v)`, `high(v)`, `loww(v)` and `highw(v)` read only the bytes that they return; `high(v)` of a `byte` (0, FN-2) reads it.
 - **VOL-3** (+) A `volatile` index is read again for every access; a `volatile` bound of `for` is read once.
-- **VOL-4** (+) `volatile` is possible for scalars, arrays and structs, global and local.
+- **VOL-4** (+) `volatile` is possible for scalars, arrays and structs, global and local; a volatile struct is copied from its first byte to its last one.
 - **VOL-5** (-) `volatile` and `const` cannot be combined.
 - **VOL-6** (+) Variables with a fixed address and ports are always volatile.
 - **VOL-7** (+) A `volatile` pointer and the data behind it are volatile: every `p^`, `p^.field`, `p[i]` and `(p + n)^` is performed; also for an array of such pointers.
@@ -148,12 +149,13 @@ The sign behind the number says what the tests have to show:
 
 - **PORT-1** (+-) `port` needs an address with `@`.
 - **PORT-2** (-) `port` cannot be combined with `const` or `static`.
-- **PORT-3** (-) `port` cannot be an array, a pointer or a local variable.
+- **PORT-3** (+-) `port` cannot be an array, a pointer or a local variable. A variable of an ordinary struct can be one: all its fields are ports then, with the `#RD` / `#WR` of the variable.
 - **PORT-4** (-) A `port` variable has no initializer.
-- **PORT-5** (+-) `#RD` allows only reading, `#WR` only writing; without them both are allowed. An index and a pointer are read, also in the target of an assignment.
+- **PORT-5** (+-) `#RD` allows only reading, `#WR` only writing; without them both are allowed. An index and a pointer are read, also in the target of an assignment; the variable of a `for` loop is written; `@` does neither, nor does the name of an array field or a row of it (ARR-16).
 - **PORT-6** (-) `#RD` and `#WR` need `port`.
 - **PORT-7** (-) `port` is a reserved word.
 - **PORT-8** (-) The older form `byte X @addr #PORT` still works and gives a warning.
+- **PORT-9** (+) `P += n`, `P <<= n` … read a port once and write it once, all its bytes, never with an instruction like `INC` or `ASL` (it writes twice on the 6502).
 
 ## ENUM — Enumerations
 
@@ -161,7 +163,7 @@ The sign behind the number says what the tests have to show:
 
 - **ENUM-1** (+) The base type is `byte` or `word`, without it `byte`.
 - **ENUM-2** (-) Another base type is an error.
-- **ENUM-3** (+) A member without a value is the one before it plus 1, the first one is 0.
+- **ENUM-3** (+) A member without a value is the one before it plus 1 (0 behind -1), the first one is 0.
 - **ENUM-4** (+) A value is a constant expression, also with constants, members of other enums and `SIZEOF()` that are declared later.
 - **ENUM-5** (+-) A value can use the members above it as `Name.MEMBER`, not itself or the ones below it.
 - **ENUM-6** (-) A value has to fit into the base type, also one that results from counting.
@@ -180,7 +182,7 @@ The sign behind the number says what the tests have to show:
 - **MODIF-3** (+) Without it procedures, functions and variables that nothing uses are removed.
 - **MODIF-4** (+-) `#NOEXPORT` in a module makes the name private: other files cannot use it and may have their own one.
 - **MODIF-5** (+) `#EXPORT` changes nothing about the visibility; everything without `#NOEXPORT` is visible.
-- **MODIF-6** (+) With `-O1` a routine with `#KEEP` or `#EXPORT` can be called from outside of the program.
+- **MODIF-6** (+) With `-O1` a routine with `#KEEP` or `#EXPORT` can be called from outside of the program: the result of a function is complete also when the program uses only a part of it. A variable with one of them can be read and changed by unknown code that an `asm` block calls.
 - **MODIF-7** (-) A modifier at a declaration for which it is not made is an error; a local variable can have only `#KEEP`, `#ZP` and `#BSS`.
 
 ## ASM — Assembler
@@ -264,7 +266,7 @@ The sign behind the number says what the tests have to show:
 ### [Storage Modifiers](../docs/ZAP_LANGUAGE_REFERENCE.md#storage-modifiers-zp-and-bss)
 
 - **DECL-17** (+-) `#ZP` puts a variable into the zero page before all others; it is an error when there is not enough room.
-- **DECL-18** (+) `#BSS` keeps a variable out of the zero page.
+- **DECL-18** (+) `#BSS` keeps a variable out of the zero page. Both hold for local variables, too.
 - **DECL-19** (-) `#ZP` and `#BSS` cannot be combined with each other, with `const`, with a fixed address or with `port`.
 - **DECL-20** (+-) `#BSS` cannot be used for a pointer, but for an array of pointers.
 
@@ -279,10 +281,10 @@ The sign behind the number says what the tests have to show:
 
 - **EXPR-3** (+) An expression is computed in the width of its target or of its widest operand, whichever is larger, modulo 2^W; then it is cut to the target.
 - **EXPR-4** (+) The target is the variable, element, field, parameter or return value that receives the result.
-- **EXPR-5** (+) Without a target (condition, operand of another expression) the width is that of the widest operand. An index and the offset of a pointer have a target with 16 bits.
+- **EXPR-5** (+) Without a target (condition, operand of another expression) the width is that of the widest operand. An index, the offset of a pointer and the address of `peek()` / `poke()` have a target with 16 bits.
 - **EXPR-6** (+) A literal counts by its value: from -128 to 255 it has 8 bits, from -32768 to 65535 16 bits, else 32 bits.
 - **EXPR-7** (+) A negative number and the result of `~` have ones in all higher bits: `l & ~$0F` clears 4 bits of a `long`.
-- **EXPR-8** (+-) A constant part is computed without overflow and counts by its value: `w == 200 + 100` compares with 300. It has at most 32 bits.
+- **EXPR-8** (+-) A constant part is computed without overflow and counts by its value: `w == 200 + 100` compares with 300. It has at most 32 bits. Only where the type of a constant decides (SWITCH-2, PTR-9), a named constant, a member of an enum, `sizeof()` and `loww()` have the type that they are declared with.
 - **EXPR-9** (+) A comparison is computed in the width of its wider side; `b + a > 255` with two `byte` variables is computed in 8 bits.
 - **EXPR-25** (+) Pointer arithmetic has 16 bits, whatever the target is.
 - **EXPR-10** (+) Carry and borrow reach the high bytes in a wider target: with `byte` `a` = 100 and `b` = 200 `w = a - b` is $FF9C.
@@ -328,7 +330,7 @@ The sign behind the number says what the tests have to show:
 - **ADDR-3** (+) `@` is applied after `^`, `[ ]` and `.`: `@p^` is the value of `p`.
 - **ADDR-4** (+) An address fits into a `word` and into a pointer.
 - **ADDR-5** (+) The address of data counts in elements: with `word wa[10]` is `@wa + 1` the address of `wa[1]` and `@wa[5] - @wa[2]` is 3. The address of a routine is a `word`.
-- **ADDR-6** (+) An address without a computed index can be a value in a constant array or struct, also with `low()`, `high()` and constants added.
+- **ADDR-6** (+) An address without a computed index can be a value in a constant array or struct, also with `low()`, `high()` and constants added, behind a constant pointer (`@SCREEN^.y`), and the distance of two elements or variables. In a `byte` of constant data the distance has to fit: 255 elements of one array at most; that of two variables only the linker knows, `low()` takes a byte of it. In the list of a variable it is cut like every value (TYPE-7).
 - **ADDR-7** (-) An address cannot be a scalar `const`, the size of an array or a `case`.
 - **ADDR-8** (+) A routine whose address is used stays in the program, and its variables share no memory with others.
 - **ADDR-9** (+) A local variable with the name of a routine hides it: `@name` is the variable.
@@ -369,7 +371,7 @@ The sign behind the number says what the tests have to show:
 - **ASSIGN-1** (+) `x op= e` has the value of `x = x op e`, for `+ - * / % & | ^ << >>`, with variables, elements, fields and data behind a pointer.
 - **ASSIGN-2** (+) The target is evaluated once: `a[f()] += 1` calls `f` once, and a volatile variable or `peek()` in an index is read once.
 - **ASSIGN-3** (+) `a[i] += g()` reads and writes the same element, also when `g` changes `i`; the same for `p^ += g()`.
-- **ASSIGN-4** (+-) `p += n` and `p -= n` move a pointer by n elements; the other operators do not work with a pointer.
+- **ASSIGN-4** (+-) `p += n` and `p -= n` move a pointer by n elements; the other operators do not work with a pointer, and n is no pointer.
 
 ## IF — if
 
@@ -388,7 +390,7 @@ The sign behind the number says what the tests have to show:
 ### [switch Statement](../docs/ZAP_LANGUAGE_REFERENCE.md#switch-statement)
 
 - **SWITCH-1** (+-) The expression is a `byte`, `word`, `long` or pointer value; the name of an array and a struct are errors.
-- **SWITCH-2** (+-) A label is a constant expression that fits into the type of the switch expression; variables and calls are errors.
+- **SWITCH-2** (+-) A label is a constant expression that fits into the type of the switch expression; variables and calls are errors. The rules of the operators hold in it, too.
 - **SWITCH-3** (-) Two labels with the same value are an error.
 - **SWITCH-4** (+) Several labels below each other share the body that follows.
 - **SWITCH-5** (+) Without `break` the execution goes on into the next `case`, whatever its value is.
@@ -422,13 +424,13 @@ The sign behind the number says what the tests have to show:
 
 - **FOR-1** (+) `for i = a to b` runs while i < b: the bound is not included; when a is not below b the body never runs.
 - **FOR-2** (+) `step n` adds n after every pass, without it 1.
-- **FOR-3** (+) With a negative constant step the loop runs while i > b.
+- **FOR-3** (+) With a negative constant step the loop runs while i > b. (A result of `~` and one that depends on the width are not negative, CONST-12, CONST-13.)
 - **FOR-4** (+) A step in a variable or expression always counts upwards.
 - **FOR-5** (-) The constant step 0 is an error.
 - **FOR-6** (+) The bound and the step are evaluated once, before the first pass and behind the assignment of the start (they can read the variable): changing their variables in the body does not change the number of passes.
 - **FOR-7** (-) A loop with constant bounds whose variable cannot reach the bound gives a warning (`for i = 0 to 256` with a `byte`), unless the body contains `break` or `return`.
 - **FOR-8** (+-) The variable can be a `byte`, `word`, `long` or pointer; a pointer moves by elements. An array or a struct is an error.
-- **FOR-9** (+-) The bound and the step can be any expression, also `p^`, and have up to 32 bits. The step is a number, not an address; the bound is compared with the variable as in PTR-10.
+- **FOR-9** (+-) The bound and the step can be any expression, also `p^`, and have up to 32 bits; the step of a pointer has at most 16 (PTR-5). The step is a number, not an address; the bound is compared with the variable as in PTR-10.
 - **FOR-10** (+) Behind the loop the variable has the value that ended it, behind `break` the value of that pass: `for i = 0 to 10 step 3` leaves 12.
 - **FOR-11** (+) A change of the variable in the body has an effect on the following passes.
 
@@ -551,8 +553,8 @@ The sign behind the number says what the tests have to show:
 - **ARR-17** (+) A string initializes an array of `byte`: its characters, a 0 behind them, and 0 up to the end of the array.
 - **ARR-18** (-) A string with its 0 has to fit into the array or row.
 - **ARR-19** (+-) In a list for an array of `byte` with several dimensions a string is a row (of the last size), not a block of rows; strings and lists can be mixed. A string alone fills all dimensions in the order of the memory.
-- **ARR-20** (+) In a list for `word` or pointers a string is the address of its text.
-- **ARR-21** (-) A string is only for `byte` arrays, not for a scalar or an array of another type.
+- **ARR-20** (+) A string is the address of its text as the initial value of a `word` or a pointer, also in a list; a list with strings can be a constant.
+- **ARR-21** (-) The characters of a string are only for `byte` arrays, not for a `byte` or an array of another type.
 
 ## STRUCT — Structs
 
@@ -607,11 +609,12 @@ The sign behind the number says what the tests have to show:
 ### [Port Structs](../docs/ZAP_LANGUAGE_REFERENCE.md#port-structs-port-struct-with-field-level-rd--wr)
 
 - **PSTRUCT-1** (+-) In a `port struct` a field with `#RD` can only be read, with `#WR` only written, with both everything; this holds for every access to the field: `u.f`, `a[i].f`, `s.inner.f`, `p^.f`, `(p)^.f`, `f().f`. The message is at the field.
-- **PSTRUCT-2** (+-) `#RD` / `#WR` behind the name of the struct are the default for its fields without a modifier.
+- **PSTRUCT-2** (+-) `#RD` / `#WR` behind the name of the struct are the default for its fields without a modifier, for every access to them. A pointer to such a struct is an ordinary variable.
 - **PSTRUCT-3** (+-) `#RD` / `#WR` at an instance with `port` are used for the fields without a modifier; a modifier of the field always wins.
-- **PSTRUCT-4** (+-) An instance is global, needs an address, is no array and has no initializer; `port` in front of it is optional.
+- **PSTRUCT-4** (+-) An instance is global, needs an address and has no initializer; `port` in front of it is optional, an array of instances has none.
 - **PSTRUCT-5** (-) `#RD` / `#WR` at an instance need `port`.
 - **PSTRUCT-6** (+-) One field of an ordinary struct can be a port: `port byte HW`; its modifier holds for every access to it, as in PSTRUCT-1.
+- **PSTRUCT-7** (+) Every read and write of a field of a port struct and of a struct with a port in it is performed as it is written (VOL-1), also behind a pointer that is not `volatile`.
 
 ## UNION — Unions
 
@@ -639,7 +642,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Dereferencing](../docs/ZAP_LANGUAGE_REFERENCE.md#dereferencing)
 
-- **PTR-2** (+-) `p^` reads and writes the data behind a pointer or the name of an array, which is its address; `^` behind something else is an error.
+- **PTR-2** (+-) `p^` reads and writes the data behind a pointer or the name of an array, which is its address; `^` behind something else is an error. What an assignment reads and its target must not overlap partly when a pointer that is no constant leads to one of them (undefined, as in C).
 
 ### [Pointer Arithmetic](../docs/ZAP_LANGUAGE_REFERENCE.md#pointer-arithmetic)
 
@@ -658,8 +661,8 @@ The sign behind the number says what the tests have to show:
 
 ### [Pointer Comparisons](../docs/ZAP_LANGUAGE_REFERENCE.md#pointer-comparisons)
 
-- **PTR-9** (+) Pointers are compared with other pointers (of any type), `word` values and the number 0.
-- **PTR-10** (-) A pointer cannot be compared with a `byte`, another small number or a string.
+- **PTR-9** (+) Pointers are compared with other pointers (of any type), `word` values and the literal `0`.
+- **PTR-10** (-) A pointer cannot be compared with a `byte` (also a constant, an enum member or an expression with the value 0), another small number or a string.
 
 ### [NULL Pointer Idiom](../docs/ZAP_LANGUAGE_REFERENCE.md#null-pointer-idiom)
 
@@ -679,13 +682,13 @@ The sign behind the number says what the tests have to show:
 
 ### [Pointers as Arrays](../docs/ZAP_LANGUAGE_REFERENCE.md#pointers-as-arrays)
 
-- **PTR-15** (+) `p[i]` is `(p + i)^`, for reading and writing; also with a pointer in a field or in an array, and behind any address in parentheses: `(p + 1)[i]`.
+- **PTR-15** (+) `p[i]` is `(p + i)^`, for reading and writing, also with a negative constant (`p[-1]`); also with a pointer in a field or in an array, behind any address in parentheses and behind a text: `(p + 1)[i]`, `"0123456789ABCDEF"[n]`.
 
 ## MOD — Modules
 
 ### [.module Directive](../docs/ZAP_LANGUAGE_REFERENCE.md#module-directive)
 
-- **MOD-1** (+-) `.module "name"` makes a file a module; the name is in double quotes, and two modules have different names.
+- **MOD-1** (+-) `.module "name"` makes a file a module; the name is in double quotes, two modules have different names, a file has only one, and the directive stands outside of routines.
 - **MOD-2** (-) A module has no `main()`.
 - **MOD-3** (+) `--module` checks a module alone.
 
@@ -695,7 +698,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Module constructors](../docs/ZAP_LANGUAGE_REFERENCE.md#module-constructors)
 
-- **MOD-5** (+) `proc constructor()` of a module runs before `main()` and behind the initializers of the global and static variables.
+- **MOD-5** (+) `proc constructor()` of a module runs before `main()` and behind the initializers of the global and static variables. A function with this name is like any other.
 - **MOD-6** (+) The constructors of included modules run before those of the files that include them.
 - **MOD-7** (-) A constructor has no parameters and is only possible in a module.
 

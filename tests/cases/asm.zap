@@ -256,3 +256,696 @@ which = _B + 3 - 2
     t = c[2]
 end
 ;; expect r = 6, s = 6, t = 6
+
+;; case tail-call-of-a-routine-that-removes-its-return-address  rule: BLOCK-1
+byte a = 0
+
+proc leave()
+    asm
+        pla
+        pla
+        rts
+    end
+end
+
+proc inner()
+    a += 1
+    leave()
+end
+
+proc outer()
+    inner()
+    a += 10
+end
+
+proc main()
+    outer()
+    a += 100
+end
+;; expect a = 111
+
+;; case depth-of-the-stack-in-a-routine-called-at-the-end-of-another-one  rule: BLOCK-1
+; Every way to TSX: in the routine, in one that its block calls, in a macro, in a scope of ca65
+byte s0, s1, s2, s3, s4, d1, d2, d3, d4
+byte n = 0
+proc macros() #asm
+    rts
+.macro remember place
+    tsx
+    stx place
+.endmacro
+end
+proc look1()
+    asm
+        tsx
+        stx _S1
+    end
+end
+proc look2()
+    asm
+        jsr _LOOK1
+        lda _S1
+        sta _S2
+    end
+end
+proc look3()
+    asm
+        remember _S3
+    end
+end
+proc look4()
+    asm
+        jsr tools::look
+        jmp behind
+    .scope tools
+    look:
+        tsx
+        stx _S4
+        rts
+    .endscope
+    behind:
+    end
+end
+proc via1()
+    n += 1
+    look1()
+end
+proc via2()
+    n += 1
+    look2()
+end
+proc via3()
+    n += 1
+    look3()
+end
+proc via4()
+    n += 1
+    look4()
+end
+proc main()
+    macros()
+    via2()
+    via1()
+    via3()
+    via4()
+    asm
+        tsx
+        stx _S0
+    end
+    d1 = s0 - s1
+    d2 = s0 - s2
+    d3 = s0 - s3
+    d4 = s0 - s4
+end
+;; expect d1 = 4, d2 = 6, d3 = 4, d4 = 6, n = 4
+
+;; case results-of-functions-called-in-a-block  rule: CALL-16
+; Only the block calls them: their results are in A, in A / X and in __MATH0.
+byte b = 7, rb
+word w = $1234, rw
+long l = $12345678, rl
+func byte fb()
+    return b + 1
+end
+func word fw()
+    return w + $0101
+end
+func long fl()
+    return l + $01010101
+end
+proc main()
+    b = 9
+    asm
+        jsr _FB
+        sta _RB
+        jsr _FW
+        sta _RW
+        stx _RW+1
+        jsr _FL
+        lda __MATH0
+        sta _RL
+        lda __MATH0+1
+        sta _RL+1
+        lda __MATH0+2
+        sta _RL+2
+        lda __MATH0+3
+        sta _RL+3
+    end
+end
+;; expect rb = 10, rw = $1335, rl = $13355779, b = 9
+
+;; case procedure-called-through-names-of-the-assembler  rule: BLOCK-7
+; .proc, .scope, an equate and an unnamed label: all of them lead to P, which changes n and m
+byte n = 0, m = 0, r1, r2, r3, r4, r5
+proc p()
+    n += 1
+    m = 7
+end
+proc start()
+    n = 5
+    m = 1
+end
+proc helpers() #asm
+    rts
+.proc local
+    jsr _P
+    rts
+.endproc
+.scope tools
+deep:
+    jsr _P
+    rts
+.endscope
+.scope others
+twice:
+    rts
+.endscope
+.proc twice
+    jsr _P
+    rts
+.endproc
+alias = _P
+end
+proc main()
+    helpers()
+    n = 5
+    m = 1
+    asm
+        jsr local
+    end
+    r1 = n + m
+    n = 5
+    m = 1
+    asm
+        jsr tools::deep
+    end
+    r2 = n + m
+    n = 5
+    m = 1
+    asm
+        jsr alias
+    end
+    r3 = n + m
+    n = 5
+    m = 1
+    asm
+        jmp :++
+:       jsr _P
+        rts
+:       jsr :--
+    end
+    r4 = n + m
+    n = 5
+    m = 1
+    asm
+        jsr twice
+    end
+    r5 = n + m
+end
+;; expect r1 = 13, r2 = 13, r3 = 13, r4 = 13, r5 = 13
+
+;; case label-in-the-middle-of-a-procedure-as-a-second-entry  rule: BLOCK-7
+; Other blocks call it and jump to it: what they rely on is what the code behind the label changes.
+byte n = 0, m = 0, k = 0, l = 0, i = 2, j = 5
+byte a[4] = {1, 1, 1, 1}, b[4] = {1, 1, 1, 1}, d[4] = {1, 1, 1, 1}
+byte c[8] = {1, 1, 1, 1, 1, 1, 1, 1}
+long big = $01020304, r = 0
+proc g()
+    c[n] = c[j] + 1
+    c[n + m] = c[n] + 1
+    asm
+        ldx #3
+        ldy #4
+    middle:
+        nop
+    end
+    m = 5
+    k = n
+    l = 5
+    c[7] = k
+    c[6] = 5
+end
+proc h()
+    k = 7
+    asm
+        jmp middle
+    end
+end
+func long f(byte x)
+    n = x
+    asm
+    second:
+        nop
+    end
+    return big + 1
+end
+proc main()
+    g()
+    a[i] <<= 1
+    asm
+        jsr middle
+    end
+    b[i] <<= 1
+    a[i] <<= 1
+    h()
+    d[i] <<= 1
+    r = f(1)
+    big += $10
+    asm
+        jsr second
+        lda __MATH0
+        sta _R
+    end
+end
+;; expect a = {1, 1, 4, 1}, b = {1, 1, 2, 1}, d = {1, 1, 2, 1}, r = $01020315
+
+;; case result-of-a-function-called-at-a-label-in-its-middle  rule: CALL-16, BLOCK-7
+; Only the block uses the result: it stays in MATH0 at the end of the function.
+long big = $01020304, r = 0
+byte n = 0
+func long f()
+    n += 1
+    asm
+    inside:
+        nop
+    end
+    return big + 1
+end
+proc main()
+    asm
+        jsr inside
+        lda __MATH0
+        sta _R
+        lda __MATH0+1
+        sta _R+1
+        lda __MATH0+2
+        sta _R+2
+        lda __MATH0+3
+        sta _R+3
+    end
+    f()
+end
+;; expect r = $01020305, n = 1
+
+;; case index-in-a-register-in-front-of-a-label-that-another-block-calls  rule: BLOCK-7
+; The code behind the block cannot rely on the index in Y, although the block itself does not change it.
+byte n = 0, k = 3
+byte a[4] = {1, 1, 1, 1}
+proc show()
+    a[k] = 5
+    asm
+    again:
+        inc _N
+    end
+    a[k] = 6
+end
+proc main()
+    show()
+    a[3] = 7
+    asm
+        ldx #1
+        ldy #1
+        jsr again
+    end
+end
+;; expect n = 2, a = {1, 1, 1, 6}
+
+;; case name-of-the-operating-system-that-is-a-label-in-a-scope-too  rule: BLOCK-7
+byte x = 3, r1, r2
+proc main()
+    asm
+        jmp behind
+    .scope tools
+    call:
+        rts
+    .endscope
+    ; (a routine outside of the program)
+    behind:
+        lda #$A9            ; lda #7 / ldx #9 / ldy #1 / rts
+        sta $0610
+        lda #7
+        sta $0611
+        lda #$A2
+        sta $0612
+        lda #9
+        sta $0613
+        lda #$A0
+        sta $0614
+        lda #1
+        sta $0615
+        lda #$60
+        sta $0616
+    end
+    r1 = x
+    asm
+call = $0610
+        jsr call
+    end
+    r2 = x
+end
+;; expect r1 = 3, r2 = 3
+;; writes $0610-$0616
+
+;; case loop-one-byte-longer-than-a-branch-back-reaches  rule: BLOCK-1, WHILE-2
+; with 117 bytes in the block instead of 118 (the DEC does not count) one branch would be enough
+volatile byte a #BSS
+byte r = 0 #BSS
+proc main()
+    a = 3
+    repeat
+        asm
+        DEC _A
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        NOP
+        end
+        r += 1
+    until a == 0
+end
+;; expect r = 3
+;; code main =1 \bJMP\b|\bBRA\b
+
+;; case branch-one-byte-longer-than-a-branch-forward-reaches  rule: BLOCK-1, IF-1
+; from the test of b behind the else part, on the 6502
+volatile byte a = 1 #BSS
+volatile byte b = 0 #BSS
+byte r = 0 #BSS
+proc main()
+    if a
+        if b
+            r = 1
+        end
+    else
+        asm
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        BIT $C000
+        end
+    end
+    r += 2
+end
+;; expect r = 2
+
+;; case branch-over-jumps-through-a-vector  rule: BLOCK-1, IF-1
+; JMP ($FFFC) has three bytes, LDA (zp),Y only two
+byte a = 1, r = 0
+proc main()
+    if a == 0
+        asm
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        JMP ($FFFC)
+        end
+    end
+    r += 2
+end
+;; expect r = 2
+
+;; case branch-over-instructions-with-pointers  rule: BLOCK-1, IF-1
+; LDA (zp),Y has two bytes: one branch reaches the end of the block
+byte a = 1, r = 0
+proc main()
+    if a == 0
+        asm
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        AND ($80),Y
+        end
+    end
+    r += 2
+end
+;; expect r = 2
+;; code main =0 \bJMP\b
+
+;; case constants-in-a-block  rule: BLOCK-6, CONST-4
+; A constant is an equate with the bits of its type
+const byte K = 7
+const byte MASK = ~5
+const byte MINUS = -3
+const word W = $1235
+const word FAR = ~$0F
+const long L = $12345679
+byte r1, r2, r3, r4, r5, r6, r7, r8
+proc main()
+    asm
+        lda #_K
+        sta _R1
+        lda #_MASK
+        sta _R2
+        lda #_MINUS
+        sta _R3
+        lda #<_W
+        sta _R4
+        lda #>_W
+        sta _R5
+        lda #>_FAR
+        sta _R6
+        lda #^_L
+        sta _R7
+        lda #<_FAR
+        sta _R8
+    end
+end
+;; expect r1 = 7, r2 = $FA, r3 = $FD, r4 = $35, r5 = $12, r6 = $FF, r7 = $34, r8 = $F0
+
+;; case negative-constants-in-a-block  rule: CONST-4, TYPE-4
+; Their names are numbers for the assembler with the bits of their type.
+const byte B = -1
+const word W = -2
+byte r, lo, hi
+proc main()
+    asm
+        lda #_B
+        sta _R
+        lda #<_W
+        sta _LO
+        lda #>_W
+        sta _HI
+    end
+end
+;; expect r = $FF, lo = $FE, hi = $FF
+
+;; case places-of-intermediate-results-in-a-block  rule: ASM-3, BLOCK-6
+;; code * =1 ^__MATH_STACK:\s+\.res 7$
+; __MATH_STACK has as many bytes as the program names, all 32 when an index is used; no variable shares them
+byte g        #ZP
+byte r
+proc main()
+    g = 1
+    asm
+        lda #5
+        sta __MATH_STACK+6       ; __MATH_STACK+20 is only a comment
+; so is __MATH_STACK,X
+        lda __MATH_STACK+6
+        sta _R
+    end
+    r += g
+end
+;; expect r = 6
+
+;; case one-byte-of-the-intermediate-results-in-a-block  rule: ASM-3, BLOCK-6
+;; code * =1 ^__MATH_STACK:\s+\.res 1$
+byte g        #ZP
+byte r
+proc main()
+    g = 1
+    asm
+        lda #5
+        sta __MATH_STACK
+        lda __MATH_STACK
+        sta _R
+    end
+    r += g
+end
+;; expect r = 6
+
+;; case intermediate-results-with-an-index-in-a-block  rule: ASM-3, BLOCK-6
+;; code * =1 ^__MATH_STACK:\s+\.res 32$
+byte g        #ZP
+byte r
+proc main()
+    g = 1
+    asm
+        ldx #31
+        lda #5
+        sta __MATH_STACK,x
+        lda __MATH_STACK,x
+        sta _R
+    end
+    r += g
+end
+;; expect r = 6
+
+;; case label-at-the-start-of-the-program  rule: BLOCK-6
+; GLOBAL_START is the address where the program begins
+byte r1, r2
+proc main()
+    asm
+        lda #<GLOBAL_START
+        sta _R1
+        lda #>GLOBAL_START
+        sta _R2
+    end
+end
+;; expect r1 = 0, r2 = $40

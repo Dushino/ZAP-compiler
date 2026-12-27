@@ -40,9 +40,9 @@ class Files:
             if isinstance(node, tree.Directive) and node.kind == "ERROR":
                 raise Rejected("DIR-9", node.place, node.text)
             if isinstance(node, tree.Directive) and node.kind == "MODULE":
-                if node.text in self.modules.values() and self.modules.get(file) != node.text:
-                    raise Rejected("MOD-1", node.place, f"two modules have the name {node.text}")
-                self.modules.setdefault(file, node.text)
+                if file in self.modules or node.text in self.modules.values():
+                    raise Rejected("MOD-1", node.place, "two modules have the same name, or a file has two names")
+                self.modules[file] = node.text
             elif isinstance(node, tree.Directive) and node.kind == "INCLUDE":
                 path = self.find(node.text, file, node.place, "MOD-4")
                 if path.resolve() not in self.loaded:

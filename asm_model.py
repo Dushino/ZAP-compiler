@@ -78,7 +78,7 @@ class Ins:
         self.idx = idx
         self.op = op
         self.operand = operand
-        self.mode = _mode(operand)
+        self.mode = operand_mode(operand)
         # value number of an immediate operand, None for every other mode
         self.value: tuple | None = imm_value(cast(str, operand)) if self.mode == 'imm' else None
         # canonical memory key of the operand: a variable, the beginning of an indexed one, or a pointer; a direct operand
@@ -110,7 +110,7 @@ def split_instruction(code: str) -> tuple[str, str | None]:
 
 # Addressing mode from the operand text.
 @lru_cache(maxsize=None)
-def _mode(operand: str | None) -> str:
+def operand_mode(operand: str | None) -> str:
     """imp / acc / imm / abs / absx / absy / ind / indx / indy."""
     if operand is None:
         return 'imp'
@@ -170,6 +170,14 @@ class Resolver:
                 return m.group(1), sum(offsets)
             text = equ.pop(m.group(1))              # (each one once: names that stand for each other are an error of ca65)
         return None
+
+    # True when the text is a number, or a name that stands for one.
+    def is_number(self, text: str) -> bool:
+        """Upper case, no spaces."""
+        equ = dict(self.equ)
+        while text in equ:
+            text = equ.pop(text)
+        return parse_num(text) is not None
 
     # Fill key / volatile / local / anywhere of an instruction from its operand and the mark of its line.
     def annotate(self, ins: Ins, line: str) -> None:

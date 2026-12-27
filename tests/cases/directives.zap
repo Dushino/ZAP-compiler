@@ -94,6 +94,29 @@ end
 ;; file part.zap
 byte shared = 7
 
+;; case error-of-a-conditional-in-an-included-file  rule: MOD-4, DIR-6
+; The place is in the file with the mistake.
+.include "part.zap"
+proc main()
+end
+;; error part.zap:2:1: Unexpected .endif without .ifdef/.ifndef
+;; file part.zap
+byte shared
+.endif
+
+;; case module-inside-a-routine  rule: MOD-1
+.include "m.zap"
+byte r
+proc main()
+    r = f()
+end
+;; error m.zap:2:5: Unknown directive '.MODULE' (assembler directives can only be used in an ASM block)
+;; file m.zap
+func byte f()
+    .module "m"
+    return 5
+end
+
 ;; case symbol-of-the-processor  rule: DIR-3
 ;; only default, O1
 .ifdef 6502

@@ -38,7 +38,7 @@ fixed-address memory is never tracked (`volatile_labels`) — variables shared w
 interrupt handler must be declared VOLATILE; ASM blocks are opaque.
 
 Usage (compiler_pipeline.py, -O1 only):
-    cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02, procedures=labels of procedures,
+    cg.code = optimize_registers(cg.code, is_65c02=cg.is_65c02, results={label of a routine: bytes of its result},
                                  volatile_labels=cg.volatile_labels)
 """
 
@@ -46,7 +46,7 @@ from __future__ import annotations
 
 import bisect
 import re
-from typing import Any, Collection, cast
+from typing import Any, Collection, Mapping, cast
 
 from asm_flow import STORE_RUN, Code, Facts, Flow, LoopPass, Routine, Routines, effects, needed_before, register_liveness, stores_only
 from asm_model import (ALL, BRANCH_FLAG, NZ, ON_A_OPS, STORE_OPS, VOLATILE_MARK, Ins, Resolver, is_imm, mem_rw,
@@ -342,10 +342,10 @@ def _mem_live(mem: tuple[bool, frozenset], key: tuple) -> bool:
 class _Optimizer:
     """Owns the line list and rewrites one segment at a time."""
 
-    def __init__(self, lines: list[str], is_65c02: bool, volatile_labels: Collection[str], procedures: Collection[str],
+    def __init__(self, lines: list[str], is_65c02: bool, volatile_labels: Collection[str], results: Mapping[str, int],
                  private: Collection[str], scratch: Collection[str]) -> None:
         self.lines: list[str | None] = list(lines)
-        self.procedures = {p.upper() for p in procedures}
+        self.results = {label.upper(): n for label, n in results.items()}
         self.private, self.scratch = ({label.upper() for label in labels} for labels in (private, scratch))
         self.is_65c02 = is_65c02
         self.resolver = Resolver(lines, volatile_labels)
@@ -407,7 +407,7 @@ class _Optimizer:
             if ins.base is not None:        # an element: every element of the array
                 mi = _mem_union(mi, (False, frozenset(c for c in self.all_keys if c[0] == ins.base)))
             else:
-                mi = _ALL_MEM       # a volatile variable: an interrupt may want the others
+                mi = _mem_union(mi, (True, self.temporaries))       # a volatile variable: an interrupt may want the others
         return mi
 
     # Registers, flags and variables live in front of an instruction whose liveness behind it is known.
@@ -423,9 +423,11 @@ class _Optimizer:
         # instruction uid -> liveness at the entry of the node that follows it
         self.entry_live: dict[int, tuple[frozenset[str], tuple[bool, frozenset]]] = {}
         n = len(nodes)
-        live_in, live_out = register_liveness(self.code, flow, cast(Routines, self.routines), self.procedures)
+        returns, ends_of = flow.returns(cast(Routines, self.routines), self.results, self.code)
+        live_in, live_out = register_liveness(flow, (returns, ends_of))
         # Slot-shared locals of a procedure are dead at its RTS (their slots `__LVSLOT…` are no temporaries of the compiler).
-        # __TMPn never carries a value out of a routine, __MATHn can (a LONG result).
+        # __TMPn never carries a value out of a routine, __MATHn can: what is live after its calls, and a LONG result for
+        # unknown code and for ASM blocks.
         tmp_keys: set[tuple] = set()
         math_keys: set[tuple] = set()
         proc_keys: dict[str, set[tuple]] = {}
@@ -435,13 +437,9 @@ class _Optimizer:
             opnd = cast(str, val.operand).upper().lstrip('(')
             if opnd.startswith(('__TMP', '__MATH')):
                 (tmp_keys if opnd.startswith('__TMP') else math_keys).add(val.key)
-            if opnd.startswith(val.proc + '$') and val.key[0].startswith('__LVSLOT'):
+            if val.key[0].startswith('__LVSLOT'):
                 proc_keys.setdefault(val.proc, set()).add(val.key)
-        rts_mem: dict[str, tuple[bool, frozenset]] = {
-            p: (True, frozenset(k | tmp_keys - math_keys)) for p, k in proc_keys.items()}
-        # ... and those of an interrupt handler at its RTI, where the temporaries of others are in use
-        rti_mem: dict[str, tuple[bool, frozenset]] = {p: (True, frozenset(k)) for p, k in proc_keys.items()}
-        rts_default: tuple[bool, frozenset] = (True, frozenset(tmp_keys - math_keys))
+        self.temporaries: frozenset = frozenset(tmp_keys | math_keys)       # (no interrupt handler wants to have them)
         # variable → procedures that lose it at their RTS ('' = every routine)
         self.lost: dict[tuple, set[str]] = {k: {''} for k in tmp_keys}
         for p, keys in proc_keys.items():
@@ -459,12 +457,19 @@ class _Optimizer:
             kind, val = nodes[i]
             mo: tuple[bool, frozenset] = _ALL_MEM if flow.exit_all[i] else _NO_MEM
             if kind == 'ins' and val.op == 'RTS':
-                mo = rts_mem.get(val.proc, rts_default)
-            elif kind == 'ins' and val.op == 'RTI':
-                mo = rti_mem.get(val.proc, _ALL_MEM)
+                end = returns.get(i)
+                mo = (True, frozenset(tmp_keys | proc_keys.get(val.proc, set())))
+                if end is not None and not end.gives_long:
+                    mo = (True, mo[1] | {k for k in math_keys if not any(_mem_live(mem_out[call], k) for call in end.calls)})
+            elif kind == 'ins' and val.op == 'RTI':         # (an interrupt handler, where the temporaries of others are in use)
+                mo = (True, frozenset(proc_keys.get(val.proc, set())))
+            elif flow.exit_all[i] and not flow.outside[i]:  # JMP *
+                mo = (True, self.temporaries)
             for j in flow.succ[i]:
                 mo = _mem_union(mo, mem_in[j])
-            mem_out[i] = mo
+            if mo != mem_out[i]:
+                mem_out[i] = mo
+                work.update(dict.fromkeys(ends_of.get(i, ())))
             # (an ASM block may read any variable)
             mi = _ALL_MEM if kind == 'barrier' else self._mem_before(val, mo) if kind == 'ins' else mo
             if mi != mem_in[i]:
@@ -527,7 +532,7 @@ class _Optimizer:
     def _store_bytes_early(self, seg: _Segment, i: int) -> bool:
         """The low byte of a 16-bit result need not travel through Y when the result is only stored.  d is written
         earlier then: nothing in between may read or write it (also through a pointer or with an index), use or
-        change Y, or leave the straight way."""
+        change Y, or leave the straight way.  A volatile d has no key, like the volatile variables in between: their order stays."""
         ins = seg.ins
         j = next((k for k in range(i + 1, len(ins)) if ins[k].op == 'TAX'), len(ins))
         tail = ins[j + 1:j + 4]
@@ -535,7 +540,7 @@ class _Optimizer:
             return False
         tya, sta, stx = tail
         if (tya.op != 'TYA' or sta.op != 'STA' or stx.op != 'STX' or sta.mode != 'abs' or stx.mode != 'abs'
-                or sta.key is None or stx.live_out & {'A', 'X', 'Y', 'N', 'Z'}):
+                or stx.live_out & {'A', 'X', 'Y', 'N', 'Z'}):
             return False
         if j + 4 < len(ins) and ins[j + 4].key in (sta.key, stx.key):
             return False        # the result is needed at once: it can stay in the registers
@@ -910,7 +915,7 @@ class _Optimizer:
     # Rewrites that use the facts known across labels; True if something changed.
     def _loop_pass(self, facts: Facts) -> bool:
         """See asm_flow.LoopPass."""
-        todo = LoopPass(self.code, self.flow, facts, self.live_in, cast(Routines, self.routines), self.procedures, self.lost)
+        todo = LoopPass(self.code, self.flow, facts, self.live_in, cast(Routines, self.routines), self.results, self.lost)
         if not todo.run():
             return False
         if todo.breaks_contract:
@@ -959,11 +964,11 @@ class _Optimizer:
 
 # Entry point: optimise generated assembly lines.
 def optimize_registers(code: list[str], *, is_65c02: bool, volatile_labels: Collection[str] = frozenset(),
-                       procedures: Collection[str] = frozenset(), private: Collection[str] = frozenset(), scratch: Collection[str] = frozenset()) -> list[str]:
-    """See module docstring.  procedures: labels of the routines that return no value; private: variables used only by the main program or only by
+                       results: Mapping[str, int] = {}, private: Collection[str] = frozenset(), scratch: Collection[str] = frozenset()) -> list[str]:
+    """See module docstring.  results: bytes of the result of the routines, 0 for a procedure; private: variables used only by the main program or only by
     one handler, so that no interrupt changes them; scratch: those of them that lose their value at
     the end of a routine (the others can be initialized by the main program)."""
     lines: list[str] = []
     for element in code:
         lines.extend(element.split('\n'))
-    return _Optimizer(lines, is_65c02, volatile_labels, procedures, private, scratch).run()
+    return _Optimizer(lines, is_65c02, volatile_labels, results, private, scratch).run()

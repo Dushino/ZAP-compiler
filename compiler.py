@@ -11,7 +11,7 @@ Also contains the main() argument parser that drives the compiler from
 the command line.
 """
 
-from errors import CompileError, print_exception, reset_warnings
+from errors import print_exception, reset_warnings
 from compiler_pipeline import compile_program
 from module_system import ModuleSystem
 from preprocessor import valid_symbol
@@ -22,23 +22,10 @@ from version import __version__
 
 def compile_file(filepath: str, *, target_6502: bool, predefined_symbols: set[str], command_line: str, include_dirs: Iterable[str], enable_peephole: bool, seg_zp: str, seg_bss: str, seg_code: str, module_mode: bool, zp_start: int) -> str:
     """Compile a source file with module resolution enabled."""
-    try:
-        reset_warnings()
-        # Get base directory for resolving includes
-        base_dir = os.path.dirname(os.path.abspath(filepath))
-        
-        # Create module system with include directories
-        module_sys = ModuleSystem(base_dir, predefined_symbols=predefined_symbols, include_dirs=include_dirs)
-        
-        # Build program with all dependencies
-        program, defined_symbols = module_sys.build_program(filepath)
-        
-        # Compile the complete program
-        return compile_program(program, target_6502=target_6502, command_line=command_line, defined_symbols=defined_symbols, enable_peephole=enable_peephole, seg_zp=seg_zp, seg_bss=seg_bss, seg_code=seg_code, module_mode=module_mode, zp_start=zp_start)
-    
-    except CompileError as e:
-        print_exception(e, filename=filepath)
-        sys.exit(1)
+    reset_warnings()
+    program, defined_symbols = ModuleSystem(predefined_symbols, include_dirs).build_program(filepath)
+    return compile_program(program, target_6502=target_6502, command_line=command_line, defined_symbols=defined_symbols, enable_peephole=enable_peephole,
+                           seg_zp=seg_zp, seg_bss=seg_bss, seg_code=seg_code, module_mode=module_mode, zp_start=zp_start)
 
 
 USAGE = ("Usage: zapc [-6502] [-O1] [-D <symbol>] [-I <directory>] [-o <output.s>] [--module] "
@@ -54,19 +41,12 @@ def _cli_error(message: str) -> NoReturn:
     sys.exit(1)
 
 
-# Error in the program whose place is not known.
-def _cli_error_in_source(filename: str | None, message: str) -> NoReturn:
-    """Only the file can be named."""
-    print(f"{filename or '<input>'}:1:1: error: {message}", file=sys.stderr)
-    sys.exit(1)
-
-
 # The compiler as a command.
 def main() -> None:
     """Arguments are in sys.argv; ends with status 1 after an error."""
     # Long sums and nested parentheses are followed by recursion, up to 12 calls for every level
     sys.setrecursionlimit(20000)
-    src_file: str | None = None
+    src_file = ""
     try:
         command_line = " ".join([sys.executable] + sys.argv)
         args = sys.argv[1:]
@@ -82,11 +62,11 @@ def main() -> None:
         zp_start = 0
         cfg_file = None
 
-        def option_value(index: int, requirement: str) -> str:
-            """Value that follows the option args[index]; an error when it is missing."""
+        def value_or_error(index: int, message: str) -> str:
+            """Value that follows the option args[index]; message: when it is missing."""
             value = args[index + 1] if index + 1 < len(args) else ""
             if not value or value.startswith("-") and args[index] != "-ZPSTART":
-                _cli_error(f"{args[index]} requires {requirement}")
+                _cli_error(message)
             return value
 
         i = 0
@@ -102,30 +82,30 @@ def main() -> None:
                 print(f"zapc {__version__}")
                 sys.exit(0)
             elif a == "-o":
-                out_file = option_value(i, "an output filename")
+                out_file = value_or_error(i, "-o requires an output filename")
                 i += 1
             elif a == "-D":
-                symbol = option_value(i, "a symbol name")
+                symbol = value_or_error(i, "-D requires a symbol name")
                 if not valid_symbol(symbol):
                     _cli_error(f"Invalid symbol '{symbol}' (letters, digits and _ only; a symbol has no value)")
                 predefined_symbols.add(symbol.upper())
                 i += 1
             elif a == "-I":
-                include_dirs.append(option_value(i, "a directory path"))
+                include_dirs.append(value_or_error(i, "-I requires a directory path"))
                 if not os.path.isdir(include_dirs[-1]):
                     print(f"<cli>:1:1: warning: Include directory '{include_dirs[-1]}' does not exist", file=sys.stderr)
                 i += 1
             elif a == "-SEGZ":
-                seg_zp = option_value(i, "a segment name")
+                seg_zp = value_or_error(i, "-SEGZ requires a segment name")
                 i += 1
             elif a == "-SEGB":
-                seg_bss = option_value(i, "a segment name")
+                seg_bss = value_or_error(i, "-SEGB requires a segment name")
                 i += 1
             elif a == "-SEGC":
-                seg_code = option_value(i, "a segment name")
+                seg_code = value_or_error(i, "-SEGC requires a segment name")
                 i += 1
             elif a == "-ZPSTART":
-                value = option_value(i, "a start address (0-255)")
+                value = value_or_error(i, "-ZPSTART requires a start address (0-255)")
                 try:
                     zp_start = int(value, 0)  # supports decimal, 0x hex, etc.
                 except ValueError:
@@ -134,29 +114,25 @@ def main() -> None:
                     _cli_error(f"-ZPSTART value must be 0-255, got {zp_start}")
                 i += 1
             elif a == "-cfg":
-                cfg_file = option_value(i, "a path to ld65 linker config file")
+                cfg_file = value_or_error(i, "-cfg requires a path to ld65 linker config file")
                 i += 1
             elif a.startswith("-"):
                 hint = " (use -6502 to compile for the 6502; the default is the 65C02)" if a.startswith("--cpu") else ""
                 _cli_error(f"Unknown option '{a}'{hint}")
-            elif src_file is None:
+            elif not src_file:
                 src_file = a
             else:
                 _cli_error(f"Unexpected argument '{a}': the source file is already '{src_file}'")
             i += 1
 
-        if src_file is None:
+        if not src_file:
             print(USAGE)
             sys.exit(1)
 
         # If -cfg is given, parse the linker config to extract ZP start address
         if cfg_file is not None:
-            from cfgparser import parse_ld65_cfg, CfgParseError
-            try:
-                cfg_info = parse_ld65_cfg(cfg_file)
-            except CfgParseError as e:
-                print(f"<cli>:1:1: error: {e}", file=sys.stderr)
-                sys.exit(1)
+            from cfgparser import parse_ld65_cfg
+            cfg_info = parse_ld65_cfg(cfg_file)
             cfg_zp_start = cfg_info.get("zp_start")
             if cfg_zp_start is None:
                 print(f"<cli>:1:1: error: Cannot resolve ZEROPAGE start address from '{cfg_file}'. "
@@ -197,11 +173,8 @@ def main() -> None:
                 f.write(output)
         else:
             print(output)
-    except RecursionError:
-        _cli_error_in_source(src_file, "Expression too long or nested too deeply: store a part of it in a variable")
     except Exception as e:
-        # Catch unexpected exceptions and print a single-line error without traceback
-        print_exception(e, filename=src_file)
+        print_exception(e, src_file)
         sys.exit(1)
 
 

@@ -4,10 +4,9 @@ nav_order: 8
 
 # ZAP! Compiler Architecture
 
-The author of this software stands in solidarity with 🇺🇦 Ukraine. 
-We believe in a world where international borders are respected and human rights are upheld. 
+The author of this software stands in solidarity with 🇺🇦 Ukraine.
+We believe in a world where international borders are respected and human rights are upheld.
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
-
 
 ZAP! is a structured, statically-typed language that compiles to 6502/65C02 assembly for the ca65/ld65 toolchain. The compiler is written in Python and produces `.s` files ready for assembly with ca65.
 
@@ -17,56 +16,52 @@ ZAP! is a structured, statically-typed language that compiles to 6502/65C02 asse
 
 The pipeline is implemented in `compiler.py` (entry point) and `compiler_pipeline.py` (orchestration). Each stage is listed in execution order.
 
-```
+```text
 Source file (.zap)
      │
      ▼
-1. Preprocessor        preprocessor.py     .define, .undef, .ifdef/.ifndef/.else/.endif
-     │
-     ▼
-2. Module System       module_system.py    Resolves .module / .include dependencies,
-                                           merges multi-file programs into one AST
-     │
-     ▼
-3. Parser              parser.py           Recursive-descent; produces AST (ast_nodes.py)
+1. Module System       module_system.py    Reads every file once, follows .include, merges
+     │                                      the files into one AST; for every file:
+     ├── Preprocessor  preprocessor.py     .define, .undef, .ifdef/.ifndef/.else/.endif
+     ├── Tokenizer     tokenizer.py        One regular expression for every kind of token
+     └── Parser        parser.py           Recursive-descent; produces AST (ast_nodes.py)
      │
      ▼
    Global names         module_names.py     One name = one identifier; own names for #NOEXPORT names of modules
    Routine copies       routine_copies.py   #COPY: own copies of routines for interrupt handlers
      │
      ▼
-4. Semantic Analysis
-   ├── EnumAnalyzer     sema.py             ┐ enums, structs / unions, constants and global
-   ├── StructAnalyzer   sema.py             │ variables in any order (_analyze_global_decls)
-   ├── DeclarationAnalyzer sema.py          ┘ global variable/const/array/port declarations
-   ├── RoutineAnalyzer  sema_routine.py     Registers and type-checks procedures and functions;
-   │                                        validates return values against the declaration
-   └── ExprTypeChecker  sema_expr.py        Validates all expressions; handles promotion and casts
+2. Semantic Analysis
+   ├── Declarations     sema.py             Enums, structs / unions, constants and global variables,
+   │                                        in any order (compiler_pipeline._analyze_global_decls)
+   ├── Routines         sema_routine.py     Signatures, then locals and statements of every routine
+   ├── Expressions      sema_expr.py        ExprTypeChecker: type, kind and constant value, all errors
+   └── Shared checks    sema_shared.py      Values for their places, targets, ports, calls
      │
      ▼
    Default arguments    compiler_pipeline.py _fill_default_args() completes all calls
+   Elements by pointer  compiler_pipeline.py _elements_behind_pointers(): p[i] → (p + i)^
      │
      ▼
-5. Constant Folding     constfold.py        Folds constant expressions at compile time
-   & Substitution       constsubst.py       Substitutes const/enum references → IntLiteral nodes
+3. Constant Folding     constfold.py        Folds constant expressions at compile time; x / 8 → x >> 3, x % 8 → x & 7
+   & Substitution       constants.py        Values of named constants, enum members, SIZEOF(), LOW() …
      │
      ▼
-6. Dead Code            dce.py              Removes unreachable statements within procedure bodies
-   Elimination          compiler_pipeline.py prune_unused() removes unused procs, funcs, and globals
+4. Dead Code            dce.py              Removes unreachable statements within procedure bodies
+   Elimination          compiler_pipeline.py prune_unused() removes unused routines and global variables
      │
      ▼
-7. Code Generation      codegen_expr.py     Translates annotated AST to 6502/65C02 assembly
+5. Code Generation      codegen_expr.py     Translates annotated AST to 6502/65C02 assembly
                         codegen_loops.py    Loops and the hidden pointers of arrays in them
                         write_analysis.py   Which variables can statements and calls change
+                        storage.py          Which variables are in zero page, the lines that reserve memory
+                        runtime.py          Texts of the runtime routines (products, 32 bits, copies)
      │
      ▼
-8. Post-processing
+6. Post-processing
    ├── Register Opt.    regopt.py           Values and liveness of registers, flags, memory (-O1)
-   │                    asm_flow.py         Control flow, routines, loops for regopt.py
-   ├── Control flow     codegen_expr.py     Tail calls, branch threading, dead code (-O1)
-   ├── Branch inversion codegen_expr.py     Bxx skip / JMP target → B~xx target
-   ├── Jump Threading   jump_threading.py   Eliminates redundant branch/jump chains
-   ├── Label Cleanup    label_cleanup.py    Removes unreferenced labels
+   │                    asm_flow.py         Control flow, routines, loops, tail calls for regopt.py
+   ├── Jumps            jumps.py            Branches, chains of jumps, unreachable code, unused labels
    ├── ASM blocks       asm_blocks.py       Hides user ASM…END blocks from the text passes
    └── Layout           compiler_pipeline.py _format_assembly(): two blank lines in front of segments and routines
      │
@@ -78,41 +73,42 @@ Output assembly (.s)    ca65 format
 
 ## Source Files
 
-| File | Lines | Role |
-|---|---|---|
-| `compiler.py` | ~300 | CLI entry point; parses flags, invokes pipeline |
-| `compiler_pipeline.py` | ~2050 | Full pipeline orchestration; `compile_program()` |
-| `preprocessor.py` | ~180 | Conditional compilation; lines without comments for `.include` / `.module` |
-| `module_system.py` | ~810 | Multi-file module resolution |
-| `module_names.py` | ~170 | Private names of modules, duplicate global names |
-| `tokenizer.py` | ~560 | Lexer; produces token stream |
-| `token_types.py` | ~30 | Token type constants |
-| `parser.py` | ~1800 | Recursive-descent parser → AST |
-| `ast_nodes.py` | ~610 | AST dataclass definitions |
-| `sema.py` | ~750 | Declaration, struct, and enum analysis |
-| `sema_expr.py` | ~600 | Expression type checker |
-| `sema_routine.py` | ~160 | Procedures and functions: signatures, parameters, locals, bodies, calls, return values |
-| `sema_types.py` | ~30 | `ExprType` / `ExprKind` definitions |
-| `symbols.py` | ~360 | Symbol tables, `SemType`, `StructInfo`, `ProcSymbol` |
-| `constfold.py` | ~210 | Constant expression folding |
-| `constsubst.py` | ~90 | Const/enum → literal substitution |
-| `initializers.py` | ~130 | Which value of an initializer belongs to which element or field |
-| `dce.py` | ~100 | Dead code elimination |
-| `jump_threading.py` | ~110 | Jump chain threading |
-| `label_cleanup.py` | ~90 | Unused label removal |
-| `regopt.py` | ~850 | Register / flag / memory value tracking pass (-O1) |
-| `asm_flow.py` | ~1770 | Control flow graph of the assembly, summaries of routines, facts across labels, loops (-O1) |
-| `asm_model.py` | ~280 | Model of one 6502/65C02 instruction: operand, registers, flags and memory it uses |
-| `asm_blocks.py` | ~60 | Hides user ASM blocks from the text passes |
-| `codegen_expr.py` | ~9450 | Code generation + control-flow passes |
-| `codegen_loops.py` | ~940 | FOR / WHILE / REPEAT, hidden pointers of arrays in loops |
-| `interrupts.py` | ~130 | Contexts: which routines run in interrupts, names of their temporaries and runtime routines |
-| `write_analysis.py` | ~150 | What can change a variable: assignments, calls, pointers, interrupt handlers |
-| `errors.py` | ~80 | `SemanticError` with file/line/col context |
-| `ast_walker.py` | ~420 | Traversal of the AST used by all analyses |
-| `sema_shared.py` | ~720 | Checks shared by procedures and functions: statements, definite assignment, argument widths, CASE labels |
-| `cfgparser.py` | ~190 | Reads the zero-page start from an ld65 configuration |
-| `version.py` | ~7 | Version string |
+| File | Role |
+| --- | --- |
+| `compiler.py` | CLI entry point; parses flags, invokes pipeline |
+| `compiler_pipeline.py` | Full pipeline orchestration; `compile_program()` |
+| `preprocessor.py` | Conditional compilation: the lines that stay, each with its number, its code without a comment and whether it is assembler |
+| `module_system.py` | Files of a program: `.include`, `.module`, constructors, one AST |
+| `module_names.py` | Private names of modules, duplicate global names |
+| `tokenizer.py` | Lexer; produces token stream |
+| `token_types.py` | Token type constants |
+| `parser.py` | Recursive-descent parser → AST |
+| `ast_nodes.py` | AST dataclass definitions |
+| `sema.py` | Declaration, struct, and enum analysis |
+| `sema_expr.py` | Expression type checker |
+| `sema_routine.py` | Procedures and functions: signatures, parameters, locals, statements, definite assignment |
+| `sema_types.py` | `ExprType` / `ExprKind` definitions |
+| `symbols.py` | `SymbolTable`, `Symbol`, `SemType`, `StructInfo`, `EnumInfo`, `RoutineSymbol` |
+| `constfold.py` | Constant expression folding; `/` and `%` by a power of two become a shift and a mask |
+| `constants.py` | Values of constant expressions (`eval_const_expr()`), substitution of constants (`subst_const()`) |
+| `initializers.py` | Which value of an initializer belongs to which element or field |
+| `dce.py` | Dead code elimination |
+| `jumps.py` | Jumps, branches and labels of the finished code, with and without `-O1` |
+| `regopt.py` | Register / flag / memory value tracking pass (-O1) |
+| `asm_flow.py` | Control flow graph of the assembly, summaries of routines, facts across labels, loops (-O1) |
+| `asm_model.py` | Model of one 6502/65C02 instruction: operand, registers, flags and memory it uses |
+| `asm_blocks.py` | Hides user ASM blocks from the text passes |
+| `codegen_expr.py` | Code generation |
+| `runtime.py` | Texts of the runtime routines |
+| `storage.py` | Places of the variables: zero page or BSS |
+| `codegen_loops.py` | FOR / WHILE / REPEAT, hidden pointers of arrays in loops |
+| `interrupts.py` | Contexts: which routines run in interrupts, names of their temporaries and runtime routines |
+| `write_analysis.py` | What can change a variable: assignments, calls, pointers, interrupt handlers |
+| `errors.py` | `SemanticError` with file/line/col context |
+| `ast_walker.py` | `nodes()`, the only walk through the AST, and what the analyses make of it: names, symbols, calls |
+| `sema_shared.py` | Checks that several parts share: values for their places, targets, ports, calls, CASE labels, FOR bounds |
+| `cfgparser.py` | Reads the zero-page start from an ld65 configuration |
+| `version.py` | Version string |
 
 ---
 
@@ -121,21 +117,27 @@ Output assembly (.s)    ca65 format
 Types exist in three forms:
 
 ### AST Level — `TypeNode` (`ast_nodes.py`)
+
 Syntactic type as written in source: base name string + `is_pointer` flag. Examples: `byte`, `word ^`, `MyStruct`.
 
 ### Semantic Level — `SemType` (`symbols.py`)
+
 ```python
 @dataclass(frozen=True)
 class SemType:
     base: str           # "BYTE", "WORD", "LONG", or struct name
     is_pointer: bool    # True if ^ (pointer-to)
-    is_struct: bool     # True if base is a struct name
-    struct_info: Optional[StructInfo]   # metadata if is_struct
+    struct_info: StructInfo | None      # of a struct or union, also behind a pointer
 ```
-Width rules: pointer → 2, BYTE → 1, WORD → 2, LONG → 4, struct → `struct_info.size`.
+
+Width rules: pointer → 2, BYTE → 1, WORD → 2, LONG → 4, struct → `struct_info.size` (`SemType.width`). `is_byte`, `is_long` and
+`is_struct_value` are false for pointers; `pointee_size` is the step of a pointer; `pointer` and `pointee` are the types around `^`.
+`StructRegistry.type_of(base, is_pointer)` makes the type that a declaration names.
 
 ### Expression Level — `ExprType` (`sema_types.py`)
+
 Wraps `SemType` with an `ExprKind` tag:
+
 - `VALUE` — r-value (literal, temp result, function return)
 - `LVALUE` — assignable memory location (variable, array element, struct field)
 - `ADDR` — 16-bit address of something (result of `@` operator, or bare array name)
@@ -146,14 +148,12 @@ Wraps `SemType` with an `ExprKind` tag:
 
 ## Symbol Tables
 
-| Structure | Key |
-|---|---|
-| `SymbolTable` | Global and per-procedure variable/const/array symbols |
-| `ProcTable` | Procedure signatures (name, param count, owner file, exported flag) |
-| `FuncTable` | Function signatures (name, return type, param count) |
-| `StructRegistry` | Struct definitions (name → `StructInfo` with field offsets and sizes) |
+One `SymbolTable` knows everything that is global: variables and constants (`lookup()`), `structs` (`StructRegistry`), `enums` (`EnumInfo`),
+`routines` (`RoutineSymbol`, asked with `routine()`) and the names that are hidden in their module (`private`). Another one has the
+parameters and local variables of a routine. `ScopedSymbolTable(top, local)` is what the body of a routine sees: its own names hide the
+global ones, `::NAME` is always the global one. Both kinds of tables know `top` and `local`, so every analysis needs only one argument.
 
-All lookups are case-insensitive. Local variables shadow globals; `ScopedSymbolTable` chains local + global lookups.
+The names are in upper case since the tokenizer.
 
 ---
 
@@ -161,22 +161,29 @@ All lookups are case-insensitive. Local variables shadow globals; `ScopedSymbolT
 
 Handled in `sema_expr.py` by `ExprTypeChecker`:
 
-- **Promotion**: `promote(a, b)` → LONG if either is LONG; WORD if either is WORD/pointer; otherwise BYTE.
+- **Promotion**: the wider of the two operands; a constant counts by its value.
 - **Pointer arithmetic**: Only `pointer + value` and `pointer - value` are allowed; result is same pointer type. The value must be BYTE or WORD like an index (`_check_not_long()`).
-- **Addresses**: `@x` is a pointer to the type of `x` (kind `ADDR`), `@routine` a WORD value (`sema_shared.routine_operand()`, tables in `SymbolTable.routines`). `CodeGen._static_address()` recognises every address that the linker can compute; `_wide_operand_bytes()` returns it as immediate operands and `_linker_constant()` as data. Routines whose address is used are in `WriteAnalysis.called_from_anywhere`: own storage for their locals, and every ASM block may call them.
+- **Addresses**: `@x` is a pointer to the type of `x` (kind `ADDR`), `@routine` a WORD value (`sema_shared.routine_operand()`). `CodeGen._static_address()` recognises every address that the linker can compute; `_wide_operand_bytes()` returns it as immediate operands and `_linker_constant()` as data. Routines whose address is used are in `WriteAnalysis.called_from_anywhere`: own storage for their locals, and every ASM block may call them.
 - **Struct restrictions**: Structs cannot appear in arithmetic or bitwise expressions; only assignment and address-of are valid.
 - **Compound assignment** (`+=`, `-=`, etc.): Desugared at parse time in `parser.py:parse_assign()` to `lhs = lhs op rhs` with the same object on both sides. `compound_assign.py` recognises it by this identity and stores what must not be evaluated twice (calls, volatile values, variables that `rhs` can change) in hidden local variables `_ONCE_n`: `a[f()] += 1` → `T = f()`, `a[T] = a[T] + 1`.
 - **Array subscript chains**: Intermediate subscripts yield `ADDR`; final subscript yields `LVALUE`.
-- **Port access checks**: `#RD`-only variables cannot appear in write contexts; `#WR`-only variables cannot appear in read contexts.
+- **Ports**: `sema_shared.check_port()` for every read and every target: `#RD` / `#WR` of the field, of the variable, of the struct, in this order. `@` is no access.
 
 ---
 
 ## Code Generation
 
-All code generation is in `codegen_expr.py` via the `CodeGen` class (~10,100 lines).
+All code generation is in `codegen_expr.py` via the `CodeGen` class. A procedure and a function are the same for it: an
+`AnalyzedRoutine` (`sema_routine.py`) with the declaration, the local variables, the symbol table and the type of the result
+(`None` for a procedure). `gen_routine()` generates both.
+
+Every line goes through `emit()`, which gives the names of temporaries and runtime routines (`TMP0`, `JSR MUL32`) their prefix `__`
+and adds up offsets (`a+1+2`). Lines that contain text of the user (ASM blocks, string data, source lines in comments) are never
+changed by it.
 
 ### Registers and Zero Page
-```
+
+```text
 A           8-bit accumulator; primary arithmetic register
 X           High byte of 16-bit values (X:A pair)
 Y           Loop counter / indirect addressing offset
@@ -190,23 +197,27 @@ Zero page (compiler-reserved):
 
 ### Expressions
 
-`gen_expr()` walks the expression tree. The result is in A (BYTE), A/X (WORD, pointer) or
-`MATH0` (LONG). The width of the evaluation comes from the context (`assign_target_type`,
-`force_word_result`) and from the operand types, see *Expression Width* in the Language
-Reference.
+`gen_value(expr, width)` computes a value: its low 1, 2 or 4 bytes are in A, A/X or `MATH0` afterwards. It is the only way to do it, for the right side of
+an assignment, an argument, a result, an index, an operand. The width is given by the place that needs the value; no
+state of the generator says it.
 
-`_gen_binary()` chooses the width and one of three generators:
+`_gen_value()` may give fewer or more bytes than that and returns their number; `gen_value()` extends or shortens them. A binary
+operator is computed in the width of `_computed_width()`: the wanted bytes; all bytes of the operands when the low bytes of the result
+depend on them (`/ % >>`, a `<<` whose count can exceed its type); only those of the operands when the result cannot be longer
+(`_expr_may_overflow()`; `a & b` is not longer than the shorter one of both), see *Expression Width* in the Language Reference. `_gen_binary()` chooses the generator:
 
 | Operation | Generator |
-|---|---|
-| `+ - & \| ^`, 8/16 bits | `_gen_inline_alu` — inline code, no runtime routine |
-| `<< >>`, 8/16 bits | `_gen_shift`; `_gen_shift_count()` makes 32 of every count above 255, when the count can have more than 8 bits (`_shift_count_width()`), `_gen_shift32()` does the same for 32 bits |
-| `* / %` up to 16 bits | `_gen_mul_div_const` (constants: shifts, additions, masks), `_gen_mul_div_16` (runtime routine) |
-| any operation in 32 bits | `_gen_math_binop` — `MATH0 op MATH1`; shifts by a constant and `* / %` by a power of two are inline (`_emit_shifted_bytes()`: whole bytes are moved, only the remaining bits are shifted) |
+| --- | --- |
+| `+ - & \| ^`, 8/16 bits | `_gen_alu`, inline |
+| `p + n`, `p - n`, `p - q` | `_gen_pointer_arithmetic`; a sum is an address, see *Memory Locations* |
+| `<< >>`, 8/16 bits | `_gen_shift`; `_gen_shift_count()` makes 32 of every count above 255, when the count can have more than 8 bits (`_shift_count_width()`; 16 are enough for the sum of two BYTE values) |
+| `* / %` up to 16 bits | `_gen_mul_const` (products with constants: shifts and additions), `_gen_mul_div_16` (runtime routine) |
+| any operation in 32 bits | `_gen_long`. `+ - & \| ^` are inline, the operands stay where they are (in memory, `MATH0`, `MATH1`, `MATH_STACK`), the result goes to `MATH0`, or byte by byte into a LONG variable (`_gen_long_in_place()`); shifts by a constant and `*` by a power of two are inline (`_gen_long_shift`, `_emit_shifted_bytes()`: whole bytes are moved, only the remaining bits are shifted) |
 
-`_gen_inline_alu` decides how the first operand survives the evaluation of the second one:
+`_gen_operands()` decides for 8 and 16 bits (`_gen_long_operands()` for 32 bits) how the first operand survives the evaluation of the
+second one:
 
-1. The right operand is addressable (`_direct_operand`): compute the left one, then
+1. The right operand is addressable (`_late_operand()`): compute the left one, then
    `ADC m` / `SBC m` / `AND m` directly from memory.
 2. The left operand is addressable and nothing in the right one can change it
    (`_can_read_late`; for a call it asks `WriteAnalysis.may_write()`): compute the right one first. Subtraction uses `EOR #$FF / SEC / ADC m`.
@@ -219,10 +230,9 @@ from the code that was actually generated, not from a guess about the expression
 `MATH_STACK` has fixed offsets and is used only when the other operand contains no call;
 with a call the value goes to the CPU stack.
 
-Where only the low bytes of a WORD or LONG value are needed (a narrower target, `LOW()`, `LOWW()`),
-`_gen_low_bytes()` leaves them in A / X: `+ - * & | ^ <<` and unary `- ~` are computed in 8 or 16 bits, anything that
-depends on the high bytes (`/ % >>`, a `<<` whose count can exceed its type) in the full width. `_gen_memory_part()` reads one byte or word of an element, a
-field or data behind a pointer. A volatile value is read completely, except for `LOW()` … `HIGHW()`.
+`_wide_operand_bytes()` gives the bytes of a value that is in memory (or known to the linker) as operands, also those of `LOW(x)` … `HIGHW(x)`.
+`_gen_memory_part()` reads some bytes of an element, a field or data behind a pointer. A volatile value is always read
+completely (VOL-1), except for `LOW()` … `HIGHW()`.
 
 Products with a constant are shifts, additions and subtractions (`_multiply_steps()`: 15 x = 16 x - x). With an 8-bit
 result always, with 16 bits as long as they are short enough (`_multiplies_inline()`).
@@ -230,7 +240,8 @@ result always, with 16 bits as long as they are short enough (`_multiplies_inlin
 8/16-bit comparisons have one path, `_emit_narrow_compare()`. A constant is always on the right side and `x <= 5`,
 `x > 5` become `x < 6`, `x >= 6`. Two addressable operands are compared in memory (`_emit_direct_compare()`: `LDA a / CMP b /
 LDA a+1 / SBC b+1 / BCC`; with a constant the high byte is tested first). Otherwise one operand is computed into A / X and
-the other one is compared from memory or from the place where `_gen_with_saved_left()` kept it. `_gen_bool_value()` shifts
+the other one is compared from memory or from the place where `_gen_with_saved_left()` kept it. The first byte can decide alone,
+so a volatile WORD is read into A / X before. `_gen_bool_value()` shifts
 the carry into A when it is the result.
 
 Comparisons of multi-byte values (`_emit_wide_compare_ops()`) begin with the highest byte. High bytes that are 0 on one
@@ -240,11 +251,13 @@ side (`l < 500`, `l < w`) are tested together: `LDA l+3 / ORA l+2 / BNE`.
 The destination can also be a `BytePlace`: bytes that no expression names, `MATH0` for a LONG return value and the
 parameter of the called routine for a LONG argument. A shift of an element in its place keeps the index in X
 (`ASL la,X / ROL la+1,X …`).
-`_prepare_operands()` finds the bytes of all operands: variables, fields, elements of small arrays, elements that a loop
-pointer follows, values behind a pointer in zero page (`_pointed_bytes()`), and at most one element whose address is
+`_prepare_operands()` finds the bytes of all operands (`_wide_operand_bytes()`): variables, fields, elements of small arrays,
+elements that a loop pointer follows, values behind a pointer in zero page, and at most one element whose address is
 computed into `TMP0`. A byte of the destination is stored before the next byte of the sources is read. Therefore
-`_bytes_can_be_moved()` refuses what could overlap: a pointer that may point to a part of the destination, the pointer
-itself as the destination (`p = p^.next`), and a local variable that shares its place with the pointer.
+`_bytes_can_be_moved()` refuses what could overlap (`_may_overlap()`): two parts of one variable whose distance is smaller than the
+value (fields of a union, also behind one pointer; variables at fixed addresses; with an index, the distance is known up to a multiple of
+the element size), the pointer itself as the destination (`p = p^.next`), and a local variable that shares its place with
+the pointer.
 
 ### Memory Locations
 
@@ -254,16 +267,24 @@ reading and writing:
 1. `_analyse_location(expr)` splits the address into *label or pointer* + constant offset +
    Σ index × scale. It emits nothing.
 2. `_gen_location()` emits the address computation and returns how the data are reached:
-   `abs` (label + offset), `ptr` (`(p),Y` from an offset), `yind` (`(p),Y` with Y = index)
-   or `xind` (`(pa,X)` for a zero-page array of pointers). Indices are evaluated before
-   anything is put into a temporary, so they may contain calls.
+   `abs` (label + offset), `absx` / `absy` (label + offset with the index in X or Y), `ptr` (`(p),Y` from an
+   offset), `yind` (`(p),Y` with Y = index) or `xind` (`(pa,X)` for a zero-page array of pointers).
+   Indices are evaluated before anything is put into a temporary, so they may contain calls.
 3. `_emit_location_load()` / `_emit_location_store()` move the value.
 
-`_gen_memory_store()` evaluates the value first. While the address is computed, the value
-waits in `TMP2` (LONG: `MATH0`), or on the stack when the address code uses that place.
+The linker computes label + offset only when `can_link()` allows it: the label of a variable in zero page minus 240 (`a[i - 240]`) is below 0, plus 200 above $FF, which
+it rejects. The offset has to lie inside of the variable or a little in front of it.
+Then the label counts as a pointer. For a variable at a fixed address `emit()` writes such an address as a number with 16 bits.
 
-Arrays up to 256 bytes do not need a pointer: `_small_element_access()` describes them as
-`label + offset, Y` (see `_gen_indexed_array_store`, `_emit_small_array_load`). In a larger array
+`_gen_address(where, dest)` computes an address that is taken apart, into A / X or into a pointer. It is the only code that does it: for `TMP0` in step 2,
+for `@x` and `p + n` (`_gen_address_ax()`, which asks the hidden pointers of the loops first) and for these pointers themselves.
+
+`_gen_memory_store()` evaluates the value first, unless it can be copied byte by byte
+(`_byte_source_operands()`). While the address is computed, a BYTE waits on the stack, a WORD in `TMP2` and a LONG in
+`MATH0`, or also on the stack when the address code uses that place.
+
+Arrays and structs up to 256 bytes do not need a pointer: `_small_element_access()` describes their elements and fields as
+`label + offset, Y` (or X, for a value that needs only A, in zero page or in a loop whose offset is in Y). In a larger array
 with elements of 1, 2, 4 or 8 bytes, `_gen_split_index()` leaves the low byte of index × size in Y
 and puts only the high byte into the address in `TMP0` (`yind`); a `byte` index into an array
 of bytes is `label,Y` (`absy`). An address or
@@ -272,57 +293,55 @@ the code emitted since then that it is unchanged.
 
 ### Fast Paths for `var = var op x`
 
-`gen_assign()` keeps shortcuts that work in place on a scalar variable:
+`_gen_step_assign()` and `_try_wide_assign()` work in place on a scalar variable:
 
 | Pattern | Output |
-|---|---|
-| `byte_var = byte_var + imm` | `INC`/`DEC` or `LDA; ADC #imm; STA` (3 instr) |
+| --- | --- |
+| `byte_var = byte_var + imm` | up to 3 × `INC`/`DEC`, else `LDA; ADC #imm; STA` |
 | `word_var`, `long_var` + or - one byte (constant or variable) | `INC; BNE; INC …` or `LDA; CLC; ADC b; STA; BCC; INC …` (`_emit_step`) |
 | `pointer + imm` | the same, or both bytes when the distance is longer than 255 (`_emit_add_const`) |
 | `var = var << N` (byte, N=1) | `ASL addr` (1 instr) |
 | `var = var << N` (word) | N × `ASL addr; ROL addr+1` |
-| `var = var & imm` | `LDA; AND #imm; STA` per byte |
+| `var = var & imm` | `LDA; AND #imm; STA` per byte that changes |
 | `if byte_var == imm` | `LDA; CMP #imm; BEQ/BNE` (no temp) |
 | `word_a < word_b` | `LDA a; CMP b; LDA a+1; SBC b+1` (15 cycles); in the condition of a loop the high bytes first (`_emit_loop_test`: 9 cycles while they differ) |
 | `switch` | `CMP #lo; BEQ case` per value, 3 or more consecutive values of one case `SBC #first; CMP #n; BCC case` (`_case_ranges`), the body of the last test behind the chain when nothing falls into it (`_movable_cases`); 8 or more close values (6502: 14): `SEC; SBC #first; CMP #n; BCS miss; ASL A; TAX; JMP (table,X)` (6502: through `TMP0`), the table behind the constant data (`_gen_jump_table`) |
 
-Every pass that removes unreferenced `__ZAP_` labels asks `label_cleanup.label_references()`: every name in an
-operand counts, also in `.word` tables and in `JMP (table,X)`.
+`jumps.py` removes unreferenced `__ZAP_` labels: every name in an operand counts as a reference, also in `.word` tables and
+in `JMP (table,X)`.
 
 ### Math Runtime Routines
 
-Complex operations are delegated to generated subroutines appended to the output:
+Complex operations are subroutines behind the code. Their texts are in `runtime.py` (`ROUTINES`); `_call_runtime()` notes which ones
+the program needs:
 
 | Routine | Operation |
-|---|---|
-| `MUL8`, `MUL16_8`, `MUL16`, `MUL32` | unsigned multiplication |
-| `DIV8`, `DIV16_8`, `DIV16`, `DIV32` | unsigned division |
-| `MOD8`, `MOD16_8`, `MOD16`, `MOD32` | modulo |
-| `ADD32`, `SUB32`, `NEG32` | 32-bit addition, subtraction, negation |
-| `LSHIFT32` / `RSHIFT32` | 32-bit shifts |
-| `COPY_BYTES16` | Byte copy; TMP4/TMP4+1 = 16-bit count, for blocks > 255 bytes |
+| --- | --- |
+| `MUL8_A`, `MUL16_8_A`, `MUL16_AX`, `MUL32` | unsigned multiplication (`_A`, `_AX`: the right operand is in A or A/X) |
+| `DIV8_A`, `DIV16_8_A`, `DIV16_AX`, `DIV32` | unsigned division |
+| `MOD8_A`, `MOD16_8_A`, `MOD16_AX`, `MOD32` | modulo |
+| `NEG32` | 32-bit negation |
+| `LSHIFT32` / `RSHIFT32` | 32-bit shifts of MATH0, the count is in Y |
+| `COPY_BYTES16` | Byte copy; TMP4/TMP4+1 = 16-bit count, for blocks > 256 bytes |
+| `MEMCMP` | comparison of structs |
 
-**LONG-target widening:** When the target is `long`, arithmetic and bitwise sub-expressions
-(even with byte/word operands) are evaluated in 32 bits. Plain operands keep their own width
-and are zero-extended, so `* / %` of narrow operands still use the 8/16-bit routines. The
-result is in `MATH0` (4 bytes).
+Operands of `* / %` that cannot be longer than their type keep their own width (`_operand_width()`), so a product or quotient of narrow
+values uses the 8/16-bit routines also for a `long` target.
 
 `generated_tests/combo/mathcheck.py` compares every operator with a model for limit values of
 all operand widths.
 
 ### Array Initialization
 
-Arrays with `ListInit` or `StringInit` initializers are stored as ROM data and copied to BSS RAM at program start. Copy strategy:
-
-| Array size (bytes) | Strategy |
-|---|---|
-| ≤ 4, or ≤ 2 elements | Constants are stored directly |
-| more | `_emit_block_copy()`, see below |
+Initial values are assigned at program start for global and static variables and at the declaration for local ones (`gen_init()`). A
+number goes through `gen_assign()`, values of a list through `_emit_init_slots()`: constants in a row are stored directly up to
+4 bytes (8 in a routine), more of them are copied from ROM with `_emit_block_copy()`. The rest of an array behind a string is cleared by
+`_emit_clear()`.
 
 `_emit_block_copy()` is the only code that copies a block (initial values, strings, arrays, structs, parameters):
 
 | Size (bytes) | Code |
-|---|---|
+| --- | --- |
 | ≤ 4, both addresses constant | `LDA src+n / STA dst+n` |
 | ≤ 128 | a loop down: `LDX #n-1 / L: LDA src,X / STA dst,X / DEX / BPL L`, with a pointer `(p),Y` and Y |
 | ≤ 256, and volatile objects | a loop up |
@@ -330,13 +349,13 @@ Arrays with `ListInit` or `StringInit` initializers are stored as ROM data and c
 
 ### Array Assignment (Runtime Copy)
 
-`dst_arr = src_arr` (where both are array identifiers of the same type and dimensions) is dispatched by `gen_assign()` to `_gen_string_copy()`. It copies the whole array with `_emit_block_copy()`.
+`dst_arr = src_arr` (where both are array identifiers of the same type and dimensions) is a copy of the whole array with `_gen_struct_copy()`.
 
 Supported element types: BYTE, WORD, LONG, and multi-dimensional arrays of any of the above. Assignment between arrays-of-structs is rejected at compile time with an error.
 
 ### Struct Copy
 
-`_gen_struct_copy(dst, src)` copies a struct value from any location to any location: a
+`_gen_struct_copy(dst, src, size)` copies a struct or an array from any location to any location: a
 variable, an array element, a field, `p^`, a const struct (ROM) or the return buffer of a
 function (`__RETBUF_FUNCNAME`). `_block_place()` finds the places that need no computation (a constant address, a pointer
 in zero page); one computed address goes to `TMP0`, two of them to `TMP0` and `TMP2` (`_gen_two_addresses()`). Then
@@ -352,10 +371,9 @@ multi-dimensional arrays. Equal data are stored once.
 `initializers.init_slots()` is the only place that assigns the values of an initializer list to elements and fields
 (offset, type, expression); a string in `byte` data is expanded to its characters, a union gets one value and zeros behind it.
 The semantic analysis checks every declaration and every struct literal with it, the code generator (`_init_slots()`) takes the places for constant data, initialized
-variables and struct literals from it; computed values go through `_emit_init_value()` → `_gen_store_value()` like the
-right side of an assignment. More than 8 constant bytes in a row are copied from ROM (`_emit_init_slots()`).
-When a value reads or changes the destination (`p = {p.y, p.x}`, a call that comes back to the same routine), all values are evaluated first and wait
-on the CPU stack (`_push_slots()`); constants are stored last. A literal for a computed address does the same (`_gen_literal_assign()`).
+variables and struct literals from it; computed values go through `_gen_slot()` → `gen_value()` like the
+right side of an assignment.
+When a value reads or changes the destination (`p = {p.y, p.x}`, a call that comes back to the same routine), all values are evaluated first and wait on the CPU stack (`_push_slots()`); constants are stored last. A literal for a computed address does the same (`_gen_literal_assign()`).
 
 `sema_shared.check_stored_value()` is the only check of a value for its place (assignment, argument, default value, result,
 element of a list, `poke()`, start of a `for` loop): a constant has to fit (`constfold.fitting_value()`), an address does not fit
@@ -375,21 +393,20 @@ For struct-returning functions, the compiler generates a global BSS buffer `__RE
 
 ## Optimizer (-O1)
 
-`compile_program()` alternates two passes until nothing changes: `regopt.py` and
-`CodeGen.peephole_optimize()`. They divide the work strictly:
+`compile_program()` alternates two passes until nothing changes: `regopt.py` and `jumps.py`. They divide the work strictly:
 
 - everything that depends on the value or the liveness of a register, a flag or a memory
-  cell belongs to `regopt.py`, which computes both;
-- `peephole_optimize()` works only with control flow: tail calls (`JSR f / RTS` → `JMP f`),
-  jumps to the next label, branch threading, code after `JMP` / `RTS`, unreferenced labels,
-  branch inversion.
+  cell, or on what a routine does (tail calls: `JSR f / RTS` → `JMP f`), belongs to `regopt.py` and `asm_flow.py`, which compute it;
+- `simplify_jumps()` works only with control flow: jumps to the next label, branches to a `JMP`, `Bxx near / JMP far` → `B~xx far`,
+  code behind `JMP` / `RTS`, unreferenced labels.
 
-The last pass of all, also without `-O1`, is `CodeGen.short_jumps()`: `JMP` to a near label → `BRA` (65C02).
+The last pass of all, also without `-O1`, is `finish_jumps()`: it does the same, sends a jump to a `JMP` to its target at once, puts the `RTS`
+in place of a jump to it, and makes `BRA` of a `JMP` to a near label (65C02).
 
 The older text rules (dead `LDX #0`, `LDA`/`STA` pairs, `CMP #0`, 16-bit stores through
 registers, repeated immediates) were removed on 2026-12-12. They compared instruction text
 and missed aliases, branch targets, changed index registers and ASM blocks.
-`generated_tests/opt_audit/rule_ablation.py` measures what a rule is worth.
+What a rule is worth is measured with planted faults (`tests/measure/measure.py faults`).
 
 ### ASM blocks
 
@@ -422,9 +439,10 @@ Liveness of registers, flags and memory is computed over the whole program:
   routines read only `__MATH0/1` and `__TMPn`;
 - `RTS`: what is live after the calls that can return there, and the registers that the routine
   keeps. If it can be called from an unknown place (ASM block, data, `#KEEP`, `#EXPORT`), a
-  function needs all registers and a procedure none, unless an ASM block jumps to it; a routine that takes its
-  return address (`PLA / PLA / RTS`, `TXS`) needs all of them; slot-shared locals and `__TMPn` are dead
-  (`Flow.returns()`, `register_liveness()`).
+  function needs all registers and a procedure none, unless an ASM block jumps to it; behind a label of an ASM block in the middle
+  of a routine that another block calls or jumps to all of them are needed; a routine that takes its return address
+  (`PLA / PLA / RTS`, `TXS`) needs all of them; slot-shared locals and `__TMPn` are dead, `__MATHn` too, unless they are live after a call or a LONG result for an ASM block (`Flow.returns()`, `register_liveness()`);
+- a volatile variable: an interrupt may want every other variable, but never the temporaries.
 
 An unknown ASM block changes everything that it can reach, a known one what its summary says; a known block
 without labels is stepped through like instructions. What the last instructions of a block do, behind its last label,
@@ -455,21 +473,21 @@ registers and variables that are live there; so no rewrite in another segment ca
 VOLATILE, PORT and fixed-address operands are never
 tracked: the code generator collects their labels in `CodeGen.volatile_labels`, which also
 guards the AST-level dead-store elimination, the index-register cache and the FOR-loop
-shortcuts. An indirect access that must always happen (`PEEK`, `POKE`, data behind a
-`volatile` pointer) carries the comment `; volatile access` (`regopt.VOLATILE_MARK`);
-`CodeGen.emit()` adds it while `_volatile_access` is set. Every other variable, global or
-local, is optimised. A variable shared with an interrupt handler must therefore be declared
+shortcuts. An indirect read that must always happen (`PEEK`, data behind a
+`volatile` pointer, an element of a large volatile array) carries the comment `; volatile access` (`asm_model.VOLATILE_MARK`);
+`CodeGen.emit()` adds it while `_volatile_access` is set. Only reads need it: the optimiser never leaves out a store
+through a pointer. Every other variable, global or local, is optimised. A variable shared with an interrupt handler must therefore be declared
 `volatile`.
 
 ### Calls and loops (`asm_flow.py`)
 
 | Class | What it computes |
-|---|---|
+| --- | --- |
 | `Code` | Lines → nodes (instruction, label, barrier). An ASM block is one opaque node in `nodes`; in `full` its instructions are nodes as well. The last node is data, so every instruction has a neighbour |
 | `Code.tables` | Jump tables of `switch` (`__ZAP_jumptable_n`): the labels in them. `JMP (table,X)` names its table, for `JMP (TMP0)` it is the one that the `LDA table,X` in front of it reads |
 | `Code.taken` | Variables whose address is used (`#<name`, data, names in ASM blocks). Only these can be changed or read through a pointer, by `POKE` or by unknown code such as the operating system |
 | `Flow` | Successors, predecessors, callers; labels whose address is used can be entered from anywhere; `outside`: what is needed where a node leaves the known code |
-| `Routines` | Over the call tree (fixed point, recursion included): registers a routine keeps, reads, lets through; variables it reads and writes. Registers, stack and N/Z are followed symbolically, so `PHA … PLA` and `TXA / PHA … PLA / TAX` count as "keeps". `TSX`, `TXS`, taking the return address, a stack of unknown depth at the `RTS` and unknown code: everything is changed |
+| `Routines` | Over the call tree (fixed point, recursion included): registers a routine keeps, reads, lets through; variables it reads and writes. Registers, stack and N/Z are followed symbolically, so `PHA … PLA` and `TXA / PHA … PLA / TAX` count as "keeps". `TSX`, `TXS`, taking the return address, a stack of unknown depth at the `RTS` and unknown code: everything is changed. The operating system is only a `JSR` to a number (also through an equate); any other name that is no label of the program (`scope::name`, `:+`, an equate for a label, a label that occurs twice) is unknown code |
 | `Facts` | Forward over the whole code: constants and variables whose value A, X and Y hold on every path to a node; variables with a known value |
 | `Loop` | Tree of loops = strongly connected parts of the graph, with all edges that enter them |
 | `LoopPass` | The rewrites below |
@@ -524,16 +542,16 @@ jumps to the operating system and that nobody calls.
 
 - `#INTERRUPT`: the parser checks the header, refuses `RTI` in ASM blocks and warns about `RTS` and `JMP` that
   leave the procedure (`write_analysis.find_exits()`), `sema_routine` refuses calls and
-  `_check_no_handler_called()` refuses `JSR`. `gen_proc()` generates the body, `RETURN` jumps to its end, and
+  `_check_no_handler_called()` refuses `JSR`. `gen_routine()` generates the body, `RETURN` jumps to its end, and
   `_end_interrupt_handler()` puts `save_and_restore()` around it for the registers found by
   `changed_registers()`. After the optimisation `save_fewer_registers()` does the same again from the final
   code, where it is known what the called routines change. With `#ASM` the body stays as it is.
 - `share_locals_liveness()` adds an edge between all locals of different contexts, so they never share a slot.
-- `CodeGen.gen_routine()` generates a routine with the usual names (`__TMP0`, `JSR ADD32`) while
+- `CodeGen.gen_routine()` generates a routine with the usual names (`__TMP0`, `JSR MUL32`) while
   `use_context(n)` collects the temporaries and runtime routines of the context, and then renames them
   (`rename()`; ASM blocks are left alone). The footer emits the runtime routines once per context.
 - `place_in_zeropage()` generates the routines of the handlers on trial to find out which temporaries they
-  need; `assign_zeropage()` keeps room for them.
+  need (`_measure_temporaries()`); `Storage.assign()` keeps room for them.
 - A LONG result is in `__MATH0` of the context of the *function*; `_long_results()` copies it behind the
   `JSR` when the caller belongs to another context.
 - A routine called from two contexts belongs to the handler; `_warn_shared_with_interrupt()` reports it.
@@ -542,7 +560,7 @@ jumps to the operating system and that nobody calls.
   `NAME__HANDLER` for every context but its first one (the main program, else the first handler), with the call
   graph of the AST (`@routine` is a root of the main program, except for handlers). The copy is a deep copy of the
   declaration; in ASM blocks `_NAME$` becomes `_COPY$`, a label or an equate there is an error. Calls in the code
-  of the handler are renamed, the source lines (`stmt_src`, `proc_src`) move with the statements. Everything behind
+  of the handler are renamed. Everything behind
   it sees ordinary routines, so the copy gets the context of the handler.
 - A variable that only one context mentions cannot be changed by an interrupt while its code runs: global ones are in
   `WriteAnalysis.one_context`, `private_labels()` adds local variables and temporaries for `regopt.py`. So loops in
@@ -557,7 +575,8 @@ and every `RTI` must give back A, X and Y.
 `LoopCodegen.plan()` runs before the variables get their addresses. For every loop it collects the
 accesses (`CodeGen._analyse_location` takes an address apart: label or pointer + offset + Σ index ×
 scale), takes the index variable out of them (`_without_index`) and groups them by the rest, the
-*base*. A group gets a `LoopPointer`, i.e. a hidden local pointer `_FOR_PTR_n`, when
+*base*; elements of a group that are more than 256 bytes apart are separate groups (`_reaches()`). A group gets a
+`LoopPointer`, i.e. a hidden local pointer `_FOR_PTR_n`, when
 
 - the loop does not change the base (`_stable_base`) and every write of the index variable is an
   assignment that the compiler sees (`_writes`); both questions are answered by
@@ -565,7 +584,7 @@ scale), takes the index variable out of them (`_without_index`) and groups them 
 - the estimated number of cycles saved is positive (`_GAIN_…`, `_COST_…`).
 
 | Element size | Value of the pointer | Access | When the index changes |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 byte | base + high byte of the index × 256 | `LDY i / LDA (p),Y` | only together with `i+1`: `INC i / BNE / INC i+1 / INC p+1` |
 | 2, 4, 8 … 128 | base + high byte of (index × size) × 256 | `LDY o / LDA (p),Y / INY …` | `o += step × size`, with the carry `INC p+1` |
 | other | base + index × size | `LDY #offset / LDA (p),Y` | `p += step × size` |
@@ -584,22 +603,24 @@ element that a pointer follows, `_place_operands()` loads the registers and `_wa
 Small arrays with a BYTE index have only a `LoopOffset` (a `LoopPointer` with `page` 0 and no address):
 `_plan_small()` decides by the estimated cycles, with -O1 under the assumption that the offset stays in Y.
 `_emit_index_to_reg()` asks `offset_of()` before it computes a product. `split_index()` moves a constant from the
-index to the address when the limits of the variable (`ForRange.low`, `top`) exclude a carry. Offsets and
-pointers without a place in zero page are not used.
+index of a small array to the address, `label + c × size,Y`, also outside of loops: always for `i + c`; for `i - c` only when
+`i × size` fits into the register (`ForRange.top`); in zero page `c × size` is at most `_ZP_DISTANCE`, so that the address stays there. Pointers without a place in zero page are
+not used, an offset can be outside of it.
 
 In the code, `_gen_location()` asks `LoopCodegen.location()` first, so loads, stores, compound
-assignments, fields and addresses all use the pointers; `PEEK` and `POKE` use `raw_location()`.
+assignments, fields and addresses all use the pointers. The address of a `PEEK` or `POKE` is taken apart by `analyse_address()`, for the
+plan and for the code: a pointer, the name of an array and `@x` as in `(p + i)^`, a WORD variable in zero page as a pointer, too.
 `gen_index_assign()` is called for every assignment to a plain variable and moves the pointers that
 follow it. The pointers are ordinary locals for the liveness analysis (set in front of the loop,
-needed until its end); `assign_zeropage()` places them last, and a pointer without a place in zero
+needed until its end); `Storage.assign()` places them last, and a pointer without a place in zero
 page is not used.
 
 `_for_range()` finds out what is known about the variable of a FOR loop: `span` is the number of its low
 bytes that can change (1 to 4, the step behind the last pass included). Steps, the test for the end and the
 countdown work only with these bytes, so a LONG counter costs nothing more than a WORD. For the address
 only its low 16 bits count: `big[loww(i)]` and `(p + i)^` use the same pointers as a WORD counter (`_split()` looks
-into `LOWW()`). A part of the index that is computed alone must have the same value as inside of the whole index,
-where arithmetic is done in 32 bits (`_sum_width()`).
+into `LOWW()`). A part of the index that is computed alone must have the same value as inside of the whole index: it is a plain
+variable or has 16 bits, beside a `LOWW()` 32 bits.
 `CodeGen._emit_step()` is the only generator of `variable += one byte` (also outside of loops).
 
 `_gen_countdown()`: when the code of the body (after it has been generated) does not mention the
@@ -616,11 +637,12 @@ with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_locatio
 ## Module System
 
 `.module` files export their symbols and procedures for use by including files. The module system:
+
 - Loads every file once; files that include each other are accepted, but types are not visible across such a cycle.
-- Hides names marked `#NOEXPORT` in a `.module` file: types in declarations from the parser (`exported_types`), procedures in `ProcTable`, variables, constants, functions and types in expressions (`E.MEMBER`, `SIZEOF()`) in `symbols.check_exported()`, which compares the file of the use with the file of the owner.
+- Hides names marked `#NOEXPORT` in a `.module` file: types in declarations from the parser (`exported_types`), everything else (also `E.MEMBER`, `SIZEOF()`) in `symbols.check_exported()`, which compares the file of the use with the file of the owner.
 - Separates private names that exist in another file, too (`module_names.separate_private_names()`): before the files are merged, such a name becomes `NAME__MODULE` in its module, in declarations, expressions, types, calls and ASM blocks. A public name, or else the first private one, stays as it is, so everything behind the module system works with different names; messages show the name of the source (`errors.shown_names()`).
 - Every global name belongs to one identifier: `module_names.check_global_names()` at the beginning of `compile_program()`.
-- Finds `.module` and `.include` lines in one place (`_split_directives`), outside of ASM blocks.
+- Reads and preprocesses every file once (`load()`); an error of the preprocessor names its own file. `.include` and `.module` are found outside of ASM blocks; the parser sees them, too, so that they are errors inside of a routine.
 - Ensures module constructors (`proc Constructor()`) are always included even if not directly called.
 - Propagates struct and enum definitions across module boundaries.
 
@@ -628,15 +650,16 @@ with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_locatio
 
 ## Zero Page Allocation
 
-`prioritize_for_zeropage()` counts the uses of every scalar variable, weighted by the loops around them (`zp_priority`). `assign_zeropage()` gives zero page first to what must be there (`#ZP`, shared slots of local scalars, temporaries), then to pointers and finally to global and static scalars, the most used ones first. The rest uses absolute 3-byte addressing.
+`prioritize_for_zeropage()` counts the uses of every scalar variable, weighted by the loops around them (`zp_priority`). `storage.Storage` holds the place of every variable; `Storage.assign()` gives zero page first to what must be there (shared places of local scalars, `#ZP`, temporaries), then to pointers, arrays of pointers, the other scalars, the most used ones first, and finally to the hidden variables of loops. The rest and `#BSS` variables are in BSS and use absolute 3-byte addressing. `Storage.lines()` writes the `.res` lines from the same places.
 
-Temporaries (`interrupts.TEMPS`: names and largest sizes): `_detect_temp_usage()` reads from the generated code
+Temporaries (`interrupts.TEMPS`: names and largest sizes): `_temporaries_of()` reads from the generated code
 which ones a context uses and how many bytes; `_math_stack_size()` takes the highest offset of `MATH_STACK`
 (all 32 bytes when an ASM block uses the stack with an index). `place_in_zeropage()` first keeps room for all
 temporaries of the main program. When something does not fit then, `#ZP` variables included, and always for
 interrupt handlers, it generates the code on trial and places the variables again with the measured sizes.
 
 The ZP budget is determined by the first usable ZP address:
+
 - **`-cfg <path>`** (recommended): reads the ld65 linker config and automatically extracts the ZP start address from the `MEMORY`/`SEGMENTS` blocks. This keeps the compiler and linker in sync.
 - **`-ZPSTART <addr>`**: manually sets the first usable ZP address. If both `-cfg` and `-ZPSTART` are given, `-ZPSTART` takes precedence.
 - **Default** (neither given): all 256 bytes of ZP are available (`zp_start = 0`).
@@ -651,11 +674,11 @@ Locals that are live-range-disjoint are also assigned to shared slots (`__LVSLOT
 
 ## Enum and Const Architecture
 
-Enums are parsed as `EnumDecl` nodes. `EnumAnalyzer` registers each member as a compile-time `const` symbol. Before code generation, `constsubst.py` replaces all `Identifier` and `FieldAccess` references to consts and enum members with `IntLiteral` nodes. This ensures all constant-valued sub-expressions are visible to `constfold.py` for compile-time evaluation, and that code generation never needs to load const values from memory.
+Enums are parsed as `EnumDecl` nodes. `sema.analyze_enum()` keeps the values of the members in `SymbolTable.enums`. Before code generation, `constants.subst_const()` replaces all `Identifier` and `FieldAccess` references to consts and enum members with `IntLiteral` nodes. This ensures all constant-valued sub-expressions are visible to `constfold.py` for compile-time evaluation, and that code generation never needs to load const values from memory.
 
-Places that need a constant (const, enum value, array size, address, CASE label) use the single evaluator `sema.eval_const_expr()`. It shares the operators with `constfold.py` and also knows `SIZEOF`, `LOW`, `HIGH`, `LOWW` and `HIGHW`.
+Places that need a constant (const, enum value, array size, address, CASE label) use the single evaluator `constants.eval_const_expr()`. It shares the operators with `constfold.py` and also knows `SIZEOF`, `LOW`, `HIGH`, `LOWW` and `HIGHW`.
 
-Constants are computed exactly. `IntLiteral.width` keeps the width of the operands for a negative result, `IntLiteral.complement` marks the result of `~`, whose higher bits are ones in every width. `/`, `%` and `>>` of a negative number depend on the width of the evaluation; `eval_binary()` returns `None` when that is not known, and the operation is then computed at run time.
+Constants are computed exactly. `IntLiteral.width` keeps the width of the operands for a negative result, `IntLiteral.complement` marks the result of `~`, whose higher bits are ones in every width. `/`, `%` and `>>` of a negative number depend on the width of the whole expression (CONST-13): their value is a `Pending`, which `value_in()` computes when the width is known. A comparison, `!`, `&&`, `||` and `LOW()` … ask for it in their own width, a place (`eval_const_expr()`, `CodeGen.folded(expr, width)`) in its width or in that of the widest operand. A `Pending` part of a larger expression is computed at run time. Both ways give the same value, because everything that is computed with a `Pending` value wraps in the width of the expression; only for a whole value (`whole=True`) an overflow is an error.
 
 ## Names in ASM Blocks
 
@@ -666,6 +689,7 @@ Constants are computed exactly. `IntLiteral.width` keeps the width of the operan
 ## Error Reporting
 
 All errors are reported as `SemanticError` (defined in `errors.py`) with:
+
 - Filename, line, and column (mapped back through preprocessor includes)
 - Original source text snippet
 - Format: `filename:line:col: error: message`
@@ -675,7 +699,7 @@ All errors are reported as `SemanticError` (defined in `errors.py`) with:
 ## Supported Targets
 
 | Flag | CPU | Notes |
-|---|---|---|
+| --- | --- | --- |
 | *(default)* | 65C02 | Enables `STZ`, `PHX`/`PLX`/`PHY`/`PLY`, `BRA`, indirect-indexed improvements |
 | `-6502` | NMOS 6502 | Disables 65C02-only instructions; uses `LDA #0; STA addr` instead of `STZ` |
 | `-O1` | either | Enables the optimizer |
@@ -687,7 +711,7 @@ The header of the output contains `.SETCPU "6502"`, or for the 65C02 `.IFP02 / .
 The three output segment names are configurable via CLI flags. All default to the ca65 standard names.
 
 | Flag | Default | Segment |
-|---|---|---|
+| --- | --- | --- |
 | `-SEGZ <name>` | `ZEROPAGE` | Zero-page variables (`.zp:` storage, TMP slots, MATH_STACK) |
 | `-SEGB <name>` | `BSS` | Uninitialized data (scalars that overflow ZP, arrays, structs) |
 | `-SEGC <name>` | `CODE` | Executable code and runtime helpers |

@@ -76,6 +76,37 @@ proc main()
 end
 ;; expect result = 5
 
+;; case modifiers-choose-the-place-of-local-variables  rule: DECL-17, DECL-18, MODIF-7
+; the high byte of an address in the zero page is 0; the two variables could share the place of others, but have it chosen
+byte r, array_page, plain_page, byte_page
+proc f(byte n)
+    byte a[4] #ZP
+    byte plain[4]
+    byte b #BSS
+    byte c
+    b = n
+    c = b + 1
+    a[b] = c
+    plain[b] = a[b] + 1
+    r = plain[b] + c
+    asm
+        lda #>_F$A
+        sta _ARRAY_PAGE
+        lda #>_F$PLAIN
+        beq @zero
+        lda #1
+@zero:  sta _PLAIN_PAGE
+        lda #>_F$B
+        beq @last
+        lda #1
+@last:  sta _BYTE_PAGE
+    end
+end
+proc main()
+    f(3)
+end
+;; expect r = 9, array_page = 0, plain_page = 1, byte_page = 1
+
 ;; case field-with-address  rule: STRUCT-4
 struct Chip
     byte data @$D400
@@ -83,6 +114,12 @@ end
 proc main()
 end
 ;; error 2:15: A field has no address of its own, its place is inside of the struct
+
+;; case address-that-breaks-a-rule-of-an-operator  rule: DECL-4, FN-4
+byte b @ $0600 + highw(7)
+proc main()
+end
+;; error 1:24: HIGHW() requires a LONG argument
 
 ;; case address-behind-the-initializer  rule: DECL-4
 ;; writes $0600-$0603
@@ -162,7 +199,7 @@ byte v = 1
 const byte K = v
 proc main()
 end
-;; error 2:12: 'V' is not a const
+;; error 2:16: 'V' is not a const
 
 ;; case assignment-to-a-constant  rule: CONST-2
 const byte K = 1
@@ -252,7 +289,7 @@ end
 const byte K = 10 / (5 - 5)
 proc main()
 end
-;; error 1:12: Division by zero in constant expression
+;; error 1:19: Division by zero in constant expression
 
 ;; case static-keeps-its-value  rule: STATIC-1, STATIC-6
 func byte count()
@@ -282,6 +319,56 @@ proc main()
     r2 = read()
 end
 ;; expect r1 = 12, r2 = 13
+
+;; case static-reads-a-parameter  rule: STATIC-7
+; The initializer runs once, before main: the parameter has no value there (as in C).
+byte r
+proc f(byte q)
+    static byte s = q
+    r = s
+end
+proc main()
+    f(1)
+end
+;; error 4:21: Use of uninitialized variable 'Q'
+
+;; case static-reads-a-local-variable  rule: STATIC-7
+byte r
+proc main()
+    byte q = 1
+    static byte s = q + 1
+    r = s
+end
+;; error 4:21: Use of uninitialized variable 'Q'
+
+;; case static-reads-itself  rule: STATIC-7, DECL-13
+byte s = 5
+proc main()
+    static byte s = s
+    s = 1
+end
+;; error 3:21: Undefined variable 'S'
+
+;; case what-a-static-can-read  rule: STATIC-7
+; Constants, static variables in front of it, variables at a fixed address and addresses, also those of locals.
+byte g = 3
+byte r1, r2, r3, r4
+proc main()
+    const byte K = 4
+    byte q = 9
+    byte list[2] = {1, 2}
+    byte at_600 @$0600
+    static byte s1 = K + g
+    static byte s2 = s1 * 2
+    static byte ^p = @q
+    static byte ^first = list
+    static byte s3 = at_600 & 0
+    r1 = s1
+    r2 = s2 + s3
+    r3 = p^
+    r4 = first[1]
+end
+;; expect r1 = 7, r2 = 14, r3 = 9, r4 = 2
 
 ;; case static-global  rule: STATIC-3
 static byte s = 1
@@ -624,13 +711,13 @@ end
 const word K = sizeof(1 + 2)
 proc main()
 end
-;; error 1:12: SIZEOF expects a struct name
+;; error 1:16: SIZEOF expects a struct name
 
 ;; case sizeof-of-an-unknown-name-in-a-constant  rule: FN-6
 const word K = sizeof(nothing)
 proc main()
 end
-;; error 1:12: 'NOTHING' is not a defined struct
+;; error 1:16: 'NOTHING' is not a defined struct
 
 ;; case negative-address  rule: DECL-5
 byte a @ -1
@@ -643,7 +730,7 @@ const byte arr[2] = {1, 2}
 const byte K = arr
 proc main()
 end
-;; error 2:12: 'ARR' const has no value
+;; error 2:16: 'ARR' const has no value
 
 ;; case volatile-const  rule: VOL-5
 volatile const byte K = 1
@@ -703,7 +790,7 @@ end
 const byte K = Q
 proc main()
 end
-;; error 1:12: Undefined variable 'Q'
+;; error 1:16: Undefined variable 'Q'
 
 ;; case size-of-variables-in-constants  rule: CONST-7
 ; SIZEOF() of a struct variable, global and local, is a constant.
@@ -727,7 +814,7 @@ byte b
 const byte N = sizeof(b)
 proc main()
 end
-;; error 2:12: SIZEOF expects a struct type
+;; error 2:16: SIZEOF expects a struct type
 
 ;; case size-of-a-pointer-in-a-constant  rule: CONST-7
 struct P
@@ -737,7 +824,7 @@ P ^ptr
 const byte N = sizeof(ptr)
 proc main()
 end
-;; error 5:12: SIZEOF expects a struct type
+;; error 5:16: SIZEOF expects a struct type
 
 ;; case port-with-an-initializer  rule: PORT-4
 port byte p @ $9000 = 1
@@ -749,13 +836,13 @@ end
 const byte K = low()
 proc main()
 end
-;; error 1:12: LOW() expects exactly one argument
+;; error 1:16: LOW() expects exactly one argument
 
 ;; case low-with-two-arguments-in-a-constant  rule: CONST-7
 const byte K = low(1, 2)
 proc main()
 end
-;; error 1:12: LOW() expects exactly one argument
+;; error 1:16: LOW() expects exactly one argument
 
 ;; case bss-on-a-constant  rule: DECL-19
 const byte K = 1 #BSS
@@ -1336,7 +1423,7 @@ byte buf[n] = {k}
 const byte k = sizeof(buf)
 proc main()
 end
-;; error 2:6: Undefined variable 'N'
+;; error 2:10: Undefined variable 'N'
 
 ;; case local-read-only-in-the-else-branch  rule: DECL-10
 ; a is needed in the else branch: b, which is written behind a, must not take its place
@@ -1451,4 +1538,96 @@ const byte tab[n] = {k}
 const byte k = sizeof(tab)
 proc main()
 end
-;; error 1:12: Undefined variable 'N'
+;; error 1:16: Undefined variable 'N'
+
+;; case constant-struct-that-waits-for-its-type  rule: CONST-9, CONST-10
+; K needs the size of p, but p does not need the value K for its size: this is no circle, the error is the unknown size in Pt
+const Pt p = {K}
+const byte K = sizeof(p)
+struct Pt
+    byte a[X]
+end
+proc main()
+end
+;; error 5:12: Undefined variable 'X'
+
+;; case variable-that-waits-for-its-address  rule: CONST-9, CONST-10, DECL-4
+; K needs the size of v, but v needs K only for its value, which is computed later: the error is the unknown address
+Pt v @X = make(K)
+const byte K = sizeof(v)
+struct Pt
+    byte a
+    byte b
+end
+func Pt make(byte n)
+    return {n, n}
+end
+proc main()
+end
+;; error 2:7: Undefined variable 'X'
+
+;; case local-constant-that-reads-itself  rule: DECL-13, CONST-10
+; as in C it is known in its own initializer: K is not the global constant there
+const byte K = 4
+byte r
+proc main()
+    const byte K = K + 1
+    r = K
+end
+;; error 5:20: Undefined variable 'K'
+
+;; case array-that-reads-itself-in-its-initializer  rule: DECL-13, DECL-12
+; it counts as initialized: element 0 has its value already
+byte r
+proc main()
+    byte a[2] = {7, a[0]}
+    r = a[1]
+end
+;; expect r = 7
+
+;; case fixed-address-that-reads-itself-in-its-initializer  rule: DECL-13, DECL-12
+; the memory there has a value: the bytes of the global variable
+byte g = 5
+byte r
+proc main()
+    byte x @$9000 = x + 1
+    byte y @$9000
+    r = y
+end
+;; compile
+
+;; case bss-for-a-variable-with-an-address  rule: DECL-19
+byte x @$9000 #BSS
+proc main()
+end
+;; error 1:6: #ZP/#BSS modifiers cannot be used on fixed-address variables (@ address)
+
+;; case global-initializers-with-runtime-routines  rule: DECL-8, EXPR-1
+; A product and a quotient at the start of the program, in front of main().
+byte x = 7, y = 9
+word w = x * y + 1000
+long l = w / x
+proc main()
+end
+;; expect x = 7, y = 9, w = 1063, l = 151
+
+;; case address-in-a-list-of-bytes-in-a-routine-that-nobody-calls  rule: TYPE-9, PROG-1
+byte x
+proc never()
+    byte a[2] = {@x, 1}
+end
+proc main()
+end
+;; error 3:18: An address does not fit into a BYTE, use LOW() or HIGH()
+
+;; case number-in-a-struct-literal-in-a-routine-that-nobody-calls  rule: TYPE-6, PROG-1
+struct Pt
+    byte a
+end
+Pt p
+proc never()
+    p = {300}
+end
+proc main()
+end
+;; error 6:10: Constant value 300 (0x12C) does not fit in BYTE (0-255)

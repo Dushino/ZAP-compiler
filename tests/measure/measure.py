@@ -20,6 +20,7 @@ import collections
 import contextlib
 import hashlib
 import json
+import math
 import os
 import pickle
 import shutil
@@ -184,8 +185,8 @@ def overlap(reference: dict, names: set[str], count: int = 100) -> tuple[float, 
 
 # Share in percent.
 def percent(part: float, whole: float) -> str:
-    """`91 %`"""
-    return f"{100 * part / whole:.0f} %" if whole else "—"
+    """`91 %`, rounded down: 100 % only when nothing is missing"""
+    return f"{math.floor(100 * part / whole)} %" if whole else "—"
 
 
 # ---------------------------------------------------------------------------
@@ -234,19 +235,39 @@ def show_metrics(reference: dict, tests: list[Test], accept: bool) -> int:
 
 # Plant faults and list those that nobody noticed.
 def show_faults(reference: dict, tests: list[Test], directory: Path, folder: Path, options) -> int:
-    """1 when a fault was not noticed and is not listed as harmless."""
+    """1 when a fault was not noticed and is not listed as harmless, or an entry of harmless.lst has no fault."""
     possible = [entry for entry in faults.collect(directory, options.file) if not options.match or any(text in entry[0].key for text in options.match)]
-    chosen = faults.sample(possible, options.count, options.seed)
-    results = faults.run(chosen, tests, reference, directory, folder / "faults", folder, metrics.load(), options.jobs, lambda count, total: progress("faults", count, total))
+    codes = {file: faults.function_codes(directory, file) for file in {fault.file for fault, _ in possible}}
     harmless = faults.known_harmless()
+    files = {fault.file for fault, _ in possible}
+    outdated = set() if options.match else {key for key in harmless if not options.file or key.split(" | ")[0] in files} - {fault.key for fault, _ in possible}
+    for key in sorted(outdated):
+        print(f"{'no such fault':<16} {faults.HARMLESS.name}: {key}")
+    earlier: list[dict] = []            # harmless ones whose function is the same
+    before: dict[str, str] = {}         # what noticed the others: tried first
+    if options.again:
+        stored = json.loads(options.again.read_text(encoding="utf-8"))["results"]
+        before = {entry["key"]: entry["by"] for entry in stored if entry["state"] == "noticed"}
+        known = {(entry["key"], entry["code"]): entry for entry in stored if entry["state"] != "noticed" and entry["key"] in harmless}
+        places = [(fault.key, codes[fault.file].get(fault.function, "")) for fault, _ in possible]
+        earlier = [known[place] for place in places if place in known]
+        possible = [entry for entry, place in zip(possible, places) if place not in known]
+    chosen = faults.sample(possible, options.count, options.seed)
+    results = faults.run(chosen, tests, reference, directory, folder / "faults", folder, metrics.load(), options.jobs, lambda count, total: progress("faults", count, total), before)
+    for (fault, _), entry in zip(chosen, results):
+        entry["code"] = codes[fault.file].get(fault.function, "")
+    results += earlier
     stored = {"version": reference["version"], "suite": options.suite, "files": options.file, "seed": options.seed, "results": results,
               "commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()}
     (OUT / ("faults.json" if not options.file and not options.match else "faults-files.json")).write_text(json.dumps(stored, indent=1), encoding="utf-8")
     unknown = [entry for entry in results if entry["state"] != "noticed" and entry["key"] not in harmless]
     for entry in sorted(unknown, key=lambda entry: (entry["state"], entry["file"], entry["line"])):
         print(f"{entry['state']:<16} {entry['file']}:{entry['line']}: {entry['key'].split(' | ', 1)[1]}" + (f"  ({entry['noticed']})" if entry["state"] == "tool error" else ""))
+    for entry in results:
+        if entry["state"] == "noticed" and entry["key"] in harmless:
+            print(f"{'noticed':<16} {faults.HARMLESS.name}: {entry['key']}: not needed there any more ({entry['noticed']})")
     print(*fault_table(stored["results"], harmless), sep="\n")
-    return int(bool(unknown))
+    return int(bool(unknown or outdated))
 
 
 # Numbers of the faults, for every part of the compiler.
@@ -325,6 +346,8 @@ def parse_arguments():
     parser.add_argument("--count", type=int, default=300, help="number of faults, 0 for all (default: 300)")
     parser.add_argument("--seed", type=int, default=1, help="another seed chooses other faults")
     parser.add_argument("--match", metavar="TEXT", action="append", help="faults: only those with this text in their description (file | function | line | change)")
+    parser.add_argument("--again", type=Path, metavar="FILE", help="faults: first with the test that noticed the fault according to these results "
+                        "(a copy of out/faults.json or out/faults-files.json); without those that are listed as harmless and whose function is the same")
     parser.add_argument("--accept", action="store_true", help="metrics: record the measured values")
     parser.add_argument("--jobs", type=int, default=faults.default_jobs(), help="programs at the same time")
     parser.add_argument("--compiler", type=Path, default=ROOT, metavar="DIR", help="directory of another compiler.py")

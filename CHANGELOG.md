@@ -25,6 +25,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `high(v)` of a `volatile` byte always reads it (the result is 0).
+- `p -= q` with two pointers is an error, as in C (p got their distance as an address).
+- The head of a `for` loop is checked like a comparison and a sum: a pointer from an array or a field as the `step`, or as the bound of a number, a string as the
+  bound, and a `step` above 16 bits with a pointer are errors.
+- A file can have only one `.module` directive; a second one was accepted and had no effect.
+- `poke(w, 1)`, `peek(w + b)` and `peek(arr + w)` in loops, and `table[i - 1]` with a small array of pointers or a `#ZP` array, need fewer instructions.
+- `peek(w + x)` and `poke(w + x, …)` with a `word` variable and a computed `x` need fewer instructions everywhere.
+- Loops that write through a pointer with a `word` index or into elements of more than one byte (`p[w] = 1`, `s.words[i] = 500`) are several times faster:
+  the address is no longer computed in every pass.
+- `l += b[w]`, `l = p^ + 1`, `l = f() + m` with a `long` variable store the sum directly into it (also `- & | ^`): half as many instructions.
+- `a & b` with operands of different sizes is computed only in the bytes of the shorter one: `w & b` in 8 bits, `w & (v << n)` in 16 instead of 32 bits.
+- Operations with `long` leave their operands where they are instead of moving them between the work areas; additions and subtractions are inline
+  code (faster and mostly shorter). The runtime routines `__ADD32` and `__SUB32` are gone, `__LSHIFT32` / `__RSHIFT32` take the count from Y.
+- `/ 2^n` and `% 2^n` of unsigned values are shifts and masks in every expression, also inside of longer ones and in conditions.
+- Arguments wait on the CPU stack only when a later one can really change them: calls such as `f(a, b, g(c))` are shorter.
+- An index that is computed twice in a statement (`ws[b + d] = ws[b + d] | 7`) is computed once.
+- `arr[i + 3]` with a `byte` index and an array of at most 256 bytes adds the 3 to the address everywhere, not only in `for` loops with known
+  bounds: `LDY i / LDA arr+3,Y`. In loops, elements of large arrays that are more than 256 bytes apart have a hidden pointer each.
+- A `switch` with many neighbouring values of one `case` tests a range instead of using a jump table of up to 256 bytes.
+- Elements of a `port struct` are read and written with an index register, also in loops, as those of other variables at a fixed
+  address. A port is still never changed by `INC`, `ASL` … (they write twice on a 6502).
 - **One form of a pointer in every place**: `^` stands between the type and the name in variables, constants, struct fields,
   parameters and function results (`byte ^p`, `Node ^next`, `proc f(byte ^s)`, `func byte ^f()`). The old form `^byte p`
   (accepted for local variables and struct fields) is an error everywhere: "The '^' of a pointer belongs to its name: write
@@ -92,9 +113,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `-O1` knows where the jump table of a `switch` leads: values stay in registers across it, and a call of a routine with such a
   `switch` no longer counts as unknown code. A loop with a large `switch` takes 4 to 10 % less time.
 - `-O1` compiles large procedures 1.4 to 6.4 times faster (measured with the four slowest tests).
+- A sum with many terms is compiled in a fraction of the time (250 terms: 0.5 s, it was more than 100 s).
+- An instance of a `port struct` as a local variable is the error "'X' is a port struct and can only be a global variable" (it was accepted
+  and lay at its address nevertheless), a read-only port as the variable of a `for` loop is a write to it.
+- `.module` inside of a routine is an error, as documented; blanks of Unicode between tokens (no-break space …) are errors like all other
+  characters above 127 outside of comments and texts.
+- A text can be the initial value of a pointer or a `word`: `byte ^p = "hello"`, as in C; only assignments and lists could use it.
+- An error in the value of a constant, in the size of an array or in the value of an enum member is reported at the wrong name or operator,
+  not at the name of the constant, array or member.
+- A text can have an index: `digit = "0123456789ABCDEF"[n]`, `"abc"^`, as in C and as the grammar says; it is as fast as a table.
+- A number in a constant expression has at most 1024 bits (`1 << 2000` ended with an exception of Python or was cut).
+- A routine that only branches with a false named constant call (`if DEBUG`) is not in the program, as with `if 0`.
+- Messages: a missing `end` in front of the next `proc` or `func` says "Expected END", an unknown type of a parameter or result
+  "Unknown type 'X'"; a wrong number of arguments and a wrong use of a port are reported at the call and at the field.
 
 ### Fixed
 
+- `b = p == K` with a pointer and a small constant of 16 bits (`const word K = 5`, `sizeof()`, an enum member of a word) was rejected ("Invalid pointer
+  comparison"); only `if p == K` worked.
+- `l = @w[3] - @w - 4` in a `long`: the sum of a distance and a constant had only 16 bits. `(@x - @y) - (@z - @y)` was `@x - @y - @z - @y`.
+- An array at a fixed address that begins in zero page and ends behind it (`byte a[32] @ $00F0`): `a[i] <<= 1` and other accesses with the register X
+  used `$00F0 + i` cut to 8 bits. `a[i - 3]` of an array at an address below 3 was rejected by the assembler.
+- `a[i - 240]` with an array in zero page was rejected by the linker ("Range error"), and so were `(@a - 200)^` and other addresses in front of
+  the beginning or behind the end of the memory; they have 16 bits now.
+- `func byte main(byte a)`, a function `main` with a parameter, is an error like a procedure.
+- The count of a shift inside of an index of `byte` values has 16 bits, like the index: `t[one << (i + 156)]` with `i` = 100 is `t[0]`; it was `t[1]`.
+- `for b = s to ~200` with a `byte` ended at 55, as it has to, but the compiler warned that the loop never ends.
+- The name of an array of pointers plus a number, and `@p + n` with a pointer variable `p`, move by pointers (2 bytes), as in C; they moved by the size of
+  the data behind the pointers: `table + 1` was not the address of `table[1]`. `(table + 1)^` is that pointer.
+- With `-O1` accesses to a port struct behind an ordinary pointer and to a `port` field of an ordinary struct could be left out.
+  `x = p^.status` in front of another assignment to `x` was left out in every variant.
+- `(P + Color.GREEN)^ = x` with a constant pointer P and an enum member (or another constant) was "Undefined variable 'COLOR'".
+- A local constant that reads itself (`const byte K = K + 1`) took the value of a global K; it is an error, as for variables.
+- "Cannot open 'x.zap': No such file or directory" for a source, an included file or an output that cannot be opened (it was
+  "FileNotFoundError: …").
+- `switch K` with a `const word K` of a small value takes labels of 16 bits ("CASE label out of range for BYTE").
+- `p[-1]` with a pointer variable is `(p - 1)^`, as behind a pointer field (it was "Array index cannot be negative").
+- `/`, `%`, `>>` of a negative number and `~` in the lists of constant arrays and structs are computed in the width of the element:
+  `const byte t[1] = {-5 >> 1}` was rejected, `~$FFFFFFFF` (0 in 32 bits) in constant data, as an argument, a condition or a bound, too.
+- **Ports**: a pointer variable to a `port struct … #RD` could not be assigned; `@` of a write-only port was rejected as a read (it is no
+  access, as in C); `#RD` / `#WR` behind the name of a port struct had no effect behind a pointer and in a nested struct, and
+  `s.ptr[i] = 1` behind a pointer field with `#RD` was rejected although it only reads the pointer.
+- The `(` of a call stands in the line of its name, also in an assignment: `foo` and `(p)^ = 1` in the next line were read as `foo(p)^ = 1`.
+- `static byte s = q` with a parameter or another local variable is an error, as in C: the initializer runs once at the start of the program and
+  read memory without a value.
+- The name of a copy that `#copy` makes of a routine (`NAME__HANDLER`) no longer meets a variable or a call of that name in the program.
+- An error of the preprocessor in an included file names that file, not the main file.
+- **Fields of a union that overlap**: `m.pair[i] = m.s.rest` gave a wrong value when the target begins inside of the source (a word
+  behind a byte) and the index is a variable, also between two variables with overlapping fixed addresses; there also
+  `(@w[1])^ = x` and `(w + 1)^ = x`.
+- **A `volatile` `word` or `long` is read completely**, also when fewer bytes are enough for the result: `b = c + vw`, `w = vl` and
+  `vw < 256` left out bytes. `low()`, `high()`, `loww()` and `highw()` still read only their part.
+- **Shifts of a `volatile` variable** (`v <<= 2`, `v >>= 8`) read and write every byte exactly once; some counts left out a byte or accessed it twice.
+- **`-O1` left out accesses to elements of a `volatile` array of more than 256 bytes** with a variable index.
+- **`-O1` and routines written in `asm` blocks**: `jsr name` with a routine in a `.proc` or `.scope`, behind an equate or an unnamed label counted as a call of the
+  operating system, so variables that it changed through a procedure of ZAP kept their old values; the registers behind a label in the middle of a
+  procedure that another block calls could change although the caller relied on them.
+- A text that looks like assembler stays as it is: `p = "X+1+2 TMP0"` was stored as `X+3 __TMP0` (PROG-9).
+- `#ZP` and `#BSS` of local variables had no effect.
+- A list of texts can be a constant: `const byte ^names[2] = {"one", "two"}` was rejected.
+- `-O1`: a routine that takes its return address (`pla / pla` in an `asm` block) and is called at the end of another one was
+  jumped to (`JMP` instead of `JSR` and `RTS`), so it took the address of the caller of that one.
+- A `for` loop whose bound is a global variable that a local one hides (default value of a parameter) read the bound again in every
+  pass, also when the body changes it.
+- The data of constants that nothing uses are left out, also when they are mentioned by other constants that nothing uses.
 - A constant in `switch` has at most 32 bits like everywhere: `switch ($FFFFFFFF << 1)` was accepted (EXPR-8).
 - `-6502 -O1` in decimal mode (`sed` in an `asm` block): `b = b + c` followed by `if b == 0` tested the flags of the sum, which
   the 6502 does not set by a decimal result (BLOCK-8). The limits of the decimal mode are in KNOWN_LIMITATIONS.
@@ -112,6 +194,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `x = (sp)^.p^` took the `^` at the end of the line as an exclusive or with the next line; `(s).field` is `s.field` (PTR-7).
 - A constant is checked against its place in the width of the expression, as the code computes it: `b = Place.FAR / ((-5 >> 7) | 1)`
   with a word member FAR = -2 was rejected (65534 does not fit), the value is 128 (CONST-13).
+- Constants with `/`, `%` or `>>` of a negative number have one value in every place. `const` declarations, lists and `case` labels computed every operator
+  in the width of the place or of its own operands, statements in that of the whole expression: `const byte K = (1 << (255 / -100)) + 70000 - 70000` was 2 instead
+  of 1, `word w = (-5 >> 1) == 125` 0 instead of 1, `high(-300 / 1)` in constant data was an error. An overflow of such a constant is an error (CONST-13).
+- `if w > (-255 >> (~100000 / 1))` and similar conditions with `x / 1` or `x % 2^n` of a negative constant ended with an internal error, `-256 >> $80000000` with a
+  "MemoryError".
+- `case` labels, array sizes, fixed addresses and members of enums are checked by the rules of the operators: `case 300 >> -7` and
+  `byte a[loww(7)]` were accepted.
+- A member of an enum behind one with the value -1 is 0, as in C (it was rejected as 65536).
+- `(@a[3] + ~2)^` and `@a[3] + 65533` were rejected by ca65 or ld65: the offset is -3 in 16 bits.
 - The text of `asm` blocks and `#asm` routines stays as it is written: `#0` became `#$00` (also inside of strings), `#>label+1`
   became `#>(label+1)` in `#asm` routines (another value), and a label `TMP0:` or a string "MUL16" were renamed.
 - A function with `#keep` keeps the routines that only it calls; they were left out and ca65 failed.
@@ -589,6 +680,7 @@ semantics" in 0.9.6.
 ### Fixed
 
 Many code-generation bugs found by the new matrix and regression tests. Among them:
+
 - **Optimiser:**
   - `(x - y) >> 1` was computed as `x - y - 1`;
   - Y was assumed to survive `JSR`;

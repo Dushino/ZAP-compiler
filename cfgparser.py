@@ -15,11 +15,6 @@ import operator
 import re
 
 
-class CfgParseError(Exception):
-    """Raised when the linker config file cannot be parsed."""
-    pass
-
-
 def parse_ld65_cfg(filepath: str) -> dict:
     """Parse an ld65 linker config file and return structured data.
 
@@ -29,13 +24,8 @@ def parse_ld65_cfg(filepath: str) -> dict:
         'zp_start': int|None   — resolved start address of ZP memory area
         'zp_size':  int|None   — resolved size of ZP memory area
     """
-    try:
-        with open(filepath, encoding='utf-8-sig', errors='replace') as f:     # (ld65 takes any bytes in comments)
-            text = f.read()
-    except FileNotFoundError:
-        raise CfgParseError(f"Linker config file not found: {filepath}")
-    except OSError as e:
-        raise CfgParseError(f"Cannot read linker config file '{filepath}': {e.strerror}")
+    with open(filepath, encoding='utf-8-sig', errors='replace') as f:     # (ld65 takes any bytes in comments)
+        text = f.read()
 
     # Strip comments (# ... to end of line, but not inside quotes)
     text = _strip_comments(text)

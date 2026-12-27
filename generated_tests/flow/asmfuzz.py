@@ -2,6 +2,7 @@
 """Random assembly with loops, branches and calls → regopt.optimize_registers → both versions
 run in a small 6502 / 65C02 emulator: all variables, the accesses to the volatile variable and
 the stack must be the same.  Much denser than fuzz.py (the compiler never writes such code).
+Every fifth program goes through jumps.finish_jumps instead; every branch must reach its label.
 
 usage: asmfuzz.py [first-seed] [count] [compiler-dir]
        asmfuzz.py --show SEED [compiler-dir]      print a program before and after
@@ -21,7 +22,7 @@ BLOCKS = [['\tinc _v0'], ['\tldx #$01', '\tstx _v1'], ['\tsta _v2'], ['\tlda #$0
 BYTES = ['_V0', '_V1', '_V2', '_V3', '_W0', '_W0+1', '_W1', '_W1+1', '_ARR', '_ARR+1']     # (_ARR: also with an index)
 COUNTERS = [f'_C{i}' for i in range(12)]
 ADDR = {'_V0': 0x80, '_V1': 0x81, '_V2': 0x82, '_V3': 0x83, '_W0': 0x84, '_W1': 0x86, '_P': 0x88, '_VOL': 0x8A, '_Q': 0x8C,
-        '_R': 0x8E, '__LVSLOT_1': 0x4F00, '_ZA': 0x9C, '_ARR': 0x2000, '_BIG': 0x3000, **{c: 0x90 + i for i, c in enumerate(COUNTERS)}}
+        '_R': 0x8E, '__LVSLOT_1': 0x4F00, '__MATH0': 0xA1, '_ZA': 0x9C, '_ARR': 0x2000, '_BIG': 0x3000, **{c: 0x90 + i for i, c in enumerate(COUNTERS)}}
 # Tables (.word), labels (the same address when the code in front of them changes), code outside of the program that nobody
 # knows (JMP *: the end), the first instruction
 TABLES, LABELS, OUTSIDE, END, CODE = 0x4000, 0x5000, 0x7FFE, 0x7FFF, 0x8000
@@ -30,6 +31,7 @@ IRQ_STEPS = 23                          # a program with the label _IRQ is inter
 MEMORIES = 16                           # contents of the memory that a program of FIXED runs with
 LIMIT = 30000
 SECONDS, MEMORY = 20, 1 << 30           # for the optimiser and one program: a wrong rule can change the code back and forth for ever
+JUMPS = 2_000_000                       # the programs behind this seed are for jumps.py (random ones up to 3 000 000)
 # Programs that found a fault of the optimiser, reduced, under a seed of their own (the measuring tools run them, too).
 FIXED = {
     # a counter in Y (asm_flow, _counter_in_free_register): TYA for A = i behind the label came behind DEY (seed 17958)
@@ -253,6 +255,26 @@ SHAPES = [
     # a local variable of a procedure (its place is lost at the RTS) that has the value already
     '6502: _PROC0:/_PROC0$K = __LVSLOT_1/LDA _VOL/STA _PROC0$K/LDX _V0/BMI __ZAP_a/LDY _V3/CPY _PROC0$K/BCS __ZAP_a/INC _V2/__ZAP_a:/STA _PROC0$K/LDA _V3/CLC/'
     'ADC _PROC0$K/STA _V1/RTS/_MAIN:/JSR _PROC0/RTS',
+    # MATH0 at the RTS: needed behind the call; for an asm block that calls a function with 4 bytes, with 2 bytes; not needed at the end
+    '6502: _MAIN:/JSR _PROC0/LDA __MATH0/STA _V0/RTS/_PROC0:/LDA _V1/STA __MATH0/RTS',
+    '6502: _MAIN:/[/jsr _F2/lda __MATH0/sta _v0/]/RTS/_F2:/LDA _V1/STA __MATH0/RTS',
+    '6502: _MAIN:/[/jsr _F0/]/RTS/_F0:/LDA _V1/STA __MATH0/CLC/ADC _V2/STA _V0/RTS',
+    '6502: _MAIN:/JSR _PROC0/LDA _V1/STA __MATH0/CLC/ADC _V2/STA _V0/RTS/_PROC0:/LDA _V1/STA __MATH0/INC _V1/RTS',
+    # ... an asm block jumps to a function with 2 bytes, whose RTS returns to the caller of the block (seed 919003)
+    '6502: _MAIN:/JSR _PROC0/LDA __MATH0/STA _V0/RTS/_PROC0:/[/jmp _F0/]/_F0:/LDA _V1/STA __MATH0/RTS',
+    # ... the RTS of an asm block, behind its call of such a function, returns to code that reads MATH0 (seed 1217523)
+    '6502: _MAIN:/JSR _PROC0/LDA __MATH0/STA _V0/RTS/_PROC0:/[/jsr _F0/rts/]/_F0:/LDA _V1/STA __MATH0/RTS',
+    # _store_bytes_early: the low byte, the high byte and the flags of the low byte are used once more behind the stores
+    f'6502: {SUM}/TAY/{HIGH}/{WORD}/STA _V3',
+    f'6502: {SUM}/TAY/{HIGH}/{WORD}/INC _V3/STX _V2',
+    f'6502: {SUM}/TAY/{HIGH}/{WORD}/BNE __ZAP_a/INC _V3/__ZAP_a:',
+]
+# For jumps.py, the seeds from 3 000 001: code that nothing reaches behind the jump that a branch takes over; a branch to an RTS in front of
+# another RTS; jumps to code outside of the program
+JUMP_SHAPES = [
+    '6502: LDA _V0/BEQ __ZAP_a/JMP __ZAP_b/INC _V1/__ZAP_a:/INC _V2/__ZAP_b:/INC _V3',
+    '6502: LDA _V0/BEQ __ZAP_a/INC _V1/BNE __ZAP_b/RTS/__ZAP_a:/INC _V2/__ZAP_b:/RTS',
+    '6502: LDA _V0/BEQ __ZAP_a/JMP _OUTSIDE/__ZAP_a:/INC _V1/LDA _V2/BEQ __ZAP_b/RTS/__ZAP_b:/JMP _OUTSIDE',
 ]
 
 
@@ -264,7 +286,7 @@ def shape_program(shape):
     return cpu == '65C02', ['\tJSR _MAIN', '\tJMP *', *(lines if '_MAIN:' in lines else ['_MAIN:', *lines, '\tRTS'])]
 
 
-FIXED.update((seed, shape_program(shape)) for seed, shape in enumerate(SHAPES, 1_000_101))
+FIXED.update((seed, shape_program(shape)) for first, shapes in ((1_000_101, SHAPES), (3_000_001, JUMP_SHAPES)) for seed, shape in enumerate(shapes, first))
 
 
 class Gen:
@@ -403,7 +425,7 @@ class Gen:
                     self.op(r.choice([f'STA {r.choice(other)}', f'LDA {r.choice(other)}', f'ADC #$01', 'CLC', f'INC {r.choice(other)}',
                                       f'STA {w}+1', f'LDX {self.src()}', 'STA _ARR,X']))
                 else:                               # each of them forbids the rule
-                    self.op(*r.choice([[f'STA {w}'], [f'LDA {w}'], [f'INC {w}'], ['INY'], ['STA (_P),Y'], ['STA _ARR,Y'], ['LDA (_Q),Y'],
+                    self.op(*r.choice([[f'STA {w}'], [f'LDA {w}'], [f'INC {w}'], ['INY'], ['STA (_P),Y'], ['STA _ARR,Y'], ['LDA (_Q)' if self.c02 else 'LDA (_P),Y'],
                                        [f'LDX #${r.randrange(2):02X}', f'LDA {w},X'], [f'{r.choice(["BEQ", "BCS"])} {skip}'], [f'JMP {skip}']]))
             self.op(f'LDA {r.choice(other)}', 'TAX')
             self.op(*r.choice([['TYA', f'STA {w}', f'STX {w}+1']] * 6 + [['TYA', f'STA {w}', f'STY {w}+1'], ['TYA', f'LDA {w}', f'STX {w}+1'],
@@ -512,7 +534,9 @@ class Gen:
     def block(self, depth, exits=()):
         for _ in range(self.r.randrange(1, 6)):
             k = self.r.randrange(12)
-            if k < 8 or depth == 0:
+            if self.seed > JUMPS and self.r.random() < 0.03:
+                self.distance()
+            elif k < 8 or depth == 0:
                 self.straight()
             elif k == 8:
                 other, end = self.new('else'), self.new('endif')
@@ -647,6 +671,11 @@ class Gen:
             self.code[at:at] = ['; ASM_BLOCK_BEGIN', *r.choice(BLOCKS), '; ASM_BLOCK_END']
         self.routines.append(name)
 
+    # Code that makes the way of a branch over it long: 90 to 130 bytes.
+    def distance(self):
+        n = self.r.randrange(90, 131)
+        self.op(*['INC _BIG'] * (n // 3), *['INX'] * (n % 3))
+
     def program(self):
         if self.seed in FIXED:
             return list(FIXED[self.seed][1])
@@ -657,7 +686,29 @@ class Gen:
         for _ in range(self.r.randrange(1, 4)):
             self.block(3)
         self.op('RTS')
+        if self.seed > JUMPS:
+            short = self.code
+            self.code = self.far_branches(short, 0.5)
+            if out_of_reach(self.code):
+                self.code = self.far_branches(short, 1)
+        elif self.seed % 8 == 3:            # a variable that no caller needs at the end (the blocks use _v2)
+            self.code = [line.replace('_V2', '__MATH0') for line in self.code]
         return self.code
+
+    # Bxx far → B~xx near / JMP far / near:, as the compiler writes a branch whose distance it does not know.
+    def far_branches(self, lines, share):
+        result, inside = [], False
+        for line in lines:
+            inside = line != '; ASM_BLOCK_END' and (inside or line == '; ASM_BLOCK_BEGIN')
+            op, _, target = line.strip().partition(' ')
+            if op in BRANCH and not inside and self.r.random() < share:
+                near = self.new('near')
+                flag, value = BRANCH[op]
+                other = next(name for name, known in BRANCH.items() if known == (flag, 1 - value))
+                result += [f'\t{other} {near}', f'\tJMP {target}', near + ':']
+            else:
+                result.append(line)
+        return result
 
 
 # Instructions of a block that are written as data, for which nobody knows what they do: opcode → operation, mode.
@@ -741,6 +792,16 @@ def check_legal(prog, c02):
             raise ValueError(f'{op} #{arg}')
 
 
+# The first branch that does not reach its label, or None.
+def out_of_reach(lines):
+    prog = assemble(lines)[0]
+    sizes = [1 if mode == 'imp' else 3 if op in ('JMP', 'JSR') or mode in ('abs', 'absx', 'absy') and arg > 255 or mode == 'absy' and op not in ('LDX', 'STX')
+             else 2 for op, mode, arg in prog]
+    at = [0, *itertools.accumulate(sizes)]
+    return next((f'{op} over {at[arg] - at[i + 1]} bytes' for i, (op, mode, arg) in enumerate(prog)
+                 if (op in BRANCH or op == 'BRA') and arg < len(at) and not -128 <= at[arg] - at[i + 1] <= 127), None)
+
+
 BRANCH = {'BEQ': ('z', 1), 'BNE': ('z', 0), 'BCC': ('c', 0), 'BCS': ('c', 1), 'BMI': ('n', 1), 'BPL': ('n', 0),
           'BVC': ('v', 0), 'BVS': ('v', 1)}
 
@@ -752,6 +813,7 @@ def run(lines, seed, content=0):
     check_legal(prog, Gen(seed).c02)
     rnd = random.Random(seed + 1 + 10_000_000 * content)
     mem = {a: rnd.choice([0, 1, 2, 5, 0x80, 0xFF, rnd.randrange(256)]) for a in [*range(0x80, 0xA0), *range(0x2000, 0x2100), *range(0x3000, 0x3100)]}
+    mem[ADDR['__MATH0']] = rnd.randrange(256)
     mem[0x88], mem[0x89], mem[0x8C], mem[0x8D], mem[0x8E], mem[0x8F] = 0, 0x30, 0x80, 0x30, ADDR['_VOL'], 0     # _R points to _VOL
     mem.update(dict.fromkeys(range(0x100, 0x200), 0))           # the stack
     mem.update(tables)
@@ -917,7 +979,8 @@ def run(lines, seed, content=0):
             raise ValueError(op)
     if pc == OUTSIDE - CODE:            # code that nobody knows can use every register
         trace.append(reg)
-    return {a: v for a, v in mem.items() if a < TABLES and a >> 8 != 1}, trace, steps      # (not the stack)
+    # (neither the stack nor the temporary of the compiler)
+    return {a: v for a, v in mem.items() if a < TABLES and a >> 8 != 1 and a != ADDR['__MATH0']}, trace, steps
 
 
 # The lines of the asm blocks, which nobody may change.
@@ -931,9 +994,13 @@ def asm_blocks(lines):
 
 # The program optimised by the regopt of this process (main() chooses the compiler, the measuring tools load their own).
 def optimise(gen, code):
+    if gen.seed > JUMPS:
+        import jumps
+        return jumps.finish_jumps(code, gen.c02)
     import regopt
-    procedures = {line[:-1] for line in code if line in ('_MAIN:', '_IRQ:') or line.startswith('_PROC') and line.endswith(':')}
-    return regopt.optimize_registers(code, is_65c02=gen.c02, volatile_labels={'_VOL'}, procedures=procedures)
+    results = {line[:-1]: 0 for line in code if line in ('_MAIN:', '_IRQ:') or line.startswith('_PROC') and line.endswith(':')}
+    results |= {'_F0': 2, '_F1': 2, '_F2': 4}
+    return regopt.optimize_registers(code, is_65c02=gen.c02, volatile_labels={'_VOL'}, results=results)
 
 
 # In every process of the pool.
@@ -987,6 +1054,8 @@ def judge(code, optimised, seed) -> tuple[str, int, int]:
     lines = optimised()
     if asm_blocks(lines) != asm_blocks(code):
         return 'asm block changed', 0, 0
+    if out_of_reach(lines) and not out_of_reach(code):
+        return f'out of reach: {out_of_reach(lines)}', 0, 0
     steps = 0
     for content, before in runs:
         after = run(lines, seed, content)
@@ -1004,16 +1073,21 @@ def reduce(seed):
     gen = Gen(seed)
     code = gen.program()
 
-    def differs(lines):
+    # The first word of the verdict: a shorter program has to fail in the same way (half an ASM block is an error of its own).
+    def verdict(lines):
         try:
             if run(lines, seed) is None:
-                return False
+                return 'skip'
         except Exception:                                            # noqa: BLE001
-            return False
+            return 'skip'
         try:
-            return judge(lines, functools.partial(optimise, gen, lines), seed)[0] not in ('ok', 'skip')
-        except Exception:                                            # noqa: BLE001
-            return True
+            return judge(lines, functools.partial(optimise, gen, lines), seed)[0].split()[0]
+        except Exception as e:                                       # noqa: BLE001
+            return type(e).__name__
+    wanted = verdict(code)
+
+    def differs(lines):
+        return verdict(lines) == wanted
     size = len(code) // 2
     while size:
         i = 0
@@ -1043,8 +1117,9 @@ def main():
         return 0
     first, count = (int(a) for a in ([a for a in args if a.isdigit()] + ['0', '3000'][len([a for a in args if a.isdigit()]):]))
     tally, steps, bad = {}, [0, 0], 0
-    with multiprocessing.Pool(initializer=set_limits) as pool:
-        for seed, verdict, a, b in pool.imap_unordered(check, [*FIXED, *range(first, first + count)], 20):
+    with multiprocessing.Pool(int(os.environ.get('JOBS', 0)) or None, initializer=set_limits) as pool:
+        seeds = [*FIXED, *range(first, first + count), *range(JUMPS + 1 + first, JUMPS + 1 + first + count // 5)]
+        for seed, verdict, a, b in pool.imap_unordered(check, seeds, 20):
             key = verdict.split()[0]
             tally[key] = tally.get(key, 0) + 1
             steps[0] += a

@@ -555,9 +555,11 @@ LOADED: tuple = ()
 
 # Main function of the process of one job.
 def child(pipe, function: Callable, arguments: tuple, limit: float) -> None:
-    """Sends (result, problem).  A timer ends a job that does not end."""
+    """Sends (result, problem).  A timer ends a job that does not end, and the processes that it has started."""
     def stop() -> None:
         pipe.send((None, f"not finished after {limit:g} seconds"))
+        for process in multiprocessing.active_children():
+            process.kill()
         os._exit(1)
 
     timer = threading.Timer(limit, stop)

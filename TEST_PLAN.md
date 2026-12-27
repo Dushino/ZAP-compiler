@@ -6,7 +6,7 @@ Progress is ticked off here; bugs that are found go to `ToDo.md` first.
 ## 1. Where we are (measured 2026-12-20, commit ef5d244f)
 
 | Question | Result |
-|---|---|
+| --- | --- |
 | Does the suite pass? | yes: 358 pass tests and 234 fail tests × 4 variants |
 | How much of the compiler does it run? | 91 % (lines and branches); weakest: `compiler.py` 59 %, `sema_func.py` 62 %, `cfgparser.py` 69 %, `sema_proc.py` 70 %, `module_system.py` 76 % |
 | How many faults does it notice? | 186 of 300 planted faults (62 %): front end 68 %, semantics 69 %, code generation 62 %, optimiser 55 %. Of the other 114, 18 are in code that no test runs, 52 change nothing in any test and 44 change the generated code but no result |
@@ -28,7 +28,7 @@ after some changes, would notice more.
 ### The same table after step 4 (2026-12-20, `make measure`)
 
 | Question | Result |
-|---|---|
+| --- | --- |
 | Does the suite pass? | yes: 400 programs with a result and 320 that have to be rejected, 2878 variants |
 | How much of the compiler does it run? | 93 % of the lines, 83 % of the branches (counted more strictly than above: every part of a condition); weakest: `sema_func.py` 34 %, `sema_proc.py` 44 %, `compiler.py` 45 %, `cfgparser.py` 47 %, `module_system.py` 59 % |
 | How many faults does it notice? | **76 %** of 300 faults that nobody had looked at before: front end 58 %, semantics 66 %, code generation 78 %, optimiser 86 %. Without 19 harmless ones 81 %; 84 % with the cases that were written for the gaps in this sample |
@@ -63,7 +63,8 @@ will check them all:
 3. no expected value comes from the compiler: it is written by hand from the rule **and** confirmed by the reference
    interpreter;
 4. every planted fault is noticed, or it is listed with the reason why it changes nothing;
-5. random programs over the whole language find no difference between interpreter and compiler in all 4 variants;
+5. random programs over the whole language find no difference between interpreter and compiler in all 4 variants, nor do programs with every kind of
+   value in every place of a statement (`check_statements.py`, since 2026-12-27);
    how many have run since the last change is printed;
 6. the compiler never ends with a Python exception and never writes code that ca65 or ld65 reject.
 
@@ -78,7 +79,7 @@ It does not know ASM blocks and interrupts; those keep tests with values written
 
 **A new format: many small cases in one file**, with the expectation next to the source:
 
-```
+```text
 ;; case  step-negative-constant        rule: FOR-6
 proc main()
     byte i
@@ -267,7 +268,7 @@ The order follows the risk: first where there is no model today.
 
 - [x] **16. Random programs over the whole language** against the interpreter, in all 4 variants, with a reducer that makes
       a failing program as short as possible. `fuzz.py`, `loopfuzz.py` and `switchcombo.py` become profiles of it. (2026-12-22)
-      *Result:* `check_reference.py --random N --profile all|loops|switch|flow`; the profiles of `tests/zapref/programs.py` cover
+      *Result:* `check_reference.py --random N --profile all|loops|switch|flow` (since 2026-12-27 also `parts` and `constants`); the profiles of `tests/zapref/programs.py` cover
       what loopfuzz.py (byte, word and long counters over large arrays, offsets, steps, structs, pointers, peek / poke, nesting,
       break / continue) and switchcombo.py (ranges for jump tables, sparse labels, every selector, shared bodies, fall-through,
       default in the middle) checked against their own models, and deep branches with calls; fuzz.py stays for `asm` routines,
@@ -313,8 +314,9 @@ The order follows the risk: first where there is no model today.
       `.github/workflows/certify.yml` runs it every night. Every script of `generated_tests` ends with status 1 after a failure.
       Conditions 1 (340 of 340 rules), 2 (0 of 243 messages without a test: 21 new cases, 26 internal states are asserts), 3
       (1025 cases confirmed by the interpreter; the others contain assembler or depend on an address, the order of evaluation or a
-      limit of the compiler), 5 and 6 hold. Condition 4 does not hold yet: about 80 % of a sample of planted faults are noticed
-      (ToDo.md); every night tries another sample of 300.
+      limit of the compiler), 5 and 6 hold. Condition 4 did not hold then: about 80 % of a sample of planted faults were noticed.
+      It holds since 2026-12-27 (12 parts, ToDo.md): of all 12144 faults that can be planted (without `ast_nodes.py`, declarations only)
+      11953 are noticed, 191 are in `tests/measure/harmless.lst` with their reason; every night tries another sample of 300.
 
 ## 5. Rules for the time in between
 

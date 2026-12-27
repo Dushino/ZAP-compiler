@@ -1,0 +1,9 @@
+{
+  // Rules of markdownlint (VS Code extension "markdownlint") for the documents of this repository
+  "default": true,
+  "MD010": { "code_blocks": false },          // the generated assembly contains tabs
+  "MD013": false,                             // lines are longer than 80 characters
+  "MD024": { "siblings_only": true },         // "### Fixed" in every version of the changelog
+  "MD026": { "punctuation": ".,;:" },         // the name ZAP! can end a heading
+  "MD041": false                              // the pull request template begins with "## Summary"
+}

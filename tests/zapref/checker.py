@@ -7,11 +7,11 @@ Every error names the rule of tests/RULES.md.  Written from the language referen
 import re
 from dataclasses import dataclass, field
 from math import prod
-from typing import Callable, Iterator
+from typing import Callable, Iterator, TypeGuard
 
 from . import tree as t
 from .assigned import Assignments
-from .constants import depends_on_width, exact, fitting, is_struct, natural_size, widest_operand
+from .constants import depends_on_width, exact, fitting, is_struct, natural_size, whole_value, widest_operand
 from .kinds import BYTE, NUMBERS, WORD, ArrayKind, Kind, NumberKind, PointerKind, StructKind, size_of_value
 from .report import Place, Rejected
 
@@ -67,6 +67,12 @@ class StructInfo:
     state: str = ""
 
 
+# True for the constructor of a module.
+def is_constructor(node: t.Declaration) -> TypeGuard[t.Routine]:
+    """MOD-5: only a procedure, a function with this name is like any other."""
+    return isinstance(node, t.Routine) and node.name == "CONSTRUCTOR" and node.result is None
+
+
 @dataclass(eq=False)
 class RoutineInfo:
     """names: parameters and local variables"""
@@ -96,6 +102,7 @@ class Checker:
         self.constructors: list[RoutineInfo] = []           # in the order in which they run (MOD-6)
         self.routine: RoutineInfo | None = None             # whose names are visible
         self.kinds: dict[t.Expr, Kind] = {}                 # of the expressions that were checked
+        self.declared: dict[t.Expr, Kind] = {}              # the same, constants not by their value, see own_type()
         self.constant: set[t.Expr] = set()                  # those that the compiler has to compute
         self.infos: dict[t.Name | t.Call, Info] = {}        # what a name means
         self.lists: dict[tuple[t.List, Kind], list[Slot]] = {}
@@ -117,7 +124,7 @@ class Checker:
             if not isinstance(node, t.Directive):
                 self.attempt(lambda n=node: self.add_name(n))
         self.name_labels()
-        self.constructors = [info for file in self.order if isinstance(info := self.names.get(f"CONSTRUCTOR\0{file}"), RoutineInfo)]
+        self.constructors = [info for file in self.order if isinstance(info := self.names.get(f"CONSTRUCTOR\0{file}"), RoutineInfo) and is_constructor(info.node)]
         for info in list(self.names.values()):
             self.attempt(lambda i=info: self.complete(i))
         for info in list(self.names.values()):
@@ -142,10 +149,11 @@ class Checker:
         """LEX-3: a name belongs to one identifier; MODIF-4: a private name of a module belongs to its file."""
         assert not isinstance(node, t.Directive)
         file = node.place.file
-        private = file in self.modules and ("NOEXPORT" in node.modifiers or isinstance(node, t.Routine) and node.name == "CONSTRUCTOR")
+        private = file in self.modules and ("NOEXPORT" in node.modifiers or is_constructor(node))
         key = f"{node.name}\0{file}" if private else node.name
-        other = self.names.get(key) or self.names.get(node.name if private else f"{node.name}\0{file}")
-        if other is not None and (private or other.node.place.file == file or f"{node.name}\0{file}" not in self.names):
+        public, own = self.names.get(node.name), self.names.get(f"{node.name}\0{file}")
+        other = own or (public if public is not None and (not private or public.node.place.file == file) else None)
+        if other is not None:
             raise Rejected("CALL-23" if isinstance(node, t.Routine) and isinstance(other, RoutineInfo) else "LEX-3",
                            node.place, f"{node.name} is declared twice")
         if isinstance(node, (t.Variable, t.Routine)) and node.name in self.symbols:
@@ -154,7 +162,7 @@ class Checker:
             raise Rejected("FN-11", node.place, f"{node.name} is a built-in function")
         if isinstance(node, t.Routine) and node.name == "MAIN" and file in self.modules:
             raise Rejected("MOD-2", node.place, "a module has no main()")
-        if isinstance(node, t.Routine) and node.name == "CONSTRUCTOR":
+        if is_constructor(node):
             if file not in self.modules:
                 raise Rejected("MOD-7", node.place, "a constructor is only possible in a module")
             if node.params:
@@ -324,18 +332,20 @@ class Checker:
             for _offset, kind, value in info.slots:
                 if not isinstance(value, int):
                     self.check_value(kind, value)
-                    if info.is_const and not self.is_constant(value) and not self.is_static_address(value):
-                        raise Rejected("CONST-8", value.place, "the values of a constant are constant expressions")
+                    if info.is_const and not self.is_constant(value):
+                        if not self.is_static_address(value):
+                            raise Rejected("CONST-8", value.place, "the values of a constant are constant expressions")
+                        self.check_distance(kind, value)
 
     # Ports, #ZP, #BSS and the other modifiers.
     def check_storage(self, info: VariableInfo) -> None:
         """PORT, MODIF and DECL-19, DECL-20"""
         node, modifiers = info.node, info.node.modifiers
         is_port = "PORT" in node.prefixes or "PORT" in modifiers
-        port_struct = isinstance(info.kind, StructKind) and self.struct_info(info.kind).node.port
+        port_struct = isinstance(info.kind, StructKind) and self.is_port_struct(info.kind)
         if is_port:
-            if info.routine or not port_struct and not isinstance(info.kind, NumberKind):
-                raise Rejected("PORT-3", node.place, "a port is a global scalar")
+            if info.routine or not isinstance(info.kind, (NumberKind, StructKind)):
+                raise Rejected("PORT-3", node.place, "a port is a global scalar or struct")
             if node.initial is not None:
                 raise Rejected("PORT-4", node.place, "a port has no initializer")
             if node.address is None:
@@ -357,6 +367,12 @@ class Checker:
         """Every struct has a name."""
         return self.structs[kind]
 
+    # Is a struct a port struct?
+    def is_port_struct(self, kind: StructKind) -> bool:
+        """`port struct S`, or the older form `struct S #PORT` (PORT-8)."""
+        node = self.struct_info(kind).node
+        return node.port or "PORT" in node.modifiers
+
     # Fields of a struct or union.
     def complete_struct(self, info: StructInfo) -> None:
         """STRUCT-1: one after the other without gaps; UNION-1: all at the beginning."""
@@ -366,7 +382,7 @@ class Checker:
         for part in node.fields:
             if part.modifiers - {"RD", "WR", "PORT"}:
                 raise Rejected("MODIF-7", part.place, f"#{min(part.modifiers - {'RD', 'WR', 'PORT'})} is not for a field")
-        if not node.port and "PORT" not in node.modifiers and node.modifiers & {"RD", "WR"}:     # (#PORT: the old form, PORT-8)
+        if node.modifiers & {"RD", "WR"} and not self.is_port_struct(kind):
             raise Rejected("PORT-6", node.place, "#RD and #WR need port")
         offset = 0
         fields: dict[str, tuple[int, Kind]] = {}
@@ -405,6 +421,9 @@ class Checker:
         if info.params or info.names:
             return
         node = info.node
+        wrong = node.modifiers - {"KEEP", "NOEXPORT", "EXPORT", "ASM", "INTERRUPT", "COPY"}
+        if wrong:
+            raise Rejected("MODIF-7", node.place, f"#{min(wrong)} is not for a routine")
         if node.name == "MAIN" and node.params:
             raise Rejected("CALL-1", node.place, "main() has no parameters")
         info.result = self.base_kind(node.result) if node.result else None
@@ -602,10 +621,12 @@ class Checker:
         self.check_whole(e)
 
     # A value without a target must not be a constant above 32 bits.
-    def check_whole(self, e: t.Expr) -> None:
-        """EXPR-8"""
-        if e in self.constant and self.kinds[e].size == 8:
-            raise Rejected("EXPR-8", e.place, "a constant part of an expression has at most 32 bits")
+    def check_whole(self, e: t.Expr, size: int = 1) -> None:
+        """EXPR-8.  size: in which it is computed at least; a division by 0 in it is found (CONST-14)."""
+        if e in self.constant:
+            if self.kinds[e].size == 8:
+                raise Rejected("EXPR-8", e.place, "a constant part of an expression has at most 32 bits")
+            exact(self, e, max(size, widest_operand(self, e)))
 
     # for variable = start to bound step step
     def check_loop(self, statement: t.For) -> None:
@@ -619,7 +640,7 @@ class Checker:
         given = self.decayed(bound)
         if is_struct(given):
             raise Rejected("STRUCT-9", bound.place, "a struct is not a number")
-        self.check_whole(bound)
+        self.check_whole(bound, kind.size)
         for one, other, its in ((variable, bound, kind), (bound, variable, given)):
             if isinstance(its, PointerKind) and not self.comparable(one, other):
                 raise Rejected("PTR-10", bound.place, "a pointer is compared with pointers, words and 0")
@@ -628,16 +649,16 @@ class Checker:
                 self.check_offset(step)
             else:
                 self.check_number(step)
-            self.check_whole(step)
-            if self.is_zero(step):
+            self.check_whole(step, kind.size)
+            if self.is_constant(step) and whole_value(self, step, kind.size, stored=False) == 0:
                 raise Rejected("FOR-5", step.place, "the step 0 does not end")
         self.check_body(statement.body, "loop")
 
     # True when a loop counts down.
     def is_descending(self, statement: t.For) -> bool:
         """FOR-3, FOR-4: only with a negative constant step."""
-        step = statement.step
-        return step is not None and self.is_constant(step) and exact(self, step, widest_operand(self, step)) < 0
+        step, variable = statement.step, self.check(statement.variable)
+        return step is not None and self.is_constant(step) and whole_value(self, step, variable.size, stored=False) < 0
 
     # switch value … end
     def check_switch(self, statement: t.Switch) -> None:
@@ -646,7 +667,7 @@ class Checker:
         kind = self.check(value)
         if isinstance(kind, ArrayKind) or is_struct(kind):
             raise Rejected("SWITCH-1", value.place, "switch needs a number or a pointer")
-        self.decayed(value)
+        kind = self.own_type(value)
         self.check_whole(value)
         found: dict[int, t.Expr] = {}
         default = False
@@ -699,11 +720,12 @@ class Checker:
         elif statement.op == "+" and isinstance(self.decayed(value), PointerKind):     # ASSIGN-1: `w += p` is `w = w + p` (PTR-6)
             if kind.size == 1:
                 raise Rejected("TYPE-9", value.place, "an address does not fit into a byte")
+            self.check_offset(target)
         else:
             self.check_number(value)
-            if statement.op in ("/", "%") and self.is_zero(value):
-                raise Rejected("EXPR-2", value.place, "division by zero")
-            self.check_shift(statement.op, value)
+            if kind.size == 1 and value in self.addresses:             # ASSIGN-1: `b += @main` is `b = b + @main`
+                raise Rejected("TYPE-9", value.place, "an address does not fit into a byte")
+            self.check_right(statement.op, value)
 
     # An expression in front of `=`.
     def check_target(self, e: t.Expr) -> None:
@@ -745,30 +767,27 @@ class Checker:
     # Access to a port in the wrong direction.
     def check_port(self, e: t.Expr, only: str, missing: str) -> None:
         """PORT-5, PSTRUCT-1 to 3, PSTRUCT-6: the modifier of a field holds for every access to it; a field without one has the
-        direction of its object, up to the variable that is named: of the instance, else of its struct.  An element has the
+        direction of its object, up to the variable that is named, else the one behind the name of its struct.  An element has the
         direction of its array; behind a pointer and in the result of a function no variable is named.  The message is at the
         field that is accessed."""
         accessed: t.Expr | None = None
         levels: list[frozenset[str] | set[str]] = []
+        defaults: list[frozenset[str] | set[str]] = []
         while True:
-            while isinstance(e, t.Index):
+            while isinstance(e, t.Index) and not isinstance(self.kinds.get(e.base), PointerKind):
                 e = e.base
             kind = self.kinds.get(e.base) if isinstance(e, t.Field) else None
             if not isinstance(e, t.Field) or not isinstance(kind, StructKind):
                 break
             accessed = accessed or e
-            found = next(f for f in self.struct_info(kind).node.fields if f.name == e.name)
-            if found.modifiers & {"RD", "WR"}:
-                levels = [found.modifiers & {"RD", "WR"}]
-                break
+            struct = self.struct_info(kind).node
+            levels.append(next(f for f in struct.fields if f.name == e.name).modifiers & {"RD", "WR"})
+            defaults.append(struct.modifiers & {"RD", "WR"})
             e = e.base
-        if not levels:
-            info = self.infos.get(e) if isinstance(e, t.Name) else None
-            if not isinstance(info, VariableInfo):
-                return
-            levels = [info.node.modifiers & {"RD", "WR"}]
-            if accessed is not None and isinstance(info.kind, StructKind):
-                levels.append(self.struct_info(info.kind).node.modifiers & {"RD", "WR"})
+        info = self.infos.get(e) if isinstance(e, t.Name) else None
+        if isinstance(info, VariableInfo):
+            levels.append(info.node.modifiers & {"RD", "WR"})
+        levels += defaults
         active = next((level for level in levels if level), frozenset())
         if only in active and missing not in active:
             raise Rejected("PORT-5" if accessed is None else "PSTRUCT-1", (accessed or e).place, f"this port is only #{only}")
@@ -891,17 +910,26 @@ class Checker:
         """The type of a number is its natural width: what the expression has without a target (EXPR-5, EXPR-6)."""
         if e not in self.kinds:
             kind = self.find_kind(e)
-            self.kinds[e] = kind
+            self.kinds[e] = self.declared[e] = kind
             if e in self.constant and isinstance(kind, NumberKind):
                 self.kinds[e] = NumberKind(natural_size(self, e))
         return self.kinds[e]
+
+    # Type of an expression that is not a part of another one.
+    def own_type(self, e: t.Expr) -> Kind:
+        """A named constant, a member of an enum, sizeof(), loww() … alone has its declared type (EXPR-8, ENUM-9, FN-6), any other
+        constant counts by its value."""
+        kind = self.decayed(e)
+        return self.declared[e] if isinstance(e, (t.Name, t.Field, t.Call)) and e in self.constant else kind
 
     # The same for a value: the name of an array is its address.
     def decayed(self, e: t.Expr) -> Kind:
         """Also for a row (ARR-16)."""
         kind = self.check(e)
+        if isinstance(kind, ArrayKind):
+            return PointerKind(kind.element)            # (nothing is read there, PORT-5)
         self.check_port(e, "WR", "RD")
-        return PointerKind(kind.element) if isinstance(kind, ArrayKind) else kind
+        return kind
 
     # True when the compiler has to compute the value.
     def is_constant(self, e: t.Expr) -> bool:
@@ -913,15 +941,15 @@ class Checker:
 
     # Value of an expression that has to be constant.
     def constant_value(self, e: t.Expr, rule: str, size: int = 4) -> int:
-        """Exact, for a place with `size` bytes."""
+        """For a place with `size` bytes."""
         if not self.is_constant(e):
             raise Rejected("CONST-8", e.place, f"a constant expression is necessary ({rule})")
-        return exact(self, e, max(size, widest_operand(self, e)))
+        return whole_value(self, e, size)
 
     # True for the constant 0.
     def is_zero(self, e: t.Expr) -> bool:
-        """Division by it is an error; not when the value depends on the width of the expression (-5 >> 8)."""
-        return self.is_constant(e) and exact(self, e, widest_operand(self, e)) == 0 == exact(self, e, 4)
+        """Division by it is an error; not when the value depends on the width of the expression (-5 >> 8, CONST-13)."""
+        return self.is_constant(e) and not depends_on_width(self, e) and exact(self, e, widest_operand(self, e)) == 0
 
     # Value of a constant or of a member of an enum.
     def named_value(self, e: t.Expr) -> int:
@@ -1014,7 +1042,7 @@ class Checker:
         if not isinstance(index, NumberKind) or index.size > 2 and e.index not in self.constant:
             raise Rejected("ARR-9", e.index.place, "an index is a byte or a word")
         if e.index in self.constant:
-            value = exact(self, e.index, widest_operand(self, e.index))
+            value = exact(self, e.index, max(2, widest_operand(self, e.index)))         # EXPR-5
             if isinstance(kind, ArrayKind) and not 0 <= value < kind.sizes[0]:
                 raise Rejected("ARR-10", e.index.place, f"there is no element {value}")
             if index.size > 2:
@@ -1080,6 +1108,7 @@ class Checker:
         """PTR-5: a byte or a word; a constant counts by its value."""
         if self.check_number(e).size > 2:
             raise Rejected("PTR-5", e.place, "the offset of a pointer has at most 16 bits")
+        self.check_whole(e, 2)
 
     # An expression for a place in memory.
     def check_address(self, e: t.Expr, rule: str) -> None:
@@ -1088,11 +1117,14 @@ class Checker:
         if is_struct(kind) or kind.size > 2:
             raise Rejected(rule, e.place, "an address is a byte, a word or a pointer")
 
-    # The count of a shift.
-    def check_shift(self, op: str, count: t.Expr) -> None:
-        """EXPR-18"""
-        if op in ("<<", ">>") and self.is_constant(count) and exact(self, count, widest_operand(self, count)) < 0:
-            raise Rejected("EXPR-18", count.place, "a negative shift count")
+    # The right side of / % << >>.
+    def check_right(self, op: str, value: t.Expr, constant: bool = False) -> None:
+        """The constant 0 (EXPR-2, CONST-14) and a negative count (EXPR-18) are errors.  One that depends on the width of the expression
+        is a number without a sign (CONST-13)."""
+        if op in ("/", "%") and self.is_zero(value):
+            raise Rejected("CONST-14" if constant else "EXPR-2", value.place, "division by zero")
+        if op in ("<<", ">>") and self.is_constant(value) and not depends_on_width(self, value) and exact(self, value, widest_operand(self, value)) < 0:
+            raise Rejected("EXPR-18", value.place, "a negative shift count")
 
     # left op right
     def binary_kind(self, e: t.Binary) -> Kind:
@@ -1117,15 +1149,13 @@ class Checker:
             if both_constant:
                 self.constant.add(e)
             return BYTE
-        if isinstance(left, PointerKind) or isinstance(right, PointerKind):
-            return self.moved_pointer(e, left, right, both_constant)
-        if e.op in ("/", "%") and self.is_zero(e.right):
-            raise Rejected("CONST-14" if both_constant else "EXPR-2", e.right.place, "division by zero")
-        self.check_shift(e.op, e.right)
-        if both_constant:
-            self.constant.add(e)
         if e.left in self.addresses or e.right in self.addresses:
             self.addresses.add(e)
+        if isinstance(left, PointerKind) or isinstance(right, PointerKind):
+            return self.moved_pointer(e, left, right, both_constant)
+        self.check_right(e.op, e.right, both_constant)
+        if both_constant:
+            self.constant.add(e)
         assert isinstance(left, NumberKind) and isinstance(right, NumberKind)
         return max(left, right, key=lambda kind: kind.size)
 
@@ -1137,8 +1167,7 @@ class Checker:
         kind = self.decayed(other)
         if isinstance(kind, PointerKind):
             return True
-        declared = self.infos.get(other) if isinstance(other, t.Name) else None
-        return kind == WORD or other in self.constant and (self.is_zero(other) or isinstance(declared, VariableInfo) and declared.kind == WORD)
+        return self.own_type(other) == WORD or isinstance(other, t.Number) and other.value == 0
 
     # Arithmetic with pointers.
     def moved_pointer(self, e: t.Binary, left: Kind, right: Kind, constant: bool) -> Kind:
@@ -1148,6 +1177,8 @@ class Checker:
                 raise Rejected("PTR-6", e.place, f"two pointers cannot be used with {e.op}")
             if left.target is not right.target and left.target != right.target:
                 raise Rejected("PTR-4", e.place, "the pointers have different types")
+            if constant and (exact(self, e.left, 2) - exact(self, e.right, 2)) % left.target.size == 0:
+                self.constant.add(e)
             return WORD
         if e.op not in ("+", "-") or e.op == "-" and isinstance(right, PointerKind):
             raise Rejected("PTR-6", e.place, f"a pointer cannot be used with {e.op}")
@@ -1244,7 +1275,7 @@ class Checker:
 
     # An address that the linker knows.
     def is_static_address(self, e: t.Expr) -> bool:
-        """ADDR-6: without a computed index, also with low(), high() and constants added."""
+        """ADDR-6: without a computed index, also with low(), high() and constants added, and the distance of two addresses."""
         match e:
             case t.Text():
                 return True
@@ -1253,12 +1284,52 @@ class Checker:
             case t.Call(name="LOW" | "HIGH") if e.args[0] is not None:
                 return self.is_static_address(e.args[0])
             case t.Binary(op="+" | "-"):
-                return self.is_static_address(e.left) and self.is_constant(e.right) or e.op == "+" and self.is_constant(e.left) and self.is_static_address(e.right)
+                left, right = self.is_static_address(e.left), self.is_static_address(e.right)
+                return left and (self.is_constant(e.right) or right and e.op == "-") or e.op == "+" and self.is_constant(e.left) and right
         return isinstance(self.kinds.get(e), ArrayKind) and all(self.is_static_step(x) for x in self.steps(e))
+
+    # A distance in a BYTE of constant data.
+    def check_distance(self, kind: Kind, value: t.Expr) -> None:
+        """ADDR-6: as every constant it has to fit; only the linker knows the distance of two variables."""
+        if kind.size == 1 and self.decayed(value).size > 1:
+            variable, distance = self.static_value(value)
+            if variable or distance % 0x10000 > 0xFF:
+                raise Rejected("ADDR-6", value.place, "the distance does not fit into a byte")
+
+    # What is_static_address() accepts, without low() and high().
+    def static_value(self, e: t.Expr) -> tuple[str, int]:
+        """(variable, bytes from its beginning); a number has no variable, the distance of two variables is unknown: ?"""
+        if self.is_constant(e):
+            return "", self.constant_value(e, "ADDR-6", 2)
+        kind = self.decayed(e)
+        if isinstance(e, t.Binary):
+            (left_name, left), (right_name, right) = self.static_value(e.left), self.static_value(e.right)
+            if isinstance(kind, PointerKind):               # (the number counts elements)
+                left, right = (left if left_name else left * kind.target.size), (right if right_name else right * kind.target.size)
+            elif left_name and right_name:
+                pointer = self.decayed(e.left)
+                assert isinstance(pointer, PointerKind)
+                return "" if left_name == right_name else "?", (left - right) // pointer.target.size
+            return left_name or right_name, left + right if e.op == "+" else left - right
+        name, offset = "", 0
+        for step in self.steps(e.operand if isinstance(e, t.Unary) else e):
+            if isinstance(step, t.Field):
+                struct = self.kinds[step.base]
+                assert isinstance(struct, StructKind)
+                offset += struct.fields[step.name][0]
+            elif isinstance(step, t.Index):
+                offset += self.constant_value(step.index, "ADDR-6", 2) * self.kinds[step].size
+            if isinstance(step, (t.Index, t.Deref)) and self.is_constant(step.base):       # (behind a constant pointer: a number)
+                return "$", offset + self.constant_value(step.base, "ADDR-6", 2)
+            if isinstance(step, t.Name):
+                name = step.name
+        return name, offset
 
     # One step on the way to an object whose address is known.
     def is_static_step(self, e: t.Expr) -> bool:
-        """A name, a field, an element with a constant index; nothing behind a pointer."""
+        """A name, a field, an element with a constant index; behind a pointer only when it is a constant (CONST-4)."""
+        if isinstance(e, t.Deref):
+            return self.is_constant(e.base)
         if isinstance(e, t.Index):
-            return self.is_constant(e.index) and isinstance(self.kinds[e.base], ArrayKind)
+            return self.is_constant(e.index) and (isinstance(self.kinds[e.base], ArrayKind) or self.is_constant(e.base))
         return isinstance(e, (t.Name, t.Field))

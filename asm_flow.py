@@ -27,8 +27,9 @@ import re
 from collections import Counter
 from functools import cached_property
 from itertools import count, takewhile
-from typing import Any, Iterable, Sequence, cast
+from typing import Any, Iterable, Mapping, Sequence, cast
 
+from asm_blocks import ASM_BEGIN, ASM_END
 from asm_model import (ALL, BRANCH_FLAG, EQU_RE, FLAGS, KNOWN_OPS, LABEL_RE, NZ, STORE_OPS, Ins, Resolver,
                        is_imm, mem_rw, split_instruction, use_def)
 
@@ -48,6 +49,7 @@ State = tuple[tuple[frozenset[str], ...], tuple[frozenset[str], ...] | None, fro
 # Instructions that only move a register (PHP / PLP do not touch any of A, X, Y)
 _MOVES: frozenset[str] = frozenset({'TAX', 'TAY', 'TXA', 'TYA', 'PHA', 'PHX', 'PHY'})
 _IDENT_RE = re.compile(r'[A-Za-z_][\w$]*')
+_PROC_RE = re.compile(r'^\.proc\s+(\w+)$', re.IGNORECASE)     # a label, too
 _TABLE_RE = re.compile(r'__ZAP_JUMPTABLE_\d+')           # the table of a SWITCH, see CodeGen._gen_jump_table()
 _JUMPS: frozenset[str] = frozenset({'JMP', 'BRA'})
 _GOTO: frozenset[str] = _JUMPS.union(BRANCH_FLAG)
@@ -60,28 +62,28 @@ class AsmBlock:
     see the registers and flags it reads (before it sets them) and the variables it writes; the registers it
     does not change keep their values (decision of the user, 2026-12-15: what a block reads keeps the value
     that the generated code gives it, as without -O1)."""
-    __slots__ = ('inside', 'tail', 'falls', 'known', 'writes', 'reads', 'sets')
+    __slots__ = ('inside', 'labels', 'tail', 'falls', 'known', 'writes', 'reads', 'sets')
 
     def __init__(self, inside: list[Node]) -> None:
         """inside: its nodes."""
         self.inside = inside
+        self.labels = {val for kind, val in inside if kind == 'label'}
         # its last instructions, behind the last label: always executed in front of the code that follows
         self.tail = inside[max((i + 1 for i, (kind, _) in enumerate(inside) if kind != 'ins'), default=0):]
         # the code behind the block can follow
         self.falls = not any(kind == 'ins' and (val.op in _ENDS or val.op in _JUMPS) for kind, val in inside[-1:])
-        self.known = _plain_block(inside)
+        # (a label without @ is one that another block or the program can jump to; a macro is an unknown node in the block)
+        self.known = all('@' in name for name in self.labels) and not self.ways_out() and not any(
+            kind == 'ins' and val.op in _ENDS for kind, val in inside)
         # set by Routines.attach(), which knows the called routines
         self.writes: frozenset[str] = AXY
         self.reads: frozenset[str] = ALL    # registers and flags it can read before it sets them
         self.sets: frozenset[str] = NONE    # registers and flags it sets for sure (for liveness)
 
-
-# True for the nodes of a known ASM block (see AsmBlock).
-def _plain_block(inside: list[Node]) -> bool:
-    """A label without @ is one that another block or the program can jump to.  (A macro is an unknown node in the block.)"""
-    labels = {val for kind, val in inside if kind == 'label'}
-    return all('@' in name for name in labels) and not any(
-        kind == 'ins' and (val.op in _ENDS or val.op in _GOTO and val.target not in labels) for kind, val in inside)
+    # Targets of the jumps and branches that leave the block.
+    def ways_out(self) -> set[str]:
+        """Names of labels, `*` or an operand."""
+        return {val.target for kind, val in self.inside if kind == 'ins' and val.op in _GOTO} - self.labels
 
 
 # A line in an ASM block that is no instruction, e.g. a macro, and data or a directive of the compiler (never executed):
@@ -102,7 +104,7 @@ class Code:
         self.opaque: set[str] = set()       # labels that can be entered from anywhere
         self._addresses: set[str] = set()   # names whose address is used
         self.asm_calls = False              # an ASM block calls a routine
-        self.jumped: set[str] = set()       # labels that the jumps and branches of ASM blocks go to
+        self.jumped: set[str] = set()       # labels outside of an ASM block that its jumps and branches go to
         self.tables: dict[str, set[str]] = {}       # label of a jump table → the labels in it
         self.resolver = resolver
         self._scope = ''                    # last label that is not a cheap local one (@name)
@@ -141,6 +143,7 @@ class Code:
     def _asm_line(self, inside: list[Node], idx: int, code: str, line: str) -> None:
         """Anything else than labels, equates and known instructions is a barrier."""
         self._mention(code)
+        code = _PROC_RE.sub(r'\1:', code)
         m = LABEL_RE.match(code)
         if m:
             name = m.group(0)[:-1]
@@ -151,8 +154,6 @@ class Code:
         ins = self._instruction(idx, code, line, '') if code else None
         if ins is not None:
             self.asm_calls = self.asm_calls or ins.op in ('JSR', 'JMP')
-            if ins.op in _GOTO:
-                self.jumped.add(ins.target)
             inside.append(('ins', ins))
         elif code and not EQU_RE.match(code):
             inside.append(('barrier', _MACRO))
@@ -174,10 +175,11 @@ class Code:
                 continue
             stripped = line.strip()
             if stripped.startswith(';'):
-                if stripped == '; ASM_BLOCK_BEGIN':
+                if stripped == ASM_BEGIN:
                     block = []
-                elif stripped == '; ASM_BLOCK_END':
+                elif stripped == ASM_END:
                     self.blocks.append(AsmBlock(cast(list, block)))
+                    self.jumped |= self.blocks[-1].ways_out()
                     self.nodes.append(('barrier', self.blocks[-1]))
                     self.line.append(idx)
                     self.full += self.blocks[-1].inside
@@ -215,6 +217,20 @@ class Code:
         self._add('barrier', _DATA, len(lines))
 
 
+class Return:
+    """Who gets the control from an RTS."""
+    __slots__ = ('needed', 'calls', 'gives_long')
+
+    def __init__(self) -> None:
+        self.needed: frozenset[str] = NONE              # registers needed apart from those of the known calls
+        self.calls: dict[int, frozenset[str]] = {}      # nodes that call its routine: the registers they can get from there
+        self.gives_long = False                         # unknown code or an ASM block can want a LONG result in __MATH0
+
+
+# Every RTS that a routine can reach, and node with a call → RTS nodes of its routines
+Returns = tuple[dict[int, Return], dict[int, set[int]]]
+
+
 class Flow:
     """Control flow graph of a node list (`nodes` or `full` of the code).  JSR continues with the next node."""
 
@@ -222,10 +238,9 @@ class Flow:
         self.nodes = nodes
         self.opaque = code.opaque
         labels = [(val, i) for i, (kind, val) in enumerate(nodes) if kind == 'label']
-        times = Counter(name for name, _ in labels)
+        # (the node of a name that occurs twice, for example in two scopes of the user, or as `loop` and `LOOP`, is not known)
+        times = Counter([name for name, _ in labels] + list(code.resolver.equ))
         self.label_at: dict[str, int] = {name: i for name, i in labels if times[name] == 1}
-        # labels that occur twice, for example in two .proc scopes of the user, or `loop` and `LOOP`: their node is not known
-        self.twice: set[str] = times.keys() - self.label_at.keys()
         self.succ: list[list[int]] = []
         self.target: list[int | None] = []           # known target of a jump or branch (not of one through a table)
         self.falls: list[bool] = []                  # the next node can follow
@@ -289,37 +304,36 @@ class Flow:
         return edges
 
     # Where the routines return to.
-    def returns(self, routines: 'Routines', procedures: set[str], code: Code, contract: bool
-                ) -> tuple[dict[int, frozenset[str]], dict[int, dict[int, frozenset[str]]], dict[int, set[int]]]:
-        """(registers needed at each RTS apart from those of the known calls, RTS → the nodes that call its
-        routine, each with the registers that it can get from there, such a node → RTS nodes of the routines).
+    def returns(self, routines: 'Routines', results: Mapping[str, int], code: Code, contract: bool = True) -> Returns:
+        """results: bytes of the result of the routines, 0 for a procedure.
         contract: a routine must keep the registers of its summary, because something may already rely on it.
         Unknown callers of a function need the registers, and the flags if an ASM block calls something; a
         procedure returns nothing, but the code behind an ASM block that calls it relies on what it keeps, and
         where a block jumps to it, the summary of that code does."""
-        needed: dict[int, frozenset[str]] = {}
-        back: dict[int, dict[int, frozenset[str]]] = {}
+        returns: dict[int, Return] = {}
         ends_of: dict[int, set[int]] = {}
         for i, (kind, val) in enumerate(self.nodes):
             calls = self.callers.get(i, [])
-            # (code behind RTS or JMP without a label is never executed)
-            unknown = val in self.opaque or not self.preds[i] and not calls and kind in ('label', 'barrier')
+            # (also the main program, which nobody calls, and in the middle of a routine a label of an ASM block that others use)
+            unknown = (val in self.opaque or kind == 'label' and not calls and not self.preds[i]
+                       or kind == 'barrier' and not val.labels.isdisjoint(code.jumped | routines.by_name.keys()))
             if not calls and not unknown:
                 continue
-            needs = NONE
-            if unknown and (val not in procedures or val in code.jumped):
-                needs = AXY | (FLAGS if code.asm_calls else NONE)
+            size = 4 if val in code.jumped else results.get(val, 4) if unknown else 0
+            needs = AXY | (FLAGS if code.asm_calls else NONE) if size else NONE
             routine = routines.by_name.get(val, _UNUSED)
             needs = needs | (ALL if routine.returns_elsewhere else routine.keeps if contract else NONE)
             ends = {j for j in self.reach([i]) if _is_op(self.nodes[j], 'RTS')}
             for j in ends:
-                needed[j] = needed.get(j, NONE) | needs
+                end = returns.setdefault(j, Return())
+                end.needed |= needs
+                end.gives_long |= size == 4
                 for call in calls:
                     own = ALL if self.nodes[call][0] == 'ins' else routine.keeps
-                    back.setdefault(j, {})[call] = back.get(j, {}).get(call, NONE) | own
+                    end.calls[call] = end.calls.get(call, NONE) | own
             for call in calls:
                 ends_of.setdefault(call, set()).update(ends)
-        return needed, back, ends_of
+        return returns, ends_of
 
 
 # True for an instruction node with the given mnemonic.
@@ -331,7 +345,7 @@ def _is_op(node: Node, op: str) -> bool:
 class Routine:
     """What a call of a routine does."""
     __slots__ = ('keeps', 'passes', 'reads', 'looks_at', 'writes', 'wild', 'uses', 'through', 'odd', 'returns_elsewhere',
-                 'nz_from')
+                 'needs_caller', 'nz_from')
 
     def __init__(self) -> None:
         self.keeps: frozenset[str] = AXY        # registers with the same value after the call
@@ -343,6 +357,7 @@ class Routine:
         self.wild = False                       # it can read and write any variable (unknown code)
         self.odd = False                        # it does not return normally / works with S
         self.returns_elsewhere = False          # it takes its return address: RTS can go to the caller of its caller
+        self.needs_caller = False               # ... or it looks for something of its caller on the stack, or contains a macro
         self.uses: frozenset[str] = ALL         # registers and flags it reads
         self.through: frozenset[str] = NONE     # ... that can pass through it untouched
 
@@ -383,12 +398,13 @@ class Routines:
         self.flow = Flow(code.full, code)
         self.code = code
         self.by_name: dict[str, Routine] = {code.full[i][1]: Routine() for i in self.flow.callers}
-        # code that is not in the program, e.g. the operating system: it knows only the addresses it was given
+        # an address outside of the program, e.g. of the operating system: that code knows only the addresses it was given
         self.system = Routine()
         self.system.keeps, self.system.reads = NONE, AXY
         self.system.looks_at = self.system.writes = code.taken
-        self.unclear = Routine()        # a label that occurs twice
+        self.unclear = Routine()        # a label that occurs twice, `scope::name`, `.proc name` of the user …
         self.unclear.give_up()
+        self.unclear.needs_caller = True
         changed = True
         while changed:                  # recursion and calls of routines not yet seen
             changed = False
@@ -399,7 +415,7 @@ class Routines:
     # The routine that a JSR calls.
     def called(self, target: str) -> Routine:
         """Never None."""
-        return self.by_name.get(target) or (self.unclear if target in self.flow.twice else self.system)
+        return self.by_name.get(target) or (self.system if self.code.resolver.is_number(target) else self.unclear)
 
     # Walk through one routine with symbolic registers and stack; True if the summary changed.
     def _summarise(self, entry: int, routine: Routine) -> bool:
@@ -419,7 +435,7 @@ class Routines:
                         states[j] = new
                         work.append(j)
         except _ReturnsElsewhere:
-            routine.odd = routine.returns_elsewhere = True
+            routine.odd = routine.returns_elsewhere = routine.needs_caller = True
         if routine.odd:
             routine.give_up()
         return routine.summary() != before
@@ -439,6 +455,7 @@ class Routines:
         kind, val = self.flow.nodes[i]
         routine.odd |= bool(self.flow.outside[i])   # unknown code
         if kind != 'ins':
+            routine.needs_caller |= kind == 'barrier'
             return state
         ins: Ins = val
         regs, stack, nz = state
@@ -448,6 +465,7 @@ class Routines:
             if callee.returns_elsewhere:
                 raise _ReturnsElsewhere
             routine.odd |= callee.odd
+            routine.needs_caller |= callee.needs_caller
             routine.wild |= callee.wild
             routine.writes |= callee.writes
             routine.looks_at |= callee.looks_at
@@ -469,6 +487,7 @@ class Routines:
             use = use_def(ins)[0]
             routine.reads |= AXY & NONE.union(nz if NZ & use else NONE, *(origin[r] for r in use & AXY))
         # it can read what was pushed; it makes flags of a register
+        routine.needs_caller |= ins.op == 'TSX'
         routine.odd |= ins.op == 'TSX' or ins.op == 'PLP' and (stack or ())[-1:] != (_UNKNOWN,)
         return self._registers_after(ins, state)
 
@@ -789,10 +808,9 @@ def needed_before(node: Node, out: frozenset[str]) -> frozenset[str]:
 
 
 # Registers and flags needed in front of every node and behind it.
-def register_liveness(code: Code, flow: Flow, routines: Routines, procedures: set[str], contract: bool = True
-                      ) -> tuple[list[frozenset[str]], list[frozenset[str]]]:
-    """contract: see Flow.returns(); without it the result is valid until a routine stops keeping a register."""
-    needed, returns_to, ends_of = flow.returns(routines, procedures, code, contract)
+def register_liveness(flow: Flow, ends: Returns) -> tuple[list[frozenset[str]], list[frozenset[str]]]:
+    """ends: of Flow.returns(); without its contract the result is valid until a routine stops keeping a register."""
+    returns, ends_of = ends
     live_in: list[frozenset[str]] = [NONE] * len(flow.nodes)
     live_out: list[frozenset[str]] = [NONE] * len(flow.nodes)
     work = dict.fromkeys(range(len(flow.nodes)))            # (an ordered set: the last one first)
@@ -800,7 +818,8 @@ def register_liveness(code: Code, flow: Flow, routines: Routines, procedures: se
         i = work.popitem()[0]
         out = flow.outside[i].union(*(live_in[j] for j in flow.succ[i]))
         if _is_op(flow.nodes[i], 'RTS'):
-            out = needed.get(i, ALL).union(*(live_out[c] & own for c, own in returns_to.get(i, {}).items()))
+            end = returns.get(i)
+            out = ALL if end is None else end.needed.union(*(live_out[call] & own for call, own in end.calls.items()))
         if out != live_out[i]:
             live_out[i] = out
             work.update(dict.fromkeys(ends_of.get(i, ())))
@@ -836,12 +855,13 @@ class LoopPass:
          needed in Y again;
       5. a constant stored in the loop waits in X or Y when the loop does not use it; LDY i →
          INY when Y = i - 1;
-      6. a jump to a test whose result is known (the entry of a loop) goes where the test goes."""
+      6. a jump to a test whose result is known (the entry of a loop) goes where the test goes;
+      7. JSR f in front of an RTS → JMP f."""
 
     def __init__(self, code: Code, flow: Flow, facts: Facts, live_in: list[frozenset[str]],
-                 routines: Routines, procedures: set[str], lost: dict[tuple, set[str]]) -> None:
+                 routines: Routines, results: Mapping[str, int], lost: dict[tuple, set[str]]) -> None:
         self.code, self.flow, self.facts, self.live_in = code, flow, facts, live_in
-        self.routines, self.procedures = routines, procedures
+        self.routines, self.results = routines, results
         self.lost = lost                            # variable → procedures whose RTS makes it dead
         self.breaks_contract = False
         self.nodes = flow.nodes
@@ -880,6 +900,8 @@ class LoopPass:
                     self._counter_in_free_register(loops, loads=True)
                 if not self._changed():
                     self._known_tests()
+                if not self._changed():
+                    self._tail_calls()
         return self._changed()
 
     # True when there is something to do.
@@ -902,6 +924,19 @@ class LoopPass:
                     self.replace[val.idx] = f'JMP {self.code.spelling[self.nodes[goal][1]]}'
                     self.insert.setdefault(val.idx, []).extend(loads)
                     return          # the new way to the label changes the facts
+
+    # Step 7: the RTS of the called routine returns for this one, too.
+    def _tail_calls(self) -> None:
+        """Not when the called routine works with the stack of its caller: takes its return address (PLA / PLA / RTS), looks for
+        something at a distance from S (TSX), or contains a macro."""
+        for i, (kind, val) in enumerate(self.nodes):
+            if kind == 'ins' and val.op == 'JSR' and not val.routine.needs_caller:
+                behind, seen = i + 1, {i}
+                while behind not in seen and (self.nodes[behind][0] == 'label' or _is_op(self.nodes[behind], 'JMP')):
+                    seen.add(behind)
+                    behind = self.flow.succ[behind][0] if len(self.flow.succ[behind]) == 1 else i
+                if _is_op(self.nodes[behind], 'RTS'):
+                    self.replace[val.idx] = f'JMP {val.operand}'
 
     # Labels that control certainly reaches from node j by loads, compares and branches.
     def _decided(self, start: int | None, state: KnownFacts) -> list[tuple[int, list[str]]]:
@@ -1313,7 +1348,7 @@ class LoopPass:
             if value in self.facts.after[p][_REG_INDEX[r]]:
                 continue
             if p in loop.nodes:
-                change = self._make_available(p, head, r, value)
+                change = self._make_available(p, r, value)
                 if change is None:
                     return
                 if change not in changes:
@@ -1513,7 +1548,7 @@ class LoopPass:
     @cached_property
     def _live(self) -> list[frozenset[str]]:
         """See register_liveness()."""
-        return register_liveness(self.code, self.flow, self.routines, self.procedures, contract=False)[0]
+        return register_liveness(self.flow, self.flow.returns(self.routines, self.results, self.code, contract=False))[0]
 
     # Variables that a loop compares and changes only by INC / DEC: {key: steps}.
     def _counters(self, loop: Loop) -> dict[tuple, list[int]]:
@@ -1591,9 +1626,9 @@ class LoopPass:
         return self.flow.edges_with_calls()
 
     # How the code in front of the jump p → head can leave the variable in X or Y.
-    def _make_available(self, p: int, head: int, r: str, value: tuple) -> tuple[str, int] | None:
+    def _make_available(self, p: int, r: str, value: tuple) -> tuple[str, int] | None:
         """('test', node): LDA i [/ CMP n] → LDY i [/ CPY n]; ('step', node): INC i → INY / STY i
-        when Y = i before it."""
+        when Y = i before it (_step_in_register() does that when i is loaded again nearby)."""
         if value[0] != 'cell' or r == 'A':
             return None
         k = p

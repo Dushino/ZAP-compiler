@@ -109,6 +109,13 @@ certify:
 	@python3 tests/certify.py $(if $(QUICK),--quick) $(CHECKS)
 
 
+# PDF files of the documentation whose .md file is newer, as the VS Code extension "Markdown PDF" makes them (`make -B pdf`: all)
+pdf: $(patsubst %.md,%.pdf,$(wildcard docs/*.md))
+
+docs/%.pdf: docs/%.md
+	@node make_pdf.js $<
+
+
 # --------------------------------------------------------------------------
 # Cleanup rules
 clean:

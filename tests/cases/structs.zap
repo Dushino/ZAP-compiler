@@ -47,7 +47,7 @@ struct Inner
 end
 proc main()
 end
-;; error 6:10: Invalid array size in struct field 'N': Array dimension must be positive
+;; error 6:12: Array dimension must be positive
 
 ;; case number-as-the-type-of-a-field  rule: STRUCT-3
 struct Pair
@@ -617,6 +617,49 @@ proc main()
 end
 ;; expect r = 14, calls = 2
 
+;; case element-of-an-array-field-of-a-result  rule: STRUCT-16, STRUCT-10
+; The size of a struct says nothing about its value, which is an address: also with 1, 2 and 4 bytes.
+struct OneBytes
+    byte a[1]
+end
+struct TwoBytes
+    byte a[2]
+end
+struct FourBytes
+    byte a[4]
+end
+struct FiveBytes
+    byte first
+    word a[2]
+end
+func OneBytes f1(byte v)
+    return {{v}}
+end
+func TwoBytes f2(byte v)
+    return {{v, v + 1}}
+end
+func FourBytes f4(byte v)
+    return {{v, v + 1, v + 2, v + 3}}
+end
+func FiveBytes f5(word v)
+    return {1, {v, v + 1}}
+end
+byte i
+byte one
+byte two
+byte four
+word five
+proc main()
+    i = 0
+    one = f1(7).a[i]
+    i = 1
+    two = f2(20).a[i]
+    five = f5($1234).a[i]
+    i = 3
+    four = f4(40).a[i] + f2(100).a[i - 2]
+end
+;; expect one = 7, two = 21, four = 144, five = $1235
+
 ;; case union-of-256-bytes  rule: UNION-6
 union U
     byte a[256]
@@ -659,6 +702,63 @@ proc main()
 end
 ;; error 7:9: Write to read-only port
 
+;; case fields-of-a-union-that-overlap  rule: UNION-1
+; the value is read completely before a byte of it is stored: the target begins at the second byte of the source
+struct Shifted
+    byte first
+    word rest
+    long more
+end
+union Mix
+    byte raw[8]
+    word pair[4]
+    long quad[2]
+    Shifted s
+end
+Mix m, big[40]
+Mix ^p = @m
+byte i
+word w, x1, x2, x3, x4, x5
+long y1, y2, y3, y4
+proc fill()
+    m.quad[0] = $44332211
+    m.quad[1] = $88776655
+end
+proc main()
+    fill()
+    p^.s.rest = p^.pair[0]      ; through one pointer
+    x1 = m.s.rest
+    fill()
+    m.s.rest = m.pair[0]
+    x2 = m.s.rest
+    fill()
+    i = 1
+    m.pair[i] = m.s.rest        ; the index is known only while the program runs
+    x3 = m.pair[1]
+    fill()
+    w = 1
+    m.pair[w] = m.s.rest + 1
+    x4 = m.pair[1]
+    fill()
+    m.s.more = m.quad[i] >> 1   ; the high byte is stored first
+    y1 = m.s.more
+    fill()
+    m.quad[i] = m.s.more << 1   ; the low byte is stored first
+    y2 = m.quad[1]
+    w = 39
+    big[w].quad[0] = $44332211
+    big[w].s.rest = big[w].pair[0]
+    x5 = big[39].s.rest
+    fill()
+    p^.quad[i] = p^.s.more + 1
+    y3 = m.quad[1]
+    fill()
+    m.quad[i] = m.s.more
+    y4 = m.quad[1]
+end
+;; expect x1 = $2211, x2 = $2211, x3 = $3322, x4 = $3323, x5 = $2211
+;; expect y1 = $443BB32A, y2 = $EECCAA88, y3 = $77665545, y4 = $77665544
+
 ;; case union-of-255-bytes  rule: UNION-6
 union U
     byte a[255]
@@ -695,7 +795,7 @@ P many[2]
 const byte N = sizeof(many)
 proc main()
 end
-;; error 5:12: SIZEOF expects a struct type
+;; error 5:16: SIZEOF expects a struct type
 
 ;; case variable-as-the-size-of-an-array-field  rule: ARR-2, STRUCT-3
 byte n = 3
@@ -704,7 +804,7 @@ struct Box
 end
 proc main()
 end
-;; error 3:10: Invalid array size in struct field 'A': 'N' is not a const
+;; error 3:12: 'N' is not a const
 
 ;; case unknown-name-as-the-size-of-an-array-field  rule: ARR-2, STRUCT-3
 struct Box
@@ -712,7 +812,7 @@ struct Box
 end
 proc main()
 end
-;; error 2:10: Invalid array size in struct field 'A': Undefined variable 'NOTHING'
+;; error 2:12: Undefined variable 'NOTHING'
 
 ;; case zero-as-the-size-of-an-array-field  rule: ARR-2, STRUCT-3
 struct Box
@@ -720,7 +820,7 @@ struct Box
 end
 proc main()
 end
-;; error 2:10: Invalid array size in struct field 'W': Array dimension must be positive
+;; error 2:12: Array dimension must be positive
 
 ;; case field-name-missing-in-a-target  rule: STRUCT-8
 struct Pt
@@ -905,7 +1005,7 @@ end
 
 proc main()
 end
-;; error 8:1: Union definition error: Union 'UFOO' already defined as a union
+;; error 8:1: Union 'UFOO' already defined
 
 ;; case store-behind-a-pointer-to-the-struct-that-is-read  rule: STRUCT-8, PTR-7
 ; the field is read by its name and written through a pointer to the same struct (from the older test 335)
@@ -944,3 +1044,484 @@ proc main()
     got = objs[3].name^
 end
 ;; expect got = $4E
+
+;; case array-field-as-a-truth-value  rule: ARR-16, EXPR-14
+; its address is never 0, whatever the elements are
+struct S
+    byte a[4]
+end
+S s1 = {{0, 0, 0, 0}}
+byte r1 = 9
+byte r2
+byte r3 = 0
+proc main()
+    r1 = !s1.a
+    r2 = s1.a && 1
+    if s1.a
+        r3 = 1
+    end
+end
+;; expect r1 = 0, r2 = 1, r3 = 1
+
+;; case name-of-an-array-field-as-an-address-that-stays-in-use  rule: ARR-16, PTR-8
+; `s.data` as a value is the address of the field, in an assignment and in a list: behind their last use by name the
+; variables are still needed, so the next ones cannot get their place.
+struct Pair
+    byte data[2]
+end
+byte r1, r2, r3, r4
+byte ^kept
+proc keep(byte ^p)
+    kept = p
+end
+proc main()
+    Pair s, t, u, v
+    byte ^p
+    s = {{1, 5}}
+    p = s.data
+    t = {{8, 9}}
+    r1 = (p + 1)^
+    r2 = t.data[1]
+    u = {{6, 1}}
+    keep(u.data)
+    v = {{8, 2}}
+    r3 = kept^
+    r4 = v.data[0]
+end
+;; expect r1 = 5, r2 = 9, r3 = 6, r4 = 8
+
+;; case array-field-without-a-size  rule: STRUCT-3
+struct S
+    byte a[]
+end
+proc main()
+end
+;; error 2:12: Expected expression, got ']'
+
+;; case name-in-front-of-a-struct  rule: STRUCT-1
+foo struct S
+    byte a
+end
+proc main()
+end
+;; error 1:1: Expected declaration, PROC, FUNC, STRUCT, or UNION, got identifier 'FOO'
+
+;; case two-fields-with-one-name-that-are-no-neighbours  rule: STRUCT-4
+struct S
+    byte a
+    byte b
+    word c
+    byte a
+end
+proc main()
+end
+;; error 5:10: Duplicate field 'A' in struct 'S'
+
+;; case named-field-of-a-union-without-a-value  rule: UNION-3
+union U
+    byte b
+    word w
+end
+U u = {.w = }
+proc main()
+end
+;; error 5:13: Expected expression, got '}'
+
+;; case structs-that-differ-in-one-byte  rule: EXPR-12
+; the first, a middle or the last byte decides
+struct Rec
+    byte first
+    byte middle[4]
+    byte last
+end
+Rec a = {1, {2, 3, 4, 5}, 6}, b = {1, {2, 3, 4, 5}, 6}
+byte r[8], n
+proc compare(Rec ^p, Rec ^q)
+    if p^ == q^
+        r[n] = 1
+    else
+        r[n] = 2
+    end
+    if p^ != q^
+        r[n] += 4
+    end
+    n += 1
+end
+proc main()
+    n = 0
+    compare(@a, @b)
+    b.first = 9
+    compare(@a, @b)
+    b.first = 1
+    b.middle[2] = 9
+    compare(@a, @b)
+    b.middle[2] = 4
+    b.last = 9
+    compare(@a, @b)
+    b = {9, {8, 7, 9, 8}, 7}        ; no byte is the same
+    compare(@a, @b)
+    b = {9, {8, 7, 9, 8}, 6}        ; only the last one is
+    compare(@a, @b)
+    b = a
+    compare(@a, @b)
+    compare(@a, @a)
+end
+;; expect r = {1, 6, 6, 6, 6, 6, 1, 1}
+
+;; case structs-around-128-bytes  rule: STRUCT-14
+; a copy loop can count down from 128 ($80) and not from 129
+struct S129
+    byte f[129]
+end
+struct S130
+    byte f[130]
+end
+S129 a
+S129 b
+S130 c
+S130 d
+byte r[8]
+proc main()
+    word i
+    for i = 0 to 129
+        a.f[i] = i + 1
+    end
+    for i = 0 to 130
+        c.f[i] = i + 2
+    end
+    b = a
+    d = c
+    r[0] = b.f[0]
+    r[1] = b.f[1]
+    r[2] = b.f[127]
+    r[3] = b.f[128]
+    r[4] = d.f[0]
+    r[5] = d.f[1]
+    r[6] = d.f[128]
+    r[7] = d.f[129]
+end
+;; expect r = {1, 2, 128, 129, 2, 3, 130, 131}
+
+;; case shifts-between-overlapping-fields-of-a-union  rule: UNION-1, EXPR-17
+; the fields share three bytes: every byte is read before it changes
+struct Late
+    byte first
+    long rest
+end
+union Both
+    long l
+    Late s
+end
+Both u
+long r[4]
+proc main()
+    u.l = $01020384
+    u.s.rest = u.l << 1             ; $02040708
+    r[0] = u.s.rest
+    u.s.rest = $01020384
+    u.l = u.s.rest >> 1             ; $008101C2
+    r[1] = u.l
+    u.l = $01020384
+    u.s.rest = u.l >> 1
+    r[2] = u.s.rest
+    u.s.rest = $01020384
+    u.l = u.s.rest << 1
+    r[3] = u.l
+end
+;; expect r = {$02040708, $008101C2, $008101C2, $02040708}
+
+;; case overlapping-fields-of-an-element-in-a-loop  rule: UNION-1, FOR-1
+; In a loop every field can have its own pointer that moves; both have the same offset, but the bytes of the word that is read are
+; the first and the second one, those of the word that is written the second and the third one.
+struct Middle
+    byte a
+    word b
+    byte c
+end
+union Cell
+    Middle m
+    word w[2]
+    long l
+end
+Cell first[70]
+Cell second[70]
+Cell ^p = first
+Cell ^q = second
+long a0, a69, b0, b69, c0, c69
+proc main()
+    word i
+    for i = 0 to 70
+        p[i].l = $04030201 + i
+        q[i].l = $44332211 - i
+    end
+    for i = 0 to 70
+        p[i].m.b = p[i].w[0]
+    end
+    a0 = first[0].l
+    a69 = first[69].l
+    for i = 0 to 70
+        q[i].m.b = p[i].w[0]
+    end
+    b0 = second[0].l
+    b69 = second[69].l
+    for i = 0 to 70
+        first[i].m.b = first[i].w[0]
+    end
+    c0 = first[0].l
+    c69 = first[69].l
+end
+;; expect a0 = $04020101
+;; expect a69 = $04024646
+;; expect b0 = $44010111
+;; expect b69 = $444646CC
+;; expect c0 = $04010101
+;; expect c69 = $04464646
+
+;; case comparison-with-an-element-of-a-large-array  rule: EXPR-12
+struct S8
+    long a
+    long b
+end
+S8 many[40]
+S8 one = {$11223344, $55667788}
+byte i = 35
+byte j = 34
+byte k = 33
+byte r = 0
+proc main()
+    many[i] = one
+    many[j] = {$11223344, $55667789}
+    many[k] = one
+    if one == many[i]
+        r += 1
+    end
+    if one == many[j]
+        r += 100
+    end
+    if many[i] == one
+        r += 2
+    end
+    if many[j] != one
+        r += 4
+    end
+    if many[i] == many[k]
+        r += 8
+    end
+    if many[i] != many[j]
+        r += 16
+    end
+end
+;; expect r = 31
+
+;; case short-structs-with-calls-in-the-index  rule: STRUCT-14
+struct Pt
+    byte x
+    byte y
+end
+Pt a[10]
+Pt b[10]
+Pt s = {3, 4}
+Pt t
+byte r[6]
+func byte plus(byte n)
+    return n + 1
+end
+proc main()
+    a[plus(1)] = s
+    t = a[plus(1)]
+    s = {5, 6}
+    b[7] = s
+    a[plus(4)] = b[plus(6)]
+    r[0] = t.x
+    r[1] = t.y
+    r[2] = a[5].x
+    r[3] = a[5].y
+    r[4] = a[2].x
+    r[5] = a[2].y
+end
+;; expect r = {3, 4, 5, 6, 3, 4}
+
+;; case constant-lists-for-places-that-are-computed  rule: STRUCT-15, ARR-20
+; up to 4 bytes are stored one by one, more are copied; an address can be among them
+struct Four
+    byte ^p
+    byte x
+    byte y
+end
+struct Five
+    byte v[5]
+end
+Four small[100]
+Five wide[60]
+byte n = 5
+Four ^p = small
+Five ^q = wide
+byte r[8]
+byte i = 70
+word j = 50
+proc main()
+    p^ = {@n, 1, 2}
+    q^ = {{3, 4, 5, 6, 7}}
+    small[i] = {@n, 9, n + 1}
+    wide[j] = {{n, 1, n + 2, 3, n + 4}}
+    r[0] = p^.p^
+    r[1] = p^.y
+    r[2] = q^.v[4]
+    r[3] = small[70].x
+    r[4] = small[70].y
+    r[5] = small[70].p^
+    r[6] = wide[50].v[2]
+    r[7] = wide[50].v[4]
+end
+;; expect r = {5, 2, 7, 9, 6, 5, 7, 9}
+
+;; case elements-with-eight-bytes-in-a-large-array  rule: STRUCT-12, ARR-8
+; the index times 8 has 11 bits
+struct S8
+    word a
+    word b
+    long c
+end
+S8 many[100]
+byte i = 99
+byte j = 31
+byte k = 32
+word r[3]
+long l
+proc main()
+    many[i].b = $1234
+    many[i].c = $01020304
+    many[j].b = $5678
+    many[k].b = $9ABC
+    r[0] = many[99].b
+    r[1] = many[31].b
+    r[2] = many[32].b
+    l = many[99].c
+end
+;; expect r = {$1234, $5678, $9ABC}, l = $01020304
+
+;; case literal-that-reads-its-target  rule: STRUCT-15, EXPR-24
+; All values are evaluated before the target changes, whatever way leads to it
+struct Point
+    byte x
+    byte y
+end
+struct Pair
+    byte a[2]
+    byte z
+end
+const Point ^SCREEN = $0610
+Point fixed @$0620
+Point g
+byte r1, r2, r3, r4, r5
+byte r6, r7
+func byte gx()
+    return g.x
+end
+proc by_name()
+    Point s = {1, 2}
+    s = {s.y, s.x}
+    r1 = s.x * 16 + s.y
+end
+proc by_address()
+    Point s = {3, 4}
+    Point ^p = @s
+    s = {p^.y, p^.x}
+    r2 = s.x * 16 + s.y
+end
+proc in_an_array()
+    Point a[2] = {{1, 2}, {5, 6}}
+    Point ^p = a
+    a[1] = {p[1].y, p[1].x}
+    r3 = a[1].x * 16 + a[1].y
+end
+proc with_an_array()
+    Pair s = {{7, 8}, 9}
+    byte ^p = s.a
+    s = {{p[1], p[0]}, 1}
+    r4 = s.a[0] * 16 + s.a[1]
+end
+proc main()
+    SCREEN^ = {1, 2}
+    SCREEN^ = {SCREEN^.y, SCREEN^.x}
+    r5 = SCREEN^.x * 16 + SCREEN^.y
+    fixed = {3, 4}
+    fixed = {peek($0621), peek($0620)}
+    r6 = fixed.x * 16 + fixed.y
+    g = {5, 6}
+    g = {g.y, gx()}
+    r7 = g.x * 16 + g.y
+    by_name()
+    by_address()
+    in_an_array()
+    with_an_array()
+end
+;; expect r1 = $21, r2 = $43, r3 = $65, r4 = $87, r5 = $21, r6 = $43, r7 = $65
+;; writes $0610-$0611, $0620-$0621
+
+;; case literal-that-reads-its-target-through-a-pointer  rule: STRUCT-15
+; The values of the list are read before the first one is stored, also when the variable is a local one at a fixed address or has an array.
+struct Pair
+    byte a
+    byte b
+end
+struct Array
+    byte a[2]
+end
+byte r1, r2, r3, r4, r5
+func byte five()
+    return 5
+end
+proc main()
+    Pair s @ $0600
+    Array t
+    Pair u
+    byte ^p = $0600
+    byte ^q = t.a
+    s.a = 1
+    s.b = 2
+    s = {p[1], p^}
+    r1 = s.a
+    r2 = s.b
+    t = {{3, 4}}
+    t = {{q[1], q^}}
+    r3 = t.a[0]
+    r4 = t.a[1]
+    u = {five(), p^}
+    r5 = u.a + u.b
+end
+;; expect r1 = 2, r2 = 1, r3 = 4, r4 = 3, r5 = 7
+;; writes $0600-$0601
+
+;; case union-with-overlapping-long-fields  rule: UNION-1
+; The source is read completely before a byte that it shares with the target changes
+struct Shifted
+    byte a
+    byte b
+    byte c
+    long v
+end
+union Mixed
+    long l
+    Shifted s
+end
+Mixed u
+Mixed m[40]                             ; 280 bytes: the address of m[i] is computed
+long r1, r2, r3, r4
+long x = $FF00FF00
+proc main()
+    byte i = 3
+    u.l = $11223344
+    u.s.v = highw(u.l)
+    r1 = u.s.v
+    m[3].l = $55667788
+    m[i].s.v = x ^ m[3].l
+    r2 = m[3].s.v
+    m[i].s.v = $01020304
+    m[i].l = m[i].s.v
+    r3 = m[3].l
+    m[i].l = $0A0B0C0D
+    m[i].s.v = m[i].l
+    r4 = m[3].s.v
+end
+;; expect r1 = $1122, r2 = $AA668888, r3 = $01020304, r4 = $0A0B0C0D
