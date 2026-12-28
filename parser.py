@@ -133,6 +133,10 @@ class Parser:
         found: dict[str, Token] = {}
         while self.cur.type == TOK_DECLMOD:
             name: str = self.cur.value
+            above: int = self._ahead(-1).line
+            if above != self.cur.line:                        # MODIF-8: often meant for the declaration behind it
+                self.warn(f"#{name} at the beginning of a line belongs to the declaration above it (line {above}): "
+                          "a modifier stands at the end of its declaration", self.cur.line, self.cur.col)
             if name == "PORT" and port:
                 self.warn(f"#PORT is deprecated: write {port}", self.cur.line, self.cur.col)
             elif name not in allowed.split():

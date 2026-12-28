@@ -326,6 +326,7 @@ expr_list       ::= expression { "," expression } ;
      struct fields, procedures, and functions. Supported modifiers include `#KEEP` (prevent dead-code
      elimination), `#NOEXPORT` (do not export from a module), `#EXPORT` (accepted, no effect),
      and `#RD` / `#WR` (access direction of ports). Modifiers may be combined and are case-insensitive.
+     A modifier at the beginning of a line belongs to the declaration above it and gives a warning.
    - ELSEIF SUPPORT: Multiple conditional branches (if-elseif-elseif-else-end)
    - CONTINUE STATEMENT: Skip to next loop iteration in for/while/repeat loops.
      Inside a switch statement, continue targets the enclosing loop (not the switch itself)

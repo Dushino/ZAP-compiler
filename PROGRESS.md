@@ -1,5 +1,13 @@
 # Progress Tracker
 
+## Warning for a modifier at the beginning of a line (2026-12-28)
+
+- `byte ^pa[4]` and in the next line `#ZP word zw[10]` put `pa` into the zero page, not `zw`, without a message. Decided by the user: a warning, for all modifiers
+  (`Parser._parse_modifiers()` reads them all). It names the line of the declaration that the modifier belongs to; a line gives it once. Also in front of the
+  error for a modifier that does not fit there (`proc main()` / `#ZP byte x`).
+- New rule MODIF-8, four cases, reference, ERROR_MESSAGES. None of the 462 ZAP sources of the user's projects gets the warning.
+- docs/PROGRESS.md described the deleted test suite; `make.bat tests` runs `check_model.py`, too.
+
 ## Findings of the second certification: `high()` of a byte as an operand, addresses at the ends of the memory (2026-12-27)
 
 - Four regressions of part 12. Conditions had been removed because no test noticed it: `b < high(c)` became `LDX` without an operand (rejected by ca65), and

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A modifier (`#ZP`, `#BSS`, `#KEEP` …) at the beginning of a line gives a warning: it belongs to the declaration above it, not to the one behind it.
 - `high(v)` of a `volatile` byte always reads it (the result is 0).
 - `p -= q` with two pointers is an error, as in C (p got their distance as an address).
 - The head of a `for` loop is checked like a comparison and a sum: a pointer from an array or a field as the `step`, or as the bound of a number, a string as the

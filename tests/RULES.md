@@ -184,6 +184,7 @@ The sign behind the number says what the tests have to show:
 - **MODIF-5** (+) `#EXPORT` changes nothing about the visibility; everything without `#NOEXPORT` is visible.
 - **MODIF-6** (+) With `-O1` a routine with `#KEEP` or `#EXPORT` can be called from outside of the program: the result of a function is complete also when the program uses only a part of it. A variable with one of them can be read and changed by unknown code that an `asm` block calls.
 - **MODIF-7** (-) A modifier at a declaration for which it is not made is an error; a local variable can have only `#KEEP`, `#ZP` and `#BSS`.
+- **MODIF-8** (+-) A modifier stands at the end of its declaration, in the line where the declaration ends. At the beginning of a line it belongs to the declaration above it, too, and gives a warning.
 
 ## ASM — Assembler
 

@@ -877,6 +877,8 @@ Rules and notes (general modifiers):
   only routines and read or change only variables with `#KEEP` or `#EXPORT`. `-O1` assumes that it sees all uses of the others.
 - `#RD` and `#WR` are only valid on port declarations (`port` prefix; see "Port Variables"), on port struct definitions and on their fields.
 - Modifiers may be combined (e.g., `#KEEP #NOEXPORT`) and are parsed in any order.
+- A modifier stands at the end of its declaration, in the line where the declaration ends (behind the `}` of a list over several lines). At the
+  beginning of a line it still belongs to the declaration above it, not to the one behind it, and the compiler gives a warning.
 - `#NOEXPORT` and `#EXPORT` are for global variables, constants, types, `proc` and `func`. A local variable can have `#KEEP`, when only
   assembler code outside of the program uses it, and [`#ZP` or `#BSS`](#storage-modifiers-zp-and-bss). The parser emits these as `TOK_DECLMOD` tokens and the semantic checks enforce the constraints (see `parser.py` / `sema.py`).
 
@@ -1132,6 +1134,14 @@ same time.
 ```zap
 byte x = 42 #ZP       ; correct: modifier after initializer
 byte y      #ZP       ; correct: modifier after declarator (no initializer)
+```
+
+At the beginning of a line a modifier belongs to the declaration above it. The compiler gives a warning, because it is usually meant for the
+declaration behind it:
+
+```zap
+byte a
+#ZP byte b            ; warning: #ZP holds for a, not for b
 ```
 
 ---

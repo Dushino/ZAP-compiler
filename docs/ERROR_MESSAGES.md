@@ -509,6 +509,16 @@ error: PORT variable cannot have initializer
 **Cause**: `port` variables (a number, or a struct whose fields are all ports) must have a fixed address and cannot be arrays or initialized.
 **Fix**: Declare as `port byte REG @$D000`.
 
+### Modifier at the beginning of a line (warning)
+
+```text
+warning: #ZP at the beginning of a line belongs to the declaration above it (line 1): a modifier stands at the end of its declaration
+```
+
+**Cause**: `#ZP`, `#KEEP` … are written behind a declaration. At the beginning of a line they belong to the declaration above, also when another one
+follows in the same line: `byte a` and in the next line `#ZP byte b` puts `a` into the zero page, not `b`.
+**Fix**: Write the modifier at the end of the declaration that it is meant for: `byte b #ZP`.
+
 ---
 
 ## Semantic Errors (Expressions)

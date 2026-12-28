@@ -5,7 +5,8 @@ We believe in a world where international borders are respected and human rights
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 **Current version**: 1.0.0 (2026-12-15)
-**Test suite**: 363 pass-tests · 242 fail-tests · all passing in 4 variants (65C02, 6502, each with and without `-O1`)
+**Test suite**: 1682 cases for 345 numbered rules of the language · 291 programs compared with a reference interpreter · all passing in 4 variants
+(65C02, 6502, each with and without `-O1`)
 **Benchmark**: 6 tests against Action! — ZAP! 7.10 s vs Action! 16.02 s, **2.26x** as fast in total (1.74x to 12.85x per
 test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 
@@ -127,7 +128,9 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 
 ## Test Suite
 
-Tests live in `tests/pass/` (must compile and run correctly) and `tests/fail/` (must be rejected by the compiler).
+- `tests/cases/*.zap`: many small programs in one file, each with the rule of the language it checks and the expected values or messages.
+- `tests/programs/*.zap`: longer programs. A reference interpreter, written from the documentation only, computes what every variable has to contain.
+- `tests/README.md` describes the format, `tests/RULES.md` lists the rules.
 
 **Running all tests:**
 
@@ -135,17 +138,17 @@ Tests live in `tests/pass/` (must compile and run correctly) and `tests/fail/` (
 make tests
 ```
 
-**Running a single test:**
+**Running some cases:**
 
 ```bash
-make test pass/144-array-copy
+make cases CASES="loops:step* initializers"
 ```
 
-Each pass-test directory contains:
+**Before a release** (random programs, matrices, planted faults; about two hours):
 
-- `.zap` — source code
-- `.json` — simulator config: `{"max_cycles": N, "dump_memory": ["0xADDR-0xADDR"]}`
-- `.ref` — expected memory dump (one line per 8 bytes, e.g. `9C40: 03 00 00 00 …`)
+```bash
+make certify
+```
 
 ---
 

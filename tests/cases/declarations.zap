@@ -107,6 +107,95 @@ proc main()
 end
 ;; expect r = 9, array_page = 0, plain_page = 1, byte_page = 1
 
+;; case modifier-at-the-beginning-of-a-line  rule: MODIF-8, DECL-17
+; #ZP puts pa into the zero page, not zw: the high byte of its address is 0.
+byte ^pa[4]
+#ZP word zw[10]
+byte pa_page = 9, zw_in_front = 9, second
+proc main()
+    pa[1] = @pa_page
+    zw[1] = 5
+    pa_page = high(@pa)
+    zw_in_front = high(@zw) == 0
+    second = low(zw[1])
+end
+;; warning 3:1: #ZP at the beginning of a line belongs to the declaration above it (line 2): a modifier stands at the end of its declaration
+;; expect pa_page = 0, zw_in_front = 0, second = 5
+
+;; case modifiers-at-the-beginning-of-a-line-everywhere  rule: MODIF-8
+; One warning for a line, with the line where the declaration ends.
+struct Chip
+    #NOEXPORT
+    byte a
+end
+port struct Device
+    byte data
+        #RD
+end
+enum Kind
+    #Export
+    ONE = 1
+end
+const byte t[2] = {3,
+                   4}
+
+; a comment
+
+    #keep #noexport
+proc spare(byte a,
+           byte b)
+    #KEEP
+    #EXPORT
+end
+func byte five()
+#ASM
+    lda #5
+    rts
+end
+byte r
+proc main()
+    byte x
+    #BSS
+    x = five()
+    r = x + Kind.ONE + t[1]
+end
+;; warning 3:5: #NOEXPORT at the beginning of a line belongs to the declaration above it (line 2): a modifier stands at the end of its declaration
+;; warning 8:9: #RD at the beginning of a line belongs to the declaration above it (line 7): a modifier stands at the end of its declaration
+;; warning 11:5: #EXPORT at the beginning of a line belongs to the declaration above it (line 10): a modifier stands at the end of its declaration
+;; warning 19:5: #KEEP at the beginning of a line belongs to the declaration above it (line 15): a modifier stands at the end of its declaration
+;; warning 22:5: #KEEP at the beginning of a line belongs to the declaration above it (line 21): a modifier stands at the end of its declaration
+;; warning 23:5: #EXPORT at the beginning of a line belongs to the declaration above it (line 22): a modifier stands at the end of its declaration
+;; warning 26:1: #ASM at the beginning of a line belongs to the declaration above it (line 25): a modifier stands at the end of its declaration
+;; warning 33:5: #BSS at the beginning of a line belongs to the declaration above it (line 32): a modifier stands at the end of its declaration
+;; expect r = 10
+
+;; case modifier-in-front-of-a-local-variable  rule: MODIF-8, MODIF-7
+; It belongs to the head of the procedure.
+proc main()
+    #ZP byte x
+    x = 1
+end
+;; warning 3:5: #ZP at the beginning of a line belongs to the declaration above it (line 2): a modifier stands at the end of its declaration
+;; error 3:5: Unsupported declaration modifier 'ZP'
+
+;; case modifiers-behind-a-declaration-over-several-lines  rule: MODIF-8
+; Behind the last token of the declaration, in the same line: no warning.
+byte a[3] = {1,
+             2, 3
+            } #BSS #KEEP
+byte b, c
+    , d #ZP
+func byte sum(byte x,
+              byte y) #KEEP #NOEXPORT
+    return x + y
+end
+proc main()
+    b = sum(a[1], a[2])
+    c = b + 1
+    d = c + 1
+end
+;; expect b = 5, c = 6, d = 7
+
 ;; case field-with-address  rule: STRUCT-4
 struct Chip
     byte data @$D400

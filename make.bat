@@ -194,6 +194,8 @@ set "CASES_FAILED="
 if errorlevel 1 set "CASES_FAILED=1"
 %PY% tests\check_cli.py
 if errorlevel 1 set "CASES_FAILED=1"
+%PY% tests\check_model.py
+if errorlevel 1 set "CASES_FAILED=1"
 %PY% tests\run_cases.py %2 %3 %4 %5 %6 %7 %8 %9
 if errorlevel 1 set "CASES_FAILED=1"
 if not "%~2"=="" goto tests_end
