@@ -92,7 +92,7 @@ def make_reference(tests: list[Test], directory: Path, folder: Path, jobs: int) 
             return stored
     recorder = branches.Recorder(directory)
     recorder.start()
-    run_cases.LOADED = run_cases.load_compiler(directory), run_cases.load_simulator()
+    run_cases.load(directory)
     items = [(test.name, variant) for test in tests for variant in test.variants]
     result: dict = {"version": version, "tests": {test.name: {} for test in tests}, "items": items, "lines": {}, "branches": {}}
     size = len(items) // 8 + 1                                  # one bit for every item and the one of LOADING

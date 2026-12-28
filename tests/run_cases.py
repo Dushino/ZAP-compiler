@@ -282,9 +282,9 @@ def load_compiler(directory: Path):
 
 
 # Run the compiler in this process.
-def compile_case(compiler, arguments: list[str]) -> tuple[int, str]:
-    """Exit code and everything that it printed."""
-    output = io.StringIO()
+def compile_case(compiler, arguments: list[str], code_page: str = "utf-8") -> tuple[int, str]:
+    """Exit code and everything that it printed.  code_page: of the output, as Python finds it on Windows."""
+    output = io.TextIOWrapper(io.BytesIO(), code_page, newline="\n")
     saved, sys.argv = sys.argv, ["compiler.py", *arguments]
     try:
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
@@ -297,7 +297,8 @@ def compile_case(compiler, arguments: list[str]) -> tuple[int, str]:
                     print(end.code)
     finally:
         sys.argv = saved
-    return code, output.getvalue()
+    output.seek(0)
+    return code, output.buffer.read().decode("utf-8", "replace")
 
 
 # Messages of the compiler with the names of the files as in the case.
@@ -533,9 +534,9 @@ def execute_variant(case: Case, variant: str, code_file: Path, simulator, header
 
 
 # Compile and run one variant.
-def run_variant(case: Case, variant: str, folder: Path, headers: Path, compiler_directory: Path) -> Result:
+def run_variant(case: Case, variant: str, folder: Path, headers: Path) -> Result:
     """The job of one process."""
-    compiler, simulator = LOADED or (load_compiler(compiler_directory), load_simulator())
+    compiler, simulator = LOADED
     folder.mkdir(parents=True, exist_ok=True)
     problems, code_file = compile_variant(case, variant, compiler, folder)
     if code_file is None:
@@ -545,8 +546,16 @@ def run_variant(case: Case, variant: str, folder: Path, headers: Path, compiler_
     return result
 
 
-# Compiler and simulator, loaded before the processes are forked.
+# Compiler and simulator, and the directory of the compiler.
 LOADED: tuple = ()
+DIRECTORY: Path | None = None
+
+
+# Load both for this process and for all that run_jobs() starts.
+def load(directory: Path) -> None:
+    """A process that is forked has them already, one that is not (Windows) calls this function again."""
+    global LOADED, DIRECTORY
+    LOADED, DIRECTORY = (load_compiler(directory), load_simulator()), directory
 
 
 # ---------------------------------------------------------------------------
@@ -554,8 +563,11 @@ LOADED: tuple = ()
 # ---------------------------------------------------------------------------
 
 # Main function of the process of one job.
-def child(pipe, function: Callable, arguments: tuple, limit: float) -> None:
+def child(pipe, function: Callable, arguments: tuple, limit: float, directory: Path | None) -> None:
     """Sends (result, problem).  A timer ends a job that does not end, and the processes that it has started."""
+    if directory and not LOADED:
+        load(directory)
+
     def stop() -> None:
         pipe.send((None, f"not finished after {limit:g} seconds"))
         for process in multiprocessing.active_children():
@@ -584,7 +596,7 @@ def run_jobs(function: Callable, arguments: list[tuple], jobs: int, limit: float
     while running or position < len(arguments):
         while position < len(arguments) and len(running) < jobs:
             receiver, sender = context.Pipe(duplex=False)
-            process = context.Process(target=child, args=(sender, function, arguments[position], limit))
+            process = context.Process(target=child, args=(sender, function, arguments[position], limit, DIRECTORY))
             process.start()
             sender.close()
             running[receiver] = process, position
@@ -612,16 +624,14 @@ CAN_FORK = "fork" in multiprocessing.get_all_start_methods()
 # Run the variants of all cases, several at the same time.
 def run_all(cases: list[Case], jobs: int, compiler_directory: Path, folder: Path, variants: list[str], limit: float = TIME_LIMIT) -> Iterator[tuple[Case, dict[str, Result]]]:
     """Yields every case with the results of its variants, in the order of the cases."""
-    global LOADED
-    if CAN_FORK:
-        LOADED = load_compiler(compiler_directory), load_simulator()
+    load(compiler_directory)
     make_headers(folder)
     todo = [(case, variant) for case in cases for variant in case.variants if variant in variants]
     place = {case.title: folder / case.path.stem / case.name for case in cases}
     results: dict[str, dict[str, Result]] = {case.title: {} for case in cases}
     missing = {case.title: sum(1 for other, _ in todo if other is case) for case in cases}
     waiting = list(cases)
-    for index, result, problem in run_jobs(run_variant, [(case, variant, place[case.title] / variant, folder, compiler_directory) for case, variant in todo], jobs, limit):
+    for index, result, problem in run_jobs(run_variant, [(case, variant, place[case.title] / variant, folder) for case, variant in todo], jobs, limit):
         case, variant = todo[index]
         results[case.title][variant] = result or Result([problem])
         missing[case.title] -= 1
@@ -639,6 +649,15 @@ def describe(results: dict[str, Result]) -> list[str]:
         for problem in result.problems:
             found.setdefault(problem, []).append(variant)
     return [f"[{'all' if len(names) == len(results) else ', '.join(names)}] {problem}" for problem, names in found.items()]
+
+
+# Path of a file in a message.
+def shown_path(path: Path) -> str:
+    """From the current folder; on Windows there is no such path to another drive."""
+    try:
+        return os.path.relpath(path)
+    except ValueError:
+        return str(path)
 
 
 # Cases that the user wants.
@@ -716,7 +735,7 @@ def main() -> int:
             problems = describe(results)
             if problems:
                 failed += 1
-                print(f"❌ {case.title}  ({os.path.relpath(case.path)}:{case.line})")
+                print(f"❌ {case.title}  ({shown_path(case.path)}:{case.line})")
                 for problem in problems:
                     print(f"    {problem}", flush=True)
     print(f"{'❌' if failed else '✅'} {len(cases)} cases ({programs} variants) in {time.time() - started:.1f} s, {failed} failed")

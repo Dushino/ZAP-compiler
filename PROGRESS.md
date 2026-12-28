@@ -1,5 +1,15 @@
 # Progress Tracker
 
+## Windows: tests on GitHub, UTF-8 output, processes that are not forked (2026-12-28)
+
+- `test.yml` has a job `windows`: cc65 (the snapshot for Windows), the published simulator, `make.bat tests`, `make_dist.bat`; the examples compiled with `zapc.exe` and with
+  the sources in a folder with a space and `ěž` in its name have to be the same binary; `zapc.exe` is kept for 14 days. The new test base had never run on Windows.
+- Read and simulated here before (code page 1252, line ends of Windows, processes started with `spawn`): the listing on the standard output and the messages were written in the
+  code page of the system, a comment with `✅` or `日` ended the compilation (`compiler._use_utf8()`, `check_cli.py`: `output-with-a-code-page-of-windows`); the scripts of the
+  tests ended at their first `✅` (`PYTHONUTF8` in `make.bat`); `check_reference.py` had no compiler in a process that is not forked (`run_cases.load()`); `os.path.relpath()`
+  fails for a path on another drive (`run_cases.shown_path()`); the name of a missing file was shown with `\`.
+- `.gitattributes`: batch files get the line ends of Windows, `cmd.exe` can miss a label without them.
+
 ## Warning for a modifier at the beginning of a line (2026-12-28)
 
 - `byte ^pa[4]` and in the next line `#ZP word zw[10]` put `pa` into the zero page, not `zw`, without a message. Decided by the user: a warning, for all modifiers

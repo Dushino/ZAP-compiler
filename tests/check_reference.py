@@ -73,10 +73,10 @@ def read_program(path: Path) -> Program:
     """With the options of a .flags file and the limit of cycles of a .json file next to it, when there are such files."""
     flags = path.with_suffix(".flags")
     case = runner.Case(path.stem, path, 1, files={path.name: path.read_text(encoding="utf-8", errors="surrogateescape").splitlines()})
-    case.flags = shlex.split(flags.read_text()) if flags.exists() else []
+    case.flags = shlex.split(flags.read_text(encoding="utf-8")) if flags.exists() else []
     config = path.with_suffix(".json")
     if config.exists():
-        case.cycles = json.loads(config.read_text()).get("max_cycles", case.cycles)
+        case.cycles = json.loads(config.read_text(encoding="utf-8")).get("max_cycles", case.cycles)
     return Program(str(path.relative_to(TESTS) if path.is_relative_to(TESTS) else path), case, path, True)
 
 
@@ -438,7 +438,7 @@ def main() -> int:
     total = 0
     with contextlib.ExitStack() as stack:
         folder = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="zap_reference_")))
-        runner.LOADED = runner.load_compiler(options.compiler.resolve()), runner.load_simulator()
+        runner.load(options.compiler.resolve())
         runner.make_headers(folder)
         if options.random:
             return check_random(options.random, options.seed, max(1, options.jobs), folder, options.profile)

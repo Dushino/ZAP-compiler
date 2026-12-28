@@ -71,11 +71,10 @@ class ModuleSystem:
     # The path of a file that a directive names (MOD-8).
     def _find_file(self, name: str, directory: str) -> str:
         """directory: that of the file with the directive; then those of -I."""
-        name = os.path.normpath(name)
-        for path in (os.path.join(d, name) for d in (directory, *self.include_dirs)):       # (an absolute name stays as it is)
+        for path in (os.path.join(d, os.path.normpath(name)) for d in (directory, *self.include_dirs)):       # (an absolute name stays as it is)
             if os.path.isfile(path):
                 return os.path.abspath(path)
-        searched: str = "" if os.path.isabs(name) else f" (searched in: current dir, and {len(self.include_dirs)} include directories)"
+        searched: str = "" if os.path.isabs(name) or name.startswith("/") else f" (searched in: current dir, and {len(self.include_dirs)} include directories)"
         raise SemanticError(f"File not found: {name}{searched}")
 
     # The name in double quotes behind a directive.

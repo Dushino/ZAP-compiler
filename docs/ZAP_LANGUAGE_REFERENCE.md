@@ -4335,7 +4335,7 @@ same arguments.
 | -------- | --------- |
 | `-6502` | Code for the 6502. Default: 65C02 |
 | `-O1` | Optimizer on |
-| `-o <file.s>` | Output file. Default: standard output |
+| `-o <file.s>` | Output file. Default: standard output. Both are UTF-8, messages too |
 | `-D <SYMBOL>` | Defines a symbol for `.ifdef` |
 | `-I <directory>` | Adds a directory for `.include` |
 | `--module` | Checks a module file, which has no `main()` |

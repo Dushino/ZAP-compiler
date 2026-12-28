@@ -152,10 +152,10 @@ def interpreter(damaged: Damaged, source: Path) -> zapref.Rejected | str | None:
 
 
 # Compile, assemble and link a damaged program; ask the interpreter.
-def examine(damaged: Damaged, folder: Path, headers: Path, compiler_directory: Path) -> tuple[str, str]:
+def examine(damaged: Damaged, folder: Path, headers: Path) -> tuple[str, str]:
     """(verdict, explanation); the verdicts: ok, crash, no place, not assembled, accepted by the compiler only, rejected by the
     compiler only, other line, not the language, assembler of the user, too large for the memory."""
-    compiler = runner.LOADED[0] if runner.LOADED else runner.load_compiler(compiler_directory)
+    compiler, _simulator = runner.LOADED
     source = write(damaged, folder)
     flags = runner.case_flags(damaged.case, folder)
     errors: list[str] = []
@@ -225,15 +225,14 @@ def main() -> int:
         folder = options.keep.resolve() if options.keep else Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="zap_damage_")))
         folder.mkdir(parents=True, exist_ok=True)
         runner.make_headers(folder)
-        if runner.CAN_FORK:
-            runner.LOADED = runner.load_compiler(runner.ROOT), None
-        jobs = [(d, folder / d.case.path.stem / d.case.name / str(d.number), folder, runner.ROOT) for d in programs]
+        runner.load(runner.ROOT)
+        jobs = [(d, folder / d.case.path.stem / d.case.name / str(d.number), folder) for d in programs]
         for index, result, problem in runner.run_jobs(examine, jobs, max(1, options.jobs), TIME_LIMIT):
             damaged = programs[index]
             verdict, explanation = result if result else ("hangs" if "not finished" in problem else "crash", problem)
             counts[verdict] = counts.get(verdict, 0) + 1
             if verdict in SHOWN or options.verbose and verdict != "ok":
-                print(f"❌ {damaged.title} {verdict}: {damaged.what}  ({os.path.relpath(damaged.case.path)}:{damaged.case.line})")
+                print(f"❌ {damaged.title} {verdict}: {damaged.what}  ({runner.shown_path(damaged.case.path)}:{damaged.case.line})")
                 print(f"    {explanation}", flush=True)
     failed = sum(counts.get(verdict, 0) for verdict in SHOWN)
     print(", ".join(f"{verdict}: {count}" for verdict, count in sorted(counts.items(), key=lambda item: -item[1])))

@@ -14,6 +14,9 @@ set "SRC2DIR=src2"
 set "OBJDIR=obj"
 set "BINDIR=out"
 
+rem Python writes UTF-8, also into a file or a pipe (otherwise in the code page of Windows)
+set "PYTHONUTF8=1"
+
 rem Compiler and assembler tools
 set "PY=python"
 python3 -c "" >nul 2>&1

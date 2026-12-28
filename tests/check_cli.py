@@ -30,6 +30,7 @@ class Cli:
     writes: list[str] = field(default_factory=list)    # files that the compiler has to write
     here: bool = False                                  # the folder of the check is the current one
     twice: bool = False                                 # a second call in the same process prints the same (nothing of the first is left)
+    code_page: str = "utf-8"                            # of the output
 
 
 PROGRAM = b"byte r = 5\nproc main()\n    r += 1\nend\n"
@@ -162,7 +163,7 @@ CHECKS = [
     Cli("configuration-without-a-zero-page", ["-cfg", "{z.cfg}", "{p.zap}"], 1, r"<cli>:1:1: error: Cannot resolve ZEROPAGE start address .*\n",
         {"p.zap": PROGRAM, "z.cfg": b"MEMORY {\n}\n"}),
     Cli("source-that-does-not-exist", ["{nothing.zap}"], 1, r"<cli>:1:1: error: Cannot open 'nothing\.zap': No such file or directory\n"),
-    Cli("code-into-a-folder-that-is-a-file", ["{p.zap}", "-o", "{p.zap/p.s}"], 1, r"<cli>:1:1: error: Cannot open 'p\.zap': (File exists|Not a directory)\n",
+    Cli("code-into-a-folder-that-is-a-file", ["{p.zap}", "-o", "{p.zap/p.s}"], 1, r"<cli>:1:1: error: Cannot open 'p\.zap': (File exists|Not a directory|Cannot create a file .*)\n",
         {"p.zap": PROGRAM}),
     Cli("statements-nested-too-deeply", ["{p.zap}"], 1,
         r"p\.zap:1:1: error: Nested too deeply: move a part into a procedure or store it in a variable\n",
@@ -230,6 +231,8 @@ _B:	.res 2
     Cli("output-in-front-of-the-source", ["-o", "{p.s}", "{p.zap}"], 0, r"", {"p.zap": PROGRAM}, ["p.s"]),
     Cli("include-with-an-absolute-path", ["{p.zap}", "-o", "{p.s}"], 0, r"", {"p.zap": b'.include "{part.zap}"\nproc main()\nend\n', "part.zap": b"byte x\n"},
         ["p.s"]),
+    Cli("output-with-a-code-page-of-windows", ["{ě日.zap}"], 0, r"(?s)ě日\.zap:3:9: warning: HIGH\(\) of a BYTE .*; ě日\.zap 1: byte r = 5 *; ✅ ž\n.*",
+        {"ě日.zap": "byte r = 5     ; ✅ ž\nproc main()\n    r = high(r)\nend\n".encode()}, code_page="cp1252"),
 ]
 
 
@@ -240,14 +243,14 @@ def check(cli: Cli, compiler, folder: Path) -> list[str]:
     path = lambda text: re.sub(r"\{([^}\s]+)\}", lambda m: str(folder / m[1]), text)
     for name, data in cli.files.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
-        (folder / name).write_bytes(path(data.decode("latin-1")).encode("latin-1"))
+        (folder / name).write_bytes(path(data.decode("utf-8", "surrogateescape")).encode("utf-8", "surrogateescape"))
     args = [path(arg) for arg in cli.args]
     before = os.getcwd()
     try:
         if cli.here:
             os.chdir(folder)
-        first = runner.compile_case(compiler, args)
-        second = runner.compile_case(compiler, args) if cli.twice else first
+        first = runner.compile_case(compiler, args, cli.code_page)
+        second = runner.compile_case(compiler, args, cli.code_page) if cli.twice else first
     finally:
         os.chdir(before)
     status, output = first[0], first[1].replace(f"{folder}{os.sep}", "")

@@ -574,7 +574,7 @@ def main() -> int:
             used[change] += 1
             if problems:
                 failed[change] += 1
-                print(f"❌ {program.title}  ({os.path.relpath(program.path)}:{program.line})")
+                print(f"❌ {program.title}  ({runner.shown_path(program.path)}:{program.line})")
                 for problem in problems:
                     print(f"    {problem}", flush=True)
     print(f"\n{'change':<22}{'programs':>9}{'failed':>8}{'not used':>10}")

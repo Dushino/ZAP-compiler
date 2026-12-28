@@ -15,6 +15,7 @@ from errors import print_exception, reset_warnings
 from compiler_pipeline import compile_program
 from module_system import ModuleSystem
 from preprocessor import valid_symbol
+import io
 import os
 import sys
 from typing import Iterable, NoReturn
@@ -41,9 +42,18 @@ def _cli_error(message: str) -> NoReturn:
     sys.exit(1)
 
 
+# The code page of Windows does not have all characters of a comment, and editors read messages as UTF-8.
+def _use_utf8() -> None:
+    """For everything that is printed, like the file of -o."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
 # The compiler as a command.
 def main() -> None:
     """Arguments are in sys.argv; ends with status 1 after an error."""
+    _use_utf8()
     # Long sums and nested parentheses are followed by recursion, up to 12 calls for every level
     sys.setrecursionlimit(20000)
     src_file = ""

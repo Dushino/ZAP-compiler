@@ -50,8 +50,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="zap_smallzp_") as tmp:
         folder = Path(tmp)
         runner.make_headers(folder)
-        if runner.CAN_FORK:
-            runner.LOADED = runner.load_compiler(runner.ROOT), runner.load_simulator()
+        runner.load(runner.ROOT)
         jobs = [(p, s, v, folder / f"{k}", folder) for k, (p, s, v) in enumerate((p, s, v) for p in programs for s in STARTS for v in VARIANTS)]
         for index, result, problem in runner.run_jobs(check, jobs, options.jobs, 10 * runner.TIME_LIMIT):
             path, start, variant = jobs[index][:3]

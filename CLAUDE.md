@@ -102,7 +102,8 @@ name cannot). The runner compiles a case without `-cfg` / `-ZPSTART` with `-cfg 
 error with a place or code that ca65 / ld65 accept, never a Python exception; differences with the interpreter are listed. Run it
 after changing the parser or the checks.
 `make certify` (`tests/certify.py`, `--list` shows its checks) runs all checks below one after the other and prints the six conditions of
-chapter 2 of TEST_PLAN.md; the output of every check is in `tests/measure/out/certify/`, a CI workflow runs it every night. A new
+chapter 2 of TEST_PLAN.md; the output of every check is in `tests/measure/out/certify/`. It runs here, not on GitHub
+(there `test.yml` runs `make tests` and the checks of the documentation with the cc65 of Ubuntu, `make.bat tests` and `make_dist.bat` on Windows, on every push). A new
 matrix or fuzzer belongs into its list, and every script of `generated_tests` ends with status 1 when it finds a failure.
 `make measure` prints what the tests are worth; `python3 tests/measure/measure.py coverage FILE` lists branches without a test, `… messages` messages
 without a test, `… faults --count 0 FILE` planted faults that nobody notices (`--suite cases` = the cases and `tests/programs`, a fixed

@@ -130,6 +130,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Windows: the generated code on the standard output (without `-o`) and the messages are UTF-8, not in the code page of the system, where a comment with
+  `✅` or `日` ended the compilation with an error; the name of a missing file is shown as it stands in the source.
 - `b = p == K` with a pointer and a small constant of 16 bits (`const word K = 5`, `sizeof()`, an enum member of a word) was rejected ("Invalid pointer
   comparison"); only `if p == K` worked.
 - `l = @w[3] - @w - 4` in a `long`: the sum of a distance and a constant had only 16 bits. `(@x - @y) - (@z - @y)` was `@x - @y - @z - @y`.

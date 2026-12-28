@@ -17,8 +17,8 @@ the full matrix of supported targets. There are two kinds:
   the reference interpreter, see [Measuring the tests](#measuring-the-tests).
 
 The older tests (`tests/pass/`, `tests/fail/`) were retired in step 19 of `TEST_PLAN.md`: their ideas became cases, their long
-programs became programs. The CI workflow runs `make tests` on every push and pull request, `make certify` every night (see
-[Before a release](#before-a-release)).
+programs became programs. The workflow `.github/workflows/test.yml` runs `make tests` and the checks of the documentation on
+every push and pull request, with the cc65 of the Ubuntu package; `make certify` runs on the machine of the developer (see [Before a release](#before-a-release)).
 
 ## Cases
 
@@ -287,7 +287,9 @@ make cases CASES="loops:step* initializers"     # only some cases
 python3 tests/run_cases.py --keep DIR loops     # keeps the sources, the generated code and the programs
 ```
 
-On Windows: `make.bat tests`, and `make.bat test loops` for some cases.
+On Windows: `make.bat tests`, and `make.bat test loops` for some cases. Every variant starts a process of its own there that loads the compiler again: the same
+tests need about five times as long as on Linux. The job `windows` of `.github/workflows/test.yml` runs them after every push, builds `zapc.exe` with
+`make_dist.bat`, compares its code with that of the sources and keeps it for 14 days (page of the run, "Artifacts": `zapc-windows`).
 
 ## Before a Release
 
@@ -314,7 +316,7 @@ Then come the documentation (`check_docs.py`, `check_directives.py`), the fuzzer
 `generated_tests/combo` with their runs against the interpreter (`check_reference.py --matrix`). The output of every check is in
 `tests/measure/out/certify/NAME.txt`. Checks with random programs continue where the last run stopped
 (`tests/measure/out/certify.json`), so every run tries new programs; condition 5 prints how many random programs ran without a
-difference since the compiler changed last. The workflow `.github/workflows/certify.yml` runs it every night and keeps the output.
+difference since the compiler changed last. It is not run on GitHub: it needs about 2 hours on 16 processors, a job there has 4 of them and 6 hours.
 
 ## Adding New Tests
 

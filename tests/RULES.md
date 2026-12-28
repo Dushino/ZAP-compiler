@@ -789,7 +789,7 @@ The sign behind the number says what the tests have to show:
 
 ### [ASCII Only in Code and Strings](../docs/KNOWN_LIMITATIONS.md#ascii-only-in-code-and-strings)
 
-- **PROG-9** (+-) The source is UTF-8, with or without a byte order mark; characters above 127 are possible only in comments.
+- **PROG-9** (+-) The source is UTF-8, with or without a byte order mark; characters above 127 are possible only in comments. The code and the messages are UTF-8 on every system.
 
 ### [Leading Underscore Forbidden](../docs/KNOWN_LIMITATIONS.md#leading-underscore-forbidden)
 

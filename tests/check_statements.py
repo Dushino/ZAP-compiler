@@ -197,7 +197,7 @@ def main() -> int:
     different, groups = 0, options.group or [*GROUPS]
     with contextlib.ExitStack() as stack:
         folder = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="zap_statements_")))
-        runner.LOADED = runner.load_compiler(runner.ROOT), runner.load_simulator()
+        runner.load(runner.ROOT)
         runner.make_headers(folder)
         for name in groups:
             different += check_group(name, options.count, options.seed, max(1, options.jobs), folder)

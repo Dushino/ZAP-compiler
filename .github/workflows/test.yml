@@ -55,6 +55,87 @@ jobs:
           python generated_tests/docs/check_docs.py
           python generated_tests/docs/check_messages.py
 
+  # Everything that `make.bat` and `make_dist.bat` do on Windows, with the cc65 that the documentation names (the current snapshot).
+  windows:
+    name: Tests and zapc.exe (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+
+      - name: Install cc65 toolchain
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\cc65.zip"
+          curl.exe --location --fail --silent --show-error --retry 5 --retry-all-errors --output $zip https://sourceforge.net/projects/cc65/files/cc65-snapshot-win64.zip/download
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\cc65"
+          "$env:RUNNER_TEMP\cc65\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Install 6502 simulator and PyInstaller
+        run: python -m pip install git+https://github.com/Dushino/6502_simulator.git pyinstaller
+
+      - name: Show versions
+        shell: cmd
+        run: |
+          where python python3 ca65 ld65
+          python compiler.py --version || exit /b 1
+          ca65 --version
+
+      - name: Run test suite
+        shell: cmd
+        run: call make.bat tests
+
+      - name: Build zapc.exe
+        if: always()
+        shell: cmd
+        env:
+          ZAPC_INSTALL_DIR: ${{ runner.temp }}\zapc
+        run: call make_dist.bat
+
+      # The program has to give the same binary as the sources, also for a source in a folder with a space and other letters in its name
+      # (ca65 cannot open such a file: its code is written to another folder).
+      - name: Try zapc.exe
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $folder = "$env:RUNNER_TEMP\my program ěž"
+          $code = "$env:RUNNER_TEMP\my code"
+          New-Item -ItemType Directory -Force $folder, $code | Out-Null
+          foreach ($source in Get-ChildItem examples\getting_started\*.zap) {
+            Copy-Item $source $folder
+            $program = "$folder\$($source.Name)"
+            $name = "$code\$($source.BaseName)"
+            & "$env:RUNNER_TEMP\zapc\zapc.exe" -6502 -O1 -I lib $program -o "$name-exe.s"
+            if ($LASTEXITCODE) { throw "zapc.exe: $($source.Name)" }
+            python compiler.py -6502 -O1 -I lib $program -o "$name-py.s"
+            if ($LASTEXITCODE) { throw "compiler.py: $($source.Name)" }
+            foreach ($kind in "exe", "py") {
+              ca65 -t none "$name-$kind.s" -o "$name-$kind.o"
+              if ($LASTEXITCODE) { throw "ca65: $($source.Name)" }
+              ld65 -C cfg\my_atari.cfg "$name-$kind.o" -o "$name-$kind.bin"
+              if ($LASTEXITCODE) { throw "ld65: $($source.Name)" }
+            }
+            if ((Get-FileHash "$name-exe.bin").Hash -ne (Get-FileHash "$name-py.bin").Hash) { throw "different code: $($source.Name)" }
+            Write-Host "ok: $($source.Name)"
+          }
+
+      - name: Keep zapc.exe
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: zapc-windows
+          path: ${{ runner.temp }}\zapc\zapc.exe
+          retention-days: 14
+
   lint:
     name: Python syntax check
     runs-on: ubuntu-latest

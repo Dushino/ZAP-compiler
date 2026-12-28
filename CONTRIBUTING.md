@@ -102,7 +102,7 @@ make tests
 
 Every case and program runs in all 4 variants (65C02, 6502, 65C02+O1, 6502+O1). **All must pass.** Before a release `make certify`
 (Linux or macOS, several hours; `make certify QUICK=1` in about 20 minutes) runs the long matrices, the fuzzers, random programs and
-planted faults. On GitHub `make tests` and the checks of the documentation run on every push and pull request.
+planted faults. On GitHub `make tests` (also on Windows) and the checks of the documentation run on every push and pull request.
 
 #### Prerequisites for Running Tests Locally
 
