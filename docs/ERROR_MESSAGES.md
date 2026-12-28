@@ -459,7 +459,7 @@ error: Only the size of the first dimension can be left out
 error: Invalid array initializer
 ```
 
-**Cause**: The form of the list does not fit the type: `{{1, 2}, 3, 4}`, a list for one number, one number for an array or a struct, strings in a list for a `byte` array with one dimension, `byte z[2][]`. A string needs a place for its terminating 0, too.
+**Cause**: The form of the list does not fit the type: `{ {1, 2}, 3, 4}`, a list for one number, one number for an array or a struct, strings in a list for a `byte` array with one dimension, `byte z[2][]`. A string needs a place for its terminating 0, too.
 **Fix**: Write one list for every row, struct and array field, see [Multidimensional Arrays](ZAP_LANGUAGE_REFERENCE.md#multidimensional-arrays).
 
 ### Initializers of unions

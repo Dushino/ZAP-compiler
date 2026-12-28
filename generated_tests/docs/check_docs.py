@@ -268,6 +268,19 @@ def broken_links(path):
     return out
 
 
+def liquid_tags(path):
+    """(line, text) of what the website (Jekyll) takes for its own tags: {{ and {% outside of {% raw %} … {% endraw %}.  One that is not closed
+    stops the build of all pages."""
+    out, raw = [], False
+    for i, ln in enumerate(open(path, encoding='utf-8').read().split('\n'), 1):
+        for tag in re.findall(r'\{%-?\s*(?:end)?raw\s*-?%\}|\{\{.*|\{%.*', ln):
+            if re.fullmatch(r'\{%-?\s*(?:end)?raw\s*-?%\}', tag):
+                raw = 'endraw' not in tag
+            elif not raw:
+                out.append((i, tag[:40]))
+    return out
+
+
 def main():
     files = [a for a in sys.argv[1:] if not a.startswith('-')] or sorted(
         glob.glob(ROOT + '/*.md') + glob.glob(ROOT + '/docs/*.md') + glob.glob(ROOT + '/lib/*.md') + glob.glob(ROOT + '/IDE_Integration/*/*.md') + glob.glob(ROOT + '/examples/**/*.md', recursive=True))
@@ -312,6 +325,9 @@ def main():
             problems += 1
         for line, link in broken_links(f):
             print(f"LINK     {os.path.relpath(f, ROOT)}:{line}: no such file or heading: {link}")
+            problems += 1
+        for line, tag in liquid_tags(f) if os.path.basename(os.path.dirname(os.path.abspath(f))) == 'docs' else []:
+            print(f"LIQUID   {os.path.relpath(f, ROOT)}:{line}: a tag for the website, write '{{ {{' or use a raw block: {tag}")
             problems += 1
     print(len(todo), 'blocks:', count)
     if problems:

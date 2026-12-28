@@ -1,5 +1,8 @@
 name: Tests
 
+# What the machine of a developer cannot show: `make tests` on a clean one, with the cc65 of the Ubuntu package (older than the development version, and
+# what most users have) and the published simulator; and the documentation, which GitHub Pages builds from docs/ after every push.
+# `make certify` runs before a release on the machine of the developer (it needs more than the 6 hours that a job has here).
 on:
   push:
     branches: [ main ]
@@ -45,6 +48,12 @@ jobs:
 
       - name: Run test suite
         run: make tests
+
+      - name: Check the documentation
+        if: always()
+        run: |
+          python generated_tests/docs/check_docs.py
+          python generated_tests/docs/check_messages.py
 
   lint:
     name: Python syntax check

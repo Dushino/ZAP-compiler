@@ -315,7 +315,6 @@ proc look3()
 end
 proc look4()
     asm
-        jsr tools::look
         jmp behind
     .scope tools
     look:
@@ -323,7 +322,8 @@ proc look4()
         stx _S4
         rts
     .endscope
-    behind:
+    behind:                     ; (older versions of ca65 know a scope only behind it)
+        jsr tools::look
     end
 end
 proc via1()

@@ -123,7 +123,7 @@ def write(damaged: Damaged, folder: Path) -> Path:
 # Whether ca65 rejects a line of an asm block of the program, which the compiler copies as it is.
 def from_asm_block(failed: str, code: Path, damaged: Damaged) -> bool:
     """The line of the message is compared with the lines of the asm blocks; in a copy of a routine its variables are named _NAME__HANDLER$X."""
-    place = re.search(r"\.s:(\d+): Error", failed)
+    place = re.search(r"\.s(?::|\()(\d+)\)?: Error", failed)         # x.s:7: Error (newer versions), x.s(7): Error
     if not place:
         return False
     line = code.read_text(encoding="utf-8", errors="replace").splitlines()[int(place[1]) - 1].split(";")[0].strip()
