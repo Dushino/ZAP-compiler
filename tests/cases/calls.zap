@@ -2262,3 +2262,94 @@ proc main()
     two(-b, i + 1)
 end
 ;; expect r = {251, 3}
+
+;; case variable-that-the-called-routine-writes-first  rule: PROG-7
+; -O1: `whole` and `deep` give g a value of their own before anybody reads it, so the first two assignments to g are not stored
+;; expect n = {7, 9, 4, 1}
+;; code main =0 #\$(63|62)\b
+;; code main =1 #\$04
+;; code main =1 #\$01
+;; only O1, 6502-O1
+byte g, k = 0
+byte n[4]
+
+proc whole()
+    g = 7
+    n[0] = g
+end
+
+proc deep()
+    whole()
+    g = 9
+    n[1] = g
+end
+
+proc sometimes()
+    if k
+        g = 5
+    end
+    n[2] = g
+end
+
+proc in_a_loop()
+    byte i
+    for i = 0 to k + 1
+        n[3] = g
+        g = 6
+    end
+end
+
+proc main()
+    g = 99
+    whole()
+    g = 98
+    deep()
+    g = 4
+    sometimes()
+    g = 1
+    in_a_loop()
+    g = 0
+end
+
+;; case local-variable-beside-the-one-of-a-called-routine  rule: PROG-7, FOR-3
+; -O1: i and t can share a place; work() writes t before it reads it, so the last value of i is not stored in front of the call
+;; expect n = 5
+;; code main =0 ST. _MAIN\$I
+;; only O1, 6502-O1
+byte n = 0
+
+proc other()
+    n += 1
+end
+
+proc work()
+    byte t
+    t = n + 1
+    other()
+    n += t
+end
+
+proc main()
+    byte i
+    for i = 1 to 100
+        n = n ^ 1
+    end
+    work()
+    n += 1
+end
+
+;; case bytes-of-an-argument-that-nobody-reads  rule: PROG-7, CALL-13
+; -O1: `take` reads the low word of its parameter, the upper two bytes are not computed
+;; expect w = $1235
+;; code main =2 \bADC\b
+;; only O1, 6502-O1
+long l = $00011234
+word w
+
+proc take(long x)
+    w = loww(x)
+end
+
+proc main()
+    take(l + 1)
+end

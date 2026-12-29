@@ -162,17 +162,19 @@ What there is today (tried 2026-12-28 with one small routine for every kind):
 
 Proposal, in this order (every step is useful alone):
 
-- [ ] Step 1, `-O1`: code with an unknown target (`PHA / PHA / RTS`, `JMP (vector)`) reads only what it can know: variables whose address is taken (`code.taken`, as for a `JSR` to a
+- [x] (DONE 2026-12-29: `Routines.system`, `Code.entries`, 13 cases in `asm.zap`, `calls.zap` and `expressions.zap`) Step 1, `-O1`: code with an unknown target (`PHA / PHA / RTS`, `JMP (vector)`) reads only what it can know: variables whose address is taken (`code.taken`, as for a `JSR` to a
       fixed address today), variables with a name for others (exported, `#KEEP`, in an ASM block) and what the routines with a taken address read. The locals of the callers stay out of it.
       Solves the example, for all programs that call `getchar()`
-  - [ ] (bug, found 2026-12-28 while preparing step 1) `-O1`: `jsr $E459` counts only with changes of variables whose address is taken; code at a fixed address can also call a
+  - [x] (DONE 2026-12-29: `asm:code-at-a-fixed-address-calls-a-procedure`) (bug, found 2026-12-28 while preparing step 1) `-O1`: `jsr $E459` counts only with changes of variables whose address is taken; code at a fixed address can also call a
         procedure of the program whose address it was given (a vector of the operating system): `g = 1 / jsr $0600 / n = g` stored 1, although the handler behind `$0600` had set
         `g = 7`. The same set as for an unknown target: also what the routines with a taken address read and write
+  - [x] (DONE 2026-12-29: `regopt.py`, `expressions:shift-in-a-loop-whose-result-nobody-reads`) (found 2026-12-29) `-O1`: `ASL A`, `LSR A`, `ROL A`, `ROR A` with a result that nobody reads stay,
+        and with them the whole computation in front of them (`c = (c - b) / 2` in `test_d()` of benchmarks.zap)
   - [ ] (idea, 2026-12-28) `-O1`: V counts as needed up to the next call of unknown code (`outside`: all registers and flags), so `TYA / CLC / ADC #2 / TAY` stays in `GRAPHICS()` of atari_stdio.zap
         when no `ADC` follows in the program. V that generated code leaves means nothing to anybody
-  - [ ] (idea, 2026-12-28) `-O1`: every name in an `asm` block counts as a variable whose address is used (`Code.taken`), also in `lda _CIO$ADR`; only `#<`, `#>`, data and macros use an address.
+  - [x] (DONE 2026-12-29: `asm_flow._mention()`) (idea, 2026-12-28) `-O1`: every name in an `asm` block counts as a variable whose address is used (`Code.taken`), also in `lda _CIO$ADR`; only `#<`, `#>`, data and macros use an address.
         A local that shares its place with such a one is stored in front of every call of the operating system (`STX _TEST_D$B`)
-  - [ ] (idea, 2026-12-28) `-O1`: a call counts as reading every variable that the routine mentions, also one that it writes first: a store into a local that shares its slot with a local of
+  - [x] (DONE 2026-12-29: `Routines.update_needs()`) (idea, 2026-12-28) `-O1`: a call counts as reading every variable that the routine mentions, also one that it writes first: a store into a local that shares its slot with a local of
         the routine stays (`STX _TEST_D$B` in front of `JSR _FINISH`). What a routine reads before it writes it would be enough (`Routine.looks_at`)
 - [ ] Step 2, both with and without `-O1`: liveness of the scalar locals and parameters in the AST, one walk from the end of a routine to its beginning (loops until nothing changes; `break`,
       `continue` and `return` with their targets), in front of the code generation. An assignment to a variable that is not live behind it is left out together with the computation; when the

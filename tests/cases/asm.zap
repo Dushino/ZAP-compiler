@@ -949,3 +949,292 @@ proc main()
     end
 end
 ;; expect r1 = 0, r2 = $40
+
+;; case code-at-a-fixed-address-calls-a-procedure  rule: BLOCK-7
+; The program gives the address of `handler` to code at a fixed address, as to the operating system: this code can call it
+;; expect n = 7
+;; expect seen = 1
+;; writes $0600-$0602
+byte g, n, seen
+
+proc handler()
+    seen = g
+    g = 7
+end
+
+proc main()
+    poke($0600, $4C)                ; JMP handler
+    poke($0601, low(@handler))
+    poke($0602, high(@handler))
+    g = 1
+    asm
+        jsr $0600
+    end
+    n = g
+    g = 2
+end
+
+;; case procedure-behind-a-pushed-address  rule: BLOCK-7
+; RTS goes to the address on the stack: the variables of `handler` and those that it calls are read and changed there
+;; expect n = 13
+;; expect seen = 5
+;; expect r = 30
+byte g, n, seen, r
+word vector
+
+proc deeper(byte a, byte b)
+    g = a * b + 1
+end
+
+proc handler()
+    byte i, sum = 0
+    seen = g
+    for i = 1 to 4
+        sum += i
+    end
+    deeper(sum, 2)
+end
+
+proc call_vector()
+    asm
+        lda _VECTOR+1
+        pha
+        lda _VECTOR
+        pha
+        rts
+    end
+end
+
+proc main()
+    byte x = 10, y = 20
+    vector = @handler - 1
+    g = 5
+    call_vector()
+    n = g
+    r = x + y
+end
+
+;; case unknown-code-does-not-read-the-variables-of-its-callers  rule: FOR-3
+; Nobody reads the last value of `i`: `call_vector` jumps to an unknown place, but that code cannot know this variable
+;; expect a = {0, 0, 0, 9, 0}
+;; expect n = 1
+;; only O1, 6502-O1
+;; code test =0 LDA #\$F5
+byte a[5] = {0, 0, 0, 0, 0}
+byte n = 0
+word vector
+
+proc handler()
+    n += 1
+end
+
+proc call_vector()
+    asm
+        jmp (_VECTOR)
+    end
+end
+
+proc finish()
+    call_vector()
+end
+
+proc test()
+    word i
+    for i = 1 to 501
+        a[3] = 9
+    end
+    finish()
+end
+
+proc main()
+    vector = @handler
+    test()
+end
+
+;; case unknown-code-that-uses-the-variable-of-its-caller  rule: BLOCK-7, DECL-15
+; The address of `reader` is used, and its block names the variable of `test`
+;; expect n = 5
+byte n
+word vector
+
+proc reader()
+    asm
+        lda _TEST$I
+        sta _N
+    end
+end
+
+proc call_vector()
+    asm
+        jmp (_VECTOR)
+    end
+end
+
+proc test()
+    byte i = 5
+    call_vector()
+    i = 6
+end
+
+proc main()
+    vector = @reader
+    test()
+end
+
+;; case macro-that-calls-a-procedure-behind-a-vector  rule: BLOCK-4, BLOCK-7
+; What a macro of the assembler does is not known: it can use every variable
+;; expect n = 7
+byte g, n
+word vector
+
+proc handler()
+    g += 5
+end
+
+proc call_vector()
+    asm
+        .macro go
+            jmp (_VECTOR)
+        .endmacro
+        go
+    end
+end
+
+proc main()
+    vector = @handler
+    g = 2
+    call_vector()
+    n = g
+    g = 0
+end
+
+;; case address-behind-the-jump-pushed-as-return-address  rule: BLOCK-7
+; `handler` returns to the instructions behind the RTS that called it, and they call `last`
+;; expect n = 12
+byte g, n
+
+proc handler()
+    g += 3
+end
+
+proc last()
+    g += 4
+end
+
+proc both()
+    asm
+        lda #>(*+12)
+        pha
+        lda #<(*+9)
+        pha
+        lda #>(_HANDLER-1)
+        pha
+        lda #<(_HANDLER-1)
+        pha
+        rts
+        jsr _LAST
+    end
+end
+
+proc main()
+    g = 5
+    both()
+    n = g
+    g = 1
+end
+
+;; case vector-changed-between-two-jumps-through-it  rule: BLOCK-7
+; JMP (vector) reads the variable: both addresses are stored
+;; expect n = 21
+byte n = 0
+word vector
+
+proc first()
+    n += 1
+end
+
+proc second()
+    n += 20
+end
+
+proc call_vector()
+    asm
+        jmp (_VECTOR)
+    end
+end
+
+proc main()
+    vector = @first
+    call_vector()
+    vector = @second
+    call_vector()
+    vector = 0
+end
+
+;; case variable-that-a-block-only-loads-and-a-store-through-a-pointer  rule: BLOCK-7, PTR-1
+; The block names x and p directly, only the address of y is used: x keeps its value over p^ = 7, y does not
+;; expect n = {5, 7, 6}
+byte x, y
+byte ^p
+byte n[3]
+
+proc block()
+    asm
+        ldy #1
+        lda _X
+        sta _N,y
+        lda #<_Y
+        sta _P
+        lda #>_Y
+        sta _P+1
+    end
+end
+
+proc main()
+    n[0] = 0
+    x = 5
+    y = 3
+    block()
+    p^ = 7
+    n[0] = x
+    n[1] = y
+    x = 6
+    n[2] = x
+    x = 0
+end
+
+;; case vector-to-a-local-label-of-another-block  rule: BLOCK-7
+; Only the vector leads to `@changed`: what `last` changes there is read again behind the jump
+;; expect n = 5
+byte h, n
+word vector
+
+proc last()
+    h += 4
+end
+
+proc install()
+    asm
+        lda #<@changed
+        sta _VECTOR
+        lda #>@changed
+        sta _VECTOR+1
+        rts
+@changed:
+        jsr _LAST
+    end
+end
+
+proc call_vector()
+    asm
+        jmp (_VECTOR)
+    end
+end
+
+proc main()
+    install()
+    h = 1
+    call_vector()
+    n = h
+    h = 2
+end

@@ -376,12 +376,12 @@ class _Optimizer:
                 cur = []
         return segs
 
-    # Memory keys of the variables that a routine (or what it calls) reads.
+    # Memory keys of the variables whose value a routine (or what it calls) needs from its caller.
     def _keys_read_by(self, routine: Routine) -> frozenset:
         """Cached for the current node list."""
         keys = self._read_keys.get(id(routine))
         if keys is None:
-            keys = self._read_keys[id(routine)] = frozenset(k for k in self.all_keys if k[0] in routine.looks_at)
+            keys = self._read_keys[id(routine)] = self.all_keys & routine.needs
         return keys
 
     # Variables live in front of an instruction from those live behind it.
@@ -853,7 +853,7 @@ class _Optimizer:
                             return True
 
             # --- other dead register-only instructions ---
-            if op in _PURE_REG_OPS and not ins.volatile:
+            if (op in _PURE_REG_OPS or op in ON_A_OPS and mode in ('imp', 'acc')) and not ins.volatile:
                 if not use_def(ins)[1] & lo:
                     self._delete(ins)
                     return True

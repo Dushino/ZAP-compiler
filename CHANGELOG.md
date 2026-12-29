@@ -43,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - In the address of `peek()` / `poke()` they are an offset (`w + 300`) or a place (`$D000 + i * 2`); `poke(w + y * 40 + x, c)` has a hidden pointer in loops.
 - A modifier (`#ZP`, `#BSS`, `#KEEP` …) at the beginning of a line gives a warning: it belongs to the declaration above it, not to the one behind it.
 - `x.n += 1`, `wa[1] -= 1`, `la[i] += 1` use `INC` and `DEC` like a plain variable (also a step of one byte in a `word` or `long`: the upper bytes change only with a carry).
+- `-O1` leaves out more stores that nobody reads: a program that calls `getchar()` (a jump to an address of the operating system) kept all of them in front of such a call, and a call counted as
+  reading every variable that the routine only writes, or writes first.
+- `-O1` leaves out a shift whose result nobody reads, and what is computed for it.
 - An operand with 32 bits on the left side (`l - x * 3`, `1000 / (l + m)`) stays where it is and is not copied twice.
 - `high(v)` of a `volatile` byte always reads it (the result is 0).
 - `p -= q` with two pointers is an error, as in C (p got their distance as an address).
@@ -148,6 +151,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `-O1`: a variable that a procedure changes was not read again behind `jsr` to a fixed address when the code there calls this procedure (its address was given to it, as to the operating
+  system): `g = 1`, `jsr $0600`, `n = g`.
 - A call or a `volatile` variable in the index of an element was not evaluated when the comparison is known without the element: `a[f()] >= 0`, `a[f()] > 65535`.
 - Windows: the generated code on the standard output (without `-o`) and the messages are UTF-8, not in the code page of the system, where a comment with
   `✅` or `日` ended the compilation with an error; the name of a missing file is shown as it stands in the source.

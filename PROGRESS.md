@@ -1,5 +1,21 @@
 # Progress Tracker
 
+## Values that nobody uses, step 1: unknown code and calls with -O1 (2026-12-29)
+
+Request of the user: the last value of `I` behind the loop of `test_a()` in benchmarks.zap is stored, although nobody reads it.
+
+- The liveness of `-O1` knew that, but `finish()` calls `getchar()`, which jumps to the handler of the keyboard (`PHA / PHA / RTS`), and a routine with an unknown target "reads every
+  variable". Code outside of the program knows only the variables and the routines whose address it was given: `Routines.system` has `Code.taken` and what the routines behind `Code.entries` read
+  and write (they are followed like called ones, also the place behind a jump with an address on the stack). A macro or `.include` in an `asm` block still can use everything.
+- The same set holds for `jsr $E459`, where the routines were missing: `g = 1 / jsr $0600 / n = g` stored 1, although the procedure called from there had changed `g`.
+- A call needs only the variables that the routine reads **before** it writes them (`Routines.update_needs()`, a set of keys is a number with one bit for each of them): locals of the caller that share
+  their place with one of the routine are not stored in front of the call, and the upper bytes of `take(l + 1)` are not computed when `take` uses only `loww(x)`. The compilation with `-O1` takes
+  about 15 % longer.
+- A shift of A whose result nobody reads (`LSR A` … `ROR A`) was never left out, and kept the whole computation in front of it: `c = (c - b) / 2` with a local `c` in `test_d()` of
+  benchmarks.zap, 20 instead of 11 instructions in the loop, whose counters now fit into registers.
+- A label in an `asm` block is an entry for unknown code only when its address is used (`#<name`, `.addr name`), also a local one (`@name`), not when a branch goes to it.
+- 13 cases in `asm.zap`, `calls.zap` and `expressions.zap`.
+
 ## INC and DEC for fields and elements (2026-12-29)
 
 - `x.n += 1`, `wa[1] += 1`, `la[i] -= 1` were `LDA / CLC / ADC #1 / STA` with the carry into every byte; only plain variables had `INC`. `_gen_step_assign()` works for every place that the linker

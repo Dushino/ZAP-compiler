@@ -1009,9 +1009,10 @@ byte b = 7
 word w = 700
 long sum1, sum2, product1, product2, difference, quotient, doubled
 byte b_once
-word w_once, w_part, passed
+word w_once, w_part
+long passed
 proc take(long x)
-    passed = loww(x)
+    passed = x
 end
 proc main()
     b_once = b * 1
@@ -1028,7 +1029,7 @@ proc main()
 end
 ;; expect sum1 = long 100000, sum2 = long 100000, product1 = long 100000, product2 = long 100000
 ;; expect difference = long 100000, quotient = long 100000, doubled = long 200000, b_once = 7, w_once = 700
-;; expect w_part = 34464, passed = 34465
+;; expect w_part = 34464, passed = 100001
 
 ;; case constant-shift-by-zero  rule: EXPR-17, EXPR-18
 ; A count of 0 is no negative count.
@@ -3754,3 +3755,23 @@ proc main()
 end
 ;; expect l = 3, r = $EF, s = $CDEF
 ;; code * =0 MATH
+
+;; case shift-in-a-loop-whose-result-nobody-reads  rule: PROG-7
+; -O1: half is overwritten in every pass and never read; without the shift of A nothing of its value is needed
+;; expect n = 49
+;; code sums =0 \b(ASL|LSR|ROL|ROR|SBC|ADC)\b
+;; only O1, 6502-O1
+byte n = 0
+word g = 300
+
+proc sums()
+    word i, half
+    for i = 1 to 50
+        half = (i * 3 + g) / 2
+        n += 1
+    end
+end
+
+proc main()
+    sums()
+end
