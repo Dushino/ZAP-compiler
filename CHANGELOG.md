@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Values that nobody reads are not computed**, with and without `-O1`: an assignment to a variable that gets another value, or whose routine ends, before anybody reads it, is left out with
+  the computation. Calls, `peek()` and reads of `volatile` data in it happen all the same. The examples are a quarter shorter (with `-O1` 8 %). A program that measures the speed of a computation
+  has to use the result, or put `#KEEP` behind the variable.
 - **Constants are computed by the compiler wherever they stand.** The programs of the test suite, which are full of such expressions,
   are 4.1 % shorter and 1.9 % faster (with `-O1` 2.8 % and 1.6 %), the examples 0.7 % shorter. No value changes.
   - In an index they become a part of the address, for every kind of index, element and dimension: `a[v - 4]` with a `volatile` variable, `wa[i - 1]`, `big[f() + 3]`,
@@ -151,6 +154,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `-O1`: `#KEEP` of a local variable had no effect on its values: assignments that nobody reads were left out, a value stayed in a register across a call of unknown code (`jsr $0600`), and
+  the variable shared its place in memory with others.
 - `-O1`: a variable that a procedure changes was not read again behind `jsr` to a fixed address when the code there calls this procedure (its address was given to it, as to the operating
   system): `g = 1`, `jsr $0600`, `n = g`.
 - `-O1`: machine code in an array (`jsr _CODE` or `jmp _CODE` in an `asm` block) could change registers and variables without the program behind the call knowing it.

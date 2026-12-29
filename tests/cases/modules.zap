@@ -453,6 +453,7 @@ proc main()
     word a, b
     a = 1
     b = a * 2
+    poke($0600, low(b))
 end
 ;; error 1:1: Zero page overflow: 4 bytes needed but only 2 bytes available (ZP range $FE-$FF)
 
@@ -476,6 +477,7 @@ proc main()
     word a, b
     a = 1
     b = a * 2
+    poke($0600, low(b))
 end
 ;; error 1:1: Zero page overflow: 4 bytes needed but only 2 bytes available (ZP range $FE-$FF)
 ;; file small.cfg

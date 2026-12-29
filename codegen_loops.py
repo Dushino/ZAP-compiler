@@ -781,7 +781,10 @@ class LoopCodegen:
     def _enter(self, st, rng: ForRange | None = None) -> list[LoopPointer]:
         """Only those that got a place in zero page; an offset can be anywhere."""
         pointers = [lp for lp in self.plans.get(id(st), []) if lp.page is not None or self._symbol(lp).in_zeropage]
-        self._init_pointers(pointers, lambda lp: rng.first if rng is not None and self._is_same_name(st.var, lp.var) else None)
+        # an index variable that gets its value only in the loop: then everything is computed again, except the low byte of a pointer to pages
+        self._init_pointers([lp for lp in pointers if lp.index.name not in st.unset or lp.scale == 1],
+                            lambda lp: (0 if lp.index.name in st.unset else
+                                        rng.first if rng is not None and self._is_same_name(st.var, lp.var) else None))
         self._active += pointers
         return pointers
 

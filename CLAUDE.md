@@ -216,6 +216,7 @@ Source text
   ├─ constfold.py       Fold compile-time arithmetic; x / 8 → x >> 3, x % 8 → x & 7
   ├─ algebra.py         Constants of computed expressions and comparisons: i + 3 - 1 → i + 2, b / 10 < 3 → b < 30
   │
+  ├─ unused_values.py   Leaves out assignments whose value nobody reads: one walk from the end of a routine to its beginning
   ├─ compound_assign.py The target of `a[f()] += 1` is evaluated once (hidden variables _ONCE_n)
   ├─ codegen_expr.py    Code generation (~4000 lines — see below)
   ├─ codegen_loops.py   FOR / WHILE / REPEAT, hidden pointers of arrays in loops

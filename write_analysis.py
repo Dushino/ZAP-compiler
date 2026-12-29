@@ -188,9 +188,10 @@ class WriteAnalysis:
 
     # Select the routine that the next questions are about.
     def enter(self, routine) -> None:
-        """Its local variables whose address is used are reachable through pointers."""
+        """Its local variables whose address is used are reachable through pointers, those with #KEEP for unknown code."""
         self.routine = routine.ast.name
         self.taken_locals = address_taken_names(routine.ast.body, [sym.init for sym in routine.locals])
+        self.taken_locals |= {sym.name for sym in routine.locals if sym.is_keep}
 
     # True when the statements may change a variable.
     def may_write(self, name: str, sym: Symbol, stmts: list, direct: bool = True) -> bool:

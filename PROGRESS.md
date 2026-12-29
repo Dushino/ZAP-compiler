@@ -1,5 +1,20 @@
 # Progress Tracker
 
+## Values that nobody uses, step 2: local variables, with and without -O1 (2026-12-29)
+
+- `unused_values.py` (new, PROG-11): one walk through every routine from its end to its beginning. An assignment to a variable whose value no statement behind it reads is left out together with the
+  computation, in branches, loops and `switch`, too; a value counts as read only when the statement that reads it stays (`x += 1` alone in a loop does not keep x). A call, `peek()` and the read of
+  a volatile variable in the value happen all the same. A local variable without any access left gets no place.
+- Global and static variables have their last value at every call and at the end of a routine. Always needed: arrays, `volatile`, `#KEEP`, `#EXPORT`, fixed addresses, a used address, names in `asm` blocks,
+  what an interrupt handler reads.
+- `_elim_dead_stores()` of the code generator (only two assignments that follow each other) is gone.
+- A hidden pointer of a loop whose index variable gets its value only in the loop (`k = 0` in front of it is gone now) is not computed from the variable before (`WhileStmt.unset`).
+- The examples have 1885 instead of 2500 instructions (-25 %), with `-O1` 1323 instead of 1432 (-8 %), benchmarks.zap 505 instead of 572 and 430 instead of 451. `test_b()`, `test_c()` and
+  `test_d()` of the benchmark compute values that nobody reads: without `#KEEP` behind X and C their loops are empty.
+- `#KEEP` of a local variable is honoured by `-O1` (it was only kept from being removed): its values are stored, unknown code can read and change them, and it has a place of its own (MODIF-6).
+- A `static` variable that only a value reads which is left out gets no initial value (it has no place): the pass runs in front of `gen_start()`, once with `prune_unused_locals()`.
+- 16 cases in `unused.zap`; two cases of `modules.zap` about a full zero page use their variables now.
+
 ## All planted faults again: 46 without a test (2026-12-29)
 
 - All 13335 faults of the tree of `0b9de133`: 13062 noticed, 227 harmless, 46 noticed by nobody (28 of them in the code of the day before), and 6 entries of

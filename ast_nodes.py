@@ -510,6 +510,7 @@ class WhileStmt:
     line: int = 0
     col: int = 0
     filename: str = ""
+    unset: frozenset[str] = frozenset()     # variables whose value in front of the loop nobody reads (unused_values.py)
 
 
 @dataclass(frozen=True)
@@ -520,6 +521,7 @@ class RepeatUntilStmt:
     line: int = 0
     col: int = 0
     filename: str = ""
+    unset: frozenset[str] = frozenset()     # see WhileStmt
 
 
 @dataclass(frozen=True)
@@ -547,6 +549,7 @@ class ForStmt:
     line: int = 0
     col: int = 0
     filename: str = ""
+    unset: frozenset[str] = frozenset()     # see WhileStmt
 
 
 @dataclass(frozen=True)

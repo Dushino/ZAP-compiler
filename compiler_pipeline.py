@@ -35,6 +35,7 @@ from interrupts import InterruptContexts, save_fewer_registers
 from jumps import finish_jumps, simplify_jumps
 from write_analysis import WriteAnalysis
 from compound_assign import evaluate_targets_once
+from unused_values import leave_out_unused_values
 from module_names import check_global_names
 from routine_copies import make_routine_copies
 from dataclasses import dataclass, field, fields, is_dataclass, replace
@@ -441,8 +442,8 @@ def share_locals_liveness(routines: list[AnalyzedRoutine], for_temp_map: dict[in
         each with one size, with the same #ZP or #BSS.  The class decides the segment (zero page or BSS) of the slot."""
         return sym.type.is_pointer, sym.is_array, sym.type.is_struct_value, sym.size, sym.force_zp, sym.force_bss
 
-    # Locals of every routine.  Constants, fixed addresses, ports, static and volatile locals keep their own storage, and
-    # so do locals whose address is taken (@x, @arr[i], @s.field): a pointer can reach them at any time, also in callees
+    # Locals of every routine.  Constants, fixed addresses, ports, static, volatile and #KEEP locals keep their own storage,
+    # and so do locals whose address is taken (@x, @arr[i], @s.field): a pointer can reach them at any time, also in callees
     local_info: dict[str, Symbol] = {}
     local_class: dict[str, tuple] = {}
     routine_locals: dict[str, list[str]] = {}
@@ -451,8 +452,8 @@ def share_locals_liveness(routines: list[AnalyzedRoutine], for_temp_map: dict[in
         ids: list[str] = routine_locals.setdefault(r.ast.name, [])
         for sym in r.symtab.local:              # (parameters, locals and hidden variables)
             local_id = f"{r.ast.name}::{sym.name}"
-            if not (sym.is_const or sym.is_static or sym.is_volatile or r.ast.name in own_storage
-                    or sym.name in addr_taken):
+            if not (sym.is_const or sym.is_static or sym.is_volatile or sym.is_keep
+                    or r.ast.name in own_storage or sym.name in addr_taken):
                 local_info[local_id] = sym
                 local_class[local_id] = class_for(sym)
                 ids.append(local_id)
@@ -792,6 +793,7 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
     # checked alone has unknown callers for all its exported names.
     outside = {r.ast.name for r in routines if r.ast.keep or r.ast.export}
     outside |= {sym.name for sym in global_symtab if sym.is_keep or sym.export}
+    outside |= {f"{r.ast.name}${sym.name}" for r in routines for sym in r.locals if sym.is_keep}
     if module_mode:
         outside |= program.exports & (
             {r.ast.name for r in routines} | {sym.name for sym in global_symtab})
@@ -806,6 +808,7 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
     cg.port_labels = {sym.asm_name() for sym in variables if sym.is_port}
     cg.fixed_labels = {sym.asm_name(): (sym.address, sym.address + sym.size) for sym in variables if sym.address is not None}
 
+    leave_out_unused_values(routines, global_symtab, WriteAnalysis(routines, list(global_symtab)), outside, cg)
     prune_unused_locals(routines)
     cg.gen_file_header(command_line, left_out)
     cg.gen_start(program.constructors)

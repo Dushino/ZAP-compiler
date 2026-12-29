@@ -700,7 +700,7 @@ port byte DATA_PORT @$D201 #WR
 
 Modifiers:
 
-- `#KEEP` — Prevents the symbol (procedure, function, global variable, or const) from being removed by dead-code elimination even if it is not referenced elsewhere.
+- `#KEEP` — Prevents the symbol (procedure, function, variable, or const) from being removed by dead-code elimination even if it is not referenced elsewhere. Every value assigned to such a variable is computed and stored, also one that nobody reads.
 - `#NOEXPORT` — In a `.module` file: the name belongs to the module. Using it in another file is an error, and other files may use the same name for something else (see [Names](#names)).
 - `#EXPORT` — Changes nothing about the visibility: everything without `#NOEXPORT` is visible. It only says that code outside of the program may use the routine or variable.
 - `#RD` / `#WR` — Read/write qualifiers used together with the `port` prefix to indicate whether the port is readable and/or writable. If neither `#RD` nor `#WR` is specified, both are allowed by default. See the "Port Variables" section.
@@ -880,7 +880,7 @@ Rules and notes (general modifiers):
 - A modifier stands at the end of its declaration, in the line where the declaration ends (behind the `}` of a list over several lines). At the
   beginning of a line it still belongs to the declaration above it, not to the one behind it, and the compiler gives a warning.
 - `#NOEXPORT` and `#EXPORT` are for global variables, constants, types, `proc` and `func`. A local variable can have `#KEEP`, when only
-  assembler code outside of the program uses it, and [`#ZP` or `#BSS`](#storage-modifiers-zp-and-bss). The parser emits these as `TOK_DECLMOD` tokens and the semantic checks enforce the constraints (see `parser.py` / `sema.py`).
+  assembler code outside of the program uses it or when its values have to be computed although nobody reads them (a measurement of the speed), and [`#ZP` or `#BSS`](#storage-modifiers-zp-and-bss). The parser emits these as `TOK_DECLMOD` tokens and the semantic checks enforce the constraints (see `parser.py` / `sema.py`).
 
 #### Pointer Types
 
@@ -2790,7 +2790,7 @@ proc main()
 end
 ```
 
-Note: parameters and local variables are not stored on the stack, so recursive calls overwrite them; true recursion is not supported. The example works because `n` is not needed after the recursive call. When a variable is still needed (`return n * fac(n - 1)`), the compiler reports a warning.
+Note: parameters and local variables are not stored on the stack, so recursive calls overwrite them, and what they contain behind the call is not defined; true recursion is not supported. The example works because `n` is not needed after the recursive call. When a variable is still needed (`return n * fac(n - 1)`), the compiler reports a warning.
 
 All arguments are evaluated before a parameter changes, so they can use each other's parameters:
 
@@ -4167,6 +4167,35 @@ end
 ```
 
 Procedures, functions and variables that nothing uses are removed, too. `#KEEP` prevents it.
+
+The same holds for **values that nobody reads**: an assignment to a variable is left out, with the computation of its value, when no statement that can run
+behind it reads the variable before it gets another value. A call, a read of `volatile` data and `peek()` in the value happen all the same.
+
+```zap
+byte result
+
+func byte next()
+    result += 1
+    return result
+end
+
+proc unused_values(byte a)
+    byte x, y, i
+    x = a * 5           ; not computed: x is overwritten below
+    x = a + 1
+    y = x * 3           ; not computed: nobody reads y
+    y = next()          ; the call stays, y is not stored
+    for i = 0 to 10     ; the loop stays, it can be a delay
+        x += 1
+    end
+    result = x
+end
+```
+
+A local variable is not needed any more when its routine ends; a global or `static` one can be read by other routines, so it has its last value at every call and
+at the end of a routine. Nothing is left out for a variable that is `volatile`, has a fixed address or `#KEEP`, whose address is used (`@x`), that an `asm` block
+names or that an interrupt handler reads, and for the elements of arrays. A program that measures the speed of a computation has to use the result, for example in a
+global variable.
 
 ### Control Flow Quirks
 

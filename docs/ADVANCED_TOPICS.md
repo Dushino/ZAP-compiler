@@ -1265,7 +1265,7 @@ zapc -6502 -O1 program.zap -o program.s
 zapc -6502 program.zap -o program.s
 ```
 
-Constant expressions, dead code, unused names and shared memory of locals are handled always.
+Constant expressions, dead code, unused names and values, and shared memory of locals are handled always.
 `-O1` adds an optimizer that follows the values of registers, flags and variables through the
 whole program: it removes repeated loads, stores that nobody reads and superfluous compares,
 uses registers for parameters and shortens branches. The contents of `asm` blocks are never
@@ -1372,6 +1372,9 @@ proc dce_example()
     POKE(710, 0)        ; Never reaches here - removed
 end
 ```
+
+Values that nobody reads are not computed, see [Dead Code Elimination](ZAP_LANGUAGE_REFERENCE.md#dead-code-elimination) in the reference: write the result of a
+computation that you want to measure into a global variable.
 
 ### Loop Unrolling for Small Loops
 

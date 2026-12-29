@@ -50,6 +50,7 @@ Source file (.zap)
      ▼
 4. Dead Code            dce.py              Removes unreachable statements within procedure bodies
    Elimination          compiler_pipeline.py prune_unused() removes unused routines and global variables
+                        unused_values.py    Removes assignments whose value nobody reads (one walk from the end of a routine to its beginning)
      │
      ▼
 5. Code Generation      codegen_expr.py     Translates annotated AST to 6502/65C02 assembly
@@ -487,7 +488,7 @@ registers and variables that are live there; so no rewrite in another segment ca
 
 VOLATILE, PORT and fixed-address operands are never
 tracked: the code generator collects their labels in `CodeGen.volatile_labels`, which also
-guards the AST-level dead-store elimination, the index-register cache and the FOR-loop
+guards `unused_values.py`, the index-register cache and the FOR-loop
 shortcuts. An indirect read that must always happen (`PEEK`, data behind a
 `volatile` pointer, an element of a large volatile array) carries the comment `; volatile access` (`asm_model.VOLATILE_MARK`);
 `CodeGen.emit()` adds it while `_volatile_access` is set. Only reads need it: the optimiser never leaves out a store

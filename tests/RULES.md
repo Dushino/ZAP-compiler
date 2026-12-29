@@ -182,7 +182,7 @@ The sign behind the number says what the tests have to show:
 - **MODIF-3** (+) Without it procedures, functions and variables that nothing uses are removed.
 - **MODIF-4** (+-) `#NOEXPORT` in a module makes the name private: other files cannot use it and may have their own one.
 - **MODIF-5** (+) `#EXPORT` changes nothing about the visibility; everything without `#NOEXPORT` is visible.
-- **MODIF-6** (+) With `-O1` a routine with `#KEEP` or `#EXPORT` can be called from outside of the program: the result of a function is complete also when the program uses only a part of it. A variable with one of them can be read and changed by unknown code that an `asm` block calls.
+- **MODIF-6** (+) With `-O1` a routine with `#KEEP` or `#EXPORT` can be called from outside of the program: the result of a function is complete also when the program uses only a part of it. A variable with one of them, also a local one with `#KEEP`, can be read and changed by unknown code that an `asm` block calls.
 - **MODIF-7** (-) A modifier at a declaration for which it is not made is an error; a local variable can have only `#KEEP`, `#ZP` and `#BSS`.
 - **MODIF-8** (+-) A modifier stands at the end of its declaration, in the line where the declaration ends. At the beginning of a line it belongs to the declaration above it, too, and gives a warning.
 
@@ -502,7 +502,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Recursive Calls](../docs/ZAP_LANGUAGE_REFERENCE.md#recursive-calls)
 
-- **CALL-22** (+-) A routine can call itself, but its parameters and local variables are overwritten; a warning is given when one of them is needed behind the call. All arguments are evaluated before a parameter changes.
+- **CALL-22** (+-) A routine can call itself, but its parameters and local variables are overwritten, and what they contain behind the call is not defined; a warning is given when one of them is needed there. All arguments are evaluated before a parameter changes.
 
 ### [No Function Overloading](../docs/KNOWN_LIMITATIONS.md#no-function-overloading)
 
@@ -767,6 +767,7 @@ The sign behind the number says what the tests have to show:
 ### [Dead Code Elimination](../docs/ZAP_LANGUAGE_REFERENCE.md#dead-code-elimination)
 
 - **PROG-1** (+) Statements behind `return`, `break` and `continue` and branches with a constant condition are not in the program.
+- **PROG-11** (+) An assignment whose value nobody reads is left out, with the computation of the value; calls, `peek()` and reads of `volatile` data in it happen. Local variables are not needed behind their routine, global and `static` ones are.
 
 ### [Memory Layout](../docs/ZAP_LANGUAGE_REFERENCE.md#memory-layout)
 

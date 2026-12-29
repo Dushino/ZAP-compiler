@@ -176,11 +176,16 @@ Proposal, in this order (every step is useful alone):
         A local that shares its place with such a one is stored in front of every call of the operating system (`STX _TEST_D$B`)
   - [x] (DONE 2026-12-29: `Routines.update_needs()`) (idea, 2026-12-28) `-O1`: a call counts as reading every variable that the routine mentions, also one that it writes first: a store into a local that shares its slot with a local of
         the routine stays (`STX _TEST_D$B` in front of `JSR _FINISH`). What a routine reads before it writes it would be enough (`Routine.looks_at`)
-- [ ] Step 2, both with and without `-O1`: liveness of the scalar locals and parameters in the AST, one walk from the end of a routine to its beginning (loops until nothing changes; `break`,
+- [x] (DONE 2026-12-29: `unused_values.py`, PROG-11, `unused.zap`; also `static` and global variables, which are needed at every call and at the end) (approved by the user, 2026-12-29) Step 2, both with and without `-O1`: liveness of the scalar locals and parameters in the AST, one walk from the end of a routine to its beginning (loops until nothing changes; `break`,
       `continue` and `return` with their targets), in front of the code generation. An assignment to a variable that is not live behind it is left out together with the computation; when the
       value has an effect (a call, a volatile variable, a port, `peek()`), only the store goes. Replaces `_elim_dead_stores()`
   - Not for: `static`, `volatile`, `#KEEP`, a taken address (`@x`), a name in an ASM block (DECL-15), variables that an interrupt handler or a recursive call reads
     (`write_analysis.py` knows them)
+  - [x] (DONE 2026-12-29: `unused:local-variable-with-keep`, `unused:local-variable-with-keep-and-a-call-of-unknown-code`) (bug, found 2026-12-29 with `test_b()` of benchmarks.zap)
+    `#KEEP` of a local variable only kept its place: `-O1` left out its stores like those of any other local (`word X #KEEP` in a loop that only computes X: an empty loop), kept its
+    value in a register across a `jsr` to unknown code, and the variable shared its place with other locals
+  - [x] (DONE 2026-12-29: `compile_program()`, `unused:static-variable-that-only-an-unused-value-reads`) (bug of step 2, found 2026-12-29 with a planted fault that nobody noticed) `static byte s = 45` that only a value reads which is left out (`x = s`, nobody reads x): s has no place
+    any more, but the start of the program stores its initial value (`Symbol '_WORK$S' is undefined`). `gen_start()` runs in front of the pass
 - [ ] Step 3: the loops ask the same analysis: no last value of the variable behind a `for` loop (`_gen_countdown()`, `ForRange.final`) when it is not live there, and a variable with
       no access left gets no place
 - [ ] Step 4: global variables that are only written (not exported, no `#KEEP`, address not taken, not in an ASM block, not volatile): the stores and the variable go, as in step 2

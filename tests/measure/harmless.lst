@@ -271,6 +271,8 @@ codegen_loops.py | LoopCodegen._cost_of_moves | elif step is None or isinstance(
     A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
 codegen_loops.py | LoopCodegen._cost_of_moves | elif step is None or isinstance(step, int) and abs(step) > 255: | Gt -> GtE
     A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
+codegen_loops.py | LoopCodegen._enter | lambda lp: (0 if lp.index.name in st.unset else | 0 -> 1
+    Only pointers to pages (scale 1) get it, and they use the high byte of the value: 1 is in the page 0, too.
 codegen_loops.py | LoopCodegen._for_range | if step > 0 and end is not None: | Gt -> GtE
     The step 0 does not come here: as a constant step of a FOR loop it is an error (FOR-5), and an assignment i = i + 0 moves nothing
     (see the test before).
@@ -499,6 +501,8 @@ symbols.py | Symbol | zp_priority: int = 0                    # how often it is 
     One more for every variable: the order is the same.
 tokenizer.py | Tokenizer._read_number | if kind == "dec" and len(digits.lstrip("0")) > 10 or (value := int(digits, {"hex": 16, "bin": 2, "dec": 10}[kind])) > 0xFFFFFFFF: | 10 -> 11
     Only saves time: a number with 11 digits is above $FFFFFFFF, which the second test finds as well.
+unused_values.py | leave_out_unused_values | if sym.init is not None and not sym.is_static} | without operand 1 of 'and'
+    A declaration without a value counts then as `x = nothing` in front of the body: no value of x can be needed there, and there is nothing to leave out.
 write_analysis.py | WriteAnalysis.__init__ | if name in in_handlers: | In -> NotIn
     The protection of global variables that an interrupt handler and the program share without `volatile` is more than the language promises (as in C they have to be volatile, VOL-1); for a variable of one context one_context switches it off anyway.
 write_analysis.py | WriteAnalysis.__init__ | if name in in_handlers: | opposite condition

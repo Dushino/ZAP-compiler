@@ -509,14 +509,6 @@ class CodeGen:
             self._emit_index_to_reg(*index, "X")
         return [o.replace("{R}", "X") for o in places]
 
-    # True if evaluating expr may read a variable without mentioning it.
-    def _expr_may_read_indirectly(self, expr: Expr, name: str) -> bool:
-        """Through a call or a pointer; a local whose address is not taken is out of reach."""
-        sym: Symbol = self.current_symtab.lookup(name)
-        if sym.proc_name and name not in self.writes.taken_locals:
-            return False
-        return any(isinstance(node, (CallExpr, DerefExpr)) for node in nodes(expr))
-
     # True when evaluating an expression has side effects or runs code that can use every temporary.
     @staticmethod
     def _expr_has_calls(expr: Expr | str) -> bool:
@@ -536,21 +528,10 @@ class CodeGen:
         return (any(sym.is_volatile for sym in symbols_in(expr, self.current_symtab))
                 or any(isinstance(node, DerefExpr) and self.tc_check(node).sem_type.has_port for node in nodes(expr)))
 
-    # The statements without assignments whose value the next statement overwrites.
-    def _elim_dead_stores(self, stmts: Sequence[Any]) -> list[Any]:
-        """`x = 1 / x = 2`: a variable that is not volatile, a value whose evaluation does nothing else, and the next value must
-        not read the variable, also not in a routine or through a pointer."""
-        result: list[Any] = []
-        for stmt, following in zip(stmts, [*stmts[1:], None]):
-            if (isinstance(stmt, AssignStmt) and isinstance(stmt.lhs, Identifier) and isinstance(following, AssignStmt)
-                    and isinstance(following.lhs, Identifier) and following.lhs.name == stmt.lhs.name
-                    and not self._expr_reads_port(stmt.lhs) and not self._expr_reads_port(stmt.rhs) and not self._expr_has_calls(stmt.rhs)
-                    and stmt.lhs.name not in variable_names(following.rhs)
-                    and not self._expr_may_read_indirectly(following.rhs, stmt.lhs.name)):
-                self.emit(f"; [dead store eliminated: {stmt.lhs.name} overwritten by next statement]")
-            else:
-                result.append(stmt)
-        return result
+    # True when evaluating an expression does more than give a value.
+    def has_effect(self, expr: Expr) -> bool:
+        """Then it is evaluated also when nobody needs the value."""
+        return self._expr_has_calls(expr) or self._expr_reads_port(expr)
 
     # ---- The file --------------------------------------------------------------------------
 
@@ -4043,7 +4024,7 @@ class CodeGen:
     # Several statements.
     def gen_body(self, body: Sequence[Any]) -> None:
         """One after the other."""
-        for stmt in self._elim_dead_stores(body):
+        for stmt in body:
             self.gen_stmt(stmt)
 
     # A call whose result is not used.
