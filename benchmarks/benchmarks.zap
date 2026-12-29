@@ -131,7 +131,7 @@ end
 ; https://pocitat.cz/prvocisla-kalkulacka/
 proc test_e()
     const word max = 8192
-    byte flags[max]
+    byte flags[max] #KEEP
     word count = 0 #KEEP
     word i, prime, k #KEEP
     
@@ -163,7 +163,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/f.act
 ; Action!: 26 = 0.52s
-; Zap! $0006 =   5 / 50 = 0.10s
+; Zap! $0005 =   5 / 50 = 0.10s
 proc test_f()
     byte i,j
     word scrstart @88
