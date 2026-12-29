@@ -51,6 +51,7 @@ State = tuple[tuple[frozenset[str], ...], tuple[frozenset[str], ...] | None, fro
 _MOVES: frozenset[str] = frozenset({'TAX', 'TAY', 'TXA', 'TYA', 'PHA', 'PHX', 'PHY'})
 _IDENT_RE = re.compile(r'[A-Za-z_][\w$]*')
 _NAME_RE = re.compile(r'@?[A-Za-z_][\w$]*')
+_PC_RE = re.compile(r'(^\.\w+|[#<>(,=+-])\s*\*')             # `*`: the address of the instruction, not a product
 _PROC_RE = re.compile(r'^\.proc\s+(\w+)$', re.IGNORECASE)     # a label, too
 # directives that use only the names behind them (a macro or `.include` can use every variable)
 _BYTES_RE = re.compile(r'\.(byte?|word|addr|dbyt|dword|res|asciiz|align|segment|code|data|rodata|bss|zeropage|(end)?(proc|scope)|(im|ex)port(zp)?)\b', re.IGNORECASE)
@@ -107,19 +108,39 @@ class Code:
         self.spelling: dict[str, str] = {}  # label → as it is written in the code
         self.opaque: set[str] = set()       # labels that can be entered from anywhere
         self._addresses: set[str] = set()   # names whose address is used
-        self._variables: set[str] = set()   # labels with their .res
         self.asm_calls = False              # an ASM block calls a routine
         self.jumped: set[str] = set()       # labels outside of an ASM block that its jumps and branches go to
         self.tables: dict[str, set[str]] = {}       # label of a jump table → the labels in it
         self.resolver = resolver
         self._scope = ''                    # last label that is not a cheap local one (@name)
         self._proc = ''
+        self._starts: list[int] = []        # nodes in `full` where a routine begins
         self._parse(lines)
-        # code that does not belong to the program can call these labels: their address is used, and no data follows them
-        self.entries = [i for i, (kind, val) in enumerate(self.full) if kind == 'label' and val in self._addresses - self._variables
-                        and next(v for k, v in self.full[i:] if k != 'label') not in (_BYTES, _DATA)]
+        self.entries = self._find_entries()
         # variables that can be reached through a pointer
         self.taken: frozenset[str] = frozenset(place[0] for place in map(resolver.resolve, self._addresses) if place)
+
+    # Places that code outside of the program can call: labels whose address is used.
+    def _find_entries(self) -> list[int]:
+        """Such an address can have an offset (`@jumps + 3`, `#<(*+9)`), so every place behind a jump of an ASM block up to the end of the routine is one,
+        too."""
+        found: set[int] = set()
+        for i, (_, val) in enumerate(self.full):
+            if val in self._addresses and self.is_code(i):          # (only a label is a name)
+                end = next((start for start in self._starts if start > i), len(self.full))
+                found |= {i, *(k + 1 for k in range(i, end - 1) if self._ends_asm(k) and self.is_code(k + 1))}
+        return sorted(found)
+
+    # True for an instruction of an ASM block that never continues with the next one.
+    def _ends_asm(self, i: int) -> bool:
+        """i: number in `full`."""
+        kind, val = self.full[i]
+        return kind == 'ins' and not val.proc and (val.op in _ENDS or val.op in _JUMPS)
+
+    # True when the node, or the first one behind labels, is code.
+    def is_code(self, i: int) -> bool:
+        """An instruction or a macro, no data and no place of a variable; i: number in `full`."""
+        return next(val for kind, val in self.full[i:] if kind != 'label') not in (_BYTES, _DATA)
 
     # Instruction, or None when the line is not a known 6502 / 65C02 instruction.
     def _instruction(self, idx: int, code: str, line: str, proc: str) -> Ins | None:
@@ -147,6 +168,8 @@ class Code:
         self.opaque.update(names)
         if address:
             self._addresses.update(names)
+            if _PC_RE.search(text):
+                self._addresses.add(self._proc)
 
     # One line of an ASM block.
     def _asm_line(self, inside: list[Node], idx: int, code: str, line: str) -> None:
@@ -206,13 +229,14 @@ class Code:
             elif LABEL_RE.match(code):
                 name, _, place = code.partition(':')            # (behind it there is only the .res of a variable)
                 self._scope = name
-                self._add('label', name.upper(), idx)
-                if place:
-                    self._variables.add(name.upper())
-                self.spelling[name.upper()] = name
-                table = ''
                 if not name.startswith('__ZAP_'):
                     self._proc = name.upper()
+                    self._starts.append(len(self.full))
+                self._add('label', name.upper(), idx)
+                if place:                                   # (what a program calls there is not known: machine code in an array)
+                    self._add('barrier', _DATA, idx)
+                self.spelling[name.upper()] = name
+                table = ''
             elif code.startswith('.word') and _TABLE_RE.fullmatch(self._scope.upper()):
                 self.tables.setdefault(self._scope.upper(), set()).update(_IDENT_RE.findall(code.removeprefix('.word').upper()))
                 self._add('barrier', _DATA, idx)
@@ -419,7 +443,7 @@ class Routines:
         self.system.keeps, self.system.reads = NONE, AXY
         self.system.looks_at = self.system.writes = code.taken
         self.system.wild = ('barrier', _MACRO) in code.full     # (a macro or `.include` can give it every address)
-        self._entries: dict[int, Routine] = {i: Routine() for i in code.entries}
+        entries = {i: Routine() for i in code.entries}
         self.unclear = Routine()        # a label that occurs twice, `scope::name`, `.proc name` of the user …
         self.unclear.give_up()
         self.unclear.needs_caller = True
@@ -428,9 +452,8 @@ class Routines:
             changed = False
             for name, routine in self.by_name.items():
                 changed |= self._summarise(self.flow.label_at[name], routine)
-            known = len(self._entries)
-            for i, routine in [*self._entries.items()]:
-                changed |= self._summarise(i, routine) or len(self._entries) > known
+            for i, routine in entries.items():
+                changed |= self._summarise(i, routine)
                 self.system.wild |= routine.wild
                 self.system.looks_at |= routine.looks_at
                 self.system.writes |= routine.writes
@@ -466,14 +489,10 @@ class Routines:
         return routine.summary() != before
 
     # The routine continues with code that does not belong to it.
-    def _leave(self, i: int, routine: Routine, known: bool, stack: tuple | None) -> None:
-        """i: the node; known: it goes to a place outside of the program, or to one whose address the program has taken.  When something is on the
-        stack, it can be the address behind the node (`*+5`)."""
+    def _leave(self, routine: Routine, known: bool, stack: tuple | None) -> None:
+        """known: it goes to a place outside of the program, or to one whose address the program has taken."""
         routine.odd = True
         routine.wild |= not known or stack is None or self.system.wild
-        if stack and self.flow.nodes[i + 1][1] is not _DATA:
-            self._entries.setdefault(i + 1, Routine())
-        routine.looks_at |= self.system.looks_at
         routine.writes |= self.system.writes
 
     # State where two paths meet.
@@ -493,7 +512,7 @@ class Routines:
         regs, stack, nz = state
         if self.flow.outside[i]:
             known = kind == 'ins' and (ins.op in _ENDS or ins.target.startswith('(') or self.code.resolver.is_number(ins.target))
-            self._leave(i, routine, known, stack)
+            self._leave(routine, known, stack)
         if kind != 'ins':
             routine.needs_caller |= kind == 'barrier'
             return state
@@ -512,7 +531,7 @@ class Routines:
                     nz.union(*(origin[r] for r in callee.nz_from)))
         if ins.op == 'RTS':
             if stack != ():                         # it can be a jump to an address that it has pushed
-                self._leave(i, routine, True, stack)
+                self._leave(routine, True, stack)
             routine.keeps &= frozenset(r for r in AXY if origin[r] == {r})
             routine.passes |= frozenset(r for r in AXY if r in origin[r])
             routine.reads |= AXY & NONE.union(*(origin[r] - {r} for r in AXY))      # returned in another register
@@ -616,7 +635,7 @@ class Routines:
         for i, ins in enumerate(instructions):
             if flow.outside[i] or ins is not None and ins.op == 'RTS' and not ins.proc:        # (in an ASM block it can be a jump)
                 reads[i] = outside
-            if ins is None or ins.op == 'JSR':
+            if ins is None:
                 continue
             if ins.mode == 'abs' and ins.key is not None:
                 if mem_rw(ins)[0]:

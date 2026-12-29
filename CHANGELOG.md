@@ -153,6 +153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `-O1`: a variable that a procedure changes was not read again behind `jsr` to a fixed address when the code there calls this procedure (its address was given to it, as to the operating
   system): `g = 1`, `jsr $0600`, `n = g`.
+- `-O1`: machine code in an array (`jsr _CODE` or `jmp _CODE` in an `asm` block) could change registers and variables without the program behind the call knowing it.
 - A call or a `volatile` variable in the index of an element was not evaluated when the comparison is known without the element: `a[f()] >= 0`, `a[f()] > 65535`.
 - Windows: the generated code on the standard output (without `-o`) and the messages are UTF-8, not in the code page of the system, where a comment with
   `✅` or `日` ended the compilation with an error; the name of a missing file is shown as it stands in the source.

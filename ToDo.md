@@ -1282,6 +1282,18 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
 - [x] (DONE 2026-12-20) The parser has the code for a list `{ … }` three times (`parse_init_value`, the initializer of a declarator, struct literals): one function (found 2026-12-20)
 - [x] (DONE 2026-12-20) The initializer of a constant array or struct is only checked when the code generator needs its data: a wrong value in an unused constant is not reported (found 2026-12-20)
 
+- [x] (DONE 2026-12-29: 13337 faults, 13099 noticed, 238 harmless, none left) (found 2026-12-29 by all planted faults of the tree of `0b9de133`: 13335 faults, 13062 noticed, 227 harmless) 46 faults that no test notices and 6 entries of
+    `harmless.lst` that a test notices now. One by one: a case, a simpler source, or an entry with the reason
+  - [x] (DONE 2026-12-29: 14 cases in `asm.zap`; `Code.is_code()`: no code behind a jump when data follow; three conditions without an effect removed) `asm_flow.py` (28): code that the program enters behind a jump to an unknown place (`_leave()`), what such code reads and changes, `update_needs()`
+  - [x] (DONE 2026-12-29: `Code._parse()`, `asm.zap:machine-code-in-an-array`) (bug, found 2026-12-29 while looking at them) `-O1`: machine code in a variable (`jsr _BUFFER` or `jmp _BUFFER` in an `asm` block, `byte buffer[20]`): the optimiser takes the label for the code
+        behind the variables, the start of the program, so the variables that the code in the array changes keep their old values
+  - [x] (DONE 2026-12-29: `arrays.zap:constants-deep-inside-of-an-index`, `expressions.zap:long-result-with-an-element-and-a-shifted-value`, 4 harmless) `codegen_expr.py` (11): `_without_constant()` / `split_index()`, `_may_overlap()`, numbers of labels
+  - [x] (DONE 2026-12-29: `builtins.zap:poke-through-a-pointer-beside-an-element-in-a-loop`, the others harmless) `codegen_loops.py` (2), `compiler_pipeline.py` (4), `compound_assign.py` (1): conditions of small arrays in loops, numbers of hidden names
+  - [x] (DONE 2026-12-29: removed, a case or `long-sums-in-time` notices them) Entries of `harmless.lst`: `CodeGen.folded` (3), `_plan_small`, `_gain_of_offset`, `constfold._simplified`
+  - [x] (DONE 2026-12-29: `Code._find_entries()`, `asm.zap:address-of-code-without-a-name`, `…:second-jump-of-a-table-of-jumps`) (bug of step 1 of the unused values, found 2026-12-29) `-O1`: unknown code can reach a place in an `asm` block that has no name: `lda #<(*+9)` / `sta _VECTOR`, `here = *`, and
+        `vector = @jumps + 3` with a table of `jmp`. What the code there changes is not known to the callers
+  - [ ] (idea, no bug) `(l << 24) >> 4` with 32 bits: all four bytes are shifted twice (28 instructions); `algebra.py` could make one shift and a mask of two shifts in different directions
+
 ## Follow-ups of optimisation C1 — indexed addressing of small arrays (2026-12-10)
 
 - [x] (REJECTED by the user 2026-12-14: an index is either BYTE or WORD and the two types are handled differently; a WORD index always counts with all 16 bits, also for a small array) WORD index into a small array (<= 256 B) still uses the TMP0 pointer path; could use the low byte in Y (changes only out-of-bounds behaviour)

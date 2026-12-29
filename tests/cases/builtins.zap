@@ -669,3 +669,23 @@ proc main()
 end
 ;; expect r = 3
 ;; code MAIN =0 LDY #\$FF
+
+;; case poke-through-a-pointer-beside-an-element-in-a-loop  rule: FN-7, FN-10, FOR-1
+; (p),Y needs Y in every round, so i * 2 does not wait in a hidden variable for wa[i]: the recorded size and speed say it
+;; expect ba = {51, 40, 48}
+word wa[20]
+byte ba[3], i
+byte ^p
+
+proc main()
+    for i = 0 to 20
+        wa[i] = i * 3
+    end
+    p = @ba
+    ba[0] = 9
+    ba[1] = 40
+    for i = 0 to 18
+        poke(@ba + 2, peek(p))
+        poke(p, low(wa[i]))
+    end
+end

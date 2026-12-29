@@ -1,5 +1,21 @@
 # Progress Tracker
 
+## All planted faults again: 46 without a test (2026-12-29)
+
+- All 13335 faults of the tree of `0b9de133`: 13062 noticed, 227 harmless, 46 noticed by nobody (28 of them in the code of the day before), and 6 entries of
+  `harmless.lst` that a test notices now. The numbers of 2026-12-27 were a little too good: the mistake of the measuring tool described below hid some of the 46.
+- A bug found while looking at them: a variable is a label with a `.res`, and for `jsr _CODE` with machine code in an array the optimiser went on behind the
+  `.res`, into the start of the program. So `n[1] = 5` behind the call stored what the code in the array had left in A. The place of a variable is data for the control flow now
+  (`Code._parse()`): what is called there is unknown code.
+- `Code.is_code()` is the one question whether code or data stand at a place. Data behind an `RTS` with an address on the stack (a table in an `asm` block, the
+  end of the program) counted as code with unknown effects before.
+- A gap of step 1 of the day before: code can be called by an address that is no name (`#<(*+9)`, `here = *`, `@jumps + 3` with a table of `jmp`), and what it changes was not known
+  to the callers. When the address of a routine or of a label is used, every place behind a jump of an `asm` block up to the end of the routine is an entry (`Code._find_entries()`); `*`
+  counts as the address of the routine in which it stands. That replaces the rule for an address on the stack in `Routines._leave()`.
+- Three conditions without an effect are gone (`Routines._leave()`, `Routines.__init__()`, `update_needs()`), each with a proof, not only because no test noticed them.
+- Now all 13337 faults: 13099 noticed, 238 harmless with their reason, none without a test.
+- 17 new cases. The faults of `_without_constant()` were no dead code either: `a[j - (v - 2)]`, `a[(j - 100) << 3]`, `a[900 + (w + 65000) * 2]`.
+
 ## Values that nobody uses, step 1: unknown code and calls with -O1 (2026-12-29)
 
 Request of the user: the last value of `I` behind the loop of `test_a()` in benchmarks.zap is stored, although nobody reads it.

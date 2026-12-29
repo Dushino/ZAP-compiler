@@ -3775,3 +3775,32 @@ end
 proc main()
     sums()
 end
+
+;; case long-result-with-an-element-and-a-shifted-value  rule: EXPR-17
+; The bytes of both go to the place of the result one after the other: it cannot be a part of them, so the recorded size has no detour
+;; expect r = {$03000007, $01050000}
+struct S
+    byte x
+    long m
+end
+
+long la[3], r[2]
+byte i
+S x
+
+func long joined()
+    return x.m << 24 | la[i]
+end
+
+func long masked()
+    return la[i] << 16 & $01FF0000
+end
+
+proc main()
+    i = 1
+    x.m = $12345603
+    la[1] = 7
+    r[0] = joined()
+    la[1] = $77770105
+    r[1] = masked()
+end

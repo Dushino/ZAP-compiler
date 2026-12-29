@@ -1238,3 +1238,523 @@ proc main()
     n = h
     h = 2
 end
+
+;; case machine-code-in-an-array  rule: BLOCK-7
+; What the program calls there is not known: it changes A and the variable whose address it contains
+;; expect n = {5, 5, 7}
+byte code[8]
+byte g, n[3]
+
+proc call_code()
+    asm
+        jsr _CODE
+    end
+end
+
+proc main()
+    code[0] = $A9                   ; LDA #7
+    code[1] = 7
+    code[2] = $8D                   ; STA g
+    code[3] = low(@g)
+    code[4] = high(@g)
+    code[5] = $60                   ; RTS
+    n[0] = 5
+    call_code()
+    n[1] = 5
+    n[2] = g
+end
+
+;; case jump-into-an-array-with-something-on-the-stack  rule: BLOCK-7
+; The code in the array takes A from the stack and stores it: PLA / STA g / RTS
+;; expect n = {5, 3}
+byte code[5]
+byte g, n[2]
+
+proc call_code()
+    asm
+        lda #3
+        pha
+        jmp _CODE
+    end
+end
+
+proc main()
+    code[0] = $68
+    code[1] = $8D
+    code[2] = low(@g)
+    code[3] = high(@g)
+    code[4] = $60
+    n[0] = 5
+    call_code()
+    n[1] = g
+    g = 0
+end
+
+;; case what-a-routine-behind-a-vector-calls  rule: BLOCK-7, PROG-7
+; Only `show`, called by `handler`, reads g; JMP and RTS lead there
+;; expect n = {5, 6}
+;; expect i = 2
+byte g, n[2], i = 0
+word vector
+
+proc show()
+    n[i] = g
+    i += 1
+end
+
+proc handler()
+    show()
+end
+
+proc call_vector()
+    asm
+        jmp (_VECTOR)
+    end
+end
+
+proc push_address()
+    asm
+        lda #>(_HANDLER-1)
+        pha
+        lda #<(_HANDLER-1)
+        pha
+        rts
+    end
+end
+
+proc main()
+    vector = @handler
+    g = 5
+    call_vector()
+    g = 6
+    push_address()
+    g = 1
+end
+
+;; case address-that-ca65-computes-in-a-routine-behind-a-vector  rule: BLOCK-7
+; `handler` changes an element whose place only the assembler knows
+;; expect n = {1, 7}
+byte a[4]
+byte n[2]
+word vector
+
+proc handler()
+    asm
+        OFFSET = 1
+        lda #7
+        sta _A+OFFSET*2
+    end
+end
+
+proc call_vector()
+    asm
+        jmp (_VECTOR)
+    end
+end
+
+proc main()
+    vector = @handler
+    a[2] = 1
+    n[0] = a[2]
+    call_vector()
+    n[1] = a[2]
+    a[2] = 0
+end
+
+;; case routine-that-takes-its-return-address-first  rule: BLOCK-7
+; What it does with the address in X and Y is not known, the assignment behind it counts nevertheless
+;; expect n = 9
+byte g, n
+
+proc aside()
+    asm
+        pla
+        tax
+        pla
+        tay
+        lda #9
+        sta _G
+        tya
+        pha
+        txa
+        pha
+    end
+end
+
+proc main()
+    g = 1
+    aside()
+    n = g
+    g = 0
+end
+
+;; case loop-that-pulls-the-return-address  rule: BLOCK-7
+; `leave` pulls three bytes of its own and its return address: it ends its caller, too, and g is 7 then
+;; expect n = 7
+byte g, n
+
+proc leave()
+    asm
+        ldx #3
+@push:  pha
+        dex
+        bne @push
+        ldx #5
+@pull:  pla
+        dex
+        bne @pull
+    end
+end
+
+proc inner()
+    g = 7
+    leave()
+    g = 8
+end
+
+proc main()
+    g = 0
+    inner()
+    n = g
+    g = 1
+end
+
+;; case jump-to-a-label-in-a-scope-of-ca65  rule: BLOCK-2, BLOCK-7
+; The place behind `tools::done` is not known to the compiler
+;; expect n = {9, 9}
+byte g, n[2]
+
+proc known()
+    asm
+        .scope tools
+done:   lda #9
+        sta _G
+        rts
+        .endscope
+    end
+end
+
+proc jump()
+    asm
+        jmp tools::done
+    end
+end
+
+proc main()
+    known()
+    n[0] = g
+    g = 1
+    jump()
+    n[1] = g
+    g = 0
+end
+
+;; case macro-that-makes-the-name-of-a-routine  rule: BLOCK-4, BLOCK-7
+; ca65 puts the name `_MAIN` together: no text of the program says that its address is used.  The vector leads to main() again
+;; expect n = 9
+byte g, n, second = 0
+word vector
+
+proc install()
+    asm
+        .macro set_vector name
+        lda #<.ident(.concat("_", name))
+        sta _VECTOR
+        lda #>.ident(.concat("_", name))
+        sta _VECTOR+1
+        .endmacro
+        set_vector "MAIN"
+    end
+end
+
+proc call_vector()
+    asm
+        jmp (_VECTOR)
+    end
+end
+
+proc main()
+    if second
+        g = 9
+        return
+    end
+    second = 1
+    install()
+    g = 1
+    call_vector()
+    n = g
+    g = 0
+end
+
+;; case code-behind-a-jump-whose-address-is-on-the-stack  rule: BLOCK-7
+; `handler` returns to the instruction behind the jump (`*+8` and `*+5` are the address in front of it)
+;; expect n = 2
+;; expect calls = 1
+byte g, n, calls = 0
+word vector
+
+proc handler()
+    calls += 1
+end
+
+proc both()
+    asm
+        lda #>(*+8)
+        pha
+        lda #<(*+5)
+        pha
+        jmp (_VECTOR)
+        inc _G
+    end
+end
+
+proc main()
+    vector = @handler
+    g = 1
+    both()
+    n = g
+    g = 0
+end
+
+;; case what-unknown-code-does-not-change  rule: BLOCK-7
+; -O1: behind each of the first three calls g has its known value.  Only `helper` and `increase` change it, and nothing leads there: they only stand
+; behind a jump and behind `handler`.  Data are behind the RTS of `pushed`, whose address is used, and `table` is no code either; `fixed` jumps to a number;
+; `count`, whose address is used, too, takes only its own value from the stack behind its jumps
+;; expect n = {5, 5, 5, 6}
+;; writes $0600
+;; code main =0 LD. _G\b
+;; only O1, 6502-O1
+byte g, n[4], calls = 0
+word vector
+
+proc handler() #asm
+    inc _CALLS
+    rts
+end
+
+func byte one()
+    return 1
+end
+
+proc count()
+    calls = one() + (calls && one())
+end
+
+proc increase()
+    asm
+        jsr helper
+    end
+end
+
+proc jump()
+    asm
+        jmp (_VECTOR)
+helper: inc _G
+        rts
+    end
+end
+
+proc pushed()
+    asm
+        pha
+        pla
+        lda #>(_HANDLER-1)
+        pha
+        lda #<(_HANDLER-1)
+        pha
+        rts
+        .byte 1, 2, 3
+    end
+end
+
+proc fixed()
+    asm
+        lda #<table
+        ldx #>_PUSHED
+        ldy #<_COUNT
+        jmp $0600
+table:  .byte 1, 2, 3
+    end
+end
+
+proc main()
+    poke($0600, $60)                ; RTS
+    vector = @handler
+    g = 5
+    jump()
+    n[0] = g
+    pushed()
+    n[1] = g
+    fixed()
+    n[2] = g
+    increase()
+    asm
+        lda _G
+        sta _N+3
+    end
+end
+
+;; case stores-that-no-called-routine-needs  rule: PROG-7
+; -O1: `first` is not reached through the pointer of `through`, and `plain` (with instructions of its own, but no jump) reads neither `first`
+; nor x, although the address of x is used: 90 and 91 are not stored, 5 and 6 are read behind the pointer
+;; expect n = {5, 6, 7}
+;; expect k = 3
+;; expect first = 2
+;; code main =0 #\$(5A|5B)\b
+;; code main =1 #\$05
+;; code main =1 #\$06
+;; only O1, 6502-O1
+byte first = 0
+byte x
+byte n[3]
+byte k = 0
+byte ^p
+
+proc through()
+    n[k] = p^
+    k += 1
+end
+
+proc plain()
+    while k != 3
+        k += 1
+    end
+    asm
+        lda #7
+        sta _N+2
+    end
+end
+
+proc main()
+    p = @x
+    first = 90
+    x = 5
+    through()
+    x = 6
+    through()
+    first = 91
+    x = 90
+    plain()
+    x = 1
+    first = 2
+end
+
+;; case value-for-a-routine-in-front-of-the-one-that-is-called  rule: PROG-7
+; -O1: `outer` needs g only for `inner`, which stands in front of it, and only in the second round of its loop
+;; expect n = {5, 6}
+byte g, n[2]
+
+proc inner(byte i)
+    n[i] = g
+end
+
+proc outer()
+    byte i
+    for i = 0 to 2
+        if i
+            inner(i - 1)
+        end
+        inner(i)
+    end
+end
+
+proc main()
+    g = 5
+    outer()
+    n[0] = g
+    g = 6
+    outer()
+    n[0] = 5
+    g = 1
+end
+
+;; case address-of-code-without-a-name  rule: BLOCK-7
+; `*` is the address of the instruction: the vector leads to `inc _G` behind the JMP, then to `inc _H` behind the RTS
+;; expect n = {2, 7}
+byte g, h, n[2]
+word vector
+
+proc store()
+    asm
+        sta _VECTOR
+        stx _VECTOR+1
+    end
+end
+
+proc install()
+    asm
+        lda #<(*+7)
+        ldx #>(*+5)
+        jmp _STORE
+        inc _G
+    end
+end
+
+proc install_other()
+    asm
+        lda #<here
+        sta _VECTOR
+        lda #>here
+        sta _VECTOR+1
+        rts
+        here = *
+        inc _H
+        inc _H
+    end
+end
+
+proc call_vector()
+    asm
+        jmp (_VECTOR)
+    end
+end
+
+proc main()
+    install()
+    g = 1
+    call_vector()
+    n[0] = g
+    install_other()
+    h = 5
+    call_vector()
+    n[1] = h
+    g = 0
+    h = 0
+end
+
+;; case second-jump-of-a-table-of-jumps  rule: BLOCK-7, ADDR-1
+; The address of the table plus 3: only `second` changes g
+;; expect n = {1, 9}
+;; expect h = 2
+byte g, h = 0, n[2]
+word vector
+
+proc first()
+    h += 2
+end
+
+proc second()
+    g = 9
+end
+
+proc jumps() #asm
+    jmp _FIRST
+    jmp _SECOND
+end
+
+proc call_vector()
+    asm
+        jmp (_VECTOR)
+    end
+end
+
+proc main()
+    vector = @jumps
+    g = 1
+    call_vector()
+    n[0] = g
+    vector = @jumps + 3
+    call_vector()
+    n[1] = g
+    g = 0
+end

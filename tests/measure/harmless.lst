@@ -25,6 +25,8 @@ asm_blocks.py | size_of | return _FAR if op in _ANY_SIZE else 0 if op.startswith
     An upper bound for the bytes of a line: more is right as well.
 asm_flow.py | Code._instruction | ins.target = self._label(ins.operand or '') | without operand 2 of 'or'
     A jump, a call and a branch always have an operand; the text is only there for the type checker.
+asm_flow.py | Routines.update_needs | bit = {key: 1 << n for n, key in enumerate(keys)} | 1 -> 2
+    Every key has one bit of its own, also when all of them are one place higher.
 ast_walker.py | expr_key | return tuple(expr_key(v) for v in node) | delete the statement
     Lists (arguments of calls, values of struct literals) never reach a key: a loop pointer or a byte-wise copy has no calls in its address.
 codegen_expr.py | <module> | _PART_OPERATIONS: dict[tuple[BinOp, int], tuple[int, int]] = {(BinOp.RSHIFT, 8): (1, 3), (BinOp.RSHIFT, 16): (2, 2), (BinOp.RSHIFT, 24): (3, 1), | 1 -> 2 #2
@@ -42,6 +44,8 @@ codegen_expr.py | CodeGen | _ZP_DISTANCE = 16       # label - distance in zero p
     A limit on the safe side: one byte more is possible, too, and gives shorter code.
 codegen_expr.py | CodeGen.__init__ | self._on_trial: bool = False                # the code is generated only to measure the temporaries | False -> True
     _measure_temporaries() always runs before the final code is generated, and it ends with False.
+codegen_expr.py | CodeGen.__init__ | self.label_id: int = 0 | 0 -> 1
+    The number only makes the names different; a program never depends on them.
 codegen_expr.py | CodeGen._as_multiple | if n is not None and 0 < (n if e.op == BinOp.MUL else 1 << min(n, 8)) < 256: | 0 -> 1
     A factor 1 or 0 is folded before.
 codegen_expr.py | CodeGen._as_multiple | if n is not None and 0 < (n if e.op == BinOp.MUL else 1 << min(n, 8)) < 256: | 8 -> 9
@@ -62,6 +66,8 @@ codegen_expr.py | CodeGen._contains_address | or isinstance(expr, Identifier) an
     Only saves work: without an address in it the sum is taken apart, and _static_address() gives None as well.
 codegen_expr.py | CodeGen._contains_address | return (isinstance(expr, StringLiteral) or isinstance(expr, UnaryExpr) and expr.op == UnOp.ADDROF | without operand 2 of 'and'
     Only saves work: without an address in it the sum is taken apart, and _static_address() gives None as well.
+codegen_expr.py | CodeGen._data_label | return self.array_literals.setdefault(tuple(data), (f"__ARRAY_DATA_{len(self.array_literals) + 1}", words))[0] | 1 -> 2
+    The number only makes the names different; a program never depends on them.
 codegen_expr.py | CodeGen._emit_add_const | low, high, down = abs(n) & 0xFF, abs(n) >> 8 & 0xFF, n < 0 | 0 -> 1
     n is not 0: _gen_step_assign() and the loops ask before.
 codegen_expr.py | CodeGen._emit_add_const | low, high, down = abs(n) & 0xFF, abs(n) >> 8 & 0xFF, n < 0 | Lt -> LtE
@@ -243,14 +249,12 @@ codegen_expr.py | CodeGen.can_link | before: int = 0x100 if sym is None or sym.a
 codegen_expr.py | CodeGen.can_link | return -before <= off < (sym.size if sym is not None else 0x8000) | 32768 -> 32769
     Constant data and texts, whose size is not looked up: exactly $8000 bytes behind the label lies only a byte of data that are longer
     than that, and there the linker as well as the program can compute the address.
-codegen_expr.py | CodeGen.folded | return expr | delete the statement
-    Only saves work: the parts of a folded expression are folded again, with the same result.
-codegen_expr.py | CodeGen.folded | waiting += [part.left, part.right] if isinstance(part, BinaryExpr) else [part.expr] if isinstance(part, UnaryExpr) else [] | delete the statement
-    Only saves work: the parts of a folded expression are folded again, with the same result.
-codegen_expr.py | CodeGen.folded | while waiting: | opposite condition
-    Only saves work: the parts of a folded expression are folded again, with the same result.
 codegen_expr.py | CodeGen.gen_value | if have < width == 4: | Lt -> LtE
     With 4 bytes in MATH0 _store_extended() emits nothing.
+codegen_expr.py | CodeGen.gen_vars_block | self.emit_equate(sym.asm_name(), f"${sym.const_value:0{2 * sym.type.width}X}") | 2 -> 3
+    More zeros in front of a number: ca65 looks at the value of an equate, not at its digits.
+codegen_expr.py | CodeGen.new_label | self.label_id += 1 | 1 -> 2
+    The number only makes the names different; a program never depends on them.
 codegen_expr.py | CodeGen.place_in_zeropage | if size > known.get(name, 0): | 0 -> 1
     Every temporary has at least 2 bytes.
 codegen_loops.py | <module> | _COST_INIT = 20 | 20 -> 21
@@ -270,8 +274,6 @@ codegen_loops.py | LoopCodegen._cost_of_moves | elif step is None or isinstance(
 codegen_loops.py | LoopCodegen._for_range | if step > 0 and end is not None: | Gt -> GtE
     The step 0 does not come here: as a constant step of a FOR loop it is an error (FOR-5), and an assignment i = i + 0 moves nothing
     (see the test before).
-codegen_loops.py | LoopCodegen._gain_of_offset | cost += weight * (min(2 * abs(step) * scale, 8) if in_register else _COST_OFFSET) | 8 -> 9
-    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
 codegen_loops.py | LoopCodegen._gain_of_offset | cost += weight * (product + 3) | 3 -> 4
     A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
 codegen_loops.py | LoopCodegen._gain_of_offset | others |= {1, 2} | 1 -> 2
@@ -301,8 +303,6 @@ codegen_loops.py | LoopCodegen._plan_loop | return [] | delete the statement
     planned without this early return either.
 codegen_loops.py | LoopCodegen._plan_small | if acc.small is not None and isinstance(acc.small[0], Identifier) and 1 < acc.small[1] < 256: | 256 -> 257
     A small array has at most 256 bytes: with elements of 256 bytes its only index is 0, and the offset i × 256 is 0 in 8 bits.
-codegen_loops.py | LoopCodegen._plan_small | if gain * passes > _COST_OFFSET: | Gt -> GtE
-    A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
 codegen_loops.py | LoopCodegen._plan_small | offset=LoopOffset(index, var, scale), page=0)) | 0 -> 1
     This entry stands only for its offset: its base and its key are never compared with those of an access, and of the page only "is
     not None" matters.
@@ -321,6 +321,8 @@ codegen_loops.py | LoopCodegen.location | return "yind", name, 0 | 0 -> 1
     The number behind 'yind' is not read: (name),Y has no offset, Y is loaded already.
 codegen_loops.py | LoopCodegen.location | return "yind", self._symbol(lp).asm_name(), 0 | 0 -> 1
     The number behind 'yind' is not read: (name),Y has no offset, Y is loaded already.
+codegen_loops.py | LoopCodegen.location | self.cg._emit_index_to_reg(lp.offset.variable, 1, "Y") | 1 -> 2
+    offset_of() recognises the hidden variable itself: _waiting_index() makes scale 1 of every scale.
 codegen_loops.py | LoopOffset | @dataclass(eq=False) | False -> True
     Offsets are compared with "in" only while they are planned: those of different loops have different index expressions (another
     place in the source).
@@ -338,11 +340,19 @@ compiler.py | <module> | main() | delete the statement
     Only when compiler.py runs as a program: the tests call main() themselves.
 compiler.py | main | sys.setrecursionlimit(20000) | 20000 -> 20001
     Reached only by a RecursionError: expressions have their own limit of nesting, and a program needs thousands of nested statements and minutes to get here (ToDo: the time of deep nesting); any large limit works.
+compiler_pipeline.py | _add_edge | return | delete the statement #2
+    Every class of locals has its own colours, so an edge between two classes forbids nothing; it only counts as a conflict for the order in which the locals get their colours, and every order is right.
 compiler_pipeline.py | _fill_default_args.default_value | elif values[key] is None and params[name][index].default_value is not None: | without operand 2 of 'and'
     A parameter without a default value raises in fill() at its first omitted argument, so no second request for it
     finds the value None that this test means (a default value that depends on itself).
 compiler_pipeline.py | _move_equates_up | if names.get(name, -1) > i: | 1 -> 2
     Line numbers are never negative, so -2 means "not found" as well.
+compiler_pipeline.py | _predeclare_for_loop_temps | count: int = 0 | 0 -> 1
+    The number only makes the names different; a program never depends on them.
+compiler_pipeline.py | _predeclare_for_loop_temps | hidden.name = declare_temp(r, "PTR" if is_pointer else "OFS", "BYTE", is_pointer=is_pointer, optional=True) | opposite condition
+    PTR and OFS only tell a reader of the assembly what the hidden variable is; its number makes the name unique.
+compiler_pipeline.py | _predeclare_for_loop_temps.declare_temp | count += 1 | 1 -> 2
+    The number only makes the names different; a program never depends on them.
 compiler_pipeline.py | _warn_recursion | by_statement.setdefault(id(node), (node, []))[1].append(local_id.split("::", 1)[1]) | 1 -> 2 #2
     A local id has exactly one "::" (ROUTINE::NAME): a split into two or three parts gives the same second part.
 compiler_pipeline.py | prioritize_for_zeropage | visit(_routine_stmts(r.ast), 0, r.symtab) | 0 -> 1
@@ -369,6 +379,8 @@ compound_assign.py | evaluate_targets_once.split | n += len(new) - 1 | 1 -> 2
     The rewritten statement is visited again: its hidden variables are locals whose address is not taken, nothing more is stored for it.
 compound_assign.py | evaluate_targets_once.split | n += len(new) - 1 | delete the statement
     The new statements are visited again: the hidden variables are locals whose address is not taken, nothing more is stored for them.
+compound_assign.py | evaluate_targets_once.split.declare | count += 1 | 1 -> 2
+    The number only makes the names different; a program never depends on them.
 constants.py | _subst | is_pointer: bool = expr.op == BinOp.ADD or expr.op == BinOp.SUB and right_pointer is None | without operand 2 of 'and'
     The difference of two constant pointers stays as it is written in the larger expression; the code generator computes the constant
     parts of an expression itself (_try_eval_const()).
@@ -381,8 +393,6 @@ constfold.py | _result | if value >= 0 or not complement: | GtE -> Gt
     The only complement with the value 0 is ~-1, whose width is that of -1, 8 bits: the same as the width of the value 0.
 constfold.py | _simplified | power: bool = n > 0 and n.bit_count() == 1 | Gt -> GtE
     0 has no bit that is set.
-constfold.py | _simplified | return replace(expr, right=replace(right, value=min(n, 32), width=width)) | 32 -> 33
-    Every count from 32 on gives 0.
 constfold.py | fitting_value | text = f"{value} does not fit in {kind} (-{top // 2 + 1} to {top})" if value < 0 else f"{value} (0x{value:X}) does not fit in {kind} (0-{top})" | 0 -> 1
     0 fits into every type, so a value that does not fit is never 0.
 constfold.py | fitting_value | text = f"{value} does not fit in {kind} (-{top // 2 + 1} to {top})" if value < 0 else f"{value} (0x{value:X}) does not fit in {kind} (0-{top})" | Lt -> LtE

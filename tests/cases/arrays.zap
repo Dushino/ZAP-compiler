@@ -1663,3 +1663,33 @@ proc main()
     r[7] = t[(i & 3) + (j + 200)]
 end
 ;; expect r = {48, 144, 47, 147, 153, 154, 203, 203}
+
+;; case constants-deep-inside-of-an-index  rule: ARR-8, EXPR-5
+; An index has 16 bits, its constants belong into the address, wherever they stand: 900 + (90 + 65000) * 2 is 65544, so element 8;
+; 40000 + 6400 * 4 is element 64
+;; expect r = {103, 32, 15, 8, 64}
+;; expect s = 4000
+byte a[300], r[5]
+word wa[6], s, w
+byte i, j
+volatile byte v
+
+proc main()
+    for w = 0 to 300
+        a[w] = low(w)
+    end
+    for i = 0 to 6
+        wa[i] = i * 1000
+    end
+    v = 3
+    i = 7
+    j = 104
+    r[0] = a[j - (v - 2)]
+    r[1] = a[(j - 100) << 3]
+    r[2] = a[(i - 2) * 3]
+    w = 90
+    r[3] = a[900 + (w + 65000) * 2]
+    w = 6400
+    r[4] = a[40000 + w * 4]
+    s = wa[v - 65535]
+end
