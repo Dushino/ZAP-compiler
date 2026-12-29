@@ -177,6 +177,21 @@ proc main()
 end
 ;; expect result = 9, data = 3
 
+;; case end-in-front-of-a-routine-that-does-nothing  rule: CALL-1, PROG-1
+; second() is only RTS, and first() goes on there: it needs no RTS of its own
+;; code first =0 \bRTS
+;; expect n = 1
+byte n = 0
+proc first()
+    n += 1
+end
+proc second(long d)
+end
+proc main()
+    first()
+    second(n)
+end
+
 ;; case constant-parameter-assigned  rule: CALL-25
 proc show(const byte n)
     n = 1

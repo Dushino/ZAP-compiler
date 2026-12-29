@@ -869,6 +869,20 @@ proc main()
 end
 ;; expect r1 = 7, r2 = $FA, r3 = $FD, r4 = $35, r5 = $12, r6 = $FF, r7 = $34, r8 = $F0
 
+;; case constant-of-a-routine-in-its-block  rule: BLOCK-6, CONST-4
+; Its name is a number, too, and not the place of a variable
+;; expect n = 8
+byte n = 3
+proc main()
+    const byte K = 5
+    byte x = n
+    asm
+        lda #_MAIN$K
+        sta _N
+    end
+    n = n + x
+end
+
 ;; case negative-constants-in-a-block  rule: CONST-4, TYPE-4
 ; Their names are numbers for the assembler with the bits of their type.
 const byte B = -1

@@ -186,8 +186,17 @@ Proposal, in this order (every step is useful alone):
     value in a register across a `jsr` to unknown code, and the variable shared its place with other locals
   - [x] (DONE 2026-12-29: `compile_program()`, `unused:static-variable-that-only-an-unused-value-reads`) (bug of step 2, found 2026-12-29 with a planted fault that nobody noticed) `static byte s = 45` that only a value reads which is left out (`x = s`, nobody reads x): s has no place
     any more, but the start of the program stores its initial value (`Symbol '_WORK$S' is undefined`). `gen_start()` runs in front of the pass
-- [ ] Step 3: the loops ask the same analysis: no last value of the variable behind a `for` loop (`_gen_countdown()`, `ForRange.final`) when it is not live there, and a variable with
+- [x] (DONE 2026-12-29: `ForStmt.needs_last`, `Storage.leave_out_unused()`, 11 cases in `unused.zap`) (approved by the user, 2026-12-29) Step 3: the loops ask the same analysis: no last value of the variable behind a `for` loop (`_gen_countdown()`, `ForRange.final`) when it is not live there, and a variable with
       no access left gets no place
+  - [x] (DONE 2026-12-29: `regopt._mem_before_block()`; the same for the read of a volatile variable) (found 2026-12-29 with step 3) `-O1`: in front of every `asm` block all variables count as needed: the counter of a loop that nobody reads any more is stored in every pass
+        when a block follows (`interrupts:variables-only-a-handler-uses`). A block of known instructions reads only what it names, what a pointer reaches and what its calls read
+  - [x] (DONE 2026-12-29: `regopt._mem_before()`) (found 2026-12-29 with step 3) `-O1`: `LDA (pa,X)` with an array of pointers counts as reading every variable, not only the pointers and what they can point to
+  - [x] (DONE 2026-12-29: 7 cases, `Symbol.has_place` replaced by the rule of `Storage.leave_out_unused()`) (found 2026-12-29 by all planted faults of the tree of step 3) 8 faults that
+        no test notices any more: six conditions that programs with unused values had shown, two for hidden pointers without room in zero page
+  - [ ] (bug, older than step 2, found 2026-12-29 with planted faults that nobody noticed) a local variable that an `asm` block of **another** routine names (`lda _MAIN$X` in `reader()`)
+        can share its place with other variables of its routine and of the routines that are called: the block reads a wrong value. When only the block uses it, it is removed
+        (`Symbol '_MAIN$X' is undefined`), against KNOWN_LIMITATIONS ("names that occur in an asm block count as used")
+  - [ ] (idea, 2026-12-29) `-O1`: `TYA / CLC / ADC #2 / TAY` → `INY / INY` when nobody needs A, C and V behind it (tried: better in some programs, 2 bytes worse in one)
 - [ ] Step 4: global variables that are only written (not exported, no `#KEEP`, address not taken, not in an ASM block, not volatile): the stores and the variable go, as in step 2
 - [ ] Step 5: a call whose result is not used and whose routine has no effect goes; a parameter that is never read is not loaded by the callers (not for routines with a taken address or
       with an exported name)

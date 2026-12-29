@@ -200,12 +200,6 @@ class Symbol:
         """Local variables can share it."""
         return self.shared_slot or self.asm_name()
 
-    # False for a hidden pointer of a loop that found no room in zero page: it is not used.
-    @property
-    def has_place(self) -> bool:
-        """Every other variable is in BSS then."""
-        return self.in_zeropage or not (self.is_loop_pointer and self.type.is_pointer)
-
     # True when its place is outside of the zero page however much room is there.
     @property
     def always_outside(self) -> bool:

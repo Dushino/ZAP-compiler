@@ -707,8 +707,8 @@ values of the index: `big[i + 300]` in `for i = 0 to 100` is `LDA big+300,Y` wit
 ##### Loops That Only Count
 
 When the code of the body does not need the loop variable (it is unused, or only an index that a
-hidden pointer follows) and there is no `break`, the variable holds the number of the remaining
-passes and counts down. Behind the loop it gets the value that it would have:
+hidden pointer follows), the variable holds the number of the remaining passes and counts down. When a
+statement behind the loop reads it, it gets the value that it would have, and there must be no `break`:
 
 ```zap
 word wa[300]
@@ -2338,6 +2338,9 @@ _MAIN$X                 = __LVSLOT_1
 _MAIN$Y                 = __LVSLOT_2
 _DRAW$COLOR             = __LVSLOT_2
 ```
+
+A variable that the finished code does not use has no alias, and a slot without variables no memory: with `-O1` many local variables are
+only in registers. The line `; ZP usage` counts what is left.
 
 ### Zero Page Prioritization
 

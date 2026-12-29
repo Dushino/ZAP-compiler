@@ -401,3 +401,347 @@ end
 proc main()
     work()
 end
+
+;; case last-value-of-the-variable-of-a-loop  rule: PROG-11, FOR-10
+; Nobody reads i behind the first loop: its last value is not stored; the second one is read
+;; expect a = {0, 0, 0, 9}
+;; expect n = 501
+;; code first =0 LDA #\$F5
+;; code second >=1 LDA #\$F5
+byte a[4] = {0, 0, 0, 0}
+word n
+
+proc first()
+    word i
+    for i = 1 to 501
+        a[3] = 9
+    end
+end
+
+proc second()
+    word i
+    for i = 1 to 501
+        a[3] = 9
+    end
+    n = i
+end
+
+proc main()
+    first()
+    second()
+end
+
+;; case loop-with-break-that-counts-down  rule: PROG-11, FOR-10
+; Behind the first loop nobody reads i, so it can count the remaining passes; behind the second one i is 7 - 1 = 6 or, without BREAK, 100
+;; expect m = 7, last = 6, whole = 100
+;; code first >=1 \bDE[CXY]\b
+;; code second =0 \bDE[CXY]\b
+byte m = 0, last, whole
+
+proc first(byte limit)
+    byte i
+    for i = 0 to 100
+        m += 1
+        if m == limit
+            break
+        end
+    end
+end
+
+func byte second(byte limit)
+    byte i
+    byte passes = 0
+    for i = 0 to 100
+        passes += 1
+        if passes == limit
+            break
+        end
+    end
+    return i
+end
+
+proc main()
+    first(7)
+    last = second(7)
+    whole = second(200)
+end
+
+;; case last-value-read-in-the-next-round  rule: PROG-11, FOR-10
+; i is read in front of the loop that sets it: 5, then 10 and 10; the value behind the last round is not needed, but it is the same code
+;; expect sum = 25, rounds = 30
+word sum = 0
+byte rounds = 0
+
+proc main()
+    byte i = 5, k
+    for k = 0 to 3
+        sum += i
+        for i = 0 to 10
+            rounds += 1
+        end
+    end
+end
+
+;; case loops-with-variable-bounds-without-a-last-value  rule: PROG-11, FOR-1, FOR-3
+; up(n) and down(n) run n times, between(n) from 3 to n; the word loops, too; with the bounds 0 and 3 no loop runs
+;; expect ups = 260, downs = 260, betweens = 252, words = 1300, back = 1300
+word ups = 0, downs = 0, betweens = 0, words = 0, back = 0
+
+proc up(byte n)
+    byte i
+    for i = 0 to n
+        ups += 1
+    end
+end
+
+proc down(byte n)
+    byte i
+    for i = n to 0 step -1
+        downs += 1
+    end
+end
+
+proc between(byte n)
+    byte i
+    for i = 3 to n
+        betweens += 1
+    end
+end
+
+proc wide(word n)
+    word i
+    for i = 0 to n
+        words += 1
+    end
+end
+
+proc wide_down(word n)
+    word i
+    for i = n to 0 step -1
+        back += 1
+    end
+end
+
+proc main()
+    up(0)
+    up(5)
+    up(255)
+    down(0)
+    down(5)
+    down(255)
+    between(0)
+    between(3)
+    between(255)
+    wide(0)
+    wide(300)
+    wide(1000)
+    wide_down(0)
+    wide_down(300)
+    wide_down(1000)
+end
+
+;; case local-variables-that-are-only-in-registers  rule: PROG-11
+; i and p of work() need no memory with -O1; total does, an asm block names it
+;; only O1, 6502-O1
+;; expect n = 10, m = 45
+;; writes $D01A
+;; code * =0 _WORK\$
+;; code * =1 __LVSLOT_\d+:
+;; code * =1 _NAMED\$TOTAL\s*=
+byte n = 0, m
+
+proc work(byte p)
+    byte i
+    n = p
+    for i = 0 to 10
+        poke($D01A, p)
+    end
+end
+
+proc named()
+    byte total
+    total = 45
+    asm
+        lda _NAMED$TOTAL
+        sta _M
+    end
+end
+
+proc main()
+    work(10)
+    named()
+end
+
+;; case counter-in-front-of-an-asm-block  rule: PROG-11, BLOCK-7
+; The block does not name i: its low byte stays in a register. In the second procedure the block reads the counter behind the loop (100 = $64), in the
+; third one it calls a procedure that reads count (10 passes of 1), in the last one it reads x through a pointer (3 + 4 * 2)
+;; only O1, 6502-O1
+;; expect m = 44, last = 100, twice = 20, far = 11
+;; code quiet =0 ST[AXY] _QUIET\$I$
+byte m = 0, last, twice, far, count
+
+proc quiet()
+    word i
+    for i = 0 to 300
+        m += 1
+    end
+    asm
+        nop
+    end
+end
+
+proc named()
+    byte i
+    for i = 0 to 100
+    end
+    asm
+        lda _NAMED$I
+        sta _LAST
+    end
+end
+
+proc double()
+    twice = count * 2
+end
+
+proc calling()
+    byte i
+    count = 0
+    for i = 0 to 10
+        count += 1
+    end
+    asm
+        jsr _DOUBLE
+    end
+    count = 0
+end
+
+proc through_a_pointer()
+    byte i, x = 3
+    byte ^p
+    p = @x
+    for i = 0 to 4
+        x += 2
+    end
+    asm
+        ldy #0
+        lda (_THROUGH_A_POINTER$P),y
+        sta _FAR
+    end
+    x = 0
+end
+
+proc main()
+    quiet()
+    named()
+    calling()
+    through_a_pointer()
+end
+
+;; case counter-in-front-of-a-volatile-variable  rule: PROG-11, VOL-1
+; Reading a volatile variable does not need the counter; x can be read by what stands at the address in p
+;; only O1, 6502-O1
+;; expect m = 44, n = 7
+;; code main =0 ST[AXY] _MAIN\$I$
+byte m = 0, n
+volatile byte reg = 7
+
+proc main()
+    word i
+    for i = 0 to 300
+        m += 1
+    end
+    n = reg
+end
+
+;; case pointers-in-an-array-and-the-variables-behind-them  rule: PROG-11, ARR-1, PTR-1
+; Every store that a pointer of the array can reach stays, and the pointers; the counter of the loop in front of them is not stored
+;; only O1, 6502-O1
+;; expect got = 6, other = 9
+;; code main =0 ST[AXY] _MAIN\$I$
+byte got, other
+
+proc main()
+    byte ^gp[3] #ZP
+    word i
+    byte k = 1
+    byte x = 5, y = 8
+    gp[1] = @x
+    gp[2] = @y
+    for i = 0 to 300
+        k = 1
+    end
+    x = 6
+    y = 9
+    got = gp[k]^
+    other = gp[k + 1]^
+    x = 0
+    y = 0
+end
+
+;; case variable-that-only-a-macro-reads  rule: PROG-11, BLOCK-7
+; The block with the macro does not show what it reads
+;; only O1, 6502-O1
+;; expect n = 100
+byte n
+
+proc main()
+    byte i
+    asm
+        .macro take
+        lda _MAIN$I
+        sta _N
+        .endmacro
+    end
+    for i = 0 to 100
+    end
+    asm
+        take
+    end
+end
+
+;; case variable-that-a-block-reads-behind-a-jump  rule: PROG-11, BLOCK-7
+; The first block goes to a label of the second one, which reads the counter; the assignment between them does not run
+;; only O1, 6502-O1
+;; expect n = 100
+byte n
+
+proc main()
+    byte i
+    for i = 0 to 100
+    end
+    asm
+        jmp there
+    end
+    i = 7
+    asm
+    there:
+        lda _MAIN$I
+        sta _N
+    end
+end
+
+;; case elements-of-a-local-array-read-with-an-index  rule: PROG-11, ARR-1
+; The index decides which one is read: all values are stored; b is not read
+;; expect n = 6
+;; expect w = 700
+;; code pick =0 _PICK\$B
+byte n
+word w
+
+proc pick(byte i)
+    byte a[3], b
+    word c[2]
+    b = 9
+    a[0] = 5
+    a[1] = 6
+    a[2] = 7
+    c[0] = 600
+    c[1] = 700
+    n = a[i]
+    w = c[i]
+end
+
+proc main()
+    pick(1)
+end

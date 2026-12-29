@@ -37,7 +37,7 @@ class _Walk:
     def __init__(self, own: _Names, shared: _Names, has_effect: Callable[[Expr], bool]) -> None:
         """own: variables that end with the routine; shared: those that others can read."""
         self.known, self.shared, self.has_effect = own | shared, shared, has_effect
-        self.stored: set[int] = set()       # assignments whose value is read
+        self.stored: set[int] = set()       # assignments whose value is read, FOR loops whose variable is read behind them
         self.runs: set[int] = set()         # assignments and IF statements that do something
         self.unset: dict[int, _Names] = {}  # loop → variables that are not needed where it begins
 
@@ -86,6 +86,8 @@ class _Walk:
             while not (first := self.block(st.body, test, live, test)) <= test:
                 test |= first
             self.unset[id(st)] = self.known - test
+            if st.var.name in live or st.var.name not in self.known:
+                self.stored.add(id(st))
             return test - {st.var.name} | self._uses(st.start)
         if isinstance(st, SwitchStmt):
             # a branch without BREAK continues with the next one; without DEFAULT no branch needs to run
@@ -124,7 +126,9 @@ class _Walk:
                 continue
             if isinstance(st, AssignStmt) and id(st) not in self.stored and isinstance(st.rhs, CallExpr):
                 st = CallStmt(st.rhs.name, st.rhs.args, st.line, st.col, st.filename)
-            elif isinstance(st, (WhileStmt, RepeatUntilStmt, ForStmt)):
+            elif isinstance(st, ForStmt):
+                st = replace(st, unset=self.unset[id(st)], needs_last=id(st) in self.stored)
+            elif isinstance(st, (WhileStmt, RepeatUntilStmt)):
                 st = replace(st, unset=self.unset[id(st)])
             new.append(map_bodies(st, self.result))
         return new

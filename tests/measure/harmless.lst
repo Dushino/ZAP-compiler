@@ -27,8 +27,6 @@ asm_flow.py | Code._instruction | ins.target = self._label(ins.operand or '') | 
     A jump, a call and a branch always have an operand; the text is only there for the type checker.
 asm_flow.py | Routines.update_needs | bit = {key: 1 << n for n, key in enumerate(keys)} | 1 -> 2
     Every key has one bit of its own, also when all of them are one place higher.
-ast_walker.py | expr_key | return tuple(expr_key(v) for v in node) | delete the statement
-    Lists (arguments of calls, values of struct literals) never reach a key: a loop pointer or a byte-wise copy has no calls in its address.
 codegen_expr.py | <module> | _PART_OPERATIONS: dict[tuple[BinOp, int], tuple[int, int]] = {(BinOp.RSHIFT, 8): (1, 3), (BinOp.RSHIFT, 16): (2, 2), (BinOp.RSHIFT, 24): (3, 1), | 1 -> 2 #2
     The number of bytes is limited by other values as well: there are never more than four.
 codegen_expr.py | <module> | _PART_OPERATIONS: dict[tuple[BinOp, int], tuple[int, int]] = {(BinOp.RSHIFT, 8): (1, 3), (BinOp.RSHIFT, 16): (2, 2), (BinOp.RSHIFT, 24): (3, 1), | 2 -> 3 #2
@@ -52,8 +50,6 @@ codegen_expr.py | CodeGen._as_multiple | if n is not None and 0 < (n if e.op == 
     1 << 8 is too large already.
 codegen_expr.py | CodeGen._as_multiple | if n is not None and 0 < (n if e.op == BinOp.MUL else 1 << min(n, 8)) < 256: | Lt -> LtE
     A factor 1 or 0 is folded before.
-codegen_expr.py | CodeGen._byte_source_operands | self._expr_has_calls(target) or not self._bytes_can_be_moved(target, [value], width)): | without operand 1 of 'or'
-    Only the order in which the parts of one statement are evaluated changes; the reference leaves it open, as in C (EXPR-23).
 codegen_expr.py | CodeGen._can_read_late | if name is None or terms or label in self.volatile_labels: | without operand 2 of 'or'
     Only the order in which the parts of one statement are evaluated changes; the reference leaves it open, as in C (EXPR-23).
 codegen_expr.py | CodeGen._can_read_late | if name is None or terms or label in self.volatile_labels: | without operand 3 of 'or'
@@ -369,8 +365,6 @@ compiler_pipeline.py | prioritize_for_zeropage.visit | inside: int = 10 ** min(d
     a loop still counts much more than one outside).
 compiler_pipeline.py | prioritize_for_zeropage.visit | inside: int = 10 ** min(depth + loop, 3) | 3 -> 4
     Only uses inside of four or more nested loops count more; the cap only keeps the numbers small.
-compound_assign.py | _Target._root_is_volatile | return False | False -> True
-    A root that is no variable is a call (f()^, f()[i]): storing the value behind it instead of the result of the call gives the same value, the call is evaluated once either way.
 compound_assign.py | _Target._variable_changes | return False            # only recursion can change it (also a static one), and that would change the hidden variable, too | delete the statement
     may_write() then answers for the local: only in a recursive routine it says yes, and there the hidden variable is a local that the recursive call overwrites, too (locals are not on a stack; the compiler warns).
 compound_assign.py | evaluate_targets_once | count = 0 | 0 -> 1
@@ -383,9 +377,6 @@ compound_assign.py | evaluate_targets_once.split | n += len(new) - 1 | delete th
     The new statements are visited again: the hidden variables are locals whose address is not taken, nothing more is stored for them.
 compound_assign.py | evaluate_targets_once.split.declare | count += 1 | 1 -> 2
     The number only makes the names different; a program never depends on them.
-constants.py | _subst | is_pointer: bool = expr.op == BinOp.ADD or expr.op == BinOp.SUB and right_pointer is None | without operand 2 of 'and'
-    The difference of two constant pointers stays as it is written in the larger expression; the code generator computes the constant
-    parts of an expression itself (_try_eval_const()).
 constants.py | _subst | return result, None | delete the statement
     Only time: the value of a part is computed again on every level (2 s instead of 0.2 s for a sum with 1000 operators), with the same
     result.
@@ -495,8 +486,6 @@ symbols.py | StructInfo | @dataclass(frozen=True) | True -> False
     Frozen only forbids changes; nothing changes a struct description or uses it as a key.
 symbols.py | Symbol | export: bool = False                    # #EXPORT | False -> True
     Read only for global variables, which sema.py creates with the value of the declaration.
-symbols.py | Symbol | is_keep: bool = False                   # #KEEP: stays without a use | False -> True
-    Read only for variables of the user, which sema.py creates with the value of the declaration.
 symbols.py | Symbol | zp_priority: int = 0                    # how often it is used, weighted by loops: the order in which zero page is given out | 0 -> 1
     One more for every variable: the order is the same.
 tokenizer.py | Tokenizer._read_number | if kind == "dec" and len(digits.lstrip("0")) > 10 or (value := int(digits, {"hex": 16, "bin": 2, "dec": 10}[kind])) > 0xFFFFFFFF: | 10 -> 11

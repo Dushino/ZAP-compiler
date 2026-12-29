@@ -4185,7 +4185,7 @@ proc unused_values(byte a)
     x = a + 1
     y = x * 3           ; not computed: nobody reads y
     y = next()          ; the call stays, y is not stored
-    for i = 0 to 10     ; the loop stays, it can be a delay
+    for i = 0 to 10     ; the loop stays (it can be a delay), but i does not get its last value 10
         x += 1
     end
     result = x

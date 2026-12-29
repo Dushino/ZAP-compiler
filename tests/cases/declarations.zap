@@ -640,6 +640,31 @@ proc main()
 end
 ;; expect r = 30
 
+;; case initial-value-of-an-array-that-gets-another-one-first  rule: DECL-9, ARR-22
+; Nobody reads the initial values of a, but they must not get into the place of b, which is read later
+;; expect n = {2, 5}
+byte n[2], g = 1, second[3] = {4, 5, 6}
+proc main()
+    byte b[3] = {1, 2, 3}
+    byte a[3] = {7, 8, 9}
+    n[0] = b[g]
+    a = second
+    n[1] = a[g]
+end
+
+;; case copy-of-an-array-that-nobody-reads-behind-it  rule: ARR-22
+; The second copy into a must not get into the place of b
+;; expect n = {4, 2}
+byte n[2], first[3] = {1, 2, 3}, second[3] = {4, 5, 6}, g = 0
+proc main()
+    byte a[3], b[3]
+    a = second
+    n[0] = a[g]
+    b = first
+    a = second
+    n[1] = b[g + 1]
+end
+
 ;; case value-missing-without-default  rule: DECL-11
 byte r
 proc check(byte n)

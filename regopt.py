@@ -48,7 +48,7 @@ import bisect
 import re
 from typing import Any, Collection, Mapping, cast
 
-from asm_flow import STORE_RUN, Code, Facts, Flow, LoopPass, Routine, Routines, effects, needed_before, register_liveness, stores_only
+from asm_flow import STORE_RUN, AsmBlock, Code, Facts, Flow, LoopPass, Routine, Routines, effects, needed_before, register_liveness, stores_only
 from asm_model import (ALL, BRANCH_FLAG, NZ, ON_A_OPS, STORE_OPS, VOLATILE_MARK, Ins, Resolver, is_imm, mem_rw,
                        split_instruction, use_def)
 
@@ -397,18 +397,27 @@ class _Optimizer:
         elif k is not None:
             mi = (True, mi[1] | {k}) if mi[0] else (False, mi[1] - {k})
         elif ins.mode in ('ind', 'indx', 'indy'):
-            if ins.key is None or ins.mode == 'indx':
+            if ins.key is None:
                 return _ALL_MEM
-            # the pointer, and what it can point to
-            mi = _mem_union(mi, (False, frozenset({ins.key, (ins.key[0], ins.key[1] + 1)})))
+            # the pointer (one of an array of pointers), and what it can point to
+            pointer = (c for c in self.all_keys if c[0] == ins.base) if ins.mode == 'indx' else (ins.key, (ins.key[0], ins.key[1] + 1))
+            mi = _mem_union(mi, (False, frozenset(pointer)))
             if reads:
                 mi = _mem_union(mi, (False, self.taken_keys))
         elif reads:
             if ins.base is not None:        # an element: every element of the array
                 mi = _mem_union(mi, (False, frozenset(c for c in self.all_keys if c[0] == ins.base)))
             else:
-                mi = _mem_union(mi, (True, self.temporaries))       # a volatile variable: an interrupt may want the others
+                mi = _mem_union(mi, (False, self.taken_keys))       # a volatile variable or an address without a name
         return mi
+
+    # Variables live in front of an ASM block from those live behind it.
+    def _mem_before_block(self, block: AsmBlock, mo: tuple[bool, frozenset]) -> tuple[bool, frozenset]:
+        """What its instructions read, a macro reads all of them (behind an unknown block, which can go anywhere, all are live)."""
+        for kind, val in block.inside:
+            if kind != 'label':
+                mo = _mem_union(mo, self._mem_before(val, _NO_MEM) if kind == 'ins' else _ALL_MEM)
+        return mo
 
     # Registers, flags and variables live in front of an instruction whose liveness behind it is known.
     def _live_before(self, ins: Ins) -> tuple[frozenset[str], tuple[bool, frozenset]]:
@@ -470,8 +479,7 @@ class _Optimizer:
             if mo != mem_out[i]:
                 mem_out[i] = mo
                 work.update(dict.fromkeys(ends_of.get(i, ())))
-            # (an ASM block may read any variable)
-            mi = _ALL_MEM if kind == 'barrier' else self._mem_before(val, mo) if kind == 'ins' else mo
+            mi = self._mem_before_block(val, mo) if kind == 'barrier' else self._mem_before(val, mo) if kind == 'ins' else mo
             if mi != mem_in[i]:
                 mem_in[i] = mi
                 work.update(dict.fromkeys(flow.preds[i]))

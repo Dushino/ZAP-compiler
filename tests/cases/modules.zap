@@ -1774,7 +1774,34 @@ proc main()
     end
 end
 ;; expect hot = 88
-;; code * =1 LVSLOT_\d+:
+;; code * =0 _FOR_PTR
+
+;; case loop-without-room-in-a-routine-whose-address-is-used  rule: PROG-2, ADDR-8
+; Its variables share no places, and the hidden pointer that found no room in the zero page gets no memory at all
+;; flags -ZPSTART 0xFA
+;; code * =0 _FOR_PTR
+;; expect first = 1, last = 1, sum = 88
+byte big[600]
+byte first, last, sum = 0
+word vector = @fill
+proc fill()
+    word i
+    for i = 0 to 600
+        big[i] = 1
+        sum += 1
+    end
+end
+proc main()
+    asm
+        jsr @call
+        jmp @done
+    @call:
+        jmp (_VECTOR)
+    @done:
+    end
+    first = big[0]
+    last = big[599]
+end
 
 ;; case left-out-statements-at-the-beginning  rule: PROG-1
 byte n = 1

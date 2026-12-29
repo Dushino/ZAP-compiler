@@ -315,8 +315,8 @@ The order follows the risk: first where there is no model today.
       Conditions 1 (340 of 340 rules), 2 (0 of 243 messages without a test: 21 new cases, 26 internal states are asserts), 3
       (1025 cases confirmed by the interpreter; the others contain assembler or depend on an address, the order of evaluation or a
       limit of the compiler), 5 and 6 hold. Condition 4 did not hold then: about 80 % of a sample of planted faults were noticed.
-      It holds since 2026-12-27 (12 parts, ToDo.md). On 2026-12-29: of all 13337 faults that can be planted (without `ast_nodes.py`, declarations only)
-      13099 are noticed, 238 are in `tests/measure/harmless.lst` with their reason; every `make certify` tries another sample of 300.
+      It holds since 2026-12-27 (12 parts, ToDo.md). On 2026-12-29: of all 13441 faults that can be planted (without `ast_nodes.py`, declarations only)
+      13206 are noticed, 235 are in `tests/measure/harmless.lst` with their reason; every `make certify` tries another sample of 300.
 
 ## 5. Rules for the time in between
 

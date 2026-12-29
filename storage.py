@@ -15,6 +15,7 @@ see compiler_pipeline.share_locals_liveness).  Behind the temporaries of the com
 
 Everything else is in BSS: arrays, structs, variables with #BSS and what found no room."""
 
+import re
 from dataclasses import dataclass, field
 from typing import Iterable
 
@@ -23,6 +24,7 @@ from symbols import Symbol
 
 _END = 256                                      # of the zero page
 _SHARED, _FORCED, _POINTER, _POINTERS, _SCALAR, _LOOP, _BSS = range(7)
+_EQUATE = re.compile(r"(\S+)\s*= (__LVSLOT_\d+)")          # a variable in a shared place, see CodeGen.emit_equate()
 _TITLES = ("Shared places of local variables", "Byte variables", "Word variables", "Long variables", "Struct variables",
            "Pointers", "Arrays of pointers", "Arrays")
 
@@ -96,10 +98,18 @@ class Storage:
             complete = complete and (fits or rank == _BSS)
         return complete
 
+    # Leave out the local variables in shared places that the finished code does not use: their equates, and places without a variable.
+    def leave_out_unused(self, code: list[str]) -> None:
+        """Such a variable is only in registers, or nobody needs its value.  A hidden pointer that found no room in zero page is not used."""
+        used = set(re.findall(r"[\w$]+", "\n".join(line for line in code if not _EQUATE.fullmatch(line)).upper()))
+        code[:] = [line for line in code if not (equate := _EQUATE.fullmatch(line)) or equate[1] in used]
+        used |= {equate[2] for equate in map(_EQUATE.fullmatch, code) if equate}
+        self.places = [p for p in self.places if p.label in used or not (p.symbols[0].shared_slot or p.symbols[0].is_loop_pointer)]
+
     # The variables in the zero page and those in BSS: (.res lines, .res lines).
     def lines(self, temporaries: int) -> tuple[list[str], list[str]]:
         """temporaries: the bytes that the finished code needs."""
-        outside = [p for p in self.places if not p.symbols[0].in_zeropage and any(s.has_place for s in p.symbols)]
+        outside = [p for p in self.places if not p.symbols[0].in_zeropage]
         inside = [p for p in self.places if p.symbols[0].in_zeropage]
         used, room = temporaries + sum(p.size for p in inside), _END - self.zp_start
         if used > room:

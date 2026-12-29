@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Values that nobody reads are not computed**, with and without `-O1`: an assignment to a variable that gets another value, or whose routine ends, before anybody reads it, is left out with
   the computation. Calls, `peek()` and reads of `volatile` data in it happen all the same. The examples are a quarter shorter (with `-O1` 8 %). A program that measures the speed of a computation
   has to use the result, or put `#KEEP` behind the variable.
+- A `for` loop whose variable nobody reads behind it does not compute the last value of the variable, and can count down also when it has a `break`.
+- `-O1`: local variables that are only in registers need no memory in zero page (or BSS); the examples use 186 instead of 224 bytes of it.
+- `-O1`: the read of a `volatile` variable or a port, an element behind a pointer in an array of pointers and an `asm` block no longer keep the values of all other variables, only those
+  that can be read there.
 - **Constants are computed by the compiler wherever they stand.** The programs of the test suite, which are full of such expressions,
   are 4.1 % shorter and 1.9 % faster (with `-O1` 2.8 % and 1.6 %), the examples 0.7 % shorter. No value changes.
   - In an index they become a part of the address, for every kind of index, element and dimension: `a[v - 4]` with a `volatile` variable, `wa[i - 1]`, `big[f() + 3]`,

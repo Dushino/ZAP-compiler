@@ -458,7 +458,11 @@ Liveness of registers, flags and memory is computed over the whole program:
   function needs all registers and a procedure none, unless an ASM block jumps to it; behind a label of an ASM block in the middle
   of a routine that another block calls or jumps to all of them are needed; a routine that takes its return address
   (`PLA / PLA / RTS`, `TXS`) needs all of them; slot-shared locals and `__TMPn` are dead, `__MATHn` too, unless they are live after a call or a LONG result for an ASM block (`Flow.returns()`, `register_liveness()`);
-- a volatile variable: an interrupt may want every other variable, but never the temporaries.
+- a read of a volatile variable or of an address without a name: the variables whose address is used. Variables of interrupt handlers need no
+  liveness: a store into one of them is never removed (`Routines.interrupt_uses`);
+- an indirect read: the pointer (`LDA (pa,X)`: every pointer of the array) and the variables whose address is used;
+- an ASM block: what its instructions read and what the routines that it calls read (`_mem_before_block()`); with a macro, or when it can be left in the
+  middle, every variable.
 
 An unknown ASM block changes everything that it can reach, a known one what its summary says; a known block
 without labels is stepped through like instructions. What the last instructions of a block do, behind its last label,
@@ -642,7 +646,8 @@ variable or has 16 bits, beside a `LOWW()` 32 bits.
 
 `_gen_countdown()`: when the code of the body (after it has been generated) does not mention the
 variable of a FOR loop, the variable counts the remaining passes, every byte the rounds of the one below.
-`_is_free()` checks that nobody can read it: no jump to the end of the loop, and `WriteAnalysis.is_private()`: a
+`ForStmt.needs_last` (`unused_values.py`) says whether a statement behind the loop reads the variable: only then it gets its last value there.
+`_is_free()` checks that nobody can read it: no jump to the end of the loop when the last value is needed, and `WriteAnalysis.is_private()`: a
 local variable whose address is not used, or a global one when the body calls nothing, has no `return` and no ASM block,
 and neither a pointer nor an interrupt handler can reach it.
 
@@ -667,7 +672,7 @@ with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_locatio
 
 ## Zero Page Allocation
 
-`prioritize_for_zeropage()` counts the uses of every scalar variable, weighted by the loops around them (`zp_priority`). `storage.Storage` holds the place of every variable; `Storage.assign()` gives zero page first to what must be there (shared places of local scalars, `#ZP`, temporaries), then to pointers, arrays of pointers, the other scalars, the most used ones first, and finally to the hidden variables of loops. The rest and `#BSS` variables are in BSS and use absolute 3-byte addressing. `Storage.lines()` writes the `.res` lines from the same places.
+`prioritize_for_zeropage()` counts the uses of every scalar variable, weighted by the loops around them (`zp_priority`). `storage.Storage` holds the place of every variable; `Storage.assign()` gives zero page first to what must be there (shared places of local scalars, `#ZP`, temporaries), then to pointers, arrays of pointers, the other scalars, the most used ones first, and finally to the hidden variables of loops. The rest and `#BSS` variables are in BSS and use absolute 3-byte addressing. `Storage.lines()` writes the `.res` lines from the same places. `gen_vars_block()` runs behind the code generation and, with `-O1`, again behind the optimiser: `Storage.leave_out_unused()` takes away the local variables and shared places that the code does not mention any more.
 
 Temporaries (`interrupts.TEMPS`: names and largest sizes): `_temporaries_of()` reads from the generated code
 which ones a context uses and how many bytes; `_math_stack_size()` takes the highest offset of `MATH_STACK`

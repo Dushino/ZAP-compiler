@@ -834,13 +834,10 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
             cg.gen_routine(cg.routines[p.name])
     _warn_shared_with_interrupt(cg.contexts, cg.touches_memory, routines)
 
-    # Build variable block (now that dynamic temps are known)
-    vars_block = cg.gen_vars_block()
-
-    # Insert vars in front of the first CODE segment (GLOBAL_START) to keep ZP symbols ahead of use
-    code_start: int = next(i for i, ln in enumerate(cg.code) if ln.strip().startswith(f'.segment "{seg_code}"'))
-    cg.code = cg.code[:code_start] + vars_block + cg.code[code_start:]
-
+    # The variables in front of the first line of the code (GLOBAL_START), so that ca65 knows what is in zero page
+    code_start: int = cg.code.index("GLOBAL_START:") - 1
+    header, cg.code = cg.code[:code_start], cg.code[code_start:]
+    cg.code = header + cg.gen_vars_block() + cg.code
     cg.gen_file_footer()
     if enable_peephole:
         # regopt.py (values and liveness of registers, flags, memory) and jumps.py open opportunities for each other:
@@ -858,6 +855,8 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
                                                         results=results, private=private, scratch=scratch))
         if handlers:
             cg.code = save_fewer_registers(cg.code, handlers, cg.is_65c02)
+        cg.code = cg.code[cg.code.index("GLOBAL_START:") - 1:]
+        cg.code = header + cg.gen_vars_block() + cg.code        # (many local variables are only in registers now)
     cg.code = _move_equates_up(finish_jumps(cg.code, cg.is_65c02), seg_code)
     cg.code = _format_assembly(cg.code)
     return "\n".join(cg.code)

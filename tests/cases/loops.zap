@@ -2343,6 +2343,20 @@ proc main()
 end
 ;; expect n = 3
 
+;; case volatile-bound-that-the-body-does-not-change  rule: VOL-3, FOR-6
+; One read in front of the loop, no comparison with the variable itself in every pass
+;; code main =1 _FLAG
+;; code main =0 C(MP|PX|PY) _FLAG
+;; expect n = {1, 2, 3, 0}
+volatile byte flag = 3
+byte n[4] = {0, 0, 0, 0}
+proc main()
+    byte i
+    for i = 0 to flag
+        n[i] = i + 1
+    end
+end
+
 ;; case global-counter-left-by-return-and-by-break  rule: FOR-10, CALL-17
 ; (from the older test 354)
 byte b, c = 7, after_early, after_loop

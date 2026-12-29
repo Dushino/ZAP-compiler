@@ -1132,7 +1132,7 @@ class LoopCodegen:
         followers = [lp for lp in self._active if lp.var == sym.asm_name()]
         if passes is not None and self._is_free(st, sym, body, lbl_end):
             self._move_scaled(followers, rng.step)
-            self._gen_countdown(st.var, passes, end_var, rng, (before, assigned, body), lbl_body)
+            self._gen_countdown(st, passes, end_var, rng, (before, assigned, body), lbl_body)
         elif rng.step == 1 and rng.final is not None and not rng.final & 0xFF and rng.span < 3:
             self._gen_last_page(sym.asm_name(), followers, rng.high is not None, rng.final, lbl_body)
         else:
@@ -1151,24 +1151,25 @@ class LoopCodegen:
 
     # True when the code of a body does not need the variable of its FOR loop.
     def _is_free(self, st: ForStmt, sym: Symbol, body: int, lbl_end: str) -> bool:
-        """The variable is untouched.  Nobody else can read it either, see WriteAnalysis.is_private().  There is no BREAK, because the
-        value would be needed behind the loop."""
+        """The variable is untouched.  Nobody else can read it either, see WriteAnalysis.is_private().  There is no BREAK when the value
+        is needed behind the loop."""
         cg = self.cg
         if not cg.writes.is_private(st.var.name, sym, st.body):
             return False
-        wanted = re.compile(rf"(?<![\w$])(?:{re.escape(sym.asm_name())}|{re.escape(lbl_end)})(?![\w$])")
+        names = [sym.asm_name(), lbl_end] if st.needs_last else [sym.asm_name()]
+        wanted = re.compile(rf"(?<![\w$])(?:{'|'.join(map(re.escape, names))})(?![\w$])")
         return not any(wanted.search(line.split(";")[0]) for line in cg.code[body:])
 
     # Step and test of a FOR loop that counts the remaining passes in its variable.
-    def _gen_countdown(self, var: Identifier, passes: int | str, end_var: Expr, rng: ForRange,
+    def _gen_countdown(self, st: ForStmt, passes: int | str, end_var: Expr, rng: ForRange,
                        places: tuple[int, int, int], lbl_body: str) -> None:
         """DEC i / BNE body [/ DEC i+1 / BNE body …].  Every byte is the number of rounds of the one
         below, i.e. one more than that of the number of passes unless all bytes below are 0.  Behind
-        the loop the variable gets the value that it would have.
+        the loop the variable gets the value that it would have, when somebody reads it.
         places: begin and end of `i = start` and the label of the body in the code."""
         cg = self.cg
         before, assigned, body = places
-        sym: Symbol = cg.current_symtab.lookup(var.name)
+        sym: Symbol = cg.current_symtab.lookup(st.var.name)
         i = sym.asm_name()
         size = rng.span if not isinstance(passes, int) else self._value_bytes(IntLiteral(passes - 1), sym.type.width)
         mark: int = len(cg.code)
@@ -1220,12 +1221,13 @@ class LoopCodegen:
             cg.emit(f"\tBEQ {done}")
             cg.emit(f"\tJMP {lbl_body}")
             cg.emit(f"{done}:")
-        cg._gen_assign(var, final)
+        if st.needs_last:
+            cg._gen_assign(st.var, final)
         # the setup belongs in front of the body; i = start is not needed when nothing reads it
         del cg.code[mark:mark + len(setup)]
         cg.code[body:body] = setup
-        # (with a test at the entry i = start is the value behind a loop that does not run)
-        if isinstance(passes, int):
+        # (a test at the entry reads it, except `end != 0`, and it is the value behind a loop that does not run)
+        if isinstance(passes, int) or passes == "end" and not st.needs_last:
             del cg.code[before:assigned]
 
     # Short test whether a loop with the step 1 or -1 runs at all, or None.

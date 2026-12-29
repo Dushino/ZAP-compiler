@@ -684,6 +684,19 @@ proc main()
 end
 ;; error 6:19: Cannot dereference non-pointer
 
+;; case index-changed-through-a-pointer  rule: PTR-2, ARR-7
+; The index register with i * 2 is not the right one any more behind the store through p
+;; expect n = {21, 23}
+word w[4] = {20, 21, 22, 23}
+word n[2]
+byte i = 1
+byte ^p = @i
+proc main()
+    n[0] = w[i]
+    p^ = 3
+    n[1] = w[i]
+end
+
 ;; case exclusive-or-behind-a-computed-address  rule: EXPR-21, LEX-14
 word wa[2] = {$1234, 2}
 word ^pw = @wa[1]

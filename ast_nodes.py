@@ -550,6 +550,7 @@ class ForStmt:
     col: int = 0
     filename: str = ""
     unset: frozenset[str] = frozenset()     # see WhileStmt
+    needs_last: bool = True                 # the value that the variable has behind the loop is read
 
 
 @dataclass(frozen=True)

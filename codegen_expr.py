@@ -1042,8 +1042,8 @@ class CodeGen:
         self.emit(self._source_comment(ast))    # (a copy of a routine, #COPY, has the line of the original)
         self.emit(f"; -- {'Function' if routine.ret_type else 'Procedure'} {ast.name} --")
         self.emit(f"{self.asm_symbol_name(ast.name)}:")
-        for sym in routine.symtab.local:        # (hidden pointers of loops have no place outside of zero page)
-            if sym.shared_slot and sym.has_place:
+        for sym in routine.symtab.local:
+            if sym.shared_slot:
                 self.emit_equate(sym.asm_name(), sym.shared_slot)
         params: list[Symbol] = self.params[ast.name]
         for i, registers in self.register_params(params).items():
@@ -1357,8 +1357,9 @@ class CodeGen:
 
     # Fixed addresses, constants and all variables, in front of the code: so ca65 knows what is in zero page.
     def gen_vars_block(self) -> list[str]:
-        """The temporaries are those that the finished code uses."""
+        """The temporaries and the places of local variables are those that the finished code uses."""
         code, self.code = self.code, []
+        self.storage.leave_out_unused(code)
         temps: dict[str, int] = self._temporaries_of(0, code)
         handler_temps: dict[str, int] = {}
         for n in self.contexts.numbers():

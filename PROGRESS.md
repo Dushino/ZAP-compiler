@@ -1,5 +1,20 @@
 # Progress Tracker
 
+## Values that nobody uses, step 3: the variables of loops, places of variables (2026-12-29)
+
+- `ForStmt.needs_last`: only when a statement behind a `for` loop reads its variable, the variable gets its last value there; without it a loop that counts down can have a `break`, and
+  `i = 0` in front of `for i = 0 to n` is not needed either.
+- `gen_vars_block()` runs with `-O1` again behind the optimiser: a local variable in a shared place that the code does not mention any more has no equate, a place without variables no
+  memory (`Storage.leave_out_unused()`), and the line with the usage of the zero page counts only what is left.
+- `regopt.py`, liveness of variables: a read of a volatile variable needs only variables whose address is used (all of them before, for the sake of interrupts; stores into the variables of
+  handlers stay anyway), an `asm` block only what its instructions and calls read (`_mem_before_block()`), `LDA (pa,X)` only the pointers and what they can point to.
+- Cases and programs: 0.06 % smaller, with `-O1` 0.15 % and 0.15 % faster; the shared places of the examples: 186 instead of 224 bytes of zero page with `-O1`.
+- `Symbol.has_place` is gone: `leave_out_unused()` also leaves out a hidden pointer of a loop that found no room in zero page.
+- 11 cases more in `unused.zap`, 7 cases for eight planted faults that nobody noticed any more, because the unused values with which other programs had shown them are left out now:
+  arrays that share a place (an initial value and a copy that nobody reads), a constant of a routine in its `asm` block, an index changed through a pointer, a volatile bound, the end
+  of a routine in front of one that does nothing, a loop without room in a routine whose address is used. All 13441 faults: 13206 noticed, 235 harmless with their reason
+  (all of them tried again with every test: 5 entries were not harmless any more).
+
 ## Values that nobody uses, step 2: local variables, with and without -O1 (2026-12-29)
 
 - `unused_values.py` (new, PROG-11): one walk through every routine from its end to its beginning. An assignment to a variable whose value no statement behind it reads is left out together with the
