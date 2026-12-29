@@ -971,11 +971,11 @@ end
 
 ;; case parameter-that-an-argument-writes-in-its-block  rule: CALL-22, BLOCK-7
 ; g() writes the parameters of f() in memory: the values of the arguments in front of it have to wait
-;; expect r = 45, s = 9
+;; expect r = 51, s = 9
 byte r, s
 byte x = 50
 func byte f(byte a, byte b, byte c, byte d, byte e)
-    return d - e
+    return a + b + c + d - e
 end
 func byte g()
     asm

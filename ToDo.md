@@ -1228,6 +1228,11 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
   - [x] (DONE 2026-12-28) `check_damage.py` does not find the line in the messages of that version (`x.s(36): Error`, not `x.s:36: Error`): 7 programs called failed
   - [x] (DONE 2026-12-28, decided by the user: `make certify` runs locally, `certify.yml` is deleted; `test.yml` checks the documentation, too) Certify: never finished, the job ends
         after 5 h 55 min
+- [x] (DONE 2026-12-29: all noticed or harmless) (found 2026-12-29 by all planted faults of the tree of `8d326523`: 13381 faults, 13373 noticed, 229 harmless) The programs of the tests got shorter in the steps 4 and 5 of the unused
+    values: 8 faults that no test notices any more, and one entry of `harmless.lst` that a test notices. One by one: a case, a simpler source, or an entry with the reason
+  - [x] (DONE: `check_cli.py`: longer sums and `--keep-globals`) `CodeGen.folded` (3): the program of `long-sums-in-time` was left out as a whole, nobody read its results
+  - [x] (DONE: parameters of three cases are read again; two simpler sources) `CodeGen._may_run` (1), `CodeGen._emit_init_slots` (1), `_emit_word_div_const.negate` (1, code changed)
+  - [x] (DONE: 2 cases in `loops.zap`) `WriteAnalysis.__init__` (`with_asm`), `WriteAnalysis.is_private` (1); entry `self.recursive.add(name)`
 - [x] (DONE 2026-12-29; the job proves itself after the next push) (found 2026-12-29 by GitHub Actions, reported by the user) The job `windows` of `test.yml` failed at its first real run (18.5 minutes of tests, 6 failures; `zapc.exe` was built; the
     screenshot does not show the result of its trial):
   - [x] (DONE 2026-12-29: `module_system._decoded()`, option `;; crlf` of a case, `lexer.zap:line-ends-of-windows` and two more, `check_cli.py`: `line-ends-with-cr`) (bug of the compiler) A source with the line ends of Windows (CR LF): the CR belongs to the line, so the column of a message at the end of a line is one too large (`if` open at the end of

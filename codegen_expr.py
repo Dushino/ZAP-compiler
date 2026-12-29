@@ -770,8 +770,7 @@ class CodeGen:
         reads or changes the destination.  Then all values are evaluated before the first one is stored; the same for a call that
         comes back to this routine."""
         values: list[Slot] = self._computed_slots(slots)
-        routine: str = self.writes.routine            # empty for global variables
-        waiting: bool = any(slot is not slots[0] and (in_use(slot[2]) or bool(routine) and self._may_run(slot[2], routine)) for slot in values)
+        waiting: bool = any(slot is not slots[0] and (in_use(slot[2]) or self._may_run(slot[2], self.writes.routine)) for slot in values)
         if waiting:
             self._push_slots(values[:-1])
             self._gen_slot(dest, values[-1])
@@ -3408,16 +3407,8 @@ class CodeGen:
             return
         positive, done = self.new_label("positive"), self.new_label("divided")
 
-        def negate(target: str) -> None:
-            """The word in memory."""
-            self.emit("\tSEC")
-            for k in range(2):
-                self.emit("\tLDA #$00")
-                self.emit(f"\tSBC {self._label_plus(target, k)}")
-                self.emit(f"\tSTA {self._label_plus(target, k)}")
-
         def divide() -> None:
-            """MATH0 / n → A/X."""
+            """MATH0 / n → A/X, also in MATH0."""
             self.emit(f"\tLDA #${n:02X}")                  # (a struct has at most 255 bytes)
             self._call_runtime("DIV16_8_A")
 
@@ -3425,13 +3416,17 @@ class CodeGen:
         self.emit("\tSTX MATH0+1")
         self.emit("\tTXA")
         self.emit(f"\tBPL {positive}")
-        negate("MATH0")                                 # -(-x / n)
+        self.emit("\tEOR #$FF")                         # ~(~x / n), exact because x is a multiple of n
+        self.emit("\tSTA MATH0+1")
+        self.emit("\tLDA MATH0")
+        self.emit("\tEOR #$FF")
+        self.emit("\tSTA MATH0")
         divide()
-        self.emit("\tSTA TMP3")
-        self.emit("\tSTX TMP3+1")
-        negate("TMP3")
-        self.emit("\tLDA TMP3")
-        self.emit("\tLDX TMP3+1")
+        self.emit("\tTXA")
+        self.emit("\tEOR #$FF")
+        self.emit("\tTAX")
+        self.emit("\tLDA MATH0")
+        self.emit("\tEOR #$FF")
         self.emit(f"\tJMP {done}")
         self.emit(f"{positive}:")
         divide()

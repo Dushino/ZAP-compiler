@@ -2224,7 +2224,7 @@ word vector = @f
 byte x = 50
 byte r, s
 func byte f(byte a, byte b, byte c, byte d, byte e)
-    return d - e
+    return a + b + c + d - e
 end
 func byte g()
     asm
@@ -2244,18 +2244,18 @@ proc main()
     r = f(1, 2, 3, x, g())
     s = f(1, 2, 3, x, r)
 end
-;; expect r = 47
+;; expect r = 53
 ;; expect s = 3
 
 ;; case argument-that-calls-the-routine-that-changes-its-parameter  rule: CALL-22, ADDR-8
 ; g() calls f() through a pointer, and f() adds 1 to its own parameter d: the value of x has to wait until g() has run
-;; expect r = 48
+;; expect r = 54
 word vector = @f
 byte x = 50
 byte r
 func byte f(byte a, byte b, byte c, byte d, byte e)
     d += 1
-    return d - e
+    return a + b + c + d - e
 end
 func byte g()
     asm

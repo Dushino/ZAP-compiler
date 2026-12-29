@@ -492,8 +492,6 @@ tokenizer.py | Tokenizer._read_number | if kind == "dec" and len(digits.lstrip("
     Only saves time: a number with 11 digits is above $FFFFFFFF, which the second test finds as well.
 unused_values.py | _Walk.does_something | if self.left_out(st) or isinstance(st, BreakStmt): | without operand 1 of 'or'
     Something was left out, so there is one more round (_leave_out_unused()): then the statement is not there any more, and the routine does nothing.
-write_analysis.py | WriteAnalysis.__init__ | self.recursive.add(name) | delete the statement
-    Locals are not kept over a recursive call (the compiler warns), and the hidden copies are locals, too.
 write_analysis.py | WriteAnalysis.may_write | in_calls = taken or self.routine in self.recursive | without operand 2 of 'or'
     Locals are not kept over a recursive call (the compiler warns), and the hidden copies are locals, too.
 write_analysis.py | initial_assignments | return [AssignStmt(Identifier(sym.name), sym.init) for sym in routine.locals if sym.init is not None and not sym.is_static] | without operand 1 of 'and'

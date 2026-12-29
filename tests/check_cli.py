@@ -52,9 +52,9 @@ proc main()
     poke(712, c)
 end
 """
-# Sums of 300 operands: a search of the whole rest of an expression at every one of its operations takes minutes.
+# Long sums, near the limit of 1000 operators: a search of the whole rest of an expression at every one of its operations takes ten times as long.
 LONG_SUMS = "byte a, b, c\nword w\nlong l\nbyte t[9]\nproc main()\n" + "".join(
-    f"    {target} = {' + '.join([operand] * 300)}\n" for target, operand in (("w", "a"), ("l", "(b << 8 | c)"), ("w", "t[a + 1]"))) + "end\n"
+    f"    {target} = {' + '.join([operand] * count)}\n" for target, operand, count in (("w", "a", 900), ("l", "(b << 8 | c)", 330), ("w", "t[a + 1]", 480))) + "end\n"
 
 
 # Regular expression for printed code from the lines that it must have.
@@ -260,7 +260,7 @@ __LVSLOT_1:\t.res 1
           rf"p\.zap:4:17: warning: .*\n<cli>:1:1: error: --keep-globals: the program has no global or static variable '{re.escape(name.upper())}'\n", {"p.zap": GLOBALS})
       for k, name in enumerate(("d", "count.m", "n", "TEN"))),
     Cli("code-in-the-current-folder", ["{p.zap}", "-o", "p.s"], 0, r"", {"p.zap": PROGRAM}, ["p.s"], here=True),
-    Cli("two-compilations-in-one-process", ["{p.zap}"], 0, r"(?s).*HIGH\(\) of a BYTE expression is always 0\n.*_MAIN:\n.*",
+    Cli("two-compilations-in-one-process", ["{p.zap}", "--keep-globals"], 0, r"(?s).*HIGH\(\) of a BYTE expression is always 0\n.*_MAIN:\n.*",
         {"p.zap": b'.include "counter.zap"\n.ifdef NOTHING\nbyte unused\n.endif\nbyte r = 5\nproc main()\n    asm\n        nop\n    end\n'
                   b'    tick()\n    r = count() + high(r)\nend\n',
          "counter.zap": b'.module "counter"\nbyte n = 0 #noexport\nproc tick()\n    n += 1\nend\nfunc byte count()\n    return n\nend\n'},
@@ -274,7 +274,7 @@ __LVSLOT_1:\t.res 1
         ["p.s"]),
     Cli("output-with-a-code-page-of-windows", ["{ě日.zap}", "--keep-globals"], 0, r"(?s)ě日\.zap:3:9: warning: HIGH\(\) of a BYTE .*; ě日\.zap 1: byte r = 5 *; ✅ ž\n.*",
         {"ě日.zap": "byte r = 5     ; ✅ ž\nproc main()\n    r = high(r)\nend\n".encode()}, code_page="cp1252"),
-    Cli("long-sums-in-time", ["{p.zap}", "-o", "{p.s}"], 0, r"", {"p.zap": LONG_SUMS.encode()}, ["p.s"], seconds=8),       # (about 1.5)
+    Cli("long-sums-in-time", ["{p.zap}", "-o", "{p.s}", "--keep-globals"], 0, r"", {"p.zap": LONG_SUMS.encode()}, ["p.s"], seconds=6),     # (about 1)
 ]
 
 

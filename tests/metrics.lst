@@ -106,7 +106,7 @@ asm:name-of-the-operating-system-that-is-a-label-in-a-scope-too 61/95 61/95 61/9
 asm:negative-constants-in-a-block                            19/30 19/30 19/30 19/30
 asm:one-byte-of-the-intermediate-results-in-a-block          26/42 26/42 23/36 23/36
 asm:optimiser-keeps-an-assembler-body                        17/34 17/34 15/25 16/25
-asm:parameter-that-an-argument-writes-in-its-block           45/81 45/81 41/76 41/76
+asm:parameter-that-an-argument-writes-in-its-block           67/116 67/116 61/108 61/108
 asm:places-of-intermediate-results-in-a-block                26/42 26/42 23/36 23/36
 asm:pointer-in-a-loop-beside-an-asm-block-without-a-macro    95/14818 101/14825 86/11813 94/11823
 asm:pointer-moved-by-a-routine-that-a-macro-names            106/25595 112/26199 106/24697 108/25297
@@ -167,8 +167,8 @@ calls:address-of-a-parameter-written-through                 31/55 33/58 29/46 3
 calls:address-with-a-call                                    191/328 203/340 157/270 167/280
 calls:all-kinds-of-waiting-arguments                         378/701 400/727 310/566 317/576
 calls:argument-changed-by-a-later-call-of-another-routine-that-calls-it 64/139 66/141 42/95 45/97
-calls:argument-that-calls-the-routine-that-changes-its-parameter 82/195 86/198 78/192 78/191
-calls:argument-that-calls-the-routine-through-its-address    92/196 92/195 82/183 82/182
+calls:argument-that-calls-the-routine-that-changes-its-parameter 91/240 95/243 85/228 85/227
+calls:argument-that-calls-the-routine-through-its-address    101/241 101/240 89/219 89/218
 calls:arguments-computed-from-a-negative-value-and-a-sum     44/73 44/73 35/54 36/54
 calls:array-parameter                                        161/366 163/368 140/317 142/319
 calls:built-in-functions-as-statements                       49/77 51/79 38/64 40/66
@@ -609,6 +609,7 @@ loops:asm-block-in-a-loop                                    135/27123 141/27135
 loops:asm-block-of-a-called-routine-changes-the-bound        91/368 95/372 71/310 71/310
 loops:asm-block-that-changes-the-bound-of-a-loop             47/171 51/175 27/112 29/114
 loops:bound-and-step-that-are-a-variable-with-a-neutral-operand 190/19859 208/19875 150/10340 154/10342
+loops:bound-changed-by-a-routine-below-the-one-with-assembler 73/414 75/416 65/359 66/359
 loops:bound-in-a-hidden-variable-in-a-small-zero-page        42/164 46/168 37/133 39/135
 loops:bound-in-memory-changed-by-the-body                    163/669 181/701 151/564 159/574
 loops:bounds-and-steps-at-their-limits                       427/99401 449/99392 329/74930 339/74936
@@ -664,6 +665,7 @@ loops:five-structs-300-bytes-apart-in-two-loops              278/30928 296/33334
 loops:from-a-variable-down-to-zero                           275/1075048 287/1075054 262/873588 264/873592
 loops:from-zero-up-to-a-variable                             281/1098916 293/1098948 270/893062 276/893094
 loops:global-counter-left-by-return-and-by-break             58/107 60/109 56/97 56/97
+loops:global-counter-that-a-called-routine-reads             36/206 38/208 36/184 36/184
 loops:global-counter-that-a-handler-reads                    69/4598 79/4608 68/3847 70/3849
 loops:index-behind-a-loop-and-after-an-assignment            80/387 80/387 68/354 68/354
 loops:index-minus-a-difference-or-a-complement               212/7774 222/7804 175/5491 177/5495
@@ -883,7 +885,7 @@ pointers:distance-of-constant-pointers-is-a-constant         59/74 61/76 27/41 2
 pointers:distance-of-elements-of-two-arrays                  227/315 233/317 197/269 205/273
 pointers:distance-of-long-elements-that-passes-65536         134/362 136/364 134/362 136/364
 pointers:distance-of-two-arrays                              48/66 49/66 38/50 39/50
-pointers:distances-in-elements-of-several-sizes              420/1415 424/1417 396/1370 401/1372
+pointers:distances-in-elements-of-several-sizes              388/1389 392/1391 362/1343 367/1345
 pointers:element-at-the-end-of-a-page-behind-a-pointer       281/435 285/439 250/390 264/411
 pointers:element-behind-the-exclusive-or-of-words            376/620 386/630 281/449 283/451
 pointers:element-behind-the-result-of-a-function             55/107 59/112 55/107 59/112
@@ -912,8 +914,8 @@ pointers:low-and-high-of-addresses-in-constant-data          45/60 48/62 31/39 3
 pointers:low-of-an-array-name                                51/69 52/69 45/61 46/61
 pointers:memory-as-an-array-that-begins-at-0                 65/99 69/103 41/63 43/65
 pointers:negative-distance                                   64/98 64/98 57/89 57/89
-pointers:negative-distance-of-pointers-to-structs-of-3-bytes 278/1631 281/1631 267/1568 271/1613
-pointers:negative-distance-of-structs                        200/1047 202/1047 198/1043 201/1043
+pointers:negative-distance-of-pointers-to-structs-of-3-bytes 230/1534 233/1534 216/1514 220/1514
+pointers:negative-distance-of-structs                        168/1021 170/1021 164/1016 167/1016
 pointers:negative-index-of-a-pointer                         390/703 400/713 340/624 345/630
 pointers:number-plus-a-constant-pointer                      96/141 96/141 88/129 88/129
 pointers:number-plus-pointer-and-pointer-minus-number        84/216 84/216 80/210 84/216

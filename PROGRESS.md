@@ -1,5 +1,12 @@
 # Progress Tracker
 
+## All planted faults after the steps 4 and 5 of the unused values (2026-12-29)
+
+- 13381 faults, 13373 noticed, 229 harmless: some programs of the tests had become too short, because nobody read what they compute. `long-sums-in-time` measured an empty program (now with
+  `--keep-globals`, and with sums near the limit of 1000 operators), three cases had parameters that are left out. 2 new cases for loops.
+- The distance of two pointers to elements of 3, 5 … bytes: a negative one is computed as `~(~d / n)` instead of `-(-d / n)`, 16 bytes shorter and about 26 cycles faster.
+- `_emit_init_slots()` has no special case for global variables any more, `cg.writes` exists for them since `9626250c`.
+
 ## Line ends of Windows, first run of the Windows job on GitHub (2026-12-29)
 
 - A source with CR LF: the CR belonged to the line, so a message at the end of a line had another column or another text. `read_source()` gives all others lines that end with LF; a file with

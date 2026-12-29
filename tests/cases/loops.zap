@@ -5100,3 +5100,50 @@ proc main()
         i += 1
     end
 end
+
+;; case global-counter-that-a-called-routine-reads  rule: FOR-10
+; add() needs the number of the pass in i, so the loop cannot count down
+;; expect sum = 17, i = 8
+byte i, sum = 1
+proc add()
+    sum += i
+end
+proc main()
+    for i = 0 to 7 step 2
+        add()
+        sum += 1
+    end
+end
+
+;; case bound-changed-by-a-routine-below-the-one-with-assembler  rule: FOR-6, BLOCK-7
+; work() has no asm block, but call_vec() that it calls reaches setn() through its address: the bound n is read once
+;; expect last_i = 5, n = 2
+byte n = 5
+word vec
+byte last_i
+proc setn()
+    n = 2
+end
+proc call_vec()
+    asm
+        jsr disp
+        jmp done
+disp:   lda _VEC+1
+        pha
+        lda _VEC
+        pha
+        rts
+done:
+    end
+end
+proc work()
+    call_vec()
+end
+proc main()
+    byte i
+    vec = @setn - 1
+    for i = 0 to n
+        work()
+    end
+    last_i = i
+end
