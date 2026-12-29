@@ -1,5 +1,16 @@
 # Progress Tracker
 
+## Local variables that an asm block of another routine names (2026-12-29)
+
+- `lda _MAIN$X` in a procedure that `main()` calls: `x` could share its place with another variable of `main()` or with one of the procedure, which got into it (a wrong value), and it was
+  left out when only the block uses it (`Symbol '_MAIN$X' is undefined`). `WriteAnalysis.named_elsewhere` knows these variables: they have places of their own, a call in a loop can
+  change them (also the bound of `for`), a handler can change them at any time, and an argument whose routine writes the parameters of the called one is evaluated first (`_may_run()`).
+- A `static` variable of a `for` loop whose address is used: `is_private()` looks at the addresses of local variables, too. The loop counted down, and `p^` in its body
+  gave the number of the passes that were left.
+- The code of the other cases, programs and examples is the same (2185 programs in 4 variants compared); 10 cases more.
+- 6 entries of `harmless.lst` were not harmless, or are noticed now: a `static` variable of a loop that `return` leaves keeps the number of the pass for the next call
+  (`loops:static-counter-left-by-return`). All faults: 13454, 13225 noticed, 229 harmless.
+
 ## Values that nobody uses, step 3: the variables of loops, places of variables (2026-12-29)
 
 - `ForStmt.needs_last`: only when a statement behind a `for` loop reads its variable, the variable gets its last value there; without it a loop that counts down can have a `break`, and

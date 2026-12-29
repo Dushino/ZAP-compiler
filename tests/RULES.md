@@ -755,7 +755,7 @@ The sign behind the number says what the tests have to show:
 
 ### [ASM Blocks Are Opaque to the Optimizer](../docs/KNOWN_LIMITATIONS.md#asm-blocks-are-opaque-to-the-optimizer)
 
-- **BLOCK-6** (+) Names in a block (`_NAME`, `_PROC$NAME`) count as used: their variables and routines stay in the program.
+- **BLOCK-6** (+) Names in a block (`_NAME`, `_PROC$NAME`) count as used: their variables and routines stay in the program, also a local variable of another routine, which shares its memory with no other one then.
 - **BLOCK-7** (+) Registers and variables that a block changes are read again behind it.
 
 ### [Decimal Mode: Only for Sums That Are Stored](../docs/KNOWN_LIMITATIONS.md#decimal-mode-only-for-sums-that-are-stored)

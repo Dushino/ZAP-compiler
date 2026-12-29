@@ -517,10 +517,11 @@ class CodeGen:
 
     # True when evaluating an expression can run a routine, also inside of another one.
     def _may_run(self, expr: Expr, routine: str) -> bool:
-        """The parameters, the result and the local variables of a routine have fixed addresses: such a call overwrites them."""
+        """The parameters, the result and the local variables of a routine have fixed addresses: such a call overwrites them, and so can
+        an asm block that names them."""
         called: set[str] = called_names(expr) - BUILTIN_CALLS
-        return any(name == routine or routine in self.writes.calls[name] for name in called) or (
-            bool(called) and routine in self.writes.called_from_anywhere)
+        return any(name == routine or routine in self.writes.calls[name] or any(cell.startswith(f"{routine}$") for cell in self.writes.writes[name])
+                   for name in called) or bool(called) and routine in self.writes.called_from_anywhere
 
     # True if expr reads volatile memory (VOL-1; ports, also behind pointers, and variables at a fixed address are volatile, VOL-6).
     def _expr_reads_port(self, expr: Expr) -> bool:

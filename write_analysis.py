@@ -87,7 +87,8 @@ class WriteAnalysis:
     def __init__(self, routines: list = [], global_symbols: list[Symbol] = []) -> None:
         self.recursive: set[str] = set()            # routines that may call themselves
         self.taken: set[str] = address_taken_names([sym.init for sym in global_symbols])      # global variables
-        self.unstable: set[str] = set()             # global variables changed by interrupt handlers
+        self.named_elsewhere: set[str] = set()      # ROUTINE$NAME: its local variables in ASM blocks of other routines
+        self.unstable: set[str] = set()             # variables changed by interrupt handlers
         self.seen_by_handlers: set[str] = set()     # names that interrupt handlers mention
         self.names: dict[str, set[str]] = {}        # routine → global names that it mentions (with handlers)
         self.one_context: set[str] = set()          # global variables of one context, see interrupts.py
@@ -126,6 +127,7 @@ class WriteAnalysis:
                         handlers.append(name)
             self.called |= self.jsr[name]
             self.taken |= mentioned
+            self.named_elsewhere |= {other for other in mentioned if not other.startswith(f"{name}$")}
             self.writes[name] |= mentioned
         self.taken |= addressed
         self.direct_calls = {name: {c for c in called if c in calls} for name, called in calls.items()}
@@ -188,16 +190,18 @@ class WriteAnalysis:
 
     # Select the routine that the next questions are about.
     def enter(self, routine) -> None:
-        """Its local variables whose address is used are reachable through pointers, those with #KEEP for unknown code."""
+        """Its local variables whose address is used are reachable through pointers, those with #KEEP for unknown code, others by their name."""
         self.routine = routine.ast.name
         self.taken_locals = address_taken_names(routine.ast.body, [sym.init for sym in routine.locals])
-        self.taken_locals |= {sym.name for sym in routine.locals if sym.is_keep}
+        self.taken_locals |= {sym.name for sym in all_locals(routine) if sym.is_keep or f"{self.routine}${sym.name}" in self.named_elsewhere}
 
     # True when the statements may change a variable.
     def may_write(self, name: str, sym: Symbol, stmts: list, direct: bool = True) -> bool:
         """direct=False: not counting the assignments `name = …`.  The address of an array is used without @."""
         key = name.removeprefix(GLOBAL_SCOPE)
         if sym.proc_name:
+            if f"{self.routine}${key}" in self.unstable & self.named_elsewhere:
+                return True
             taken = sym.is_array or key in self.taken_locals
             in_calls = taken or self.routine in self.recursive
             return stmts_may_write(name, stmts, taken, lambda _callee: in_calls, direct)
@@ -211,12 +215,11 @@ class WriteAnalysis:
     # True when nobody except the statements themselves can read a variable before they are finished.
     def is_private(self, name: str, sym: Symbol, stmts: list) -> bool:
         """A global variable can be read by every routine that is called, by an interrupt handler and by the caller after
-        RETURN; a static local only by its own routine, also after RETURN.  Asked only for a variable that the statements do
-        not change otherwise (no ASM block: it changes everything, see stmts_may_write)."""
+        RETURN; a static local only by its own routine, also after RETURN; each also through its address.  Asked only for a variable
+        that the statements do not change otherwise (no ASM block: it changes everything, see stmts_may_write)."""
         key = name.removeprefix(GLOBAL_SCOPE)
-        if sym.proc_name and not sym.is_static:
-            return key not in self.taken_locals
-        if key in self.taken or key in self.seen_by_handlers - self.one_context:
-            return False
+        by_others = key in self.taken_locals if sym.proc_name else key in self.taken or key in self.seen_by_handlers - self.one_context
+        if by_others or sym.proc_name and not sym.is_static:
+            return not by_others
         assert not self._asm_texts(stmts), "an ASM block changes the variable (may_write)"
         return not called_names(stmts) - BUILTIN_CALLS and not any(isinstance(node, ReturnStmt) for node in nodes(stmts))

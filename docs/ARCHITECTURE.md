@@ -711,7 +711,7 @@ Constants are computed exactly. `IntLiteral.width` keeps the width of the operan
 
 ## Names in ASM Blocks
 
-`ast_walker.asm_names()` extracts `_NAME` and `_PROC$NAME` from assembler text (ASM blocks and `#ASM` routines). Pruning treats them as uses and calls; in the liveness analysis all locals of the routine are live in an ASM block, and a routine called there must not share memory with them.
+`ast_walker.asm_names()` extracts `_NAME` and `_PROC$NAME` from assembler text (ASM blocks and `#ASM` routines). Pruning treats them as uses and calls; in the liveness analysis all locals of the routine are live in an ASM block, and a routine called there must not share memory with them. A local that a block of another routine names (`WriteAnalysis.named_elsewhere`) has a place of its own, every call can change it, and `_may_run()` treats an argument that calls such a routine like one that calls the routine itself.
 
 ---
 

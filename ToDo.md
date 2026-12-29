@@ -193,9 +193,11 @@ Proposal, in this order (every step is useful alone):
   - [x] (DONE 2026-12-29: `regopt._mem_before()`) (found 2026-12-29 with step 3) `-O1`: `LDA (pa,X)` with an array of pointers counts as reading every variable, not only the pointers and what they can point to
   - [x] (DONE 2026-12-29: 7 cases, `Symbol.has_place` replaced by the rule of `Storage.leave_out_unused()`) (found 2026-12-29 by all planted faults of the tree of step 3) 8 faults that
         no test notices any more: six conditions that programs with unused values had shown, two for hidden pointers without room in zero page
-  - [ ] (bug, older than step 2, found 2026-12-29 with planted faults that nobody noticed) a local variable that an `asm` block of **another** routine names (`lda _MAIN$X` in `reader()`)
+  - [x] (DONE 2026-12-29: `WriteAnalysis.named_elsewhere`, 6 cases in `asm.zap`) (bug, older than step 2, found 2026-12-29 with planted faults that nobody noticed) a local variable that an `asm` block of **another** routine names (`lda _MAIN$X` in `reader()`)
         can share its place with other variables of its routine and of the routines that are called: the block reads a wrong value. When only the block uses it, it is removed
         (`Symbol '_MAIN$X' is undefined`), against KNOWN_LIMITATIONS ("names that occur in an asm block count as used")
+  - [x] (DONE 2026-12-29: `is_private()`, `loops:static-counter-read-through-a-pointer`) (bug, older than step 2, found 2026-12-29 while solving the one above) a `static` variable as the variable of a `for` loop that the body reads through a pointer
+        (`p = @s / for s = 0 to 5 / sum += p^`): the loop counts down, the sum is 15 instead of 10 (`WriteAnalysis.is_private()` asks only global variables for their address)
   - [ ] (idea, 2026-12-29) `-O1`: `TYA / CLC / ADC #2 / TAY` → `INY / INY` when nobody needs A, C and V behind it (tried: better in some programs, 2 bytes worse in one)
 - [ ] Step 4: global variables that are only written (not exported, no `#KEEP`, address not taken, not in an ASM block, not volatile): the stores and the variable go, as in step 2
 - [ ] Step 5: a call whose result is not used and whose routine has no effect goes; a parameter that is never read is not loaded by the callers (not for routines with a taken address or

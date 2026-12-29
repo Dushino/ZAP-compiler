@@ -177,14 +177,11 @@ def _initializer_has_effect(init, symtab) -> bool:
 
 
 # Leave out the local variables that nothing uses.
-def prune_unused_locals(routines: list[AnalyzedRoutine]) -> None:
-    """An asm block uses `ROUTINE$NAME`."""
+def prune_unused_locals(routines: list[AnalyzedRoutine], writes: WriteAnalysis) -> None:
+    """An asm block uses `ROUTINE$NAME`, also in another routine."""
     for r in routines:
-        own: str = f"{r.ast.name}$"
         used: set[str] = {p.name for p in r.ast.params} | variable_names([sym.init for sym in r.locals] + r.ast.body)
-        used |= {name.removeprefix(own) for node in nodes(r.ast.body) if isinstance(node, AsmBlock)
-                 for name in asm_names(node.text) if name.startswith(own)}
-        used |= {sym.name for sym in r.locals if _initializer_has_effect(sym.init, r.symtab)}
+        used |= {sym.name for sym in r.locals if f"{r.ast.name}${sym.name}" in writes.taken or _initializer_has_effect(sym.init, r.symtab)}
         table: SymbolTable = r.symtab.local
         # (a local at a fixed address and one with #KEEP stay without a use)
         table.keep(lambda sym: sym.name in used or sym.address is not None or sym.is_keep)
@@ -433,8 +430,8 @@ def _warn_shared_with_interrupt(contexts: InterruptContexts, touched: set[str], 
 
 # Locals that are never live at the same time share a slot (Symbol.shared_slot).
 def share_locals_liveness(routines: list[AnalyzedRoutine], for_temp_map: dict[int, set[str]], contexts: InterruptContexts,
-                          own_storage: set[str]) -> None:
-    """own_storage: routines whose variables are never shared."""
+                          writes: WriteAnalysis) -> None:
+    """Routines that unknown code can call share nothing."""
     valid_callees = {r.ast.name for r in routines}
 
     def class_for(sym: Symbol) -> tuple:
@@ -443,7 +440,8 @@ def share_locals_liveness(routines: list[AnalyzedRoutine], for_temp_map: dict[in
         return sym.type.is_pointer, sym.is_array, sym.type.is_struct_value, sym.size, sym.force_zp, sym.force_bss
 
     # Locals of every routine.  Constants, fixed addresses, ports, static, volatile and #KEEP locals keep their own storage,
-    # and so do locals whose address is taken (@x, @arr[i], @s.field): a pointer can reach them at any time, also in callees
+    # and so do locals whose address is taken (@x, @arr[i], @s.field) and those that an asm block of another routine names:
+    # they can be used at any time, also in callees
     local_info: dict[str, Symbol] = {}
     local_class: dict[str, tuple] = {}
     routine_locals: dict[str, list[str]] = {}
@@ -453,7 +451,7 @@ def share_locals_liveness(routines: list[AnalyzedRoutine], for_temp_map: dict[in
         for sym in r.symtab.local:              # (parameters, locals and hidden variables)
             local_id = f"{r.ast.name}::{sym.name}"
             if not (sym.is_const or sym.is_static or sym.is_volatile or sym.is_keep
-                    or r.ast.name in own_storage or sym.name in addr_taken):
+                    or r.ast.name in writes.called_from_anywhere or sym.name in addr_taken or f"{r.ast.name}${sym.name}" in writes.named_elsewhere):
                 local_info[local_id] = sym
                 local_class[local_id] = class_for(sym)
                 ids.append(local_id)
@@ -808,8 +806,9 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
     cg.port_labels = {sym.asm_name() for sym in variables if sym.is_port}
     cg.fixed_labels = {sym.asm_name(): (sym.address, sym.address + sym.size) for sym in variables if sym.address is not None}
 
-    leave_out_unused_values(routines, global_symtab, WriteAnalysis(routines, list(global_symtab)), outside, cg)
-    prune_unused_locals(routines)
+    everything = WriteAnalysis(routines, list(global_symtab))
+    leave_out_unused_values(routines, global_symtab, everything, outside, cg)
+    prune_unused_locals(routines, everything)
     cg.gen_file_header(command_line, left_out)
     cg.gen_start(program.constructors)
 
@@ -823,7 +822,7 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
     _check_no_handler_called(cg.writes, routines)
     cg.contexts = InterruptContexts(cg.writes, roots)
     cg.for_temp_map = _predeclare_for_loop_temps(routines, cg)
-    share_locals_liveness(routines, cg.for_temp_map, cg.contexts, cg.writes.called_from_anywhere)
+    share_locals_liveness(routines, cg.for_temp_map, cg.contexts, cg.writes)
     prioritize_for_zeropage(routines)
     cg.place_in_zeropage()
 

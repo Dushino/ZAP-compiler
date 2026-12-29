@@ -158,6 +158,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A local variable that an `asm` block of another routine names (`lda _MAIN$X`): it could share its memory with another variable, so that the block read a wrong value, and it was missing in
+  the program when nothing else used it.
+- A `static` variable as the variable of a `for` loop, read through a pointer in the body: the pointer gave the number of the passes that were left.
 - `-O1`: `#KEEP` of a local variable had no effect on its values: assignments that nobody reads were left out, a value stayed in a register across a call of unknown code (`jsr $0600`), and
   the variable shared its place in memory with others.
 - `-O1`: a variable that a procedure changes was not read again behind `jsr` to a fixed address when the code there calls this procedure (its address was given to it, as to the operating

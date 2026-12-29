@@ -433,6 +433,9 @@ end
 Variables, procedures and functions whose names occur in an `asm` block are not removed as
 unused. (Use `#KEEP` for those that only separately assembled code refers to.)
 
+A block can also name a local variable of another routine (`_MAIN$X` in a procedure that `main` calls). Such a variable shares its
+memory with no other one, and its value is read again behind every call.
+
 ### Accessing ZAP Variables
 
 Variables are prefixed with `_` and written in upper case (ca65 distinguishes the case):

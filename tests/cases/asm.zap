@@ -883,6 +883,144 @@ proc main()
     n = n + x
 end
 
+;; case local-variable-that-another-routine-reads-in-its-block  rule: BLOCK-6, DECL-15
+; x shares its place neither with y (its value is needed behind the call) nor with z of reader()
+;; expect n = {5, 3, 8}
+byte n[3], g = 3
+proc reader()
+    byte z = g
+    z += g
+    n[2] = z + 2
+    asm
+        lda _MAIN$X
+        sta _N
+    end
+end
+proc main()
+    byte x, y
+    y = g
+    x = 5
+    reader()
+    n[1] = y
+end
+
+;; case local-variable-that-only-another-routine-uses  rule: BLOCK-6, DECL-9
+; Its place and its initial value stay in the program
+;; expect n = {5, 3}
+byte n[2], g = 3
+proc reader()
+    asm
+        lda _MAIN$X
+        sta _N
+    end
+end
+proc main()
+    byte y = g
+    byte x = 5
+    reader()
+    n[1] = y
+end
+
+;; case local-variable-that-another-routine-writes-in-its-block  rule: BLOCK-7, FOR-6, DECL-15
+; In a loop, its value is read again behind every call, but the bound of the loop is evaluated once
+;; expect n = {3, 6}
+byte n[2] = {0, 0}
+proc writer()
+    asm
+        inc _MAIN$X
+    end
+end
+proc main()
+    byte x = 3, i
+    for i = 0 to x
+        writer()
+        n[0] += i
+    end
+    n[1] = x
+end
+
+;; case local-variable-that-a-handler-writes-in-its-block  rule: IRQ-3, FOR-6
+; The bound of the loop is evaluated once, although no statement of the loop can change x
+;; irq 400
+;; writes $FFFE-$FFFF
+;; expect n = 19900, seen = 100
+volatile byte done = 0
+word n = 0
+byte seen
+word irq_vector @$FFFE
+proc tick() #interrupt
+    done = 1
+    asm
+        lda #100
+        sta _MAIN$X
+    end
+end
+proc main()
+    byte x = 200, i
+    irq_vector = @tick
+    asm
+        cli
+    end
+    for i = 0 to x
+        n += i
+    end
+    while done == 0
+    end
+    seen = x
+end
+
+;; case parameter-that-an-argument-writes-in-its-block  rule: CALL-22, BLOCK-7
+; g() writes the parameters of f() in memory: the values of the arguments in front of it have to wait
+;; expect r = 45, s = 9
+byte r, s
+byte x = 50
+func byte f(byte a, byte b, byte c, byte d, byte e)
+    return d - e
+end
+func byte g()
+    asm
+        lda #9
+        sta _F$D
+        sta _F$E
+    end
+    s = 9
+    return 5
+end
+proc main()
+    r = f(1, 2, 3, x, g())
+end
+
+;; case local-counter-that-a-handler-reads-in-its-block  rule: BLOCK-6, FOR-10
+; The handler finds the number of the pass in s (about 50), not that of the passes that are left
+;; irq 700
+;; writes $FFFE-$FFFF
+;; expect n = 250, small = 1
+volatile byte done = 0
+byte n = 0, seen = 0, small = 0
+word irq_vector @$FFFE
+proc tick() #interrupt
+    done = 1
+    asm
+        lda _MAIN$S
+        sta _SEEN
+    end
+end
+proc main()
+    byte s
+    irq_vector = @tick
+    asm
+        cli
+    end
+    for s = 0 to 250
+        n += 1
+    end
+    while done == 0
+    end
+    if seen > 10 && seen < 100
+        small = 1
+    end
+end
+
 ;; case negative-constants-in-a-block  rule: CONST-4, TYPE-4
 ; Their names are numbers for the assembler with the bits of their type.
 const byte B = -1

@@ -2357,6 +2357,66 @@ proc main()
     end
 end
 
+;; case static-counter-read-through-a-pointer  rule: FOR-10, PTR-2
+; The body finds the number of the pass in s
+;; expect sum = 10, last = 5
+byte sum = 0, last
+proc main()
+    static byte s = 0
+    byte ^p = @s
+    for s = 0 to 5
+        sum += p^
+    end
+    last = s
+end
+
+;; case static-counter-left-by-return  rule: FOR-10, STATIC-1
+; The next call finds the number of the pass in s, not that of the passes that were left
+;; expect seen = {0, 2}
+byte n = 0, calls = 0, seen[2]
+proc early()
+    static byte s = 0
+    seen[calls] = s
+    calls += 1
+    for s = 0 to 20
+        n += 1
+        if n == 3
+            return
+        end
+    end
+end
+proc main()
+    early()
+    early()
+end
+
+;; case global-counter-that-a-handler-reads  rule: FOR-10, IRQ-3
+; The handler finds the number of the pass in s (about 50), not that of the passes that are left
+;; irq 700
+;; writes $FFFE-$FFFF
+;; expect n = 250, small = 1
+volatile byte done = 0
+byte s, n = 0, seen = 0, small = 0
+word irq_vector @$FFFE
+proc tick() #interrupt
+    seen = s
+    done = 1
+end
+proc main()
+    irq_vector = @tick
+    asm
+        cli
+    end
+    for s = 0 to 250
+        n += 1
+    end
+    while done == 0
+    end
+    if seen > 10 && seen < 100
+        small = 1
+    end
+end
+
 ;; case global-counter-left-by-return-and-by-break  rule: FOR-10, CALL-17
 ; (from the older test 354)
 byte b, c = 7, after_early, after_loop

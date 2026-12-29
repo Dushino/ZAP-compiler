@@ -492,19 +492,7 @@ tokenizer.py | Tokenizer._read_number | if kind == "dec" and len(digits.lstrip("
     Only saves time: a number with 11 digits is above $FFFFFFFF, which the second test finds as well.
 unused_values.py | leave_out_unused_values | if sym.init is not None and not sym.is_static} | without operand 1 of 'and'
     A declaration without a value counts then as `x = nothing` in front of the body: no value of x can be needed there, and there is nothing to leave out.
-write_analysis.py | WriteAnalysis.__init__ | if name in in_handlers: | In -> NotIn
-    The protection of global variables that an interrupt handler and the program share without `volatile` is more than the language promises (as in C they have to be volatile, VOL-1); for a variable of one context one_context switches it off anyway.
-write_analysis.py | WriteAnalysis.__init__ | if name in in_handlers: | opposite condition
-    The protection of global variables that an interrupt handler and the program share without `volatile` is more than the language promises (as in C they have to be volatile, VOL-1); for a variable of one context one_context switches it off anyway.
 write_analysis.py | WriteAnalysis.__init__ | self.recursive.add(name) | delete the statement
     Locals are not kept over a recursive call (the compiler warns), and the hidden copies are locals, too.
-write_analysis.py | WriteAnalysis.__init__ | self.seen_by_handlers |= self.names[name] | delete the statement
-    The protection of global variables that an interrupt handler and the program share without `volatile` is more than the language promises (as in C they have to be volatile, VOL-1); for a variable of one context one_context switches it off anyway.
-write_analysis.py | WriteAnalysis.__init__ | self.writes[name] |= mentioned | delete the statement
-    A name in an ASM block is taken (self.taken), so every call may write it anyway; writes only passes it on to the variables of handlers: The protection of global variables that an interrupt handler and the program share without `volatile` is more than the language promises (as in C they have to be volatile, VOL-1); for a variable of one context one_context switches it off anyway.
-write_analysis.py | WriteAnalysis.is_private | if key in self.taken or key in self.seen_by_handlers - self.one_context: | without operand 2 of 'or'
-    The protection of global variables that an interrupt handler and the program share without `volatile` is more than the language promises (as in C they have to be volatile, VOL-1); for a variable of one context one_context switches it off anyway.
-write_analysis.py | WriteAnalysis.is_private | if sym.proc_name and not sym.is_static: | without operand 2 of 'and'
-    Only a recursive call of its routine can change a static local, and such a call makes the loop variable touched (may_write), so is_private is not asked.
 write_analysis.py | WriteAnalysis.may_write | in_calls = taken or self.routine in self.recursive | without operand 2 of 'or'
     Locals are not kept over a recursive call (the compiler warns), and the hidden copies are locals, too.

@@ -92,6 +92,11 @@ asm:jump-to-a-label-in-a-scope-of-ca65                       39/74 41/76 39/74 4
 asm:label-at-the-start-of-the-program                        15/25 15/25 15/25 15/25
 asm:label-in-the-middle-of-a-procedure-as-a-second-entry     281/610 291/623 272/599 276/607
 asm:label-of-the-compiler-form-in-an-asm-block-stays         15/27 17/29 15/27 17/29
+asm:local-counter-that-a-handler-reads-in-its-block          69/4598 79/4608 68/3847 70/3849
+asm:local-variable-that-a-handler-writes-in-its-block        78/6008 84/6014 78/4812 82/4816
+asm:local-variable-that-another-routine-reads-in-its-block   52/85 52/85 44/73 44/73
+asm:local-variable-that-another-routine-writes-in-its-block  57/183 61/187 48/151 50/153
+asm:local-variable-that-only-another-routine-uses            33/57 33/57 33/57 33/57
 asm:loop-one-byte-longer-than-a-branch-back-reaches          147/560 149/562 147/560 149/562
 asm:loop-that-pulls-the-return-address                       45/123 47/125 45/123 47/125
 asm:machine-code-in-an-array                                 59/100 59/100 59/100 59/100
@@ -101,6 +106,7 @@ asm:name-of-the-operating-system-that-is-a-label-in-a-scope-too 61/95 61/95 61/9
 asm:negative-constants-in-a-block                            19/30 19/30 19/30 19/30
 asm:one-byte-of-the-intermediate-results-in-a-block          26/42 26/42 23/36 23/36
 asm:optimiser-keeps-an-assembler-body                        17/34 17/34 15/25 16/25
+asm:parameter-that-an-argument-writes-in-its-block           58/101 58/101 44/84 44/84
 asm:places-of-intermediate-results-in-a-block                26/42 26/42 23/36 23/36
 asm:procedure-behind-a-pushed-address                        144/451 148/455 121/397 124/399
 asm:procedure-called-through-names-of-the-assembler          132/299 136/303 132/299 134/301
@@ -118,7 +124,7 @@ asm:sum-in-decimal-mode-compared-with-zero                   75/97 77/95 71/93 7
 asm:tail-call-of-a-routine-that-removes-its-return-address   40/81 42/83 40/81 42/83
 asm:text-of-a-block-is-not-changed                           128/877 130/879 124/871 126/873
 asm:unknown-code-does-not-read-the-variables-of-its-callers  - - 66/6141 71/6142
-asm:unknown-code-that-uses-the-variable-of-its-caller        39/71 39/70 31/48 33/47
+asm:unknown-code-that-uses-the-variable-of-its-caller        39/71 39/70 37/62 38/61
 asm:value-for-a-routine-in-front-of-the-one-that-is-called   73/327 75/331 58/256 58/256
 asm:variable-that-a-block-only-loads-and-a-store-through-a-pointer 62/97 68/104 55/86 57/89
 asm:vector-changed-between-two-jumps-through-it              50/95 54/97 50/95 54/97
@@ -159,6 +165,7 @@ calls:address-of-a-parameter-written-through                 31/55 33/58 29/46 3
 calls:address-with-a-call                                    191/328 203/340 157/270 167/280
 calls:all-kinds-of-waiting-arguments                         378/701 400/727 310/566 317/576
 calls:argument-changed-by-a-later-call-of-another-routine-that-calls-it 83/165 87/169 44/95 47/97
+calls:argument-that-calls-the-routine-that-changes-its-parameter 82/195 86/198 78/192 78/191
 calls:argument-that-calls-the-routine-through-its-address    92/196 92/195 82/183 82/182
 calls:arguments-computed-from-a-negative-value-and-a-sum     44/73 44/73 35/54 36/54
 calls:array-parameter                                        161/366 163/368 140/317 142/319
@@ -651,6 +658,7 @@ loops:five-structs-300-bytes-apart-in-two-loops              282/30943 300/33349
 loops:from-a-variable-down-to-zero                           275/1075048 287/1075054 262/873588 264/873592
 loops:from-zero-up-to-a-variable                             281/1098916 293/1098948 270/893062 276/893094
 loops:global-counter-left-by-return-and-by-break             58/107 60/109 56/97 56/97
+loops:global-counter-that-a-handler-reads                    69/4598 79/4608 68/3847 70/3849
 loops:index-behind-a-loop-and-after-an-assignment            80/387 80/387 68/354 68/354
 loops:index-minus-a-difference-or-a-complement               216/7787 226/7817 183/5810 185/5816
 loops:index-moved-by-a-variable-or-a-jump                    509/42422 527/42531 437/35467 451/35710
@@ -729,6 +737,8 @@ loops:same-element-on-both-sides-next-to-a-hidden-pointer    216/6026 224/6112 1
 loops:sieve-of-eratosthenes                                  182/78025 189/78045 157/65324 164/65344
 loops:start-beyond-the-first-page                            228/22080 235/22090 205/16315 208/16319
 loops:start-beyond-the-first-page-results                    275/24325 280/24329 257/18596 260/18600
+loops:static-counter-left-by-return                          48/669 56/679 48/535 51/537
+loops:static-counter-read-through-a-pointer                  40/169 48/185 40/163 44/167
 loops:static-variable-of-a-loop-without-calls                29/172 33/176 23/130 26/132
 loops:step-and-default-step                                  49/257 57/265 43/187 43/187
 loops:step-in-a-variable-keeps-its-place                     34/199 38/203 24/123 24/123
@@ -1434,7 +1444,7 @@ unused:value-in-front-of-a-jump-to-another-block             39/58 39/58 37/49 3
 unused:value-of-a-local-variable-that-nobody-reads           19/38 19/38 13/23 14/23
 unused:value-read-behind-a-branch-of-switch                  88/156 89/156 86/152 87/152
 unused:value-read-in-the-next-pass-of-a-loop                 92/642 110/664 81/523 89/535
-unused:value-that-others-read                                95/172 99/176 89/165 93/169
+unused:value-that-others-read                                95/172 99/176 91/168 95/172
 unused:value-with-an-effect-that-nobody-reads                41/88 43/90 31/69 33/71
 unused:variable-that-a-block-reads-behind-a-jump             - - 30/833 30/833
 unused:variable-that-a-recursive-call-overwrites             44/151 48/155 37/124 40/126
