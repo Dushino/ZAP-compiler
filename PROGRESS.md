@@ -1,5 +1,11 @@
 # Progress Tracker
 
+## Certification after the unused values, the Windows job passes (2026-12-29)
+
+- The whole `make certify` with the tree of `02cda8b6` (137 minutes): 68 of 68 checks passed, the six conditions of chapter 2 of TEST_PLAN.md hold.
+- The job `windows` of `test.yml` passed for the first time (`a0372b2f`): `zapc.exe` is built and gives the same binaries as the sources, 46 checks of the command line, 1927 cases and
+  291 programs without a failure.
+
 ## All planted faults after the steps 4 and 5 of the unused values (2026-12-29)
 
 - 13381 faults, 13373 noticed, 229 harmless: some programs of the tests had become too short, because nobody read what they compute. `long-sums-in-time` measured an empty program (now with
