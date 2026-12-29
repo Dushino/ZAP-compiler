@@ -85,7 +85,7 @@ def compile_test(test: Test, variant: str, compiler, folder: Path) -> tuple[list
     if test.program:
         code_file = folder / f"{variant}.s"
         code_file.unlink(missing_ok=True)
-        status, output = run_cases.compile_case(compiler, [*VARIANTS[variant], "-cfg", str(run_cases.LINKER_CONFIG), str(test.program), "-o", str(code_file)])
+        status, output = run_cases.compile_case(compiler, [*VARIANTS[variant], check_reference.ALL_GLOBALS, "-cfg", str(run_cases.LINKER_CONFIG), str(test.program), "-o", str(code_file)])
         return ([f"compiler: {output.strip()[-300:]}"], None) if status else ([], code_file)
     raise AssertionError("a test without a program")
 

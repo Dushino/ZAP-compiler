@@ -2,6 +2,7 @@
 ; Source: GETTING_STARTED.md, section "Making Decisions" (lines 350-464)
 ;
 ; Demonstrates: if/else/elseif, comparison operators, logical operators, nested conditions
+; A global variable that nothing reads is not in the program: compile with --keep-globals to see it in the code
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 

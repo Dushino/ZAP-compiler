@@ -36,6 +36,22 @@ class Cli:
 
 
 PROGRAM = b"byte r = 5\nproc main()\n    r += 1\nend\n"
+# Nobody reads a, b and n.
+GLOBALS = b"""const byte TEN = 10
+byte a, b, c
+proc count()
+    static byte n = 0
+    byte m = peek(20)
+    n += m
+    poke(710, m)
+end
+proc main()
+    a = TEN
+    b = 1
+    count()
+    poke(712, c)
+end
+"""
 # Sums of 300 operands: a search of the whole rest of an expression at every one of its operations takes minutes.
 LONG_SUMS = "byte a, b, c\nword w\nlong l\nbyte t[9]\nproc main()\n" + "".join(
     f"    {target} = {' + '.join([operand] * 300)}\n" for target, operand in (("w", "a"), ("l", "(b << 8 | c)"), ("w", "t[a + 1]"))) + "end\n"
@@ -119,7 +135,7 @@ CHECKS = [
     Cli("version", ["--version"], 0, r"zapc \d+\.\d+\.\d+\n"),
     Cli("usage-without-a-source-file", [], 1, r"Usage: zapc .*\n"),
     Cli("code-on-the-screen", ["{p.zap}"], 0, r"(?s).*\n_MAIN:\n.*", {"p.zap": PROGRAM}),
-    Cli("layout-of-the-code", ["{p.zap}"], 0, LAYOUT,
+    Cli("layout-of-the-code", ["{p.zap}", "--keep-globals"], 0, LAYOUT,
         {"p.zap": b'struct Pt\n    byte x\n    byte y\n    byte z\nend\nPt a, b\nbyte g\nbyte h = 3\n'
                   b'proc idle()\n    g = 9\nend\n'
                   b'\nproc p() #keep\n    g = 1\nend\nfunc byte f()\n    return 2\nend\nproc main()\n'
@@ -173,7 +189,7 @@ CHECKS = [
     Cli("statements-nested-too-deeply", ["{p.zap}"], 1,
         r"p\.zap:1:1: error: Nested too deeply: move a part into a procedure or store it in a variable\n",
         {"p.zap": b"byte r\nproc main()\n" + b"if r\n" * 20000 + b"end\n" * 20001}),
-    Cli("places-of-the-variables", ["{p.zap}", "-ZPSTART", "0x80"], 0, layout("""…
+    Cli("places-of-the-variables", ["{p.zap}", "-ZPSTART", "0x80", "--keep-globals"], 0, layout("""…
 ; Command: …
 …
 
@@ -223,6 +239,21 @@ _B:	.res 2
 ; ZP usage: 13 of 128 bytes (from $80), 115 free
 """) + "(?s:.*)",
         {"p.zap": b"word a\nword b\nbyte ticks\nproc tick() #interrupt\n    b = a + ticks * 5\nend\nproc main()\n    a = a * 5\nend\n"}),
+    *(Cli(f"keep-globals-{name}", ["{p.zap}", "-ZPSTART", "0x80", *option], 0, "(?s:.*)" + layout(f""".segment "ZEROPAGE"
+; Shared places of local variables
+__LVSLOT_1:\t.res 1
+; Byte variables
+{places}
+; ZP usage: {size} of 128 bytes (from $80), {128 - size} free""") + "(?s:.*)", {"p.zap": GLOBALS})
+      for name, option, size, places in (
+          ("not-given", [], 2, "_C:\t.res 1"),
+          ("all", ["--keep-globals"], 5, "_A:\t.res 1\n_B:\t.res 1\n_C:\t.res 1\n_COUNT$N:\t.res 1"),
+          ("one", ["--keep-globals=b"], 3, "_B:\t.res 1\n_C:\t.res 1"),
+          ("several", ["--keep-globals=Count.n, A"], 4, "_A:\t.res 1\n_C:\t.res 1\n_COUNT$N:\t.res 1"),
+          ("no-name", ["--keep-globals="], 2, "_C:\t.res 1"))),
+    *(Cli(f"keep-globals-unknown-{k}", ["{p.zap}", f"--keep-globals=a,{name}"], 1,
+          rf"p\.zap:4:17: warning: .*\n<cli>:1:1: error: --keep-globals: the program has no global or static variable '{re.escape(name.upper())}'\n", {"p.zap": GLOBALS})
+      for k, name in enumerate(("d", "count.m", "n", "TEN"))),
     Cli("code-in-the-current-folder", ["{p.zap}", "-o", "p.s"], 0, r"", {"p.zap": PROGRAM}, ["p.s"], here=True),
     Cli("two-compilations-in-one-process", ["{p.zap}"], 0, r"(?s).*HIGH\(\) of a BYTE expression is always 0\n.*_MAIN:\n.*",
         {"p.zap": b'.include "counter.zap"\n.ifdef NOTHING\nbyte unused\n.endif\nbyte r = 5\nproc main()\n    asm\n        nop\n    end\n'
@@ -236,7 +267,7 @@ _B:	.res 2
     Cli("output-in-front-of-the-source", ["-o", "{p.s}", "{p.zap}"], 0, r"", {"p.zap": PROGRAM}, ["p.s"]),
     Cli("include-with-an-absolute-path", ["{p.zap}", "-o", "{p.s}"], 0, r"", {"p.zap": b'.include "{part.zap}"\nproc main()\nend\n', "part.zap": b"byte x\n"},
         ["p.s"]),
-    Cli("output-with-a-code-page-of-windows", ["{ě日.zap}"], 0, r"(?s)ě日\.zap:3:9: warning: HIGH\(\) of a BYTE .*; ě日\.zap 1: byte r = 5 *; ✅ ž\n.*",
+    Cli("output-with-a-code-page-of-windows", ["{ě日.zap}", "--keep-globals"], 0, r"(?s)ě日\.zap:3:9: warning: HIGH\(\) of a BYTE .*; ě日\.zap 1: byte r = 5 *; ✅ ž\n.*",
         {"ě日.zap": "byte r = 5     ; ✅ ž\nproc main()\n    r = high(r)\nend\n".encode()}, code_page="cp1252"),
     Cli("long-sums-in-time", ["{p.zap}", "-o", "{p.s}"], 0, r"", {"p.zap": LONG_SUMS.encode()}, ["p.s"], seconds=8),       # (about 1.5)
 ]

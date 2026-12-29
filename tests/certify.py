@@ -118,6 +118,7 @@ def all_checks() -> list[Check]:
         Check("documented-messages", "condition2", [[PY, "generated_tests/docs/check_messages.py"]], quick=0),
         Check("cases", "condition3", [[PY, "tests/check_runner.py"], [PY, "tests/check_cli.py"], [PY, "tests/check_model.py"], [PY, "tests/run_cases.py"]], quick=0),
         Check("programs", "condition3", [[PY, "tests/check_reference.py", "programs"]], quick=0),
+        Check("programs-some", "condition3", [[PY, "tests/check_reference.py", "programs", "--some", "{seed}"]], quick=0, count=1),
         Check("interpreter", "condition3", [[PY, "tests/check_reference.py", "--all", "cases"]], quick=0, judge=judge_interpreter),
         Check("faults", "condition4", [[PY, "tests/measure/measure.py", "faults", "--suite", "cases", "--count", "{count}", "--seed", "{seed}"]],
               quick=40, count=300, judge=judge_faults),

@@ -11,6 +11,7 @@
     python3 tests/check_reference.py --random 200 --profile loops    more weight on loops over arrays (also switch, flow)
     python3 tests/check_reference.py --random 9000 --profile constants    a constant expression in every kind of place
     python3 tests/check_reference.py --matrix const     the programs of a matrix of generated_tests/combo in all four variants
+    python3 tests/check_reference.py programs --some 1  only some of the variables are compared: the compiler leaves out the others and what nobody reads
 
 A program is compiled (65C02 without optimisation; random programs in all variants), executed by the simulator and by the interpreter; then the values of all
 variables are compared, also the addresses in pointers.  A program that has to be rejected has to be rejected by both.
@@ -20,6 +21,7 @@ import collections
 import contextlib
 import json
 import os
+import random
 import shlex
 import sys
 import tempfile
@@ -30,6 +32,7 @@ from pathlib import Path
 import metrics
 import run_cases as runner
 import zapref
+from zapref.kinds import ArrayKind
 from zapref.memory import AddressByte
 from zapref.programs import LOCALS, PROFILES, STEPS, Generator, assemble, constant_program
 
@@ -39,6 +42,7 @@ OUTSIDE = ("<cli>:", "Zero page", "Math stack overflow",       # errors that no 
            "cannot wait on the stack")                         # (EXPR-23: which values wait depends on what the compiler finds out about the calls)
 GROUPS = ("cases",)                     # (and the programs of tests/programs, check_programs())
 PROGRAM_STEPS = 200_000                 # statements of the interpreter for a program of a matrix or of tests/programs
+ALL_GLOBALS = "--keep-globals"          # option of the compiler: every global and static variable has its last value at the end
 
 
 @dataclass
@@ -113,11 +117,13 @@ def real_address(cell: AddressByte, addresses: dict[str, int]) -> int | None:
 
 
 # Compare the memory at the end.
-def differences(machine, ram: bytearray, addresses: dict[str, int], sizes: dict[str, int]) -> tuple[list[str], int]:
-    """Problems and the number of compared bytes."""
+def differences(machine, ram: bytearray, addresses: dict[str, int], sizes: dict[str, int], names: set[str] | None = None) -> tuple[list[str], int]:
+    """Problems and the number of compared bytes.  names: only these variables, and the memory with fixed addresses."""
     problems, compared = [], 0
     places = []
     for name, cells in machine.results().items():
+        if names is not None and name not in names:
+            continue
         try:
             address, _size = runner.find_variable(name, addresses, sizes)
         except runner.CaseError:
@@ -156,13 +162,15 @@ class Observed:
 
 # Compile a program and execute it.
 def observe(case: runner.Case, variant: str, folder: Path, headers: Path, zeroed: bool = False,
-            source: Path | None = None) -> Observed:
+            source: Path | None = None, wanted: str = ALL_GLOBALS) -> Observed:
     """An error of the linker or the simulator is a CaseError.
-    zeroed: the memory starts with zeros instead of random bytes; source: the file to compile, else the first file of the case."""
+    zeroed: the memory starts with zeros instead of random bytes; source: the file to compile, else the first file of the case;
+    wanted: the option that says which variables keep their last values, see wanted_globals()."""
     compiler, simulator = runner.LOADED
     folder.mkdir(parents=True, exist_ok=True)
     source, code = source or write_files(case, folder), folder / f"{variant}.s"
-    status, output = runner.compile_case(compiler, [*runner.VARIANTS[variant], *runner.case_flags(case, source.parent), str(source), "-o", str(code)])
+    flags = [flag for flag in runner.case_flags(case, source.parent) if not flag.startswith(ALL_GLOBALS)]
+    status, output = runner.compile_case(compiler, [*runner.VARIANTS[variant], *flags, wanted, str(source), "-o", str(code)])
     if status:
         errors = [line for line in runner.message_lines(output, folder) if ": error: " in line]
         return Observed(errors[:1] or [output.strip()[:200]])
@@ -241,36 +249,45 @@ def compare_check(program: Program, text: str, source: Path, folder: Path, folde
     return "DIFFERENT", [f"the compiler: {errors[0] if errors else 'accepted'}, the interpreter: {reason or 'accepted'}"], 0
 
 
+# Some variables of a program: only their last values are compared, so that the compiler leaves out the others and what nobody reads (PROG-11).
+def choose_globals(machine, choice: str) -> set[str]:
+    """All arrays, about a third of the others; another text in choice chooses other ones."""
+    chosen = random.Random(choice)
+    kinds = {machine.title(info): info.kind for info, block in machine.blocks.items() if block.exists and not info.is_const}
+    return {name for name in sorted(kinds) if chosen.random() < 0.3 or isinstance(kinds[name], ArrayKind)}
+
+
 # What is wrong with a defined program in one variant.
 def faults(text: str, variant: str, folder: Path, headers: Path, steps: int = STEPS, zeroed: bool = False,
-           recorded: metrics.Measured | None = None) -> tuple[list[str], int]:
+           recorded: metrics.Measured | None = None, choice: str = "") -> tuple[list[str], int]:
     """Nothing when the interpreter does not accept it, so that a program can be made shorter.  zeroed: the memory starts with zeros;
-    recorded: size and cycles that it must not exceed."""
+    recorded: size and cycles that it must not exceed; choice: only some of the variables are compared, see choose_globals()."""
     try:
         machine = zapref.run(text, zeroed=zeroed, steps=steps)
     except (zapref.NotYet, zapref.Rejected, zapref.Undefined):
         return [], 0
     case = runner.Case("random", Path("random.zap"), 1, files={"random.zap": text.splitlines()}, cycles=100 * runner.MAX_CYCLES)
+    names = choose_globals(machine, choice) if choice else None
     try:
-        seen = observe(case, variant, folder, headers, zeroed)
+        seen = observe(case, variant, folder, headers, zeroed, wanted=ALL_GLOBALS + ("" if names is None else f"={','.join(sorted(names))}"))
     except runner.CaseError as problem:
         return [str(problem)], 0
     if seen.errors:
         return [f"rejected by the compiler: {seen.errors[0]}"], 0
-    problems, compared = differences(machine, seen.ram, seen.addresses, seen.sizes)
+    problems, compared = differences(machine, seen.ram, seen.addresses, seen.sizes, names)
     loss = metrics.worse(recorded, seen.measured, metrics.exact_cycles(runner.LOADED[1]), accept="make metrics ACCEPT=1")
     return problems + [loss] * bool(loss), compared
 
 
 # Leave out statements as long as a difference remains.
-def shorten(statements: list[str], variant: str, folder: Path, headers: Path) -> list[str]:
-    """Halves first, then single ones."""
+def shorten(statements: list[str], variant: str, folder: Path, headers: Path, choice: str) -> list[str]:
+    """Halves first, then single ones; choice: see choose_globals()."""
     size = len(statements) // 2
     while size:
         at = 0
         while at < len(statements):
             rest = statements[:at] + statements[at + size:]
-            if faults(assemble(rest), variant, folder, headers)[0]:
+            if faults(assemble(rest), variant, folder, headers, choice=choice)[0]:
                 statements = rest
             else:
                 at += size
@@ -285,13 +302,15 @@ def examine_random(seed: int, folder: Path, headers: Path, profile: str = "all")
         return examine_constant(constant_program(seed), folder, headers)
     text, wrong = Generator(seed, profile).program(PROFILES[profile])
     found, total = [], 0
-    for variant in runner.VARIANTS:
-        problems, compared = faults(text, variant, folder, headers)
+    for k, variant in enumerate(runner.VARIANTS):
+        # two of the variants with all variables, the other two with some of them
+        choice = f"{seed} {variant}" if (k >> 1 ^ k ^ seed) & 1 else ""
+        problems, compared = faults(text, variant, folder, headers, choice=choice)
         total += compared
         if problems:
             body = [line.strip() for line in text[text.index("proc main()"):].splitlines()[1 + len(LOCALS):-1]]
-            rest = shorten(body, variant, folder, headers)
-            found.append("\n        ".join([f"[{variant}] {faults(assemble(rest), variant, folder, headers)[0][0]}", *rest]))
+            rest = shorten(body, variant, folder, headers, choice)
+            found.append("\n        ".join([f"[{variant}{', some variables' * bool(choice)}] {faults(assemble(rest), variant, folder, headers, choice=choice)[0][0]}", *rest]))
             break
     for source, rule in wrong:
         case = runner.Case("wrong", Path("wrong.zap"), 1, files={"wrong.zap": source.splitlines()})
@@ -367,7 +386,7 @@ def matrix_programs(name: str) -> list[tuple[str, str, list[tuple[str, str]]]]:
 
 # One program of a matrix in all variants.
 def examine_matrix(title: str, text: str, entries: list[tuple[str, str]], folder: Path, headers: Path,
-                   recorded: dict[str, metrics.Measured] | None = None) -> tuple[list[str], int]:
+                   recorded: dict[str, metrics.Measured] | None = None, choice: str = "") -> tuple[list[str], int]:
     """(differences, compared bytes); a difference in res names its expression, a program that is worse than recorded is one, too.  A program that the interpreter does not run is a
     difference, too: nothing would be compared.  The memory starts with zeros, as combo.py expects."""
     try:
@@ -376,7 +395,8 @@ def examine_matrix(title: str, text: str, entries: list[tuple[str, str]], folder
         return [f"{title}: the interpreter does not run it: {reason}"], 0
     found, total = [], 0
     for variant in runner.VARIANTS:
-        problems, compared = faults(text, variant, folder, headers, steps=PROGRAM_STEPS, zeroed=True, recorded=(recorded or {}).get(variant))
+        problems, compared = faults(text, variant, folder, headers, steps=PROGRAM_STEPS, zeroed=True, recorded=(recorded or {}).get(variant),
+                                    choice=choice)
         total += compared
         for problem in problems:
             where = problem.split(":")[0]
@@ -404,11 +424,13 @@ def check_matrix(name: str, jobs: int, folder: Path) -> int:
 
 
 # The programs of tests/programs (a choice of the matrices and of loopfuzz.py) in all variants.
-def check_programs(jobs: int, folder: Path, measure: bool) -> int:
-    """Number of programs with differences.  measure: also those that are larger or slower than recorded in tests/metrics.lst."""
-    recorded = metrics.load() if measure else {}
+def check_programs(jobs: int, folder: Path, measure: bool, some: int) -> int:
+    """Number of programs with differences.  measure: also those that are larger or slower than recorded in tests/metrics.lst;
+    some: only some of the variables are compared (another number chooses others), 0: all."""
+    recorded = metrics.load() if measure and not some else {}
     files = sorted((TESTS / "programs").glob("*.zap"))
-    arguments = [(path.stem, path.read_text(encoding="utf-8"), [], folder / f"p{k}", folder, recorded.get(f"programs:{path.stem}"))
+    arguments = [(path.stem, path.read_text(encoding="utf-8"), [], folder / f"p{k}", folder, recorded.get(f"programs:{path.stem}"),
+                  f"{some} {path.stem}" * bool(some))
                  for k, path in enumerate(files)]
     total = different = 0
     for _index, result, problem in runner.run_jobs(examine_matrix, arguments, jobs, 10 * runner.TIME_LIMIT):
@@ -416,7 +438,8 @@ def check_programs(jobs: int, folder: Path, measure: bool) -> int:
         total, different = total + compared, different + bool(found)
         for text in found:
             print(text, flush=True)
-    print(f"{'❌' if different else '✅'} {len(files)} programs of tests/programs in 4 variants, {total} bytes of variables compared, {different} with differences")
+    print(f"{'❌' if different else '✅'} {len(files)} programs of tests/programs in 4 variants, {total} bytes of {'some ' * bool(some)}variables compared, "
+          f"{different} with differences")
     return different
 
 
@@ -430,6 +453,8 @@ def main() -> int:
     parser.add_argument("--profile", choices=sorted(PROFILES), default="all",
                         help="parts of the language with more weight in random programs: loops, switch, flow, parts of values; constants: one constant "
                              "expression in one place (default: all)")
+    parser.add_argument("--some", type=int, default=0, metavar="N", help="the programs of tests/programs: compare only some of the variables, so that the "
+                        "compiler leaves out the others (another number: others)")
     parser.add_argument("--matrix", choices=sorted(MATRICES), help="the programs of a matrix of generated_tests/combo")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--compiler", type=Path, default=runner.ROOT, metavar="DIR", help="directory of another compiler.py")
@@ -467,7 +492,7 @@ def main() -> int:
     if not options.program or "programs" in options.program:
         with tempfile.TemporaryDirectory(prefix="zap_reference_") as other:
             runner.make_headers(Path(other))
-            different += check_programs(max(1, options.jobs), Path(other), options.compiler.resolve() == runner.ROOT)
+            different += check_programs(max(1, options.jobs), Path(other), options.compiler.resolve() == runner.ROOT, options.some)
     return int(different > 0)
 
 

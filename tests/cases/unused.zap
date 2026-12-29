@@ -858,3 +858,306 @@ proc main()
     work()
     n = 1
 end
+
+;; case global-variable-that-nobody-reads  rule: PROG-11, PROG-13
+; `only` is written, `self` read for its own next value, `chain` goes into `self`, `old` has only an initial value: they go with the
+; computation of their values, also an array, a struct and a static variable without a use; the calls stay
+;; expect n = 3
+;; expect calls = 2
+;; code * =0 _(ONLY|SELF|CHAIN|OLD|SPARE|PAIR1|WORK\$TIMES)\b
+;; code * =0 __MUL
+byte n, calls = 0
+word only, self = 7, chain, old = 1000
+byte spare[3] = {1, 2, 3}
+struct Pair
+    byte x
+    word y
+end
+Pair pair1 = {1, 2}
+
+func byte count(byte k)
+    calls += 1
+    return k
+end
+
+proc work(byte k)
+    static word times = 5 #BSS
+    times += k
+    only = k * 300
+    only = count(k)
+    chain = k * 7
+    self += chain
+end
+
+proc main()
+    work(3)
+    n = count(3)
+end
+;; warning 22:17: The value of 'TIMES' is never used (declare it with #KEEP when it has to be computed all the same)
+
+;; case global-variables-that-somebody-reads  rule: PROG-11, MODIF-2, MODIF-6, DECL-15, VOL-1
+; Through a pointer, in an asm block, by unknown code (#KEEP, #EXPORT), a volatile one, elements and fields: every value is stored
+;; expect n = {4, 5}
+;; code main =1 \bST. _KEPT\b
+;; code main =1 \bST. _SHOWN\b
+;; code main =1 \bST. _FLAG\b
+;; code main =1 \bST. _LIST\+1\b
+;; code main =1 \bST. _BOTH\+1\b
+byte n[2], by_pointer, by_name, list[2]
+byte kept #KEEP
+byte shown #EXPORT
+volatile byte flag
+struct Pair
+    byte x
+    byte y
+end
+Pair both
+
+proc copy(byte ^p)
+    n[0] = p^
+    asm
+        lda _BY_NAME
+        sta _N+1
+    end
+end
+
+proc main()
+    by_pointer = 4
+    by_name = 5
+    kept = 6
+    shown = 7
+    flag = 8
+    list[1] = 9
+    both.y = 10
+    copy(@by_pointer)
+end
+
+;; case global-variable-as-a-counter-in-several-routines  rule: PROG-11, FOR-1
+; Every routine gives i a value before it reads it: with -O1 i is only in a register, without it i has no value behind the loops
+;; only O1, 6502-O1
+;; expect n = {0, 1, 2, 3, 4, 5}
+;; expect s = 60
+;; code * =0 _I\b
+byte i, n[6], s
+
+proc fill()
+    for i = 0 to 6
+        n[i] = i
+    end
+end
+
+func byte sum()
+    byte total = 0
+    for i = 0 to 6
+        total += n[i] * 4
+    end
+    return total
+end
+
+proc main()
+    fill()
+    s = sum()
+end
+
+;; case value-that-a-called-routine-needs-or-changes  rule: PROG-11, CALL-1
+; a is read by the routine, b changed by it and read behind the call, c read by a routine behind the next one, d in the next call of the same routine
+;; expect n = {1, 12, 3, 0, 4, 5}
+byte n[6], a, b, c, d = 0, at = 3
+
+proc last()
+    n[2] = c
+end
+
+proc inner()
+    n[0] = a
+    b += 10
+    last()
+end
+
+proc remember()
+    n[at] = d
+    at += 1
+    d = at
+end
+
+proc main()
+    a = 1
+    b = 2
+    c = 3
+    inner()
+    n[1] = b
+    a = 9
+    remember()
+    remember()
+    remember()
+end
+
+;; case value-read-behind-a-call-in-the-same-expression  rule: PROG-11, FN-8
+; count is set in front of the call, changed in it and read behind it; the same in a condition, in the bound of a loop and in return
+;; expect n = {7, 1, 3, 9}
+byte n[4], count, limit
+
+func byte bump(byte by)
+    count += by
+    limit = by
+    return 0
+end
+
+func byte result()
+    count = 4
+    bump(5)
+    return bump(0) + count
+end
+
+proc main()
+    byte i, passes = 0
+    count = 3
+    bump(4)
+    n[0] = count
+    limit = 1
+    if bump(1) == 0 && limit == 1
+        n[1] = limit
+    end
+    limit = 9
+    for i = bump(3) to limit
+        passes += 1
+    end
+    n[2] = passes
+    n[3] = result()
+end
+
+;; case initial-values-that-somebody-reads  rule: PROG-11, DECL-8
+; first is only read by the initial value of second, which main() reads; third has a call in its value, which nobody reads: the call stays
+;; expect n = {6, 1}
+;; expect calls = 1
+;; code * =0 #\$4D
+byte calls = 0, first = 5, second = first + 1, lost = 77, n[2]
+byte third = bump()
+
+func byte bump()
+    calls += 1
+    return calls
+end
+
+proc main()
+    lost = 1
+    n[0] = second
+    n[1] = lost
+end
+
+;; case global-variable-behind-a-local-one  rule: PROG-11, FN-5, LEX-4
+; The default value means the global g, which the local one hides in main()
+;; expect n = 8
+byte g = 1, n
+
+proc set()
+    g = 8
+end
+
+proc show(byte value = g)
+    n = value
+end
+
+proc main()
+    byte g = 3
+    set()
+    show()
+    n += g - 3
+end
+
+;; case value-in-front-of-a-block-that-calls-a-routine  rule: PROG-11, BLOCK-7
+; The block calls the routine that reads g, and the routine changes h, which is read behind the block
+;; expect n = {5, 6}
+byte g, h, n[2]
+
+proc routine()
+    n[0] = g
+    h = 6
+end
+
+proc main()
+    g = 5
+    h = 1
+    asm
+        jsr _ROUTINE
+    end
+    n[1] = h
+    g = 0
+    h = 0
+end
+
+;; case initial-value-with-a-call-that-reads-a-variable  rule: PROG-11, PROG-13
+; Nobody reads x, but the call in its initial value happens and gets the value of b
+;; expect n = 5
+byte n
+byte b = 5
+byte x = keep(b)
+
+func byte keep(byte k)
+    n = k
+    return k
+end
+
+proc main()
+end
+
+;; case loop-with-a-global-variable-that-nobody-reads  rule: PROG-11, FOR-2
+; Like a local variable, also with a call in the loop: it counts the passes that are left
+;; expect n = 20
+;; code main =1 \bDE[CXY]\b
+;; code main =0 \bC(MP|PX|PY)\b
+byte i, n = 0
+
+proc add()
+    n += 2
+end
+
+proc main()
+    for i = 0 to 10
+        add()
+    end
+end
+
+;; case names-that-need-no-memory  rule: PROG-13
+; A constant and a variable at a fixed address stay as names for the assembler, an array of constants needs memory and goes
+;; compile
+;; code * =1 ^_TEN\s+= \$0A
+;; code * =1 ^_CH\s+= \$02FC
+;; code * =0 _TABLE\b
+const byte TEN = 10
+const byte table[3] = {1, 2, 3}
+byte ch @764
+
+proc main()
+end
+
+;; case all-global-variables-kept  rule: PROG-13
+; The option without names: every global and static variable has its last value at the end
+;; flags --keep-globals
+;; expect only = 900, main.last = 4
+;; code main =1 \bSTA _OTHER\b
+word only
+byte other
+
+proc main()
+    static byte last = 1
+    only = last * 900
+    other = 3
+    last = other + 1
+end
+
+;; case some-global-variables-kept  rule: PROG-13
+; Only those that the option names, in upper or lower case, a static one with its routine
+;; flags --keep-globals=Only,main.LAST
+;; expect only = 900, main.last = 4
+;; code main >=1 \bST. _MAIN\$LAST\b
+;; code * =0 _OTHER\b
+word only
+byte other
+
+proc main()
+    static byte last = 1
+    only = last * 900
+    other = 3
+    last = 4
+end

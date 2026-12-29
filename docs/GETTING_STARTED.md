@@ -176,12 +176,14 @@ An unknown option is reported as an error.
 Let's declare a variable:
 
 ```zap
-byte message_code
+byte message_code #KEEP
 
 proc main()
     message_code = 65    ; ASCII for 'A'
 end
 ```
+
+The compiler leaves out what nobody needs, also variables that nothing reads. `#KEEP` says that you want this one all the same: without it the program would be empty.
 
 Save as `first.zap` and compile:
 
@@ -313,7 +315,7 @@ end
 The compiler checks all code paths to ensure variables are initialized before use. This is like Rust's safety features, but for 6502 assembly! See [Uninitialized Variable Detection](ADVANCED_TOPICS.md#uninitialized-variable-detection) for full details.
 
 The other way round, the compiler gives a warning for a local variable that gets a value which nothing uses, like `y` in `safe_example()`: such a value is not even computed. Put
-`#KEEP` behind the declaration when you want it all the same, for example to look at the generated code.
+`#KEEP` behind the declaration when you want it all the same, for example to look at the generated code. A global variable that nothing reads is left out, too, but without a warning.
 
 ### Global vs Local Variables
 

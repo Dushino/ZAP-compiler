@@ -49,8 +49,8 @@ Source file (.zap)
      │
      ▼
 4. Dead Code            dce.py              Removes unreachable statements within procedure bodies
-   Elimination          compiler_pipeline.py prune_unused() removes unused routines and global variables
-                        unused_values.py    Removes assignments whose value nobody reads (one walk from the end of a routine to its beginning);
+   Elimination          compiler_pipeline.py prune_unused() removes unused routines, prune_unused_variables() unused variables
+                        unused_values.py    Removes assignments whose value nobody reads (walks from the end of a routine to its beginning);
                                             warns about local variables whose values nobody uses
      │
      ▼
@@ -458,7 +458,7 @@ Liveness of registers, flags and memory is computed over the whole program:
   keeps. If it can be called from an unknown place (ASM block, data, `#KEEP`, `#EXPORT`), a
   function needs all registers and a procedure none, unless an ASM block jumps to it; behind a label of an ASM block in the middle
   of a routine that another block calls or jumps to all of them are needed; a routine that takes its return address
-  (`PLA / PLA / RTS`, `TXS`) needs all of them; slot-shared locals and `__TMPn` are dead, `__MATHn` too, unless they are live after a call or a LONG result for an ASM block (`Flow.returns()`, `register_liveness()`);
+  (`PLA / PLA / RTS`, `TXS`) needs all of them; slot-shared locals and `__TMPn` and transient variables are dead, `__MATHn` too, unless they are live after a call or a LONG result for an ASM block (`Flow.returns()`, `register_liveness()`);
 - a read of a volatile variable or of an address without a name: the variables whose address is used. Variables of interrupt handlers need no
   liveness: a store into one of them is never removed (`Routines.interrupt_uses`);
 - an indirect read: the pointer (`LDA (pa,X)`: every pointer of the array) and the variables whose address is used;
@@ -649,11 +649,27 @@ variable or has 16 bits, beside a `LOWW()` 32 bits.
 variable of a FOR loop, the variable counts the remaining passes, every byte the rounds of the one below.
 `ForStmt.needs_last` (`unused_values.py`) says whether a statement behind the loop reads the variable: only then it gets its last value there.
 `_is_free()` checks that nobody can read it: no jump to the end of the loop when the last value is needed, and `WriteAnalysis.is_private()`: a
-local variable whose address is not used, or a global one when the body calls nothing, has no `return` and no ASM block,
-and neither a pointer nor an interrupt handler can reach it.
+local variable whose address is not used, a global one that nobody needs behind a call or a routine (`Symbol.is_transient`, see below), or another global one when the body
+calls nothing, has no `return` and no ASM block, and neither a pointer nor an interrupt handler can reach it.
 
 A byte whose index has a constant high byte (a BYTE variable, or a WORD or LONG variable of a FOR loop
 with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_location`).
+
+---
+
+## Values That Nobody Reads
+
+`unused_values.leave_out_unused_values()` runs behind the pruning of routines and in front of the code generation (rules PROG-11 and PROG-13). `_Walk` goes through one routine from its
+end to its beginning with the set of the variables that are needed; loops are walked until the set does not grow any more. At the end of a routine its local
+variables are not needed; what others need of the global and `static` ones, there and at every call, is in `needed`: the variables whose value some routine takes over from others (`_Walk.outside`: needed at the
+beginning of a routine, behind a call or behind an ASM block). The walks find this set themselves and are repeated until it does not grow any more; it begins with the names of `--keep-globals`.
+
+- An assignment that nobody needs goes; when its value has an effect (`CodeGen.has_effect()`), only the store goes, and a call becomes a statement.
+- A global or `static` variable that is not in `needed` gets `is_transient` and loses its initial value. Everything behind this pass treats it like a local variable: `WriteAnalysis.is_private()`,
+  and in the optimiser (parameter `transient`) its memory is dead at every `RTS` and at the end of the program.
+- `prune_unused_variables()` then removes the variables that no statement mentions, `Storage.leave_out_unused()` the transient ones that the optimised code does not mention.
+
+Always needed: `#KEEP`, `#EXPORT`, `volatile`, fixed addresses, arrays, variables whose address is used, that an ASM block names or that an interrupt handler reads.
 
 ---
 
@@ -673,7 +689,7 @@ with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_locatio
 
 ## Zero Page Allocation
 
-`prioritize_for_zeropage()` counts the uses of every scalar variable, weighted by the loops around them (`zp_priority`). `storage.Storage` holds the place of every variable; `Storage.assign()` gives zero page first to what must be there (shared places of local scalars, `#ZP`, temporaries), then to pointers, arrays of pointers, the other scalars, the most used ones first, and finally to the hidden variables of loops. The rest and `#BSS` variables are in BSS and use absolute 3-byte addressing. `Storage.lines()` writes the `.res` lines from the same places. `gen_vars_block()` runs behind the code generation and, with `-O1`, again behind the optimiser: `Storage.leave_out_unused()` takes away the local variables and shared places that the code does not mention any more.
+`prioritize_for_zeropage()` counts the uses of every scalar variable, weighted by the loops around them (`zp_priority`). `storage.Storage` holds the place of every variable; `Storage.assign()` gives zero page first to what must be there (shared places of local scalars, `#ZP`, temporaries), then to pointers, arrays of pointers, the other scalars, the most used ones first, and finally to the hidden variables of loops. The rest and `#BSS` variables are in BSS and use absolute 3-byte addressing. `Storage.lines()` writes the `.res` lines from the same places. `gen_vars_block()` runs behind the code generation and, with `-O1`, again behind the optimiser: `Storage.leave_out_unused()` takes away the local and transient variables and the shared places that the code does not mention any more.
 
 Temporaries (`interrupts.TEMPS`: names and largest sizes): `_temporaries_of()` reads from the generated code
 which ones a context uses and how many bytes; `_math_stack_size()` takes the highest offset of `MATH_STACK`
@@ -733,6 +749,7 @@ All errors are reported as `SemanticError` (defined in `errors.py`) with:
 | *(default)* | 65C02 | Enables `STZ`, `PHX`/`PLX`/`PHY`/`PLY`, `BRA`, indirect-indexed improvements |
 | `-6502` | NMOS 6502 | Disables 65C02-only instructions; uses `LDA #0; STA addr` instead of `STZ` |
 | `-O1` | either | Enables the optimizer |
+| `--keep-globals[=<names>]` | either | Global and `static` variables count as read at the end of the program (`_wanted_variables()`); for the tests |
 
 The header of the output contains `.SETCPU "6502"`, or for the 65C02 `.IFP02 / .SETCPU "65C02" / .ENDIF`, which keeps a CPU with more instructions selected on the ca65 command line.
 

@@ -191,11 +191,18 @@ def renamed(name: str, names: dict[str, str]) -> str:
     return ".".join(names.get(part.upper(), part) for part in name.split("."))
 
 
+# An option with the new names.
+def renamed_option(flag: str, names: dict[str, str]) -> str:
+    """Only `--keep-globals=NAME,ROUTINE.NAME` names variables."""
+    option, equals, variables = flag.partition("=")
+    return f"{option}={','.join(renamed(name, names) for name in variables.split(','))}" if equals and option == "--keep-globals" else flag
+
+
 # The changed program as a case.
 def as_case(case: runner.Case, change: str, changed: Changed) -> runner.Case:
     """Without the checks of the code, which counts instructions that a change may move."""
-    return dataclasses.replace(case, name=f"{case.name}~{change}", files=changed.files, flags=changed.flags, code=[],
-                               values=[(renamed(name, changed.names), value) for name, value in case.values])
+    return dataclasses.replace(case, name=f"{case.name}~{change}", files=changed.files, flags=[renamed_option(flag, changed.names) for flag in changed.flags],
+                               code=[], values=[(renamed(name, changed.names), value) for name, value in case.values])
 
 
 # ---------------------------------------------------------------------------

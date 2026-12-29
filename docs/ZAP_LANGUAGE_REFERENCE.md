@@ -874,7 +874,8 @@ Rules and notes (general modifiers):
   - from a `.module` file: everything except the names marked `#NOEXPORT`;
   - from a plain file: everything. `#EXPORT` and `#NOEXPORT` have no effect there.
 - Code outside of the program (a program loaded later, a separate assembler file, a routine of the operating system) may call
-  only routines and read or change only variables with `#KEEP` or `#EXPORT`. `-O1` assumes that it sees all uses of the others.
+  only routines and read or change only variables with `#KEEP` or `#EXPORT`. The compiler assumes that it sees all uses of the others, also without `-O1`:
+  a global variable that only such code reads has no value, and often no place, without one of these modifiers.
 - `#RD` and `#WR` are only valid on port declarations (`port` prefix; see "Port Variables"), on port struct definitions and on their fields.
 - Modifiers may be combined (e.g., `#KEEP #NOEXPORT`) and are parsed in any order.
 - A modifier belongs to **every** name of its declaration: `word i, x #KEEP` keeps `i` and `x`. For only one of them write two declarations.
@@ -4173,11 +4174,14 @@ The same holds for **values that nobody reads**: an assignment to a variable is 
 behind it reads the variable before it gets another value. A call, a read of `volatile` data and `peek()` in the value happen all the same.
 
 ```zap
-byte result
+byte calls              ; no place in memory: nobody reads it
+byte count
+byte result #KEEP       ; nobody reads it either, but it has to have its values
 
 func byte next()
-    result += 1
-    return result
+    calls += 1          ; not computed: the value is read only for the next value of `calls`
+    count += 1
+    return count
 end
 
 proc unused_values(byte a)
@@ -4193,10 +4197,20 @@ proc unused_values(byte a)
 end
 ```
 
-A local variable is not needed any more when its routine ends; a global or `static` one can be read by other routines, so it has its last value at every call and
-at the end of a routine. Nothing is left out for a variable that is `volatile`, has a fixed address or `#KEEP`, whose address is used (`@x`), that an `asm` block
-names or that an interrupt handler reads, and for the elements of arrays. A program that measures the speed of a computation has to use the result, for example in a
-global variable, or put `#KEEP` behind the variable.
+A local variable is not needed any more when its routine ends. A global or `static` one is needed there, and at every call, when some routine reads a value that it did
+not set itself; one that every routine sets before it reads it is only a scratch variable. **What nobody in the program reads, is not there**: at the end of the
+program a global variable has its last value only when the program itself reads it somewhere.
+
+Nothing is left out
+
+- for a variable with `#KEEP` or `#EXPORT`, a `volatile` one or one with a fixed address (`byte ch @764`);
+- for a variable whose address is used (`@x`), that an `asm` block names or that an interrupt handler reads;
+- for elements of arrays, fields of structs and data behind pointers.
+
+So put `#KEEP` behind a variable whose value is wanted outside of the program: by separately assembled code, by a debugger or an emulator that shows the memory, or in a program
+that measures the speed of a computation. For tests of a whole program there is the option `--keep-globals`: with it, all global and `static` variables have their last
+values at the end of the program, as if something read them there; `--keep-globals=RESULT,NEXT.CALLS` does the same only for the global variable `result` and
+the static variable `calls` of the routine `next`.
 
 The compiler gives a warning for a local variable whose values nobody uses at all:
 
@@ -4388,6 +4402,8 @@ same arguments.
 | `-D <SYMBOL>` | Defines a symbol for `.ifdef` |
 | `-I <directory>` | Adds a directory for `.include` |
 | `--module` | Checks a module file, which has no `main()` |
+| `--keep-globals` | All global and `static` variables have their last values at the end of the program, see [Dead Code Elimination](#dead-code-elimination) |
+| `--keep-globals=<name>,…` | The same for the named variables only: `NAME` or `ROUTINE.NAME` |
 | `-cfg <ld65.cfg>` | Takes the start of the free zero-page from the linker configuration |
 | `-ZPSTART <addr>` | Sets the start of the free zero-page (0-255, e.g. `0x82`) |
 | `-SEGZ`, `-SEGB`, `-SEGC <name>` | Names of the zero-page, BSS and code segment |

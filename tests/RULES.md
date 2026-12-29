@@ -767,8 +767,9 @@ The sign behind the number says what the tests have to show:
 ### [Dead Code Elimination](../docs/ZAP_LANGUAGE_REFERENCE.md#dead-code-elimination)
 
 - **PROG-1** (+) Statements behind `return`, `break` and `continue` and branches with a constant condition are not in the program.
-- **PROG-11** (+) An assignment whose value nobody reads is left out, with the computation of the value; calls, `peek()` and reads of `volatile` data in it happen. Local variables are not needed behind their routine, global and `static` ones are.
+- **PROG-11** (+) An assignment whose value nobody reads is left out, with the computation of the value; calls, `peek()` and reads of `volatile` data in it happen. A local variable is not needed behind its routine, a global or `static` one only when a statement that can run later reads the value. Arrays, `volatile` variables and those with `#KEEP` or `#EXPORT`, whose address is used, that an `asm` block names or an interrupt handler uses keep every value.
 - **PROG-12** (+-) A local variable (no array) that gets values which nobody uses gives a warning; only a use for its own next value, or for another such variable, does not count. `x = STATUS` with a port or another `volatile` variable gives none, `#KEEP` avoids it.
+- **PROG-13** (+-) A global or `static` variable that nobody reads is not in the program. With `--keep-globals` all of them have their last values at the end of the program, with `--keep-globals=NAME,ROUTINE.NAME` these; another name in it is an error.
 
 ### [Memory Layout](../docs/ZAP_LANGUAGE_REFERENCE.md#memory-layout)
 
@@ -780,7 +781,7 @@ The sign behind the number says what the tests have to show:
 
 ### [Compile to Assembly](../docs/ZAP_LANGUAGE_REFERENCE.md#compile-to-assembly)
 
-- **PROG-4** (+-) The options are `-6502 -O1 -o -D -I --module -cfg -ZPSTART -SEGZ -SEGB -SEGC --version`; an unknown option, a second source file and a missing value are errors.
+- **PROG-4** (+-) The options are `-6502 -O1 -o -D -I --module --keep-globals -cfg -ZPSTART -SEGZ -SEGB -SEGC --version`; an unknown option, a second source file and a missing value are errors.
 - **PROG-5** (+) `-ZPSTART` sets the first free address of the zero page (0-255), `-cfg` takes it from the configuration of the linker.
 - **PROG-6** (+) `-6502` generates only instructions of the 6502.
 - **PROG-7** (+) `-O1` does not change what a program does.

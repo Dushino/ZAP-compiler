@@ -5,7 +5,7 @@ We believe in a world where international borders are respected and human rights
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 **Current version**: 1.0.0 (2026-12-15)
-**Test suite**: 1875 cases for 347 numbered rules of the language · 291 programs compared with a reference interpreter · all passing in 4 variants
+**Test suite**: 1888 cases for 348 numbered rules of the language · 291 programs compared with a reference interpreter · all passing in 4 variants
 (65C02, 6502, each with and without `-O1`)
 **Benchmark**: 6 tests against Action! — ZAP! 7.10 s vs Action! 16.02 s, **2.26x** as fast in total (1.74x to 12.85x per
 test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
@@ -80,6 +80,7 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 | `-SEGZ/-SEGB/-SEGC` configurable segment names | Done |
 | `-cfg <path>` auto-read ZP start from ld65 linker config | Done |
 | `-ZPSTART <addr>` manual ZP start address | Done |
+| `--keep-globals[=NAME,…]` global variables have their last values at the end of the program | Done |
 | Zero page overflow detection at compile time | Done |
 
 ### Code Generation & Optimization

@@ -728,7 +728,8 @@ in registers across it, because the block may need any of them.
 
 Names that occur in an `asm` block (`_NAME`, `_PROC$NAME`) count as used, so the variables,
 procedures and functions behind them are not removed. When assembler code from another file
-uses them, declare them with `#KEEP`.
+uses them, declare them with `#KEEP`; without it a global variable that the program only sets is
+left out, with the values.
 
 ### Decimal Mode: Only for Sums That Are Stored
 

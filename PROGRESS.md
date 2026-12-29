@@ -1,5 +1,17 @@
 # Progress Tracker
 
+## Values that nobody uses, step 4 of 6: global and static variables (2026-12-29)
+
+- `unused_values.py`: a global or `static` variable is needed at the end of a routine and at a call only when some routine reads a value that it did not set itself. The walks through the
+  routines find these variables (`_Walk.outside`) and are repeated with them until there is no new one. A variable that only gets values goes with its place and its initial value
+  (`prune_unused_variables()`); one that every routine sets before it reads it is `Symbol.is_transient`: like a local variable for `WriteAnalysis.is_private()` and the optimiser.
+- `#KEEP`, `#EXPORT`, `volatile`, a fixed address, `@x`, a name in an `asm` block and interrupt handlers keep every value, as before.
+- Option `--keep-globals[=NAME,ROUTINE.NAME]` (PROG-13): these variables count as read at the end of the program. Every test that looks at variables uses it: the runner with the names of
+  `;; expect`, `check_reference.py` with all of them or (half of the variants of random programs, `programs --some N`) with a third of them, `loopfuzz.py`, `irqfuzz.py`.
+- With `--keep-globals` the code of all 2199 programs (cases, programs, examples, benchmark) in 4 variants is the same as before. Without it the examples have 2302 instructions instead of 2566
+  and 347 bytes in zero page instead of 430 (`-6502 -O1`: 1814 / 2074 and 304 / 391); the benchmark is the same.
+- 13 cases, 9 checks of the command line. Planted faults of the changed functions: all noticed, one harmless.
+
 ## Values that nobody uses, step 6 of 6: a warning (2026-12-29)
 
 - `warn_unused_values()` (`unused_values.py`, PROG-12): `The value of 'X' is never used (declare it with #KEEP when it has to be computed all the same)` for a local variable (also a `static`

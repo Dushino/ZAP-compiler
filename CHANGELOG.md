@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A struct literal can be assigned to every place of a struct**: `spots[i] = {1, 2}`, `box.corner = {x, y}`, `p^ = {0, 0}`; it was only possible
   for a variable.
 - Pointers can be used with `&&` and `||`: `while p && p^.next`. A pointer is true when it is not 0.
+- Option `--keep-globals`: all global and `static` variables have their last values at the end of the program, also those that nobody reads; `--keep-globals=NAME,ROUTINE.NAME`: the
+  named ones. For tests that look at the memory behind the end of a program.
 - **Warning for values that nobody uses**: `The value of 'X' is never used (declare it with #KEEP when it has to be computed all the same)` for a local variable that is only set, or read
   only for its own next value.
 
@@ -30,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Values that nobody reads are not computed**, with and without `-O1`: an assignment to a variable that gets another value, or whose routine ends, before anybody reads it, is left out with
   the computation. Calls, `peek()` and reads of `volatile` data in it happen all the same. The examples are a quarter shorter (with `-O1` 8 %). A program that measures the speed of a computation
   has to use the result, or put `#KEEP` behind the variable.
+- **The same for global and `static` variables**: one that the program only sets has no place and no code, one that every routine sets before it reads it has only the stores that it needs. A
+  variable that is read outside of the program (separately assembled code, a debugger, an emulator) needs `#KEEP` or `#EXPORT`.
 - A `for` loop whose variable nobody reads behind it does not compute the last value of the variable, and can count down also when it has a `break`.
 - `-O1`: local variables that are only in registers need no memory in zero page (or BSS); the examples use 186 instead of 224 bytes of it.
 - `-O1`: the read of a `volatile` variable or a port, an element behind a pointer in an array of pointers and an `asm` block no longer keep the values of all other variables, only those

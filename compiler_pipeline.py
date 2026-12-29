@@ -28,7 +28,7 @@ from codegen_expr import FOOTER_MARK, ROUTINE_MARK, CodeGen
 from codegen_loops import LoopPointer, needs_variable
 from dce import live_statements
 from asm_blocks import ASM_BEGIN, ASM_END
-from errors import SemanticError, warn_once
+from errors import CompileError, SemanticError, warn_once
 from ast_walker import (BUILTIN_CALLS, PART_BUILTINS, address_taken_names, asm_names, called_names, map_bodies, map_identifiers, nodes, stmt_bodies,
                         symbols_in, transform_tree, variable_names)
 from interrupts import InterruptContexts, save_fewer_registers
@@ -176,9 +176,14 @@ def _initializer_has_effect(init, symtab) -> bool:
     return bool(called_names(init) - PART_BUILTINS) or any(sym.is_volatile for sym in symbols_in(init, symtab))    # (ports, too: VOL-6)
 
 
-# Leave out the local variables that nothing uses.
-def prune_unused_locals(routines: list[AnalyzedRoutine], writes: WriteAnalysis) -> None:
-    """An asm block uses `ROUTINE$NAME`, also in another routine."""
+# Leave out the variables that nothing uses any more.
+def prune_unused_variables(routines: list[AnalyzedRoutine], global_symtab: SymbolTable, writes: WriteAnalysis, kept: set[str]) -> None:
+    """Behind unused_values.py.  An asm block uses `ROUTINE$NAME`, also in another routine.  kept: global variables that stay in any case; so
+    do those that the compiler has made (without a node)."""
+    used = {name.removeprefix(GLOBAL_SCOPE) for r in routines for name in variable_names([sym.init for sym in r.locals] + r.ast.body)}
+    used |= variable_names([sym.init for sym in global_symtab]) | writes.taken | kept
+    global_symtab.keep(lambda sym: sym.name in used or sym.is_const or sym.address is not None or not sym.node
+                       or _initializer_has_effect(sym.init, global_symtab))
     for r in routines:
         used: set[str] = {p.name for p in r.ast.params} | variable_names([sym.init for sym in r.locals] + r.ast.body)
         used |= {sym.name for sym in r.locals if f"{r.ast.name}${sym.name}" in writes.taken or _initializer_has_effect(sym.init, r.symtab)}
@@ -726,9 +731,22 @@ def _enum_types(program: Program) -> None:
     program.procs = cast(list, transform_tree(program.procs, base_type))
 
 
+# Global and static variables whose last values somebody wants to see behind the end of the program (--keep-globals).
+def _wanted_variables(names: str, routines: list[AnalyzedRoutine], global_symtab: SymbolTable) -> set[str]:
+    """names: NAME and ROUTINE.NAME with commas, `*`: all of them, empty: none.  The result has ROUTINE$NAME."""
+    known = {sym.name for sym in global_symtab if not sym.is_const} | {f"{r.ast.name}${sym.name}" for r in routines for sym in r.locals if sym.is_static}
+    if names == "*":
+        return known
+    wanted = [name.strip().upper() for name in names.split(",") if name.strip()]
+    for name in wanted:
+        if name.replace(".", "$") not in known:
+            raise CompileError(f"--keep-globals: the program has no global or static variable '{name}'", filename="<cli>")
+    return {name.replace(".", "$") for name in wanted}
+
+
 def compile_program(program: Program, *, target_6502: bool, command_line: str, defined_symbols: set[str], enable_peephole: bool, seg_zp: str,
-                    seg_bss: str, seg_code: str, module_mode: bool, zp_start: int) -> str:
-    """Run the full compile pipeline from AST to assembly output."""
+                    seg_bss: str, seg_code: str, module_mode: bool, zp_start: int, keep_globals: str = "") -> str:
+    """Run the full compile pipeline from AST to assembly output.  keep_globals: value of the option, see _wanted_variables()."""
     _enum_types(program)
     check_global_names(program)
     # #COPY: own copies of routines for the interrupt handlers that call them
@@ -774,6 +792,7 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
     for scope, symbols in [(global_symtab, global_symtab), *((r.symtab, r.symtab.local) for r in analyzed)]:
         for sym in symbols:
             sym.init = _elements_behind_pointers(sym.init, scope)
+    wanted = _wanted_variables(keep_globals, analyzed, global_symtab)
     routines, left_out = prune_unused(program, analyzed, global_symtab)
 
     # Buffers for the results of struct functions (behind the pruning, which would leave them out)
@@ -808,8 +827,8 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
     cg.fixed_labels = {sym.asm_name(): (sym.address, sym.address + sym.size) for sym in variables if sym.address is not None}
 
     everything = WriteAnalysis(routines, list(global_symtab))
-    leave_out_unused_values(routines, global_symtab, everything, outside, cg)
-    prune_unused_locals(routines, everything)
+    leave_out_unused_values(routines, global_symtab, everything, outside, wanted, cg)
+    prune_unused_variables(routines, global_symtab, everything, outside | wanted)
     cg.gen_file_header(command_line, left_out)
     cg.gen_start(program.constructors)
 
@@ -848,15 +867,16 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
         results = {cg.asm_symbol_name(r.ast.name): 0 if r.ret_type is None else r.ret_type.width for r in routines}
         handlers = {cg.asm_symbol_name(r.ast.name) for r in routines if r.ast.interrupt}
         private, scratch = cg.contexts.private_labels(cg.writes, routines, list(global_symtab))
+        transient = {sym.asm_name() for sym in cg.symbols if sym.is_transient}
         seen: set[tuple[str, ...]] = set()
         while (state := tuple(ln.strip() for ln in cg.code)) not in seen:
             seen.add(state)
             cg.code = simplify_jumps(optimize_registers(cg.code, is_65c02=cg.is_65c02, volatile_labels=volatile_labels,
-                                                        results=results, private=private, scratch=scratch))
+                                                        results=results, private=private, scratch=scratch, transient=transient))
         if handlers:
             cg.code = save_fewer_registers(cg.code, handlers, cg.is_65c02)
         cg.code = cg.code[cg.code.index("GLOBAL_START:") - 1:]
-        cg.code = header + cg.gen_vars_block() + cg.code        # (many local variables are only in registers now)
+        cg.code = header + cg.gen_vars_block() + cg.code        # (many variables are only in registers now)
     cg.code = _move_equates_up(finish_jumps(cg.code, cg.is_65c02), seg_code)
     cg.code = _format_assembly(cg.code)
     return "\n".join(cg.code)

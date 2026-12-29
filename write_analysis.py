@@ -100,11 +100,11 @@ class WriteAnalysis:
         self.handlers: list[str] = []               # routines that end like an interrupt handler, or have #INTERRUPT
         self.declared: set[str] = set()             # those with #INTERRUPT
         self.jsr: dict[str, set[str]] = {}          # routine → what its ASM blocks call with JSR
+        self.with_asm: set[str] = set()             # routines that run an ASM block: it can call anything (a macro, a vector)
         self.called: set[str] = set()               # called by a statement or by JSR, not only mentioned
         self.called_from_anywhere: set[str] = set()     # routines whose address is used, and what they call
         calls, handlers = self.calls, self.handlers
         addressed: set[str] = set(self.taken)
-        with_asm: set[str] = set()
         for r in routines:
             name = r.ast.name
             body = self._statements(r)
@@ -120,7 +120,7 @@ class WriteAnalysis:
                 if isinstance(node, (CallExpr, CallStmt)):
                     self.called.add(node.name)
                 elif isinstance(node, AsmBlock):
-                    with_asm.add(name)
+                    self.with_asm.add(name)
                     mentioned |= asm_names(node.text)
                     self.jsr[name].update(m.upper() for m in _JSR_RE.findall(node.text))
                     if is_handler(node.text) and name not in handlers:
@@ -149,9 +149,9 @@ class WriteAnalysis:
         # (a handler with #INTERRUPT has its own context)
         self.called_from_anywhere = {c for name in addressed & set(calls) - self.declared for c in {name} | calls[name]}
         anywhere: set[str] = set().union(*(direct[name] for name in self.called_from_anywhere))
-        for name, reached in calls.items():
-            if not with_asm.isdisjoint({name} | reached):
-                self.writes[name] |= anywhere
+        self.with_asm |= {name for name, reached in calls.items() if not self.with_asm.isdisjoint(reached)}
+        for name in self.with_asm:
+            self.writes[name] |= anywhere
         in_handlers = {callee for name in handlers for callee in {name} | calls[name]}
         for r in routines if handlers else ():
             name = r.ast.name
@@ -215,11 +215,12 @@ class WriteAnalysis:
     # True when nobody except the statements themselves can read a variable before they are finished.
     def is_private(self, name: str, sym: Symbol, stmts: list) -> bool:
         """A global variable can be read by every routine that is called, by an interrupt handler and by the caller after
-        RETURN; a static local only by its own routine, also after RETURN; each also through its address.  Asked only for a variable
+        RETURN; a static local only by its own routine, also after RETURN; each also through its address.  A transient variable is like
+        a local one.  Asked only for a variable
         that the statements do not change otherwise (no ASM block: it changes everything, see stmts_may_write)."""
         key = name.removeprefix(GLOBAL_SCOPE)
         by_others = key in self.taken_locals if sym.proc_name else key in self.taken or key in self.seen_by_handlers - self.one_context
-        if by_others or sym.proc_name and not sym.is_static:
+        if by_others or sym.proc_name and not sym.is_static or sym.is_transient:
             return not by_others
         assert not self._asm_texts(stmts), "an ASM block changes the variable (may_write)"
         return not called_names(stmts) - BUILTIN_CALLS and not any(isinstance(node, ReturnStmt) for node in nodes(stmts))

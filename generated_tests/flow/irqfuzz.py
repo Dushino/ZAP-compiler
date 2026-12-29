@@ -439,7 +439,8 @@ def check(seed):
         def sh(*cmd):
             return subprocess.run(cmd, capture_output=True, text=True, cwd=REPO)
 
-        c = sh(sys.executable, ROOT + '/compiler.py', *v.split(), '-ZPSTART', '0x82', base + '.zap', '-o', n + '.s')
+        keep = ['--keep-globals'] * (seed % 4 > 0)          # (without it the compiler leaves out what the program does not read)
+        c = sh(sys.executable, ROOT + '/compiler.py', *v.split(), *keep, '-ZPSTART', '0x82', base + '.zap', '-o', n + '.s')
         if c.returncode:
             errors.append(f'[{v}] COMPILER: {(c.stdout + c.stderr)[-300:]}')
             continue

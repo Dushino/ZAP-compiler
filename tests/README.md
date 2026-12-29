@@ -52,7 +52,9 @@ end
 ;; error 3:25: FOR step cannot be 0
 ```
 
-Every case is compiled alone, in all four variants. The compiler must print exactly the expected messages: a warning that
+Every case is compiled alone, in all four variants. The compiler leaves out variables that the program does not read, so the runner tells it which ones it
+looks at: `--keep-globals=` with the names of the `;; expect` lines, all variables (`--keep-globals`) for a case without expected values. A case that is about this gives its own
+`;; flags --keep-globals…`. The compiler must print exactly the expected messages: a warning that
 is not expected is a failure, too. Line 1 is the line behind `;; case`; the `;;` lines count.
 
 | Line | Meaning |
@@ -87,7 +89,7 @@ The expected value is written down **before** the compiler is run: from the rule
 output of the compiler.
 
 The runner imports the simulator as a Python module. It finds it when it is installed with pip, next to the compiler
-(`../6502_cmd_line_simulator`) or in the directory of the variable `ZAP_SIMULATOR`. `tests/check_runner.py` makes 41 mistakes and checks that
+(`../6502_cmd_line_simulator`) or in the directory of the variable `ZAP_SIMULATOR`. `tests/check_runner.py` makes 43 mistakes and checks that
 the runner reports all of them.
 
 ## The reference interpreter
@@ -106,10 +108,12 @@ python3 tests/check_reference.py --random 300 --profile switch   # profiles: loo
 python3 tests/check_reference.py --random 20000 --profile constants   # one constant expression in one place (about a minute)
 python3 tests/check_reference.py --matrix const  # the programs of a matrix of generated_tests/combo in all four variants
 python3 tests/check_reference.py programs       # only the programs of tests/programs (about 30 s)
+python3 tests/check_reference.py programs --some 1   # the same, but the compiler is told to keep only some of the variables (another number: others)
 ```
 
 `check_reference.py` compiles a program, executes it in the simulator and in the interpreter and compares all variables by their names,
-also the addresses in pointers. A program that one of the two rejects has to be rejected by the other one, too, in the same file and
+also the addresses in pointers. The programs are compiled with `--keep-globals`; two of the four variants of a random program, and all with `--some N`, get the names
+of all arrays and of about a third of the other variables only, and only those are compared: so the values that nobody reads are left out as in a program of a user. A program that one of the two rejects has to be rejected by the other one, too, in the same file and
 line. A random program contains only statements whose result is defined: expressions, assignments, calls, `if`, `switch` and loops with
 `break` and `continue` in one line each, and local variables without a value; its statements that break a rule are tried alone, and the
 compiler has to reject them as well. The profile `constants` makes another kind of program: a constant expression with many negative numbers in one

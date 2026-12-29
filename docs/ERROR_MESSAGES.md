@@ -962,6 +962,15 @@ error: -o requires an output filename
 
 **Cause**: A typing error, an option that does not exist, a missing value or a second source file. The compiler takes one source file; other files are included with `.include`.
 
+### Name of --keep-globals
+
+```text
+error: --keep-globals: the program has no global or static variable 'RESLUT'
+```
+
+**Cause**: The option names something that is no variable, a constant or a local variable that is not `static`.
+**Fix**: Write the name of a global variable, or `ROUTINE.NAME` for a `static` variable of a routine; several names have a comma between them (without spaces).
+
 ### ZPSTART value out of range
 
 ```text

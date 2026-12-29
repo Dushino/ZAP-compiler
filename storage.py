@@ -98,13 +98,15 @@ class Storage:
             complete = complete and (fits or rank == _BSS)
         return complete
 
-    # Leave out the local variables in shared places that the finished code does not use: their equates, and places without a variable.
+    # Leave out the local variables in shared places and the transient variables that the finished code does not use: their equates, and places
+    # without a variable.
     def leave_out_unused(self, code: list[str]) -> None:
         """Such a variable is only in registers, or nobody needs its value.  A hidden pointer that found no room in zero page is not used."""
         used = set(re.findall(r"[\w$]+", "\n".join(line for line in code if not _EQUATE.fullmatch(line)).upper()))
         code[:] = [line for line in code if not (equate := _EQUATE.fullmatch(line)) or equate[1] in used]
         used |= {equate[2] for equate in map(_EQUATE.fullmatch, code) if equate}
-        self.places = [p for p in self.places if p.label in used or not (p.symbols[0].shared_slot or p.symbols[0].is_loop_pointer)]
+        self.places = [p for p in self.places if p.label in used
+                       or not (p.symbols[0].shared_slot or p.symbols[0].is_loop_pointer or p.symbols[0].is_transient)]
 
     # The variables in the zero page and those in BSS: (.res lines, .res lines).
     def lines(self, temporaries: int) -> tuple[list[str], list[str]]:

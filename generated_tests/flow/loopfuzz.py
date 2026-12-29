@@ -747,14 +747,15 @@ def expected(py):
 
 # Compile, link and run one variant; returns an error text or ''.
 def run(base, options, want):
-    """The addresses of the variables come from the label file of the linker."""
+    """The addresses of the variables come from the label file of the linker.  Only the variables of want keep their last values."""
     n = base + '_' + options.replace(' ', '')
     cpu = '6502' if '6502' in options else '65c02'
 
     def sh(*cmd, **kw):
         return subprocess.run(cmd, capture_output=True, text=True, cwd=REPO, **kw)
 
-    c = sh(sys.executable, ROOT + '/compiler.py', *options.split(), base + '.zap', '-o', n + '.s')
+    keep = '--keep-globals=' + ','.join(name[1:].replace('$', '.') for name in want)
+    c = sh(sys.executable, ROOT + '/compiler.py', *options.split(), keep, base + '.zap', '-o', n + '.s')
     if c.returncode:
         return f'[{options}] COMPILER: {c.stdout[-400:]}{c.stderr[-400:]}'
     for src, obj, dbg in ((n + '.s', n + '.o', ['-g']), ('lib/atari/exehdr.s', n + '_h.o', [])):
@@ -797,6 +798,9 @@ def check(seed):
             break
     else:
         return seed, 'skip'
+    if seed & 1:        # only some of the variables without an index: the compiler leaves out the others and what nobody reads
+        some = random.Random(seed)
+        want = {name: data for name, data in want.items() if len(data) > 4 or some.random() < 0.3}
     base = os.path.join(OUT, f'loop_{seed}')
     with open(base + '.zap', 'w') as f:
         f.write(zap)

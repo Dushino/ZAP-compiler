@@ -343,10 +343,10 @@ class _Optimizer:
     """Owns the line list and rewrites one segment at a time."""
 
     def __init__(self, lines: list[str], is_65c02: bool, volatile_labels: Collection[str], results: Mapping[str, int],
-                 private: Collection[str], scratch: Collection[str]) -> None:
+                 private: Collection[str], scratch: Collection[str], transient: Collection[str]) -> None:
         self.lines: list[str | None] = list(lines)
         self.results = {label.upper(): n for label, n in results.items()}
-        self.private, self.scratch = ({label.upper() for label in labels} for labels in (private, scratch))
+        self.private, self.scratch, self.transient = ({label.upper() for label in labels} for labels in (private, scratch, transient))
         self.is_65c02 = is_65c02
         self.resolver = Resolver(lines, volatile_labels)
         self.decimal = any(_SED_RE.match(line) for line in lines)
@@ -434,7 +434,8 @@ class _Optimizer:
         n = len(nodes)
         returns, ends_of = flow.returns(cast(Routines, self.routines), self.results, self.code)
         live_in, live_out = register_liveness(flow, (returns, ends_of))
-        # Slot-shared locals of a procedure are dead at its RTS (their slots `__LVSLOT…` are no temporaries of the compiler).
+        # Slot-shared locals of a procedure are dead at its RTS (their slots `__LVSLOT…` are no temporaries of the compiler), transient
+        # variables at every one.
         # __TMPn never carries a value out of a routine, __MATHn can: what is live after its calls, and a LONG result for
         # unknown code and for ASM blocks.
         tmp_keys: set[tuple] = set()
@@ -446,6 +447,8 @@ class _Optimizer:
             opnd = cast(str, val.operand).upper().lstrip('(')
             if opnd.startswith(('__TMP', '__MATH')):
                 (tmp_keys if opnd.startswith('__TMP') else math_keys).add(val.key)
+            if val.key[0] in self.transient:
+                tmp_keys.add(val.key)
             if val.key[0].startswith('__LVSLOT'):
                 proc_keys.setdefault(val.proc, set()).add(val.key)
         self.temporaries: frozenset = frozenset(tmp_keys | math_keys)       # (no interrupt handler wants to have them)
@@ -977,11 +980,13 @@ class _Optimizer:
 
 # Entry point: optimise generated assembly lines.
 def optimize_registers(code: list[str], *, is_65c02: bool, volatile_labels: Collection[str] = frozenset(),
-                       results: Mapping[str, int] = {}, private: Collection[str] = frozenset(), scratch: Collection[str] = frozenset()) -> list[str]:
+                       results: Mapping[str, int] = {}, private: Collection[str] = frozenset(), scratch: Collection[str] = frozenset(),
+                       transient: Collection[str] = frozenset()) -> list[str]:
     """See module docstring.  results: bytes of the result of the routines, 0 for a procedure; private: variables used only by the main program or only by
     one handler, so that no interrupt changes them; scratch: those of them that lose their value at
-    the end of a routine (the others can be initialized by the main program)."""
+    the end of a routine (the others can be initialized by the main program); transient: global and static
+    variables whose value nobody needs behind a routine."""
     lines: list[str] = []
     for element in code:
         lines.extend(element.split('\n'))
-    return _Optimizer(lines, is_65c02, volatile_labels, results, private, scratch).run()
+    return _Optimizer(lines, is_65c02, volatile_labels, results, private, scratch, transient).run()

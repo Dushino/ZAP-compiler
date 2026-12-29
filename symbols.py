@@ -182,6 +182,7 @@ class Symbol:
     zp_priority: int = 0                    # how often it is used, weighted by loops: the order in which zero page is given out
     in_zeropage: bool = False               # set when its place is known
     is_loop_pointer: bool = False           # hidden pointer or offset of an array in a loop (codegen_loops.py)
+    is_transient: bool = False              # global or static variable whose value is never needed behind a call or a routine (unused_values.py)
     node: Any = None                        # of its declaration, None for the variables that the compiler makes
 
     @property

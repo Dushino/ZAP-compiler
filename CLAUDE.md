@@ -71,7 +71,7 @@ make pdf
 make clean
 ```
 
-Compiler flags: `-6502` (target 6502 vs default 65c02), `-O1` (peephole optimisation), `-D SYMBOL` (preprocessor define), `-I dir` (include path), `-o file.s` (output), `--module` (module mode), `-cfg ld65.cfg` (linker config for ZP start), `-ZPSTART addr`.
+Compiler flags: `-6502` (target 6502 vs default 65c02), `-O1` (peephole optimisation), `-D SYMBOL` (preprocessor define), `-I dir` (include path), `-o file.s` (output), `--module` (module mode), `--keep-globals[=NAME,ROUTINE.NAME]` (global variables count as read at the end of the program: every test that looks at them needs it), `-cfg ld65.cfg` (linker config for ZP start), `-ZPSTART addr`.
 
 ---
 
@@ -95,7 +95,7 @@ large arrays, large switch statements, deep branches with calls, `low()` … `hi
 values (other names, also those of the compiler; another zero page; dead code; main in a procedure; the declarations in an included
 file, a module or in reverse order; constants and numbers as variables) and runs it in all 4 variants; run it after changing names,
 the placement of variables or the code generation. A name that the compiler invents for a hidden variable starts with `_` (a user's
-name cannot). The runner compiles a case without `-cfg` / `-ZPSTART` with `-cfg cfg/my_atari.cfg`, the configuration it links with.
+name cannot). The runner compiles a case with `--keep-globals=<names of ;; expect>`, one without `-cfg` / `-ZPSTART` with `-cfg cfg/my_atari.cfg`, the configuration it links with.
 `--zpstart 0x82,180,205,225,240` gives the change `zero-page` several starts.
 `python3 tests/check_statements.py [GROUP] [--count N] [--seed S]` (all: ~9 min) puts every kind of value into every place of a statement (groups `loops`, `places`,
 `assignments`, `operators`; `elements`: every pair of elements with every pair of indices, ~1 min; `effects`: calls in values that decide nothing, `ba[f()] == 300`, ~2 min) and compares verdict and values with the interpreter; run it after changing the
@@ -115,7 +115,8 @@ optimiser, with size and executed instructions in `tests/metrics-asmfuzz.lst`; `
 ### Programs judged by the interpreter
 
 `tests/programs/*.zap` have no expected values: `check_reference.py programs` (part of `make tests`) compiles them in all 4 variants
-and compares every variable with the reference interpreter, on a memory with zeros. `make_programs.py` writes the programs of the
+and compares every variable with the reference interpreter, on a memory with zeros (`--some N`: the compiler is told to keep only some of the variables;
+run it after changing `unused_values.py` or the liveness of variables). `make_programs.py` writes the programs of the
 matrices, loopfuzz.py and loopmix.py again after a generator changed; the files `older-NNN-name.zap` are the long programs of the
 retired older tests and are never written again.
 
@@ -216,7 +217,8 @@ Source text
   ├─ constfold.py       Fold compile-time arithmetic; x / 8 → x >> 3, x % 8 → x & 7
   ├─ algebra.py         Constants of computed expressions and comparisons: i + 3 - 1 → i + 2, b / 10 < 3 → b < 30
   │
-  ├─ unused_values.py   Leaves out assignments whose value nobody reads: one walk from the end of a routine to its beginning;
+  ├─ unused_values.py   Leaves out assignments whose value nobody reads, also of global variables: walks from the end of a routine to its beginning
+  │                     over all routines until `needed` does not grow (Symbol.is_transient: nobody needs it behind a call or a routine);
   │                     the warning for a local variable whose values nobody uses (on the program as it is written)
   ├─ compound_assign.py The target of `a[f()] += 1` is evaluated once (hidden variables _ONCE_n)
   ├─ codegen_expr.py    Code generation (~4000 lines — see below)

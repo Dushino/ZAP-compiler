@@ -21,16 +21,16 @@ import sys
 from typing import Iterable, NoReturn
 from version import __version__
 
-def compile_file(filepath: str, *, target_6502: bool, predefined_symbols: set[str], command_line: str, include_dirs: Iterable[str], enable_peephole: bool, seg_zp: str, seg_bss: str, seg_code: str, module_mode: bool, zp_start: int) -> str:
+def compile_file(filepath: str, *, target_6502: bool, predefined_symbols: set[str], command_line: str, include_dirs: Iterable[str], enable_peephole: bool, seg_zp: str, seg_bss: str, seg_code: str, module_mode: bool, zp_start: int, keep_globals: str = "") -> str:
     """Compile a source file with module resolution enabled."""
     reset_warnings()
     program, defined_symbols = ModuleSystem(predefined_symbols, include_dirs).build_program(filepath)
     return compile_program(program, target_6502=target_6502, command_line=command_line, defined_symbols=defined_symbols, enable_peephole=enable_peephole,
-                           seg_zp=seg_zp, seg_bss=seg_bss, seg_code=seg_code, module_mode=module_mode, zp_start=zp_start)
+                           seg_zp=seg_zp, seg_bss=seg_bss, seg_code=seg_code, module_mode=module_mode, zp_start=zp_start, keep_globals=keep_globals)
 
 
 USAGE = ("Usage: zapc [-6502] [-O1] [-D <symbol>] [-I <directory>] [-o <output.s>] [--module] "
-         "[-cfg <ld65.cfg>] [-ZPSTART <addr>] [-SEGZ <name>] [-SEGB <name>] [-SEGC <name>] "
+         "[--keep-globals[=<name>,...]] [-cfg <ld65.cfg>] [-ZPSTART <addr>] [-SEGZ <name>] [-SEGB <name>] [-SEGC <name>] "
          "[--version] <source.zap>")
 
 
@@ -70,6 +70,7 @@ def main() -> None:
         seg_bss = "BSS"
         seg_code = "CODE"
         zp_start = 0
+        keep_globals = ""
         cfg_file = None
 
         def value_or_error(index: int, message: str) -> str:
@@ -88,6 +89,10 @@ def main() -> None:
                 enable_peephole = True
             elif a == "--module":
                 module_mode = True
+            elif a == "--keep-globals":
+                keep_globals = "*"
+            elif a.startswith("--keep-globals="):
+                keep_globals = a.partition("=")[2]
             elif a == "--version":
                 print(f"zapc {__version__}")
                 sys.exit(0)
@@ -173,6 +178,7 @@ def main() -> None:
             seg_code=seg_code,
             module_mode=module_mode,
             zp_start=zp_start,
+            keep_globals=keep_globals,
         )
 
         # Write to file if requested, else print to stdout

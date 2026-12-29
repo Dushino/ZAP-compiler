@@ -199,9 +199,17 @@ Proposal, in this order (every step is useful alone):
   - [x] (DONE 2026-12-29: `is_private()`, `loops:static-counter-read-through-a-pointer`) (bug, older than step 2, found 2026-12-29 while solving the one above) a `static` variable as the variable of a `for` loop that the body reads through a pointer
         (`p = @s / for s = 0 to 5 / sum += p^`): the loop counts down, the sum is 15 instead of 10 (`WriteAnalysis.is_private()` asks only global variables for their address)
   - [ ] (idea, 2026-12-29) `-O1`: `TYA / CLC / ADC #2 / TAY` → `INY / INY` when nobody needs A, C and V behind it (tried: better in some programs, 2 bytes worse in one)
-- [ ] (approved by the user, 2026-12-29) Step 4: global variables that are only written (not exported, no `#KEEP`, address not taken, not in an ASM block, not volatile): the stores
+- [x] (DONE 2026-12-29: `unused_values.py`, `Symbol.is_transient`, option `--keep-globals`, PROG-13, 13 cases) (approved by the user, 2026-12-29) Step 4: global variables that are only written (not exported, no `#KEEP`, address not taken, not in an ASM block, not volatile): the stores
       and the variable go, as in step 2. The cases, `check_reference.py` and the matrices compare the global and static variables at the end of a program, nearly all of them only
       written: they need a way to say which variables somebody looks at behind the end of the program
+  - [x] (DONE 2026-12-29: error, 4 checks in `check_cli.py`) (found 2026-12-29 with step 4) `--keep-globals=RESLUT`: a name that is not in the program was ignored without a word
+  - [x] (DONE 2026-12-29: `#KEEP` and a sentence) (found 2026-12-29 with step 4) the first program with a variable in GETTING_STARTED (`message_code = 65`) was empty: nobody reads the variable
+  - [ ] (bug, older than step 4, found 2026-12-29 while solving step 4) a macro in an `asm` block can make the name of a routine (`.ident(.concat("_", name))`) and lead a vector to it: the
+        analysis of the loops does not know that this routine is called and keeps the hidden pointer of `p[i]`, although it moves `p` (`WriteAnalysis.writes`); the optimiser counts with
+        everything in this case (`asm_flow.py`)
+  - [ ] (bug, older than step 4, found 2026-12-29 by the new random programs with random routines) `word late = h0 - r0(g0)`: a call beside a variable in the initial value of a global
+        variable is an internal error (`KeyError: 'R0'`): `gen_start()` runs before the analysis of the writes is made
+  - [ ] (idea, 2026-12-29) a global variable that every routine sets before it reads it (`Symbol.is_transient`) could share its place with others, like a local variable
 - [ ] (approved by the user, 2026-12-29) Step 5: a call whose result is not used and whose routine has no effect goes; a parameter that is never read is not loaded by the callers (not
       for routines with a taken address or with an exported name)
 - [x] (DONE 2026-12-29: `warn_unused_values()`, PROG-12, 3 cases) (approved by the user, 2026-12-29) Step 6: a warning for a local variable whose values nobody uses (as `-Wunused-but-set-variable` of gcc), found in the source as it is written:

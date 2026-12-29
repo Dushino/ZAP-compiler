@@ -3,6 +3,7 @@
 ;
 ; Demonstrates: struct def, init, fields, arrays, const, pointers, nested
 ; #KEEP: nothing in this example reads the variable; without it the value would not be computed
+; A global variable that nothing reads is not in the program: compile with --keep-globals to see it in the code
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 

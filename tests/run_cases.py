@@ -486,8 +486,11 @@ def compile_variant(case: Case, variant: str, compiler, folder: Path) -> tuple[l
 # The options of a case; a file or folder of the case is given with its path.
 def case_flags(case: Case, folder: Path) -> list[str]:
     """`;; flags -cfg small.cfg` with `;; file small.cfg`; the files are written already.  Without its own zero page a case gets
-    the configuration that the programs are linked with: without it the compiler would use all 256 bytes."""
+    the configuration that the programs are linked with: without it the compiler would use all 256 bytes.  The variables with
+    an expected value are those that somebody looks at behind the end of the program; without one the compiler keeps all of them."""
     flags = [str(folder / flag) if not flag.startswith("-") and (folder / flag).exists() else flag for flag in case.flags]
+    if not any(flag.startswith("--keep-globals") for flag in flags):
+        flags.append("--keep-globals" + f"={','.join(dict.fromkeys(name for name, _ in case.values))}" * bool(case.values))
     return flags if "-cfg" in flags or "-ZPSTART" in flags else [*flags, "-cfg", str(LINKER_CONFIG)]
 
 
