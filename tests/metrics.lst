@@ -16,7 +16,7 @@ arrays:constant-index-of-a-long-type                         27/40 27/40 27/40 2
 arrays:constant-index-that-depends-on-the-width              36/142 36/142 36/142 36/142
 arrays:constant-two-dimensional-array-as-a-pointer-argument  54/175 58/179 37/112 38/112
 arrays:constants-in-an-index-are-a-part-of-the-address       194/3074 198/3077 184/2066 187/2071
-arrays:constants-in-indices-of-wider-elements                488/742 490/744 472/718 474/720
+arrays:constants-in-indices-of-wider-elements                476/726 478/728 460/706 462/706
 arrays:constants-of-an-index-that-need-16-bits-together      182/14115 184/14117 179/11176 181/11178
 arrays:copy-of-an-array                                      311/44869 318/45105 289/40330 292/40343
 arrays:copy-of-an-array-of-pointers-to-structs               59/81 60/81 59/81 60/81
@@ -30,7 +30,7 @@ arrays:elements-in-front-of-an-index-at-the-begin-of-the-memory 45/81 45/81 41/7
 arrays:elements-of-a-word-array-in-zero-page                 209/517 211/519 174/463 176/465
 arrays:elements-of-every-type                                186/404 186/404 183/400 183/400
 arrays:elements-of-large-arrays-with-computed-indices        356/588 362/594 167/263 175/279
-arrays:elements-on-both-sides-of-the-end-of-zero-page        165/999 167/1001 156/768 157/832
+arrays:elements-on-both-sides-of-the-end-of-zero-page        157/989 159/991 148/758 149/822
 arrays:first-size-left-out                                   35/115 37/117 35/115 37/117
 arrays:greatest-index-of-an-expression                       651/41443 669/41462 602/29894 623/29948
 arrays:greatest-value-of-an-index-with-a-product-or-a-quotient 313/1666 321/1680 300/1677 306/1661
@@ -91,8 +91,8 @@ asm:optimiser-keeps-an-assembler-body                        17/34 17/34 15/25 1
 asm:places-of-intermediate-results-in-a-block                26/42 26/42 23/36 23/36
 asm:procedure-called-through-names-of-the-assembler          132/299 136/303 132/299 134/301
 asm:procedure-in-assembler                                   21/41 23/43 19/32 22/34
-asm:procedure-with-a-loop-called-from-a-block-in-a-loop      73/772 83/786 67/519 69/521
-asm:procedure-with-a-loop-that-a-block-jumps-to              80/807 92/823 73/727 77/737
+asm:procedure-with-a-loop-called-from-a-block-in-a-loop      67/652 77/666 61/463 63/465
+asm:procedure-with-a-loop-that-a-block-jumps-to              74/687 86/703 67/607 71/617
 asm:result-of-a-function-called-at-a-label-in-its-middle     84/175 88/179 82/166 85/168
 asm:results-of-functions-called-in-a-block                   116/185 116/185 111/179 111/179
 asm:results-of-functions-in-assembler                        63/110 63/110 63/110 63/110
@@ -113,7 +113,7 @@ builtins:high-of-a-number-and-of-a-field-of-an-element       16/27 20/31 16/27 1
 builtins:high-of-bytes                                       24/38 32/46 24/38 26/40
 builtins:low-of-a-pointer-to-a-struct                        29/40 30/40 29/40 30/40
 builtins:negative-address-of-peek-and-poke                   57/86 61/91 55/86 56/89
-builtins:one-warning-for-one-place                           103/338 105/340 97/331 99/333
+builtins:one-warning-for-one-place                           95/330 97/332 91/325 93/327
 builtins:part-of-a-computed-value-as-an-address              196/287 212/305 161/239 165/245
 builtins:peek-and-poke-at-a-complement                       105/165 113/175 91/141 83/133
 builtins:peek-and-poke-at-the-address-of-a-routine           64/102 70/109 41/64 45/69
@@ -170,7 +170,7 @@ calls:parameter-behind-a-call                                69/184 71/186 63/16
 calls:parameter-in-an-initial-value                          47/185 47/185 37/134 38/134
 calls:parameter-read-through-a-pointer-by-an-argument        78/148 82/152 62/110 68/114
 calls:parameter-that-is-not-read                             35/58 35/58 19/38 19/38
-calls:parameters-are-copies                                  119/182 127/190 69/102 72/104
+calls:parameters-are-copies                                  113/176 121/184 69/104 72/106
 calls:parameters-in-registers-and-in-memory                  296/455 296/455 248/387 248/387
 calls:plain-argument-in-front-of-calls                       105/210 105/210 90/178 90/178
 calls:plain-arguments-in-front-of-a-call-that-does-not-change-them 134/204 134/204 87/129 88/129
@@ -195,13 +195,13 @@ calls:return-leaves-a-procedure                              44/130 46/132 42/12
 calls:short-struct-through-a-pointer                         202/495 208/505 198/480 206/492
 calls:skipped-arguments                                      124/256 124/256 110/208 110/208
 calls:string-with-a-character-above-127-as-an-argument       32/53 32/53 28/47 28/47
-calls:struct-argument-between-a-call-and-the-same-function   119/202 123/206 115/190 117/192
+calls:struct-argument-between-a-call-and-the-same-function   113/196 117/200 109/184 111/186
 calls:struct-argument-in-front-of-a-call                     99/153 99/153 89/140 89/140
 calls:struct-argument-with-fields-of-every-kind              138/587 145/603 136/578 140/580
 calls:struct-changed-by-the-next-argument                    156/367 164/375 153/354 158/358
-calls:struct-of-7-bytes-that-waits                           123/591 123/591 123/591 123/591
+calls:struct-of-7-bytes-that-waits                           111/591 111/591 111/591 111/591
 calls:struct-results                                         92/145 92/145 82/134 82/134
-calls:structs-of-6-and-64-bytes-that-wait                    434/5565 444/5567 415/4751 422/4766
+calls:structs-of-6-and-64-bytes-that-wait                    416/5607 426/5627 397/4733 404/4748
 calls:truth-of-a-part-of-a-result                            86/151 90/153 82/139 86/141
 calls:two-bytes-through-a-pointer                            128/283 132/289 124/272 131/280
 calls:variables-beside-a-call                                119/250 121/252 107/220 109/222
@@ -315,7 +315,7 @@ expressions:comparison-and-size-as-constants-of-a-sum        76/207 76/207 76/20
 expressions:comparison-of-a-quotient-that-is-known           73/188 75/190 65/176 69/180
 expressions:comparison-of-a-quotient-with-a-constant         274/2053 282/2084 257/1846 261/1878
 expressions:comparison-of-a-quotient-with-one-value          416/3316 427/3340 387/2948 392/2966
-expressions:comparison-of-a-sum-with-a-constant              324/1984 328/1988 319/1905 321/1907
+expressions:comparison-of-a-sum-with-a-constant              312/1966 316/1970 303/1844 305/1846
 expressions:comparison-of-constants-above-32-bits            15/25 15/25 13/23 13/23
 expressions:comparison-with-a-constant-is-a-byte             65/77 71/79 40/54 43/56
 expressions:comparison-with-constants-that-cannot-move       265/2899 274/3010 258/2844 265/2860
@@ -431,7 +431,7 @@ expressions:two-values-with-an-index-in-one-word             99/269 99/269 97/26
 expressions:upper-bytes-of-a-long-that-overlap-their-target  182/759 186/763 175/706 176/718
 expressions:upper-word-of-a-value-shifted-into-the-same-value 190/415 204/429 162/379 166/383
 expressions:value-made-of-seven-operations                   55/83 55/83 55/83 55/83
-expressions:values-below-multiples-of-256                    281/1826 283/1830 253/1697 256/1697
+expressions:values-below-multiples-of-256                    278/1849 280/1829 248/1673 251/1692
 expressions:values-made-of-bytes                             474/680 500/706 435/622 461/649
 expressions:variables-at-addresses-that-overlap              304/657 304/657 304/657 304/657
 expressions:very-large-shift-counts                          56/81 66/91 43/65 45/67
@@ -493,7 +493,7 @@ interrupts:global-variables-of-the-handler-alone             160/22377 173/22408
 interrupts:handler-has-its-own-temporaries                   219/106635 236/107055 209/104621 220/105031
 interrupts:handler-in-assembler                              27/2035 29/2037 27/2035 29/2037
 interrupts:handler-in-assembler-without-interrupt            228/106657 240/107067 220/104650 228/105054
-interrupts:handler-keeps-the-registers                       76/2079 85/2085 76/2079 81/2087
+interrupts:handler-keeps-the-registers                       70/2073 78/2077 70/2073 74/2079
 interrupts:handler-switches-the-decimal-mode-off             44/2056 47/2054 44/2056 47/2054
 interrupts:handler-with-data-in-a-block                      47/2064 54/2076 47/2064 54/2076
 interrupts:handler-with-functions-in-assembler               133/2208 140/2220 123/2189 128/2197
@@ -563,7 +563,7 @@ loops:asm-block-of-a-called-routine-changes-the-bound        91/368 95/372 71/31
 loops:asm-block-that-changes-the-bound-of-a-loop             47/171 51/175 37/138 40/142
 loops:bound-and-step-that-are-a-variable-with-a-neutral-operand 194/19865 212/19881 172/11909 178/11913
 loops:bound-in-a-hidden-variable-in-a-small-zero-page        46/170 50/174 37/133 39/135
-loops:bound-in-memory-changed-by-the-body                    185/729 203/761 155/578 163/588
+loops:bound-in-memory-changed-by-the-body                    179/693 197/725 151/564 159/574
 loops:bounds-and-steps-at-their-limits                       433/99394 457/99402 349/74983 359/74989
 loops:bounds-with-a-complement                               129/5456 142/5468 97/4264 100/4266
 loops:break-in-an-else                                       23/149 28/153 24/130 27/132
@@ -604,7 +604,7 @@ loops:element-before-the-counter-in-loops-down               341/30738 359/31309
 loops:element-before-the-counter-with-unknown-limits         119/700 123/704 110/644 112/646
 loops:element-in-the-index-of-an-element                     188/43456 198/44282 165/35908 181/38349
 loops:element-of-a-changing-struct                           347/54614 365/55148 340/53296 347/53910
-loops:elements-and-registers-in-short-loops                  1039/126297 1079/127192 953/116977 967/117850
+loops:elements-and-registers-in-short-loops                  1033/124965 1073/126541 947/116563 961/117476
 loops:elements-at-the-end-of-the-reach-of-a-pointer          908/404584 960/410420 798/389527 823/386985
 loops:elements-before-the-counter-at-the-begin-of-the-memory 93/485 95/487 82/421 84/423
 loops:elements-before-the-counter-in-zero-page               246/7993 254/8015 217/5635 222/5885
@@ -650,7 +650,7 @@ loops:loops-that-write-through-pointers                      309/62905 321/62953
 loops:loops-while-the-high-byte-is-0                         58/215 64/219 59/203 64/205
 loops:loops-whose-writes-change-their-pointers               275/1394 291/1436 240/1201 242/1221
 loops:loww-of-a-sum-with-a-long                              113/18729 121/18737 99/12165 105/12171
-loops:more-windows-than-pointers                             246/2126 252/2144 234/2022 236/2024
+loops:more-windows-than-pointers                             231/1646 237/1656 225/1593 227/1595
 loops:negative-constant-at-the-end-of-a-small-array          235/33051 249/33653 219/30599 231/31197
 loops:negative-constant-in-the-index-of-a-small-array        370/22423 390/22665 271/17600 280/17998
 loops:negative-constant-in-the-index-of-a-zero-page-array    60/2599 64/2603 50/2035 53/2039
@@ -680,7 +680,7 @@ loops:pointer-set-in-the-loop-and-an-index-beside-it         188/779 194/785 172
 loops:pointer-with-constant-bounds                           79/457 85/463 69/381 71/383
 loops:pointers-in-a-large-array                              117/20811 125/21025 106/17600 121/18430
 loops:pointers-of-two-loops                                  292/38443 302/38523 251/26252 259/26283
-loops:register-for-the-offset-of-a-small-array               270/2416 282/2440 253/2086 257/2091
+loops:register-for-the-offset-of-a-small-array               264/2418 276/2435 247/2086 251/2090
 loops:routine-reached-through-an-address-in-assembler-changes-the-bound 69/354 71/356 63/344 63/344
 loops:row-at-a-fixed-address-changed-by-poke                 197/35558 213/35982 187/31641 195/32552
 loops:row-changed-in-the-loop                                491/56269 517/56849 418/50298 429/51808
@@ -704,7 +704,7 @@ loops:steps-of-255-and-256-bytes-over-a-byte-array           585/133867 619/1338
 loops:steps-of-almost-and-exactly-256-bytes                  767/369165 794/378148 652/346214 672/346937
 loops:steps-of-more-than-15-bits                             179/19718 185/19726 162/14217 164/14221
 loops:steps-of-several-summands                              865/76009 888/75988 606/55935 626/57759
-loops:steps-that-cancel-out                                  267/1472 273/1468 264/1446 268/1454
+loops:steps-that-cancel-out                                  246/1337 253/1359 240/1315 245/1319
 loops:structs-240-bytes-behind-each-other-in-a-loop          540/46578 548/47374 518/45053 531/45797
 loops:structs-of-small-arrays-copied-in-a-loop               839/156901 867/157985 759/152894 772/155806
 loops:summands-of-an-index                                   754/1181505 786/1183355 615/1128002 631/1132187
@@ -798,7 +798,7 @@ pointers:address-far-behind-an-array                         49/24 57/26 49/24 5
 pointers:address-far-in-front-of-a-variable-in-zero-page     194/171 208/175 162/158 170/160
 pointers:address-in-a-word-and-in-a-pointer                  29/47 33/52 26/43 30/48
 pointers:address-of-a-field-beside-the-union                 71/99 71/99 33/49 33/49
-pointers:address-of-a-pointer                                147/201 156/209 135/185 139/189
+pointers:address-of-a-pointer                                139/190 148/198 130/177 134/181
 pointers:address-of-an-element-behind-a-constant-pointer     15/25 15/25 15/25 15/25
 pointers:address-of-an-element-with-two-indices-behind-a-pointer 73/110 75/112 73/110 72/106
 pointers:address-of-peek-with-larger-factors                 168/278 178/288 158/261 167/270
@@ -1038,7 +1038,7 @@ programs:loopmix-912                                         1094/6704 1142/6722
 programs:loopmix-96                                          1023/4752 1071/4776 884/4159 884/4159
 programs:loops-1                                             1302/38744 1358/39094 1126/35013 1133/34924
 programs:loops-10                                            401/7610 433/7642 248/5084 254/5098
-programs:loops-11                                            1448/37234 1515/37525 1209/31716 1219/31490
+programs:loops-11                                            1445/37167 1512/37458 1201/31604 1211/31628
 programs:loops-13                                            1435/31474 1494/31685 1177/26684 1189/26663
 programs:loops-14                                            749/31284 787/31330 536/27848 554/29408
 programs:loops-15                                            1317/42786 1370/43558 1133/36699 1137/37101
@@ -1046,7 +1046,7 @@ programs:loops-17                                            1089/13966 1145/141
 programs:loops-19                                            1220/40202 1275/40276 1027/36448 1035/36485
 programs:loops-2                                             248/363 270/385 130/182 136/189
 programs:loops-20                                            317/370 338/390 199/214 202/216
-programs:loops-21                                            1504/66469 1582/66539 1173/54740 1184/54096
+programs:loops-21                                            1498/65661 1576/65742 1162/53588 1176/53329
 programs:loops-23                                            1704/54138 1769/54155 1411/50240 1422/50440
 programs:loops-25                                            1597/43012 1653/43207 1322/35401 1335/35563
 programs:loops-27                                            1310/35191 1369/35056 1127/31557 1132/31470
@@ -1064,7 +1064,7 @@ programs:loops-41                                            1686/56111 1756/563
 programs:loops-43                                            1689/83257 1759/83589 1423/72338 1440/72108
 programs:loops-45                                            1445/43194 1506/43176 1192/37731 1205/37821
 programs:loops-47                                            1545/15170 1612/15016 1267/12736 1288/12774
-programs:loops-49                                            1544/60414 1596/60272 1297/52573 1312/52271
+programs:loops-49                                            1541/60317 1593/60189 1299/52185 1314/52285
 programs:loops-5                                             1485/61919 1540/61707 1209/55611 1221/55693
 programs:loops-51                                            1258/2466 1318/2513 1027/1782 1043/1798
 programs:loops-53                                            1733/12375 1794/12400 1480/11183 1496/11141
@@ -1074,7 +1074,7 @@ programs:loops-57                                            1123/36552 1183/365
 programs:loops-58                                            297/428 319/450 193/261 196/267
 programs:loops-59                                            1745/37181 1814/36708 1437/30569 1448/30595
 programs:loops-60                                            285/654 311/684 203/512 206/520
-programs:loops-61                                            1276/17648 1329/17372 1025/13429 1043/13513
+programs:loops-61                                            1276/17648 1329/17372 1024/13239 1042/13323
 programs:loops-64                                            1020/1565 1056/1603 829/1300 845/1326
 programs:loops-65                                            1800/35927 1867/36360 1418/25984 1430/25940
 programs:loops-66                                            287/8829 306/8847 203/6846 203/6846
@@ -1082,7 +1082,7 @@ programs:loops-67                                            1504/60075 1572/601
 programs:loops-68                                            413/904 441/930 273/695 282/697
 programs:loops-69                                            1419/49758 1477/50484 1149/37863 1162/37915
 programs:loops-7                                             1820/67176 1889/67264 1503/53121 1523/52476
-programs:loops-70                                            1261/1013 1317/1047 830/605 838/611
+programs:loops-70                                            1257/1013 1311/1047 830/605 838/611
 programs:loops-71                                            1227/41217 1283/41189 1038/34200 1045/34158
 programs:loops-72                                            377/613 398/633 320/478 322/480
 programs:loops-73                                            1743/29430 1804/29373 1457/27327 1470/27372
@@ -1131,7 +1131,7 @@ programs:older-338-word-counter-loops                        2540/811688 2633/80
 programs:older-342-word-array-loops                          3109/584508 3203/575732 2583/477243 2633/479925
 programs:older-351-long-loops                                14026/2254906 14642/2259851 10764/1926659 10865/1909681
 programs:older-352-long-steps-compare                        5807/46956 5959/47206 3143/40996 3245/41095
-programs:older-353-small-array-offsets                       4193/1111678 4292/1127841 3384/929207 3414/936783
+programs:older-353-small-array-offsets                       4184/1109822 4283/1125828 3386/929349 3416/936906
 programs:older-356-block-copies                              11237/1368925 11867/1415594 9932/1252932 10308/1270843
 programs:older-360-constant-shifts-1                         6718/34641 7106/35033 3694/26030 3800/26140
 programs:older-360-constant-shifts-2                         6936/34764 7258/35090 3431/25029 3535/25137
@@ -1256,7 +1256,7 @@ statements:close-values-from-zero                            177/602 201/786 177
 statements:compound-assignment-in-a-case-of-a-switch         52/84 56/88 49/80 51/82
 statements:compound-assignments-of-locals                    153/213 161/221 73/105 77/109
 statements:conditions-as-jumps                               323/495 340/509 167/277 171/279
-statements:constant-conditions                               115/312 131/328 85/217 85/219
+statements:constant-conditions                               103/258 119/274 84/203 84/203
 statements:constant-selector                                 100/74 105/76 11/20 11/20
 statements:continue-in-every-loop                            86/447 97/457 75/350 74/333
 statements:continue-inside-a-switch                          34/105 36/107 31/87 31/83
@@ -1280,7 +1280,7 @@ statements:one-range-of-values                               57/266 60/268 53/23
 statements:part-of-a-variable-that-the-value-changes         64/105 66/107 54/90 56/92
 statements:plain-assignment-with-a-call-in-the-index         46/81 48/83 46/81 48/83
 statements:pointer-compound-assignment                       78/204 78/204 74/198 78/204
-statements:pointer-from-a-function-in-the-index              56/100 64/108 51/86 62/106
+statements:pointer-from-a-function-in-the-index              45/80 51/86 45/80 49/84
 statements:pointer-in-an-element-changed-through-the-name-of-the-array 140/481 148/501 132/429 134/440
 statements:pointer-to-a-struct-as-a-switch-selector          75/80 80/84 37/42 39/44
 statements:pointer-values                                    62/56 67/60 17/28 19/30
@@ -1292,8 +1292,14 @@ statements:return-from-a-switch                              74/194 74/194 70/17
 statements:same-element-when-the-index-changes               55/91 57/93 49/82 51/84
 statements:same-element-when-the-value-changes-the-index-through-a-pointer 60/101 66/108 54/91 62/100
 statements:size-in-the-index-of-a-compound-assignment        38/68 40/70 38/68 40/70
+statements:step-by-3-of-an-element-with-an-index             45/71 45/71 43/69 43/69
+statements:step-of-a-pointer-in-an-array-and-in-a-struct     112/166 114/168 97/146 99/148
+statements:step-of-an-element-with-a-volatile-index          76/185 76/185 68/168 69/168
+statements:steps-of-elements-by-more-than-1                  164/420 164/420 164/420 164/420
+statements:steps-of-elements-with-an-index                   140/457 142/459 140/457 142/459
+statements:steps-of-fields-and-elements-at-known-places      159/484 159/484 159/484 159/484
 statements:stores-that-change-nothing-in-loops               158/644 175/670 110/372 115/420
-statements:sum-with-a-call-in-the-index-of-a-compound-assignment 54/89 56/91 47/79 49/81
+statements:sum-with-a-call-in-the-index-of-a-compound-assignment 48/82 50/84 41/72 43/74
 statements:switch-expression-evaluated-once                  38/51 41/53 38/51 41/53
 statements:switch-on-every-type                              115/135 117/137 95/123 97/125
 statements:switch-with-as-many-values-as-a-table-needs       275/2234 315/2585 263/1932 299/2279
@@ -1306,12 +1312,12 @@ statements:table-of-close-values-in-a-page                   278/1195 302/1381 2
 statements:tables-and-chains-at-the-limit                    565/34948 576/41352 563/33927 572/40329
 statements:target-evaluated-once                             41/70 43/72 38/66 40/68
 statements:targets-that-the-value-changes                    135/222 139/227 126/209 128/212
-statements:targets-with-calls-in-compound-assignments        448/857 474/886 398/780 416/804
-statements:targets-without-a-stored-part                     165/282 172/288 153/266 158/270
+statements:targets-with-calls-in-compound-assignments        442/851 468/880 392/774 410/798
+statements:targets-without-a-stored-part                     150/266 157/272 141/254 146/258
 statements:the-last-case-without-break                       55/186 62/190 52/155 55/155
 statements:value-of-a-switch-with-a-declared-type            117/80 128/86 17/28 17/28
 statements:values-over-129-places                            919/47276 928/47354 915/46563 920/46562
-statements:volatile-index-of-a-compound-assignment-is-read-once 101/154 107/160 95/147 99/151
+statements:volatile-index-of-a-compound-assignment-is-read-once 75/127 81/133 69/120 73/124
 statements:volatile-pointer-of-an-element-stays              32/56 34/58 32/56 34/58
 statements:while-loops-with-calls-and-alternatives           175/967 191/991 145/685 154/703
 statements:while-tests-first                                 35/98 43/104 35/94 39/96
@@ -1355,7 +1361,7 @@ structs:shifts-between-overlapping-fields-of-a-union         375/543 375/543 108
 structs:short-structs-with-calls-in-the-index                190/354 192/358 175/314 177/318
 structs:store-behind-a-pointer-to-the-struct-that-is-read    57/132 59/141 50/115 52/120
 structs:struct-behind-a-pointer-with-computed-values         161/260 162/262 150/242 151/246
-structs:struct-fields-of-elements-copied-in-a-loop           200/604 204/608 166/507 168/509
+structs:struct-fields-of-elements-copied-in-a-loop           194/586 198/590 161/499 163/501
 structs:struct-of-255-bytes                                  17/28 17/28 14/24 14/24
 structs:structs-around-128-bytes                             123/11229 127/11236 107/8631 109/8635
 structs:structs-that-differ-in-one-byte                      352/2814 355/2816 286/2681 289/2683

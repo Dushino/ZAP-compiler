@@ -909,7 +909,7 @@ class LoopCodegen:
                 self._update_high(lp)
         elif step != 0:
             operand = f"#${abs(step):02X}" if isinstance(step, int) else cg.current_symtab.lookup(step.name).asm_name()
-            cg._emit_step(sym.asm_name(), operand, span, isinstance(step, int) and step < 0, [self._symbol(lp).asm_name() for lp in pages])
+            cg._emit_step(cg.bytes_of(sym.asm_name(), span), operand, isinstance(step, int) and step < 0, [self._symbol(lp).asm_name() for lp in pages])
         self._init_pointers(later, lambda lp: None)
 
     # Move the pointers and offsets of elements wider than a byte; returns those to be computed again.
@@ -920,7 +920,7 @@ class LoopCodegen:
             if lp.scale == 1 or lp.offset is not None:
                 continue
             if isinstance(step, int):
-                self.cg._emit_add_const(self._symbol(lp).asm_name(), step * lp.scale)
+                self.cg._emit_add_const(self.cg.bytes_of(self._symbol(lp).asm_name(), 2), step * lp.scale)
             else:
                 later.append(lp)
         for offset in self._offsets(pointers):

@@ -58,6 +58,7 @@ class Machine:
         self.texts: dict[bytes, Block] = {}
         self.calls: list[Activation] = []
         self.steps, self.max_steps = 0, steps          # statements and passes of loops
+        self.fixed: dict[int, Cell] = {}                        # the memory with numbers as addresses, at the end
 
     # ------------------------------------------------------------------------------------------------ the program
 
@@ -87,6 +88,7 @@ class Machine:
         main = self.checker.names["MAIN"]
         assert isinstance(main, RoutineInfo)
         self.call(main, [], Place("", 0, 0))
+        self.fixed = dict(FIXED.cells)                          # (the next machine begins with an empty one)
 
     # True for parameters and local variables that live only while their routine runs.
     @staticmethod
@@ -115,7 +117,8 @@ class Machine:
     # Cells of global and static variables at the end.
     def results(self) -> dict[str, list[Cell | None]]:
         """`N` or `ROUTINE.N`; constants without memory are not among them."""
-        return {self.title(info): [block.cells.get((info.address or 0) + k) for k in range(info.kind.size)] for info, block in self.blocks.items() if block.exists}
+        return {self.title(info): [(self.fixed if block is FIXED else block.cells).get((info.address or 0) + k) for k in range(info.kind.size)]
+                for info, block in self.blocks.items() if block.exists}
 
     # ------------------------------------------------------------------------------------------------ order of evaluation
 

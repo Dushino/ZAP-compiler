@@ -307,11 +307,12 @@ the code emitted since then that it is unchanged.
 
 ### Fast Paths for `var = var op x`
 
-`_gen_step_assign()` and `_try_wide_assign()` work in place on a scalar variable:
+`_gen_step_assign()` works in place on a variable, on a field or element at a known place and on an element with its index in X (`_places_in_x()`; `INC` and `DEC` have no
+mode with Y), `_try_wide_assign()` on a scalar variable:
 
 | Pattern | Output |
 | --- | --- |
-| `byte_var = byte_var + imm` | up to 3 × `INC`/`DEC`, else `LDA; ADC #imm; STA` |
+| `byte_var = byte_var + imm` | up to 3 × `INC`/`DEC` (2 × with an index), else `LDA; ADC #imm; STA` |
 | `word_var`, `long_var` + or - one byte (constant or variable) | `INC; BNE; INC …` or `LDA; CLC; ADC b; STA; BCC; INC …` (`_emit_step`) |
 | `word_var` + or - 256 or 512, a pointer moved by as many bytes; `long_var` + or - 256, 65536, 16777216 | only the bytes above the zeros: `INC word_var+1`, `INC long_var+2; BNE; INC long_var+3` |
 | `pointer + imm` | the same, or both bytes when the distance is longer than 255 (`_emit_add_const`) |

@@ -50,14 +50,14 @@ def save(recorded: dict[str, dict[str, Measured]], path: Path = FILE) -> None:
 
 
 # What is worse than recorded.
-def worse(old: Measured | None, new: Measured, cycles_count: bool = True) -> str:
-    """Empty when the program is as good as before.  cycles_count is False for a simulator without exact cycles."""
+def worse(old: Measured | None, new: Measured, cycles_count: bool = True, accept: str = "--accept") -> str:
+    """Empty when the program is as good as before.  cycles_count is False for a simulator without exact cycles.  accept: how the new values are recorded."""
     parts = []
     if old and new[0] > old[0]:
         parts.append(f"size {old[0]} -> {new[0]} bytes")
     if old and cycles_count and new[1] > old[1]:
         parts.append(f"{old[1]} -> {new[1]} cycles")
-    return f"worse than recorded: {', '.join(parts)} (--accept, if it has to be)" if parts else ""
+    return f"worse than recorded: {', '.join(parts)} ({accept}, if it has to be)" if parts else ""
 
 
 # Sums of all programs that were recorded and measured.

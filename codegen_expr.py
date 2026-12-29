@@ -379,20 +379,26 @@ class CodeGen:
         self.runtime[self._context].add(routine)
         self.emit(f"\tJSR {routine}")
 
-    # var += operand (-= with down); the operand is one byte: a constant or a label.
-    def _emit_step(self, var: str, operand: str, size: int, down: bool, pages: Iterable[str] = ()) -> None:
-        """size: how many of the low bytes of var can change (2 for a WORD, up to 4 for a LONG).
-        pages: variables whose byte 1 changes together with byte 1 of var (hidden pointers of loops)."""
-        places: list[list[str]] = [[var]] + [[f"{var}+{k}"] for k in range(1, size)]
-        if size > 1:
+    # The first `size` bytes of a variable.
+    @staticmethod
+    def bytes_of(name: str, size: int) -> list[str]:
+        """Operands, the lowest byte first."""
+        return [name, *(f"{name}+{k}" for k in range(1, size))]
+
+    # value += operand (-= with down); the operand is one byte: a constant or a label.
+    def _emit_step(self, value: list[str], operand: str, down: bool, pages: Iterable[str] = ()) -> None:
+        """value: the low bytes of it that can change.  pages: variables whose byte 1 changes together with byte 1 of it (hidden pointers of
+        loops)."""
+        places: list[list[str]] = [[place] for place in value]
+        if places[1:]:
             places[1][:0] = [f"{name}+1" for name in pages]
         if operand == "#$01":
             self._emit_count(places, down)
             return
-        self.emit(f"\tLDA {var}")
+        self.emit(f"\tLDA {value[0]}")
         self.emit("\tSEC" if down else "\tCLC")
         self.emit(f"\t{'SBC' if down else 'ADC'} {operand}")
-        self.emit(f"\tSTA {var}")
+        self.emit(f"\tSTA {value[0]}")
         if places[1:]:
             self._emit_carry(places[1:], down)
 
@@ -427,63 +433,81 @@ class CodeGen:
                 self.emit(f"{skip[k - 1]}:")
 
     # WORD or pointer in memory += constant.
-    def _emit_add_const(self, name: str, n: int) -> None:
-        """n is not 0; a negative number is subtracted."""
+    def _emit_add_const(self, value: list[str], n: int) -> None:
+        """value: its two bytes.  n is not 0; a negative number is subtracted."""
         low, high, down = abs(n) & 0xFF, abs(n) >> 8 & 0xFF, n < 0
         if not high:
-            self._emit_step(name, f"#${low:02X}", 2, down)
+            self._emit_step(value, f"#${low:02X}", down)
             return
         if not low and high <= 2:               # one or two pages
             for _ in range(high):
-                self.emit(f"\t{'DEC' if down else 'INC'} {name}+1")
+                self.emit(f"\t{'DEC' if down else 'INC'} {value[1]}")
             return
         op, flag = ("SBC", "SEC") if down else ("ADC", "CLC")
         if low:
-            self.emit(f"\tLDA {name}")
+            self.emit(f"\tLDA {value[0]}")
             self.emit(f"\t{flag}")
             self.emit(f"\t{op} #${low:02X}")
-            self.emit(f"\tSTA {name}")
-        self.emit(f"\tLDA {name}+1")
+            self.emit(f"\tSTA {value[0]}")
+        self.emit(f"\tLDA {value[1]}")
         if not low:
             self.emit(f"\t{flag}")
         self.emit(f"\t{op} #${high:02X}")
-        self.emit(f"\tSTA {name}+1")
+        self.emit(f"\tSTA {value[1]}")
 
-    # variable = variable + n in its place; False when the general code is needed.
-    def _gen_step_assign(self, lhs: Identifier, t: SemType, rhs: Expr) -> bool:
-        """n: constants, or a value that has only one byte.  A port is read and written as a whole."""
+    # place = place + n without a copy of it; False when the general code is needed.
+    def _gen_step_assign(self, lhs: Expr, t: SemType, rhs: Expr) -> bool:
+        """n: constants, or a value that has only one byte.  A port is read and written as a whole, data behind a pointer have no INC."""
         base, n = self._split_sum(rhs)
         value: Expr | None = None
         down: bool = isinstance(base, BinaryExpr) and base.op == BinOp.SUB         # … - value
+        key = expr_key(lhs)
         if isinstance(base, BinaryExpr) and base.op in (BinOp.ADD, BinOp.SUB) and n == 0:
             base, value = base.left, base.right
-            if not down and isinstance(value, Identifier) and value.name == lhs.name:
+            if not down and expr_key(value) == key:
                 base, value = value, base
-        sym: Symbol = self.current_symtab.lookup(lhs.name)
-        if sym.is_port or not isinstance(base, Identifier) or base.name != lhs.name or t.pointee_size > 1 and value is not None:
+        if expr_key(base) != key or t.pointee_size > 1 and value is not None or self._analyse_location(lhs)[0] in self.port_labels:
             return False
-        name: str = sym.asm_name()
+        operand: str | None = None
         if value is not None:
             found = self._wide_operand_bytes(value, 4, allow_volatile=True)
             if found is None or found[1] is not None or found[0][1:] != ["#$00"] * 3:
                 return False
-            self._emit_step(name, found[0][0], t.width, down)
-            return True
+            operand = found[0][0]
         n = signed(n * t.pointee_size, t.width)
         first: int = {0x100: 1, 0x10000: 2, 0x1000000: 3}.get(abs(n), 0)       # the byte that counts, of a LONG
-        if n == 0 or t.width == 1 and abs(n) > 3 or t.width == 4 and abs(n) > 0xFF and not first:
+        if operand is None and (n == 0 or t.width == 1 and abs(n) > 3 or t.width == 4 and abs(n) > 0xFF and not first):
             return False
-        down = n < 0
-        if t.width == 1:
+        places = self._places_in_x(lhs, base, t.width, only_here=t.width == 1 and (operand is not None or abs(n) > 2))
+        if places is None:
+            return False
+        down = down if operand is not None else n < 0
+        if operand is not None:
+            self._emit_step(places, operand, down)
+        elif t.width == 1:
             for _ in range(abs(n)):
-                self.emit(f"\t{'DEC' if down else 'INC'} {name}")
+                self.emit(f"\t{'DEC' if down else 'INC'} {places[0]}")
         elif t.width == 2:
-            self._emit_add_const(name, n)
+            self._emit_add_const(places, n)
         elif first:
-            self._emit_count([[f"{name}+{k}"] for k in range(first, 4)], down)
+            self._emit_count([[place] for place in places[first:]], down)
         else:
-            self._emit_step(name, f"#${abs(n):02X}", 4, down)
+            self._emit_step(places, f"#${abs(n):02X}", down)
         return True
+
+    # The bytes of a place for INC and DEC: of a variable or an element, whose index is in X; None: behind a pointer.
+    def _places_in_x(self, lhs: Expr, same: Expr, width: int, only_here: bool) -> list[str] | None:
+        """same: the same place on the right side.  A volatile index is read twice (VOL-2).  only_here: without an index, because LDA and STA
+        can use Y as well, where the next statement looks for it."""
+        both = [found for e in (lhs, same) if (found := self._wide_operand_bytes(e, width, allow_volatile=True))]
+        if not both:
+            return None
+        (places, index), (_, again) = both
+        if index is not None:
+            if only_here or not self._same_index(index, cast(tuple[Expr, int], again)):
+                return None
+            self._emit_index_to_reg(*index, "X")
+        return [o.replace("{R}", "X") for o in places]
 
     # True if evaluating expr may read a variable without mentioning it.
     def _expr_may_read_indirectly(self, expr: Expr, name: str) -> bool:
@@ -3745,7 +3769,7 @@ class CodeGen:
             if label is not None and not terms:
                 self._store_const(self._label_plus(label, off), rhs.value, t.width)
                 return
-        if (isinstance(lhs, Identifier) and self._gen_step_assign(lhs, t, rhs) or self._try_wide_assign(lhs, lhs_t, rhs)
+        if (self._gen_step_assign(lhs, t, rhs) or self._try_wide_assign(lhs, lhs_t, rhs)
                 or t.is_long and self._gen_long_in_place(lhs, rhs)):
             return
         self._gen_memory_store(lhs, rhs, t.width)

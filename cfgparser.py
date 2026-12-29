@@ -118,7 +118,8 @@ def _try_resolve_int(val: str) -> int | None:
     for sign, combine in (('-', operator.sub), ('+', operator.add)):
         if sign in val:
             parts = [_try_resolve_int(part) for part in val.split(sign)]
-            return combine(*parts) if len(parts) == 2 and None not in parts else None
+            numbers = [part for part in parts if part is not None]
+            return combine(*numbers) if len(parts) == len(numbers) == 2 else None
 
     # $XXXX hex
     m = re.match(r'^\$([0-9a-fA-F]+)$', val)

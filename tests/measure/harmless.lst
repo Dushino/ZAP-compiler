@@ -142,13 +142,13 @@ codegen_expr.py | CodeGen._gen_shift | direct: list[str] | None = self._direct_o
     An index that is a BYTE, and a count without bits above the first byte, have the same first operand when two bytes are wanted.
 codegen_expr.py | CodeGen._gen_split_index | return "yind", "TMP0", 0 | 0 -> 1
     The third part of a location is not read behind 'yind' and 'xind': the register holds the whole offset.
-codegen_expr.py | CodeGen._gen_step_assign | down = n < 0 | 0 -> 1
+codegen_expr.py | CodeGen._gen_step_assign | down = down if operand is not None else n < 0 | 0 -> 1
     n is not 0: a sum with 0 is folded before it comes here.
-codegen_expr.py | CodeGen._gen_step_assign | down = n < 0 | Lt -> LtE
+codegen_expr.py | CodeGen._gen_step_assign | down = down if operand is not None else n < 0 | Lt -> LtE
     n is not 0: a sum with 0 is folded before it comes here.
-codegen_expr.py | CodeGen._gen_step_assign | if n == 0 or t.width == 1 and abs(n) > 3 or t.width == 4 and abs(n) > 0xFF and not first: | 255 -> 256
+codegen_expr.py | CodeGen._gen_step_assign | if operand is None and (n == 0 or t.width == 1 and abs(n) > 3 or t.width == 4 and abs(n) > 0xFF and not first): | 255 -> 256
     256 is a step of a whole byte, `first` is set.
-codegen_expr.py | CodeGen._gen_step_assign | if n == 0 or t.width == 1 and abs(n) > 3 or t.width == 4 and abs(n) > 0xFF and not first: | Gt -> GtE #2
+codegen_expr.py | CodeGen._gen_step_assign | if operand is None and (n == 0 or t.width == 1 and abs(n) > 3 or t.width == 4 and abs(n) > 0xFF and not first): | Gt -> GtE #2
     l += 255: the general way makes code of the same size and speed.
 codegen_expr.py | CodeGen._gen_switch._match_chain | carry = count > 1 | 1 -> 2
     A range has at least _RANGE_MIN (3) values: count > 1 and count > 2 are the same.
@@ -284,9 +284,9 @@ codegen_loops.py | LoopCodegen._gain_of_offset | product = 12 + sum(7 if bit == 
     A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
 codegen_loops.py | LoopCodegen._gain_of_offset | product = 12 + sum(7 if bit == '1' else 2 for bit in bin(scale)[3:]) | 7 -> 8
     A weight of the estimate of the planner: the code is right with any value; no case is near the point where it changes a decision.
-codegen_loops.py | LoopCodegen._gen_step | cg._emit_step(sym.asm_name(), operand, span, isinstance(step, int) and step < 0, [self._symbol(lp).asm_name() for lp in pages]) | 0 -> 1
+codegen_loops.py | LoopCodegen._gen_step | cg._emit_step(cg.bytes_of(sym.asm_name(), span), operand, isinstance(step, int) and step < 0, [self._symbol(lp).asm_name() for lp in pages]) | 0 -> 1
     The step is not 0 here (the condition of this branch).
-codegen_loops.py | LoopCodegen._gen_step | cg._emit_step(sym.asm_name(), operand, span, isinstance(step, int) and step < 0, [self._symbol(lp).asm_name() for lp in pages]) | Lt -> LtE
+codegen_loops.py | LoopCodegen._gen_step | cg._emit_step(cg.bytes_of(sym.asm_name(), span), operand, isinstance(step, int) and step < 0, [self._symbol(lp).asm_name() for lp in pages]) | Lt -> LtE
     The step is not 0 here (the condition of this branch).
 codegen_loops.py | LoopCodegen._in_stmt | waiting = 0 if self.cg._wide_operand_bytes(value, width) is not None else {1: 7, 2: 8 if self.cg.optimize else 12}.get(width, 0) | 7 -> 8
     The number of cycles is an estimate: one more is as good.

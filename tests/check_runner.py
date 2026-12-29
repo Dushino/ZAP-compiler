@@ -14,6 +14,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import zapref
+
 ROOT = Path(__file__).resolve().parent.parent
 MAIN = "byte n = 0\nproc main()\n    n = 3\nend\n"
 WARN = "byte i, h\nproc main()\n    h = high(i)\nend\n"
@@ -115,6 +117,14 @@ def check_metrics(folder: Path, *options: str) -> list[str]:
     return missed
 
 
+# The interpreter: measure.py keeps the results of a program and runs others before it compares them.
+def check_interpreter() -> list[str]:
+    """What two programs mix up at the same fixed address."""
+    first, second = (zapref.run(f"byte v @40000\nproc main()\n    v = {n}\n    poke(40001, {n})\nend\n", "check.zap", zeroed=True) for n in (1, 2))
+    return [f"interpreter: program {n} has the memory of another one" for n, machine in ((1, first), (2, second))
+            if machine.results()["V"] != [n] or machine.fixed != {40000: n, 40001: n}]
+
+
 # All checks; the exit code is 1 when the runner missed something.
 def main() -> int:
     missed = []
@@ -142,10 +152,10 @@ def main() -> int:
             code, output = run(folder, f";; case fault\n{MAIN}{expectation}", "--compiler", str(place), "--variant", "default", "--time-limit", "1")
             if code != 1 or want not in output:
                 missed.append(f"{fault}: {want!r} is missing in: {output}")
-        missed += check_metrics(folder, *options)
+        missed += check_metrics(folder, *options) + check_interpreter()
     for line in missed:
         print("MISSED", line)
-    print(f"{len(FAILING) + len(INVALID) + len(COMPILERS) + 2} mistakes, {len(missed)} not reported")
+    print(f"{len(FAILING) + len(INVALID) + len(COMPILERS) + 3} mistakes, {len(missed)} not reported")
     return int(bool(missed))
 
 

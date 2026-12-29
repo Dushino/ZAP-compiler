@@ -39,9 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A comparison with a constant that the value cannot reach is known: `(b & 4) == 1`, `(w & $FF) < 300`; `w < $300` compares only the high byte.
   - A shift to the right works only with the bytes that its count, a mask behind it and the target need: `(w >> 4) & 15` with the low byte of `w`, `b = l >> 20` with two
     bytes of `l`; `b = w % 10 + '0'` and `b = (l + m) >> 3` are not computed in more bytes than necessary.
+  - A step of whole bytes changes only the bytes above them: `p += 256` is `INC p+1`, also `w -= 512` and `l += 65536`.
   - In the address of `peek()` / `poke()` they are an offset (`w + 300`) or a place (`$D000 + i * 2`); `poke(w + y * 40 + x, c)` has a hidden pointer in loops.
 - A modifier (`#ZP`, `#BSS`, `#KEEP` …) at the beginning of a line gives a warning: it belongs to the declaration above it, not to the one behind it.
-  - A step of whole bytes changes only the bytes above them: `p += 256` is `INC p+1`, also `w -= 512` and `l += 65536`.
+- `x.n += 1`, `wa[1] -= 1`, `la[i] += 1` use `INC` and `DEC` like a plain variable (also a step of one byte in a `word` or `long`: the upper bytes change only with a carry).
 - An operand with 32 bits on the left side (`l - x * 3`, `1000 / (l + m)`) stays where it is and is not copied twice.
 - `high(v)` of a `volatile` byte always reads it (the result is 0).
 - `p -= q` with two pointers is an error, as in C (p got their distance as an address).

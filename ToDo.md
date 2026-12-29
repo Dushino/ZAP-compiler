@@ -1173,8 +1173,11 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
 - [x] (DONE 2026-12-29; bug 2026-12-28, found by the matrix `reference-truth-leaves` of `make certify`, a regression of this work) `(sb[f(1)] >> 8) == 0`: the value is always 0, and the call in the
       index is left out together with the element (a comparison whose result is known asked only whether the element is an operand in memory). `sb[f(1)] >= 0` and `sb[f(1)] > 65535` had
       this bug before; two cases, `check_statements.py effects` (new group, 1287 of 13860 programs showed it).
+- [x] (DONE 2026-12-29: `Machine.fixed`, `check_runner.check_interpreter()`; at most 78 of 13313 results have to be judged again) (bug of the measuring tool, found 2026-12-29) `measure.py faults` keeps the machine of the interpreter for every program (`suites.interpreted()`), but the memory at fixed addresses is one object
+      for all of them (`FIXED`): a process that runs several programs with a fault compares it with the values of the last one ("the memory: 282 byte(s) differ"), and the
+      fault counts as noticed. 11 of 12839 faults of the last complete run, 7 of 11958 on 2026-12-27, and perhaps some with a variable at a fixed address
 - [ ] Ideas of this work, no bugs:
-  - [ ] (idea 2026-12-28, no bug) `x.n += 1`, `ww[1] += 1`, `ww[i] += 1`, `bb[i] -= 1`: `LDA / CLC / ADC #1 / STA` with a carry into the next byte; only a plain variable gets
+  - [x] (DONE 2026-12-29: `_gen_step_assign()`, `_places_in_x()`; 6 cases `statements:step*`) (idea 2026-12-28, no bug) `x.n += 1`, `ww[1] += 1`, `ww[i] += 1`, `bb[i] -= 1`: `LDA / CLC / ADC #1 / STA` with a carry into the next byte; only a plain variable gets
         `INC`. A place that the linker knows needs `INC x+6` (`INC / BNE / INC` for a word), an element with its index in X `INC _BB,X` (7 instead of 13 cycles)
   - [ ] (idea 2026-12-28, no bug) `@g[i][j]` and `q = @ps[i]` of a small array: the distance is computed in 16 bits although it fits into 8 (index in A, then `+ <label`)
   - [ ] (idea 2026-12-28, no bug) `sa[i].data^` and `g[i]^` (the first element of an array field or of a row) compute an address, `sa[i].data[0]` uses an index register:

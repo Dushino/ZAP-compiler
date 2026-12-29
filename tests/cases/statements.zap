@@ -2603,3 +2603,128 @@ proc main()
     f()
 end
 ;; expect n = 1
+
+;; case steps-of-fields-and-elements-at-known-places  rule: ASSIGN-1, EXPR-10
+; The carry and the borrow go through all bytes, the neighbours stay.
+struct item
+  byte n
+  word w
+  long l
+  byte e
+end
+item x = {255, $00FF, $00FFFFFF, 7}
+item y = {0, $0100, $01000000, 7}
+word wa[3] = {$FFFF, $12FF, $FFFF}
+byte ba[3] = {255, 9, 255}
+proc main()
+    x.n += 1
+    x.w += 1
+    x.l += 1
+    y.n -= 1
+    y.w -= 1
+    y.l -= 1
+    wa[1] += 1
+    ba[1] -= 2
+end
+;; expect x = {byte 0, word $0100, long $01000000, byte 7}, y = {byte 255, word $00FF, long $00FFFFFF, byte 7}
+;; expect wa = {$FFFF, $1300, $FFFF}, ba = {255, 7, 255}
+;; code main =1 INC _X$
+;; code main =0 ADC|SBC
+
+;; case steps-of-elements-with-an-index  rule: ASSIGN-1, ARR-8
+; INC and DEC know only X as an index register.
+word wa[4] = {$FFFF, $12FF, 0, $FFFF}
+long la[3] = {$FFFFFFFF, $00FFFFFF, $FFFFFFFF}
+byte ba[4] = {255, 9, 255, 0}
+byte i = 1, j = 2
+proc main()
+    wa[i] += 1
+    wa[i + 1] -= 1
+    la[i] += 1
+    ba[i] += 1
+    ba[j] += 1
+    ba[i + 2] -= 1
+    ba[i] += 2
+end
+;; expect wa = {$FFFF, $1300, $FFFF, $FFFF}, la = {$FFFFFFFF, $01000000, $FFFFFFFF}, ba = {255, 12, 0, 255}
+;; code main >=4 INC _BA,X
+;; code main =0 ADC|SBC
+
+;; case steps-of-elements-by-more-than-1  rule: ASSIGN-1, EXPR-10
+; The high byte changes only with a carry or a borrow, whole pages leave the low byte alone.
+word wa[4] = {$00F0, $0110, $1234, $FF80}
+long la[2] = {$0000FFF0, $00010010}
+byte i = 1, n = 32
+proc main()
+    wa[i - 1] += 32
+    wa[i] -= 32
+    wa[i + 1] += 256
+    wa[i + 2] += 300
+    la[i - 1] += n
+    la[i] -= n
+end
+;; expect wa = {$0110, $00F0, $1334, $00AC}, la = {$00010010, $0000FFF0}
+
+;; case step-of-an-element-with-a-volatile-index  rule: VOL-3, ASSIGN-2
+; Written twice it is read twice, with += once.
+volatile byte v = 1
+byte ba[3] = {5, 5, 5}
+word wa[3] = {5, 5, 5}
+proc twice()
+    ba[v] = ba[v] + 1
+end
+proc once()
+    wa[v] += 1
+end
+proc main()
+    twice()
+    once()
+end
+;; expect ba = {5, 6, 5}, wa = {5, 6, 5}
+;; code twice =2 \b_V$
+;; code once =1 \b_V$
+
+;; case step-of-a-pointer-in-an-array-and-in-a-struct  rule: ASSIGN-4, PTR-12
+; By elements: 3 bytes, 2 * 128 bytes and 4 bytes.
+struct small
+  byte a
+  word b
+end
+struct page
+  byte a[128]
+end
+struct node
+  byte n
+  long ^p
+end
+small ^ps[2]
+page ^pp[2]
+node x
+word r[4]
+byte i = 1
+proc main()
+    ps[1] = $1000
+    pp[1] = $20FF
+    x.p = $30FE
+    ps[i] += 1
+    pp[i] += 2
+    x.p += 1
+    r[0] = ps[1]
+    r[1] = pp[1]
+    r[2] = x.p
+    pp[1] -= 4
+    r[3] = pp[1]
+end
+;; expect r = {$1003, $21FF, $3102, $1FFF}
+
+;; case step-by-3-of-an-element-with-an-index  rule: ASSIGN-1
+; Three INC with an index take 21 cycles, the sum 13; two take 14 and are shorter.
+byte ba[3] = {1, 2, 3}
+byte i = 1
+proc main()
+    ba[i] += 3
+    ba[i + 1] += 2
+end
+;; expect ba = {1, 5, 5}
+;; code main =2 INC _BA\+1,X
+;; code main =1 ADC #\$03

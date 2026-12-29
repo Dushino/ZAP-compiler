@@ -30,7 +30,7 @@ from pathlib import Path
 import metrics
 import run_cases as runner
 import zapref
-from zapref.memory import FIXED, AddressByte
+from zapref.memory import AddressByte
 from zapref.programs import LOCALS, PROFILES, STEPS, Generator, assemble, constant_program
 
 TESTS = runner.ROOT / "tests"
@@ -123,7 +123,7 @@ def differences(machine, ram: bytearray, addresses: dict[str, int], sizes: dict[
         except runner.CaseError:
             continue                                    # nothing uses it, or a constant without memory
         places.append((name, address, dict(enumerate(cells))))
-    places.append(("the memory", 0, FIXED.cells))
+    places.append(("the memory", 0, machine.fixed))
     for name, address, cells in places:
         wrong = []
         for k, cell in sorted(cells.items()):
@@ -258,7 +258,7 @@ def faults(text: str, variant: str, folder: Path, headers: Path, steps: int = ST
     if seen.errors:
         return [f"rejected by the compiler: {seen.errors[0]}"], 0
     problems, compared = differences(machine, seen.ram, seen.addresses, seen.sizes)
-    loss = metrics.worse(recorded, seen.measured, metrics.exact_cycles(runner.LOADED[1]))
+    loss = metrics.worse(recorded, seen.measured, metrics.exact_cycles(runner.LOADED[1]), accept="make metrics ACCEPT=1")
     return problems + [loss] * bool(loss), compared
 
 

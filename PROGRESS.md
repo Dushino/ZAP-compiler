@@ -1,5 +1,14 @@
 # Progress Tracker
 
+## INC and DEC for fields and elements (2026-12-29)
+
+- `x.n += 1`, `wa[1] += 1`, `la[i] -= 1` were `LDA / CLC / ADC #1 / STA` with the carry into every byte; only plain variables had `INC`. `_gen_step_assign()` works for every place that the linker
+  knows and for elements with their index in X (`_places_in_x()`), `_emit_step()` and `_emit_add_const()` take the bytes of a value instead of a name (`bytes_of()`).
+- Not behind pointers (there is no `INC (p),Y`), not for ports (a read-modify-write), and a byte with an index gets at most 2 × `INC`: `LDA` and `STA`
+  can also have the index in Y, where the next statement looks for it. 3 × `INC` for a plain variable stays: with `-O1` it becomes `INX / INX / INX` for a counter in a register.
+- The planted faults of this step showed a mistake of the measuring tool: the memory at fixed addresses was one object for all programs that the interpreter runs in a process, so
+  `measure.py faults` could compare a program with the values of another one and call a fault noticed (at most 78 of 13313). `Machine.fixed` belongs to one program now.
+
 ## Windows: tests on GitHub, UTF-8 output, processes that are not forked (2026-12-28)
 
 - `test.yml` has a job `windows`: cc65 (the snapshot for Windows), the published simulator, `make.bat tests`, `make_dist.bat`; the examples compiled with `zapc.exe` and with
