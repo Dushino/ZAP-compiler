@@ -1,5 +1,14 @@
 # Progress Tracker
 
+## Line ends of Windows, first run of the Windows job on GitHub (2026-12-29)
+
+- A source with CR LF: the CR belonged to the line, so a message at the end of a line had another column or another text. `read_source()` gives all others lines that end with LF; a file with
+  CR only is read, too (it was one single comment behind the first `;`).
+- "The source is not a UTF-8 text" in a file with a byte order mark named another byte and place; its column counts characters now, like that of all messages.
+- Tests: `Case.write()` is the only place that writes the files of a case (it was there four times), with LF on every system or with CR LF (`;; crlf`); `check_model.py` and `check_cli.py`
+  know drives and `\\` in paths.
+- `test.yml`: `zapc.exe` is built, tried and kept in front of the tests, so a broken build is seen after 2 minutes instead of 20.
+
 ## Values that nobody uses, step 5 of 6: calls without an effect, parameters that nobody reads (2026-12-29)
 
 - PROG-14: a call whose result nobody uses goes when its routine is *quiet*: what is left of it only reads variables and computes (`_Walk.does_something()`). A loop (it can be a delay), an

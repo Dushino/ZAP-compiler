@@ -70,12 +70,23 @@ class Case:
     interrupts: dict[str, list[int]] = field(default_factory=lambda: {"irq": [], "nmi": []})
     cycles: int = MAX_CYCLES
     eol: bool = True                                    # the files end with a line end (`;; noeol`: not)
+    crlf: bool = False                                  # `;; crlf`: the lines end with CR LF, as on Windows
     compile_only: bool = False                          # `;; compile`: not linked and not run, for example a module
 
     # Text of one of its files.
     def text(self, lines: list[str]) -> str:
         """Without the blank lines at the end when the file ends without a line end."""
-        return "\n".join(lines) + "\n" if self.eol else "\n".join(lines).rstrip("\n")
+        text = "\n".join(lines) + "\n" if self.eol else "\n".join(lines).rstrip("\n")
+        return text.replace("\n", "\r\n") if self.crlf else text
+
+    # Write its files into a folder.
+    def write(self, folder: Path, first: str | None = None) -> Path:
+        """The path of the file that is compiled; `first`: another text for it.  The line ends do not depend on the system."""
+        for k, (name, lines) in enumerate(self.files.items()):
+            path = folder / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(self.text(lines) if k or first is None else first, encoding="utf-8", errors="surrogateescape", newline="\n")
+        return folder / next(iter(self.files))
 
     @property
     def title(self) -> str:
@@ -205,6 +216,8 @@ def read_option(case: Case, word: str, text: str) -> None:
         case.cycles = number(text)
     elif word == "noeol":
         case.eol = False
+    elif word == "crlf":
+        case.crlf = True
     elif word == "compile":
         case.compile_only = True
     else:
@@ -466,11 +479,7 @@ def simulate(case: Case, simulator, cpu_type: str, program: bytes, seed: str, ze
 # Compile one variant.
 def compile_variant(case: Case, variant: str, compiler, folder: Path) -> tuple[list[str], Path | None]:
     """Problems and the generated code; None when the case expects an error or the compiler failed."""
-    for name, lines in case.files.items():
-        path = folder / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(case.text(lines), encoding="utf-8")
-    source, code_file = folder / next(iter(case.files)), folder / f"{variant}.s"
+    source, code_file = case.write(folder), folder / f"{variant}.s"
     code_file.unlink(missing_ok=True)
     status, output = compile_case(compiler, [*VARIANTS[variant], *case_flags(case, folder), str(source), "-o", str(code_file)])
     problems = check_messages(case, output, folder)

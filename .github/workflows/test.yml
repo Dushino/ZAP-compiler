@@ -89,12 +89,8 @@ jobs:
           python compiler.py --version || exit /b 1
           ca65 --version
 
-      - name: Run test suite
-        shell: cmd
-        run: call make.bat tests
-
+      # First what takes a minute, then the tests (they run the sources, not zapc.exe, and need about 20 minutes).
       - name: Build zapc.exe
-        if: always()
         shell: cmd
         env:
           ZAPC_INSTALL_DIR: ${{ runner.temp }}\zapc
@@ -103,7 +99,6 @@ jobs:
       # The program has to give the same binary as the sources, also for a source in a folder with a space and other letters in its name
       # (ca65 cannot open such a file: its code is written to another folder).
       - name: Try zapc.exe
-        if: always()
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -129,12 +124,17 @@ jobs:
           }
 
       - name: Keep zapc.exe
-        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: zapc-windows
           path: ${{ runner.temp }}\zapc\zapc.exe
           retention-days: 14
+
+      # (also when zapc.exe could not be built or failed its trial)
+      - name: Run test suite
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: call make.bat tests
 
   lint:
     name: Python syntax check

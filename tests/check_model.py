@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -50,8 +51,8 @@ def encodings(cpu: str, mnemonics: list[str], folder: Path) -> list[tuple[str, s
         source.write_text(f'.setcpu "{cpu}"\n' + "".join(
             f".org ${PLACE:04X}\n {op} {operand}\n.res ${PLACE + 8:04X} - *\n" for op, operand in lines))
         run = subprocess.run(["ca65", str(source), "-o", str(folder / "all.o")], capture_output=True, text=True)
-        wrong = {(int(line.split("(" if "(" in line.split(":")[0] else ":")[1].split(")")[0]) - 3) // 3
-                 for line in run.stderr.splitlines() if "Error" in line}
+        # (older versions of ca65 write `all.s(36): Error`, others `all.s:36: Error`; the path in front of it can have a `:` or a `(`)
+        wrong = {(int(line) - 3) // 3 for line in re.findall(r"all\.s[:(](\d+)\)?: Error", run.stderr)}
         if not wrong:
             break
         lines = [line for i, line in enumerate(lines) if i not in wrong]

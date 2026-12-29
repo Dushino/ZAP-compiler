@@ -1228,18 +1228,18 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
   - [x] (DONE 2026-12-28) `check_damage.py` does not find the line in the messages of that version (`x.s(36): Error`, not `x.s:36: Error`): 7 programs called failed
   - [x] (DONE 2026-12-28, decided by the user: `make certify` runs locally, `certify.yml` is deleted; `test.yml` checks the documentation, too) Certify: never finished, the job ends
         after 5 h 55 min
-- [ ] (found 2026-12-29 by GitHub Actions, reported by the user) The job `windows` of `test.yml` failed at its first real run (18.5 minutes of tests, 6 failures; `zapc.exe` was built; the
+- [x] (DONE 2026-12-29; the job proves itself after the next push) (found 2026-12-29 by GitHub Actions, reported by the user) The job `windows` of `test.yml` failed at its first real run (18.5 minutes of tests, 6 failures; `zapc.exe` was built; the
     screenshot does not show the result of its trial):
-  - [ ] (bug of the compiler) A source with the line ends of Windows (CR LF): the CR belongs to the line, so the column of a message at the end of a line is one too large (`if` open at the end of
+  - [x] (DONE 2026-12-29: `module_system._decoded()`, option `;; crlf` of a case, `lexer.zap:line-ends-of-windows` and two more, `check_cli.py`: `line-ends-with-cr`) (bug of the compiler) A source with the line ends of Windows (CR LF): the CR belongs to the line, so the column of a message at the end of a line is one too large (`if` open at the end of
         the file: 7:2 instead of 7:1) and `'` or `'\` at the end of a line gives another message (`lexer:character-literal-at-the-end-of-a-line`, `…:escape-of-a-character-at-the-end-of-a-line`,
         `…:if-open-at-the-end-of-a-file`). `module_system.read_source()` reads bytes. PROG-9 and the reference do not say which line ends are allowed
-  - [ ] (bug of the compiler, found while looking at it) "The source is not a UTF-8 text" in a file with a byte order mark names another byte and a place 3 bytes in front of the right one, and
+  - [x] (DONE 2026-12-29: `check_cli.py`: `byte-that-is-not-utf-8-behind-a-byte-order-mark`) (bug of the compiler, found while looking at it) "The source is not a UTF-8 text" in a file with a byte order mark names another byte and a place 3 bytes in front of the right one, and
         the column counts bytes, not characters as in all other messages
-  - [ ] (tests) `run_cases.py` and `check_reference.py` write the files of a case with the line ends of the system: the text for `.incbin` is 2 bytes longer on Windows (`directives:incbin-between-routines`)
-  - [ ] (tests) `check_model.py`: takes the line out of a message of ca65 with `split(":")`, which finds the drive (`C:\…`)
-  - [ ] (tests) `check_cli.py`: `include-with-an-absolute-path` writes a path with `\` into a string of ZAP, where `\U` is an unknown escape. The reference has to say that a path in a source is written
+  - [x] (DONE 2026-12-29: `Case.write()` for all tools, `directives.zap:incbin-does-not-change-the-bytes-of-a-file`) (tests) `run_cases.py` and `check_reference.py` write the files of a case with the line ends of the system: the text for `.incbin` is 2 bytes longer on Windows (`directives:incbin-between-routines`)
+  - [x] (DONE 2026-12-29) (tests) `check_model.py`: takes the line out of a message of ca65 with `split(":")`, which finds the drive (`C:\…`)
+  - [x] (DONE 2026-12-29: reference, Module Search) (tests) `check_cli.py`: `include-with-an-absolute-path` writes a path with `\` into a string of ZAP, where `\U` is an unknown escape. The reference has to say that a path in a source is written
         with `/` on every system
-  - [ ] (user) The order of the steps: `zapc.exe` is built and tried only behind 18 minutes of tests. The build (11 s) and its trial do not need the tests (`make.bat tests` runs the Python sources):
+  - [x] (DONE 2026-12-29) (user) The order of the steps: `zapc.exe` is built and tried only behind 18 minutes of tests. The build (11 s) and its trial do not need the tests (`make.bat tests` runs the Python sources):
         first build and try, then the tests, so that a broken build is seen after 2 minutes
 - [x] (DONE 2026-12-28; the job proves itself after the next push) (found 2026-12-28 while preparing a Windows job of `test.yml`: nothing of the new test base was ever tried there; read and simulated here with the code page
     1252, line ends of Windows and processes that are not forked)

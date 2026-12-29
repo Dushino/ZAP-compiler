@@ -60,7 +60,7 @@ class Program:
         """The file itself, or the files of a case written into the folder."""
         if self.in_place:
             return self.path
-        return write_files(self.case, folder)
+        return self.case.write(folder)
 
     @property
     def symbols(self) -> list[str]:
@@ -84,16 +84,6 @@ def read_program(path: Path) -> Program:
     if config.exists():
         case.cycles = json.loads(config.read_text(encoding="utf-8")).get("max_cycles", case.cycles)
     return Program(str(path.relative_to(TESTS) if path.is_relative_to(TESTS) else path), case, path, True)
-
-
-# Write the files of a case.
-def write_files(case: runner.Case, folder: Path) -> Path:
-    """The path of the first one, which is compiled."""
-    for name, lines in case.files.items():
-        path = folder / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(case.text(lines), encoding="utf-8", errors="surrogateescape")
-    return folder / next(iter(case.files))
 
 
 # The programs that the user wants.
@@ -170,7 +160,7 @@ def observe(case: runner.Case, variant: str, folder: Path, headers: Path, zeroed
     wanted: the option that says which variables keep their last values, see wanted_globals()."""
     compiler, simulator = runner.LOADED
     folder.mkdir(parents=True, exist_ok=True)
-    source, code = source or write_files(case, folder), folder / f"{variant}.s"
+    source, code = source or case.write(folder), folder / f"{variant}.s"
     flags = [flag for flag in runner.case_flags(case, source.parent) if not flag.startswith(ALL_GLOBALS)]
     status, output = runner.compile_case(compiler, [*runner.VARIANTS[variant], *flags, wanted, str(source), "-o", str(code)])
     if status:

@@ -920,3 +920,39 @@ proc main()
     a[1 ! 2] = 3
 end
 ;; error 3:9: Expected ']', got '!'
+
+;; case line-ends-of-windows  rule: PROG-9, LEX-15, CHAR-3
+;; crlf
+; The CR belongs to the line end: not to a name of .define, a comment, a text or a line of an asm block.
+.define FAST
+.ifdef FAST
+byte text[] = "ab\n"
+.else
+byte text[] = "abcd"
+.endif
+word sum = 1 +
+    2
+/* two
+   lines */
+byte y = 0
+proc main()
+    asm
+        ldy #7      ; seven
+        sty _Y
+    end
+    sum += y        ; 10
+end
+;; expect text = {97, 98, 10, 0}, sum = 10, y = 7
+
+;; case character-literal-at-the-end-of-a-line-of-windows  rule: CHAR-10, PROG-9
+;; crlf
+byte a = '
+proc main()
+end
+;; error 2:10: Missing end of character literal
+
+;; case routine-open-at-the-end-of-a-file-of-windows  rule: LEX-15, PROG-9
+;; crlf
+;; error 4:15: Expected END, got end of file
+proc main()
+    byte x = 1

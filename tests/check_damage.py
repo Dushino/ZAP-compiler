@@ -108,18 +108,6 @@ def damage(case: runner.Case, count: int, seed: int) -> list[Damaged]:
     return list(made.values())
 
 
-# Write the files of a damaged program.
-def write(damaged: Damaged, folder: Path) -> Path:
-    """The path of the first file."""
-    folder.mkdir(parents=True, exist_ok=True)
-    case = damaged.case
-    for k, (name, lines) in enumerate(case.files.items()):
-        path = folder / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(damaged.text if k == 0 else case.text(lines), encoding="utf-8", errors="surrogateescape")
-    return folder / next(iter(case.files))
-
-
 # Whether ca65 rejects a line of an asm block of the program, which the compiler copies as it is.
 def from_asm_block(failed: str, code: Path, damaged: Damaged) -> bool:
     """The line of the message is compared with the lines of the asm blocks; in a copy of a routine its variables are named _NAME__HANDLER$X."""
@@ -156,7 +144,7 @@ def examine(damaged: Damaged, folder: Path, headers: Path) -> tuple[str, str]:
     """(verdict, explanation); the verdicts: ok, crash, no place, not assembled, accepted by the compiler only, rejected by the
     compiler only, other line, not the language, assembler of the user, too large for the memory."""
     compiler, _simulator = runner.LOADED
-    source = write(damaged, folder)
+    source = damaged.case.write(folder, damaged.text)
     flags = runner.case_flags(damaged.case, folder)
     errors: list[str] = []
     for variant in ("default", "6502-O1"):

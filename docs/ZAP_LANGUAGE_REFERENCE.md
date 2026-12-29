@@ -155,7 +155,8 @@ because the next line could begin a statement of its own:
 - `return` and its value;
 - the two sides of the exclusive or: a `^` at the end of a line is always a [dereference](#dereferencing).
 
-The source is a UTF-8 text, with or without a byte order mark. Its last line needs no line end.
+The source is a UTF-8 text, with or without a byte order mark. A line ends with LF, CR LF (Windows) or CR; the places in messages and the
+code do not depend on it. The last line needs no line end.
 
 Block comments are written between `/*` and `*/` and may span several lines, but do not contain each other (not in `asm`
 blocks, which have only the comments of ca65):
@@ -3951,7 +3952,8 @@ END
 
 ### Module Search
 
-Includes are resolved relative to the including file's directory, then in the directories given by `-I`:
+Includes are resolved relative to the including file's directory, then in the directories given by `-I`. The folders of a path are
+separated by `/` on every system, also on Windows (`\` begins an [escape sequence](#character-literals)):
 
 ```text
 project/

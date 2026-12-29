@@ -167,6 +167,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Sources with the line ends of Windows (CR LF): messages at the end of a line had a wrong column or another text. A file whose lines end with CR only is read, too.
+- "The source is not a UTF-8 text" shows the right place in a file with a byte order mark, and counts characters.
 - A local variable that an `asm` block of another routine names (`lda _MAIN$X`): it could share its memory with another variable, so that the block read a wrong value, and it was missing in
   the program when nothing else used it.
 - A `static` variable as the variable of a `for` loop, read through a pointer in the body: the pointer gave the number of the passes that were left.

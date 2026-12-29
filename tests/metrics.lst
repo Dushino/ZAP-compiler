@@ -309,6 +309,7 @@ directives:define-with-a-text-in-an-asm-block                17/27 17/27 17/27 1
 directives:directives-in-comments                            15/25 15/25 15/25 15/25
 directives:directives-next-to-comments                       11/20 11/20 11/20 11/20
 directives:incbin-between-routines                           18/25 18/25 18/25 18/25
+directives:incbin-does-not-change-the-bytes-of-a-file        100/141 110/149 88/123 92/125
 directives:symbol-defined-in-an-asm-block-and-used-as-a-label 14/23 14/23 14/23 14/23
 directives:symbol-of-the-processor                           15/25 - 15/25 -
 directives:warning-first                                     11/20 11/20 11/20 11/20
@@ -578,6 +579,7 @@ lexer:hexadecimal-escapes                                    39/55 43/59 37/53 3
 lexer:largest-numbers                                        47/71 47/71 41/65 41/65
 lexer:line-comments                                          15/30 15/30 15/30 15/30
 lexer:line-ends                                              55/82 57/84 49/73 51/75
+lexer:line-ends-of-windows                                   48/67 54/73 48/66 50/68
 lexer:local-names-hide-global-ones                           43/75 45/77 35/63 37/65
 lexer:local-names-like-types                                 92/147 96/151 67/113 69/115
 lexer:local-struct-with-the-name-of-an-enum                  22/34 22/34 11/20 11/20

@@ -371,14 +371,10 @@ def plain(cell: Any) -> Any:
 # Values of the expected variables, by the interpreter.
 def interpret(case: runner.Case, folder: Path) -> Values | str | None:
     """A text when it rejects the program, None when it cannot tell (assembler, interrupts, a limit)."""
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, lines in case.files.items():
-        (folder / name).parent.mkdir(parents=True, exist_ok=True)
-        (folder / name).write_text(case.text(lines), encoding="utf-8", errors="surrogateescape")
-    first = next(iter(case.files))
+    source = case.write(folder)
     folders = runner.include_folders(case, folder)
     try:
-        machine = zapref.run(case.text(case.files[first]), str(folder / first), ["65C02", *defined(case)], False, folders)
+        machine = zapref.run(case.text(next(iter(case.files.values()))), str(source), ["65C02", *defined(case)], False, folders)
     except zapref.NotYet:
         return None
     except (zapref.Rejected, zapref.Undefined) as answer:

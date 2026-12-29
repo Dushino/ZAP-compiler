@@ -6,6 +6,7 @@
 
 """The files of a program: .include and .module, constructors, exported names."""
 
+import codecs
 import os
 import re
 from collections.abc import Iterable
@@ -23,17 +24,23 @@ from module_names import separate_private_names
 _DIRECTIVE = re.compile(r'\s*\.(module|include)\b(?!\s*=)(.*)', re.IGNORECASE)
 
 
+# UTF-8 as a text whose lines end with LF.
+def _decoded(data: bytes) -> str:
+    """CR LF (Windows) and CR are line ends, too: what comes behind sees only LF, so places, messages and code do not depend on them."""
+    return data.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+
+
 # The text of a source file (PROG-9): UTF-8, with or without a byte order mark.
 def read_source(filepath: str) -> str:
     """A byte that is not UTF-8 is an error at its place."""
     with open(filepath, 'rb') as f:
-        data: bytes = f.read()
+        data: bytes = f.read().removeprefix(codecs.BOM_UTF8)
     try:
-        return data.decode('utf-8-sig')
+        return _decoded(data)
     except UnicodeDecodeError as e:
-        line_start: int = data.rfind(b'\n', 0, e.start) + 1
-        raise SemanticError(f"The source is not a UTF-8 text: byte ${data[e.start]:02X}", line=data.count(b'\n', 0, e.start) + 1,
-                            col=e.start - line_start + 1, filename=filepath) from None
+        before: list[str] = _decoded(data[:e.start]).split('\n')
+        raise SemanticError(f"The source is not a UTF-8 text: byte ${data[e.start]:02X}", line=len(before), col=len(before[-1]) + 1,
+                            filename=filepath) from None
 
 # Report an error at a place of a file.
 def _error_at(message: str, filepath: str, line: int, col: int) -> NoReturn:

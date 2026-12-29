@@ -281,6 +281,27 @@ end
 ;; file data.bin
 ABC
 
+;; case incbin-does-not-change-the-bytes-of-a-file  rule: DIR-8, PROG-9
+;; crlf
+;; noeol
+; The line ends of a source do not matter, those of other files are data.
+byte seen[4]
+proc main()
+    word at = @other
+    seen[0] = peek(at - 4)
+    seen[1] = peek(at - 3)
+    seen[2] = peek(at - 2)
+    seen[3] = peek(at - 1)
+end
+.incbin "data.txt"
+proc other()
+    seen[0] = 0
+end
+;; expect seen = {66, 13, 10, 67}
+;; file data.txt
+AB
+C
+
 ;; case incbin-of-a-file-that-does-not-exist  rule: DIR-8
 proc main()
 end

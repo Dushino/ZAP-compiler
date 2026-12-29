@@ -174,6 +174,11 @@ CHECKS = [
         {"p.zap": b"\n\xe9\n"}),
     Cli("byte-that-is-not-utf-8-at-the-beginning", ["{p.zap}", "-o", "{p.s}"], 1, r"p\.zap:1:1: error: The source is not a UTF-8 text: byte \$E9\n",
         {"p.zap": b"\xe9\n"}),
+    Cli("byte-that-is-not-utf-8-behind-a-byte-order-mark", ["{p.zap}", "-o", "{p.s}"], 1, r"p\.zap:2:6: error: The source is not a UTF-8 text: byte \$FF\n",
+        {"p.zap": "\ufeffbyte a = 1\r\n; ěš ".encode() + b"\xff\r\n"}),
+    # (a file with CR only, and one with all three line ends)
+    Cli("line-ends-with-cr", ["{p.zap}", "-o", "{p.s}"], 1, r"part\.zap:4:8: error: Unknown character: \?\n",
+        {"p.zap": b'; comment\r.include "part.zap"\rproc main()\rend\r', "part.zap": b"byte a\r; b\r\nbyte c\nbyte d ?"}),
     Cli("wrong-option", ["--fast", "{p.zap}"], 1, r"<cli>:1:1: error: Unknown option '--fast'\nUsage: zapc .*\n", {"p.zap": PROGRAM}),
     Cli("configuration-that-does-not-exist", ["-cfg", "{nothing.cfg}", "{p.zap}"], 1, r"<cli>:1:1: error: Cannot open 'nothing\.cfg': No such file or directory\n",
         {"p.zap": PROGRAM}),
@@ -277,10 +282,11 @@ __LVSLOT_1:\t.res 1
 def check(cli: Cli, compiler, folder: Path) -> list[str]:
     """The problems, nothing when it is right."""
     folder.mkdir(parents=True, exist_ok=True)
-    path = lambda text: re.sub(r"\{([^}\s]+)\}", lambda m: str(folder / m[1]), text)
+    path = lambda text, separator=os.sep: re.sub(r"\{([^}\s]+)\}", lambda m: (folder / m[1]).as_posix().replace("/", separator), text)
     for name, data in cli.files.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
-        (folder / name).write_bytes(path(data.decode("utf-8", "surrogateescape")).encode("utf-8", "surrogateescape"))
+        # (a path in a source is written with `/` on every system, MOD-4)
+        (folder / name).write_bytes(path(data.decode("utf-8", "surrogateescape"), "/").encode("utf-8", "surrogateescape"))
     args = [path(arg) for arg in cli.args]
     before, start = os.getcwd(), time.process_time()
     try:
