@@ -2873,6 +2873,7 @@ proc main()
     last_i = i
 end
 ;; expect last_i = 5, n = 2
+;; warning 15:10: The value of 'M' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case step-in-a-variable-keeps-its-place  rule: FOR-6, DECL-10
 ; The step is read in every pass; t, which the body writes, must not take its place
@@ -2889,6 +2890,7 @@ proc main()
     r = count
 end
 ;; expect r = 7
+;; warning 6:10: The value of 'T' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case loop-without-a-body-beside-a-parameter  rule: DECL-10, FOR-10
 ; p is read behind the loop; the variable of the loop must not take its place

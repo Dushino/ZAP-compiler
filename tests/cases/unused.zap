@@ -23,6 +23,8 @@ end
 proc main()
     work(3)
 end
+;; warning 8:10: The value of 'C' is never used (declare it with #KEEP when it has to be computed all the same)
+;; warning 8:13: The value of 'D' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case value-with-an-effect-that-nobody-reads  rule: PROG-11, VOL-1, FN-8
 ; The call, the volatile variable and peek() stay, only the assignment goes
@@ -46,6 +48,8 @@ proc main()
     z = peek($0600)
     n = 4
 end
+;; warning 15:10: The value of 'X' is never used (declare it with #KEEP when it has to be computed all the same)
+;; warning 15:16: The value of 'Z' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case value-read-in-the-next-pass-of-a-loop  rule: PROG-11
 ; `last` is read at the beginning of the next pass, `twice` behind `continue`, `kept` behind `break`
@@ -191,6 +195,7 @@ proc main()
         x = 6
     end
 end
+;; warning 12:10: The value of 'X' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case global-variable-that-is-overwritten  rule: PROG-11
 ; The first value is never read; the one in front of the call is
@@ -226,6 +231,7 @@ proc main()
     end
     n = 1
 end
+;; warning 7:16: The value of 'X' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case index-that-gets-its-value-in-the-loop  rule: PROG-11, FOR-1
 ; k has no value in front of the outer loop: the hidden pointer is not computed from it
@@ -401,6 +407,9 @@ end
 proc main()
     work()
 end
+;; warning 14:17: The value of 'S' is never used (declare it with #KEEP when it has to be computed all the same)
+;; warning 15:17: The value of 'T' is never used (declare it with #KEEP when it has to be computed all the same)
+;; warning 16:10: The value of 'X' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case last-value-of-the-variable-of-a-loop  rule: PROG-11, FOR-10
 ; Nobody reads i behind the first loop: its last value is not stored; the second one is read
@@ -744,4 +753,108 @@ end
 
 proc main()
     pick(1)
+end
+;; warning 9:16: The value of 'B' is never used (declare it with #KEEP when it has to be computed all the same)
+
+;; case warning-for-values-that-nobody-uses  rule: PROG-12
+; `once` is only set, `counted` only counts itself, `first` goes only into `second`, `calls` is static; the argument of next() is used
+;; expect n = 3
+byte n
+
+func byte next(byte k)
+    n = k
+    return k + 1
+end
+
+proc main()
+    byte once = 5, counted = 0, first, second, used = 3, result
+    static word calls = 0
+    byte i
+    calls += 1
+    for i = 0 to 10
+        counted = counted + 1
+    end
+    first = i
+    second = first * 2
+    result = next(used)
+end
+;; warning 11:10: The value of 'ONCE' is never used (declare it with #KEEP when it has to be computed all the same)
+;; warning 11:20: The value of 'COUNTED' is never used (declare it with #KEEP when it has to be computed all the same)
+;; warning 11:33: The value of 'FIRST' is never used (declare it with #KEEP when it has to be computed all the same)
+;; warning 11:40: The value of 'SECOND' is never used (declare it with #KEEP when it has to be computed all the same)
+;; warning 11:58: The value of 'RESULT' is never used (declare it with #KEEP when it has to be computed all the same)
+;; warning 12:17: The value of 'CALLS' is never used (declare it with #KEEP when it has to be computed all the same)
+
+;; case no-warning-for-values-that-somebody-uses  rule: PROG-12
+; In a branch that never runs, in the initializer of another variable, through a pointer, in an asm block of this or another routine; the value of a port,
+; a variable without a value, arrays, fields, parameters and global variables are not reported either
+;; expect n = {7, 8}
+;; writes $0600
+const byte DEBUG = 0
+port byte STATUS @$0600
+volatile byte ticks = 0
+byte n[2], written
+struct pair
+    byte low_part
+    byte high_part
+end
+
+proc show(byte a, byte unread)
+    if DEBUG
+        n[0] = a
+    end
+    a = 1
+    written = 5
+end
+
+proc other()
+    asm
+        lda _MAIN$BY_OTHER
+        sta _N+1
+    end
+end
+
+proc main()
+    byte debugged = 1, in_block = 2, by_other = 8, target = 3, for_init = 7
+    byte copy = for_init
+    byte ^p = @target
+    byte kept #KEEP
+    byte acknowledge, unused, i
+    byte list[2]
+    pair both
+    p^ = 4
+    kept = 5
+    both.low_part = 6
+    list[0] = 7
+    acknowledge = STATUS
+    acknowledge = ticks
+    if DEBUG
+        show(debugged, 0)
+    end
+    asm
+        lda _MAIN$IN_BLOCK
+    end
+    show(1, 2)
+    other()
+    for i = 0 to 3
+    end
+    n[0] = copy
+end
+
+;; case keep-behind-several-names  rule: MODIF-2, PROG-12
+; #KEEP belongs to every name of the declaration: both are stored, and nobody warns
+;; expect n = 1
+;; code work =1 STA _WORK\$FIRST\b
+;; code work =1 STA _WORK\$SECOND\b
+byte n
+
+proc work()
+    byte first, second #KEEP
+    first = 1
+    second = 2
+end
+
+proc main()
+    work()
+    n = 1
 end

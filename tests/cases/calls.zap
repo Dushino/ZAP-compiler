@@ -1798,6 +1798,7 @@ proc main()
     g += 1
 end
 ;; expect got = 29
+;; warning 9:10: The value of 'G' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case register-arguments-with-an-element-first-and-a-call-last  rule: CALL-15, EXPR-23
 ; (from the older test 260)

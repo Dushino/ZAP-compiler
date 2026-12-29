@@ -2,6 +2,7 @@
 ; Source: ADVANCED_TOPICS.md, section "Pointer Operations" (lines 28-201)
 ;
 ; Demonstrates: pointer basics, address-of, dereferencing, pointer arithmetic
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -57,21 +58,21 @@ end
 proc main()
     ; All locals declared first (ZAP rule)
     byte ^ptr1 = @x
-    byte val = 0
-    byte ^ptr2 = @data
-    word elem_addr = @arr[1]
-    word field_addr = @p.x
+    byte val = 0 #KEEP
+    byte ^ptr2 = @data #KEEP
+    word elem_addr = @arr[1] #KEEP
+    word field_addr = @p.x #KEEP
     byte ^ptr3 = @x
-    byte value2 = 0
-    byte ^bptr = @arr2
-    byte second = 0
-    word ^wptr = @addresses
-    word addr2 = 0
-    word distance = 0
-    byte char1 = 0
-    byte char2 = 0
-    byte ^pp1 = @xx
-    byte ^pp2 = pp1
+    byte value2 = 0 #KEEP
+    byte ^bptr = @arr2 #KEEP
+    byte second = 0 #KEEP
+    word ^wptr = @addresses #KEEP
+    word addr2 = 0 #KEEP
+    word distance = 0 #KEEP
+    byte char1 = 0 #KEEP
+    byte char2 = 0 #KEEP
+    byte ^pp1 = @xx #KEEP
+    byte ^pp2 = pp1 #KEEP
 
     ; Pointer basics
     val = ptr1^             ; val = 42

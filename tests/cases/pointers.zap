@@ -604,6 +604,7 @@ proc main()
     w = @helper
 end
 ;; code * =1 ^_HELPER:
+;; warning 4:10: The value of 'T' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case local-variable-hides-a-routine  rule: ADDR-9
 proc draw()

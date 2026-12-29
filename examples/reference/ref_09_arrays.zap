@@ -2,6 +2,7 @@
 ; Source: ZAP_LANGUAGE_REFERENCE.md, section "Arrays & Strings" (lines 1755-1895)
 ;
 ; Demonstrates: array declaration, initialization, subscripting, strings, multidim
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -40,7 +41,7 @@ byte weights[2][3] = {
 proc array_example()
     byte arr[5] = {10, 20, 30, 40, 50}
     byte i = 0
-    byte value = 0
+    byte value = 0 #KEEP
 
     ; Read from array
     value = arr[0]      ; value = 10
@@ -59,22 +60,22 @@ end
 proc string_example()
     byte greeting[] = "Hi"
 
-    byte first = greeting[0]    ; 'H' = 72
-    byte second = greeting[1]   ; 'i' = 105
-    byte nul = greeting[2]      ; 0
+    byte first = greeting[0] #KEEP  ; 'H' = 72
+    byte second = greeting[1] #KEEP  ; 'i' = 105
+    byte nul = greeting[2] #KEEP  ; 0
 end
 
 ; --- Array Address-Of ---
 proc array_addressing()
     byte arr[] = {10, 20, 30, 40, 50}
 
-    word arr_addr = @arr
-    word elem_addr = @arr[2]
+    word arr_addr = @arr #KEEP
+    word elem_addr = @arr[2] #KEEP
 end
 
 ; --- Multidimensional Access ---
 proc access_grid()
-    byte val = 0
+    byte val = 0 #KEEP
     val = grid[1][2]
     grid[0][0] = 42
 end

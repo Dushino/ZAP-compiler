@@ -2,6 +2,7 @@
 ; Source: GETTING_STARTED.md, section "Arrays" (lines 711-781)
 ;
 ; Demonstrates: array declaration, access, loops, strings, high score table
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -21,7 +22,7 @@ proc initialize_array()
 end
 
 proc sum_array()
-    byte sum = 0
+    byte sum = 0 #KEEP
     for i = 0 to 10
         sum = sum + data[i]
     end
@@ -37,10 +38,10 @@ end
 
 proc main()
     ; All locals declared first (ZAP rule)
-    byte first = arr[0]            ; 10
-    byte third = arr[2]            ; 30
-    byte first_char = greeting[0]  ; 'H' = 72
-    byte second_ch = greeting[1]   ; 'e' = 101
+    byte first = arr[0] #KEEP      ; 10
+    byte third = arr[2] #KEEP      ; 30
+    byte first_char = greeting[0] #KEEP  ; 'H' = 72
+    byte second_ch = greeting[1] #KEEP  ; 'e' = 101
 
     ; Access array elements
     arr[1] = 99             ; Change second element

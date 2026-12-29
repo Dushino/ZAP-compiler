@@ -1430,6 +1430,7 @@ unused:empty-loop-stays                                      27/8144 27/8144 22/
 unused:global-variable-that-is-overwritten                   23/43 23/43 23/43 23/43
 unused:index-that-gets-its-value-in-the-loop                 251/18434 260/18448 210/11608 221/11646
 unused:initializers-of-static-variables-and-constants        51/59 51/59 48/58 48/58
+unused:keep-behind-several-names                             23/42 23/42 23/42 23/42
 unused:last-value-of-a-variable-of-a-recursive-procedure     39/55 39/55 33/43 34/43
 unused:last-value-of-the-variable-of-a-loop                  85/14123 87/14125 63/9082 66/9084
 unused:last-value-read-in-the-next-round                     50/516 54/520 43/405 45/407
@@ -1438,6 +1439,7 @@ unused:local-variable-with-keep-and-a-call-of-unknown-code   37/404 39/406 37/40
 unused:local-variables-that-are-only-in-registers            - - 35/140 38/142
 unused:loop-with-break-that-counts-down                      72/3007 78/3017 61/1682 63/1684
 unused:loops-with-variable-bounds-without-a-last-value       270/54686 282/54702 232/44415 235/44417
+unused:no-warning-for-values-that-somebody-uses              104/175 108/180 71/123 75/128
 unused:pointers-in-an-array-and-the-variables-behind-them    - - 55/1582 55/1582
 unused:static-variable-that-only-an-unused-value-reads       22/49 22/49 18/37 18/37
 unused:value-in-front-of-a-jump-to-another-block             39/58 39/58 37/49 38/49
@@ -1449,6 +1451,7 @@ unused:value-with-an-effect-that-nobody-reads                41/88 43/90 31/69 3
 unused:variable-that-a-block-reads-behind-a-jump             - - 30/833 30/833
 unused:variable-that-a-recursive-call-overwrites             44/151 48/155 37/124 40/126
 unused:variable-that-only-a-macro-reads                      - - 23/830 23/830
+unused:warning-for-values-that-nobody-uses                   46/149 48/151 28/88 31/90
 values:complement-of-a-constant                              39/56 39/56 33/50 33/50
 values:complement-of-the-largest-number-as-a-condition       63/99 69/105 31/61 33/63
 values:constant-with-1024-bits                               15/25 15/25 15/25 15/25

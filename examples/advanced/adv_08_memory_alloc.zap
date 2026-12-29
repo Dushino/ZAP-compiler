@@ -2,6 +2,7 @@
 ; Source: ADVANCED_TOPICS.md, section "Memory Allocation Details" (lines 1517-1813)
 ;
 ; Demonstrates: memory segments, slot sharing, ZP prioritization
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -13,9 +14,9 @@ word port_a @$FF00
 
 ; --- Scalar Variables ---
 proc calculate()
-    byte x = 10
-    byte y = 20
-    word total = 0
+    byte x = 10 #KEEP
+    byte y = 20 #KEEP
+    word total = 0 #KEEP
     total = x + y
 end
 
@@ -35,9 +36,9 @@ end
 
 ; --- Slot Sharing Example ---
 proc slot_example()
-    word x = 100
-    word y = 200
-    word z = x + y
+    word x = 100 #KEEP
+    word y = 200 #KEEP
+    word z = x + y #KEEP
 end
 
 ; --- ZP Priority Example ---
@@ -45,7 +46,7 @@ byte counter_data[256]
 
 proc loop_demo()
     byte counter = 0           ; Lower priority
-    byte total = 0             ; Higher priority (more accesses in loop)
+    byte total = 0 #KEEP       ; Higher priority (more accesses in loop)
 
     while counter < 10
         total = total + counter

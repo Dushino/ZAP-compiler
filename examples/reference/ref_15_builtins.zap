@@ -2,6 +2,7 @@
 ; Source: ZAP_LANGUAGE_REFERENCE.md, section "Built-in Pseudofunctions" (lines 827-906)
 ;
 ; Demonstrates: low(), high(), loww(), highw(), sizeof()
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -34,9 +35,9 @@ byte buffer[sizeof(Point)]
 Point p = {0, 0}
 
 proc main()
-    word varW = 0
-    byte varB = 0
-    word sz = sizeof(p)
+    word varW = 0 #KEEP
+    byte varB = 0 #KEEP
+    word sz = sizeof(p) #KEEP
 
     varW = highw(varL)          ; varW = $1234
     varB = high(varW)           ; varB = $12

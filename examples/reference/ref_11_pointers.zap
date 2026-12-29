@@ -2,6 +2,7 @@
 ; Source: ZAP_LANGUAGE_REFERENCE.md, section "Pointers" (lines 2279-2475)
 ;
 ; Demonstrates: pointer decl, address-of, deref, arithmetic, paren deref, NULL
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -17,19 +18,19 @@ word ^waddr
 proc deref_example()
     byte x = 42
     byte ^ptr = @x
-    byte y = ptr^       ; y = 42
+    byte y = ptr^ #KEEP ; y = 42
     ptr^ = 99           ; x = 99
 end
 
 ; --- Pointer Arithmetic ---
 proc pointer_arithmetic()
     byte arr[] = {10, 20, 30, 40, 50}
-    byte ^ptr = @arr
-    byte value = 0
+    byte ^ptr = @arr #KEEP
+    byte value = 0 #KEEP
     word addresses[] = {$1000, $2000, $3000}
-    word ^wptr = @addresses
-    word addr2 = 0
-    word diff = 0
+    word ^wptr = @addresses #KEEP
+    word addr2 = 0 #KEEP
+    word diff = 0 #KEEP
 
     ; BYTE pointers: +1 moves 1 byte
     ptr = ptr + 1
@@ -52,7 +53,7 @@ end
 proc paren_deref()
     byte arr[5] = {10, 20, 30, 40, 50}
     byte ^ptr = @arr
-    byte val = 0
+    byte val = 0 #KEEP
     word warr[3] = {$1111, $2222, $3333}
     word ^wptr = @warr
     long larr[3] = {$11111111, $22222222, $33333333}
@@ -104,9 +105,9 @@ end
 ; --- Pointer Comparisons ---
 proc pointer_compare()
     byte a = 1
-    byte b = 2
+    byte b = 2 #KEEP
     byte ^p1 = @a
-    byte ^p2 = @b
+    byte ^p2 = @b #KEEP
 
     if p1 == @a
         ; pointer vs pointer

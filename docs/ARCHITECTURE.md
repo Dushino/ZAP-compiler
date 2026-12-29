@@ -50,7 +50,8 @@ Source file (.zap)
      ▼
 4. Dead Code            dce.py              Removes unreachable statements within procedure bodies
    Elimination          compiler_pipeline.py prune_unused() removes unused routines and global variables
-                        unused_values.py    Removes assignments whose value nobody reads (one walk from the end of a routine to its beginning)
+                        unused_values.py    Removes assignments whose value nobody reads (one walk from the end of a routine to its beginning);
+                                            warns about local variables whose values nobody uses
      │
      ▼
 5. Code Generation      codegen_expr.py     Translates annotated AST to 6502/65C02 assembly

@@ -2,6 +2,7 @@
 ; Source: ZAP_LANGUAGE_REFERENCE.md, section "Control Flow" (lines 992-1515)
 ;
 ; Demonstrates: if/else, switch, while, repeat-until, for, break, continue
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -50,7 +51,7 @@ end
 
 proc switch_fallthrough()
     byte x = 1
-    byte y = 0
+    byte y = 0 #KEEP
 
     switch x
         case 1
@@ -65,7 +66,7 @@ end
 
 proc switch_no_default()
     byte x = 7
-    byte hit = 0
+    byte hit = 0 #KEEP
 
     switch x
         case 1
@@ -92,7 +93,7 @@ end
 
 proc continue_in_switch()
     byte i = 0
-    byte cnt = 0
+    byte cnt = 0 #KEEP
 
     while i < 5
         i = i + 1
@@ -135,7 +136,7 @@ end
 proc repeat_break_continue()
     byte i = 0
     byte j = 0
-    byte cnt = 0
+    byte cnt = 0 #KEEP
 
     ; break: stop early
     repeat
@@ -222,7 +223,7 @@ proc deref_end_example()
     byte target = 6
     byte ^ptr = @target
     byte i = 0
-    byte cnt = 0
+    byte cnt = 0 #KEEP
 
     cnt = 0
     for i = 0 to ptr^
@@ -259,9 +260,9 @@ end
 ; --- continue in while, for, repeat ---
 proc continue_example()
     byte i = 0
-    byte sum = 0
+    byte sum = 0 #KEEP
     byte j = 0
-    byte cnt = 0
+    byte cnt = 0 #KEEP
 
     ; In while: skip even numbers
     while i < 10

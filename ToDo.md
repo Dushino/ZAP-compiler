@@ -199,12 +199,15 @@ Proposal, in this order (every step is useful alone):
   - [x] (DONE 2026-12-29: `is_private()`, `loops:static-counter-read-through-a-pointer`) (bug, older than step 2, found 2026-12-29 while solving the one above) a `static` variable as the variable of a `for` loop that the body reads through a pointer
         (`p = @s / for s = 0 to 5 / sum += p^`): the loop counts down, the sum is 15 instead of 10 (`WriteAnalysis.is_private()` asks only global variables for their address)
   - [ ] (idea, 2026-12-29) `-O1`: `TYA / CLC / ADC #2 / TAY` → `INY / INY` when nobody needs A, C and V behind it (tried: better in some programs, 2 bytes worse in one)
-- [ ] Step 4: global variables that are only written (not exported, no `#KEEP`, address not taken, not in an ASM block, not volatile): the stores and the variable go, as in step 2
-- [ ] Step 5: a call whose result is not used and whose routine has no effect goes; a parameter that is never read is not loaded by the callers (not for routines with a taken address or
-      with an exported name)
-- [ ] Tests: cases with `;; code` for what goes and for everything that has to stay (list of step 2); a warning "value is never used" would be possible with the same analysis (decision
-      of the user). The cases, `check_reference.py` and the matrices compare the global and static variables at the end of a program, nearly all of them only written: steps 1 to 3
-      do not touch them, step 4 needs a switch for the tests that keeps them (as if every global variable had `#KEEP`)
+- [ ] (approved by the user, 2026-12-29) Step 4: global variables that are only written (not exported, no `#KEEP`, address not taken, not in an ASM block, not volatile): the stores
+      and the variable go, as in step 2. The cases, `check_reference.py` and the matrices compare the global and static variables at the end of a program, nearly all of them only
+      written: they need a way to say which variables somebody looks at behind the end of the program
+- [ ] (approved by the user, 2026-12-29) Step 5: a call whose result is not used and whose routine has no effect goes; a parameter that is never read is not loaded by the callers (not
+      for routines with a taken address or with an exported name)
+- [x] (DONE 2026-12-29: `warn_unused_values()`, PROG-12, 3 cases) (approved by the user, 2026-12-29) Step 6: a warning for a local variable whose values nobody uses (as `-Wunused-but-set-variable` of gcc), found in the source as it is written:
+      a use in a branch with a constant condition (`if DEBUG`) counts
+- [x] (DONE 2026-12-29: reference, MODIF-2, `unused:keep-behind-several-names`) (question of the user, 2026-12-29) the reference does not say in plain words that a modifier belongs to every name of its declaration (`word I,X #KEEP`: both)
+- [ ] Tests: cases with `;; code` for what goes and for everything that has to stay (list of step 2)
 
 ## One name = one identifier, private names of modules (found in the BIOS, user decision 2026-12-19)
 

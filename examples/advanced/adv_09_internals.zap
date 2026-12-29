@@ -2,6 +2,7 @@
 ; Source: ADVANCED_TOPICS.md, section "Compiler Internals" (lines 1336-1459)
 ;
 ; Demonstrates: binary/hex number literals, array access patterns
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -18,7 +19,7 @@ byte arr[5]
 byte index = 2
 
 proc main()
-    byte value = arr[index]  ; Compiles to base + index addressing
+    byte value = arr[index] #KEEP  ; Compiles to base + index addressing
     arr[0] = 10
     arr[1] = 20
     arr[2] = 30

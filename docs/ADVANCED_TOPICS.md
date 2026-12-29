@@ -1376,8 +1376,8 @@ proc dce_example()
 end
 ```
 
-Values that nobody reads are not computed, see [Dead Code Elimination](ZAP_LANGUAGE_REFERENCE.md#dead-code-elimination) in the reference: write the result of a
-computation that you want to measure into a global variable.
+Values that nobody reads are not computed, see [Dead Code Elimination](ZAP_LANGUAGE_REFERENCE.md#dead-code-elimination) in the reference: put `#KEEP` behind the variable
+with the result of a computation that you want to measure. The compiler gives a warning for a local variable whose values nobody uses.
 
 ### Loop Unrolling for Small Loops
 

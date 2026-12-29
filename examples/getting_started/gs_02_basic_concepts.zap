@@ -2,6 +2,7 @@
 ; Source: GETTING_STARTED.md, section "Basic Concepts" (lines 156-202)
 ;
 ; Demonstrates: procedures, functions, variables, control flow overview
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -21,7 +22,7 @@ end
 
 proc main()
     byte x = 5
-    byte result = add(x, 10)
+    byte result = add(x, 10) #KEEP
 
     if health > 0
         score = score + 1

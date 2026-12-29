@@ -2,6 +2,7 @@
 ; Source: ZAP_LANGUAGE_REFERENCE.md, sections "const" + "Enums" (lines 177-340)
 ;
 ; Demonstrates: const variables, const arrays, enums with byte/word
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -44,13 +45,13 @@ END
 const word w1 = Big.BA
 
 proc main()
-    byte r = Colors.RED     ; 0
-    byte g = Colors.GREEN   ; 1
-    byte b = Colors.BLUE    ; 2
+    byte r = Colors.RED #KEEP  ; 0
+    byte g = Colors.GREEN #KEEP  ; 1
+    byte b = Colors.BLUE #KEEP  ; 2
 
     ; Qualified syntax
-    byte qa = E.A    ; 1
-    byte qd = E.D    ; 6
+    byte qa = E.A #KEEP  ; 1
+    byte qd = E.D #KEEP  ; 6
 
-    word wb = Big.BB ; 301
+    word wb = Big.BB #KEEP  ; 301
 end

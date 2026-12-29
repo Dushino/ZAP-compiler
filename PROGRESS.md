@@ -1,5 +1,15 @@
 # Progress Tracker
 
+## Values that nobody uses, step 6 of 6: a warning (2026-12-29)
+
+- `warn_unused_values()` (`unused_values.py`, PROG-12): `The value of 'X' is never used (declare it with #KEEP when it has to be computed all the same)` for a local variable (also a `static`
+  one) that gets values which nothing uses, as `-Wunused-but-set-variable` of gcc. A use for its own next value or for another such variable does not count.
+- It looks at the program as it is written, in front of `live_statements()`: a use under `if DEBUG` counts. No warning for `x = STATUS` with a port or another volatile variable: there is no
+  other way to read one without using its value.
+- The libraries have no such variable; 148 variables of the examples got `#KEEP` (their computations were not in the program any more since step 2, so the examples showed no code for them).
+- The reference says in plain words that a modifier belongs to every name of its declaration (`word i, x #KEEP`; question of the user).
+- 3 cases, 14 older cases expect the warning now; the generated code is the same. Planted faults of the function: 28 of 28 noticed.
+
 ## Local variables that an asm block of another routine names (2026-12-29)
 
 - `lda _MAIN$X` in a procedure that `main()` calls: `x` could share its place with another variable of `main()` or with one of the procedure, which got into it (a wrong value), and it was

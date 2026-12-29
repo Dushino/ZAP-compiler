@@ -245,6 +245,7 @@ end
 ;; code tick =1 \bJSR _SCALED__TICK$
 ;; irq 5000
 ;; writes $FFFE-$FFFF
+;; warning 8:17: The value of 'CALLS' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case copy-needed-on-the-way  rule: IRQ-13
 ; OUTER is copied, but its copy calls INNER, which the program calls through OUTER as well; INNER has a variable.

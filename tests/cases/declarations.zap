@@ -1129,6 +1129,7 @@ proc main()
     Pt s = s
 end
 ;; compile
+;; warning 7:8: The value of 'S' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case address-of-a-local-in-its-own-initializer  rule: DECL-13, ADDR-1
 ; `@w` reads nothing: w holds its own address.

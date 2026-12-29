@@ -2,6 +2,7 @@
 ; Source: ZAP_LANGUAGE_REFERENCE.md, section "Structs" (lines 1898-2198)
 ;
 ; Demonstrates: struct def, init, fields, arrays, const, pointers, nested
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -74,10 +75,10 @@ end
 ; --- Field Access ---
 proc struct_fields()
     Point p = { 15, 30 }
-    byte x_value = p.x
-    byte y_value = p.y
+    byte x_value = p.x #KEEP
+    byte y_value = p.y #KEEP
     Rectangle rr = { { 0, 0 }, { 100, 100 } }
-    byte top_left_x = 0
+    byte top_left_x = 0 #KEEP
 
     p.x = 20
     p.y = 40
@@ -100,11 +101,11 @@ end
 proc use_palette()
     Palette pal = {{ 1, 2, 3, 4 }}
     byte i = 2
-    byte v = 0
-    byte u = 0
-    byte sum = 0
+    byte v = 0 #KEEP
+    byte u = 0 #KEEP
+    byte sum = 0 #KEEP
     byte j = 0
-    Palette dst = {{0, 0, 0, 0}}
+    Palette dst = {{0, 0, 0, 0}} #KEEP
 
     pal.color[0] = 100
     v = pal.color[0]
@@ -121,7 +122,7 @@ end
 
 proc use_track()
     Track t = {{ 440, 880, 1760 }}
-    word w = 0
+    word w = 0 #KEEP
     byte k = 1
     t.note[0] = 500
     t.note[k] = 1000
@@ -130,14 +131,14 @@ end
 
 ; --- Struct Address-Of ---
 proc struct_addressing()
-    Point p = { 50, 100 }
+    Point p = { 50, 100 } #KEEP
 
-    word p_addr = @p
-    word x_addr = @p.x
-    word y_addr = @p.y
+    word p_addr = @p #KEEP
+    word x_addr = @p.x #KEEP
+    word y_addr = @p.y #KEEP
 
-    word enemy_addr = @enemies[0]
-    word health_addr = @enemies[0].health
+    word enemy_addr = @enemies[0] #KEEP
+    word health_addr = @enemies[0].health #KEEP
 end
 
 ; --- Struct Function Parameters ---
@@ -158,20 +159,20 @@ proc struct_pointers()
     Data d = { 42, 1 }
     Data ^ptr = @d
 
-    byte val = ptr^.value
+    byte val = ptr^.value #KEEP
     ptr^.flag = 0
 end
 
 ; --- Const struct read ---
 proc use_const_struct()
-    byte mode = default_config.mode  ; OK - reading const field
+    byte mode = default_config.mode #KEEP  ; OK - reading const field
 end
 
 proc main()
     Point a = { 10, 20 }
     Point b = { 30, 40 }
-    byte dist = 0
-    Point c = {0, 0}
+    byte dist = 0 #KEEP
+    Point c = {0, 0} #KEEP
 
     struct_fields()
     update_enemies()

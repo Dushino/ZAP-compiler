@@ -3,7 +3,7 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 
-"""Values that nobody reads (PROG-11): an assignment to a variable whose value is not used behind it is left out, with the computation
+"""Values that nobody reads (PROG-11, the warning: PROG-12): an assignment to a variable whose value is not used behind it is left out, with the computation
 of the value; when that does something else (a call, volatile data, PEEK), only the assignment goes.
 
 One walk through every routine from its end to its beginning.  A variable is needed at a place when a statement that can run behind it
@@ -21,8 +21,9 @@ from dataclasses import replace
 from typing import cast
 
 from ast_nodes import AsmBlock, AssignStmt, BreakStmt, CallExpr, CallStmt, ContinueStmt, Expr, ForStmt, Identifier, IfStmt, RepeatUntilStmt, ReturnStmt, SwitchStmt, WhileStmt
-from ast_walker import BUILTIN_CALLS, address_taken_names, called_names, map_bodies, variable_names
+from ast_walker import BUILTIN_CALLS, PART_BUILTINS, address_taken_names, called_names, map_bodies, nodes, symbols_in, variable_names
 from codegen_expr import CodeGen
+from errors import warn_once
 from sema_routine import AnalyzedRoutine
 from symbols import Symbol, SymbolTable
 from write_analysis import WriteAnalysis
@@ -134,20 +135,44 @@ class _Walk:
         return new
 
 
+# True for a variable whose values can be left out.
+def _is_plain(sym: Symbol) -> bool:
+    """In ordinary memory, no array (ports and variables with a fixed address are volatile, VOL-6)."""
+    return not (sym.is_const or sym.is_array or sym.is_volatile or sym.is_keep)
+
+
+# Warning for local variables that get values which nobody uses (PROG-12).
+def warn_unused_values(routines: list[AnalyzedRoutine]) -> None:
+    """The program as it is written, before the branches with a constant condition are gone: every use counts, wherever it is, except
+    in a value for the variable itself or for another one that nobody uses.  `x = STATUS` is the way to read a port without
+    using its value: no warning for x."""
+    asm = called_names([node for r in routines for node in nodes(r.ast.body, AsmBlock(r.ast.asm_body)) if isinstance(node, AsmBlock)])
+    for r in routines:
+        declared = [d for decl in r.ast.locals for d in decl.declarators]
+        own = {d.name for d in declared if _is_plain(r.symtab.lookup(d.name)) and f"{r.ast.name}${d.name}" not in asm}
+        stores = [st for st in nodes(r.ast.body) if isinstance(st, AssignStmt) and isinstance(st.lhs, Identifier)]
+        inside = {id(node) for st in stores for node in nodes(st)}
+        values = [(d.name, d.initializer) for d in declared if d.initializer is not None] + [(cast(Identifier, st.lhs).name, st.rhs) for st in stores]
+        used = {node.name for node in nodes(r.ast.body) if isinstance(node, Identifier) and id(node) not in inside}
+        used |= {name for name, value in values if name not in own or any(sym.is_volatile for sym in symbols_in(value, r.symtab))}
+        # (what a call in a value gets is used)
+        while more := {n for name, value in values if name in used or called_names(value) - PART_BUILTINS for n in variable_names(value)} - used:
+            used |= more
+        for d in declared:
+            if d.name not in used and any(d.name == name for name, _ in values):
+                warn_once(d, f"The value of '{d.name}' is never used (declare it with #KEEP when it has to be computed all the same)")
+
+
 # Leave out the values that nobody reads.
 def leave_out_unused_values(routines: list[AnalyzedRoutine], global_symtab: SymbolTable, writes: WriteAnalysis, exports: set[str],
                             cg: CodeGen) -> None:
     """exports: names that code outside of the program can use."""
 
-    def is_plain(sym: Symbol) -> bool:
-        """In ordinary memory, no array (ports and variables with a fixed address are volatile, VOL-6)."""
-        return not (sym.is_const or sym.is_array or sym.is_volatile or sym.is_keep)
-
-    global_names = {sym.name for sym in global_symtab if is_plain(sym)} - writes.taken - writes.seen_by_handlers - exports
+    global_names = {sym.name for sym in global_symtab if _is_plain(sym)} - writes.taken - writes.seen_by_handlers - exports
     for r in routines:
         name = r.ast.name
         taken = address_taken_names(r.ast.body, [sym.init for sym in r.locals])
-        local = {sym.name: sym for sym in r.symtab.local if is_plain(sym) and sym.name not in taken and f"{name}${sym.name}" not in writes.taken}
+        local = {sym.name: sym for sym in r.symtab.local if _is_plain(sym) and sym.name not in taken and f"{name}${sym.name}" not in writes.taken}
         own = frozenset(n for n, sym in local.items() if not sym.is_static)
         hidden = {sym.name for sym in r.symtab.local}
         walk = _Walk(own, frozenset(local.keys() - own | global_names - hidden), cg.has_effect)

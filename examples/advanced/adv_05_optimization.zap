@@ -2,6 +2,7 @@
 ; Source: ADVANCED_TOPICS.md, section "Optimization Techniques" (lines 867-1002)
 ;
 ; Demonstrates: constant folding, DCE, lookup tables, byte vs word, pointer cache
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -13,7 +14,7 @@ const byte SIZE = 100
 byte data[150]
 
 proc init()
-    byte x = 2 + 3 * 4  ; x = 14 (computed at compile-time)
+    byte x = 2 + 3 * 4 #KEEP  ; x = 14 (computed at compile-time)
 end
 
 ; --- Dead Code Elimination ---
@@ -26,8 +27,8 @@ end
 byte sine_table[] = {0, 13, 26, 38, 50, 62, 74, 85, 95, 104, 112, 120, 127}
 
 proc sin_table_lookup()
-    byte angle = 10
-    byte value = sine_table[angle]
+    byte angle = 10 #KEEP
+    byte value = sine_table[angle] #KEEP
 end
 
 ; --- Byte vs Word ---
@@ -36,14 +37,14 @@ word large_value = 40000     ; Use word only if necessary
 
 ; --- Minimize Pointer Dereference ---
 proc cache_deref()
-    byte d = 42
-    byte ^p = @d
+    byte d = 42 #KEEP
+    byte ^p = @d #KEEP
 
     ; Cache value instead of repeated derefs
-    byte value = p^
-    byte v1 = value
-    byte v2 = value
-    byte v3 = value
+    byte value = p^ #KEEP
+    byte v1 = value #KEEP
+    byte v2 = value #KEEP
+    byte v3 = value #KEEP
 end
 
 ; --- Binary Number Literals ---

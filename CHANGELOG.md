@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A struct literal can be assigned to every place of a struct**: `spots[i] = {1, 2}`, `box.corner = {x, y}`, `p^ = {0, 0}`; it was only possible
   for a variable.
 - Pointers can be used with `&&` and `||`: `while p && p^.next`. A pointer is true when it is not 0.
+- **Warning for values that nobody uses**: `The value of 'X' is never used (declare it with #KEEP when it has to be computed all the same)` for a local variable that is only set, or read
+  only for its own next value.
 
 ### Changed
 

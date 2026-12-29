@@ -178,7 +178,7 @@ The sign behind the number says what the tests have to show:
 ### [Declaration Modifiers](../docs/ZAP_LANGUAGE_REFERENCE.md#declaration-modifiers-keep-noexport-export-rd-wr-asm-interrupt-copy-)
 
 - **MODIF-1** (+) Upper and lower case do not matter in modifiers; several can be combined in any order.
-- **MODIF-2** (+) `#KEEP` keeps a procedure, function, variable (also a local one) or constant that nothing uses.
+- **MODIF-2** (+) `#KEEP` keeps a procedure, function, variable (also a local one) or constant that nothing uses. Behind several names it belongs to all of them, as every modifier.
 - **MODIF-3** (+) Without it procedures, functions and variables that nothing uses are removed.
 - **MODIF-4** (+-) `#NOEXPORT` in a module makes the name private: other files cannot use it and may have their own one.
 - **MODIF-5** (+) `#EXPORT` changes nothing about the visibility; everything without `#NOEXPORT` is visible.
@@ -768,6 +768,7 @@ The sign behind the number says what the tests have to show:
 
 - **PROG-1** (+) Statements behind `return`, `break` and `continue` and branches with a constant condition are not in the program.
 - **PROG-11** (+) An assignment whose value nobody reads is left out, with the computation of the value; calls, `peek()` and reads of `volatile` data in it happen. Local variables are not needed behind their routine, global and `static` ones are.
+- **PROG-12** (+-) A local variable (no array) that gets values which nobody uses gives a warning; only a use for its own next value, or for another such variable, does not count. `x = STATUS` with a port or another `volatile` variable gives none, `#KEEP` avoids it.
 
 ### [Memory Layout](../docs/ZAP_LANGUAGE_REFERENCE.md#memory-layout)
 

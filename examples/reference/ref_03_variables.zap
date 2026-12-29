@@ -2,6 +2,7 @@
 ; Source: ZAP_LANGUAGE_REFERENCE.md, section "Variables" (lines 450-619)
 ;
 ; Demonstrates: global/local variables, const, static, fixed-address, scope, multiple decl
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -28,7 +29,7 @@ byte text[] = "Hello"
 byte scope_x = 10
 
 proc test_scope1()
-    byte scope_x = 20   ; Local x shadows global
+    byte scope_x = 20 #KEEP  ; Local x shadows global
     scope_x = scope_x + 1
 end
 
@@ -38,14 +39,14 @@ end
 
 ; --- Static Local Variables ---
 proc counter_increment()
-    static byte count = 0
+    static byte count = 0 #KEEP
     count = count + 1
 end
 
 ; --- Uninitialized Variable Detection (valid case) ---
 proc safe()
-    byte x = 0          ; Must initialize
-    byte y = x + 10     ; OK: x is initialized
+    byte x = 0 #KEEP    ; Must initialize
+    byte y = x + 10 #KEEP  ; OK: x is initialized
 end
 
 ; --- Multiple Declarations ---
@@ -55,8 +56,8 @@ byte ^mp1                  ; Byte pointer
 byte ^mp2                  ; Byte pointer
 
 proc main()
-    byte local_var = 0
-    byte temp = 0
+    byte local_var = 0 #KEEP
+    byte temp = 0 #KEEP
     const byte MAX_LOCAL = 100
 
     local_var = temp + MAX_LOCAL

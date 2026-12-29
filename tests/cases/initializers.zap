@@ -608,6 +608,7 @@ proc main()
     h()
 end
 ;; expect calls = 4
+;; warning 8:10: The value of 'M' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case local-long-array-with-computed-values  rule: DECL-9, EXPR-7
 ; more than 8 bytes of values that are not constant are computed, not copied from data (from the older test 278)

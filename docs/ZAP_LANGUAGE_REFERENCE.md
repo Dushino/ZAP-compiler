@@ -877,6 +877,7 @@ Rules and notes (general modifiers):
   only routines and read or change only variables with `#KEEP` or `#EXPORT`. `-O1` assumes that it sees all uses of the others.
 - `#RD` and `#WR` are only valid on port declarations (`port` prefix; see "Port Variables"), on port struct definitions and on their fields.
 - Modifiers may be combined (e.g., `#KEEP #NOEXPORT`) and are parsed in any order.
+- A modifier belongs to **every** name of its declaration: `word i, x #KEEP` keeps `i` and `x`. For only one of them write two declarations.
 - A modifier stands at the end of its declaration, in the line where the declaration ends (behind the `}` of a list over several lines). At the
   beginning of a line it still belongs to the declaration above it, not to the one behind it, and the compiler gives a warning.
 - `#NOEXPORT` and `#EXPORT` are for global variables, constants, types, `proc` and `func`. A local variable can have `#KEEP`, when only
@@ -4195,7 +4196,26 @@ end
 A local variable is not needed any more when its routine ends; a global or `static` one can be read by other routines, so it has its last value at every call and
 at the end of a routine. Nothing is left out for a variable that is `volatile`, has a fixed address or `#KEEP`, whose address is used (`@x`), that an `asm` block
 names or that an interrupt handler reads, and for the elements of arrays. A program that measures the speed of a computation has to use the result, for example in a
-global variable.
+global variable, or put `#KEEP` behind the variable.
+
+The compiler gives a warning for a local variable whose values nobody uses at all:
+
+```zap
+proc measure()
+    word i, x               ; warning: The value of 'X' is never used (declare it with #KEEP when it has to be computed all the same)
+    word total = 0 #KEEP    ; no warning: every value is computed and stored
+    for i = 1 to 3001
+        x = i * 3
+        total += i
+    end
+end
+```
+
+- A use only counts when it does something: in `x += 1` or `x = x * 2` the variable is only used for itself, in `y = x` only when somebody uses `y`.
+- A use in a branch that never runs counts (`if DEBUG` with `const byte DEBUG = 0`).
+- `x = STATUS` is the way to read a port without using its value: there is no warning when the value reads a port or another `volatile` variable. The result of a function needs no variable: write `f()`
+  instead of `x = f()`.
+- Arrays, structs whose fields get values one by one, parameters and global variables are not reported.
 
 ### Control Flow Quirks
 

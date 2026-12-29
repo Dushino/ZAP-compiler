@@ -2,6 +2,7 @@
 ; Source: GETTING_STARTED.md, section "Functions and Procedures" (lines 591-707)
 ;
 ; Demonstrates: procedures, functions, parameters, return early, utility functions
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -56,11 +57,11 @@ end
 
 proc main()
     ; All locals declared first (ZAP rule)
-    byte result = 0
-    word address = 0
-    byte smallest = 0
-    byte largest = 0
-    byte distance = 0
+    byte result = 0 #KEEP
+    word address = 0 #KEEP
+    byte smallest = 0 #KEEP
+    byte largest = 0 #KEEP
+    byte distance = 0 #KEEP
 
     say_hello()
     increment(x)            ; x is still 10 (procedure got a copy)

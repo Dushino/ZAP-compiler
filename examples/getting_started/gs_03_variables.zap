@@ -2,6 +2,7 @@
 ; Source: GETTING_STARTED.md, section "Working with Variables" (lines 206-346)
 ;
 ; Demonstrates: variable types, initialization, global/local, static, score tracker
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -29,18 +30,18 @@ end
 
 ; --- Static variable example ---
 proc counter()
-    static byte count = 0
+    static byte count = 0 #KEEP
     count = count + 1
 end
 
 proc main()
     ; All locals declared first (ZAP rule)
-    byte x = 10
-    byte y = 20
-    byte sum = x + y        ; sum = 30
-    byte z = 0
-    byte w = z + 10
-    byte local_var = 10
+    byte x = 10 #KEEP
+    byte y = 20 #KEEP
+    byte sum = x + y #KEEP  ; sum = 30
+    byte z = 0 #KEEP
+    byte w = z + 10 #KEEP
+    byte local_var = 10 #KEEP
 
     x = x + 1               ; x = 11
     y = y - 5               ; y = 15

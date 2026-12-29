@@ -2,6 +2,7 @@
 ; Source: ADVANCED_TOPICS.md, section "Memory Management" (lines 205-388)
 ;
 ; Demonstrates: ZP allocation, BSS, fixed-address, static locals
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -52,17 +53,17 @@ end
 
 proc main()
     ; Static counter
-    byte x1 = increment_counter()  ; Returns 1
-    byte x2 = increment_counter()  ; Returns 2
-    byte x3 = increment_counter()  ; Returns 3
+    byte x1 = increment_counter() #KEEP  ; Returns 1
+    byte x2 = increment_counter() #KEEP  ; Returns 2
+    byte x3 = increment_counter() #KEEP  ; Returns 3
 
     ; Object IDs
-    byte id1 = get_object_id()     ; Returns 1
-    byte id2 = get_object_id()     ; Returns 2
+    byte id1 = get_object_id() #KEEP  ; Returns 1
+    byte id2 = get_object_id() #KEEP  ; Returns 2
 
     ; Sprite allocation
-    byte s1 = allocate_sprite()    ; Returns 0
-    byte s2 = allocate_sprite()    ; Returns 1
+    byte s1 = allocate_sprite() #KEEP  ; Returns 0
+    byte s2 = allocate_sprite() #KEEP  ; Returns 1
 
     ; Set player position
     set_player_pos(128)

@@ -3775,6 +3775,7 @@ end
 proc main()
     sums()
 end
+;; warning 9:13: The value of 'HALF' is never used (declare it with #KEEP when it has to be computed all the same)
 
 ;; case long-result-with-an-element-and-a-shifted-value  rule: EXPR-17
 ; The bytes of both go to the place of the result one after the other: it cannot be a part of them, so the recorded size has no detour

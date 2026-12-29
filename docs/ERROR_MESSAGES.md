@@ -881,6 +881,16 @@ warning: FOR loop never ends: BYTE variable 'I' cannot reach the bound 256
 **Cause**: The loop variable wraps around before it reaches the bound.
 **Fix**: Use a `word` loop variable, or another bound. The warning is not reported when the loop contains `break` or `return`.
 
+### Value that nobody uses (warning)
+
+```text
+warning: The value of 'TOTAL' is never used (declare it with #KEEP when it has to be computed all the same)
+```
+
+**Cause**: A local variable gets values, but nothing in the program uses them: it is never read, or only for its own next value (`total += 1`) or for another variable that nobody
+uses. The compiler leaves out such assignments with the computation of the value, see [Dead Code Elimination](ZAP_LANGUAGE_REFERENCE.md#dead-code-elimination).
+**Fix**: Use the value or remove the variable; call a function whose result is not needed as a statement (`f()`). In a measurement of the speed put `#KEEP` behind the declaration.
+
 ---
 
 ## Semantic Errors (Assignment)

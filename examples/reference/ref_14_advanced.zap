@@ -2,6 +2,7 @@
 ; Source: ZAP_LANGUAGE_REFERENCE.md, section "Advanced Topics" (lines 2635-2777)
 ;
 ; Demonstrates: inline asm, memory layout, const folding, DCE, shadowing
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -35,7 +36,7 @@ end
 
 ; --- Local variables not re-initialized ---
 proc counter()
-    byte count = 0
+    byte count = 0 #KEEP
     count = count + 1
 end
 
@@ -43,7 +44,7 @@ end
 byte global_x = 10
 
 proc test_shadow()
-    byte global_x = 20      ; Shadows global
+    byte global_x = 20 #KEEP  ; Shadows global
     global_x = global_x + 1 ; Uses local (= 21)
 end
 
@@ -57,7 +58,7 @@ proc move_player()
 end
 
 proc main()
-    byte y = SIZE * 2    ; y = 200
+    byte y = SIZE * 2 #KEEP  ; y = 200
 
     assembly_example()
     dce_example()

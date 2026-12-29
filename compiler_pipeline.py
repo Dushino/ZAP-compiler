@@ -35,7 +35,7 @@ from interrupts import InterruptContexts, save_fewer_registers
 from jumps import finish_jumps, simplify_jumps
 from write_analysis import WriteAnalysis
 from compound_assign import evaluate_targets_once
-from unused_values import leave_out_unused_values
+from unused_values import leave_out_unused_values, warn_unused_values
 from module_names import check_global_names
 from routine_copies import make_routine_copies
 from dataclasses import dataclass, field, fields, is_dataclass, replace
@@ -767,6 +767,7 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
     # --- procedures and functions ---
     analyzed: list[AnalyzedRoutine] = [analyze_routine(r, global_symtab) for r in declared]
     _fill_default_args(program, analyzed, global_symtab)
+    warn_unused_values(analyzed)
     # Dead branches go before the pruning (PROG-1): a routine that only they call is left out, too
     for r in analyzed:
         r.ast = replace(r.ast, body=_elements_behind_pointers(live_statements(r.ast.body, r.symtab), r.symtab))

@@ -2,6 +2,7 @@
 ; Source: ZAP_LANGUAGE_REFERENCE.md, section "Procedures & Functions" (lines 1517-1752)
 ;
 ; Demonstrates: procedures, functions, parameters, return, deep copy
+; #KEEP: nothing in this example reads the variable; without it the value would not be computed
 ;
 ; The author of this software stands in solidarity with 🇺🇦 Ukraine. 
 ; We believe in a world where international borders are respected and human rights are upheld. 
@@ -32,15 +33,15 @@ proc three_params(byte x, word y, byte c)
 end
 
 proc param_with_locals(byte value)
-    byte temp = 0
+    byte temp = 0 #KEEP
     temp = value + 1
 end
 
 ; --- Local Variables ---
 proc with_locals()
-    byte x = 0
-    byte y = 10
-    word counter2 = 0
+    byte x = 0 #KEEP
+    byte y = 10 #KEEP
+    word counter2 = 0 #KEEP
 
     x = y + 1
     counter2 = counter2 + 1
@@ -118,16 +119,16 @@ end
 proc main()
     ; All locals first (ZAP rule)
     byte value = 42
-    byte result = 0
-    word prod = 0
-    byte gv = 0
-    word calc = 0
+    byte result = 0 #KEEP
+    word prod = 0 #KEEP
+    byte gv = 0 #KEEP
+    word calc = 0 #KEEP
     Point a = { 10, 20 }
-    byte pa = 0
-    byte ns = 0
-    Point c = {0, 0}
-    byte bx = 0
-    byte by2 = 0
+    byte pa = 0 #KEEP
+    byte ns = 0 #KEEP
+    Point c = {0, 0} #KEEP
+    byte bx = 0 #KEEP
+    byte by2 = 0 #KEEP
 
     procedure_name()
     procedure_with_params(5, 1000)
