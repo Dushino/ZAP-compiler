@@ -1161,3 +1161,729 @@ proc main()
     other = 3
     last = 4
 end
+
+;; case call-of-a-function-whose-result-nobody-uses  rule: PROG-14
+; f() only computes, also with an array of its own and a function that it calls: nothing of it is in the program
+;; expect n = 7
+;; code * =0 _F\b
+;; code * =0 _SQUARE\b
+;; code * =0 _FACTOR\b
+byte n
+byte factor = 3
+
+func word square(byte a)
+    return a * a
+end
+
+func word f(byte a, byte b)
+    byte t[4]
+    t[a & 3] = b
+    if a > b
+        return t[a & 3]
+    end
+    return square(a) / 5 + factor
+end
+
+proc main()
+    byte x #KEEP
+    f(1, 2)
+    n = 7
+    if f(n, 3) == 9
+        square(n)
+    end
+    f(low(f(1, 2)), low(square(4)))
+    x = n
+end
+
+;; case value-of-a-function-that-nobody-reads  rule: PROG-14
+; The assignment goes with the call
+;; expect n = 5
+;; code * =0 _HALF\b
+byte n = 5
+
+func byte half(byte a)
+    return a / 2
+end
+
+proc main()
+    byte x = half(n) + 1
+    x = half(x) * half(3)
+end
+
+;; case calls-of-procedures-that-do-nothing  rule: PROG-14
+; An empty one, one that stores only into its own variables, one that sets a global variable which nobody reads, and one that calls these
+;; expect n = 2
+;; code * =0 JSR _(EMPTY|OWN|UNREAD|ALL)\b
+;; warning 12:10: The value of 'X' is never used (declare it with #KEEP when it has to be computed all the same)
+byte n = 1
+byte nobody
+
+proc empty()
+end
+
+proc own(byte a)
+    byte x = a
+    if a
+        x = 4
+    end
+    switch a
+        case 1
+            x = 5
+            break
+        case 2
+            x = 6
+    end
+end
+
+proc unread(byte a)
+    nobody = a
+end
+
+proc all()
+    empty()
+    own(3)
+    unread(4)
+end
+
+proc main()
+    empty()
+    all()
+    own(n)
+    n += 1
+    unread(n)
+end
+
+;; case calls-that-do-something  rule: PROG-14
+; Every routine does one thing that somebody can see
+;; expect g = 1, e = {0, 2, 0}, s = {0, 3}, p = 4, count = 2, v = 6, r = 9
+byte g
+byte e[3] = {0, 0, 0}
+struct Pt
+    byte x
+    byte y
+end
+Pt s = {0, 0}
+byte p
+byte count
+volatile byte v
+byte r
+
+func byte global()
+    g = 1
+    return 0
+end
+
+func byte element(byte i)
+    e[i] = 2
+    return 0
+end
+
+func byte field_of()
+    s.y = 3
+    return 0
+end
+
+func byte behind(byte ^q)
+    q^ = 4
+    return 0
+end
+
+func byte own_static()
+    static byte n = 0
+    n += 1
+    count = n
+    return 0
+end
+
+func byte ports()
+    v = 6
+    return 0
+end
+
+func byte by_a_call()
+    r = 8
+    return inner()
+end
+
+func byte inner()
+    r += 1
+    return 0
+end
+
+proc main()
+    global()
+    element(1)
+    field_of()
+    behind(@p)
+    own_static()
+    own_static()
+    ports()
+    if by_a_call()
+    end
+end
+
+;; case calls-of-routines-that-can-be-waited-for  rule: PROG-14
+; A loop can be a delay, an asm block can do anything, a read of volatile data, PEEK and POKE have to happen; a routine that calls itself can take
+; its time, too, and #KEEP says that the calls are wanted
+;; expect n = 2
+;; writes $0600
+;; code main =1 JSR _DELAY\b
+;; code main =1 JSR _BLOCK\b
+;; code main =1 JSR _PURE\b
+;; code main =1 JSR _READS\b
+;; code main =1 JSR _PEEKS\b
+;; code main =1 JSR _POKES\b
+;; code main =1 JSR _DEEP\b
+;; code main =1 JSR _KEPT\b
+byte n = 1
+volatile byte v = 0
+
+proc delay()
+    byte i
+    for i = 0 to 9
+    end
+end
+
+proc block()
+    asm
+        nop
+    end
+end
+
+proc pure() #asm
+    nop
+    rts
+end
+
+func byte reads()
+    return v
+end
+
+func byte peeks()
+    return peek($0600)
+end
+
+proc pokes()
+    poke($0600, 1)
+end
+
+func byte deep(byte a)
+    if a == 0
+        return 0
+    end
+    return deep(a - 1)
+end
+
+proc kept() #keep
+end
+
+proc main()
+    delay()
+    block()
+    pure()
+    reads()
+    peeks()
+    pokes()
+    deep(3)
+    kept()
+    n = 2
+end
+
+;; case call-that-changes-what-the-caller-needs  rule: PROG-14
+; Only main() reads r: the call in its loop moves it, the one in the value of x, too, although nobody needs x
+;; expect a = {7, 0, 8, 0, 9, 0, 6}
+;; warning 18:10: The value of 'Y' is never used (declare it with #KEEP when it has to be computed all the same)
+byte a[7] = {0, 0, 0, 0, 0, 0, 0}
+byte ^r
+
+proc move()
+    r += 1
+end
+
+func byte back()
+    r -= 1
+    return 0
+end
+
+proc main()
+    byte i, x #KEEP
+    byte y
+    r = @a
+    for i = 0 to 3
+        r[i] = 7 + i
+        move()
+    end
+    y = back()
+    if back() + back() == 1
+        y = 3
+    end
+    r += 6
+    r^ = 6
+    x = 1
+end
+
+;; case result-that-an-asm-block-takes  rule: PROG-14, CALL-16
+; The result of a call statement is in A until the next statement: also behind IF and in front of BREAK
+;; expect n = 6, m = 7, k = 8
+;; code main =0 #\$(05|0A)
+byte n, m, k
+
+func byte same(byte a)
+    return a
+end
+
+proc main()
+    same(5)
+    same(6)
+    asm
+        sta _N
+    end
+    if n == 6
+        same(7)
+    else
+        same(9)
+    end
+    asm
+        sta _M
+    end
+    while 1
+        same(8)
+        break
+    end
+    asm
+        sta _K
+    end
+    same(10)
+    n = 6
+    asm
+        nop
+    end
+end
+
+;; case static-variable-of-a-call-that-does-nothing  rule: PROG-13, PROG-14
+; Somebody looks at s: the routine stays
+;; expect f.s = 5
+byte n
+
+func byte f()
+    static byte s = 5
+    return s
+end
+
+proc main()
+    f()
+end
+
+;; case argument-of-a-call-that-does-nothing  rule: PROG-14
+; The argument has to be evaluated: tick() counts
+;; expect n = 3
+byte n = 0
+
+func byte tick()
+    n += 1
+    return n
+end
+
+func byte same(byte a)
+    return a
+end
+
+proc nothing(byte a, byte b)
+end
+
+proc main()
+    nothing(tick(), 5)
+    same(tick())
+    same(same(tick()))
+end
+
+;; case local-variable-of-a-call-that-an-asm-block-reads  rule: PROG-14, DECL-15
+; set() stores into its own variable, but the block in main() reads it
+;; expect n = 5
+byte n
+
+proc set()
+    byte x = 5
+end
+
+proc main()
+    set()
+    n = 1
+    asm
+        lda _SET$X
+        sta _N
+    end
+end
+
+;; case parameter-that-nobody-reads  rule: PROG-15
+; Neither the first, the middle nor the last one of b, w and l; the others get their values all the same
+;; expect n = 6, m = 1002, k = 70000
+;; code main =0 #\$(4D|4E|4F)
+;; code * =0 _(FIRST\$B|MIDDLE\$W|LAST\$L)\b
+byte n
+word m
+long k
+
+func byte first(byte b, byte a)
+    n = a
+    return a
+end
+
+func word middle(word a, word w, byte c)
+    m = a + c
+    return m
+end
+
+func long last(long a, byte c, long l)
+    k = a * c
+    return k
+end
+
+proc main()
+    first($4D, 6)
+    middle(1000, $4E4E, 2)
+    last(35000, 2, $4F4F4F4F)
+end
+
+;; case parameter-that-is-only-a-variable  rule: PROG-15
+; Both routines set the parameter before they read it, the second one in both branches
+;; expect n = 10, m = 25
+;; code main =0 #\$(4D|4E)
+byte n, m
+
+proc sum(byte i)
+    n = 0
+    for i = 1 to 5
+        n += i
+    end
+end
+
+proc choose(byte a, byte b)
+    if b
+        a = 25
+    else
+        a = 26
+    end
+    m = a
+end
+
+proc main()
+    sum($4D)
+    choose($4E, 1)
+end
+
+;; case parameter-that-one-branch-reads  rule: PROG-15
+; Without b the routine reads the argument
+;; expect n = 7, m = 25
+byte n, m
+
+func byte choose(byte a, byte b)
+    if b
+        a = 25
+    end
+    return a
+end
+
+proc main()
+    n = choose(7, 0)
+    m = choose(8, 1)
+end
+
+;; case argument-that-has-to-be-evaluated  rule: PROG-15
+; Nobody reads b: in the first call the argument does nothing, in the second one it counts
+;; expect n = 1, m = 11
+byte n = 0
+byte m = 0
+
+func byte tick()
+    n += 1
+    return n
+end
+
+proc add(byte a, byte b)
+    m += a
+end
+
+proc main()
+    add(4, 9)
+    add(7, tick())
+end
+
+;; case parameters-of-calls-in-every-place  rule: PROG-15
+; Default values, arguments of arguments, initial values, a condition, a step, an index in the target of a compound assignment
+;; expect a = {0, 0, 0, 14, 0, 0}, n = 12, g = 5, m = 3
+;; code * =0 #\$4D
+byte a[6] = {0, 0, 0, 4, 0, 0}
+byte n = 0
+byte m = 0
+byte g = plus(1, $4D, 4)
+
+func byte plus(byte x, byte unused, byte y = 1)
+    return x + y
+end
+
+proc main()
+    static byte s = plus(2, $4D)
+    byte i = plus(plus(0, $4D), $4D, plus(0, $4D, 1))
+    a[plus(i, $4D)] += 10
+    for i = plus(0, $4D, 0) to plus(5, $4D) step plus(1, $4D)
+        n += i * 2
+    end
+    if plus(i, $4D, 0) == 6 && s == 3
+        m = s
+    end
+end
+
+;; case structs-and-pointers-that-nobody-reads  rule: PROG-15
+; Parameters of every kind
+;; expect n = 9
+;; code * =0 _WORK\$
+struct Pt
+    byte x
+    word y
+end
+Pt here = {1, 2}
+byte buffer[4] = {5, 6, 7, 8}
+byte n = 0
+
+proc work(Pt p, byte ^q, Pt ^r, long l)
+    n += 3
+end
+
+proc main()
+    work(here, @buffer, @here, 100000)
+    work({3, 4}, @buffer[2], @here, n)
+    work(here, buffer + (n & 1), @here, n * 1000)
+end
+
+;; case parameter-that-only-the-next-call-reads  rule: PROG-15
+; Only the call of second() reads b, and second() does not need it: both go
+;; expect n = 3
+;; code * =0 #\$4D
+byte n
+
+proc second(byte a, byte b)
+    n = a
+end
+
+proc first(byte a, byte b)
+    second(a, b)
+end
+
+proc main()
+    first(3, $4D)
+end
+
+;; case parameter-of-a-routine-that-others-call  rule: PROG-15
+; Code outside of the program, an asm block and a call through the address have to find the parameters in their places
+;; expect n = 5, m = 6
+;; only default, 6502
+;; code main =1 #\$4D
+;; code main =1 #\$4E
+byte n, m
+
+proc kept(byte a, byte b) #keep
+    n = b
+end
+
+proc named(byte a, byte b)
+    m = b
+end
+
+proc main()
+    kept($4D, 5)
+    named($4E, 6)
+    asm
+        .assert _NAMED <> 0, error
+    end
+end
+
+;; case parameter-that-an-asm-block-reads  rule: PROG-15, DECL-15
+; In the routine itself and in another one
+;; expect n = 5, m = 6
+byte n, m
+
+proc own(byte a)
+    asm
+        lda _OWN$A
+        sta _N
+    end
+end
+
+proc other(byte b)
+    m = 0
+end
+
+proc main()
+    own(5)
+    other(6)
+    asm
+        lda _OTHER$B
+        sta _M
+    end
+end
+
+;; case parameter-of-a-routine-that-calls-itself  rule: PROG-15
+; Neither the first call nor those of the routine itself have an argument for it
+;; expect n = 7
+;; code * =0 #\$4[DE]
+byte n
+
+func byte down(byte k, byte unused)
+    if k == 0
+        return 7
+    end
+    return down(k - 1, $4E)
+end
+
+proc main()
+    n = down(3, $4D)
+end
+
+;; case call-in-the-index-of-an-element-that-nobody-reads  rule: PROG-14
+; The element belongs to work(), but next() in its index counts
+;; expect count = 1
+byte count = 0
+
+func byte next()
+    count += 1
+    return 2
+end
+
+proc work()
+    byte t[4]
+    t[next()] = 1
+end
+
+proc main()
+    work()
+end
+
+;; case calls-that-change-a-static-or-a-volatile-variable  rule: PROG-14, STATIC-1, VOL-1
+; Nobody uses the result of the first tick(), but the second one counts on; a store into a volatile variable is an effect
+;; expect n = 2
+;; code main =2 \bJSR _TICK\b
+;; code main =1 \bJSR _TOUCH\b
+byte n
+
+func byte tick()
+    static byte s = 0
+    s += 1
+    return s
+end
+
+proc touch()
+    volatile byte v
+    v = 1
+end
+
+proc main()
+    touch()
+    tick()
+    n = tick()
+end
+
+;; case static-variable-that-the-inner-call-changes  rule: PROG-11, STATIC-1
+; The outer call returns what the inner one has stored: nobody else reads the 5
+;; expect n = 5
+byte n
+
+func byte down(byte k)
+    static byte s = 9
+    if k
+        s = 1
+        down(k - 1)
+        return s
+    end
+    s = 5
+    return 0
+end
+
+proc main()
+    n = down(1)
+end
+
+;; case function-that-only-the-initial-value-of-a-local-variable-calls  rule: PROG-14
+; Nobody reads x: the call goes, and so one() is not in the program
+;; expect n = 3
+;; code * =0 _ONE\b
+;; warning 12:10: The value of 'X' is never used (declare it with #KEEP when it has to be computed all the same)
+byte n
+
+func byte one()
+    return 1
+end
+
+proc main()
+    byte x = one()
+    n = 3
+end
+
+;; case function-that-only-the-initial-value-of-a-global-variable-calls  rule: PROG-13, PROG-14
+;; expect n = 3
+;; code * =0 _ONE\b
+byte n
+byte g = one()
+
+func byte one()
+    return 1
+end
+
+proc main()
+    n = 3
+end
+
+;; case function-that-only-one-routine-calls-for-nothing  rule: PROG-14
+; In the routines behind first() nothing goes
+;; expect n = 3
+;; code * =0 _ONE\b
+byte n
+
+func byte one()
+    return 1
+end
+
+proc first()
+    one()
+    n = 3
+end
+
+proc main()
+    first()
+end
+
+;; case parameter-in-a-register-of-an-asm-routine  rule: PROG-15, CALL-15
+; The text of twice() does not name the parameter: the value is in A
+;; expect n = 10
+byte n
+
+func byte twice(byte value) #asm
+    asl a
+    rts
+end
+
+proc main()
+    n = twice(5)
+end
+
+;; case what-stays-without-a-use  rule: MODIF-2, PROG-13
+; Nothing names these variables and constants
+;; compile
+;; code * =1 ^_SPARE:
+;; code * =1 ^_WORK\$ROOM:
+;; code * =1 ^_LIMIT\s
+;; code * =0 _WORK\$IDLE
+;; code * =0 ^_NOBODY
+byte spare[4] #KEEP
+byte nobody
+const byte LIMIT = 9
+
+proc work()
+    byte room #KEEP
+    const byte IDLE = 6
+    poke($0600, 1)
+end
+
+proc main()
+    work()
+end

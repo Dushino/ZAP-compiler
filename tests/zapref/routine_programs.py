@@ -37,7 +37,10 @@ class _Maker:
         self.done: list[tuple[str, list[str], int, str]] = []   # routines that can be called: name, types of the parameters, number without a default value, type of the result
         self.values: list[tuple[str, int]] = []                 # what an expression can read here, with the width
         self.targets: list[str] = []                            # what an assignment can change here
-        self.shared: list[str] = []                             # the global variables that most assignments change
+        self.shared = self.random.sample(CHANGED, 3)            # the global variables that most assignments change
+        self.read = [("a[1]", 1), *self.random.sample(READ, self.random.randint(1, 6))]         # those that the routines read
+        self.setters: dict[str, str] = {}                       # routines that do nothing else than change this global variable
+        self.outward = True                                     # assignments change global variables, not only those of the routine
         self.calls = 0                                          # that the routine can still contain
 
     # One of some texts.
@@ -88,10 +91,12 @@ class _Maker:
         """result: type of the result of the routine; loop: a BREAK is allowed."""
         k = self.random.random()
         if self.calls and self.done and k < 0.17:
-            call, shared = self.call(self.random.choice(self.done)), self.pick(*self.shared)
+            routine = self.random.choice(self.done)
+            call, shared = self.call(routine), self.setters.get(routine[0]) or self.pick(*(self.shared if self.outward else self.targets))
             return self.pick(call, f"{shared} = {self.random.randint(0, 255)} {call} {self.pick(f'{shared} = {self.value()}', f'{self.pick(*self.targets)} = {shared}')}")
         if k < 0.6 or nesting > 1:
-            target = self.pick(*self.targets, *self.shared, *self.shared, *self.shared, self.pick("a[g0 & 3]", "p^", "s.x", "s.y"))
+            outside = [*self.shared, *self.shared, *self.shared, self.pick("a[g0 & 3]", "p^", "s.x", "s.y")] if self.outward else []
+            target = self.pick(*self.targets, *outside)
             if self.chance(0.15):
                 return f"{target} {self.pick('+', '-', '^', '|')}= {self.value(1)}"
             return f"{target} = {self.random.randint(0, 255) if self.chance(0.4) else self.value()}"
@@ -117,7 +122,8 @@ class _Maker:
         itself = self.chance(0.12)                      # it calls itself, with a counter that only its first line reads
         if itself:
             types[:0] = ["byte"]
-        parameters, required, self.values, self.targets = [], len(types), [*READ], list(CHANGED)
+        self.outward = self.chance(0.6)
+        parameters, required, self.values, self.targets = [], len(types), [*self.read], CHANGED * self.outward
         for k, kind in enumerate(types):
             default = ""
             if kind != "Point" and k == len(types) - 1 and self.chance(0.3) and not (itself and k == 0):
@@ -130,15 +136,16 @@ class _Maker:
         keep = lambda chance: " #KEEP" if self.chance(chance) else ""
         lines = [f"{f'func {result}' if result else 'proc'} {name}({', '.join(parameters)}){keep(0.05)}", "    byte i, n"]
         for local, kind in (("x", "byte"), ("y", "word"), ("z", "long")):
-            if self.chance(0.6):
+            if self.chance(0.6) or not self.targets:
                 self.calls = 1
                 lines.append(f"    {kind} {local} = {self.value(1)}{keep(0.05)}")
                 self.values += [(local, TYPES[kind])] * 2
                 self.targets += [local] * 2
         functions = [f for f in self.done if f[3] in TYPES]
         if self.chance(0.35):
-            self.calls, here, self.values = 1, self.values, [*READ]         # evaluated before main(): without parameters and locals
-            lines.append(f"    static word t = {self.pick('7', 'g0', 'h1 + 2', self.call(self.random.choice(functions)) if functions else 'vb')}{keep(0.05)}")
+            self.calls, here, self.values = 1, self.values, [*self.read]         # evaluated before main(): without parameters and locals
+            start = self.call(self.random.choice(functions)) if functions and self.chance(0.5) else self.pick('7', 'g0', 'h1 + 2', 'vb')
+            lines.append(f"    static word t = {start}{keep(0.05)}")
             self.values = [*here, ("t", 2), ("t", 2)]
             self.targets += ["t"] * 2
         if (words := [name for name in ("y", *(f"p{k}" for k, t in enumerate(types) if t == "word")) if (name, 2) in self.values]) and self.chance(0.25):
@@ -148,7 +155,11 @@ class _Maker:
         if itself:
             lines.append(f"    if p0 == 0 return{f' {self.value(1)}' if result in TYPES else ' s' if result else ''} end")
         self.calls, first = 3, len(lines)
-        lines += [f"    {self.statement(0, result)}" for _ in range(self.random.randint(0, 5))]
+        if not self.outward and not itself and self.chance(0.3):
+            self.setters[name] = self.pick(*self.shared)
+            lines.append(f"    {self.setters[name]} = {self.value()}")
+        else:
+            lines += [f"    {self.statement(0, result)}" for _ in range(self.random.randint(0, 5))]
         if itself:
             call = f"{name}({', '.join(['p0 - 1 & 3', *(self.argument(t, 1) for t in types[1:])])})"
             lines.insert(self.random.randint(first, len(lines)), f"    {f'{self.pick(*self.targets)} = ' if result in TYPES and self.chance(0.5) else ''}{call}")
@@ -162,10 +173,9 @@ class _Maker:
 def routines_program(seed: int) -> str:
     """Statements whose effect is not defined (two calls that change the same variable) are left out; the same seed gives the same program."""
     maker = _Maker(seed)
-    maker.shared = maker.random.sample(CHANGED, 3)
     routines = [maker.routine(f"r{k}") for k in range(maker.random.randint(2, 6))]
-    maker.values, maker.targets = [*READ], [*CHANGED, "x", "y"]
-    maker.calls = 1
+    maker.values, maker.targets = [*maker.read], [*CHANGED, "x", "y"]
+    maker.calls, maker.outward = 1, True
     late = f"word late = {maker.value(1)}"              # evaluated before main()
     main = [late, "proc main()", "    byte x = 1, i, n", "    word y = 2"]
     maker.values += [("x", 1), ("y", 2), ("late", 2)]

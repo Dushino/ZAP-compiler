@@ -700,7 +700,7 @@ port byte DATA_PORT @$D201 #WR
 
 Modifiers:
 
-- `#KEEP` — Prevents the symbol (procedure, function, variable, or const) from being removed by dead-code elimination even if it is not referenced elsewhere. Every value assigned to such a variable is computed and stored, also one that nobody reads.
+- `#KEEP` — Prevents the symbol (procedure, function, variable, or const) from being removed by dead-code elimination even if it is not referenced elsewhere. Every value assigned to such a variable is computed and stored, also one that nobody reads, and every call of such a routine happens, with all its arguments.
 - `#NOEXPORT` — In a `.module` file: the name belongs to the module. Using it in another file is an error, and other files may use the same name for something else (see [Names](#names)).
 - `#EXPORT` — Changes nothing about the visibility: everything without `#NOEXPORT` is visible. It only says that code outside of the program may use the routine or variable.
 - `#RD` / `#WR` — Read/write qualifiers used together with the `port` prefix to indicate whether the port is readable and/or writable. If neither `#RD` nor `#WR` is specified, both are allowed by default. See the "Port Variables" section.
@@ -4212,6 +4212,38 @@ So put `#KEEP` behind a variable whose value is wanted outside of the program: b
 that measures the speed of a computation. For tests of a whole program there is the option `--keep-globals`: with it, all global and `static` variables have their last
 values at the end of the program, as if something read them there; `--keep-globals=RESULT,NEXT.CALLS` does the same only for the global variable `result` and
 the static variable `calls` of the routine `next`.
+
+**Calls** go in the same way: a call whose result nobody uses is left out when the routine does nothing else than read variables and compute. An **argument** is not computed
+when the routine never reads the parameter:
+
+```zap
+byte n
+
+func byte average(byte a, byte b)
+    return (a + b) / 2
+end
+
+proc draw(byte x, byte colour)      ; `colour` is for later: nobody reads it
+    n += x
+end
+
+proc main()
+    average(n, 5)                   ; not in the program, and so average() is not either
+    draw(3, n * 7)                  ; n * 7 is not computed
+end
+```
+
+A call stays when the routine, or one that it calls,
+
+- stores into a variable that somebody reads outside of the routine, into an element of a global array or through a pointer;
+- has a loop (it can be a delay) or an `asm` block, or calls itself;
+- reads `volatile` data, or uses `peek()` or `poke()`;
+- has `#KEEP` or `#EXPORT`.
+
+An argument that does something (`draw(3, next())`) is evaluated in any case. Routines with `#KEEP` or `#EXPORT`, those whose address is used, those that an `asm` block names and
+`#asm` routines get all their arguments: others can call them or read the parameters.
+
+An empty procedure is therefore no delay. When you call one to wait for the 12 cycles of `JSR` and `RTS`, put `#KEEP` behind it.
 
 The compiler gives a warning for a local variable whose values nobody uses at all:
 

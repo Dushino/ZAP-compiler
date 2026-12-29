@@ -24,9 +24,9 @@ loop changes it.  A variable is changed
 import re
 
 from asm_flow import has_macro
-from ast_nodes import AsmBlock, AssignStmt, CallExpr, CallStmt, ForStmt, ReturnStmt
+from ast_nodes import AsmBlock, AssignStmt, CallExpr, CallStmt, ForStmt, Identifier, ReturnStmt
 from ast_walker import (
-    BUILTIN_CALLS, address_taken_names, asm_names, called_names, initializer_statements, nodes, root_name, stmts_may_write, variable_names,
+    BUILTIN_CALLS, address_taken_names, asm_names, called_names, nodes, root_name, stmts_may_write, variable_names,
 )
 from symbols import GLOBAL_SCOPE, Symbol
 
@@ -80,6 +80,12 @@ def is_handler(text: str) -> bool:
 def all_locals(routine) -> list[Symbol]:
     """routine: an analyzed procedure or function; some symbols are there twice."""
     return [*routine.locals, *routine.symtab.local]
+
+
+# The initial values of the local variables as assignments, in their order: they run in front of the body at every call.
+def initial_assignments(routine) -> list[AssignStmt]:
+    """Those that are not left out.  A static variable gets its value once, at the start of the program."""
+    return [AssignStmt(Identifier(sym.name), sym.init) for sym in routine.locals if sym.init is not None and not sym.is_static]
 
 
 class WriteAnalysis:
@@ -169,7 +175,7 @@ class WriteAnalysis:
     def _statements(routine) -> list:
         """The same for procedures and functions."""
         ast = routine.ast
-        own = initializer_statements(ast.locals) + ast.body        # (the initializers of locals run in front of the body)
+        own = initial_assignments(routine) + ast.body        # (the initializers of locals run in front of the body)
         return own + [AsmBlock(ast.asm_body)] if ast.pure_asm else own
 
     # The names in a routine that mean something global.

@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from itertools import groupby, takewhile
 from math import gcd
-from typing import Any, Callable, Iterable, Iterator, NamedTuple, NoReturn, Sequence, cast
+from typing import Any, Callable, Collection, Iterable, Iterator, NamedTuple, NoReturn, Sequence, cast
 
 from algebra import Algebra
 from asm_blocks import ASM_BEGIN, ASM_END, hide_asm_blocks, restore_asm_blocks
@@ -98,9 +98,9 @@ class CodeGen:
 
     A value is in A (1 byte), A/X (2 bytes) or MATH0 (4 bytes).  The lines go through emit(), except for the texts of the user."""
 
-    def __init__(self, symtab: SymbolTable, routines: list[AnalyzedRoutine], *, is_65c02: bool, optimize: bool,
+    def __init__(self, symtab: SymbolTable, *, is_65c02: bool, optimize: bool,
                  source_lines: dict[str, list[str]], seg_zp: str, seg_bss: str, seg_code: str, zp_start: int) -> None:
-        """routines: those that are not left out.  compile_program() sets what has the comment "pipeline"."""
+        """compile_program() sets what has the comment "pipeline"."""
         self.is_65c02: bool = is_65c02
         self.optimize: bool = optimize              # -O1: variables can stay in registers
         self.seg_zp, self.seg_bss, self.seg_code = seg_zp, seg_bss, seg_code
@@ -111,8 +111,7 @@ class CodeGen:
         self.global_symtab: SymbolTable = symtab
         self.current_symtab: Scope = symtab
         self.tc: ExprTypeChecker = ExprTypeChecker(symtab, checked=True)
-        self.routines: dict[str, AnalyzedRoutine] = {r.ast.name: r for r in routines}
-        self.params: dict[str, list[Symbol]] = {r.ast.name: [r.symtab.local.lookup(p.name) for p in r.ast.params] for r in routines}
+        self.routines: dict[str, AnalyzedRoutine] = {}              # those that are not left out (pipeline)
         self.exports: set[str] = set()              # names that code outside of the program can use (pipeline)
         # The place of the code that is being generated
         self.current_node: Any = None               # statement or declaration
@@ -150,6 +149,12 @@ class CodeGen:
         self._split: dict[int, tuple[Expr, Expr, int]] = {}         # indices by their id, see split_index()
         # Index register cache for small-array accesses: reg → ((var_asm, scale), code_pos, last_line)
         self._idx_reg_cache: dict[str, tuple[tuple[str, int | str], int, str]] = {}
+
+    # The parameters of a routine.
+    def params(self, name: str) -> list[Symbol]:
+        """Those that are not left out."""
+        routine = self.routines[name]
+        return [routine.symtab.local.lookup(p.name) for p in routine.ast.params]
 
     # Names in the block belong to this scope: the global one or that of a routine.
     @contextmanager
@@ -524,15 +529,15 @@ class CodeGen:
                    for name in called) or bool(called) and routine in self.writes.called_from_anywhere
 
     # True if expr reads volatile memory (VOL-1; ports, also behind pointers, and variables at a fixed address are volatile, VOL-6).
-    def _expr_reads_port(self, expr: Expr) -> bool:
+    def _expr_reads_port(self, expr: Expr | None) -> bool:
         """Such a read must happen (it can clear the flags of an interrupt), also when its value is not used."""
         return (any(sym.is_volatile for sym in symbols_in(expr, self.current_symtab))
                 or any(isinstance(node, DerefExpr) and self.tc_check(node).sem_type.has_port for node in nodes(expr)))
 
     # True when evaluating an expression does more than give a value.
-    def has_effect(self, expr: Expr) -> bool:
-        """Then it is evaluated also when nobody needs the value."""
-        return self._expr_has_calls(expr) or self._expr_reads_port(expr)
+    def has_effect(self, expr: Expr | None, quiet: Collection[str] = ()) -> bool:
+        """Then it is evaluated also when nobody needs the value.  quiet: routines that do nothing else than compute their result."""
+        return bool(called_names(expr) - PART_BUILTINS - {*quiet}) or self._expr_reads_port(expr)
 
     # ---- The file --------------------------------------------------------------------------
 
@@ -1046,7 +1051,7 @@ class CodeGen:
         for sym in routine.symtab.local:
             if sym.shared_slot:
                 self.emit_equate(sym.asm_name(), sym.shared_slot)
-        params: list[Symbol] = self.params[ast.name]
+        params: list[Symbol] = self.params(ast.name)
         for i, registers in self.register_params(params).items():
             for k, register in enumerate(registers):
                 self.emit(f"\tST{register} {self._label_plus(params[i].asm_name(), k)}")
@@ -1132,7 +1137,7 @@ class CodeGen:
         for registers stays where it is when nothing else follows, the others wait on the CPU stack.  So does a value for memory when a
         later argument can run the same routine (the variables of others are elsewhere, see the sharing of slots in compiler_pipeline.py).
         A routine that calls itself writes its own parameters: those that other arguments still read wait, too."""
-        params: list[Symbol] = self.params[callee]
+        params: list[Symbol] = self.params(callee)
         registers: dict[int, str] = self.register_params(params)
         args = [arg if isinstance(arg, StructLiteral) else self.folded(arg, param.type.width) for arg, param in zip(args, params)]
         in_memory: list[int] = [i for i in range(len(params)) if i not in registers]

@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   has to use the result, or put `#KEEP` behind the variable.
 - **The same for global and `static` variables**: one that the program only sets has no place and no code, one that every routine sets before it reads it has only the stores that it needs. A
   variable that is read outside of the program (separately assembled code, a debugger, an emulator) needs `#KEEP` or `#EXPORT`.
+- **Calls and arguments that nobody needs**: a call whose result is not used is left out when the routine only reads variables and computes, an argument when the routine never reads the
+  parameter. Calls of routines with a loop, an `asm` block, `peek()`, `poke()`, `volatile` data or `#KEEP` stay. An empty
+  procedure that is called to wait a few cycles needs `#KEEP`.
 - A `for` loop whose variable nobody reads behind it does not compute the last value of the variable, and can count down also when it has a `break`.
 - `-O1`: local variables that are only in registers need no memory in zero page (or BSS); the examples use 186 instead of 224 bytes of it.
 - `-O1`: the read of a `volatile` variable or a port, an element behind a pointer in an array of pointers and an `asm` block no longer keep the values of all other variables, only those

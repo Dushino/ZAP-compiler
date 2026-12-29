@@ -219,7 +219,8 @@ Source text
   ├─ algebra.py         Constants of computed expressions and comparisons: i + 3 - 1 → i + 2, b / 10 < 3 → b < 30
   │
   ├─ unused_values.py   Leaves out assignments whose value nobody reads, also of global variables: walks from the end of a routine to its beginning
-  │                     over all routines until `needed` does not grow (Symbol.is_transient: nobody needs it behind a call or a routine);
+  │                     over all routines until `needed` does not grow (Symbol.is_transient: nobody needs it behind a call or a routine), calls of `quiet`
+  │                     routines (they only compute), parameters that nobody reads;
   │                     the warning for a local variable whose values nobody uses (on the program as it is written)
   ├─ compound_assign.py The target of `a[f()] += 1` is evaluated once (hidden variables _ONCE_n)
   ├─ codegen_expr.py    Code generation (~4000 lines — see below)

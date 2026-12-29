@@ -1377,7 +1377,8 @@ end
 ```
 
 Values that nobody reads are not computed, also those of global variables, see [Dead Code Elimination](ZAP_LANGUAGE_REFERENCE.md#dead-code-elimination) in the reference: put `#KEEP`
-behind the variable with the result of a computation that you want to measure or to see in an emulator. The compiler gives a warning for a local variable whose values nobody uses.
+behind the variable with the result of a computation that you want to measure or to see in an emulator. A call of a routine that only computes goes, too, when nobody uses its result, and
+so do arguments for parameters that nobody reads. The compiler gives a warning for a local variable whose values nobody uses.
 
 ### Loop Unrolling for Small Loops
 

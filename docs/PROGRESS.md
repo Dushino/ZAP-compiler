@@ -5,7 +5,7 @@ We believe in a world where international borders are respected and human rights
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 **Current version**: 1.0.0 (2026-12-15)
-**Test suite**: 1892 cases for 348 numbered rules of the language · 291 programs compared with a reference interpreter · all passing in 4 variants
+**Test suite**: 1921 cases for 350 numbered rules of the language · 291 programs compared with a reference interpreter · all passing in 4 variants
 (65C02, 6502, each with and without `-O1`)
 **Benchmark**: 6 tests against Action! — ZAP! 7.10 s vs Action! 16.02 s, **2.26x** as fast in total (1.74x to 12.85x per
 test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))

@@ -242,6 +242,8 @@ def program_names(source: Source) -> list[str]:
 # Change every name with a function that gives the new one.
 def rename_with(source: Source, new_name: Callable[[str, int, set[str]], str]) -> Changed:
     """new_name(old, number, taken): a name that is not taken yet."""
+    if any(".IDENT" in lines[line - 1].upper() for file, lines in source.case.files.items() for line in source.asm[file]):
+        raise NotUsed("the assembler makes a name of a string (.ident)")
     taken = set(source.words) | WORDS | BUILTIN | SPECIAL
     names: dict[str, str] = {}
     for k, old in enumerate(program_names(source)):

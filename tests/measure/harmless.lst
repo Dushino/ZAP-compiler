@@ -490,9 +490,11 @@ symbols.py | Symbol | zp_priority: int = 0                    # how often it is 
     One more for every variable: the order is the same.
 tokenizer.py | Tokenizer._read_number | if kind == "dec" and len(digits.lstrip("0")) > 10 or (value := int(digits, {"hex": 16, "bin": 2, "dec": 10}[kind])) > 0xFFFFFFFF: | 10 -> 11
     Only saves time: a number with 11 digits is above $FFFFFFFF, which the second test finds as well.
-unused_values.py | leave_out_unused_values | values[name] = {sym.name: AssignStmt(Identifier(sym.name), cast(Expr, sym.init)) for sym in r.locals if sym.init is not None and not sym.is_static} | without operand 1 of 'and'
-    A declaration without a value counts then as `x = nothing` in front of the body: no value of x can be needed there, and there is nothing to leave out.
+unused_values.py | _Walk.does_something | if self.left_out(st) or isinstance(st, BreakStmt): | without operand 1 of 'or'
+    Something was left out, so there is one more round (_leave_out_unused()): then the statement is not there any more, and the routine does nothing.
 write_analysis.py | WriteAnalysis.__init__ | self.recursive.add(name) | delete the statement
     Locals are not kept over a recursive call (the compiler warns), and the hidden copies are locals, too.
 write_analysis.py | WriteAnalysis.may_write | in_calls = taken or self.routine in self.recursive | without operand 2 of 'or'
     Locals are not kept over a recursive call (the compiler warns), and the hidden copies are locals, too.
+write_analysis.py | initial_assignments | return [AssignStmt(Identifier(sym.name), sym.init) for sym in routine.locals if sym.init is not None and not sym.is_static] | without operand 1 of 'and'
+    An assignment without a value calls nothing and mentions only the local variable, which _globals() leaves out.

@@ -1,5 +1,19 @@
 # Progress Tracker
 
+## Values that nobody uses, step 5 of 6: calls without an effect, parameters that nobody reads (2026-12-29)
+
+- PROG-14: a call whose result nobody uses goes when its routine is *quiet*: what is left of it only reads variables and computes (`_Walk.does_something()`). A loop (it can be a delay), an
+  `asm` block, `volatile` data, `peek()`, a store that somebody can see and a call of itself keep it, `#KEEP` and `#EXPORT` too. All routines begin as quiet ones and lose it in the same
+  repetition that finds the global variables that are needed.
+- PROG-15: a parameter whose value its routine never reads goes from the declaration, the signature and all calls (`_leave_out_parameters()`), unless one of the calls has an argument for it
+  that does something.
+- What goes can have been the last use of something else: `compiler_pipeline._leave_out_unused()` repeats the pruning of routines and the pass until nothing goes. `prune_unused()` and
+  `_initializer_has_effect()` are gone, `CodeGen` gets the routines from the pipeline, `WriteAnalysis` sees only the initial values that stay.
+- The examples have 2121 instructions instead of 2304 and 335 bytes in zero page instead of 348 (`-6502 -O1`: 1730 / 1816 and 298 / 305). The benchmark is the
+  same, the compiler is as fast as before.
+- An empty procedure is no delay any more: `#KEEP` behind it (reference).
+- 29 cases, 2 rules. Planted faults of the changed functions: 259 of 275 noticed at first; four of the other conditions were not needed, two are harmless (`harmless.lst`), 9 cases for the rest.
+
 ## A macro in an asm block that makes the name of a routine (2026-12-29)
 
 - `.ident(.concat("_", name))` in a macro can lead a vector to a routine whose name no text of the program contains. The optimiser counts with that, the analysis of the loops did not:

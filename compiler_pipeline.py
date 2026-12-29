@@ -29,7 +29,7 @@ from codegen_loops import LoopPointer, needs_variable
 from dce import live_statements
 from asm_blocks import ASM_BEGIN, ASM_END
 from errors import CompileError, SemanticError, warn_once
-from ast_walker import (BUILTIN_CALLS, PART_BUILTINS, address_taken_names, asm_names, called_names, map_bodies, map_identifiers, nodes, stmt_bodies,
+from ast_walker import (BUILTIN_CALLS, address_taken_names, asm_names, called_names, map_bodies, map_identifiers, nodes, stmt_bodies,
                         symbols_in, transform_tree, variable_names)
 from interrupts import InterruptContexts, save_fewer_registers
 from jumps import finish_jumps, simplify_jumps
@@ -41,15 +41,6 @@ from routine_copies import make_routine_copies
 from dataclasses import dataclass, field, fields, is_dataclass, replace
 from itertools import combinations, count
 from typing import Any, Callable, cast
-
-
-# Global variables, and routines that are called or whose address is used, in statements and initializers.
-def _uses(trees: list, global_symtab: SymbolTable) -> tuple[set[str], set[str]]:
-    """Names in ASM blocks count for both, so that what only assembler uses is not left out; a local variable that hides a global
-    one keeps it, too.  The second set also has names that are no routine (built-in functions, variables behind @)."""
-    names: set[str] = {name.removeprefix(GLOBAL_SCOPE) for name in variable_names(trees)} | {
-        name for node in nodes(trees) if isinstance(node, AsmBlock) for name in asm_names(node.text)}
-    return names & {sym.name for sym in global_symtab if not sym.proc_name}, called_names(trees) | address_taken_names(trees)
 
 
 # Statements of a routine; the body of an #ASM routine is one ASM block.
@@ -112,24 +103,44 @@ def _fill_default_args(program: Program, routines: list[AnalyzedRoutine], global
         fill_all([d.initializer for decl in r.ast.locals for d in decl.declarators] + r.ast.body, r.symtab.local)
 
 
-# Leave out what nothing uses (MODIF-2, MODIF-3).
-def prune_unused(program: Program, analyzed: list[AnalyzedRoutine], global_symtab: SymbolTable) -> tuple[list[AnalyzedRoutine], list[str]]:
-    """A routine stays when MAIN, a constructor, a #KEEP routine or the initializer of a global reaches it; a global variable when
-    one of them uses it, or when it has a fixed address, an initializer or #KEEP.  Constants have an initializer: the addresses and
-    sizes of declarations (CONST-8) need no walk.  Result: the routines that stay and the names of the others."""
-    routines = {r.ast.name: r.ast for r in analyzed}
-    used, calls = _uses([d.initializer for decl in program.decls for d in getattr(decl, "declarators", ())], global_symtab)
-    calls |= {"MAIN", *program.constructors, *(n for n, r in routines.items() if r.keep)}
+# The routines that something uses (MODIF-2, MODIF-3).
+def used_routines(program: Program, routines: list[AnalyzedRoutine], global_symtab: SymbolTable) -> list[AnalyzedRoutine]:
+    """A routine stays when MAIN, a constructor, a #KEEP routine or the initializer of a global reaches it: by a call, by its address or by its
+    name in an ASM block."""
+    reached = lambda *trees: called_names(*trees) | address_taken_names(*trees)         # (also names that are no routine)
+    uses = {r.ast.name: reached([sym.init for sym in r.locals], _routine_stmts(r.ast)) for r in routines}
     reachable: set[str] = set()
-    while new := calls - reachable:
+    new = reached([sym.init for sym in global_symtab]) | {"MAIN", *program.constructors, *(r.ast.name for r in routines if r.ast.keep)}
+    while new:
         reachable |= new
-        for routine in (routines[name] for name in new if name in routines):
-            more, called = _uses([d.initializer for decl in routine.locals for d in decl.declarators] + _routine_stmts(routine), global_symtab)
-            used |= more
-            calls |= called
+        new = set().union(*(uses[name] for name in new & uses.keys())) - reachable
+    return [r for r in routines if r.ast.name in reachable]
 
-    global_symtab.keep(lambda sym: sym.name in used or sym.address is not None or sym.init is not None or sym.is_keep)
-    return [r for r in analyzed if r.ast.name in reachable], sorted(routines.keys() - reachable)
+
+# What code outside of this program can use.
+def _known_outside(program: Program, routines: list[AnalyzedRoutine], global_symtab: SymbolTable, module_mode: bool) -> set[str]:
+    """The output is one assembler file without .export, so only #KEEP and #EXPORT say that somebody unknown may call a routine or read a
+    variable; a module that is checked alone has unknown callers for all its exported names."""
+    outside = {r.ast.name for r in routines if r.ast.keep or r.ast.export}
+    outside |= {sym.name for sym in global_symtab if sym.is_keep or sym.export}
+    outside |= {f"{r.ast.name}${sym.name}" for r in routines for sym in r.locals if sym.is_keep}
+    if module_mode:
+        outside |= program.exports & ({r.ast.name for r in routines} | {sym.name for sym in global_symtab})
+    return outside
+
+
+# Leave out what nobody needs: routines, values, calls, parameters, variables.
+def _leave_out_unused(program: Program, routines: list[AnalyzedRoutine], global_symtab: SymbolTable, wanted: set[str], module_mode: bool,
+                      cg: CodeGen) -> list[AnalyzedRoutine]:
+    """What goes can have been the last use of something else: again until nothing goes.  Result: the routines that stay."""
+    while True:
+        routines = used_routines(program, routines, global_symtab)
+        cg.routines = {r.ast.name: r for r in routines}
+        cg.exports = _known_outside(program, routines, global_symtab, module_mode)
+        writes = WriteAnalysis(routines, list(global_symtab))
+        if not leave_out_unused_values(routines, global_symtab, writes, cg.exports, wanted, cg):
+            prune_unused_variables(routines, global_symtab, writes, wanted, cg)
+            return routines
 
 
 _DIVIDER: str = "; " + "-" * 75
@@ -170,27 +181,22 @@ def _format_assembly(lines: list[str]) -> list[str]:
     return out
 
 
-# True when evaluating an initializer does more than give a value: a call of a routine, PEEK, a read of a volatile variable.
-def _initializer_has_effect(init, symtab) -> bool:
-    """As in C, such an initializer is evaluated also when its variable is never used."""
-    return bool(called_names(init) - PART_BUILTINS) or any(sym.is_volatile for sym in symbols_in(init, symtab))    # (ports, too: VOL-6)
-
-
 # Leave out the variables that nothing uses any more.
-def prune_unused_variables(routines: list[AnalyzedRoutine], global_symtab: SymbolTable, writes: WriteAnalysis, kept: set[str]) -> None:
-    """Behind unused_values.py.  An asm block uses `ROUTINE$NAME`, also in another routine.  kept: global variables that stay in any case; so
-    do those that the compiler has made (without a node)."""
-    used = {name.removeprefix(GLOBAL_SCOPE) for r in routines for name in variable_names([sym.init for sym in r.locals] + r.ast.body)}
-    used |= variable_names([sym.init for sym in global_symtab]) | writes.taken | kept
-    global_symtab.keep(lambda sym: sym.name in used or sym.is_const or sym.address is not None or not sym.node
-                       or _initializer_has_effect(sym.init, global_symtab))
+def prune_unused_variables(routines: list[AnalyzedRoutine], global_symtab: SymbolTable, writes: WriteAnalysis, wanted: set[str], cg: CodeGen) -> None:
+    """Behind unused_values.py.  An asm block uses `NAME` or `ROUTINE$NAME`, also in another routine.  #KEEP, #EXPORT, global constants, variables at a fixed
+    address and those whose initial value has to be evaluated stay in any case, and those of `wanted` with an initial value (without a use and an
+    initial value there is no value to look at)."""
+    outside = writes.taken | cg.exports
+    trees = {r.ast.name: [sym.init for sym in r.locals] + r.ast.body for r in routines}
+    in_program = {name.removeprefix(GLOBAL_SCOPE) for name in variable_names(*trees.values(), [sym.init for sym in global_symtab])}
+    scopes = [(global_symtab, global_symtab, "", in_program), *((r.symtab, r.symtab.local, f"{r.ast.name}$", variable_names(trees[r.ast.name])
+                                                                 | {p.name for p in r.ast.params}) for r in routines)]
+    for scope, table, prefix, used in scopes:
+        with cg.scope(scope):
+            table.keep(lambda sym: sym.name in used or prefix + sym.name in outside or sym.address is not None or sym.is_const and not prefix
+                       or sym.init is not None and (prefix + sym.name in wanted or cg.has_effect(sym.init)))
     for r in routines:
-        used: set[str] = {p.name for p in r.ast.params} | variable_names([sym.init for sym in r.locals] + r.ast.body)
-        used |= {sym.name for sym in r.locals if f"{r.ast.name}${sym.name}" in writes.taken or _initializer_has_effect(sym.init, r.symtab)}
-        table: SymbolTable = r.symtab.local
-        # (a local at a fixed address and one with #KEEP stay without a use)
-        table.keep(lambda sym: sym.name in used or sym.address is not None or sym.is_keep)
-        r.locals = [sym for sym in r.locals if sym.name in table]
+        r.locals = [sym for sym in r.locals if sym.name in r.symtab.local]
 
 
 # Locals (their ids) that an expression or an initializer reads.
@@ -793,29 +799,18 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
         for sym in symbols:
             sym.init = _elements_behind_pointers(sym.init, scope)
     wanted = _wanted_variables(keep_globals, analyzed, global_symtab)
-    routines, left_out = prune_unused(program, analyzed, global_symtab)
-
-    # Buffers for the results of struct functions (behind the pruning, which would leave them out)
-    for r in routines:
-        if r.ret_type is not None and r.ret_type.is_struct_value:
-            r.result = Symbol(f"_RETBUF_{r.ast.name}", r.ret_type)              # (a name of the user cannot start with `_`)
-            global_symtab.define(r.result)
-
-    cg = CodeGen(global_symtab, routines, is_65c02=not target_6502, optimize=enable_peephole, source_lines=program.debug["lines"],
+    cg = CodeGen(global_symtab, is_65c02=not target_6502, optimize=enable_peephole, source_lines=program.debug["lines"],
                  seg_zp=seg_zp, seg_bss=seg_bss, seg_code=seg_code, zp_start=zp_start)
     cg.check_constants(global_symtab, global_symtab)
     for r in analyzed:
         cg.check_constants(r.symtab, r.locals)
-    # What code outside of this program can use.  The output is one assembler file without .export, so only
-    # #KEEP and #EXPORT say that somebody unknown may call a routine or read a variable; a module that is
-    # checked alone has unknown callers for all its exported names.
-    outside = {r.ast.name for r in routines if r.ast.keep or r.ast.export}
-    outside |= {sym.name for sym in global_symtab if sym.is_keep or sym.export}
-    outside |= {f"{r.ast.name}${sym.name}" for r in routines for sym in r.locals if sym.is_keep}
-    if module_mode:
-        outside |= program.exports & (
-            {r.ast.name for r in routines} | {sym.name for sym in global_symtab})
-    cg.exports = outside
+    routines = _leave_out_unused(program, analyzed, global_symtab, wanted, module_mode, cg)
+    left_out = sorted({r.ast.name for r in analyzed} - cg.routines.keys())
+    # Buffers for the results of struct functions
+    for r in routines:
+        if r.ret_type is not None and r.ret_type.is_struct_value:
+            r.result = Symbol(f"_RETBUF_{r.ast.name}", r.ret_type)              # (a name of the user cannot start with `_`)
+            global_symtab.define(r.result)
 
     # Volatile memory (VOL-1; sema marks variables at a fixed address and ports volatile, VOL-6) and ports, known before any
     # code is generated and before the loops are planned: copies of blocks keep their order there, the optimisers do not
@@ -826,9 +821,6 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
     cg.port_labels = {sym.asm_name() for sym in variables if sym.is_port}
     cg.fixed_labels = {sym.asm_name(): (sym.address, sym.address + sym.size) for sym in variables if sym.address is not None}
 
-    everything = WriteAnalysis(routines, list(global_symtab))
-    leave_out_unused_values(routines, global_symtab, everything, outside, wanted, cg)
-    prune_unused_variables(routines, global_symtab, everything, outside | wanted)
     cg.writes = WriteAnalysis(routines, list(global_symtab))
     cg.gen_file_header(command_line, left_out)
     cg.gen_start(program.constructors)

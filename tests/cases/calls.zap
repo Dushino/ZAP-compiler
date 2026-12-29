@@ -185,7 +185,7 @@ byte n = 0
 proc first()
     n += 1
 end
-proc second(long d)
+proc second(long d) #keep
 end
 proc main()
     first()
@@ -2129,7 +2129,7 @@ func byte look()
 end
 proc f(byte a, byte b, byte c, byte d, byte e)
     if a == 0
-        r = d * 10 + e
+        r = d * 10 + e + b + c
         return
     end
     gp = @d

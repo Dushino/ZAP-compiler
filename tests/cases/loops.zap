@@ -5068,3 +5068,35 @@ proc main()
 end
 ; 40 * (1 + $0201 + 4 + 5 + 3)
 ;; expect s = 21040, i = 40
+
+;; case static-initial-value-in-a-routine-called-in-a-loop  rule: STATIC-2, WHILE-1
+; next() changes i, but only at the start of the program, not in every call of count(): a hidden pointer follows table[i]
+;; expect sum = 60, i = 4, count.calls = 5
+;; code main =0 \(__TMP
+;; code main >=1 _FOR_PTR
+word i = 0, sum = 0
+word table[300]
+
+func word next()
+    i += 1
+    return i
+end
+
+proc count()
+    static word calls = next()
+    calls += 1
+    sum += calls
+end
+
+proc main()
+    word k
+    for k = 0 to 299
+        table[k] = k + 10
+    end
+    i = 0
+    while i < 4
+        sum += table[i]
+        count()
+        i += 1
+    end
+end

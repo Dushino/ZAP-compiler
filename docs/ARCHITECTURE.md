@@ -49,8 +49,9 @@ Source file (.zap)
      │
      ▼
 4. Dead Code            dce.py              Removes unreachable statements within procedure bodies
-   Elimination          compiler_pipeline.py prune_unused() removes unused routines, prune_unused_variables() unused variables
-                        unused_values.py    Removes assignments whose value nobody reads (walks from the end of a routine to its beginning);
+   Elimination          compiler_pipeline.py used_routines(), prune_unused_variables(): unused routines and variables go
+                        unused_values.py    Removes assignments whose value nobody reads (walks from the end of a routine to its beginning),
+                                            calls that do nothing and parameters that nobody reads;
                                             warns about local variables whose values nobody uses
      │
      ▼
@@ -659,7 +660,8 @@ with suitable bounds) needs no pointer: `label + high × 256,Y` (`_known_locatio
 
 ## Values That Nobody Reads
 
-`unused_values.leave_out_unused_values()` runs behind the pruning of routines and in front of the code generation (rules PROG-11 and PROG-13). `_Walk` goes through one routine from its
+`compiler_pipeline._leave_out_unused()` takes out of the AST what nobody needs, in front of the code generation: the routines that nothing reaches (`used_routines()`), then values, calls
+and parameters (`unused_values.leave_out_unused_values()`, rules PROG-11 and PROG-13 to PROG-15). What goes can have been the last use of something else, so both run again until nothing goes. `_Walk` goes through one routine from its
 end to its beginning with the set of the variables that are needed; loops are walked until the set does not grow any more. At the end of a routine its local
 variables are not needed; what others need of the global and `static` ones, there and at every call, is in `needed`: the variables whose value some routine takes over from others (`_Walk.outside`: needed at the
 beginning of a routine, behind a call or behind an ASM block). The walks find this set themselves and are repeated until it does not grow any more; it begins with the names of `--keep-globals`.
@@ -667,6 +669,10 @@ beginning of a routine, behind a call or behind an ASM block). The walks find th
 - An assignment that nobody needs goes; when its value has an effect (`CodeGen.has_effect()`), only the store goes, and a call becomes a statement.
 - A global or `static` variable that is not in `needed` gets `is_transient` and loses its initial value. Everything behind this pass treats it like a local variable: `WriteAnalysis.is_private()`,
   and in the optimiser (parameter `transient`) its memory is dead at every `RTS` and at the end of the program.
+- A routine is *quiet* when what is left of it does nothing that can be seen outside (`_Walk.does_something()`). All routines begin as quiet ones, except those with `#KEEP`, `#EXPORT`, `#asm`
+  or a call of themselves, and lose it in the same repetition that lets `needed` grow. A call of a quiet routine counts as a computation.
+- `_leave_out_parameters()`: a parameter that is not needed at the beginning of its routine goes from the declaration, the signature (`SymbolTable.routines`) and all calls, unless one of the
+  calls has an argument for it that does something. One that the routine uses as a variable becomes a local variable. Everything behind it knows nothing about this.
 - `prune_unused_variables()` then removes the variables that no statement mentions, `Storage.leave_out_unused()` the transient ones that the optimised code does not mention.
 
 Always needed: `#KEEP`, `#EXPORT`, `volatile`, fixed addresses, arrays, variables whose address is used, that an ASM block names or that an interrupt handler reads.
