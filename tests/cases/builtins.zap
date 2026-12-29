@@ -592,3 +592,80 @@ end
 ;; expect r = 9, s = 2
 ;; warning 6:7: HIGH() of a BYTE expression is always 0
 ;; warning 8:18: HIGH() of a BYTE expression is always 0
+
+;; case peek-and-poke-with-constants-in-the-address  rule: FN-6, EXPR-5
+; A constant that is no offset behind a pointer is the place itself: $0600 + i * 2.
+byte mem[600]
+word w
+byte i = 7, j = 100, r[8]
+proc main()
+    word k
+    for k = 0 to 600
+        mem[k] = low(k) ^ high(k)
+    end
+    w = @mem
+    r[0] = peek(w + 300)
+    r[1] = peek(w + i - 1)
+    w += 10
+    r[2] = peek(w - 1)
+    r[3] = peek(w + i * 40 + j)
+    r[4] = peek(w + 5 + i)
+    poke(w + j + 200 + i, 99)
+    r[5] = mem[317]
+    poke($0600 + i * 2, 55)
+    r[6] = peek($0610 - 2)
+    poke($0600 + (i - 1) * 4 + 3, 66)
+    r[7] = peek($061B)
+end
+;; expect r = {45, 6, 9, 135, 22, 99, 55, 66}
+;; writes $060E-$061B
+
+;; case peek-and-poke-in-loops-with-a-multiple-of-the-counter  rule: FN-6
+; The rows of a screen.
+byte x, y
+word w = $0600, sum = 0
+proc main()
+    for y = 0 to 10
+        poke(w + y * 40 + 5, y)
+        poke($0600 + y * 40 + 39, y + 100)
+    end
+    for y = 0 to 10
+        for x = 0 to 40
+            sum += peek(w + y * 40 + x) * (x == 5 || x == 39)
+        end
+    end
+end
+;; expect sum = 1090
+;; writes $0600-$078F
+
+;; case address-of-peek-with-products  rule: FN-10, EXPR-5
+; An element of t is its index.
+byte t[300], b = 3, c = 5, r[7]
+word w, half, i
+proc main()
+    for i = 0 to 300
+        t[i] = i
+    end
+    w = @t
+    half = w >> 1
+    b = (low(w) & 1) + 3
+    r[0] = peek(half * 2 + b)
+    b = 3
+    r[1] = peek(w + (b << 2))
+    r[2] = peek(w + b * 3)
+    r[3] = peek(w + b * c)
+    r[4] = peek(w + b * 85)
+    r[5] = peek(w + c * 51 + b)         ; 258
+    r[6] = peek(w + 10 - b * 3)
+end
+;; expect r = {3, 12, 9, 15, 255, 2, 1}
+
+;; case peek-does-not-read-another-page  rule: FN-10, EXPR-5
+; The address could be a port: w + b - 1 is computed, it is not reached from one page below.
+byte t[4] = {1, 2, 3, 4}, b = 3, r
+word w = @t
+proc main()
+    r = peek(w + b - 1)
+end
+;; expect r = 3
+;; code MAIN =0 LDY #\$FF

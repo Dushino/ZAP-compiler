@@ -131,7 +131,8 @@ class ForRange:
     span: int                       # how many low bytes can change, the step behind the last pass included
     first: int | None = None        # constant start
     step: int | None = None         # constant step of an untouched variable
-    top: int | None = None          # ... the greatest value in the body
+    low: int = 0                    # ... the least value in the body
+    top: int | None = None          # ... the greatest one, if anything is known
     high: int | None = None         # ... byte 1 when the bytes above byte 0 are the same in all passes
     passes: int | None = None       # with constant bounds: how many times the body runs, at least once
     last: int | None = None         # ... in the last pass
@@ -163,6 +164,7 @@ class _Access:
     weight: float                   # how many times per pass
     statement: int                  # id() of the statement in the loop
     small: tuple[Expr, int] | None = None   # (index, scale) of an element of a small array
+    waiting: int = 0                # cycles for a computed value that waits while its index is computed
 
 
 class LoopCodegen:
@@ -283,35 +285,46 @@ class LoopCodegen:
             moves = writes[var]
             if moves is None:
                 continue
-            gain = self._gain_of_offset(st, accesses, (var, scale), moves)
+            gain = self._gain_of_offset(st, accesses, known, (var, scale), moves)
             if gain * passes > _COST_OFFSET:
                 result.append(LoopPointer(index, var, (None, None, 0, []), scale, ('small', var, scale), gain, frozenset(),
                                           offset=LoopOffset(index, var, scale), page=0))
         return result
 
     # Cycles per pass saved by an offset for a small array.
-    def _gain_of_offset(self, st, accesses: list[_Access], key: tuple[str, int], moves: list[tuple[float, Step]]) -> float:
+    def _gain_of_offset(self, st, accesses: list[_Access], known: list[LoopPointer], key: tuple[str, int],
+                        moves: list[tuple[float, Step]]) -> float:
         """The product is computed again whenever another index was in Y before.  With -O1 the offset
-        stays in Y when nothing else needs the register; X is free for one more index."""
+        stays in Y when nothing else needs the register; X is free for one more index.  known: see _plan_small()."""
         scale = key[1]
         if scale.bit_count() != 1:
             product = 12 + sum(7 if bit == '1' else 2 for bit in bin(scale)[3:])
         else:
             product = 5 + 2 * (scale.bit_length() - 1)
-        statements: dict[int, tuple[float, set]] = {}
+        statements: dict[int, tuple[float, list]] = {}
+        waiting = 0.0
         for n, acc in enumerate(accesses):
             if acc.small is None:
-                used: tuple = ('pointer', n)
+                if self.cg.is_65c02 and acc.width == 1 and not acc.loc[2] and not acc.loc[3]:
+                    continue                    # LDA (p)
+                found = self._follower(acc.loc, acc.width, known)
+                offset = None if found is None else found[0].offset
+                used: tuple = ('pointer', n) if offset is None else (offset.var, offset.scale)
             elif isinstance(acc.small[0], Identifier):
                 used = (self.cg.current_symtab.lookup(acc.small[0].name).asm_name(), acc.small[1])
+                waiting += acc.weight * acc.waiting * (used == key)
             else:
                 used = ('expression', expr_key(acc.small[0]))
-            statements.setdefault(acc.statement, (acc.weight, set()))[1].add(used)
+            statements.setdefault(acc.statement, (acc.weight, []))[1].append(used)
+        in_y: set = set()                       # what is computed in front of it, so that it is in X
+        for _, found in statements.values():
+            in_y |= set(found[:found.index(key)]) if key in found else set()
         computed, last, others = 0.0, set(), set()
-        for weight, keys in statements.values():
+        for weight, found in statements.values():
+            keys = set(found)
             if key in keys and last not in ({key}, keys):
                 computed += weight
-            elif key not in keys and any(k[1] != 1 for k in keys):      # it needs Y, see use_x()
+            elif key not in keys and any(k[1] != 1 and k not in in_y for k in keys):    # it needs Y, see use_x()
                 others |= {1, 2}
             others |= keys - {key}
             last = keys
@@ -322,7 +335,7 @@ class LoopCodegen:
                 cost += weight * (product + 3)
             else:
                 cost += weight * (min(2 * abs(step) * scale, 8) if in_register else _COST_OFFSET)
-        return computed * (product - (0 if in_register else 3)) - cost
+        return computed * (product - (0 if in_register else 3)) + waiting - cost
 
     # True when a loop calls something, a runtime routine for * / % included.
     def _uses_registers(self, st) -> bool:
@@ -424,8 +437,12 @@ class LoopCodegen:
         """weight: estimated number of executions per pass of the loop.  A RETURN runs at most once, a pointer cannot pay off."""
         self._statement = id(st)
         if isinstance(st, AssignStmt):
-            yield from self._in_expr(self._folded(st.lhs), weight)
-            yield from self._in_expr(self._folded(st.rhs), weight)
+            target, value = self._folded(st.lhs), self._folded(st.rhs)
+            width = self.cg.tc_check(target).sem_type.width
+            waiting = 0 if self.cg._wide_operand_bytes(value, width) is not None else {1: 7, 2: 8 if self.cg.optimize else 12}.get(width, 0)
+            yield from self._in_expr(value, weight)
+            for n, acc in enumerate(self._in_expr(target, weight)):
+                yield acc if n else replace(acc, waiting=waiting)       # (the first one is the target)
         elif isinstance(st, CallStmt):
             yield from self._in_call(st.name, st.args, weight)
         elif isinstance(st, IfStmt):
@@ -452,8 +469,13 @@ class LoopCodegen:
         for k, arg in enumerate(args):
             e = self._folded(arg)
             if k == 0 and name in ('PEEK', 'POKE'):
-                yield _Access(self.cg.analyse_address(e), 1, weight, self._statement)
-            yield from self._in_expr(e, weight)
+                loc = self.cg.analyse_address(e)
+                if loc[3] or loc[1] is not None:
+                    found = self.cg.byte_indices(loc[3], loc[0], loc[2]) if loc[0] is not None else None
+                    yield _Access(loc, 1, weight, self._statement, (cast(Expr, found[0]), found[1]) if found is not None else None)
+                yield from self._in_parts(loc, weight)
+            else:
+                yield from self._in_expr(e, weight)
 
     # Accesses in an expression.
     def _in_expr(self, e: Expr, weight: float, address: bool = False) -> Iterator[_Access]:
@@ -464,17 +486,18 @@ class LoopCodegen:
             t = cg.tc_check(e)
             is_struct: bool = t.sem_type.is_struct_value
             # (a short struct is copied with an index register, see CodeGen._gen_short_struct_copy())
-            small = cg._small_element_access(e, struct=is_struct and not address and t.sem_type.width <= cg._MAX_UNROLLED_STRUCT)
-            address = address or t.kind == ExprKind.ADDR or is_struct and small is None
+            address = address or t.kind == ExprKind.ADDR
+            small = cg._small_element_access(e, struct=is_struct and t.sem_type.width <= cg._MAX_UNROLLED_STRUCT, address=address)
+            address = address or is_struct and small is None
             width = 0 if address else t.sem_type.width
             if small is not None:
                 if not address and small.var is not None:
                     yield _Access(loc, width, weight, self._statement, (small.var, small.scale))
-            elif loc[3] or loc[1] is not None:
+                elif len(loc[3]) > 1 or small.scale.bit_count() > 1:        # (else it is found without a pointer as fast)
+                    yield _Access(loc, width, weight, self._statement)
+            else:                                                           # (a whole struct in a variable is copied with Y, too)
                 yield _Access(loc, width, weight, self._statement)
-            for inner in [loc[1], *(index for index, _ in loc[3])]:
-                if inner is not None:
-                    yield from self._in_expr(inner, weight)
+            yield from self._in_parts(loc, weight)
         elif isinstance(e, UnaryExpr):
             yield from self._in_expr(e.expr, weight, e.op == UnOp.ADDROF)
         elif isinstance(e, BinaryExpr):
@@ -482,6 +505,13 @@ class LoopCodegen:
             yield from self._in_expr(e.right, weight)
         elif isinstance(e, CallExpr):
             yield from self._in_call(e.name, e.args, weight)
+
+    # Accesses in the pointer and in the indices of a location.
+    def _in_parts(self, loc: Location, weight: float) -> Iterator[_Access]:
+        """They are computed in front of it."""
+        for inner in [loc[1], *(index for index, _ in loc[3])]:
+            if inner is not None:
+                yield from self._in_expr(inner, weight)
 
     # The plain variables in expressions.
     def _counters(self, exprs: list[Expr]) -> Iterator[tuple[Identifier, Symbol]]:
@@ -582,8 +612,7 @@ class LoopCodegen:
                 (n1, c1, r1), (n2, c2, r2) = self._split(e.left, var, width), self._split(e.right, var, width)
                 if e.op == BinOp.ADD:
                     return n1 + n2, c1 + c2, r1 + r2
-                if not n2 and not r2:
-                    return n1, c1 - c2, r1
+                return n1 - n2, c1 - c2, r1 + [x.expr if isinstance(x, UnaryExpr) and x.op == UnOp.NEG else UnaryExpr(UnOp.NEG, x) for x in r2]
         return 0, 0, [e]
 
     # What is added to the beginning of a location: (expression, scale).
@@ -622,12 +651,11 @@ class LoopCodegen:
         if not found:
             return None
         if label is None and pointer is None:       # PEEK / POKE
-            if rest:
-                pointer = rest[0][0]
-                for e, _ in rest[1:]:
-                    pointer = BinaryExpr(pointer, BinOp.ADD, e)
-            else:
+            if not rest:
                 label, off = f"${off & 0xFFFF:04X}", 0
+            for e, size in rest:
+                e = e if size == 1 else BinaryExpr(e, BinOp.MUL, IntLiteral(size))
+                pointer = e if pointer is None else BinaryExpr(pointer, BinOp.ADD, e)
             rest = []
         return (label, pointer, off, rest), found
 
@@ -647,38 +675,35 @@ class LoopCodegen:
             index, mode, name, off = known
             self.cg._emit_index_to_reg(index, 1, "Y")
             return mode, name, off
-        for lp in reversed(self._active):
+        found = self._follower(loc, width, self._active)
+        if found is None:
+            return None
+        lp, distance = found
+        if lp.offset is not None:
+            self.cg._emit_index_to_reg(lp.offset.variable, 1, "Y")
+            if lp.page is not None:
+                return "absy", cast(str, lp.base[0]), lp.base[2] + 256 * lp.page
+            return "yind", self._symbol(lp).asm_name(), 0
+        name = self._symbol(lp).asm_name()
+        if lp.scale > 1:
+            return "ptr", name, distance
+        self.cg._emit_index_to_reg(lp.index, 1, "Y")
+        return "yind", name, 0
+
+    # The pointer that follows a location, and how far behind it the location is; or None.
+    def _follower(self, loc: Location, width: int, pointers: list[LoopPointer]) -> tuple[LoopPointer, int] | None:
+        """pointers: those of inner loops last."""
+        for lp in reversed(pointers):
             parts = self._without_index(loc, lp.var)
-            if parts is None or self._key(*parts, lp.var) != lp.key or not self._reaches(lp, parts[0][2], width):
-                continue
-            if lp.offset is not None:
-                self.cg._emit_index_to_reg(lp.offset.variable, 1, "Y")
-                if lp.page is not None:
-                    return "absy", cast(str, lp.base[0]), lp.base[2] + 256 * lp.page
-                return "yind", self._symbol(lp).asm_name(), 0
-            name = self._symbol(lp).asm_name()
-            if lp.scale > 1:
-                return "ptr", name, parts[0][2] - lp.base[2]
-            self.cg._emit_index_to_reg(lp.index, 1, "Y")
-            return "yind", name, 0
+            if parts is not None and self._key(*parts, lp.var) == lp.key and self._reaches(lp, parts[0][2], width):
+                return lp, parts[0][2] - lp.base[2]
         return None
 
-    # i + c as an index of a small array: (i, c) when the sum needs no computation.
-    def split_index(self, index: Expr, scale: int, label: str, offset: int, last: int | None = None) -> tuple[Expr, int]:
-        """The index register holds only 8 bits: with c < 0 it needs i * scale, which is greater than the offset of the element.  label + offset:
-        the address without this index.  last: offset of the last element when the other indices are added to i * scale in 8 bits (several
-        dimensions)."""
-        if not isinstance(index, BinaryExpr):
-            return index, 0
-        folded = self._folded(index)
-        for name, sym in self._counters([folded]):
-            count, const, rest = self._split(folded, sym.asm_name())
-            if count == 1 and not rest:
-                c = signed(const, 2)
-                top = cast(int, self._limits[sym.asm_name()].top) if sym.asm_name() in self._limits else 255
-                if self.cg.can_link(label, offset + c * scale) and (c >= 0 or top * scale < 256 and (last is None or last - c * scale < 256)):
-                    return name, c
-        return index, 0
+    # The least and the greatest value that a variable has here.
+    def range(self, sym: Symbol) -> tuple[int, int]:
+        """In the body of a FOR loop with constant bounds the first and the last one, else those of its type."""
+        known: ForRange | None = self._limits.get(sym.asm_name())
+        return (0, (1 << 8 * sym.type.width) - 1) if known is None else (known.low, cast(int, known.top))
 
     # The hidden variable that holds index * scale, or None.
     def offset_of(self, index: Expr, scale: int) -> Identifier | None:
@@ -686,13 +711,13 @@ class LoopCodegen:
         if not isinstance(index, Identifier):
             return None
         var = self.cg.current_symtab.lookup(index.name).asm_name()
-        return next((lp.offset.variable for lp in self._active
-                     if lp.offset is not None and lp.offset.var == var and lp.offset.scale == scale), None)
+        return next((lp.offset.variable for lp in self._active if lp.offset is not None and (
+            lp.offset.var == var and lp.offset.scale == scale or lp.offset.variable is index)), None)
 
     # True when a plain index of 1-byte elements should go to X, because an offset stays in Y.
     def use_x(self, index: Expr | None, scale: int) -> bool:
         """Only with -O1 the offset stays in a register."""
-        return (self.cg.optimize and scale == 1 and isinstance(index, Identifier)
+        return (self.cg.optimize and scale == 1 and isinstance(index, Identifier) and self.offset_of(index, scale) is None
                 and any(lp.offset is not None for lp in self._active))
 
     # True inside of a loop with any hidden pointer.
@@ -978,6 +1003,10 @@ class LoopCodegen:
         elif step == -1 and rng.first is not None:
             above = rng.first + 1
         rng.top = above - 1
+        if step == 1 and rng.first is not None:
+            rng.low = rng.first
+        elif step == -1 and end is not None:
+            rng.low = end + 1       # (a negative end: the loop never runs)
         if rng.first is None or end is None:
             if step in (1, -1):         # always between the start and the end
                 start_value = bounds[0] if rng.first is None else IntLiteral(rng.first)
@@ -988,7 +1017,7 @@ class LoopCodegen:
         final = rng.first + passes * step
         if passes > 0 and 0 <= final < limit:
             rng.passes, rng.last, rng.final = passes, final - step, final
-            rng.top = max(rng.first, rng.last)
+            rng.low, rng.top = min(rng.first, rng.last), max(rng.first, rng.last)
             rng.span = self._value_bytes(IntLiteral(rng.first ^ final), width)
             if rng.first >> 8 == rng.last >> 8:
                 rng.high = rng.last >> 8 & 0xFF

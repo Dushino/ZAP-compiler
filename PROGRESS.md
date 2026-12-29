@@ -10,6 +10,61 @@
   fails for a path on another drive (`run_cases.shown_path()`); the name of a missing file was shown with `\`.
 - `.gitattributes`: batch files get the line ends of Windows, `cmd.exe` can miss a label without them.
 
+## Constants are computed by the compiler (2026-12-28)
+
+The idea was `a[v - 4]` with a volatile index; the user wants it in general: where constants take part in a computation, the compiler does that part. One procedure for each
+of 271 accesses and statements showed what was still computed at run time.
+
+- **Indices.** `CodeGen.split_index()` takes the constant out of every index (`(i + 1) * 10 + j` → `i * 10 + j`, 10), and it becomes a part of the address. Whether an index
+  register can hold the rest is no longer a question of its type: `_range()` estimates the least and the greatest value, `byte_indices()` (static objects, also in the plan
+  of the loops) and `_byte_distance()` (behind a pointer in zero page) use it. `big[v - 4]`: 3 instructions instead of 15.
+- **Expressions.** The new module `algebra.py`, called by `CodeGen.folded()`: sums with several constants, products, quotients, shifts and masks behind each other.
+  The order does not matter modulo 2^W; the width of the expression must not change, so a new constant has the width of the widest one that it replaces, or nothing happens.
+- **Comparisons.** `Algebra.compared()` moves constants to the other side: `i + 3 == 10`, `b >> 4 == 3`, `l + 1 == 5` (32 → 12 instructions). `b / 10 < 3`, `b / 10 == 3` and
+  `b / 10 > 25` need no division.
+- **Addresses of `peek()` / `poke()`**: a constant below 256 is an offset behind the pointer, another one a place (`$D000 + i * 2`: `$D000,Y`), multiples of a variable are
+  terms like those of an index, so that `poke(w + y * 40 + x, c)` gets a hidden pointer.
+- `regopt.py`: `0 + x` and `0 | x` (the low byte of `i * 256 + j`), the known result behind TAX / TAY, `CLC` / `SEC` instead of a shift of which only the carry is used.
+- The loops had to learn it, too: elements that need no pointer any more share the offset of the pointers beside them (`_waiting_index()`, `_follower()`), and the plan knows
+  which index of a statement is in X. Without that some programs were up to 27 % slower.
+- **The planted faults of `algebra.py`** showed more: `x * -3` was a product with 65533 (15 shifts), `-x` longer than `0 - x` (there is only `0 - x` now, the runtime
+  routine `NEG32` is gone), and with 32 bits the left operand of `5 - l * 3` or `1000 / (l + m)` was copied to `MATH0` and `MATH_STACK` (`_gen_long_operands()`).
+- **A comparison whose result is known** (`sb[f(1)] == 300`, `(sb[f(1)] >> 8) == 0`) left out the call in the index together with the element; `>= 0` and `> 65535` had this bug
+  before. Found by the matrix `truth-leaves` with the interpreter; `check_statements.py effects` (new group) puts calls into values that decide nothing.
+- **A scan of the code** of all cases and programs for `LDA #a` / `op #b` showed the rest: shifts of the zero bytes above a WORD, comparisons of `#$00` with `#$00` (a
+  comparison has as many bytes as its operands can have), `AND #$FF`, `ORA` with ones, variables that were copied to themselves (`l *= 1`).
+- **Values that only select or join bytes** (`w >> 8`, `l & $FFFF`, `w & $FF00`, `b << 8 | c`, `b * 256 + c`) are operands in memory: `_wide_operand_bytes()` gives their bytes, so
+  they cost nothing in assignments, sums, comparisons, indices and arguments. `if w & $8000` looks at one byte, `w += b << 8` adds one, `l = l << 8 | b` moves the bytes in
+  place from the highest one down (it went through `MATH0`). The width of the operation and the number of bytes of its value are two questions now
+  (`_computed_width()`, `_operand_width()`).
+- **Shifts to the right** work with the bytes that matter: `Algebra._low_bytes_shifted()` makes `((l & $FFFF) >> 9) & 7` of `(l >> 9) & 7`, `_gen_binary()` begins `l >> 20` with
+  the bytes `l >> 16`, `_computed_width()` takes the wanted bytes and the count together. A `/ % >>` in an expression needs the whole width of the statement only when a sum
+  below it can have a carry there (`_needs_carries()`): `w % 10 + 48` in a byte is an addition of bytes.
+- **Comparisons with constants that the value cannot reach** (`(w & $FF) < 300`, `b >> 4 > 15`, `(b & 4) == 1`) are always or never true, and `w < $300` compares only the bytes above the
+  zeros of the constant (`_emit_relational_branch()`).
+- **Constants that depend on the width of the expression around them** (CONST-13: `w + 5 / -3`, `l + (-5 >> 1)`) are computed by the code generator, which knows the width
+  (`_constant_part()`); it was a call of the division.
+- **What the step itself had made worse**, found by the user and by new checks: test E of the benchmark (a comparison in the head of a `while` loop loads the high byte into X,
+  where the next pass can use it: `_in_loop_test`; case `loops:sieve-of-eratosthenes`), the compile time of a sum with 300 variables (12 s instead of 0.4 s: `_MAX_JOINS`;
+  `check_cli.py`: `long-sums-in-time`). An older fault came up as well: `u.w[2] = u.s.v >> 16` in a union with overlapping bytes (`_emit_wide_shift_assign()`).
+- **The planted faults that nobody noticed** (293 of 13132, nearly all in the code of this day) were worth the work: `a[b * c * d + 5]` read a wrong element when the sum
+  passes 65536 (`_range_inside()` answered "0 to 65535" when it knew nothing), `((b + c) >> 1) & 127` was computed in 16 bits where 8 are enough, the plan of a loop counted
+  `poke($0600, i)` and `p^` on a 65C02 as accesses that need Y and took hidden pointers for `f(@ps[i])` that cost more than they save. About 100 new cases, a dozen
+  conditions that decided nothing are gone, 47 faults have their reason in `harmless.lst`. Two of the removed conditions did decide something, which no test noticed but a
+  comparison of the code of 55200 programs before and after: `((m % 8) >> 4) & 300` and `l ^= high(v)` with a volatile v have a case now.
+- **Steps of whole bytes**: `p += 256`, `w -= 512`, `l += 65536` are `INC p+1` (`_emit_add_const()`, `_gen_step_assign()`), also for the hidden pointers of loops.
+- New profile of random programs: `check_reference.py --random N --profile bytes`. It found three faults in the changes of this day (a byte of a union that was overwritten
+  before it was read, a lost high byte in `(l >> 8) * 3`, `pw^ = wa[i] << 8` with a pointer to the same element).
+- `check_statements.py elements` (new group): every pair of elements with every pair of indices. One of 250 random programs had shown that the index of `la[i] += pb[f(b)]`
+  was lost when the distance behind the pointer needs a call or X; now 4 of 700 programs of this group notice such a fault.
+- `generated_tests/algebra/algebrafuzz.py`: a million random expressions and comparisons before and after in 30 seconds, with an evaluator of its own (part of
+  `make certify`); `indexcombo.py --constants`: indices with constants in every place. One of the new cases found a constant pointer into the zero page
+  (`P[i * 2]` with P = $F0) whose address was not stored.
+- Size and speed of all cases and programs: -4.1 % bytes and -1.9 % cycles, with `-O1` -2.8 % and -1.6 %. 76 of 1262 programs are slower or larger in one of the variants, the
+  largest losses are 4.8 % cycles (`loops:index-of-a-loop-minus-more-than-the-address-of-the-array`, code 12 % shorter) and 2 to 3 % in five programs of `loopmix.py`
+  (branches that cross a page). `arrays:high-byte-of-an-index-changed-behind-an-access` loses 3 bytes: with -O1 the sum of two known bytes was free, `INC` is not.
+  Ordinary programs gain less: the examples are 0.7 % shorter without `-O1` and the same with it, the benchmark is the same.
+
 ## Warning for a modifier at the beginning of a line (2026-12-28)
 
 - `byte ^pa[4]` and in the next line `#ZP word zw[10]` put `pa` into the zero page, not `zw`, without a message. Decided by the user: a warning, for all modifiers

@@ -641,7 +641,7 @@ class _Optimizer:
 
     # LDA #5 / … / CLC / ADC #3 → … / LDA #8 when the carry is not needed; LDA #0 / CLC / ADC #>label → LDA #>label.
     def _known_result(self, seg: _Segment, i: int) -> bool:
-        """An instruction without an operand is replaced only when the load of the old value then
+        """An instruction without an operand is replaced only when the load or the transfer of the old value then
         disappears.  + 0, & $FF … that change nothing are removed."""
         ins = seg.ins[i]
         st, after, lo = seg.state(i), seg._transfer(ins, seg.state(i)), ins.live_out
@@ -653,8 +653,8 @@ class _Optimizer:
             self._delete(ins)
             return True
         if not is_imm(value):
-            # 0 + #>label with the carry clear, 0 | #<label …: the operand itself, as it is written
-            if value != ins.value:
+            # 0 + x with the carry clear, 0 | x …: the operand itself, as it is written
+            if value not in (ins.value, after.mem.get(seg._key(ins, st)), ('v', ins.uid, 'm')):
                 return False
             operand = cast(str, ins.operand)
         else:
@@ -663,7 +663,7 @@ class _Optimizer:
             for k in reversed(range(i)):
                 use, d = use_def(seg.ins[k])
                 if r in d:
-                    if seg.ins[k].op != f'LD{r}':
+                    if seg.ins[k].op not in (f'LD{r}', f'TA{r}', f'TX{r}', f'TY{r}'):
                         return False
                     break
                 if r in use or seg.ins[k].op in BRANCH_FLAG:        # (a call uses every register)
@@ -749,10 +749,15 @@ class _Optimizer:
             if (op in _CHANGES or op in ON_A_OPS and mode in ('imp', 'acc')) and not ins.volatile and self._known_result(seg, i):
                 return True
             # --- store into or change of a variable that nobody reads any more (or a read whose result nobody needs) ---
-            if (mode == 'abs' and ins.key is not None and not use_def(ins)[1] & lo
+            if (mode == 'abs' and ins.key is not None and use_def(ins)[1] & lo <= {'C'}
                     and not _mem_live(ins.mem_out, ins.key) and ins.base not in cast(Routines, self.routines).interrupt_uses):
-                self._delete(ins)
-                return True
+                carry = seg._transfer(ins, st).c
+                if not use_def(ins)[1] & lo:
+                    self._delete(ins)
+                    return True
+                if carry is not None:                   # (only the carry is needed, and it is known)
+                    self._replace(ins, 'SEC' if carry else 'CLC')
+                    return True
             # --- change of a variable to a known value that is already in a register, or 0 ---
             if all(mem_rw(ins)) and not use_def(ins)[1] & lo:
                 # (None for an element, a volatile variable or a result that is not known)

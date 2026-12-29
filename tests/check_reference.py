@@ -207,6 +207,8 @@ def examine(program: Program, folder: Path, headers: Path, variant: str = "defau
     if machine is None:
         if "uninitialized variable" in error:
             return "not yet", ["uninitialized variables (DECL-11)"], 0
+        if "by zero in constant expression" in error and str(reason).endswith("division by zero"):      # known only behind the width (CONST-13)
+            return "same", [str(reason)], 0
         return ("DIFFERENT", [f"rejected by the compiler: {error}, the interpreter: {reason}"], 0) if error else ("undefined", [str(reason)], 0)
     if error:
         return "DIFFERENT", [f"rejected by the compiler: {error}"], 0

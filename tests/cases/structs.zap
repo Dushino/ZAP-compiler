@@ -1525,3 +1525,41 @@ proc main()
     r4 = m[3].s.v
 end
 ;; expect r1 = $1122, r2 = $AA668888, r3 = $01020304, r4 = $0A0B0C0D
+
+;; case values-of-a-list-that-read-the-target-through-a-pointer  rule: STRUCT-8
+; All values are read before the first one is stored.
+struct Point
+    byte x
+    byte y
+end
+Point s = {1, 2}, t = {1, 2}, u = {1, 2}
+byte ^ps = @s.x, ^pt = @t.x
+byte b = 10, r[6]
+proc main()
+    s = {9, ps^ + b}
+    t = {9, b ^ pt^}
+    u = {9, ~b}
+    r[0] = s.x
+    r[1] = s.y
+    r[2] = t.x
+    r[3] = t.y
+    r[4] = u.x
+    r[5] = u.y
+end
+;; expect r = {9, 11, 9, 11, 9, 245}
+
+;; case struct-behind-a-pointer-with-computed-values  rule: STRUCT-15, PTR-3
+struct point
+  byte x
+  word y
+end
+point s, a[2]
+point ^p = @a #zp
+byte b = 5, i = 2, j = 1
+word w = 700
+proc main()
+    s = {-b, ~w}
+    p[i & 1] = {b + 1, w + 1}
+    p[j & 1] = {b + 2, 7}
+end
+;; expect s = {byte 251, word 64835}, a = {byte 6, word 701, byte 7, word 7}

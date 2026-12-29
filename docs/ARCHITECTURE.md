@@ -45,6 +45,7 @@ Source file (.zap)
      ▼
 3. Constant Folding     constfold.py        Folds constant expressions at compile time; x / 8 → x >> 3, x % 8 → x & 7
    & Substitution       constants.py        Values of named constants, enum members, SIZEOF(), LOW() …
+                        algebra.py          Constants of computed expressions: i + 3 - 1 → i + 2, b / 10 < 3 → b < 30
      │
      ▼
 4. Dead Code            dce.py              Removes unreachable statements within procedure bodies
@@ -91,6 +92,7 @@ Output assembly (.s)    ca65 format
 | `symbols.py` | `SymbolTable`, `Symbol`, `SemType`, `StructInfo`, `EnumInfo`, `RoutineSymbol` |
 | `constfold.py` | Constant expression folding; `/` and `%` by a power of two become a shift and a mask |
 | `constants.py` | Values of constant expressions (`eval_const_expr()`), substitution of constants (`subst_const()`) |
+| `algebra.py` | Constants inside of expressions and comparisons that are computed at run time: as few of them as possible |
 | `initializers.py` | Which value of an initializer belongs to which element or field |
 | `dce.py` | Dead code elimination |
 | `jumps.py` | Jumps, branches and labels of the finished code, with and without `-O1` |
@@ -202,9 +204,10 @@ an assignment, an argument, a result, an index, an operand. The width is given b
 state of the generator says it.
 
 `_gen_value()` may give fewer or more bytes than that and returns their number; `gen_value()` extends or shortens them. A binary
-operator is computed in the width of `_computed_width()`: the wanted bytes; all bytes of the operands when the low bytes of the result
-depend on them (`/ % >>`, a `<<` whose count can exceed its type); only those of the operands when the result cannot be longer
-(`_expr_may_overflow()`; `a & b` is not longer than the shorter one of both), see *Expression Width* in the Language Reference. `_gen_binary()` chooses the generator:
+operator is computed in the width of `_computed_width()`: the wanted bytes; all bytes of the operands for `/` and `%`, for `x >> 3` those in which the wanted
+ones of the result begin; only those of the operands when the result cannot be longer (`_expr_may_overflow()`). A sum below a `/ % >>` or in the count of a `<<` can have a carry
+that the result needs: then all is computed in the whole width (`_needs_carries()`), see *Expression Width* in the Language Reference. `_operand_width()` is another question: how
+many bytes of a value can be other than 0 (`a & b` has no more than the shorter one of both, `w >> 8` and `w % 10` have one). `_gen_binary()` chooses the generator:
 
 | Operation | Generator |
 | --- | --- |
@@ -230,9 +233,13 @@ from the code that was actually generated, not from a guess about the expression
 `MATH_STACK` has fixed offsets and is used only when the other operand contains no call;
 with a call the value goes to the CPU stack.
 
-`_wide_operand_bytes()` gives the bytes of a value that is in memory (or known to the linker) as operands, also those of `LOW(x)` … `HIGHW(x)`.
+`_wide_operand_bytes()` gives the bytes of a value that is in memory (or known to the linker) as operands, also those of a value
+that only selects or joins bytes: `_part_of()` is the part of a place that `LOW(x)` … `HIGHW(x)`, `x >> 8`, `x & $FFFF` and combinations of them read, `_merged_bytes()` takes
+the bytes of `hi << 8 | lo`, `x & $FF00`, `b * 256 + c` from both operands when one of each pair is known and decides nothing (`_merged_byte()`). Such values are operands like
+variables: in assignments, sums, comparisons, indices and arguments. `_parts()` lists the places that they read, for the question whether they overlap with the target.
+A condition with a mask looks at the bytes that the mask leaves (`_emit_masked_compare()`).
 `_gen_memory_part()` reads some bytes of an element, a field or data behind a pointer. A volatile value is always read
-completely (VOL-1), except for `LOW()` … `HIGHW()`.
+completely (VOL-1), except for `LOW()` … `HIGHW()` of the variable itself.
 
 Products with a constant are shifts, additions and subtractions (`_multiply_steps()`: 15 x = 16 x - x). With an 8-bit
 result always, with 16 bits as long as they are short enough (`_multiplies_inline()`).
@@ -256,8 +263,8 @@ elements that a loop pointer follows, values behind a pointer in zero page, and 
 computed into `TMP0`. A byte of the destination is stored before the next byte of the sources is read. Therefore
 `_bytes_can_be_moved()` refuses what could overlap (`_may_overlap()`): two parts of one variable whose distance is smaller than the
 value (fields of a union, also behind one pointer; variables at fixed addresses; with an index, the distance is known up to a multiple of
-the element size), the pointer itself as the destination (`p = p^.next`), and a local variable that shares its place with
-the pointer.
+the element size unless it is the same one), a shifted value and a pointer that can point to it (`p^ = w << 8`), the pointer itself as the destination (`p = p^.next`), and a local variable that shares its place with
+the pointer. A copy tries the other direction, too, from the highest byte down (`l = l << 8 | b`).
 
 ### Memory Locations
 
@@ -283,8 +290,15 @@ for `@x` and `p + n` (`_gen_address_ax()`, which asks the hidden pointers of the
 (`_byte_source_operands()`). While the address is computed, a BYTE waits on the stack, a WORD in `TMP2` and a LONG in
 `MATH0`, or also on the stack when the address code uses that place.
 
-Arrays and structs up to 256 bytes do not need a pointer: `_small_element_access()` describes their elements and fields as
-`label + offset, Y` (or X, for a value that needs only A, in zero page or in a loop whose offset is in Y). In a larger array
+The constants of the indices belong to the offset, wherever they stand: `split_index()` takes `(i + 1) * 10 + j` apart into `i * 10 + j` and 10. An index and an
+address have 16 bits, so nothing changes. `a[v - 4]` is `LDY v / LDA a-4,Y`.
+
+An element needs no pointer when an index register can hold the rest: `byte_indices()` adds up the indices of all dimensions without their constants, or with
+them when the sum is below 0 without them (`a[i - j + 3]`). `_range()` estimates the least and the greatest value of every index (from the types, the masks, the
+bounds of the FOR loops), `_range_inside()` uses that a program does not read outside of its array. So this holds for arrays and structs up to 256 bytes and for
+places like `big[i & 15]`. `_small_element_access()` describes such elements and fields as
+`label + offset, Y` (or X, for a value that needs only A, in zero page or in a loop whose offset is in Y); behind a pointer in zero page `_byte_distance()` does the
+same for `(p),Y`, there with the constants in Y. In a larger array
 with elements of 1, 2, 4 or 8 bytes, `_gen_split_index()` leaves the low byte of index × size in Y
 and puts only the high byte into the address in `TMP0` (`yind`); a `byte` index into an array
 of bytes is `label,Y` (`absy`). An address or
@@ -299,6 +313,7 @@ the code emitted since then that it is unchanged.
 | --- | --- |
 | `byte_var = byte_var + imm` | up to 3 × `INC`/`DEC`, else `LDA; ADC #imm; STA` |
 | `word_var`, `long_var` + or - one byte (constant or variable) | `INC; BNE; INC …` or `LDA; CLC; ADC b; STA; BCC; INC …` (`_emit_step`) |
+| `word_var` + or - 256 or 512, a pointer moved by as many bytes; `long_var` + or - 256, 65536, 16777216 | only the bytes above the zeros: `INC word_var+1`, `INC long_var+2; BNE; INC long_var+3` |
 | `pointer + imm` | the same, or both bytes when the distance is longer than 255 (`_emit_add_const`) |
 | `var = var << N` (byte, N=1) | `ASL addr` (1 instr) |
 | `var = var << N` (word) | N × `ASL addr; ROL addr+1` |
@@ -320,7 +335,6 @@ the program needs:
 | `MUL8_A`, `MUL16_8_A`, `MUL16_AX`, `MUL32` | unsigned multiplication (`_A`, `_AX`: the right operand is in A or A/X) |
 | `DIV8_A`, `DIV16_8_A`, `DIV16_AX`, `DIV32` | unsigned division |
 | `MOD8_A`, `MOD16_8_A`, `MOD16_AX`, `MOD32` | modulo |
-| `NEG32` | 32-bit negation |
 | `LSHIFT32` / `RSHIFT32` | 32-bit shifts of MATH0, the count is in Y |
 | `COPY_BYTES16` | Byte copy; TMP4/TMP4+1 = 16-bit count, for blocks > 256 bytes |
 | `MEMCMP` | comparison of structs |
@@ -600,12 +614,12 @@ and tests for zero work byte by byte: `_wide_operand_bytes(walking=True)` return
 element that a pointer follows, `_place_operands()` loads the registers and `_walk()` emits the `INY` or
 `DEY`. Comparisons of such elements work the same way (`_emit_wide_relational_branch()`).
 
-Small arrays with a BYTE index have only a `LoopOffset` (a `LoopPointer` with `page` 0 and no address):
-`_plan_small()` decides by the estimated cycles, with -O1 under the assumption that the offset stays in Y.
-`_emit_index_to_reg()` asks `offset_of()` before it computes a product. `split_index()` moves a constant from the
-index of a small array to the address, `label + c × size,Y`, also outside of loops: always for `i + c`; for `i - c` only when
-`i × size` fits into the register (`ForRange.top`); in zero page `c × size` is at most `_ZP_DISTANCE`, so that the address stays there. Pointers without a place in zero page are
-not used, an offset can be outside of it.
+Elements that an index register reaches (see [Memory Locations](#memory-locations)) have only a `LoopOffset` (a `LoopPointer` with `page` 0 and no address):
+`_plan_small()` decides by the estimated cycles, with -O1 under the assumption that the first index of a statement stays in Y and the second one in X. Pointers with an
+offset and these elements share it (`_follower()`): `ta[i + d].y = la[i + 60] - ws[i]` has `i * 4` in Y for ta and la.
+A place without an index (`poke($0600, x)`, on a 65C02 also `p^` with one byte: `LDA (p)`) leaves Y alone, every other access behind a pointer needs it.
+`_waiting_index()` asks `offset_of()` before a product is computed. `ForRange.low` and `ForRange.top` are the limits of the variable for `_range()`. Pointers without a
+place in zero page are not used, an offset can be outside of it.
 
 In the code, `_gen_location()` asks `LoopCodegen.location()` first, so loads, stores, compound
 assignments, fields and addresses all use the pointers. The address of a `PEEK` or `POKE` is taken apart by `analyse_address()`, for the
@@ -678,7 +692,14 @@ Enums are parsed as `EnumDecl` nodes. `sema.analyze_enum()` keeps the values of 
 
 Places that need a constant (const, enum value, array size, address, CASE label) use the single evaluator `constants.eval_const_expr()`. It shares the operators with `constfold.py` and also knows `SIZEOF`, `LOW`, `HIGH`, `LOWW` and `HIGHW`.
 
-Constants are computed exactly. `IntLiteral.width` keeps the width of the operands for a negative result, `IntLiteral.complement` marks the result of `~`, whose higher bits are ones in every width. `/`, `%` and `>>` of a negative number depend on the width of the whole expression (CONST-13): their value is a `Pending`, which `value_in()` computes when the width is known. A comparison, `!`, `&&`, `||` and `LOW()` … ask for it in their own width, a place (`eval_const_expr()`, `CodeGen.folded(expr, width)`) in its width or in that of the widest operand. A `Pending` part of a larger expression is computed at run time. Both ways give the same value, because everything that is computed with a `Pending` value wraps in the width of the expression; only for a whole value (`whole=True`) an overflow is an error.
+`CodeGen.folded()` gives every expression that is computed at run time to `Algebra.collected()`. It computes all that needs only constants: the parts of a sum in any
+order (`w + 100 + j + 200` → `w + j + 300`, `10 - (i + 3)` → `7 - i`, `(i + 1) * 10 + 5` → `i * 10 + 15`, `~x` is `-x - 1`), products, quotients, shifts and masks behind each
+other (`i / 3 / 5` → `i / 15`, `(b & $F0) >> 4` → `b >> 4`). All operations of an expression are computed modulo 2^W (EXPR-3), so the order does not matter; W must not
+change, so the new constant keeps the width of the widest one that it replaces, and the expression stays as it is when that is not possible. `Algebra.compared()` moves the
+constants of a comparison to its other side: `i + 3 == 10` → `i == 7`, `b / 10 < 3` → `b < 30`, `b / 10 == 3` → `b - 30 < 10`, `b >> 4 == 3` → `(b & $F0) == $30`,
+`b * 3 == 9` → `b == 3`; `(b & 4) == 1` is never true. There is one form of a negation: `-x` is `0 - x`, `a + x * -3` is `a - x * 3`. `generated_tests/algebra/algebrafuzz.py` compares the values before and after with an evaluator of its own.
+
+Constants are computed exactly. `IntLiteral.width` keeps the width of the operands for a negative result, `IntLiteral.complement` marks the result of `~`, whose higher bits are ones in every width. `/`, `%` and `>>` of a negative number depend on the width of the whole expression (CONST-13): their value is a `Pending`, which `value_in()` computes when the width is known. A comparison, `!`, `&&`, `||` and `LOW()` … ask for it in their own width, a place (`eval_const_expr()`, `CodeGen.folded(expr, width)`) in its width or in that of the widest operand. A `Pending` part of a larger expression gets its value from the code generator, which knows the width in which the part would be computed at run time (`CodeGen._constant_part()`); only one that divides by 0 stays in the program. All ways give the same value, because everything that is computed with a `Pending` value wraps in the width of the expression; only for a whole value (`whole=True`) an overflow is an error.
 
 ## Names in ASM Blocks
 

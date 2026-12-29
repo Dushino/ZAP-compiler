@@ -122,7 +122,7 @@ def all_checks() -> list[Check]:
         Check("faults", "condition4", [[PY, "tests/measure/measure.py", "faults", "--suite", "cases", "--count", "{count}", "--seed", "{seed}"]],
               quick=40, count=300, judge=judge_faults),
         *(Check(f"random-{profile}", "condition5", [[PY, "tests/check_reference.py", "--random", "{count}", "--seed", "{seed}", "--profile", profile]],
-                quick=25, count=250) for profile in ("all", "loops", "switch", "flow", "parts")),
+                quick=25, count=250) for profile in ("all", "loops", "switch", "flow", "parts", "algebra", "bytes")),
         Check("random-constants", "condition5", [[PY, "tests/check_reference.py", "--random", "{count}", "--seed", "{seed}", "--profile", "constants"]],
               quick=2000, count=20000),
         Check("statements", "condition5", [[PY, "tests/check_statements.py", "--count", "{count}", "--seed", "{seed}"]], quick=1000, count=0),
@@ -132,6 +132,7 @@ def all_checks() -> list[Check]:
         Check("smallzp", "condition6", [[PY, "smallzp.py"]], cwd=flow),
         Check("docs", "docs", [[PY, "generated_tests/docs/check_docs.py"]], quick=0),
         Check("directives", "docs", [[PY, "generated_tests/directives/check_directives.py"]], quick=0),
+        Check("algebrafuzz", "fuzzers", [[PY, "generated_tests/algebra/algebrafuzz.py", "{seed}", "{count}"]], quick=200, count=2000),
         Check("asmfuzz", "fuzzers", [[PY, "asmfuzz.py", "{seed}", "{count}"]], cwd=flow, quick=1000, count=6000),
         Check("fuzz", "fuzzers", [[PY, "fuzz.py", "{seed}", "{count}"]], cwd=flow, quick=60, count=600),
         Check("loopfuzz", "fuzzers", [[PY, "loopfuzz.py", "{seed}", "{count}"]], cwd=flow, quick=60, count=600),
@@ -147,6 +148,7 @@ def all_checks() -> list[Check]:
         Check("argcombo", "matrices", [[PY, "argcombo.py"]], cwd=combo),
         Check("ptrcombo", "matrices", [[PY, "ptrcombo.py"]], cwd=combo),
         Check("indexcombo", "matrices", [[PY, "indexcombo.py"]], cwd=combo),
+        Check("indexcombo-constants", "matrices", [[PY, "indexcombo.py", "--constants"]], cwd=combo),
         Check("namecombo", "matrices", [[PY, "namecombo.py"]], cwd="generated_tests/names"),
     ]
     for name, options, env in [("expressions", [], {}), ("truth", ["--truth"], {}), ("truth-1", ["--truth"], {"COMBO_VARS": "1"}),
@@ -172,7 +174,7 @@ def compiler_version() -> str:
 
 # Where the seeded checks go on, and the random programs of every version of the compiler.
 def load_state() -> dict:
-    """A run without a stored state starts at a seed that depends on the day, so that runs of CI try other programs."""
+    """A run without a stored state starts at a seed that depends on the day, so that every machine tries other programs."""
     if STATE.is_file():
         return json.loads(STATE.read_text(encoding="utf-8"))
     return {"next": {}, "random": {}, "start": datetime.date.today().toordinal() % 997 * 1000 + 1}

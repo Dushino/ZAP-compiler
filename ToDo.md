@@ -144,6 +144,50 @@
 - [x] (DONE 2026-12-13: `_place_operands`, test 345; new matrix `generated_tests/flow/loopmix.py`) **Invalid assembly in loops over WORD arrays** (since the loops over WORD/LONG/struct arrays, 2026-12-13; loopfuzz 5200461, 5200527): `wb[c + d] = ta[c].x | wa[c]` in a FOR loop: three elements with three different offsets need three index registers, and the internal operand `(p)@(...)` gets into the code: `STA (_MAIN$FOR_PTR_16)@('_MAIN$C', …)+0`
 - [x] `loopfuzz.py`: errors put into the new code on purpose must be found. The first version of the test missed 8 of 12 — DONE 2026-12-13: directed loops; all that make the code wrong are found (one of them by test 342)
 
+## Values and code that nobody uses (requested by the user, 2026-12-28)
+
+Example of the user, `test_a()` of benchmarks.zap: behind `FOR I=1 TO 501 … end` the program stores the last value of `I` (`LDA #$F5 / STA _TEST_A$I / LDA #$01 / STA _TEST_A$I+1`),
+although nothing reads `I` until the end of the routine. Question of the user: can the compiler follow whether a local variable is used between the assignment and the end of its
+routine? Yes: this is liveness, computed from the end of the routine to its beginning.
+
+What there is today (tried 2026-12-28 with one small routine for every kind):
+
+- `-O1` has it already for the registers and the memory (`regopt.global_liveness()`): stores into locals that nobody reads go, also in branches, in loops, for elements of a local array
+  and for the parameters. In `test_a()` it gives up: `finish()` ends with `getchar()`, which jumps to the handler of the keyboard with `PHA / PHA / RTS`
+  (lib/atari/atari_stdio.zap), and a routine with an unknown target "reads every variable" (`Routine.give_up()`: `odd` sets `wild`). So every caller of `getchar()` loses the optimisation.
+- Without `-O1` only `x = 1 / x = 2` right behind each other (`_elim_dead_stores()`); every other dead store stays, with the computation of its value.
+- With `-O1` the store goes, but not always the computation in front of it (`ASL A / ASL A / RTS`, `ASL A` in a loop: A could be a result), and never a call of a routine without
+  effects whose result is not used.
+- A global variable that is only written keeps its place and its stores; a parameter that the routine never reads is still loaded by its callers.
+
+Proposal, in this order (every step is useful alone):
+
+- [ ] Step 1, `-O1`: code with an unknown target (`PHA / PHA / RTS`, `JMP (vector)`) reads only what it can know: variables whose address is taken (`code.taken`, as for a `JSR` to a
+      fixed address today), variables with a name for others (exported, `#KEEP`, in an ASM block) and what the routines with a taken address read. The locals of the callers stay out of it.
+      Solves the example, for all programs that call `getchar()`
+  - [ ] (bug, found 2026-12-28 while preparing step 1) `-O1`: `jsr $E459` counts only with changes of variables whose address is taken; code at a fixed address can also call a
+        procedure of the program whose address it was given (a vector of the operating system): `g = 1 / jsr $0600 / n = g` stored 1, although the handler behind `$0600` had set
+        `g = 7`. The same set as for an unknown target: also what the routines with a taken address read and write
+  - [ ] (idea, 2026-12-28) `-O1`: V counts as needed up to the next call of unknown code (`outside`: all registers and flags), so `TYA / CLC / ADC #2 / TAY` stays in `GRAPHICS()` of atari_stdio.zap
+        when no `ADC` follows in the program. V that generated code leaves means nothing to anybody
+  - [ ] (idea, 2026-12-28) `-O1`: every name in an `asm` block counts as a variable whose address is used (`Code.taken`), also in `lda _CIO$ADR`; only `#<`, `#>`, data and macros use an address.
+        A local that shares its place with such a one is stored in front of every call of the operating system (`STX _TEST_D$B`)
+  - [ ] (idea, 2026-12-28) `-O1`: a call counts as reading every variable that the routine mentions, also one that it writes first: a store into a local that shares its slot with a local of
+        the routine stays (`STX _TEST_D$B` in front of `JSR _FINISH`). What a routine reads before it writes it would be enough (`Routine.looks_at`)
+- [ ] Step 2, both with and without `-O1`: liveness of the scalar locals and parameters in the AST, one walk from the end of a routine to its beginning (loops until nothing changes; `break`,
+      `continue` and `return` with their targets), in front of the code generation. An assignment to a variable that is not live behind it is left out together with the computation; when the
+      value has an effect (a call, a volatile variable, a port, `peek()`), only the store goes. Replaces `_elim_dead_stores()`
+  - Not for: `static`, `volatile`, `#KEEP`, a taken address (`@x`), a name in an ASM block (DECL-15), variables that an interrupt handler or a recursive call reads
+    (`write_analysis.py` knows them)
+- [ ] Step 3: the loops ask the same analysis: no last value of the variable behind a `for` loop (`_gen_countdown()`, `ForRange.final`) when it is not live there, and a variable with
+      no access left gets no place
+- [ ] Step 4: global variables that are only written (not exported, no `#KEEP`, address not taken, not in an ASM block, not volatile): the stores and the variable go, as in step 2
+- [ ] Step 5: a call whose result is not used and whose routine has no effect goes; a parameter that is never read is not loaded by the callers (not for routines with a taken address or
+      with an exported name)
+- [ ] Tests: cases with `;; code` for what goes and for everything that has to stay (list of step 2); a warning "value is never used" would be possible with the same analysis (decision
+      of the user). The cases, `check_reference.py` and the matrices compare the global and static variables at the end of a program, nearly all of them only written: steps 1 to 3
+      do not touch them, step 4 needs a switch for the tests that keeps them (as if every global variable had `#KEEP`)
+
 ## One name = one identifier, private names of modules (found in the BIOS, user decision 2026-12-19)
 
 Rules of the user: in one module a name belongs to one identifier (enum, struct, union, variable, constant, proc, func), also
@@ -1066,8 +1110,87 @@ With `--count 40 --seed 2` and `--seed 3` (73 700 programs):
     constant is computed in 16 bits, the high word is 0 (EXPR-3: 32 bits, -1 is $FFFFFFFF)
 - [x] (DONE 2026-12-27: `pointers.zap:sums-with-the-distance-of-two-variables`) (found 2026-12-27 while looking at the item above; older than part 1) `(@x - @y) - (@z - @y)`: the linker gets `_X-_Y-_Z-_Y`, without parentheses
 - [x] (DONE 2026-12-27: `pointers.zap:distance-computed-from-the-address-of-a-routine-in-a-byte`) (found 2026-12-27 by the same programs) The interpreter: `b = @main + p - @arr` is computed from the address of a routine, too (TYPE-9)
-- [ ] (idea 2026-12-27, no bug) `a[v - 4]` with a volatile variable, an element or a field as the index: `LDY v` / `LDA a-4,Y` as for a plain variable, instead of
+- [x] (DONE 2026-12-28: `algebra.py`, `split_index()`, `_wide_operand_bytes()`; PROGRESS.md) (idea 2026-12-27, no bug) `a[v - 4]` with a volatile variable, an element or a field as the index: `LDY v` / `LDA a-4,Y` as for a plain variable, instead of
     `INY` / `DEY` or the sum in A: `_small_element_access()` moves a constant into the address only for a plain variable
+  - The user likes the idea (2026-12-28) and wants it in general: **where constants take part in a computation, the compiler does that part, not the program**.
+  - [x] (found 2026-12-28 with one procedure for each of 126 accesses) Outside of loops the constant of an index is added at run time nearly everywhere: `wa[i - 1]`,
+        `ps[i + 1].k`, `g[i - 1][j]`, `big[v - 4]` (15 instructions instead of 3), `a[w - 4]`, `a[(i & 7) + 5]`, `a[get() + 3]`, `a[i + j + 3]`, `a[(i + 1) << 2]`,
+        `a[(i - 1) * 10 + j]`, `q[i + 1]` and `pp^.f[i - 1]` behind a pointer. The constant belongs into the address (`_analyse_location()`)
+  - [x] (found 2026-12-28 with one procedure for each of 145 statements) Constants in other expressions, computed at run time:
+    - [x] sums with several constants: `i + 3 - 1`, `w + 100 + j + 200`, `(w + 5) - 5`, `10 - (i + 3)`, `-(i - 3)`, `(i + 1) * 10 + 5`, also as arguments and offsets of pointers
+    - [x] products, quotients, shifts and masks behind each other: `i * 2 * 3`, `i / 3 / 5` (two divisions), `(i & 15) & 7`, `i ^ 5 ^ 3`; masks that change nothing:
+          `(b >> 4) & 15`, `(b & $F0) >> 4`
+    - [x] comparisons: `i + 3 == 10` (is `i == 7`), `10 - i == 3`, `~i == 3`, `i >> 4 == 3`, `i / 10 < 3` (is `i < 30`, without a division), `w - w2 == 0`
+    - [x] addresses of `peek()` / `poke()`: `w + 300`, `w + i - 1`, `w + 5 + i`, `$D000 + i * 2`
+    - [x] 0 + x and 0 | x in the bytes of `i * 256 + j` and `(i << 8) | j`: `LDA #0 / CLC / ADC j`
+    - [x] (found 2026-12-28 while writing the cases) comparisons of quotients whose result is known (`b / 10 > 25`), with one value (`b / 10 == 3`: `b - 30 < 10`) and of
+          products with an odd constant (`b * 3 == 9`) still divide or multiply
+  - [x] (found 2026-12-28 by the speed of `tests/programs/loopmix-*`: up to 27 % slower) Elements of large arrays that need no pointer any more (`la[i + 60]` in
+        `for i = 3 to 14`) did not share the hidden offset of a pointer beside them: the statement was no longer computed byte after byte (`_waiting_index()`,
+        `_follower()`, `_gain_of_offset()`)
+  - [x] (found 2026-12-28 by random programs) `check_reference.py` called it a difference when the compiler finds a division by 0 in a constant whose value depends on the
+        width (`w * (30 % (100 / -300))`) and the interpreter finds it at run time
+  - [x] (found 2026-12-28 while looking at the planted faults of `algebra.py`) `b * -3` in 16 bits is a product with 65533: 15 shifts and three additions (about 70 bytes)
+        instead of `-(b * 3)`; `w * -15` calls `MUL16`
+  - [x] (found 2026-12-28) `-x` is longer than `0 - x` (`w = -w`: 22 instead of 17 bytes, `l = -l`: a call of `NEG32` and 8 needless copies): two ways for the same value.
+        `algebra.py` makes `0 - x` of it, `_gen_long()` takes `NEG32` for a computed value without a place
+  - [x] (found 2026-12-28) 32 bits: the left operand of `5 - l * 3`, `l2 - l * 3`, `1000 / (l + l2)` is copied to `MATH0` and `MATH_STACK` although it can stay where it is
+        (as with 16 bits, `_gen_operands()`), `(l + l2) * 5` copies `l` to `MATH0` before the addition
+  - [x] (found 2026-12-28 with a scan of the code of all cases and programs for `LDA #a` / `op #b`) `l = w >> 1` shifts the bytes above `w`, which are 0; `(l & $FF) == 3` compares
+        `#$00` with `#$00` three times (a comparison needs only as many bytes as its operands can have); `AND #$FF`; `l *= 1` and `w = w & $FFFF` copy a variable to itself
+  - [x] (found 2026-12-28 with a case for a planted fault) Values that only select bytes are computed: `b = w >> 8` loads both bytes and clears X, `(w >> 8) == 3` compares
+        two bytes, `l >> 16` copies all of `l`, `b << 8 | c` goes through A and X, `if w & $8000` computes 16 bits and tests both bytes, `(w & $FF00) == $300` too.
+        `_wide_operand_bytes()` has to know shifts by whole bytes, masks of whole bytes and values made of bytes, `_emit_truth_branch()` only the bytes of the mask that are not 0
+  - [x] (found 2026-12-28) `(b & 4) == 1` and `(b | 1) == 2` can never be true: known to the compiler. The same for constants that the value cannot reach (`(w & $FF) < 300`,
+        `b >> 4 > 15`), and `w < $300` compares a low byte that does not matter
+  - [x] (found 2026-12-28 while looking at the code of the item above) A shift to the right by a constant works with all bytes of the value: `b = l >> 20` copies `l` to `MATH0` and
+        calls `RSHIFT32`, `(l >> 9) & 7` shifts three bytes, `(w >> 4) & $F` both bytes of `w`. The count, the mask and the number of bytes that are wanted say which bytes matter
+  - [x] (found 2026-12-28 by the new random programs of the profile "bytes", all three in the changes of this day) `lap.w[1] = lap.l << 8 | (m << 16 | lap.s.v)` in a union: a
+        byte was read after it had been overwritten; `w = (l >> 8) * 3` lost the high byte; `255 - (b + $FFFFFFFF)`: internal error, the sum of the constants has more than 32 bits. Later that day: `pw^ = wa[i] << 8` when
+        pw points to that element, `b * (~256 << 255)` (264 bits, allowed for the complement), and by the matrix `shift` `(b >> (b + c)) - w`, whose count needs 16 bits
+  - [x] (found 2026-12-28 by random program 61092; my own regression of the same day) `la[i] += pb[f(b)]`, `la[i] |= (pb + (pw - @wa[0] & 1))^`: the index of `la` waits in X while
+        the distance behind `pb` is computed, which uses X, too, or calls a routine (`_place_operands()`)
+  - [x] (DONE 2026-12-28: `_MAX_JOINS`, `check_cli.py`: `long-sums-in-time`) (found 2026-12-28 by `check_damage.py` with a time limit; my own regression of the same day) A sum of 300 variables is compiled in 12 s instead of 0.4 s: `_merged_bytes()` searches the
+        whole rest of the expression at every addition. Nothing in the tests notices a slow compiler
+  - [x] (found 2026-12-28 by the user: test E of benchmarks.zap needs 35 instead of 34 jiffies; my own regression of the same day) `while k <= max - 1` in the sieve compares the high byte
+        in A (`k >> 8 < $20`), not in X, where the next pass can use it: `LDA k+1` instead of `TXA`. `make tests` has no sieve: a case with the inner loop of test E
+  - [x] (found 2026-12-28 by random program 62025 of the profile "bytes"; older than this day) `u.w[2] = u.s.v >> 16` in a union with v at an odd offset: the low byte is written over the
+        high one before that is read: `_emit_wide_shift_assign()` looks for overlapping bytes only in the first two of the four bytes of v
+  - [x] (found 2026-12-28) A constant whose value depends on the width of the expression around it (`w + 5 / -3`, `l + (-5 >> 1)`: CONST-13) is computed at run time, with
+        a call of the division
+  - [x] (found 2026-12-28) `measure.py faults --count 0` ends with "the probes change the code": a probe asks for the label of constant data before the program does, so that the labels
+        have other numbers; `_multiply_steps()` keeps its results and must not be in `PURE`
+  - [x] (found 2026-12-28 by the planted faults that nobody noticed, 293 of 13132, nearly all in the code of this day) Go through all of them: a case, a simpler compiler or a reason in
+        `harmless.lst`. Found that way until now:
+    - [x] my own regression of the same day: `a[b * c * d + 5]`, `t[b * c + 600]` read a wrong element when the sum passes 65536 (`13 * 71 * 71 + 5` is 2): `_range_inside()` answers
+          "0 to 65535" when it knows nothing, and 0 as the least value counts as proof that the index fits into 8 bits
+    - [x] `((b + c) >> 1) & 127` in 32 bits is computed in 16 bits: `_low_bytes_shifted()` leaves out only bytes above the type of the operand, not those above its low bytes
+    - [x] `NEG32` (0 - x with a computed x that has no place) makes the code longer and slower than the subtraction from 0 byte after byte
+    - [x] `poke()` / `peek()` at a constant address counted as an access that needs Y when a loop is planned; a hidden pointer for `@ps[i]` of a small array costs more than it
+          saves
+    - [x] `p += 256`, `w -= 512`, `l += 65536`: `LDA p+1 / CLC / ADC #1 / STA p+1` instead of `INC p+1`
+    - [x] a compiler that keeps what it knows about `p^` when p changes was not noticed (`x = p^ / p += 256 / y = p^`, -O1)
+- [x] (DONE 2026-12-29; bug 2026-12-28, found by the matrix `reference-truth-leaves` of `make certify`, a regression of this work) `(sb[f(1)] >> 8) == 0`: the value is always 0, and the call in the
+      index is left out together with the element (a comparison whose result is known asked only whether the element is an operand in memory). `sb[f(1)] >= 0` and `sb[f(1)] > 65535` had
+      this bug before; two cases, `check_statements.py effects` (new group, 1287 of 13860 programs showed it).
+- [ ] Ideas of this work, no bugs:
+  - [ ] (idea 2026-12-28, no bug) `x.n += 1`, `ww[1] += 1`, `ww[i] += 1`, `bb[i] -= 1`: `LDA / CLC / ADC #1 / STA` with a carry into the next byte; only a plain variable gets
+        `INC`. A place that the linker knows needs `INC x+6` (`INC / BNE / INC` for a word), an element with its index in X `INC _BB,X` (7 instead of 13 cycles)
+  - [ ] (idea 2026-12-28, no bug) `@g[i][j]` and `q = @ps[i]` of a small array: the distance is computed in 16 bits although it fits into 8 (index in A, then `+ <label`)
+  - [ ] (idea 2026-12-28, no bug) `sa[i].data^` and `g[i]^` (the first element of an array field or of a row) compute an address, `sa[i].data[0]` uses an index register:
+        `_take_apart()` takes only the name of an array apart
+  - [ ] (idea 2026-12-28, tried) -O1: `LDX m` of a value that is already in X, only for N and Z: `CPX #0` (1 cycle and with an absolute address 1 byte less, when the carry
+        is not needed). -0.07 % bytes in the cases (recursion), but `older-351` gets longer: `asm_flow.py` takes the register of a loop from the loads and does not know `CPX #0`
+  - [ ] (idea 2026-12-28, no bug) A mask with a zero byte (`w & 256`) loads that byte in A/X: `LDA w / AND #$00`
+  - [ ] (idea 2026-12-28, no bug) -O1: `STA MATH0` … `LDA MATH0` / `STA MATH_STACK` of a value that is not needed in `MATH0` any more: store it into its last place at once
+- [ ] (found 2026-12-28 by the user: failed runs on GitHub)
+  - [x] (DONE 2026-12-28: `check_docs.py`, `liquid_tags()`) Pages: the website is not built since 2026-12-20: Liquid takes `{{1, 2}` in docs/ERROR_MESSAGES.md for a variable. `check_docs.py` has to find `{{` and `{%` outside of
+        `{% raw %}`
+  - [x] (DONE 2026-12-28: the scope stands in front of its call) Tests: `asm:depth-of-the-stack-in-a-routine-called-at-the-end-of-another-one` uses a scope of ca65 before its definition; ca65 2.19 of Ubuntu (it calls itself 2.18) rejects that,
+        the newer one on the machine of the user accepts it. So do the 5 programs of `check_invariance.py` made of it, and `measure.py faults` cannot begin
+  - [x] (DONE 2026-12-28) `check_damage.py` does not find the line in the messages of that version (`x.s(36): Error`, not `x.s:36: Error`): 7 programs called failed
+  - [x] (DONE 2026-12-28, decided by the user: `make certify` runs locally, `certify.yml` is deleted; `test.yml` checks the documentation, too) Certify: never finished, the job ends
+        after 5 h 55 min
 - [x] (DONE 2026-12-28; the job proves itself after the next push) (found 2026-12-28 while preparing a Windows job of `test.yml`: nothing of the new test base was ever tried there; read and simulated here with the code page
     1252, line ends of Windows and processes that are not forked)
   - [x] (DONE: `compiler._use_utf8()`, `check_cli.py`: `output-with-a-code-page-of-windows`) The compiler: the listing on the standard output (no `-o`) ends with "UnicodeEncodeError" when a comment has a character that the code page of a pipe or a file

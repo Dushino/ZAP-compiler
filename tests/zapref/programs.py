@@ -7,7 +7,9 @@ if, switch, while, repeat, for, break and continue, local variables without a va
 Profiles (step 16) give some parts more weight: "loops" (loops over large arrays with byte and word counters, the hidden
 pointers of codegen_loops.py; earlier loopfuzz.py), "switch" (large switch statements: jump tables, ranges, sparse labels,
 fall-through, every selector; earlier switchcombo.py), "flow" (deeper branches and loops with calls; earlier fuzz.py), "parts" (many short
-statements whose operands are mostly low(), high(), loww(), highw() of values with every width: high() of a byte is 0 without being a constant).
+statements whose operands are mostly low(), high(), loww(), highw() of values with every width: high() of a byte is 0 without being a constant),
+"algebra" (many short statements with several constants in one expression, comparison, index or address: algebra.py), "bytes" (values that select or
+join bytes: w >> 8, l & $FF00, b << 8 | c, also of places that overlap or that the statement writes itself).
 "constants" makes programs of another kind: one constant expression in one of the places that a constant can have."""
 import random
 
@@ -39,6 +41,16 @@ union Parts
     word w[2]
     byte b[4]
 end
+struct Behind
+    byte first
+    long v
+    word w
+end
+union Overlap
+    long l
+    word w[3]
+    Behind s
+end
 const byte KB = 7, KN = -5
 const word KW = 1000, KZ = 0
 const long KL = 70000
@@ -58,6 +70,9 @@ Point list[4] = {{1, 2}, {3, 400}, {5, 60000}, {255, 8}}
 Item one = {4, 90000, {6, 700}, {1, 2, 3}, @wa[1]}
 Item items[2] = {{8, 5, {10, 11}, "ab", @wa[0]}, {12, 13, {14, 15}, {16, 17, 18}, @wa[2]}}
 Parts mix = {$11223344}
+Overlap lap = {.w = {$1234, $5678, $9ABC}}
+volatile word vw = $4321
+volatile long vl = $87654321
 byte ^pb = @ba[1]
 word ^pw = @wa[1]
 long ^pl = @la[0]
@@ -106,7 +121,7 @@ ARITHMETIC = ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"]
 LOCALS = ["byte lb", "word lw", "long ll"]          # without a value: a statement that reads them first breaks DECL-11
 STEPS = 6_000                                       # statements of the interpreter: a longer program does not end (and needs too many cycles)
 COMPARISONS = ["==", "!=", "<", ">", "<=", ">="]
-PROFILES = {"all": 40, "loops": 12, "switch": 20, "flow": 30, "parts": 60, "constants": 0}     # profile → statements of main(); 0: see constant_program()
+PROFILES = {"all": 40, "loops": 12, "switch": 20, "flow": 30, "parts": 60, "algebra": 60, "bytes": 60, "constants": 0}     # profile → statements of main(); 0: see constant_program()
 
 
 class Generator:
@@ -229,11 +244,93 @@ class Generator:
                           f"{target} = big[{self.part()} & 511]", f"big[{self.part()} & 255] = low({self.part()})", f"{target} = fl({self.part()}, low({self.part()}))",
                           f"{target} = fw({self.part()})", f"p1 = make(low({self.part()}), {self.part()})", f"switch {self.part()} case 0 counter += 1 end"))
 
+    # A constant of the profile "algebra".
+    def factor(self) -> str:
+        """Mostly a small one."""
+        return self.pick("1", "2", "3", "4", "5", "8", "10", "15", "16", "100", "127", "128", "200", "240", "255", "256", "300", "1000", "$8000", "$FF00", "65535", "65536",
+                         "70000", "KB", "KN", "KW", "-3", "Mode.SLOW")
+
+    # An expression with one or two values and several constants.
+    def chain(self) -> str:
+        """Every operation is in parentheses, or the text is read from left to right."""
+        text = self.pick(*BYTES, *BYTES, *WORDS, *LONGS, "ba[b3 & 3]", "wa[b3 & 3]", "fb(b1)", "pw^")
+        for _ in range(self.random.randint(1, 4)):
+            op = self.pick("+", "+", "+", "-", "-", "-", "*", "/", "/", "%", "&", "&", "|", "^", "<<", ">>", ">>")
+            n = (self.pick("2", "3", "5", "8", "10", "16", "100", "256", "300") if op in "/%" else
+                 self.pick("1", "2", "3", "4", "7", "8", "9", "16") if op in ("<<", ">>") else self.factor())
+            k = self.random.randrange(12)
+            text = (f"{self.pick('-', '~')}({text})" if k == 0 else f"({n} {op} {text})" if k < 4 and op in "+-*&|^" else
+                    f"({text} {self.pick('+', '-')} {self.pick(*BYTES, *WORDS)})" if k == 4 else f"({text} {op} {n})")
+        return text
+
+    # An index in 0 .. limit - 1 with constants that the address can take.
+    def distance(self, limit: int) -> str:
+        """limit: at least 100.  In several forms: a byte or a word, with a factor, subtracted, two of them."""
+        value, k = self.pick(*BYTES, *WORDS), self.random.randrange(1, limit - 80)
+        more, scale = self.random.randint(0, 20), self.pick("2", "3", "4")
+        return self.pick(f"({value} & 63) + {k + more} - {more}", f"({value} & 63) - {more} + {k + more}", f"{k + 63} - ({value} & 63)", f"(({value} & 15) + 1) * {scale} + {k} - 1",
+                         f"({value} & 31) + {k} + (b3 & 31)", f"{k + 40} + (b3 & 31) - ({value} & 31)", f"({value} & 63) + {k} / 2", f"(b3 & 3) + {more} + {k} - 1")
+
+    # A statement of the profile "algebra".
+    def algebra_statement(self) -> str:
+        """Assignments, comparisons with constants, elements, pointers, peek and poke."""
+        compared = f"{self.chain()} {self.random.choice(COMPARISONS)} {self.factor()}"
+        if self.chance(0.2):
+            compared = f"{self.pick(*BYTES, *WORDS)} {self.pick('/', '/', '>>')} {self.pick('1', '2', '3', '4', '5', '10', '13')} {self.random.choice(COMPARISONS)} {self.random.randrange(130)}"
+        target = self.pick(*BYTES, *WORDS, *LONGS, "wa[b3 & 3]", f"big[{self.distance(600)}]", f"far[{self.distance(200)}]", f"(pb + {self.pick('b3', 'c2')} - 1)^")
+        source = self.pick(f"big[{self.distance(600)}]", f"far[{self.distance(200)}]", f"(@big + {self.distance(600)})^", f"peek(@big + {self.distance(600)})",
+                           f"peek({self.pick('c2', 'b3')} + 3 + @big - 1)", f"list[(b3 & 1) + 3 - {self.pick('1', '2', '3')}].y", f"grid[(b3 & 1) + 1][(b4 & 1) * 2 + 1]")
+        k = self.random.randrange(16)
+        return (f"{target} = {self.chain()}" if k < 5 else f"{target} {self.pick('+', '-', '&', '|', '^', '*')}= {self.chain()}" if k < 7 else
+                f"if {compared} counter += 1 end" if k < 9 else f"{target} = {compared}" if k < 11 else f"{target} = {source}" if k < 14 else
+                self.pick(f"poke(@big + {self.distance(600)}, low({self.chain()}))", f"{target} = {source} + {self.chain()}",
+                          f"for c2 = {self.pick('1', '5', '9')} to 20 {target} = {self.pick('big[c2 * 3 + 7 - 5]', 'far[c2 * 2 + 100 - 1]', 'peek(@big + c2 * 5 + 300)')} + c2 end"))
+
+    # A value of the profile "bytes".
+    def joined(self, target: str, depth: int) -> str:
+        """Shifts and masks of whole bytes (some of them are not), joined with | ^ + &; target: also a value."""
+        if depth <= 0 or self.chance(0.1):
+            return self.pick(target, target, *BYTES[:4], *WORDS[:4], *LONGS[:4], *WORDS, *LONGS, *self.WHOLE, "pb^", "fw(3)", "fb(b1)", "(w1 + w2)",
+                             "(l1 + l2)", "l1 * 3", "$FF", "$FF00", "$12345678", "KN")
+        k = self.random.randrange(16)
+        one = self.joined(target, depth - 1)
+        if k < 5:
+            return f"({one} {self.pick('<<', '>>')} {self.pick('8', '8', '8', '8', '16', '16', '24', '9', '1', '32')})"
+        if k < 8:
+            mask = self.pick("$FF", "$FF00", "$FFFF", "$FF0000", "$FFFF0000", "$FF00FF", "$FFFFFF", "$FFFFFFFF", "$FF000000", "$F0", "$8000", "$7FFF")
+            return f"({one} {self.pick('&', '&', '&', '|', '^', '+')} {mask})"
+        if k == 8:
+            return f"({one} {self.pick('* 256', '/ 256', '% 256', '* 65536', '/ 65536', '* 2', '% 512')})"
+        if k == 9:
+            return f"{self.pick('low', 'high', 'loww', 'highw')}({one})"
+        other = self.joined(target, depth - 1)
+        return f"({one} << {self.pick('8', '8', '16', '24')} {self.pick('|', '|', '^', '+')} {other})" if k < 13 else f"({one} {self.pick('|', '^', '+', '-', '&', '&')} {other})"
+
+    # Places of the profile "bytes" beside the usual ones.
+    WHOLE = ("lap.l", "lap.w[0]", "lap.w[1]", "lap.w[2]", "lap.s.v", "lap.s.w", "vw", "vl", "la[b3 & 1]", "wa[b3 & 3]", "far[b1 & 127]", "far[(b1 & 127) + 1]", "pw^", "pl^", "pw[c2]", "pp^.y")
+
+    # A statement of the profile "bytes".
+    def bytes_statement(self) -> str:
+        """The target is often an operand, too."""
+        target = self.pick("b1", "b2", "w1", "w2", "w3", "l1", "l2", "l3", "one.total", "p1.y", "list[c2].y", "items[c2 & 1].total", "la[c2]", *self.WHOLE, *self.WHOLE)
+        value = self.joined(target, self.random.randint(1, 3))
+        k = self.random.randrange(16)
+        compared = f"{value} {self.random.choice(COMPARISONS)} {self.pick(self.joined(target, 1), '$12', '$1200', '0', '$FF00', '$340000')}"
+        return (f"{target} = {value}" if k < 8 else f"{target} {self.pick('+', '-', '&', '|', '^', '<<', '>>')}= {self.pick(value, '8', '$FF00', '$FF')}" if k < 10 else
+                f"if {value} counter += 1 end" if k == 10 else f"if {compared} counter += 1 end" if k == 11 else f"{target} = {compared}" if k == 12 else
+                self.pick(f"{target} = big[loww({value}) & 511]", f"big[loww({value}) >> 8] = low({value})", f"{target} = fl({value}, low({value}))",
+                          f"p1 = make(low({value}), {value})", f"switch {value} & $FF00 case 0 counter += 1 case $1200 counter += 2 end", f"for c2 = 0 to 4 wa[c2] = wa[c2] << 8 | {value} >> 8 end",
+                          "for c2 = 0 to 3 la[c2] = la[c2] >> 8 | wa[c2] << 16 end", "for v0 = 0 to 200 far[v0] = far[v0] << 8 | far[v0] >> 8 end"))
+
     # One statement.
     def statement(self, nesting: int = 0, loop: bool = False) -> str:
         """In one line, also with a body (LEX-13).  nesting: of the loops and branches around it; loop: inside of a loop."""
         if self.profile == "parts":
             return self.part_statement()
+        if self.profile == "algebra":
+            return self.algebra_statement()
+        if self.profile == "bytes":
+            return self.bytes_statement()
         if self.profile == "loops" and nesting < 2 and self.chance(0.6 if nesting == 0 else 0.25):
             return self.array_loop(nesting)
         if self.profile == "switch" and nesting < 2 and self.chance(0.5 if nesting == 0 else 0.2):

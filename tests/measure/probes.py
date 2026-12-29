@@ -30,7 +30,7 @@ import run_cases
 
 Item = tuple[str, str]                  # (test, variant)
 # Files that nearly every program runs through
-FILES = {"regopt.py", "asm_flow.py", "asm_model.py", "codegen_expr.py", "codegen_loops.py", "write_analysis.py", "interrupts.py", "storage.py"}
+FILES = {"regopt.py", "asm_flow.py", "asm_model.py", "codegen_expr.py", "codegen_loops.py", "write_analysis.py", "interrupts.py", "storage.py", "algebra.py"}
 SECONDS = 3.0                           # programs for one process: about this much time
 # Functions and methods without side effects.  One that keeps its results may stand here only when it is in another file (they would be those
 # of a fault).
@@ -48,14 +48,20 @@ PURE = {"zz_probe", "zz_known", "abs", "all", "any", "bool", "cast", "dict", "en
         "lookup", "may_write", "nodes", "number", "numbers", "root_name", "stmt_bodies", "subst_const", "symbols_in", "tc_check", "use_x", "variable_names",
         "variables_in",
         "_analyse_location", "_analyse_pointer", "_can_read_late", "_can_shift_bytes", "_cannot_wrap", "_computed_width", "_constant_page",
-        "_contains_address", "_cost_of_moves", "_counters", "_direct_operand", "_expr_has_calls", "_expr_has_high_to_low_op", "_expr_may_overflow",
+        "_contains_address", "_cost_of_moves", "_counters", "_direct_operand", "_expr_has_calls", "_expr_may_overflow",
         "_field_info", "_folded", "_high_operand", "_index_cache_key", "_index_operand", "_index_reg_holds", "_is_byte_index", "_is_counter",
         "_is_loww", "_is_plain_index_expr", "_is_same", "_is_same_name", "_is_scalar_const", "_is_volatile_object",
-        "_known_location", "_label_plus", "_late_operand", "_linker_constant", "_loads_without_a", "_low_byte_exact",
+        "_known_location", "_label_plus", "_late_operand", "_linker_constant", "_low_byte_exact",
         "_math_bytes", "_may_overlap", "_may_run", "_offsets", "_operand_width", "_order_free", "_part_of", "_pointed_bytes",
-        "_raw", "_reaches", "_result_sets_flags", "_same_index", "_scaled", "_shift_count_width", "signed", "_small_element_access", "_split", "_stable",
+        "_reaches", "_result_sets_flags", "_same_index", "_scaled", "_shift_count_width", "signed", "_small_element_access", "_split", "_stable",
         "_stable_base", "_static_operand", "_step_of", "_storage", "_try_eval_const", "_used_beside_call", "_uses_registers", "_value_bytes",
         "_wide_operand_bytes", "_width", "_without_index", "_zp_pointer",
+        "_address_bytes", "_fits_byte", "_follower", "_immediate", "_merged_byte", "_merged_bytes", "_needs_carries",
+        "_part_may_overlap", "_parts", "_pointee_size", "_power_of_two_as_shift", "_range", "_range_inside", "_stepped_index", "_sum_of", "_waiting_index",
+        "offset_of",
+        # of algebra.py
+        "_added", "_binary", "_built", "_chain", "_combined", "_compared_quotient", "_constant_width", "_element_size", "_is_pointer", "_is_sum", "_keeps_all", "_literal",
+        "_low_bytes_shifted", "_negated", "_power", "_with_constant", "_with_parts", "collected", "compared", "const_width",
         # of the optimiser
         "_key", "_keys_read_by", "_mem_live", "_mem_union", "_shift", "_sum", "_transfer", "fresh", "known_src_value", "nz_ok", "resolve", "state"}
 
@@ -338,6 +344,15 @@ def instrument(source: str, wanted: list[int], possible_faults: Callable[..., li
     return ast.fix_missing_locations(tree), unknown
 
 
+# Code with its constant data in the order in which it is used.
+def without_order(code: str | None) -> tuple[str, list[str]]:
+    """The compiler gives a label to constant data when it asks for it first; a probe can ask for other data before, or for more."""
+    numbers: dict[str, str] = {}
+    code = re.sub(r"__ARRAY_DATA_\d+", lambda found: numbers.setdefault(found[0], f"__DATA_{len(numbers) + 1}"), code or "")
+    text, *data = re.split(r"^(?=__DATA_\d+:)", code, flags=re.MULTILINE)
+    return text, sorted(block.strip() for block in data if len(re.findall(rf"\b{block.partition(':')[0]}\b", code)) > 1)
+
+
 # Compile some programs with the probes.
 def probe_job(items: list[Item], tests: dict[str, Test], reference: dict, compiler, folder: Path) -> list[tuple[Item, list[int], bool]]:
     """(program, faults that concern it, the code is the one of the reference)"""
@@ -349,7 +364,7 @@ def probe_job(items: list[Item], tests: dict[str, Test], reference: dict, compil
         concerned.clear()
         _, code_file = suites.compile_test(tests[name], variant, compiler, folder)
         code = suites.bare_code(code_file) if code_file else None
-        answer.append(((name, variant), sorted(concerned), code == reference["tests"][name][variant]["code"]))
+        answer.append(((name, variant), sorted(concerned), without_order(code) == without_order(reference["tests"][name][variant]["code"])))
     return answer
 
 

@@ -190,8 +190,8 @@ byte v = ptr^      ; Works via TMP0 (slower), no ZP-only optimizations
 ### Pointer Optimization
 
 - `ptr^`, `ptr^.field`, `ptr[i]` and `(ptr + i)^` with a `byte` index or a constant up to 255
-  use the pointer in zero-page directly: `LDY i / LDA (ptr),Y`. A `word` index needs an
-  address calculation.
+  use the pointer in zero-page directly: `LDY i / LDA (ptr),Y`; also other distances that are never
+  above 255, `ptr[(i & 15) * 2 + 1]`. A `word` index needs an address calculation.
 - A `for` loop that walks through a large array with its loop variable uses a running
   pointer (with `-O1`).
 - Outside of loops, an element of a large array (more than 256 bytes) with 1, 2, 4 or 8 bytes is
@@ -535,7 +535,6 @@ in registers):
 __MUL8, __MUL16_8, __MUL16, __MUL32       ; multiplication
 __DIV8, __DIV16_8, __DIV16, __DIV32       ; division
 __MOD8, __MOD16_8, __MOD16, __MOD32       ; modulo
-__NEG32                                   ; 32-bit negation
 __LSHIFT32, __RSHIFT32                    ; 32-bit shifts
 ```
 
@@ -702,8 +701,8 @@ end
 Without `-O1` a step in memory costs 10 cycles, so the hidden byte is used only for element sizes
 that are not a power of two, or when the product would be computed several times in one pass.
 
-A constant in the index of such an array is added to the address, also outside of loops: `arr[i + 1]` is `LDY i / LDA arr+1,Y`. For
-`arr[i - 1]` with elements of more than one byte the bounds of the `for` loop have to show that `i * size` is less than 256.
+Constants in an index are added to the address, also outside of loops, see [Constants](#constants). In a `for` loop with constant bounds the compiler knows the
+values of the index: `big[i + 300]` in `for i = 0 to 100` is `LDA big+300,Y` without a pointer, however large the array is.
 
 ##### Loops That Only Count
 
@@ -1273,6 +1272,50 @@ uses registers for parameters and shortens branches. The contents of `asm` block
 changed, but the code behind them is: after a block that ends with `sta _F$X`, the value of `x` is still in `A`
 and need not be loaded again.
 
+#### Constants
+
+What needs only constants is computed by the compiler (with and without `-O1`), wherever they stand; the value is the one that the program would compute:
+
+```zap
+byte a[100]
+byte big[1000]
+volatile byte v = 7
+byte b = 8
+word w, adr = $9C40
+
+proc constants()
+    b = a[v - 4]                ; LDY v / LDA a-4,Y
+    b = a[(b - 1) * 10 + 3]     ; b * 10 → Y, LDA a-7,Y
+    b = big[(b & 15) + 700]     ; b & 15 → Y, LDA big+700,Y: Y can hold the index
+    w = w + 100 + b + 200       ; w + b + 300
+    w = w / 10 / 5              ; w / 50, one division
+    w = w + b * -3              ; w - b * 3
+    if b / 10 < 3               ; b < 30, no division
+        poke(adr + b + 40, 1)   ; the 40 is in Y or in the address
+    end
+    if b + 3 == 10              ; b == 7
+        b = 0
+    end
+    if (w & $FF) == 7           ; only the low byte is loaded and compared
+        b = 1
+    end
+    b = w >> 8                  ; LDA w+1, as high(w)
+    b = (w >> 4) & 15           ; LDA w and four times LSR: the high byte does not matter
+    w = w << 8 | b              ; the bytes b and w: nothing is shifted
+    if w & $8000                ; LDA w+1 / AND #$80
+        w = w & $FF00           ; only the low byte is written
+    end
+    if w < $300                 ; LDA w+1 / CMP #$03: the low byte does not matter
+        b = 2
+    end
+    if (w & $FF) < 300          ; always true: a byte does not reach 300, no comparison
+        b = 3
+    end
+end
+```
+
+The width of an expression does not change by that: `b + 200 + 100` with a `byte` target or in a comparison of bytes has 8 bits, `b + 300` has 16.
+
 In loops the optimizer
 
 - loads a register in front of the loop when the loop does not change it (a constant that is
@@ -1371,7 +1414,8 @@ end
 
 The optimizer keeps values in registers by itself. It helps when the loop variable is local, the
 body does not change the base of the arrays and contains neither calls of procedures that need
-all registers nor `asm` blocks. Arrays with at most 256 bytes and a `byte` index are the fastest;
+all registers nor `asm` blocks. Arrays with at most 256 bytes and a `byte` index are the fastest, and elements of any array whose index the
+compiler knows to be small (`big[i & 15]`, constant bounds of a `for` loop);
 a `word` index into an array of bytes costs about the same:
 
 ```zap
@@ -1964,13 +2008,16 @@ or to the register in between), it is not recomputed — e.g. all field accesses
 
 Because the offset is computed in 8 bits, an **out-of-bounds index** mostly wraps within the
 first 256 bytes of the array instead of reaching memory behind it (out-of-bounds access is
-undefined behaviour either way). A constant part of the index can be added to the address, so
+undefined behaviour either way). The constant part of the index is a part of the address, so
 `arr[i + 2]` can also reach a few bytes behind.
+
+A larger array is accessed in the same way when the index and the constants in it show that the offset without the constants is below 256:
+`big[(b & 15) + 700]`, `big[b + 300]`, `wa[w & 63]`.
 
 In loops the product `i * element size` is not computed in every pass, see
 [Small Arrays in Loops](#small-arrays-in-loops).
 
-**Other accesses** — arrays larger than 256 bytes, `word` indices, subscripts of pointer
+**Other accesses** — other elements of arrays larger than 256 bytes, `word` indices, subscripts of pointer
 variables (`p[i]`) and `PORT` arrays — compute the element address into `TMP0` and use
 `(TMP0),Y`:
 

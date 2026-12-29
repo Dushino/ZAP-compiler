@@ -2,6 +2,23 @@
 ; First line: file | function | line of the source | change.  Second line, indented: the reason.
 ; An entry is only right while the code around it stays as it is: look at it again when the function changes.
 
+algebra.py | Algebra._built | return self._added(e, [*terms, (value < 0, _literal(abs(value), width))]) | 0 -> 1
+    The value 0 is treated above.
+algebra.py | Algebra._built | return self._added(e, [*terms, (value < 0, _literal(abs(value), width))]) | Lt -> LtE
+    The value 0 is treated above.
+algebra.py | Algebra._chain | width: int | None = self._constant_width(value, widest, y) if value > 0 else widest | 0 -> 1
+    The value 1 fits into every width, so that the widest one is the answer in both ways.
+algebra.py | Algebra._low_bytes_shifted | if (mask.value < 0 or size > min(max(self._width(x), const_width(mask)), 2) | 2 -> 3
+    A size is 1, 2 or 4 bytes.
+algebra.py | Algebra.compared | if e.op in (BinOp.DIV, BinOp.RSHIFT) and n.value > 0:   # (x / -3: the divisor depends on the width) | Gt -> GtE
+    A division by 0 is an error, and x >> 0 is x (constfold.py).
+algebra.py | _Sum | width: int = 0                  # of the widest constant; 0: there is none | 0 -> 1
+    A sum without a constant: the number 0 at its end has one byte as well.
+algebra.py | _literal | if not -(1 << 31) <= value < 1 << 32: | LtE -> Lt
+    The same number in 32 bits, and there are no more.
+algebra.py | _with_constant | if isinstance(e.right, IntLiteral) and not isinstance(e.left, IntLiteral): | without operand 2 of 'and'
+    Two constants are left only when their value depends on the width (CONST-13); constfold.py has folded their comparison before.
+    algebrafuzz.py, which gives Algebra such a comparison, notices it.
 asm_blocks.py | size_of | return _FAR if op in _ANY_SIZE else 0 if op.startswith(_NO_BYTES) else 2 * len(line) | 0 -> 1
     An upper bound for the bytes of a line: one more is right as well.
 asm_blocks.py | size_of | return _FAR if op in _ANY_SIZE else 0 if op.startswith(_NO_BYTES) else 2 * len(line) | 2 -> 3
@@ -10,18 +27,37 @@ asm_flow.py | Code._instruction | ins.target = self._label(ins.operand or '') | 
     A jump, a call and a branch always have an operand; the text is only there for the type checker.
 ast_walker.py | expr_key | return tuple(expr_key(v) for v in node) | delete the statement
     Lists (arguments of calls, values of struct literals) never reach a key: a loop pointer or a byte-wise copy has no calls in its address.
+codegen_expr.py | <module> | _PART_OPERATIONS: dict[tuple[BinOp, int], tuple[int, int]] = {(BinOp.RSHIFT, 8): (1, 3), (BinOp.RSHIFT, 16): (2, 2), (BinOp.RSHIFT, 24): (3, 1), | 1 -> 2 #2
+    The number of bytes is limited by other values as well: there are never more than four.
+codegen_expr.py | <module> | _PART_OPERATIONS: dict[tuple[BinOp, int], tuple[int, int]] = {(BinOp.RSHIFT, 8): (1, 3), (BinOp.RSHIFT, 16): (2, 2), (BinOp.RSHIFT, 24): (3, 1), | 2 -> 3 #2
+    The number of bytes is limited by other values as well: there are never more than four.
+codegen_expr.py | <module> | _PART_OPERATIONS: dict[tuple[BinOp, int], tuple[int, int]] = {(BinOp.RSHIFT, 8): (1, 3), (BinOp.RSHIFT, 16): (2, 2), (BinOp.RSHIFT, 24): (3, 1), | 3 -> 4
+    The number of bytes is limited by other values as well: there are never more than four.
 codegen_expr.py | BytePlace | @dataclass(frozen=True) | True -> False
     Nobody changes or hashes such a place; frozen is only a guard.
+codegen_expr.py | CodeGen | _MAX_JOINS = 8              # ((a << 8 | b) << 8 | c) << 8 | d & $FF has 7 | 8 -> 9
+    Only how far a long expression is searched for bytes that are joined: the operations of such a value are on its left side, and
+    nobody writes more than 7 of them.
 codegen_expr.py | CodeGen | _ZP_DISTANCE = 16       # label - distance in zero page (small: the linker can place it below the start that -ZPSTART says) | 16 -> 17
     A limit on the safe side: one byte more is possible, too, and gives shorter code.
 codegen_expr.py | CodeGen.__init__ | self._on_trial: bool = False                # the code is generated only to measure the temporaries | False -> True
     _measure_temporaries() always runs before the final code is generated, and it ends with False.
+codegen_expr.py | CodeGen._as_multiple | if n is not None and 0 < (n if e.op == BinOp.MUL else 1 << min(n, 8)) < 256: | 0 -> 1
+    A factor 1 or 0 is folded before.
+codegen_expr.py | CodeGen._as_multiple | if n is not None and 0 < (n if e.op == BinOp.MUL else 1 << min(n, 8)) < 256: | 8 -> 9
+    1 << 8 is too large already.
+codegen_expr.py | CodeGen._as_multiple | if n is not None and 0 < (n if e.op == BinOp.MUL else 1 << min(n, 8)) < 256: | Lt -> LtE
+    A factor 1 or 0 is folded before.
 codegen_expr.py | CodeGen._byte_source_operands | self._expr_has_calls(target) or not self._bytes_can_be_moved(target, [value], width)): | without operand 1 of 'or'
     Only the order in which the parts of one statement are evaluated changes; the reference leaves it open, as in C (EXPR-23).
 codegen_expr.py | CodeGen._can_read_late | if name is None or terms or label in self.volatile_labels: | without operand 2 of 'or'
     Only the order in which the parts of one statement are evaluated changes; the reference leaves it open, as in C (EXPR-23).
 codegen_expr.py | CodeGen._can_read_late | if name is None or terms or label in self.volatile_labels: | without operand 3 of 'or'
     Only the order in which the parts of one statement are evaluated changes; the reference leaves it open, as in C (EXPR-23).
+codegen_expr.py | CodeGen._computed_width | needed: int = 4 if n is None or n + 8 * width > 16 else 2 | 4 -> 5
+    The number of bytes is limited by other values as well: there are never more than four.
+codegen_expr.py | CodeGen._constant_part | return expr | delete the statement
+    Only saves time: a variable is no constant, and the value of a number is the number.
 codegen_expr.py | CodeGen._contains_address | or isinstance(expr, Identifier) and self.current_symtab.lookup(expr.name).is_array) | without operand 2 of 'and'
     Only saves work: without an address in it the sum is taken apart, and _static_address() gives None as well.
 codegen_expr.py | CodeGen._contains_address | return (isinstance(expr, StringLiteral) or isinstance(expr, UnaryExpr) and expr.op == UnOp.ADDROF | without operand 2 of 'and'
@@ -32,6 +68,8 @@ codegen_expr.py | CodeGen._emit_add_const | low, high, down = abs(n) & 0xFF, abs
     n is not 0: _gen_step_assign() and the loops ask before.
 codegen_expr.py | CodeGen._emit_add_const_ax | op, n = (BinOp.SUB, 0x10000 - offset) if offset > 0xFF00 else (BinOp.ADD, offset) | Gt -> GtE
     + $FF00 and - $0100 have the same size and speed.
+codegen_expr.py | CodeGen._emit_add_const_ax | self.emit("\tINX" if pages > 0 else "\tDEX") | Gt -> GtE
+    0 pages: the loop does not run.
 codegen_expr.py | CodeGen._emit_call_args | if (not in_memory and all(self._order_free(args[i]) for i in computed) | without operand 2 of 'and'
     Only the order in which the parts of one statement are evaluated changes; the reference leaves it open, as in C (EXPR-23).
 codegen_expr.py | CodeGen._emit_call_args | if load is not None and (self._linker_constant(args[i], len(register)) is not None | without operand 2 of 'and'
@@ -40,8 +78,21 @@ codegen_expr.py | CodeGen._emit_call_args | or all(self._can_read_late(args[i], 
     Only the order in which the parts of one statement are evaluated changes; the reference leaves it open, as in C (EXPR-23).
 codegen_expr.py | CodeGen._emit_call_args | or all(self._can_read_late(args[i], arg) for arg in args[i + 1:])): | 1 -> 2
     Only the order in which the parts of one statement are evaluated changes; the reference leaves it open, as in C (EXPR-23).
+codegen_expr.py | CodeGen._emit_const_shift | return 2 if wide else 1 | 1 -> 2
+    A shift to the left in 8 bits happens only when no more than one byte is wanted.
 codegen_expr.py | CodeGen._emit_index_to_reg_uncached | self.emit(f"\t{'IN' if steps > 0 else 'DE'}{reg}") | Gt -> GtE
     The number of steps is not 0 here.
+codegen_expr.py | CodeGen._emit_masked_compare | return True | True -> False
+    The code behind it is not reached (a JMP is in front of it): jumps.py removes it.
+codegen_expr.py | CodeGen._emit_relational_branch | return | delete the statement
+    The code behind it is not reached (a JMP is in front of it): jumps.py removes it.
+codegen_expr.py | CodeGen._emit_shifted_bytes | if shifted[k] == "#$00" and self.is_65c02 and not dst[k].endswith(",Y"): | without operand 3 of 'and'
+    A known zero byte and an element with its index in Y: a shift by whole and single bits goes there through A, a shift by whole bytes
+    is a copy (_emit_wide_copy()).
+codegen_expr.py | CodeGen._emit_truth_branch | return | delete the statement
+    The code behind it is not reached (a JMP is in front of it): jumps.py removes it.
+codegen_expr.py | CodeGen._emit_wide_or_test | for n, k in enumerate([k for k in range(width) if o[k] != "#$00"] or [0]): | 0 -> 1
+    Then every byte is #$00.
 codegen_expr.py | CodeGen._gen_address | ops: list[str] | None = self._direct_operand(parts[0], 2) if len(parts) == 1 and dest is None else None | 2 -> 3
     Asks for more bytes than are used: the first ones are the same, and a value has 1, 2 or 4 bytes.
 codegen_expr.py | CodeGen._gen_alu | for ops in (self._direct_operand(left, 2), self._direct_operand(right, 2))] | 2 -> 3
@@ -52,6 +103,8 @@ codegen_expr.py | CodeGen._gen_alu | simple = [3 if ops is None else 1 if ops[1]
     Then a computed right operand counts as worse than a left one in memory; _gen_operands() keeps that one in memory in both orders.
 codegen_expr.py | CodeGen._gen_beside | ops: list[str] | None = self._direct_operand(expr, 2) | 2 -> 3
     Asks for more bytes than are used: the first ones are the same, and a value has 1, 2 or 4 bytes.
+codegen_expr.py | CodeGen._gen_binary | if self._wide_operand_bytes(moved, 4) is not None: | 4 -> 5
+    The number of bytes is limited by other values as well: there are never more than four.
 codegen_expr.py | CodeGen._gen_block_place | mode, name, off = self._gen_location(e, 256, address=True)      # (Y counts the bytes of the block) | 256 -> 257
     The block begins at the start of what Y counts: with 256 or more bytes _gen_location_at() leaves no offset to Y.
 codegen_expr.py | CodeGen._gen_jump_table | if span > 128 or 2 * span + self._TABLE_CODE[self.is_65c02] > sum(7 if count > 1 else 4 for _, count, _ in tests) + 3: | 1 -> 2
@@ -62,16 +115,15 @@ codegen_expr.py | CodeGen._gen_jump_table | return True | True -> False #2
     The chain of tests behind the jump through the table is removed as code that is never reached.
 codegen_expr.py | CodeGen._gen_location | def _gen_location(self, expr: Expr, width: int, address: bool = False, x_free: bool = False) -> tuple[str, str, int]: | False -> True #2
     The callers that leave it out want an address or the place of a struct: no register holds the index of a small array for them.
+codegen_expr.py | CodeGen._gen_location_at | def _gen_location_at(self, where: Location, width: int, address: bool = False, below: bool = False) -> tuple[str, str, int]: | False -> True #2
+    Only the addresses of peek() and poke() come without it: their offset is not negative, analyse_address() has made it a label or a
+    part of the pointer.
 codegen_expr.py | CodeGen._gen_location_at | return "xind", acc.label, 0 | 0 -> 1
     The third part of a location is not read behind 'yind' and 'xind': the register holds the whole offset.
 codegen_expr.py | CodeGen._gen_location_at | return "xind", self._label_plus(acc.label, acc.offset), 0 | 0 -> 1
     The third part of a location is not read behind 'yind' and 'xind': the register holds the whole offset.
 codegen_expr.py | CodeGen._gen_location_at | return "yind", zp, 0 | 0 -> 1
     The third part of a location is not read behind 'yind' and 'xind': the register holds the whole offset.
-codegen_expr.py | CodeGen._gen_location_at | y_off: int = off if 0 <= off <= 256 - width else 0          # part of the offset left to Y | 0 -> 1
-    An offset 0 gives 0 on both ways.
-codegen_expr.py | CodeGen._gen_location_at | y_off: int = off if 0 <= off <= 256 - width else 0          # part of the offset left to Y | LtE -> Lt
-    An offset 0 gives 0 on both ways.
 codegen_expr.py | CodeGen._gen_long | if (op not in (BinOp.SUB, BinOp.DIV, BinOp.MOD) and self._direct_operand(left, 4) and not self._direct_operand(right, 4) | 4 -> 5
     Asks for more bytes than are used: the first ones are the same, and a value has 1, 2 or 4 bytes.
 codegen_expr.py | CodeGen._gen_long | if (op not in (BinOp.SUB, BinOp.DIV, BinOp.MOD) and self._direct_operand(left, 4) and not self._direct_operand(right, 4) | 4 -> 5 #2
@@ -94,6 +146,10 @@ codegen_expr.py | CodeGen._gen_step_assign | down = n < 0 | 0 -> 1
     n is not 0: a sum with 0 is folded before it comes here.
 codegen_expr.py | CodeGen._gen_step_assign | down = n < 0 | Lt -> LtE
     n is not 0: a sum with 0 is folded before it comes here.
+codegen_expr.py | CodeGen._gen_step_assign | if n == 0 or t.width == 1 and abs(n) > 3 or t.width == 4 and abs(n) > 0xFF and not first: | 255 -> 256
+    256 is a step of a whole byte, `first` is set.
+codegen_expr.py | CodeGen._gen_step_assign | if n == 0 or t.width == 1 and abs(n) > 3 or t.width == 4 and abs(n) > 0xFF and not first: | Gt -> GtE #2
+    l += 255: the general way makes code of the same size and speed.
 codegen_expr.py | CodeGen._gen_switch._match_chain | carry = count > 1 | 1 -> 2
     A range has at least _RANGE_MIN (3) values: count > 1 and count > 2 are the same.
 codegen_expr.py | CodeGen._gen_switch._match_chain | if count > 1 and lo != shift: | 1 -> 2
@@ -106,6 +162,18 @@ codegen_expr.py | CodeGen._index_operand | operand: list[str] | None = self._dir
     An index that is a BYTE, and a count without bits above the first byte, have the same first operand when two bytes are wanted.
 codegen_expr.py | CodeGen._index_reg_holds | if found != key or at > len(self.code) or self.code[at - 1] is not last_line: | Gt -> GtE
     Nothing asks for a register directly behind the code that loaded it; it would only be loaded again.
+codegen_expr.py | CodeGen._is_deeper | return isinstance(e, BinaryExpr) and (limit == 0 or CodeGen._is_deeper(e.left, limit - 1) or CodeGen._is_deeper(e.right, limit - 1)) | + <-> - #2
+    Only how far a long expression is searched for bytes that are joined: the operations of such a value are on its left side, and
+    nobody writes more than 7 of them.
+codegen_expr.py | CodeGen._is_deeper | return isinstance(e, BinaryExpr) and (limit == 0 or CodeGen._is_deeper(e.left, limit - 1) or CodeGen._is_deeper(e.right, limit - 1)) | 0 -> 1
+    Only how far a long expression is searched for bytes that are joined: the operations of such a value are on its left side, and
+    nobody writes more than 7 of them.
+codegen_expr.py | CodeGen._is_deeper | return isinstance(e, BinaryExpr) and (limit == 0 or CodeGen._is_deeper(e.left, limit - 1) or CodeGen._is_deeper(e.right, limit - 1)) | 1 -> 2 #2
+    Only how far a long expression is searched for bytes that are joined: the operations of such a value are on its left side, and
+    nobody writes more than 7 of them.
+codegen_expr.py | CodeGen._is_deeper | return isinstance(e, BinaryExpr) and (limit == 0 or CodeGen._is_deeper(e.left, limit - 1) or CodeGen._is_deeper(e.right, limit - 1)) | without operand 3 of 'or'
+    Only how far a long expression is searched for bytes that are joined: the operations of such a value are on its left side, and
+    nobody writes more than 7 of them.
 codegen_expr.py | CodeGen._is_plain_index_expr | return index.op in self._WIDE_ALU and self._direct_operand(index.right, 1) is not None and self._is_plain_index_expr(index.left) | 1 -> 2
     An index that is a BYTE, and a count without bits above the first byte, have the same first operand when two bytes are wanted.
 codegen_expr.py | CodeGen._label_plus | return f"{label}+{off}" if off > 0 else f"{label}-{-off}" | Gt -> GtE
@@ -121,14 +189,35 @@ codegen_expr.py | CodeGen._move_cached_positions | if at > pos: | Gt -> GtE
     Only saves loading an index again: a position that is wrong does not have the remembered line in front of it.
 codegen_expr.py | CodeGen._multiplies_inline | if n <= 0 or not wide: | 0 -> 1
     The product with 1 needs no step, so the answer is True on both ways.
-codegen_expr.py | CodeGen._part_of | return (expr.args[0], *_PARTS[expr.name]) if isinstance(expr, CallExpr) and expr.name in _PARTS else (expr, 0, 4) | 4 -> 5
-    The number of bytes is only an upper limit (min()), and no value has more than 4.
+codegen_expr.py | CodeGen._operand_width | if n is None or n <= 0: | LtE -> Lt
+    A negative constant can have ones above its width: that ends in `if grows`. x >> 0 is folded, x / 0 is an error.
+codegen_expr.py | CodeGen._operand_width | if n is None or n <= 0: | without operand 2 of 'or'
+    A negative constant can have ones above its width: that ends in `if grows`. x >> 0 is folded, x / 0 is an error.
+codegen_expr.py | CodeGen._operand_width | top: int = (1 << 8 * self._operand_width(expr.left, self._width(expr.left))) - 1 | 1 -> 2 #2
+    65534 instead of 65535: a quotient or remainder of it has as many bytes.
+codegen_expr.py | CodeGen._part_of | return expr, 0, 4 | 4 -> 5
+    The number of bytes is limited by other values as well: there are never more than four.
 codegen_expr.py | CodeGen._power_of_two_as_shift | if n is None or n < 0 or n.bit_count() != 1: | 0 -> 1
     0 has no bit that is set, so the last test refuses it.
 codegen_expr.py | CodeGen._power_of_two_as_shift | if n is None or n < 0 or n.bit_count() != 1: | Lt -> LtE
     0 has no bit that is set, so the last test refuses it.
+codegen_expr.py | CodeGen._range | b = b if a >= 0 else 0xFFFF | 65535 -> 65536
+    The value of / % >> with an operand that can be negative depends on its high byte: _low_byte_exact() keeps it out of an index
+    register, whatever its limits are.
+codegen_expr.py | CodeGen._range | c, d = (c, d) if c >= 0 or e.op == BinOp.MUL else (0, 0xFFFF)               # these depend on all bits of a negative number | 0 -> 1 #2
+    The value of / % >> with an operand that can be negative depends on its high byte: _low_byte_exact() keeps it out of an index
+    register, whatever its limits are.
+codegen_expr.py | CodeGen._range | c, d = (c, d) if c >= 0 or e.op == BinOp.MUL else (0, 0xFFFF)               # these depend on all bits of a negative number | 65535 -> 65536
+    The value of / % >> with an operand that can be negative depends on its high byte: _low_byte_exact() keeps it out of an index
+    register, whatever its limits are.
+codegen_expr.py | CodeGen._range | factors = (c, d) if e.op == BinOp.MUL else (1 << min(c, 16), 1 << min(d, 16)) | 16 -> 17
+    An index has 16 bits: 1 << 16 is more than enough for an index register.
+codegen_expr.py | CodeGen._range | factors = (c, d) if e.op == BinOp.MUL else (1 << min(c, 16), 1 << min(d, 16)) | 16 -> 17 #2
+    An index has 16 bits: 1 << 16 is more than enough for an index register.
 codegen_expr.py | CodeGen._set_flags_from_a | or op == "JSR" and self._result_sets_flags(operand[1:])): | without operand 1 of 'and'
     Only the operand of JSR is the label of a routine.
+codegen_expr.py | CodeGen._static_operand | ops: list[str] = [f"#${value >> 8 * k & 0xFF:02X}" for k in range(4)] | 4 -> 5
+    The number of bytes is limited by other values as well: there are never more than four.
 codegen_expr.py | CodeGen._stepped_index | steps = (steps + 128 & 0xFF) - 128 | + <-> - #2
     + 128 and - 128 are the same in 8 bits.
 codegen_expr.py | CodeGen._storage | return label if name is None else self.current_symtab.lookup(name).place, 0 | 0 -> 1
@@ -136,6 +225,8 @@ codegen_expr.py | CodeGen._storage | return label if name is None else self.curr
 codegen_expr.py | CodeGen._store_at | place: str = "__TMP2" if width == 2 else "__MATH0" | 2 -> 3
     In the code of an address only the comparison of two structs uses TMP2, and it calls a routine: the value waits on the stack in any
     case.
+codegen_expr.py | CodeGen._store_operand | def _store_operand(self, src: ByteOperands, dst: ByteOperands, every_byte: bool = False) -> bool: | False -> True
+    The callers without this argument give only bytes that are not at their place.
 codegen_expr.py | CodeGen._store_result | if width <= 2: | 2 -> 3
     A value has 1, 2 or 4 bytes.
 codegen_expr.py | CodeGen._string_label | return self.string_literals.setdefault(text, f"__STR_DATA_{len(self.string_literals) + 1}") | 1 -> 2
@@ -197,6 +288,10 @@ codegen_loops.py | LoopCodegen._gen_step | cg._emit_step(sym.asm_name(), operand
     The step is not 0 here (the condition of this branch).
 codegen_loops.py | LoopCodegen._gen_step | cg._emit_step(sym.asm_name(), operand, span, isinstance(step, int) and step < 0, [self._symbol(lp).asm_name() for lp in pages]) | Lt -> LtE
     The step is not 0 here (the condition of this branch).
+codegen_loops.py | LoopCodegen._in_stmt | waiting = 0 if self.cg._wide_operand_bytes(value, width) is not None else {1: 7, 2: 8 if self.cg.optimize else 12}.get(width, 0) | 7 -> 8
+    The number of cycles is an estimate: one more is as good.
+codegen_loops.py | LoopCodegen._in_stmt | waiting = 0 if self.cg._wide_operand_bytes(value, width) is not None else {1: 7, 2: 8 if self.cg.optimize else 12}.get(width, 0) | 8 -> 9
+    The number of cycles is an estimate: one more is as good.
 codegen_loops.py | LoopCodegen._known_location | return index, "yind", name, 0 | 0 -> 1
     The number behind 'yind' is not read: (name),Y has no offset, Y is loaded already.
 codegen_loops.py | LoopCodegen._plan_loop | if lp.gain > 0 and not all(any(o.key == lp.key and self._reaches(o, *use) for o in outer) for use in lp.uses): | 0 -> 1
@@ -226,9 +321,6 @@ codegen_loops.py | LoopCodegen.location | return "yind", name, 0 | 0 -> 1
     The number behind 'yind' is not read: (name),Y has no offset, Y is loaded already.
 codegen_loops.py | LoopCodegen.location | return "yind", self._symbol(lp).asm_name(), 0 | 0 -> 1
     The number behind 'yind' is not read: (name),Y has no offset, Y is loaded already.
-codegen_loops.py | LoopCodegen.split_index | return index, 0 | delete the statement
-    A plain index is a counter or another name: _split() gives count 1, constant 0 and the counter itself (the same variable,
-    which _same_index() compares by its name), or count 0 and returns the index unchanged. The test only saves the work.
 codegen_loops.py | LoopOffset | @dataclass(eq=False) | False -> True
     Offsets are compared with "in" only while they are planned: those of different loops have different index expressions (another
     place in the source).
@@ -318,6 +410,10 @@ module_names.py | separate_private_names | internal_names.clear() | delete the s
     The next compilation in the same process fills the table with the same internal names again; only a name of the form NAME__MODULE of another program would be shown differently.
 module_names.py | separate_private_names | private = m.is_module and noexport and owners.get(name, {}).get(m.filepath, True) | without operand 3 of 'and'
     A file has a global name only once (LEX-3: declared twice is an error), so it has no earlier entry for it.
+module_system.py | ModuleSystem._find_file | searched: str = "" if os.path.isabs(name) or name.startswith("/") else f" (searched in: current dir, and {len(self.include_dirs)} include directories)" | without operand 1 of 'or'
+    Both conditions are the same on Linux; Windows needs both (`C:\x` and `/x`).
+module_system.py | ModuleSystem._find_file | searched: str = "" if os.path.isabs(name) or name.startswith("/") else f" (searched in: current dir, and {len(self.include_dirs)} include directories)" | without operand 2 of 'or'
+    Both conditions are the same on Linux; Windows needs both (`C:\x` and `/x`).
 parser.py | Parser.parse_declaration | return Declaration("CONST" in words, TypeNode(base, False), declarators, is_static="STATIC" in words, | False -> True
     Every declarator has its own `^`; nobody reads the one of the type of a declaration.
 preprocessor.py | Preprocessor._directive | return True | True -> False
@@ -360,8 +456,6 @@ sema_shared.py | array_field_addresses.rewrite | if (isinstance(n, SubscriptExpr
 sema_shared.py | array_field_addresses.rewrite | if (isinstance(n, SubscriptExpr) and f.name == "array" or isinstance(n, FieldAccess) and f.name == "object" | without operand 2 of 'or'
     Only SubscriptExpr has a field "array" and only FieldAccess one "object"; an index that is an array field is an
     address, rejected as an index either way.
-sema_shared.py | array_field_addresses.rewrite | if any(a is not b for a, b in zip(items, value)): | IsNot -> Is
-    A new list with the same elements is the same expression.
 sema_shared.py | array_field_addresses.rewrite | or isinstance(n, AssignStmt) and f.name == "lhs"): | without operand 1 of 'and'
     Only AssignStmt has a field "lhs".
 sema_shared.py | check_for_bounds | endless: bool = step > 0 and end >= limit | Gt -> GtE

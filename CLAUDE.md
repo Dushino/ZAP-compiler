@@ -87,8 +87,9 @@ reference. The runner also reports variables that are read before they have a va
 The rules of the language have numbers in `tests/RULES.md`; a change of the language changes the reference, the rule and its cases.
 `python3 tests/run_cases.py --rules [AREA …]` prints the rules without a case. `tests/zapref/` is the reference interpreter, written from the
 documentation only (never copy or import anything of the compiler); `python3 tests/check_reference.py` compares it with the compiler
-(cases, the programs of `tests/programs`, `--random N` programs; `--profile loops|switch|flow|parts` gives loops over
-large arrays, large switch statements, deep branches with calls or `low()` … `highw()` as operands more weight; `--profile constants` puts one constant expression into one place,
+(cases, the programs of `tests/programs`, `--random N` programs; `--profile loops|switch|flow|parts|algebra|bytes` gives loops over
+large arrays, large switch statements, deep branches with calls, `low()` … `highw()` as operands, several constants in one expression or values made of bytes (`w >> 8`,
+`b << 8 | c`, unions) more weight; `--profile constants` puts one constant expression into one place,
 20000 programs a minute: run it after changing `constfold.py`, `constants.py` or a check of constants). Run it after changing the language, the checks or the code generation. `TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
 `python3 tests/check_invariance.py [--change NAME] [CASES]` (~2 min) changes every case that runs in ways that must not change its
 values (other names, also those of the compiler; another zero page; dead code; main in a procedure; the declarations in an included
@@ -96,8 +97,9 @@ file, a module or in reverse order; constants and numbers as variables) and runs
 the placement of variables or the code generation. A name that the compiler invents for a hidden variable starts with `_` (a user's
 name cannot). The runner compiles a case without `-cfg` / `-ZPSTART` with `-cfg cfg/my_atari.cfg`, the configuration it links with.
 `--zpstart 0x82,180,205,225,240` gives the change `zero-page` several starts.
-`python3 tests/check_statements.py [GROUP] [--count N] [--seed S]` (all: ~6 min) puts every kind of value into every place of a statement (groups `loops`, `places`,
-`assignments`, `operators`) and compares verdict and values with the interpreter; run it after changing the semantic analysis, constants or addresses.
+`python3 tests/check_statements.py [GROUP] [--count N] [--seed S]` (all: ~9 min) puts every kind of value into every place of a statement (groups `loops`, `places`,
+`assignments`, `operators`; `elements`: every pair of elements with every pair of indices, ~1 min; `effects`: calls in values that decide nothing, `ba[f()] == 300`, ~2 min) and compares verdict and values with the interpreter; run it after changing the
+semantic analysis, constants, addresses or index registers.
 `python3 tests/check_damage.py [--count N] [--seed S] [CASES]` (~15 s) deletes, doubles, exchanges or replaces tokens of the cases: an
 error with a place or code that ca65 / ld65 accept, never a Python exception; differences with the interpreter are listed. Run it
 after changing the parser or the checks.
@@ -150,7 +152,7 @@ Run the matching one after changing code generation (all 4 variants, results com
 | `mulcombo.py` | products with constants from 0 to 600 and special values (~1 min) |
 | `../memblock/memcheck.py [seed]` | `memcpy` / `memset` of lib/string.zap: both directions, overlapping, lengths around 256, against a model |
 | `ptrcombo.py [filter]` | every pointer source × sink for byte ^ / word ^ / long ^ / struct ^ |
-| `indexcombo.py [filter]` | every form of an index (BYTE, WORD, LOWW of a LONG) × every place with an index × use, index values 13, 201, 299 (~9 min) |
+| `indexcombo.py [filter]` | every form of an index (BYTE, WORD, LOWW of a LONG) × every place with an index × use, index values 13, 201, 299 (~9 min); `--constants`: indices with constants (`v - 4`, `(i - 1) * 3 + j`, `~i + 8` …) |
 | `../names/namecombo.py [filter]` | one name for two things: every pair of kinds × private / public × includes or the same module (~2 min); run after changing `module_names.py` or `module_system.py` |
 | `switchcombo.py [seed] [count]` | random `switch` statements (jump tables, groups, default, fall-through, every selector) against a model |
 
@@ -164,6 +166,8 @@ In the documentation, a syntax form with placeholders is a ```` ```zap-syntax ``
 `ports.zap:every-volatile-access-stays` (its `;; code` lines) checks in `make tests` that volatile accesses stay in the code.
 
 `python3 tests/check_model.py` (~2 s, part of `make cases`) compares the table of the instructions in `asm_model.py` with the simulator.
+Run after changing `algebra.py` or `constfold.py`: `generated_tests/algebra/algebrafuzz.py [seed] [count]` (expressions and comparisons with
+many constants before and after, a million in 30 seconds).
 Run after changing `regopt.py`, `asm_flow.py` or `asm_model.py` (in `generated_tests/flow/`):
 `asmfuzz.py [seed] [count]` (random assembly before and after, run in an emulator; ~400 programs/s,
 `--reduce SEED` shows the shortest failing program), `fuzz.py [seed] [count]` (random ZAP programs,
@@ -210,6 +214,7 @@ Source text
   │
   ├─ constants.py       Values of constant expressions and of the names in them
   ├─ constfold.py       Fold compile-time arithmetic; x / 8 → x >> 3, x % 8 → x & 7
+  ├─ algebra.py         Constants of computed expressions and comparisons: i + 3 - 1 → i + 2, b / 10 < 3 → b < 30
   │
   ├─ compound_assign.py The target of `a[f()] += 1` is evaluated once (hidden variables _ONCE_n)
   ├─ codegen_expr.py    Code generation (~4000 lines — see below)
@@ -238,7 +243,7 @@ This is the largest and most complex file. Key concepts:
 - **MATH scratch**: `MATH0`/`MATH1` are 4-byte zeropage slots used by all 32-bit routines. `MATH_STACK` saves/restores them during nested expressions.
 - **`gen_value(expr, width)`**: the only way to compute a value: its low 1, 2 or 4 bytes → A, A/X, MATH0. The place that needs the value gives the
   width; there is no state for it. `_computed_width()` says in how many bytes `+ - * …` are computed (`/ % >>` need all bytes of their
-  operands), `_width(expr)` how many bytes a value has. `gen_value(e, 2)` sets X, behind `gen_value(e, 1)` it is undefined.
+  operands), `_operand_width()` how many bytes of its value are not known to be 0 (`w >> 8`: 1), `_width(expr)` how many its type has. `gen_value(e, 2)` sets X, behind `gen_value(e, 1)` it is undefined.
 - **`_gen_binary`** → `_gen_alu` (8/16-bit `+ - & | ^`, inline), `_gen_pointer_arithmetic`, `_gen_shift`, `_gen_mul_const` / `_gen_mul_div_16`,
   `_gen_long` (32-bit). `_gen_operands()` decides which operand stays in memory and which one waits.
 - **`_gen_with_saved_left`**: keeps a value while other code runs. It generates that code first and uses TMP1 only when the code neither mentions TMP1 nor calls anything, else the CPU stack. Never assume that a temporary survives an expression: use this function.
@@ -252,12 +257,17 @@ This is the largest and most complex file. Key concepts:
   result into the variable at once (`_gen_long_in_place()`).
 - **Addresses**: `_gen_address(where, dest)` computes an address that `_analyse_location()` / `_analyse_pointer()` took apart, into A/X or a pointer; also for
   `@x`, `p + n` and the hidden pointers of loops.
+- **Constants of an index** belong into the address: `split_index()` takes them out of `(i + 1) * 10 + j`; `byte_indices()` / `_byte_distance()` say
+  whether an index register can hold the rest (`_range()`: least and greatest value of an index; never decide it from the type alone).
+- **Constants of an expression**: `folded()` calls `algebra.py`; every place that generates code for an expression takes it from `folded()`. A new rule there must
+  hold modulo 2^W for every W and must not change the width of the expression.
 - **label+off**: ask `can_link()` before a constant goes into the address of a label: in zero page `label-240` is below 0 and `label+200` above $FF, ld65 rejects both.
 - **`high()` of a byte** is 0 in every byte of an operand (`#$00`) and is not folded: a condition for "this is a constant 0" has to hold for it, too.
 - **Volatile**: a volatile value is read with all its bytes, also when fewer are wanted (VOL-1). `_direct_operand(…, whole)` and
   `_wide_operand_bytes(…, allow_volatile)` give None when the caller would leave out bytes.
 - **Byte-wise code for WORD / LONG** (`_try_wide_assign` → `_prepare_operands`): copies, `+ - & | ^` and constant shifts without
-  MATH0, also behind pointers. `_wide_operand_bytes()` is the only place that gives the bytes of a value in memory. A byte is stored before
+  MATH0, also behind pointers. `_wide_operand_bytes()` is the only place that gives the bytes of a value in memory, also of one that only selects or joins bytes
+  (`w >> 8`, `l & $FF00`, `b << 8 | c`: `_part_of()`, `_merged_bytes()`); `_parts()` lists the places that such a value reads. A byte is stored before
   the next one is read: ask `_bytes_can_be_moved()` (parts of a union, `p = p^.next`, locals that share a place: compare `_storage()`, not names; a pointer
   into the middle of a value that is read is undefined, as in C).
 - **8/16-bit comparisons**: only `_emit_narrow_compare()` / `_emit_direct_compare()`. Never park a value in `MATH_STACK` while code
@@ -266,7 +276,7 @@ This is the largest and most complex file. Key concepts:
 - **Values of a list and arguments that have to wait**: on the CPU stack, only with `_push_value()` / `_push_struct()` / `_push_slots()` and
   `_pop_bytes()` / `_pop_to_label()`. Never in a hidden variable: those are static, and a recursive call overwrites them. Ask `_may_run(expr, routine)`
   whether evaluating something can run a routine again (its parameters, locals and result have fixed addresses).
-- **Constants**: `constants.eval_const_expr()` is the only evaluator for places that need a constant (const, enum, array size, address, case); `constfold.eval_binary` shares the operators. `IntLiteral.complement` marks the result of `~`: take its value with `const_value(lit, width)`. A negative literal has ones in all higher bits — never zero-extend it from its type. A constant with `/ % >>` of a negative number has the value `constfold.Pending` until the width of the whole expression is known (`value_in()`); it wraps as at run time.
+- **Constants**: `constants.eval_const_expr()` is the only evaluator for places that need a constant (const, enum, array size, address, case); `constfold.eval_binary` shares the operators. `IntLiteral.complement` marks the result of `~`: take its value with `const_value(lit, width)`. A negative literal has ones in all higher bits — never zero-extend it from its type. A constant with `/ % >>` of a negative number has the value `constfold.Pending` until the width of the whole expression is known (`value_in()`, for a part `CodeGen._constant_part()`); it wraps as at run time.
 - **`sema_shared.check_stored_value()`**: the only check of a value for its place (assignment, argument, default, result, list, `poke`, start
   of `for`): a constant has to fit, an address does not fit into a BYTE. Generators of random programs must not write such constants.
 - **`initializers.init_slots`** / `_gen_slot`: the only assignment of initializer values to memory; sema checks with the same

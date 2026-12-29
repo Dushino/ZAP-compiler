@@ -8,12 +8,13 @@
 import re
 from collections import defaultdict
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from itertools import groupby, takewhile
 from math import gcd
 from typing import Any, Callable, Iterable, Iterator, NamedTuple, NoReturn, Sequence, cast
 
+from algebra import Algebra
 from asm_blocks import ASM_BEGIN, ASM_END, hide_asm_blocks, restore_asm_blocks
 from asm_model import VOLATILE_MARK
 from ast_nodes import (
@@ -56,7 +57,7 @@ class Element(NamedTuple):
     offset: int
     var: Expr | None              # None: a fixed place
     scale: int
-    symbol: Symbol                  # of the whole object
+    in_zeropage: bool
 
 
 # Operands of the bytes of a value, the low byte first: "#$xx" or "label+k"; with an index (variable, scale) they contain
@@ -73,6 +74,23 @@ class BytePlace(Expr):
 
 # LOW(x) … HIGHW(x): their first byte of x and how many they have.
 _PARTS: dict[str, tuple[int, int]] = {"LOW": (0, 1), "HIGH": (1, 1), "LOWW": (0, 2), "HIGHW": (2, 2)}
+# The same for an operation with a constant.
+_PART_OPERATIONS: dict[tuple[BinOp, int], tuple[int, int]] = {(BinOp.RSHIFT, 8): (1, 3), (BinOp.RSHIFT, 16): (2, 2), (BinOp.RSHIFT, 24): (3, 1),
+                                                              (BinOp.BAND, 0xFF): (0, 1), (BinOp.BAND, 0xFFFF): (0, 2)}
+
+
+# a op b for two bytes that are operands in memory or known: one of them or a number; None: it has to be computed.
+def _merged_byte(op: BinOp, a: str, b: str) -> str | None:
+    """+ like |: only without a carry."""
+    if a.startswith("#$") and b.startswith("#$") and op != BinOp.ADD:
+        x, y = int(a[2:], 16), int(b[2:], 16)
+        return f"#${x & y if op == BinOp.BAND else x | y if op == BinOp.BOR else x ^ y:02X}"
+    if op == BinOp.BAND and "#$00" in (a, b):
+        return "#$00"
+    if op == BinOp.BOR and "#$FF" in (a, b):
+        return "#$FF"
+    neutral: str = "#$FF" if op == BinOp.BAND else "#$00"
+    return b if a == neutral else a if b == neutral else None
 
 
 class CodeGen:
@@ -127,7 +145,9 @@ class CodeGen:
         self.jump_tables: list[tuple[str, list[str]]] = []          # label of the table of a switch, targets
         self.label_id: int = 0
         self._constant_indices: dict[int, IntLiteral] = {}          # the same object for the same offset
+        self._algebra = Algebra(self._pointee_size, self._width)
         self._folded: dict[int, Expr] = {}          # expressions without constants to replace, by their id (see folded())
+        self._split: dict[int, tuple[Expr, Expr, int]] = {}         # indices by their id, see split_index()
         # Index register cache for small-array accesses: reg → ((var_asm, scale), code_pos, last_line)
         self._idx_reg_cache: dict[str, tuple[tuple[str, int | str], int, str]] = {}
 
@@ -137,10 +157,10 @@ class CodeGen:
         """For symbols, types and constants; the old scope comes back at the end."""
         saved = self.current_symtab, self.tc.symtab
         self.current_symtab = self.tc.symtab = symtab
-        self._folded = {}
+        self._folded, self._split = {}, {}
         yield
         self.current_symtab, self.tc.symtab = saved
-        self._folded = {}
+        self._folded, self._split = {}, {}
 
     # The code in the block accesses volatile data or not.
     @contextmanager
@@ -166,13 +186,19 @@ class CodeGen:
         t: SemType = self.tc_check(expr).sem_type
         return 2 if t.is_struct_value else t.width
 
+    # Size of what a pointer points to, 0 for a number.
+    def _pointee_size(self, expr: Expr) -> int:
+        """By the type of an expression."""
+        t: SemType = self.tc_check(expr).sem_type
+        return t.pointee_size if t.is_pointer else 0
+
     # An expression with the values of its constants.
     def folded(self, expr: Expr, width: int | None = None) -> Expr:
         """In the current scope.  The parts of a sum with the result are not folded again.  width: of the place in bytes; a constant that
-        depends on it gets its value, else it is computed at run time (CONST-13)."""
+        depends on it gets its value, else _constant_part() finds it (CONST-13)."""
         if id(expr) in self._folded:
             return expr
-        result: Expr = fold_expr(subst_const(expr, self.current_symtab))
+        result: Expr = self._algebra.collected(fold_expr(subst_const(expr, self.current_symtab)))
         n: int | None = self._try_eval_const(result, width) if width is not None else None
         if n is not None:
             result = IntLiteral(n)
@@ -276,16 +302,30 @@ class CodeGen:
 
     # Constant bytes → memory: numbers and the immediate operands `<label`, `>label`.
     def _store_bytes(self, dest: str, data: Iterable[int | str]) -> None:
-        """Equal bytes share one LDA, in the order of their first place; a 0 needs none on the 65C02."""
+        """Equal bytes share one LDA, in the order of their first place; a 0 needs none on the 65C02.  data: see _immediate()."""
         places: dict[int | str, list[str]] = {}
         for k, byte in enumerate(data):
             places.setdefault(byte, []).append(self._label_plus(dest, k))
         for byte, operands in places.items():
             store: str = "STZ" if byte == 0 and self.is_65c02 else "STA"
             if store == "STA":
-                self.emit(f"\tLDA #{byte if isinstance(byte, str) else f'${byte:02X}'}")
+                self.emit(f"\tLDA {self._immediate(byte)}")
             for operand in operands:
                 self.emit(f"\t{store} {operand}")
+
+    # The two bytes of an address that the linker knows.
+    @staticmethod
+    def _address_bytes(place: str) -> list[int | str]:
+        """Numbers when the compiler knows it, too."""
+        if re.fullmatch(r"\$[0-9A-F]+", place):
+            return [int(place[3:], 16), int(place[1:3], 16)]        # (four digits, see _label_plus())
+        return [f"<{place}", f">{place}"]
+
+    # A known byte as an operand.
+    @staticmethod
+    def _immediate(byte: int | str) -> str:
+        """A number, or a text for the assembler."""
+        return f"#{byte}" if isinstance(byte, str) else f"#${byte:02X}"
 
     # A number → `width` bytes of memory.
     def _store_const(self, dest: str, value: int, width: int) -> None:
@@ -311,8 +351,8 @@ class CodeGen:
     # Address of a label → A/X.
     def _load_address(self, label: str) -> None:
         """The linker knows it."""
-        self.emit(f"\tLDA #<{label}")
-        self.emit(f"\tLDX #>{label}")
+        for register, byte in zip("AX", self._address_bytes(label)):
+            self.emit(f"\tLD{register} {self._immediate(byte)}")
 
     # Number → A (1 byte), A/X (2 bytes) or MATH0 (4 bytes).
     def _gen_const_value(self, value: int, width: int) -> None:
@@ -393,18 +433,21 @@ class CodeGen:
         if not high:
             self._emit_step(name, f"#${low:02X}", 2, down)
             return
+        if not low and high <= 2:               # one or two pages
+            for _ in range(high):
+                self.emit(f"\t{'DEC' if down else 'INC'} {name}+1")
+            return
         op, flag = ("SBC", "SEC") if down else ("ADC", "CLC")
         if low:
             self.emit(f"\tLDA {name}")
             self.emit(f"\t{flag}")
             self.emit(f"\t{op} #${low:02X}")
             self.emit(f"\tSTA {name}")
-        if high:
-            self.emit(f"\tLDA {name}+1")
-            if not low:
-                self.emit(f"\t{flag}")
-            self.emit(f"\t{op} #${high:02X}")
-            self.emit(f"\tSTA {name}+1")
+        self.emit(f"\tLDA {name}+1")
+        if not low:
+            self.emit(f"\t{flag}")
+        self.emit(f"\t{op} #${high:02X}")
+        self.emit(f"\tSTA {name}+1")
 
     # variable = variable + n in its place; False when the general code is needed.
     def _gen_step_assign(self, lhs: Identifier, t: SemType, rhs: Expr) -> bool:
@@ -427,7 +470,8 @@ class CodeGen:
             self._emit_step(name, found[0][0], t.width, down)
             return True
         n = signed(n * t.pointee_size, t.width)
-        if n == 0 or t.width == 1 and abs(n) > 3 or t.width == 4 and abs(n) > 0xFF:
+        first: int = {0x100: 1, 0x10000: 2, 0x1000000: 3}.get(abs(n), 0)       # the byte that counts, of a LONG
+        if n == 0 or t.width == 1 and abs(n) > 3 or t.width == 4 and abs(n) > 0xFF and not first:
             return False
         down = n < 0
         if t.width == 1:
@@ -435,6 +479,8 @@ class CodeGen:
                 self.emit(f"\t{'DEC' if down else 'INC'} {name}")
         elif t.width == 2:
             self._emit_add_const(name, n)
+        elif first:
+            self._emit_count([[f"{name}+{k}"] for k in range(first, 4)], down)
         else:
             self._emit_step(name, f"#${abs(n):02X}", 4, down)
         return True
@@ -848,7 +894,7 @@ class CodeGen:
             return
         assert static, "a struct has at most 255 bytes"
         for place, tmp in ((dst, "TMP2"), (src, "TMP0")):
-            self._store_bytes(tmp, [f"<{place}", f">{place}"])
+            self._store_bytes(tmp, self._address_bytes(place))
         self._store_const("TMP4", size, 2)
         self._call_runtime("COPY_BYTES16")
 
@@ -1357,14 +1403,16 @@ class CodeGen:
         if number is not None:
             self._gen_const_value(number, width)
             return width
-        static: list[str] | None = self._static_operand(expr)
-        if static is not None:
-            if len(static) == width == 4:
-                self._store_bytes("MATH0", [int(operand[2:], 16) if operand[1] == "$" else operand[1:] for operand in static])
-                return width
-            for register, operand in zip("AX"[:width], static):
-                self.emit(f"\tLD{register} {operand}")
-            return min(len(static), width)
+        in_memory: bool = isinstance(expr, BinaryExpr) or self._static_operand(expr) is not None
+        moved = self._wide_operand_bytes(expr, width) if in_memory else None
+        if moved is not None:                           # w >> 8, hi << 8 | lo, @x
+            operands: list[str] = self._placed_operand(moved)
+            if width == 4:
+                self._move_bytes(operands, self._math_bytes("MATH0"))
+            else:
+                for register, operand in list(zip("AX", operands))[::-1]:       # (the high byte was often in A just before)
+                    self.emit(f"\tLD{register} {operand}")
+            return width
         if isinstance(expr, ScaledIndex):
             word: bool = self._width(expr.index) > 1 or self._expr_may_overflow(expr.index)
             self.gen_value(expr.index, 2 if word else 1)
@@ -1382,7 +1430,7 @@ class CodeGen:
             self._gen_bool_value(expr)
             return 1
         if isinstance(expr, UnaryExpr):
-            return self._gen_negation(expr, width)
+            return self._gen_complement(expr, width)
         if isinstance(expr, BinaryExpr):
             return self._gen_binary(expr, width)
         t: ExprType = self.tc_check(expr)
@@ -1397,37 +1445,48 @@ class CodeGen:
 
     # Bytes in which + - * … are computed when the low `width` bytes of the result are wanted.
     def _computed_width(self, expr: Expr, width: int) -> int:
-        """/ % >> need all bytes of their operands; a value that cannot get longer than its operands needs no more than they have."""
+        """/ % >> need all bytes of their operands, x >> 3 only those in which the wanted ones of the result begin; a value that cannot get
+        longer than its operands needs no more than they have."""
         own: int = self._width(expr)
-        if own > width:
-            return own if self._expr_has_high_to_low_op(expr) else width
-        return self._operand_width(expr, width)
+        if isinstance(expr, BinaryExpr):
+            if expr.op == BinOp.RSHIFT and not self._expr_may_overflow(expr.right):
+                n: int | None = self._try_eval_const(expr.right)
+                needed: int = 4 if n is None or n + 8 * width > 16 else 2
+                return min(needed, self._operand_width(expr.left, max(own, width)))
+            if expr.op in (BinOp.DIV, BinOp.MOD) and not self._expr_may_overflow(expr):
+                return own
+        return width if own > width and not self._needs_carries(expr) else self._operand_width(expr, max(own, width))
 
     # Bytes in which an operand of an operation is computed, the higher ones are 0.
     def _operand_width(self, expr: Expr, width: int) -> int:
-        """width: of the operation.  a & b has no more bytes than the shorter one of both (computed in fewer bytes, a / % >> in them
-        would lose bits)."""
-        if isinstance(expr, BinaryExpr) and expr.op == BinOp.BAND and not self._expr_has_high_to_low_op(expr):
+        """width: of the operation.  a & b has no more bytes than the shorter one of both."""
+        grows: bool = self._expr_may_overflow(expr)
+        if isinstance(expr, BinaryExpr) and expr.op == BinOp.BAND and not self._needs_carries(expr):
             return min(self._operand_width(expr.left, width), self._operand_width(expr.right, width))
-        return width if self._expr_may_overflow(expr) else min(width, self._width(expr))
+        if grows:
+            return width
+        own: int = min(width, self._width(expr))
+        n: int | None = self._try_eval_const(expr.right) if isinstance(expr, BinaryExpr) and expr.op in (BinOp.RSHIFT, BinOp.DIV, BinOp.MOD) else None
+        if n is None or n <= 0:
+            return own
+        assert isinstance(expr, BinaryExpr)             # w >> 8, w / 1000 and w % 10 have one byte
+        top: int = (1 << 8 * self._operand_width(expr.left, self._width(expr.left))) - 1
+        top = min(top, n - 1) if expr.op == BinOp.MOD else top // n if expr.op == BinOp.DIV else top >> n
+        return min(own, const_width(IntLiteral(top)))
 
-    # True when the low bytes of the result may depend on higher bytes of a sub-result
-    # (/ % >> anywhere in the arithmetic tree, or the count of a <<) — such expressions cannot be narrowed.
+    # True when / % >> in an expression can use bits that a sum in its operands has above its width.
     @staticmethod
-    def _expr_has_high_to_low_op(expr: Expr) -> bool:
-        """Only the arithmetic tree is inspected (not subscripts or call arguments)."""
-        if isinstance(expr, BinaryExpr):
-            if expr.op in (BinOp.DIV, BinOp.MOD, BinOp.RSHIFT):
-                return True
-            if expr.op == BinOp.LSHIFT:
-                return CodeGen._expr_has_high_to_low_op(expr.left) or CodeGen._expr_may_overflow(expr.right)
-            if expr.op in (BinOp.ADD, BinOp.SUB, BinOp.MUL, BinOp.BAND, BinOp.BOR, BinOp.BXOR):
-                return (CodeGen._expr_has_high_to_low_op(expr.left)
-                        or CodeGen._expr_has_high_to_low_op(expr.right))
+    def _needs_carries(expr: Expr) -> bool:
+        """Then it has to be computed in the whole width of the statement.  Only the arithmetic tree is inspected (not subscripts or call
+        arguments)."""
+        if isinstance(expr, UnaryExpr):
+            return expr.op in (UnOp.NEG, UnOp.BNOT) and CodeGen._needs_carries(expr.expr)
+        if not isinstance(expr, BinaryExpr) or expr.op not in CodeGen._WIDE_OPS:
             return False
-        if isinstance(expr, UnaryExpr) and expr.op in (UnOp.NEG, UnOp.BNOT):
-            return CodeGen._expr_has_high_to_low_op(expr.expr)
-        return False
+        if expr.op in (BinOp.DIV, BinOp.MOD, BinOp.RSHIFT) and CodeGen._expr_may_overflow(expr) or (
+                expr.op == BinOp.LSHIFT and CodeGen._expr_may_overflow(expr.right)):
+            return True
+        return CodeGen._needs_carries(expr.left) or CodeGen._needs_carries(expr.right)
 
     # True when an expression contains an operation whose result can exceed its operands'
     # width (+ - * << and unary - ~): in a wider place it has to be computed in that width.
@@ -1563,39 +1622,150 @@ class CodeGen:
         except NotConstantError:
             return None
 
-    # Element or field of a static object with at most 256 bytes, or None.
-    def _small_element_access(self, expr: Expr, struct: bool = False) -> Element | None:
-        """An index register holds every offset in such an object, so its elements need no pointer.  Only with BYTE indices.
-        struct: the element is a whole struct."""
-        name: str | None = root_name(expr)
-        if name is None:
-            return None
-        sym: Symbol = self.current_symtab.lookup(name)
-        if sym.size > 256:
-            return None
+    # Element or field of a static object that an index register can reach, or None.
+    def _small_element_access(self, expr: Expr, struct: bool = False, address: bool = False) -> Element | None:
+        """The object has at most 256 bytes, or the index is small enough (big[i & 15]): no pointer is needed.  Only with BYTE indices.
+        struct: the element is a whole struct.  address: only @expr is wanted, of any kind of element."""
         t: ExprType = self.tc_check(expr)
-        label, _pointer, offset, terms = self._analyse_location(expr)
-        if t.kind == ExprKind.ADDR or t.sem_type.is_struct_value != struct:
+        label, _pointer, offset, terms = self._analyse_location(expr, constants=False)
+        if label is None or not address and (t.kind == ExprKind.ADDR or t.sem_type.is_struct_value != struct):
             return None
-        last: int | None = sym.size - t.sem_type.width if len(terms) > 1 else None
+        name: str | None = root_name(expr)
+        sym: Symbol | None = self.current_symtab.lookup(name) if name is not None else None         # None: (@a + i)^
+        found = self.byte_indices(terms, label, offset, sym.size - t.sem_type.width - offset if sym is not None else None)
+        if found is None:
+            return None
+        index, scale, distance = found
+        return Element(label, t.sem_type.width, offset + distance, index, scale, sym is not None and sym.in_zeropage)
+
+    # The sum of the indices when an index register can hold it: (what has to be computed, scale, the offset that the constants give), or None.
+    def byte_indices(self, terms: list[tuple[Expr, int]], label: str, offset: int, last: int | None = None) -> tuple[Expr | None, int, int] | None:
+        """The register holds only 8 bits: the sum has to stay between 0 and 255 without the constants, if possible, or with them.  label +
+        offset: the address of the first element, last: offset of the last one if it is known: the program is right, no index and no sum of
+        them with their constants is below 0 or behind it."""
+        for split in ([(*self.split_index(index), size) for index, size in terms], [(index, 0, size) for index, size in terms]):
+            distance: int = sum(n * size for _, n, size in split)
+            ranges = [self._range(rest) if last is None else self._range_inside(rest, n, last // size) for rest, n, size in split]
+            known = [r for r in ranges if r is not None]
+            if len(known) < len(split):
+                continue
+            low: int = sum(low * size for (low, _), (_, _, size) in zip(known, split))
+            top: int = sum(top * size for (_, top), (_, _, size) in zip(known, split))
+            fits: bool = low >= 0 and (top < 256 or last is not None and last - distance < 256)
+            if fits and self.can_link(label, offset + distance) and all(self._is_byte_index(rest) for rest, _, _ in split):
+                return *self._sum_of([(rest, size) for rest, _, size in split]), distance
+        return None
+
+    # The least and the greatest value of an index of which e + n is in 0 .. last, None when the sum can pass 65536.
+    def _range_inside(self, e: Expr, n: int, last: int) -> tuple[int, int] | None:
+        """e has 16 bits, and so has the sum: b - 200 can be 65336 + b."""
+        for low, top in (self._range(e), (0, 0xFFFF)):
+            if last - 0x10000 < low + n and top + n < 0x10000:
+                return max(low, -n), min(top, last - n)
+        return None
+
+    # The distance of an element from its pointer when an index register can hold it: (index, scale), or None.
+    def _byte_distance(self, off: int, terms: list[tuple[Expr, int]], width: int) -> tuple[Expr, int] | None:
+        """That of every one of its bytes."""
+        if not terms and 0 <= off <= 256 - width:
+            return self._constant_indices.setdefault(off, IntLiteral(off)), 1
+        if off:
+            terms = [*terms, (IntLiteral(off), 1)]
+        ranges: list[tuple[int, int]] = [self._range(index) for index, _ in terms]
+        if (sum(low * size for (low, _), (_, size) in zip(ranges, terms)) < 0
+                or sum(top * size for (_, top), (_, size) in zip(ranges, terms)) > 256 - width
+                or not all(self._is_byte_index(index) for index, _ in terms)):
+            return None
+        index, scale = self._sum_of(terms)
+        return cast(Expr, index), scale
+
+    # Indices added up: (sum, scale).
+    @staticmethod
+    def _sum_of(terms: list[tuple[Expr, int]]) -> tuple[Expr | None, int]:
+        """None for an element at a constant place.  For one that is computed in 8 bits."""
+        if len(terms) == 1:
+            return terms[0]
         index: Expr | None = None
-        scale: int = 1
-        for n, (part, size) in enumerate(terms):
-            if not self._is_byte_index(part):
-                return None
-            part, distance = self.loops.split_index(part, size, cast(str, label), offset, last)
-            offset += distance * size
-            if len(terms) == 1:
-                index, scale = part, size
-            else:                                       # the sum is computed in 8 bits
-                part = part if size == 1 else BinaryExpr(part, BinOp.MUL, IntLiteral(size))
-                index = part if index is None else BinaryExpr(index, BinOp.ADD, part)
-        return Element(cast(str, label), t.sem_type.width, offset, index, scale, sym)
+        for part, size in terms:
+            part = part if size == 1 else BinaryExpr(part, BinOp.MUL, IntLiteral(size))
+            index = part if index is None else BinaryExpr(index, BinOp.ADD, part)
+        return index, 1
+
+    # The least and the greatest value of an index.
+    def _range(self, e: Expr) -> tuple[int, int]:
+        """Only estimated: i + j is at most 510, i - j at least -255.  An index has 16 bits (EXPR-5), it is one of these numbers or differs
+        from one by a multiple of 65536."""
+        n: int | None = self._try_eval_const(e, 2)
+        if n is not None:
+            return n, n
+        if isinstance(e, Identifier):
+            return self.loops.range(self.current_symtab.lookup(e.name))
+        if isinstance(e, UnaryExpr) and e.op in (UnOp.NEG, UnOp.BNOT):
+            low, top = self._range(e.expr)
+            return ~top, -low                                       # (~x is -x - 1)
+        if not isinstance(e, BinaryExpr) or e.op not in self._WIDE_OPS:
+            return 0, (1 << 8 * self.tc_check(e).sem_type.width) - 1
+        (a, b), (c, d) = self._range(e.left), self._range(e.right)
+        if e.op == BinOp.ADD:
+            return a + c, b + d
+        if e.op == BinOp.SUB:
+            return a - d, b - c
+        c, d = (c, d) if c >= 0 or e.op == BinOp.MUL else (0, 0xFFFF)               # these depend on all bits of a negative number
+        if e.op in (BinOp.MUL, BinOp.LSHIFT):
+            factors = (c, d) if e.op == BinOp.MUL else (1 << min(c, 16), 1 << min(d, 16))
+            products: list[int] = [x * y for x in (a, b) for y in factors]
+            return min(products), max(products)
+        b = b if a >= 0 else 0xFFFF
+        if e.op == BinOp.DIV:
+            return 0, b // max(c, 1)
+        if e.op == BinOp.RSHIFT:
+            return 0, b >> c
+        if e.op == BinOp.MOD:
+            return 0, min(b, d - 1)
+        return 0, min(b, d) if e.op == BinOp.BAND else (1 << max(b, d).bit_length()) - 1
+
+    # True when an index is never above 255.
+    def _fits_byte(self, e: Expr) -> bool:
+        """Computed in 16 bits."""
+        low, top = self._range(e)
+        return low >= 0 and top < 256
+
+    # Index → what has to be computed, and the constant that is added to it: (i + 1) * 10 + j → i * 10 + j, 10.
+    def split_index(self, index: Expr) -> tuple[Expr, int]:
+        """An index has 16 bits (EXPR-5), and so has an address: the constant can be a part of it.  The result is always the same object,
+        _same_index() recognises it."""
+        if id(index) not in self._split:
+            rest, n = self._without_constant(self.folded(index))
+            self._split[id(index)] = index, rest, signed(n, 2)
+        return self._split[id(index)][1:]
+
+    # The same for a part of an index.
+    def _without_constant(self, e: Expr) -> tuple[Expr, int]:
+        """(e, 0) when nothing is added.  The distance of two pointers stays as it is."""
+        if not isinstance(e, BinaryExpr) or self.tc_check(e.left).sem_type.is_pointer:
+            return e, 0
+        e = self.constant_factor_right(e)
+        left, n = self._without_constant(e.left)
+        if e.op in (BinOp.ADD, BinOp.SUB):
+            sign: int = 1 if e.op == BinOp.ADD else -1
+            known, left_known = self._try_eval_const(e.right), self._try_eval_const(e.left)
+            if known is not None:
+                return left, n + sign * known
+            right, m = self._without_constant(e.right)
+            if left_known is not None and e.op == BinOp.ADD:
+                return right, left_known + m
+            return (BinaryExpr(left, e.op, right), n + sign * m) if n or m else (e, 0)
+        if e.op in (BinOp.MUL, BinOp.LSHIFT):
+            factor: int | None = self._try_eval_const(e.right)          # (a count is at most 32, see constfold.py)
+            if factor is not None:
+                return BinaryExpr(left, e.op, e.right), n * factor if e.op == BinOp.MUL else n << factor
+        return e, 0
 
     # True when `expr` is a BYTE-typed (non-pointer) value usable directly as an 8-bit index.
     def _is_byte_index(self, expr: Expr) -> bool:
-        """A BYTE index whose low byte does not depend on the bits above it: an index has 16 bits (EXPR-5)."""
-        return self.tc_check(expr).sem_type.is_byte and self._low_byte_exact(expr)
+        """A BYTE index, or one that is never above 255 (w & 15), whose low byte does not depend on the bits above it: an index has 16 bits
+        (EXPR-5)."""
+        return self._low_byte_exact(expr) and (self.tc_check(expr).sem_type.is_byte or self._fits_byte(expr))
 
     # True when an expression of BYTE values computed in 8 bits gives the low byte of its value in 16 bits.
     @staticmethod
@@ -1618,11 +1788,7 @@ class CodeGen:
         operand: list[str] | None = self._direct_operand(index, 1) if scale == 1 else None
         return operand[0] if operand is not None else None
 
-    # True when loading an index into Y leaves A as it is.
-    def _loads_without_a(self, index: Expr, scale: int) -> bool:
-        """See _emit_index_to_reg_uncached()."""
-        return self.loops.offset_of(index, scale) is not None or self._stepped_index(index, scale) is not None
-
+    _MAX_JOINS = 8              # ((a << 8 | b) << 8 | c) << 8 | d & $FF has 7
     _MAX_INDEX_STEPS = 3        # 4 of them are longer and slower than CLC / ADC / TAY
 
     # e + 1 - 3 → (e, -2): constants that are added at the end.
@@ -1639,20 +1805,27 @@ class CodeGen:
             e = rest
         return e, total
 
-    # i + 1, i - 2 … as an 8-bit offset: (i, steps), when INX / INY or DEX / DEY can do it; else None.
+    # i + 1, i - 2 … as an 8-bit offset that INX / INY or DEX / DEY can give: (i, steps), else None.
     def _stepped_index(self, index: Expr, scale: int) -> tuple[Expr, int] | None:
-        """(i, 0) for an index that needs no step.  Not for pointers and large arrays: their offset
-        has 16 bits."""
+        """(i, 0) for an index that needs no step.  Constants are here only when they cannot be a part of the address: behind a pointer, and
+        below the zero page."""
         base, steps = self._split_sum(index)
         steps = (steps + 128 & 0xFF) - 128
         if abs(steps) > self._MAX_INDEX_STEPS or self._index_operand(base, scale) is None:
             return None
         return base, steps
 
+    # index * scale as an index register gets it: in a loop the product can wait in a hidden variable.
+    def _waiting_index(self, index: Expr, scale: int) -> tuple[Expr, int]:
+        """That variable is the same for all elements of this size, also for those behind a hidden pointer."""
+        offset: Expr | None = self.loops.offset_of(index, scale)
+        return (index, scale) if offset is None else (offset, 1)
+
     # Evaluate a BYTE index expression into X or Y, multiplied by a constant scale (8-bit result).
     def _emit_index_to_reg(self, index: Expr, scale: int, reg: str = "Y") -> None:
         """Leaves reg = index * scale (8-bit).  Clobbers A (and for scales that are not
         powers of two also X, TMP3, TMP4) unless _stepped_index() knows the index."""
+        index, scale = self._waiting_index(index, scale)
         cache_key = self._index_cache_key(index, scale)
         if self._index_reg_holds(reg, cache_key):
             return  # reg still holds index*scale from an earlier access
@@ -1662,10 +1835,7 @@ class CodeGen:
 
     # Emit the index computation (no cache lookup).
     def _emit_index_to_reg_uncached(self, index: Expr, scale: int, reg: str) -> None:
-        """See _emit_index_to_reg.  In a loop the product can wait in a hidden variable."""
-        offset: Expr | None = self.loops.offset_of(index, scale)
-        if offset is not None:
-            index, scale = offset, 1
+        """See _emit_index_to_reg."""
         stepped = self._stepped_index(index, scale)
         if stepped is not None:
             index, steps = stepped
@@ -1676,9 +1846,14 @@ class CodeGen:
             else:
                 self.emit(f"\tLD{reg} {self._index_operand(index, 1)}")
             return
+        self._gen_byte_index(index, scale)
+        self.emit(f"\tTA{reg}")
+
+    # index * scale in 8 bits → A.
+    def _gen_byte_index(self, index: Expr, scale: int) -> None:
+        """Clobbers X, TMP3 and TMP4, see _emit_index_to_reg()."""
         self.gen_value(index, 1)
         self._gen_byte_multiply(scale)
-        self.emit(f"\tTA{reg}")
 
     # Cache key (asm name, scale) for a plain-variable index whose value can be tracked, else None.
     def _index_cache_key(self, index: Expr | None, scale: int) -> tuple[str, int] | None:
@@ -1711,11 +1886,35 @@ class CodeGen:
                 return False
         return True
 
-    # LOW(x) … HIGHW(x) → x, its first byte, how many bytes; another expression → itself, 0, 4.
+    # A part of a value, also of a part, as (value, first byte, number of bytes): low(x), highw(x), x >> 8, x & $FF …
     @staticmethod
     def _part_of(expr: Expr) -> tuple[Expr, int, int]:
-        """The bytes that are read."""
-        return (expr.args[0], *_PARTS[expr.name]) if isinstance(expr, CallExpr) and expr.name in _PARTS else (expr, 0, 4)
+        """The bytes that are read; the others are 0."""
+        if isinstance(expr, CallExpr) and expr.name in _PARTS:
+            inner: Expr = expr.args[0]
+            first, count = _PARTS[expr.name]
+        elif isinstance(expr, BinaryExpr) and isinstance(expr.right, IntLiteral) and (expr.op, expr.right.value) in _PART_OPERATIONS:
+            inner = expr.left
+            first, count = _PART_OPERATIONS[expr.op, expr.right.value]
+        else:
+            return expr, 0, 4
+        place, at, size = CodeGen._part_of(inner)
+        return place, at + first, min(count, size - first)
+
+    # The places that _wide_operand_bytes() makes a value of, as _part_of(): byte k is byte `first` + k of the place.
+    def _parts(self, e: Expr, width: int, moved: int = 0) -> list[tuple[Expr, int, int]]:
+        """x << 8: first is -1.  width: the bytes that are read.  moved: bytes by which the value around it is shifted to the left.  A computed
+        value is one part, an address or a constant is none."""
+        if self._static_operand(e) is not None:
+            return []
+        if isinstance(e, BinaryExpr) and self._wide_operand_bytes(e, width) is not None:
+            e = self._power_of_two_as_shift(e)
+            if e.op == BinOp.LSHIFT:
+                return self._parts(e.left, width, moved + cast(int, self._try_eval_const(e.right)) // 8)
+            if self._part_of(e)[0] is e:
+                return [*self._parts(e.left, width, moved), *self._parts(e.right, width, moved)]
+        place, first, count = self._part_of(e)
+        return [(place, first - moved, count + moved)]
 
     # Byte operands of a value that is in memory or known, zero-extended or truncated to `width`.
     def _wide_operand_bytes(self, expr: Expr, width: int, allow_volatile: bool = False, walking: bool = False) -> ByteOperands | None:
@@ -1730,9 +1929,14 @@ class CodeGen:
         static = self._static_operand(expr)
         if static is not None:
             return (static + ["#$00"] * width)[:width], None
-        expr, first, count = self._part_of(expr)
+        value: Expr = expr
+        expr, first, count = self._part_of(value)
+        if expr is value and isinstance(value, BinaryExpr):
+            return self._merged_bytes(value, width)
         if not isinstance(expr, (Identifier, SubscriptExpr, FieldAccess, DerefExpr)):
             return None
+        if expr is not value and not (isinstance(value, CallExpr) and value.args[0] is expr) and self._is_volatile_object(expr):
+            return None                                 # v >> 8, low(v >> 8), not low(v) (VOL-1)
         t: ExprType = self.tc_check(expr)
         if t.kind == ExprKind.ADDR and not isinstance(expr, Identifier):
             return None
@@ -1744,17 +1948,54 @@ class CodeGen:
         index: tuple[Expr, int] | None = None
         small = self._small_element_access(expr) if terms else None
         if small is not None:
-            label, off, index = small.label, small.offset + first, (cast(Expr, small.var), small.scale)
+            label, off, index = small.label, small.offset + first, self._waiting_index(cast(Expr, small.var), small.scale)
         elif label is None or terms:
             if self._is_volatile_object(expr):          # (its accesses are marked, see _marked())
                 return None
+            name: str | None = self._zp_pointer(pointer) if walking else None
             found = self.loops.byte_operands((label, pointer, off, terms), size, width, walking)
-            name: str | None = self._zp_pointer(pointer) if not terms and walking else None
-            if name is None or not 0 <= off <= 256 - size:
-                return found
-            return self._pointed_bytes(name, size, width), (self._constant_indices.setdefault(off, IntLiteral(off)), 1)
+            if found is not None or name is None:
+                return self._with_index(*found) if found is not None else None
+            distance = self._byte_distance(off, terms, size)
+            return None if distance is None else self._with_index(self._pointed_bytes(name, size, width), distance)
         suffix: str = "" if index is None else ",{R}"
-        return [self._label_plus(label, off + k) + suffix if k < size else "#$00" for k in range(width)], index
+        return self._with_index([self._label_plus(label, off + k) + suffix if k < size else "#$00" for k in range(width)], index)
+
+    # Byte operands with their index, without it when no byte needs it (x >> 8 of a BYTE).
+    def _with_index(self, operands: list[str], index: tuple[Expr, int] | None) -> ByteOperands | None:
+        """None: a call or a volatile value in this index has to be evaluated nevertheless."""
+        if index is None or any("{R}" in operand for operand in operands):
+            return operands, index
+        return None if self._expr_has_calls(index[0]) or self._expr_reads_port(index[0]) else (operands, None)
+
+    # True when an expression has more than `limit` operations behind each other.
+    @staticmethod
+    def _is_deeper(e: Expr, limit: int) -> bool:
+        """It is not searched any deeper."""
+        return isinstance(e, BinaryExpr) and (limit == 0 or CodeGen._is_deeper(e.left, limit - 1) or CodeGen._is_deeper(e.right, limit - 1))
+
+    # The same for x << 8, x & $FF00, hi << 8 | lo …: every byte is one of an operand or known.
+    def _merged_bytes(self, e: BinaryExpr, width: int) -> ByteOperands | None:
+        """hi * 256 + lo: no byte has a carry.  Four bytes need no more operations behind each other than _MAX_JOINS; a longer expression is not
+        searched, else a sum of 300 variables would be at every one of its additions."""
+        if self._is_deeper(e, self._MAX_JOINS):
+            return None
+        e = self._power_of_two_as_shift(e)
+        n: int | None = self._try_eval_const(e.right)
+        if e.op not in (BinOp.LSHIFT, BinOp.BAND, BinOp.BOR, BinOp.BXOR, BinOp.ADD) or e.op == BinOp.LSHIFT and (n is None or n % 8):
+            return None
+        if any(self.tc_check(x).sem_type.is_pointer for x in (e.left, e.right)):
+            return None
+        left = self._wide_operand_bytes(e.left, width)
+        if left is None:
+            return None
+        if e.op == BinOp.LSHIFT:
+            return (["#$00"] * (cast(int, n) // 8) + left[0])[:width], left[1]
+        right = self._wide_operand_bytes(e.right, width)
+        if right is None or left[1] and right[1] and not self._same_index(left[1], right[1]):
+            return None
+        merged = [_merged_byte(e.op, a, b) for a, b in zip(left[0], right[0])]
+        return None if None in merged else self._with_index(cast(list[str], merged), left[1] or right[1])
 
     # Operands of the bytes behind a pointer.
     @staticmethod
@@ -1763,14 +2004,15 @@ class CodeGen:
         return ([f"({name}),{{R}}"] * size + ["#$00"] * width)[:width]
 
     # True when the values can be moved byte by byte, the low byte first: no byte of a source is changed before it is read.
-    def _bytes_can_be_moved(self, dst: Expr, sources: list[Expr], width: int) -> bool:
-        """Also not the pointer to a source (p = p^.next), which can share its place with dst."""
+    def _bytes_can_be_moved(self, dst: Expr, sources: list[Expr], width: int, down: bool = False) -> bool:
+        """Also not the pointer to a source (p = p^.next), which can share its place with dst.  down: the highest byte first."""
         for e in sources:
-            if self._may_overlap(dst, e, width):
+            if self._may_overlap(dst, e, width, down):
                 return False
-            pointer: Expr | None = self._analyse_location(self._part_of(e)[0])[1]
-            if isinstance(dst, Identifier) and isinstance(pointer, Identifier) and self._storage(dst) == self._storage(pointer):
-                return False
+            for place, _, _ in self._parts(e, width):
+                pointer: Expr | None = self._analyse_location(place)[1]
+                if isinstance(dst, Identifier) and isinstance(pointer, Identifier) and self._storage(dst) == self._storage(pointer):
+                    return False
         return True
 
     # Start of the object that an expression names a part of: (label, offset).
@@ -1785,28 +2027,33 @@ class CodeGen:
         return label if name is None else self.current_symtab.lookup(name).place, 0
 
     # True when byte j of dst can be byte k > j of src (width bytes are stored).
-    def _may_overlap(self, dst: Expr, src: Expr, width: int) -> bool:
-        """The fields of a union, or variables at fixed addresses.  The same place on both sides is no problem.  A pointer that points
-        into the middle of a value which the same assignment reads is a mistake of the program, as in C (UNION-1).  A computed value
+    def _may_overlap(self, dst: Expr, src: Expr, width: int, down: bool = False) -> bool:
+        """The fields of a union, or variables at fixed addresses.  The same place on both sides is no problem when nothing is shifted.  A pointer
+        that points into the middle of a value which the same assignment reads is a mistake of the program, as in C (UNION-1).  A computed value
         counts as one behind a pointer that no other expression has."""
-        (dst, begin, _), (src, first, count) = self._part_of(dst), self._part_of(src)
+        return not isinstance(dst, BytePlace) and any(self._part_may_overlap(dst, part, width, down) for part in self._parts(src, width))
+
+    # The same for one of its parts.
+    def _part_may_overlap(self, dst: Expr, part: tuple[Expr, int, int], width: int, down: bool) -> bool:
+        """part: see _parts()."""
+        src, first, count = part
         label, pointer, to, terms = self._analyse_location(dst)
         src_label, src_pointer, at, src_terms = self._analyse_location(src)
-        if (label is None) != (src_label is None):
-            return False
-        if label is None:                   # (in a loop, fields of one element can have hidden pointers with the same offset in Y)
+        if label is None or src_label is None:
             if expr_key(cast(Expr, pointer)) != expr_key(cast(Expr, src_pointer)):
-                return False
-        else:
+                to, at, terms, src_terms = 0, 0, [], []     # the pointer can point to the same value: p^ = w << 8
+        else:                               # (in a loop, fields of one element can have hidden pointers with the same offset in Y)
             (name, start), (src_name, src_start) = self._storage(dst), self._storage(src)
             if name != src_name:
                 return False
             to, at = to + start, at + src_start
-        distance: int = to + begin - at - first
-        if terms or src_terms:              # or a multiple of the smallest step more
-            step: int = gcd(*(scale for _, scale in terms + src_terms))
+        distance: int = to - at - first
+        if down:
+            distance = -distance
+        if len(terms) != len(src_terms) or not all(self._same_index(a, b) for a, b in zip(terms, src_terms)):
+            step: int = gcd(*(scale for _, scale in terms + src_terms))     # or a multiple of the smallest step more
             distance = distance % step or step
-        return 0 < distance < min(width, self.tc_check(src).sem_type.width, count)
+        return 0 < distance < (width if down else min(width, self.tc_check(src).sem_type.width - first, count))
 
     # Load the index registers of several operands; returns their final texts (low byte first).
     def _place_operands(self, operands: list[ByteOperands]) -> tuple[list[list[str]], bool] | None:
@@ -1828,9 +2075,11 @@ class CodeGen:
                 others.append(index)
         if len(others) > 1 or others and self._expr_has_calls(others[0][0]):
             return None
-        if others:
-            self._emit_index_to_reg(others[0][0], others[0][1], "X")
-        self._emit_index_to_reg(*walker, "Y")
+        x_first: bool = self._stepped_index(*self._waiting_index(*walker)) is not None      # loading Y keeps X
+        if others and not x_first and not self._is_plain_index_expr(others[0][0]):
+            return None
+        for index, reg in [*((o, "X") for o in others), (walker, "Y")][::1 if x_first else -1]:
+            self._emit_index_to_reg(*index, reg)
         texts: list[list[str]] = []
         for ops, index in operands:
             if index is None or not self._same_index(index, walker):
@@ -1867,7 +2116,8 @@ class CodeGen:
     # True when two (index, scale) of operands give the same register value.
     def _same_index(self, a: tuple[Expr, int], b: tuple[Expr, int]) -> bool:
         """Two occurrences of `i + 1` are different objects (a[i + 1] = a[i + 1] - b[i])."""
-        return a[1] == b[1] and (a[0] is b[0] or expr_key(a[0]) == expr_key(b[0]) and self._order_free(a[0]))
+        return a[1] == b[1] and (a[0] is b[0] or expr_key(a[0]) == expr_key(b[0]) and not self._expr_has_calls(a[0])
+                                 and not any(self._is_volatile_object(e) for e in nodes(a[0])))
 
     # Assign index registers (Y first, then X) to up to two distinct index specs; emit their loads.
     def _setup_wide_indices(self, specs: list[tuple[Expr, int] | None], first: str = "Y") -> list[str] | None:
@@ -1878,8 +2128,7 @@ class CodeGen:
         for sp in specs:
             if sp is not None and not any(self._same_index(sp, d) for d in distinct):
                 distinct.append(sp)
-        if len(distinct) == 2 and (not self._is_plain_index_expr(distinct[1][0])
-                                   or self.loops.use_x(*distinct[0]) and self.loops.offset_of(*distinct[1]) is not None):
+        if len(distinct) == 2 and (not self._is_plain_index_expr(distinct[1][0]) or self.loops.use_x(*distinct[0])):
             distinct.reverse()
         if len(distinct) > 2 or len(distinct) == 2 and (first == "X" or not self._is_plain_index_expr(distinct[1][0])):
             return None
@@ -1903,7 +2152,7 @@ class CodeGen:
         their existing width rules) and never for pointer arithmetic (element scaling).  A BYTE target:
         only a byte of a shifted LONG value."""
         width: int = lhs_t.sem_type.width
-        if width != 1 and self._emit_wide_copy(lhs, rhs, width):
+        if (width != 1 or isinstance(rhs, BinaryExpr)) and self._emit_wide_copy(lhs, rhs, width):
             return True
         if not isinstance(rhs, BinaryExpr):
             return False
@@ -1914,7 +2163,7 @@ class CodeGen:
         if rhs.op in (BinOp.LSHIFT, BinOp.RSHIFT):
             return self._emit_wide_shift_assign(lhs, rhs, width)
         # (a LONG target: BYTE operands are computed in 32 bits)
-        return (width == 4 or width == 2 and types[0].width > 1) and self._emit_wide_alu(lhs, rhs, width)
+        return (width == 4 or max(self._operand_width(e, width) for e in (rhs.left, rhs.right)) > 1) and self._emit_wide_alu(lhs, rhs, width)
 
     # 15 * x → x * 15: the rules for products look for a constant on the right side.
     def constant_factor_right(self, expr: BinaryExpr) -> BinaryExpr:
@@ -1948,7 +2197,7 @@ class CodeGen:
         if (dst is None or src is None or source < 4 and (not same or width == 1 and count > 1)
                 or not self._can_shift_bytes(*([o.replace("{R}", first) for o in ops] for ops in (src[0], dst[0])), count=count, left=left,
                                              limit=3 if width == 2 else 4)
-                or self._may_overlap(dst_expr, rhs.left, width) or self._may_overlap(rhs.left, dst_expr, width)):
+                or self._may_overlap(dst_expr, rhs.left, source) or self._may_overlap(dst_expr, rhs.left, width, down=True)):
             return False
         regs = self._setup_wide_indices([src[1], dst[1]], first)
         if regs is None:
@@ -1963,7 +2212,7 @@ class CodeGen:
         """Whole bytes are moved; every further bit (up to `limit`) needs a shift of all bytes in memory (ASL abs,X, but not
         abs,Y), the first one is done while they are copied."""
         moved, bits = divmod(count, 8)
-        if not left and bits and len(src) - moved > len(dst):
+        if not left and len(src) - moved > len(dst):
             return False                    # a bit comes from above
         in_place: int = bits if src == dst or moved else max(bits - 1, 0)
         return in_place <= limit and not (in_place and dst[0].endswith(",Y"))
@@ -1976,22 +2225,24 @@ class CodeGen:
         shifted = ["#$00"] * moved + src if left else src[moved:] + ["#$00"] * moved
         first, others = ("ASL", "ROL") if left else ("LSR", "ROR")
         order = list(range(width)) if left else list(range(width - 1, -1, -1))     # of the carry
-        if src != dst and bits and not moved:
-            for n, k in enumerate(order):
+        zeros: int = next((n for n, k in enumerate(order) if shifted[k] != "#$00"), width)         # w >> 1 in 32 bits: the bytes above w
+        if src != dst and not moved:
+            if zeros:
+                self._move_bytes(["#$00"] * zeros, [dst[k] for k in order[:zeros]])
+            for n, k in enumerate(order[zeros:]):
                 self.emit(f"\tLDA {shifted[k]}")
                 self.emit(f"\t{others if n else first} A")
                 self.emit(f"\tSTA {dst[k]}")
             bits -= 1
-        elif moved or src != dst:
+        elif moved:
             for k in reversed(order):       # a byte is read before it is written
                 if shifted[k] == "#$00" and self.is_65c02 and not dst[k].endswith(",Y"):
                     self.emit(f"\tSTZ {dst[k]}")
                     continue
                 self.emit(f"\tLDA {shifted[k]}")
                 self.emit(f"\tSTA {dst[k]}")
-        order = [k for k in order if (k >= moved if left else k < len(src) - moved)]       # without the new zeros
         for _ in range(bits):
-            for n, k in enumerate(order):
+            for n, k in enumerate(order[zeros:]):
                 self.emit(f"\t{others if n else first} {dst[k]}")
 
     # Byte operands of several values (the destination is the last one); emits the address of one of them.
@@ -2027,14 +2278,20 @@ class CodeGen:
 
     # Copy an addressable value into an addressable destination byte by byte (no MATH0).
     def _emit_wide_copy(self, dst_expr: Expr, src_expr: Expr, width: int) -> bool:
-        """dst = src for width 2 or 4 (zero-extension of narrower sources).  False when
-        one side is not addressable."""
+        """dst = src for width 2 or 4 (zero-extension of narrower sources).  False when one side is not addressable, or when two bytes
+        without an index overlap: they fit into A and X, where the next statement can find them."""
         operands = self._prepare_operands([src_expr, dst_expr], width, allow_volatile=True)
-        return operands is not None and self._store_operand(*operands)
+        if operands is None:                            # l = l << 8 | b: from the highest byte down
+            src, dst = (self._wide_operand_bytes(e, width) for e in (src_expr, dst_expr))
+            if (src is None or dst is None or width == 2 and src[1] is dst[1] is None
+                    or not self._bytes_can_be_moved(dst_expr, [src_expr], width, down=True)):
+                return False
+            operands = [(ops[::-1], index) for ops, index in (src, dst)]
+        return self._store_operand(*operands, every_byte=not isinstance(dst_expr, BytePlace) and self._is_volatile_object(dst_expr))
 
     # Copy bytes; False when both operands need the same register.
-    def _store_operand(self, src: ByteOperands, dst: ByteOperands) -> bool:
-        """Shared by assignments and arguments."""
+    def _store_operand(self, src: ByteOperands, dst: ByteOperands, every_byte: bool = False) -> bool:
+        """Shared by assignments and arguments.  every_byte: also one that is copied to itself (p^ &= $FF)."""
         placed = self._place_operands([src, dst])
         if placed is None:
             return False
@@ -2048,6 +2305,8 @@ class CodeGen:
         last: str | None = None
         at: int = 0
         for k in range(len(s_ops)):
+            if s_ops[k] == d_ops[k] and not every_byte:
+                continue
             at = self._walk(walking, at, k, s_ops[k], d_ops[k])
             if (s_ops[k] == "#$00" and self.is_65c02
                     and not d_ops[k].endswith(",Y")):
@@ -2079,32 +2338,36 @@ class CodeGen:
 
     # d = a op b for operands of the same length.
     def _emit_alu_bytes(self, op: BinOp, a_ops: list[str], b_ops: list[str], d_ops: list[str], walking: bool = False) -> None:
-        """Bytes that nothing changes are only copied.  walking: see _walk()."""
+        """Bytes that nothing changes are only copied, also those below the first one that is added.  walking: see _walk()."""
         carry_op, alu = self._WIDE_ALU[op]
-        if carry_op:
-            self.emit(f"\t{carry_op}")
+        carries: bool = False
         at: int = 0
         zero_in_a = False
         for k in range(len(d_ops)):
             at = self._walk(walking, at, k, a_ops[k], b_ops[k], d_ops[k])
             changed, added = (b_ops, a_ops) if op == BinOp.ADD and b_ops[k:] == d_ops[k:] else (a_ops, b_ops)
-            if carry_op and changed[k:] == d_ops[k:] and set(added[k:]) == {"#$00"} and not d_ops[k].endswith(",Y"):
+            if carries and changed[k:] == d_ops[k:] and set(added[k:]) == {"#$00"} and not d_ops[k].endswith(",Y"):
                 self._emit_carry([[place] for place in d_ops[k:]], op == BinOp.SUB)
                 return
             zeros: int = [a_ops[k], b_ops[k]].count("#$00")
             value: str | None = None                # when nothing has to be computed
-            if carry_op and k and zeros == 2 and a_ops[k - 1] == b_ops[k - 1] == "#$00":
+            if carry_op and not carries and (b_ops[k] == "#$00" or op == BinOp.ADD and zeros):
+                value = a_ops[k] if b_ops[k] == "#$00" else b_ops[k]
+            elif carries and zeros == 2 and a_ops[k - 1] == b_ops[k - 1] == "#$00":
                 value = "#$00" if op == BinOp.ADD else "A"      # the carry ended in the byte below, a borrow goes on
             elif not carry_op and zeros:
                 value = "#$00" if op == BinOp.BAND else b_ops[k] if a_ops[k] == "#$00" else a_ops[k]
-            elif op == BinOp.BAND and "#$FF" in (a_ops[k], b_ops[k]):
-                value = b_ops[k] if a_ops[k] == "#$FF" else a_ops[k]
+            elif op in (BinOp.BAND, BinOp.BOR) and "#$FF" in (a_ops[k], b_ops[k]):
+                value = "#$FF" if op == BinOp.BOR else b_ops[k] if a_ops[k] == "#$FF" else a_ops[k]
             if value == d_ops[k]:
                 continue
             if value == "#$00" and self.is_65c02 and not d_ops[k].endswith(",Y"):
                 self.emit(f"\tSTZ {d_ops[k]}")
                 continue
             if value is None:
+                if carry_op and not carries:
+                    self.emit(f"\t{carry_op}")
+                    carries = True
                 self.emit(f"\tLDA {a_ops[k]}")
                 self.emit(f"\t{alu} {b_ops[k]}")
             elif value != "A" and not (value == "#$00" and zero_in_a):
@@ -2120,11 +2383,10 @@ class CodeGen:
         if placed is None:
             return False
         (o,), walking = placed
-        self.emit(f"\tLDA {o[0]}")
         at: int = 0
-        for k in range(1, width):
+        for n, k in enumerate([k for k in range(width) if o[k] != "#$00"] or [0]):
             at = self._walk(walking, at, k, o[k])
-            self.emit(f"\tORA {o[k]}")
+            self.emit(f"\t{'ORA' if n else 'LDA'} {o[k]}")
         return True
 
     # Wide (WORD/LONG) relational branch with addressable operands, compared byte by byte.
@@ -2156,8 +2418,11 @@ class CodeGen:
             lbl_ne: str = lbl_true if op == BinOp.NE else self.new_label("REL_ELSE_TMP")
             for k in range(width) if walking else reversed(range(width)):
                 at = self._walk(walking, at, k, l_ops[k], r_ops[k])
+                if l_ops[k] == r_ops[k] == "#$00":
+                    continue
                 self.emit(f"\tLDA {l_ops[k]}")
-                self.emit(f"\tCMP {r_ops[k]}")
+                if r_ops[k] != "#$00":
+                    self.emit(f"\tCMP {r_ops[k]}")
                 self.emit(f"\tBNE {lbl_ne}")
             if op == BinOp.NE:
                 self.emit(f"\tJMP {lbl_false}")
@@ -2250,16 +2515,16 @@ class CodeGen:
         return info
 
     # Address of an object as (label, pointer, offset, terms).
-    def _analyse_location(self, expr: Expr) -> Location:
+    def _analyse_location(self, expr: Expr, constants: bool = True) -> Location:
         """The address is `label` (static storage) or the value of `pointer`, plus the constant
-        offset, plus index * scale for every term.  Nothing is emitted."""
+        offset, plus index * scale for every term.  Nothing is emitted.  constants: those that are added to an index are in the offset."""
         if isinstance(expr, Identifier):
             sym: Symbol = self.current_symtab.lookup(expr.name)
             if sym.is_const:                    # (an array or a struct: numbers are folded)
                 return self._const_data_label(sym), None, 0, []
             return sym.asm_name(), None, 0, []
         if isinstance(expr, FieldAccess):
-            label, pointer, off, terms = self._analyse_location(expr.object)
+            label, pointer, off, terms = self._analyse_location(expr.object, constants)
             return label, pointer, off + self._field_info(expr).offset, terms
         if isinstance(expr, DerefExpr):
             return self._analyse_pointer(self.folded(expr.pointer))
@@ -2273,7 +2538,7 @@ class CodeGen:
             if isinstance(base, FieldAccess):
                 field: StructFieldInfo = self._field_info(base)
                 dims, size = list(cast(list[int], field.array_sizes)), self.global_symtab.structs.element_type(field).width
-                label, pointer, off, terms = self._analyse_location(base)
+                label, pointer, off, terms = self._analyse_location(base, constants)
             else:
                 asym: Symbol = self.current_symtab.lookup(cast(Identifier, base).name)
                 dims, size = list(cast(list[int], asym.array_dims)), asym.type.width
@@ -2284,10 +2549,10 @@ class CodeGen:
                 for d in dims[k + 1:]:
                     scale *= d
                 n: int | None = self._try_eval_const(index, 2)        # (EXPR-5: an index has 16 bits)
-                if n is not None:
-                    off += n * scale
-                else:
-                    terms.append((index, scale))
+                if n is None:
+                    rest, n = self.split_index(index) if constants else (index, 0)
+                    terms.append((rest, scale))
+                off += n * scale
             return label, pointer, off, terms
         return None, expr, 0, []        # struct-returning call: its value is the address
 
@@ -2320,7 +2585,8 @@ class CodeGen:
                 label, pointer, off, terms = self._take_apart(ptr)
                 if n is not None:
                     return label, pointer, signed(off + (n if expr.op == BinOp.ADD else -n) * ptr_t.pointee_size, 2), terms
-                return label, pointer, off, terms + [(index, ptr_t.pointee_size)]
+                index, n = self.split_index(index)
+                return label, pointer, signed(off + n * ptr_t.pointee_size, 2), terms + [(index, ptr_t.pointee_size)]
         return None, expr, 0, []
 
     # Address that the linker computes: (assembler expression, offset), or None when code is needed.
@@ -2405,11 +2671,13 @@ class CodeGen:
 
     # An address that is taken apart → A/X, or → the pointer dest.
     def _gen_address(self, where: Location, dest: str | None = None) -> None:
-        """A single index of one byte is added to the rest of the address in A/X, otherwise the rest is added to the indices."""
+        """A single index of one byte is added to the rest of the address in A/X, otherwise the rest is added to the indices, whose sum is
+        computed in 8 bits when it is never above 255."""
         label, pointer, off, terms = where
+        distance = self._byte_distance(0, terms, 1) if terms else None
         place: str | None = self._label_plus(label, off) if label is not None else None
         if place is not None and not terms and dest is not None:
-            self._store_bytes(dest, [f"<{place}", f">{place}"])         # (X can hold a loop counter)
+            self._store_bytes(dest, self._address_bytes(place))         # (X can hold a loop counter)
             return
         parts: list[Expr] = [self._scaled(*term) for term in terms]
         ops: list[str] | None = self._direct_operand(parts[0], 2) if len(parts) == 1 and dest is None else None
@@ -2419,13 +2687,27 @@ class CodeGen:
             else:
                 self.gen_value(cast(Expr, pointer), 2)
                 self._emit_add_const_ax(off & 0xFFFF)
+        elif distance is not None and place is not None and dest is None:
+            self._gen_byte_index(*distance)
+            low, high = map(self._immediate, self._address_bytes(place))
+            self.emit("\tCLC")
+            self.emit(f"\tADC {low}")
+            self.emit(f"\tLDX {high}")
+            skip: str = self.new_label("NO_CARRY")
+            self.emit(f"\tBCC {skip}")
+            self.emit("\tINX")
+            self.emit(f"{skip}:")
         else:
-            self.gen_value(parts[0], 2)
-            for part in parts[1:]:
-                self._emit_alu_ax(BinOp.ADD, self._gen_beside(part), True)
+            if distance is not None:
+                self._gen_byte_index(*distance)
+                self.emit("\tLDX #$00")
+            else:
+                self.gen_value(parts[0], 2)
+                for part in parts[1:]:
+                    self._emit_alu_ax(BinOp.ADD, self._gen_beside(part), True)
             if place is None:
                 self._emit_add_const_ax(off & 0xFFFF)
-            ops = [f"#<{place}", f"#>{place}"] if place is not None else self._gen_beside(cast(Expr, pointer))
+            ops = [self._immediate(byte) for byte in self._address_bytes(place)] if place is not None else self._gen_beside(cast(Expr, pointer))
         if ops is not None:
             self._emit_alu_ax(BinOp.ADD, ops, True, dest)
         elif dest is not None:
@@ -2459,14 +2741,15 @@ class CodeGen:
         if found is not None:
             return found
         if small is not None:
-            in_x: bool = x_free and (small.symbol.in_zeropage or self.loops.use_x(small.var, small.scale))
+            in_x: bool = x_free and (small.in_zeropage or self.loops.use_x(small.var, small.scale))
             self._emit_index_to_reg(cast(Expr, small.var), small.scale, "X" if in_x else "Y")
             return "absx" if in_x else "absy", small.label, small.offset
-        return self._gen_location_at(where, width, address=address)
+        return self._gen_location_at(where, width, address=address, below=where[0] is None and not self._is_volatile_object(expr))
 
     # The same for an address that is already taken apart.
-    def _gen_location_at(self, where: Location, width: int, address: bool = False) -> tuple[str, str, int]:
-        """Pointers that are not zero-page variables are copied to TMP0.  address: only 'abs' and 'ptr' are wanted."""
+    def _gen_location_at(self, where: Location, width: int, address: bool = False, below: bool = False) -> tuple[str, str, int]:
+        """Pointers that are not zero-page variables are copied to TMP0.  address: only 'abs' and 'ptr' are wanted.  below: p[i - 1] is
+        reached from one page below with Y = 255 (a 6502 reads that page, too: not for a hardware register)."""
         label, pointer, off, terms = where
         called = self.routines.get(pointer.name) if isinstance(pointer, CallExpr) and not terms else None
         if called is not None and called.result is not None:
@@ -2474,22 +2757,30 @@ class CodeGen:
             return "abs", called.result.asm_name(), off
         if label is not None and not terms:
             return "abs", label, off
-        y_off: int = off if 0 <= off <= 256 - width else 0          # part of the offset left to Y
+        y_off: int = (off if below else max(off, 0)) & 0xFF         # part of the offset left to Y
+        if y_off > 256 - width:
+            y_off = 0
         zp: str | None = self._zp_pointer(pointer)
         if zp is not None and not terms and y_off == off:
             return "ptr", zp, off
-        if width == 1 and off == 0:
-            if zp is not None and len(terms) == 1 and self._index_operand(*terms[0]) is not None and self._is_byte_index(terms[0][0]):
-                self._emit_index_to_reg(terms[0][0], 1, "Y")
+        if zp is not None and not address:
+            distance = self._byte_distance(off, terms, width)
+            if distance is not None:
+                self._emit_index_to_reg(*distance, "Y")
                 return "yind", zp, 0
-            if not terms:
-                acc = self._small_element_access(cast(Expr, pointer))
-                if acc is not None and acc.symbol.in_zeropage:      # an array of pointers there: (pa,X)
-                    if acc.var is None:
-                        self.emit(f"\tLDX #${acc.offset:02X}")
-                        return "xind", acc.label, 0
-                    self._emit_index_to_reg(acc.var, acc.scale, "X")
-                    return "xind", self._label_plus(acc.label, acc.offset), 0
+        if label is not None and not address:
+            found = self.byte_indices(terms, label, off)
+            if found is not None:
+                self._emit_index_to_reg(cast(Expr, found[0]), found[1], "Y")
+                return "absy", label, off                       # (the constants of the indices are in off already)
+        if width == 1 and off == 0 and not terms:
+            acc = self._small_element_access(cast(Expr, pointer))
+            if acc is not None and acc.in_zeropage:          # an array of pointers there: (pa,X)
+                if acc.var is None:
+                    self.emit(f"\tLDX #${acc.offset:02X}")
+                    return "xind", acc.label, 0
+                self._emit_index_to_reg(acc.var, acc.scale, "X")
+                return "xind", self._label_plus(acc.label, acc.offset), 0
 
         # label[i] with a plain index variable: TMP0 may still hold the address
         cache_key: tuple[str, str] | None = None
@@ -2499,9 +2790,9 @@ class CodeGen:
                 cache_key = (var_key[0], f"{label}+{off - y_off}*{terms[0][1]}")
                 if self._index_reg_holds("TMP0", cache_key):
                     return "ptr", "TMP0", y_off
-            found = self._gen_split_index(label, off, *terms[0]) if not address else None
-            if found is not None:
-                return found
+            split = self._gen_split_index(label, off, *terms[0]) if not address else None
+            if split is not None:
+                return split
         self._gen_address((label, pointer, off - y_off, terms), "TMP0")
         if cache_key is not None:
             self._idx_reg_cache["TMP0"] = (cache_key, len(self.code), self.code[-1])
@@ -2510,21 +2801,16 @@ class CodeGen:
     # label + off + index * scale with the low byte of index * scale in Y, or None.
     def _gen_split_index(self, label: str, off: int, index: Expr, scale: int) -> tuple[str, str, int] | None:
         """Large arrays outside of loops: the low byte is not added to the address, so TMP0 holds label + off plus
-        only the high byte ('yind'), or Y is the whole offset ('absy': BYTE index, elements of one byte).
+        only the high byte.
         Elements of 1, 2, 4 or 8 bytes: the low byte is a multiple of the size, so Y + k does not overflow.
         A WORD index only with elements of 2 bytes, otherwise the sum is shorter; an element of 4 or 8 bytes only with an index in memory,
         which is read twice."""
-        if scale not in (1, 2, 4, 8):
+        if scale not in (2, 4, 8):
             return None
         shifts: int = scale.bit_length() - 1
         low: str | None = self._index_operand(index, 1)
         high: str | None = None
-        if self._is_byte_index(index) and not self._expr_may_overflow(index):
-            if scale == 1:
-                if not self.can_link(label, off):
-                    return None
-                self._emit_index_to_reg(index, 1, "Y")
-                return "absy", label, off
+        if self._low_byte_exact(index) and self._fits_byte(index):
             if scale >= 4 and low is None:
                 return None
         else:
@@ -2532,7 +2818,7 @@ class CodeGen:
             if direct is None or scale != 2:
                 return None
             low, high = direct
-        base: str = self._label_plus(label, off)
+        base: list[int | str] = self._address_bytes(self._label_plus(label, off))
         if low is None:
             self.gen_value(index, 1)                        # BYTE * 2: the carry is the high byte
         else:
@@ -2553,10 +2839,9 @@ class CodeGen:
                 self.emit("\tROL A")
             self.emit(f"\tAND #${scale - 1:02X}")
             self.emit("\tCLC")
-        self.emit(f"\tADC #>{base}")
+        self.emit(f"\tADC {self._immediate(base[1])}")
         self.emit("\tSTA TMP0+1")
-        self.emit(f"\tLDA #<{base}")
-        self.emit("\tSTA TMP0")
+        self._store_bytes("TMP0", base[:1])
         key = self._index_cache_key(index, scale)
         if key is not None:
             self._idx_reg_cache["Y"] = (key, y_at, self.code[y_at - 1])
@@ -2730,7 +3015,11 @@ class CodeGen:
     # A/X += constant (16-bit).
     def _emit_add_const_ax(self, offset: int) -> None:
         """A small negative number is subtracted: its high byte is 0."""
-        if offset:
+        pages: int = signed(offset, 2) >> 8
+        if not offset & 0xFF and abs(pages) <= 6:                   # (7: TAY / TXA / CLC / ADC / TAX / TYA is shorter)
+            for _ in range(abs(pages)):
+                self.emit("\tINX" if pages > 0 else "\tDEX")
+        else:
             op, n = (BinOp.SUB, 0x10000 - offset) if offset > 0xFF00 else (BinOp.ADD, offset)
             self._emit_alu_ax(op, [f"#${n & 0xFF:02X}", f"#${n >> 8:02X}"], True)
 
@@ -2777,7 +3066,7 @@ class CodeGen:
     def _late_operand(self, expr: Expr, width: int, whole: bool) -> ByteOperands | None:
         """Also a byte with an index that goes into Y without A; an operation with 16 bits needs Y."""
         found = self._wide_operand_bytes(expr, width, allow_volatile=whole)
-        return found if found is None or found[1] is None or width == 1 and self._loads_without_a(*found[1]) else None
+        return found if found is None or found[1] is None or width == 1 and self._stepped_index(*found[1]) is not None else None
 
     # Its operands with the index register, which is loaded here.
     def _placed_operand(self, operand: ByteOperands) -> list[str]:
@@ -2802,22 +3091,35 @@ class CodeGen:
     # A (/X) = A (/X) op operand, inline.
     def _emit_alu_ax(self, op: BinOp, ops: list[str], wide: bool, dest: str | None = None) -> None:
         """ops = (low, high) operand strings.  Y is clobbered when the high byte is computed.  dest: a WORD in memory
-        that gets the result instead of A/X; the high operand is no number then."""
+        that gets the result of a sum instead of A/X."""
         carry, alu = self._WIDE_ALU[op]
+        hi: str = ops[1] if wide else ""
+        if carry and dest is None and ops[0] == "#$00" and hi in ("", "#$00"):
+            return
+        if carry and ops[0] == "#$00":                  # whole pages
+            self.emit(f"\tSTA {dest}" if dest is not None else "\tTAY")
+            self.emit("\tTXA")
+            self.emit(f"\t{carry}")
+            self.emit(f"\t{alu} {hi}")
+            self.emit(f"\tSTA {dest}+1" if dest is not None else "\tTAX")
+            if dest is None:
+                self.emit("\tTYA")
+            return
+        neutral, all_bits = ("#$FF", "#$00") if op == BinOp.BAND else ("#$00", "#$FF" if op == BinOp.BOR else None)
         if carry:
             self.emit(f"\t{carry}")
-        self.emit(f"\t{alu} {ops[0]}")
+        if ops[0] != neutral:
+            self.emit(f"\t{alu} {ops[0]}")
         if not wide:
             return
-        hi: str = ops[1]
-        if carry and hi == "#$00":              # only the carry / borrow reaches the high byte
+        if carry and hi == "#$00" and dest is None:     # only the carry / borrow reaches the high byte
             skip: str = self.new_label("NO_CARRY")
             self.emit(f"\t{'BCC' if op == BinOp.ADD else 'BCS'} {skip}")
             self.emit("\tINX" if op == BinOp.ADD else "\tDEX")
             self.emit(f"{skip}:")
-        elif hi == "#$00" and op == BinOp.BAND:
-            self.emit("\tLDX #$00")
-        elif hi != ("#$FF" if op == BinOp.BAND else "#$00"):
+        elif hi == all_bits:                            # w & $FF, w | $FF00
+            self.emit(f"\tLDX {hi}")
+        elif carry or hi != neutral:
             self.emit(f"\tSTA {dest}" if dest is not None else "\tTAY")
             self.emit("\tTXA")
             self.emit(f"\t{alu} {hi}")
@@ -2945,13 +3247,12 @@ class CodeGen:
         self.emit(f"{done}:")
 
     # value << count or value >> count in 8 or 16 bits → A or A/X.
-    def _gen_shift(self, left: bool, value: Expr, count: Expr, width: int) -> None:
-        """A count that is not constant is taken from Y."""
+    def _gen_shift(self, left: bool, value: Expr, count: Expr, width: int) -> int:
+        """The number of its bytes.  A count that is not constant is taken from Y."""
         n: int | None = self._try_eval_const(count)
         if n is not None:
             self.gen_value(value, width)
-            self._emit_const_shift(left, n, width == 2)
-            return
+            return self._emit_const_shift(left, n, width == 2)
         wide: bool = width == 2
         direct: list[str] | None = self._direct_operand(count, 1) if self._shift_count_width(count, width) == 1 else None
         self.gen_value(value, width)
@@ -2977,21 +3278,22 @@ class CodeGen:
         if wide:
             self.emit("\tLDX TMP0")
         self.emit(f"{done}:")
+        return width
 
     # A (/X) << count or >> count.
-    def _emit_const_shift(self, left: bool, count: int, wide: bool) -> None:
-        """x << n is x * 2^n.  X >> n: the high byte is shifted in TMP0, its bits enter A from the left."""
+    def _emit_const_shift(self, left: bool, count: int, wide: bool) -> int:
+        """The number of bytes of the result.  x << n is x * 2^n.  X >> n: the high byte is shifted in TMP0, its bits enter A from the left."""
         if left and wide:
             self._gen_word_multiply(1 << count & 0xFFFF, word_index=True)
         elif left:
             self._gen_byte_multiply(1 << count)
-        elif wide and 0 < count < 8:
+        elif wide and count < 8:
             self.emit("\tSTX TMP0")
             for _ in range(count):
                 self.emit("\tLSR TMP0")
                 self.emit("\tROR A")
             self.emit("\tLDX TMP0")
-        elif count:
+        else:
             if wide:                        # the high byte moves to the low one
                 self.emit("\tTXA")
                 count -= 8
@@ -2999,8 +3301,18 @@ class CodeGen:
                 self.emit("\tLSR A")
             if count >= 8:
                 self.emit("\tLDA #$00")
-            if wide:
-                self.emit("\tLDX #$00")
+            return 1
+        return 2 if wide else 1
+
+    # A part like 5 / -3 whose value depends on the width of the expression around it (CONST-13): the value when it is constant.
+    def _constant_part(self, expr: Expr, width: int) -> Expr:
+        """width: in which it would be computed at run time.  A division by 0 is no error in a part: it stays in the program."""
+        if not isinstance(expr, (BinaryExpr, UnaryExpr)):
+            return expr
+        try:
+            return const_literal(expr, self.current_symtab, width)
+        except SemanticError:
+            return expr
 
     # + - * / % & | ^ << >>; returns the number of bytes of the result, see _gen_value().
     def _gen_binary(self, expr: BinaryExpr, width: int, dest: list[str] | None = None) -> int:
@@ -3014,7 +3326,20 @@ class CodeGen:
         if any(self.tc_check(e).sem_type.is_pointer for e in (left, right)):
             self._gen_pointer_arithmetic(expr)
             return 2
+        n: int | None = self._try_eval_const(right) if op == BinOp.RSHIFT else None
+        if n is not None:                                       # l >> 20: (l >> 16) >> 4, when l >> 16 are bytes in memory
+            moved = replace(expr, right=IntLiteral(n & ~7))
+            if self._wide_operand_bytes(moved, 4) is not None:
+                left, right = moved, IntLiteral(n & 7)
+                expr = replace(expr, left=left, right=right)
         size: int = self._computed_width(expr, width)
+        known: Expr = self._constant_part(expr, size)
+        if isinstance(known, IntLiteral):
+            self._gen_const_value(known.value, size)
+            return size
+        left = self._constant_part(left, size)
+        if op not in (BinOp.LSHIFT, BinOp.RSHIFT):          # (a count has a width of its own)
+            right = self._constant_part(right, size)
         if op in (BinOp.MUL, BinOp.DIV, BinOp.MOD):
             widths: list[int] = [self._operand_width(e, size) for e in (left, right)]
             if max(widths) == 1:
@@ -3024,9 +3349,9 @@ class CodeGen:
             if max(widths) < 4:
                 return self._gen_mul_div_16(op, left, right, widths[0], widths[1], width)
         if size == 4:
-            self._gen_long(expr, dest)
+            self._gen_long(replace(expr, left=left, right=right), dest)
         elif op in (BinOp.LSHIFT, BinOp.RSHIFT):
-            self._gen_shift(op == BinOp.LSHIFT, left, right, size)
+            return self._gen_shift(op == BinOp.LSHIFT, left, right, size)
         else:
             self._gen_alu(op, left, right, size)
         return size
@@ -3038,6 +3363,12 @@ class CodeGen:
         if n is None:
             return False
         n &= (1 << 8 * width) - 1
+        negative: int = -n & (1 << 8 * width) - 1
+        if (negative < n and len(self._multiply_steps(negative)) + 2 < len(self._multiply_steps(n))
+                and self._multiplies_inline(negative, width == 2, left_width == 2)):                        # x * 253: 0 - x * 3
+            product: Expr = left if negative == 1 else BinaryExpr(left, BinOp.MUL, IntLiteral(negative))
+            self._gen_alu(BinOp.SUB, IntLiteral(0), product, width)
+            return True
         if not self._multiplies_inline(n, width == 2, left_width == 2):
             return False
         self.gen_value(left, left_width)
@@ -3160,7 +3491,8 @@ class CodeGen:
 
     # An operation with 32 bits → MATH0.
     def _gen_long(self, expr: BinaryExpr, dest: list[str] | None) -> None:
-        """The operands of + - & | ^ are used where they are, the routines have them in MATH0 and MATH1.  dest: of + - & | ^, else MATH0."""
+        """The operands of + - & | ^ are used where they are, the routines have them in MATH0 and MATH1.  dest: of + - & | ^, else MATH0.
+        A constant can decide a byte of & and | alone: then a volatile operand is read before (VOL-1)."""
         expr = self._power_of_two_as_shift(expr)
         op, left, right = expr.op, expr.left, expr.right
         if op in (BinOp.LSHIFT, BinOp.RSHIFT):
@@ -3170,7 +3502,7 @@ class CodeGen:
                 and self._can_read_late(left, right)):
             left, right = right, left
         in_order: bool = op in (BinOp.DIV, BinOp.MOD)
-        l_ops, r_ops = self._gen_long_operands(left, right, allow_volatile=True, right_to="MATH1" if in_order else "MATH0")
+        l_ops, r_ops = self._gen_long_operands(left, right, op not in (BinOp.BAND, BinOp.BOR), right_to="MATH1" if in_order else "MATH0")
         math0: list[str] = self._math_bytes("MATH0")
         # (the value that was computed last comes first: it can still be in A; for the routine it is in its place)
         if r_ops == math0 and op == BinOp.MUL or r_ops[0] in ("MATH0", "MATH1") and op in self._WIDE_ALU and op != BinOp.SUB:
@@ -3209,14 +3541,17 @@ class CodeGen:
 
     # Two operands with 32 bits → their bytes in memory.
     def _gen_long_operands(self, left: Expr, right: Expr, allow_volatile: bool, right_to: str = "MATH0") -> tuple[list[str], list[str]]:
-        """An operand in memory stays there; its index is loaded into Y when the left value is ready.  right_to: where a right value with
-        4 bytes has to be that was computed; a shorter one is in MATH1."""
+        """An operand in memory stays there; the index of the right one is loaded into Y when the left value is ready.  right_to: where a
+        right value with 4 bytes has to be that was computed; a shorter one is in MATH1."""
         lw, rw = self._operand_width(left, 4), self._operand_width(right, 4)
+        found = self._wide_operand_bytes(left, 4, allow_volatile)
+        stays: list[str] | None = found[0] if found is not None and found[1] is None and self._can_read_late(left, right) else None
         found = self._wide_operand_bytes(right, 4, allow_volatile)
         if found is not None and (found[1] is None or self._is_plain_index_expr(found[1][0])):
-            self.gen_value(left, lw)
-            self._store_result("MATH0", lw)
-            return self._math_bytes("MATH0", lw), self._placed_operand(found)
+            if stays is None:
+                self.gen_value(left, lw)
+                self._store_result("MATH0", lw)
+            return stays or self._math_bytes("MATH0", lw), self._placed_operand(found)
         place: str = right_to if rw == 4 else "MATH1"
 
         def gen_right() -> None:
@@ -3224,6 +3559,9 @@ class CodeGen:
             self.gen_value(right, rw)
             self._store_result(place, rw)
 
+        if stays is not None:                           # l - x * 3, 5 - x * 3
+            gen_right()
+            return stays, self._math_bytes(place, rw)
         self.gen_value(left, lw)
         waiting = self._gen_beside_long(lw, self._expr_has_calls(right), gen_right, "MATH0" if place == "MATH1" else "MATH1")
         return waiting, self._math_bytes(place, rw)
@@ -3257,20 +3595,16 @@ class CodeGen:
             self._move_bytes(self._gen_beside_long(width, self._expr_has_calls(count), gen_count), math0)
         self._call_runtime(routine)
 
-    # -x or ~x; returns the number of bytes, see _gen_value().
-    def _gen_negation(self, expr: UnaryExpr, width: int) -> int:
+    # ~x; returns the number of bytes, see _gen_value().  (-x: algebra.py makes 0 - x of it.)
+    def _gen_complement(self, expr: UnaryExpr, width: int) -> int:
         """The low `width` bytes are wanted."""
         size: int = self._computed_width(expr, width)
         self.gen_value(expr.expr, size)
-        if size == 4 and expr.op == UnOp.NEG:
-            self._call_runtime("NEG32")
-        elif size == 4:
+        if size == 4:
             for byte in self._math_bytes("MATH0"):
                 self.emit(f"\tLDA {byte}")
                 self.emit("\tEOR #$FF")
                 self.emit(f"\tSTA {byte}")
-        elif expr.op == UnOp.NEG:
-            self._emit_reversed_subtraction(["#$00", "#$00"], size == 2)
         else:
             self._emit_alu_ax(BinOp.BXOR, ["#$FF", "#$FF"], size == 2)
         return size
@@ -3280,30 +3614,48 @@ class CodeGen:
     # Number of values that wait at the same time while an expression is computed.
     def _waiting_values(self, expr: Expr) -> int:
         """A left operand waits (in TMP1 or on the CPU stack) while the right one is computed: a + b + c needs
-        none, a - (b - (c - d)) two."""
+        none, a - (b - (c - d)) two.  A constant never waits."""
         if isinstance(expr, UnaryExpr):
             return self._waiting_values(expr.expr)
         if not isinstance(expr, BinaryExpr):
             return 0
-        right: int = self._waiting_values(expr.right) + 1 if isinstance(expr.right, (BinaryExpr, UnaryExpr)) else 0
+        right: int = self._waiting_values(expr.right)
+        if isinstance(expr.right, (BinaryExpr, UnaryExpr)) and not isinstance(expr.left, IntLiteral):
+            right += 1
         return max(self._waiting_values(expr.left), right)
 
     # Address of a PEEK / POKE that is taken apart.
     def analyse_address(self, addr: Expr) -> Location:
-        """As in p^ and (p + i)^; a WORD variable is a pointer, too, alone, with a constant (0..255) or a computed value added.  Anything
-        else is one term."""
+        """As in p^ and (p + i)^; a sum of numbers: a constant that is no offset for (p),Y is the place, else a WORD variable the pointer,
+        the rest is added.  Anything else is one term."""
         where: Location = self._analyse_pointer(addr)
-        if where[1] is not addr or self._is_word_variable(addr):
+        if where[1] is not addr:
             return where
-        if isinstance(addr, BinaryExpr) and addr.op == BinOp.ADD:
-            for var, offset in ((addr.left, addr.right), (addr.right, addr.left)):
-                if self._is_word_variable(var):
-                    n: int | None = self._try_eval_const(offset)
-                    if n is None:
-                        return None, var, 0, [(offset, 1)]
-                    if n in range(256):
-                        return None, var, n, []
-        return None, None, 0, [(addr, 1)]
+        rest, n = self.split_index(addr)
+        terms: list[tuple[Expr, int]] = []
+        waiting: list[Expr] = [rest]
+        while waiting:
+            part = waiting.pop()
+            if isinstance(part, BinaryExpr) and part.op == BinOp.ADD:
+                waiting += [part.right, part.left]
+            else:
+                terms.append(self._as_multiple(part))
+        if n & 0xFF00:
+            return f"${n & 0xFFFF:04X}", None, 0, terms
+        for term in terms:
+            if term[1] == 1 and self._is_word_variable(term[0]):
+                terms.remove(term)
+                return None, term[0], n, terms
+        return None, None, n, [(rest, 1)]
+
+    # x * n → (x, n), else (e, 1).
+    def _as_multiple(self, e: Expr) -> tuple[Expr, int]:
+        """The distance of an element with n bytes from the first one, up to 255."""
+        if isinstance(e, BinaryExpr) and e.op in (BinOp.MUL, BinOp.LSHIFT):
+            n: int | None = self._try_eval_const(self.constant_factor_right(e).right)
+            if n is not None and 0 < (n if e.op == BinOp.MUL else 1 << min(n, 8)) < 256:
+                return self.constant_factor_right(e).left, n if e.op == BinOp.MUL else 1 << n
+        return e, 1
 
     # True for the name of a scalar WORD variable.
     def _is_word_variable(self, expr: Expr) -> bool:
@@ -3314,13 +3666,13 @@ class CodeGen:
     def _gen_raw_location(self, addr: Expr) -> tuple[str, str, int]:
         """What is not taken apart is computed into TMP0."""
         where: Location = self.analyse_address(self.folded(addr))
-        label, pointer, _off, terms = where
+        label, pointer, off, terms = where
         if label is not None:
             self.peeked_labels.add(label)
         found = self.loops.location(where, 1)
         if found is not None:
             return found
-        return self._gen_location_at(where if label is not None or pointer is not None else (None, terms[0][0], 0, []), 1)
+        return self._gen_location_at(where if label is not None or pointer is not None else (None, terms[0][0], off, []), 1)
 
     # PEEK(addr) with a computed address → A.
     def _gen_peek(self, addr: Expr) -> None:
@@ -3344,7 +3696,7 @@ class CodeGen:
         if expr.name == "PEEK":
             self._gen_peek(arg)
             return 1
-        _arg, first, count = self._part_of(expr)
+        first, count = _PARTS[expr.name]
         own: int = self._width(arg)
         if first >= own:                                    # HIGH() of a BYTE
             if self._expr_has_calls(arg) or self._expr_reads_port(arg):
@@ -3374,12 +3726,11 @@ class CodeGen:
     # The assignment itself.
     def _gen_assign(self, lhs: Expr, rhs: Expr) -> None:
         """The forms that need no register for the value come first."""
-        if (isinstance(lhs, Identifier) and isinstance(rhs, Identifier) and lhs.name == rhs.name
-                and not self.current_symtab.lookup(lhs.name).is_volatile):
-            return                          # (volatile: VOL-1, also ports and fixed addresses)
         lhs_t: ExprType = self.tc_check(lhs)
         t: SemType = lhs_t.sem_type
         rhs = self.folded(rhs, t.width)
+        if expr_key(lhs) == expr_key(rhs) and not self._expr_reads_port(lhs) and not self._expr_has_calls(lhs):
+            return                          # l *= 1 (volatile: VOL-1, also ports and fixed addresses)
         if isinstance(rhs, StructLiteral):
             self._gen_literal_assign(lhs, rhs, t)
             return
@@ -3812,6 +4163,9 @@ class CodeGen:
     # Branch on a value that is not 0 (with when_zero: that is 0), computed in `width` bytes.
     def _emit_truth_branch(self, value: Expr, width: int, *, lbl_true: str, lbl_false: str, when_zero: bool = False) -> None:
         """1 byte: Z of A, more: all bytes together."""
+        if self._emit_masked_compare(BinOp.EQ if when_zero else BinOp.NE, value, 0, width, lbl_true=lbl_true, lbl_false=lbl_false):
+            return
+        width = self._operand_width(value, width)
         if width == 1 or not self._emit_wide_or_test(value, width):
             self.gen_value(value, width)
             if width == 1:
@@ -3824,6 +4178,33 @@ class CodeGen:
                     self.emit(f"\t{op} {byte}")
         self.emit(f"\t{'BEQ' if when_zero else 'BNE'} {lbl_true}")
         self.emit(f"\tJMP {lbl_false}")
+
+    # x & mask == k or != k, both operands of & in memory or known: only the bytes that the mask leaves.
+    def _emit_masked_compare(self, op: BinOp, value: Expr, k: int, width: int, *, lbl_true: str, lbl_false: str) -> bool:
+        """False when nothing was emitted."""
+        if not isinstance(value, BinaryExpr) or value.op != BinOp.BAND:
+            return False
+        found = [self._wide_operand_bytes(e, width) for e in (value.left, value.right)]
+        placed = self._place_operands([o for o in found if o is not None]) if None not in found else None
+        if placed is None:
+            return False
+        (left, right), _ = placed
+        lbl_else: str = lbl_true if op == BinOp.NE else self.new_label("REL_ELSE_TMP")
+        for n, (a, b) in enumerate(zip(left, right)):
+            single, wanted = _merged_byte(BinOp.BAND, a, b), f"#${k >> 8 * n & 0xFF:02X}"
+            if single == wanted:
+                continue
+            self.emit(f"\tLDA {single or a}")
+            if single is None:
+                self.emit(f"\tAND {b}")
+            if wanted != "#$00":
+                self.emit(f"\tCMP {wanted}")
+            self.emit(f"\tBNE {lbl_else}")
+        if op == BinOp.EQ:
+            self.emit(f"\tJMP {lbl_true}")
+            self.emit(f"{lbl_else}:")
+        self.emit(f"\tJMP {lbl_false}")
+        return True
 
     # Relation → a branch to lbl_true, which is near, and a JMP to lbl_false.
     def _emit_relational_branch(self, cond: BinaryExpr, *, lbl_true: str, lbl_false: str) -> None:
@@ -3845,8 +4226,16 @@ class CodeGen:
         if k is not None:
             top: int = (1 << 8 * width) - 1
             k &= top
-            if op in (BinOp.LE, BinOp.GT) and k < top:
+            if op in (BinOp.LE, BinOp.GT):
                 op, k = BinOp.LT if op == BinOp.LE else BinOp.GE, k + 1
+            op, left, k = self._algebra.compared(op, left, k, top)
+            if k >> 8 * self._operand_width(left, width):       # b == 300, b < 300
+                op, k = BinOp.GT if op in (BinOp.EQ, BinOp.GE, BinOp.GT) else BinOp.LE, top
+            while op in (BinOp.LT, BinOp.GE) and k and not k & 0xFF:                        # w < $300: w >> 8 < 3
+                part = BinaryExpr(left, BinOp.RSHIFT, IntLiteral(8))
+                if self._wide_operand_bytes(part, width) is None or self._in_loop_test and self._operand_width(left, width) == 2:
+                    break                                       # (LDX / CPX in _emit_direct_compare(): X can keep the byte for the next pass)
+                left, k = part, k >> 8
             if op in (BinOp.LT, BinOp.GE) and k == 1:
                 op, k = BinOp.EQ if op == BinOp.LT else BinOp.NE, 0
             if op in (BinOp.EQ, BinOp.NE) and k == 0:
@@ -3854,11 +4243,14 @@ class CodeGen:
                 return
             if op in (BinOp.LE, BinOp.GT) or k == 0:
                 # every value is <= top and >= 0: only what the left side calls and reads matters
-                if self._wide_operand_bytes(left, width) is None:
+                if self._expr_has_calls(left) or self._expr_reads_port(left):
                     self.gen_value(left, width)
                 self.emit(f"\tJMP {lbl_true if op in (BinOp.LE, BinOp.GE) else lbl_false}")
                 return
+            if op in (BinOp.EQ, BinOp.NE) and self._emit_masked_compare(op, left, k, width, lbl_true=lbl_true, lbl_false=lbl_false):
+                return
             right = IntLiteral(k)
+        width = max(self._operand_width(left, width), self._operand_width(right, width))        # l & $FF has 8 bits
         if width < 4:
             self._emit_narrow_compare(op, left, right, width, lbl_true=lbl_true, lbl_false=lbl_false)
         elif not self._emit_wide_relational_branch(op, left, right, width, lbl_true=lbl_true, lbl_false=lbl_false):
@@ -3938,6 +4330,8 @@ class CodeGen:
                 self.emit(f"\tCPX {other}")
         elif wide and r0 == "#$00":
             self.emit(f"\tLDX {l1}")
+            if high_first and r1 == "#$01":     # below 1 is 0 (not for a value, which is made of the carry)
+                return self._REL_BRANCH[BinOp.EQ if less else BinOp.NE]
             self.emit(f"\tCPX {r1}")
         elif wide and "#" not in (l1[0], r1[0]) and not high_first:
             # 15 cycles; in a loop the high bytes first: 9 while they differ, 19 on the last page

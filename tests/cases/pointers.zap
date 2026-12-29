@@ -2567,3 +2567,359 @@ end
 ;; code main =0 (SBC|LSR|ROR)
 ;; code main =1 (LDX|LDY) _B
 ;; code main =1 _TABLE\+8
+
+;; case constants-in-front-of-and-behind-a-pointer  rule: PTR-3, PTR-15
+; The part of the constant that an index register can hold is added by the CPU for free.
+byte a[700]
+word wa[20]
+long la[10]
+byte ^q
+word ^pw
+long ^pl
+byte i = 0, j = 7, r[7]
+word w = 350, x[3]
+long y
+proc fill()
+    word k
+    for k = 0 to 700
+        a[k] = low(k) ^ high(k)
+    end
+    for k = 0 to 20
+        wa[k] = k * 1000
+    end
+    for k = 0 to 10
+        la[k] = $10000 + k
+    end
+end
+proc main()
+    fill()
+    q = @a + 5
+    pw = wa
+    pl = @la[1]
+    r[0] = q[i - 1]
+    r[1] = (q + i - 5)^
+    r[2] = q[w - 300]
+    r[3] = (q + i + 300)^
+    r[4] = q[(j & 3) + 1]
+    q[j - 1] = 99
+    r[5] = a[11]
+    r[6] = q[j * 40 + 10]
+    x[0] = pw[(j & 3) + 1]
+    x[1] = pw[j - 1]
+    pw[(j & 7) * 2] = 77
+    x[2] = wa[14]
+    y = pl[(j & 1) - 2] + pl[j & 3]
+end
+;; expect r = {4, 0, 55, 48, 9, 99, 38}
+;; expect x = {4000, 6000, 77}
+;; expect y = $20004
+
+;; case bounded-index-behind-a-pointer-in-zero-page  rule: PTR-15
+; The whole distance is in Y: (p),Y without another address.
+byte a[32]
+word wa[16]
+long la[16]
+byte ^q #ZP
+word ^pw #ZP
+long ^pl #ZP
+byte i, r[2]
+word x[2]
+long y
+proc take()
+    q = a
+    pw = wa
+    pl = la
+    r[0] = q[(i & 7) + 2]
+    x[0] = pw[i & 7]
+    y = pl[(i & 3) + 1]
+    q[i >> 2] = 50
+    pw[(i & 3) + 1] = 60
+end
+proc main()
+    for i = 0 to 16
+        a[i] = i + 1
+        wa[i] = i * 300
+        la[i] = i * 70000
+    end
+    i = 13
+    take()
+    r[1] = a[3]
+    x[1] = wa[2]
+end
+;; expect r = {8, 50}
+;; expect x = {1500, 60}
+;; expect y = 140000
+;; code take =0 _TMP0
+
+;; case constant-in-front-of-a-volatile-pointer  rule: VOL-7, PTR-15
+; q[i - 1] of ordinary data may be read from one page below with Y = 255.  A 6502 reads the wrong page, too, on the way: not for a hardware register.
+byte a[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
+byte ^p
+volatile byte ^q
+byte i = 0, r1, r2
+proc main()
+    p = @a + 4
+    q = @a + 4
+    r1 = p[i - 1]
+    second()
+end
+proc second()
+    r2 = q[i - 1]
+end
+;; expect r1 = 4
+;; expect r2 = 4
+;; code second =0 LDY #\$FF
+
+;; case constant-pointer-into-the-zero-page-with-a-multiple-of-a-variable  rule: PTR-3, PTR-15
+; $F0 + 20 * 2 is behind the zero page.
+const byte ^P = $F0
+byte i = 3, j = 20, r[2]
+word x[2]
+proc main()
+    P[i * 2] = 17
+    P[j * 2] = 18
+    r[0] = P[6]
+    r[1] = P[40]
+    x[0] = @P[i * 2]
+    x[1] = @P[j * 2]
+end
+;; expect r = {17, 18}
+;; expect x = {$F6, $0118}
+;; writes $00F6-$0118
+
+;; case element-with-an-index-beside-data-at-a-computed-distance-behind-a-pointer  rule: PTR-3, PTR-7, ARR-7
+; the computation of the distance (a call, a sum of 16 bits, a product) needs the register in which the index of the element could wait
+byte ba[8] = { 1, 2, 4, 8, 16, 32, 64, 128 }
+word wa[4] = { 10, 20, 30, 40 }
+word wb[4] = { 0, 0, 500, 0 }
+long la[4] = { 100, 1000, 70000, 5 }
+byte ^pb = @ba[0]
+word ^pw = @wa[0]
+word ^pe = @wa[3]
+word w = 2
+byte i = 1
+byte c = 0, d = 0
+
+func byte f(byte n)
+    return wa[n] / 10
+end
+
+proc main()
+    la[i] += pb[f(i)]                               ; f(1) = 2: 1000 + 4
+    la[i + 1] |= (pb + (pe - @wa[0] & 1))^          ; the distance 3 & 1 = 1: 70000 | 2
+    la[ba[i] + 1] = pb[f(2)]                        ; la[3] = ba[3]
+    la[i - 1] = la[i - 1] - pb[(i + 2) * 2 + 1]     ; 100 - 128
+    wb[i] = pb[(w & 3) * 3]                         ; ba[6]
+    wb[i - 1] = pw[f(1)]                            ; wa[2]
+    wb[i + 1] += pw[(w & 1) + f(0)]                 ; 500 + wa[1]
+    wb[ba[i] + 1] = pw[f(i) + 1] ^ pb[i]            ; wa[3] ^ 2
+    if la[i] == pb[f(i)] + 1000
+        c = 1
+    end
+    if wb[i] < pw[f(i - 1)]                         ; 64 < 20
+        d = 1
+    end
+end
+;; expect la = {$FFFFFFE4, 1004, 70002, 8}
+;; expect wb = {30, 64, 520, 42}
+;; expect c = 1
+;; expect d = 0
+
+;; case index-behind-a-pointer-below-0-and-above-255  rule: PTR-3, PTR-5, EXPR-5
+; An element of big is the sum of the bytes of its index: 299 gives 44, 556 gives 46.  The pointer is in the middle of the array.
+byte big[600], u[2] = {0, 255}, b = 255, c = 15, d = 240, z = 0, r[9]
+byte ^p = @big[300]
+word w = 510, v = 513, i, x[3]
+proc main()
+    for i = 0 to 600
+        big[i] = low(i) + high(i)
+    end
+    r[0] = p[u[0] - 1]
+    r[1] = p[u[1] + 1]
+    r[2] = p[(d | c) + 1]
+    r[3] = p[(w % 10) - 1]
+    r[4] = p[v % 257]
+    r[5] = p[b + 1]
+    r[6] = p[~b]                        ; -256: big[44]
+    r[7] = p[(c - 16) / (z | 1) + 1]    ; 65535 + 1
+    r[8] = p[1 - (z + 2)]               ; -1
+    x[0] = p[256]
+    x[1] = p[b + 1]
+    x[2] = p[u[0] + 3]
+end
+;; expect r = {44, 46, 46, 44, 46, 46, 44, 45, 44}
+;; expect x = {46, 46, 48}
+
+;; case element-at-the-end-of-a-page-behind-a-pointer  rule: PTR-3, PSTRUCT-1
+; The element 127 of pw takes the bytes 254 and 255, the word of ps[85] the bytes 255 and 256.
+struct Odd
+    word v
+    byte k
+end
+word wa[130], r[5]
+Odd list[87]
+word ^pw = @wa[0]
+Odd ^ps = @list[0]
+long l
+proc main()
+    wa[127] = 1000
+    wa[128] = 1001
+    list[85] = {2000, 77}
+    list[0] = {5, 6}
+    r[0] = pw[127]
+    r[1] = pw[128]
+    r[2] = ps[85].v
+    l = ps[85].v
+    pw[127] = ps[85].v
+    ps[85].v = pw[128]
+    r[3] = list[85].v
+    r[4] = wa[127]
+end
+;; expect r = {1000, 1001, 2000, 1001, 2000}
+;; expect l = 2000
+
+;; case distance-of-long-elements-that-passes-65536  rule: PTR-3, EXPR-5
+; 16384 elements of 4 bytes are 65536 bytes.
+long la[3] = {5, 70000, 9}, r[2]
+long ^p = @la[1]
+byte b = 4
+proc main()
+    r[0] = (@la[0] + (b + 16381))^
+    r[1] = (p + (b + 16379))^
+end
+;; expect r = {70000, 5}
+
+;; case address-of-an-element-with-two-indices-behind-a-pointer  rule: PSTRUCT-1, PTR-1
+struct Table
+    byte k
+    byte f[4][5]
+end
+Table t
+Table ^p = @t
+byte b = 7, c = 6, r
+byte ^q
+proc main()
+    t.f[3][2] = 99
+    q = @p^.f[b & 3][c & 3]
+    r = q^
+end
+;; expect r = 99
+
+;; case memory-as-an-array-that-begins-at-0  rule: PTR-3
+const byte ^MEM = 0
+byte x = 55, y = 66, r[2]
+word w
+proc main()
+    w = @x
+    r[0] = MEM[w]
+    w = @y
+    r[1] = MEM[w]
+end
+;; expect r = {55, 66}
+
+;; case index-behind-a-pointer-one-below-a-computed-value  rule: PTR-3, EXPR-5
+; 2 / 3 - 1, (2 >> 3) - 1 and (4 & 3) - 1 are -1: the byte in front of the pointer, not the one 255 bytes behind it.
+byte a[400], b = 2, c = 4, r[3]
+byte ^p = @a[100] #zp
+proc main()
+    a[99] = 21
+    a[355] = 5
+    r[0] = p[b / 3 - 1]
+    r[1] = p[(b >> 3) - 1]
+    r[2] = p[(c & 3) - 1]
+end
+;; expect r = {21, 21, 21}
+
+;; case distance-behind-an-array-that-passes-65536  rule: PTR-3, EXPR-5
+; The offset has 16 bits: 32770 + 32767 is 1.
+long la[4] = {100, 200, 300, 400}, l
+word w = 32770
+proc main()
+    l = (@la[0] + (w + 32767))^
+end
+;; expect l = 200
+
+;; case words-behind-a-pointer-and-two-arrays-with-indices  rule: PTR-3, ASSIGN-1
+; Y counts the bytes behind the pointer: only one other index fits into X.
+word t[4] = {10, 20, 30, 40}, u[4] = {1, 2, 3, 4}, wa[8] = {0, 0, 0, 0, 0, 0, 0, 0}
+byte i = 2, j = 1, k = 3, b = 3
+word ^p = @wa[4] #zp
+proc main()
+    p[i & 3] = t[j] + u[k]
+    p[0] = t[j >> 1]
+    p[1] = t[(b & 15) / 3]
+    p[-1] = t[j]
+end
+; p[2] = t[1] + u[3], p[0] = t[0], p[1] = t[1], p[-1] = t[1]
+;; expect wa = {0, 0, 0, 20, 10, 20, 24, 0}
+
+;; case address-of-peek-with-larger-factors  rule: FN-10, EXPR-5
+; $0610 + 5 * 256 - 288 is $09F0, $0610 + 5 * 128 - 400 is $0700, $0610 + 2 * 256 - 272 is $0700, $0100 + 2 * 768 is $0700.
+word base = $0610
+byte b = 5, i = 2, r[4]
+proc main()
+    poke($0700, 1)
+    poke($09F0, 2)
+    r[0] = peek(base + b * 256 - 288)
+    r[1] = peek(base + (b << 7) - 400)
+    r[2] = peek(base + (i << 8) - 272)
+    r[3] = peek($0100 + i * 768)
+end
+;; expect r = {2, 1, 1, 1}
+;; writes $0700, $09F0
+
+;; case pointer-moved-by-256-between-two-reads  rule: PTR-3
+; Only the high byte of the pointer changes: what was read through it before says nothing any more, also with -O1.
+byte a[520], x, y, z
+byte ^p = @a[1] #zp
+proc main()
+    a[1] = 5
+    a[257] = 6
+    a[513] = 7
+    x = p^
+    p += 256
+    y = p^
+    p += 256
+    z = p^
+end
+;; expect x = 5, y = 6, z = 7
+;; code MAIN >=2 INC _P\+1
+
+;; case pointer-and-word-and-seven-pages  rule: PTR-3
+; Seven times INX is longer than the addition of the high byte.
+byte a[6000], r[2]
+byte ^p = @a, ^q
+word w = 1000
+proc main()
+    a[2792] = 1
+    a[4584] = 2
+    q = p + w + 1792
+    r[0] = q^
+    q = p + (w + 1792) + 1792
+    r[1] = q^
+end
+;; expect r = {1, 2}
+
+;; case first-element-of-an-array-field-and-of-a-row-with-an-index  rule: PTR-2, STRUCT-10
+; Everything is in zero page: the address of an array there is no pointer.
+struct item
+  word k
+  byte data[4]
+  byte m[2][2]
+end
+item x #zp
+item sa[3] #zp
+byte g[2][2] = {{1, 2}, {3, 4}} #zp
+byte r[5], i = 1
+proc main()
+    x.data[0] = 5
+    sa[1].data[0] = 6
+    sa[1].m[1][0] = 7
+    r[0] = x.data^
+    r[1] = sa[i].data^
+    r[2] = sa[i].m[i]^
+    r[3] = g[i]^
+    sa[i].data^ = 8
+    r[4] = sa[1].data[0]
+end
+;; expect r = {5, 6, 7, 3, 8}

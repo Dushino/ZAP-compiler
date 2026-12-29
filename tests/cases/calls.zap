@@ -2251,3 +2251,14 @@ proc main()
     r3 = join(-x, y - 1)
 end
 ;; expect r1 = $0506, r2 = $1246, r3 = $FB08
+
+;; case arguments-computed-from-a-negative-value-and-a-sum  rule: CALL-6, EXPR-15
+byte r[2], b = 5, i = 2
+proc two(byte a, byte c)
+    r[0] = a
+    r[1] = c
+end
+proc main()
+    two(-b, i + 1)
+end
+;; expect r = {251, 3}

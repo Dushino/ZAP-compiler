@@ -25,7 +25,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Constants are computed by the compiler wherever they stand.** The programs of the test suite, which are full of such expressions,
+  are 4.1 % shorter and 1.9 % faster (with `-O1` 2.8 % and 1.6 %), the examples 0.7 % shorter. No value changes.
+  - In an index they become a part of the address, for every kind of index, element and dimension: `a[v - 4]` with a `volatile` variable, `wa[i - 1]`, `big[f() + 3]`,
+    `g[i - 1][j]`, `a[(i - 1) * 10 + j]`. Elements of large arrays whose index is small (`big[i & 15]`, or a counter with known bounds) need no pointer any more.
+  - In sums, products, quotients, shifts and masks they become one constant: `i + 3 - 1`, `w + 100 + j + 200`, `10 - (i + 3)`, `i / 3 / 5` (one division), `(b & $F0) >> 4`.
+  - In comparisons they go to the other side: `i + 3 == 10`, `10 - i == 3`, `b >> 4 == 3`; `b / 10 < 3` and `b / 10 == 3` need no division.
+  - Quotients and shifts of negative constants, whose value depends on the width of the expression around them: `l + (-5 >> 1)`, `w * (7 / -4)`.
+  - `x * -3` is computed as `0 - x * 3` and `a + x * -3` as `a - x * 3` (it was a product with 65533), `-x` as `0 - x` (`w = -w` and `l = -l` in place).
+  - Bytes that are known are not computed: `l = w >> 1`, `(l & $FF) == 3` (one byte is compared), `x & $FF`, `w | $FF00`, `l *= 1`.
+  - Shifts and masks of whole bytes only choose bytes: `w >> 8` is `LDA w+1`, `x = b << 8 | c` stores `c` and `b`, `l = l << 8 | b` moves the bytes in place; `if w & $8000`
+    tests one byte.
+  - A comparison with a constant that the value cannot reach is known: `(b & 4) == 1`, `(w & $FF) < 300`; `w < $300` compares only the high byte.
+  - A shift to the right works only with the bytes that its count, a mask behind it and the target need: `(w >> 4) & 15` with the low byte of `w`, `b = l >> 20` with two
+    bytes of `l`; `b = w % 10 + '0'` and `b = (l + m) >> 3` are not computed in more bytes than necessary.
+  - In the address of `peek()` / `poke()` they are an offset (`w + 300`) or a place (`$D000 + i * 2`); `poke(w + y * 40 + x, c)` has a hidden pointer in loops.
 - A modifier (`#ZP`, `#BSS`, `#KEEP` …) at the beginning of a line gives a warning: it belongs to the declaration above it, not to the one behind it.
+  - A step of whole bytes changes only the bytes above them: `p += 256` is `INC p+1`, also `w -= 512` and `l += 65536`.
+- An operand with 32 bits on the left side (`l - x * 3`, `1000 / (l + m)`) stays where it is and is not copied twice.
 - `high(v)` of a `volatile` byte always reads it (the result is 0).
 - `p -= q` with two pointers is an error, as in C (p got their distance as an address).
 - The head of a `for` loop is checked like a comparison and a sum: a pointer from an array or a field as the `step`, or as the bound of a number, a string as the
@@ -130,6 +147,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A call or a `volatile` variable in the index of an element was not evaluated when the comparison is known without the element: `a[f()] >= 0`, `a[f()] > 65535`.
 - Windows: the generated code on the standard output (without `-o`) and the messages are UTF-8, not in the code page of the system, where a comment with
   `✅` or `日` ended the compilation with an error; the name of a missing file is shown as it stands in the source.
 - `b = p == K` with a pointer and a small constant of 16 bits (`const word K = 5`, `sizeof()`, an enum member of a word) was rejected ("Invalid pointer

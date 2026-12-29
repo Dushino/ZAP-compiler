@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -30,10 +31,14 @@ class Cli:
     writes: list[str] = field(default_factory=list)    # files that the compiler has to write
     here: bool = False                                  # the folder of the check is the current one
     twice: bool = False                                 # a second call in the same process prints the same (nothing of the first is left)
+    seconds: float = 0                                  # processor time that the call may need (0: any)
     code_page: str = "utf-8"                            # of the output
 
 
 PROGRAM = b"byte r = 5\nproc main()\n    r += 1\nend\n"
+# Sums of 300 operands: a search of the whole rest of an expression at every one of its operations takes minutes.
+LONG_SUMS = "byte a, b, c\nword w\nlong l\nbyte t[9]\nproc main()\n" + "".join(
+    f"    {target} = {' + '.join([operand] * 300)}\n" for target, operand in (("w", "a"), ("l", "(b << 8 | c)"), ("w", "t[a + 1]"))) + "end\n"
 
 
 # Regular expression for printed code from the lines that it must have.
@@ -233,6 +238,7 @@ _B:	.res 2
         ["p.s"]),
     Cli("output-with-a-code-page-of-windows", ["{ě日.zap}"], 0, r"(?s)ě日\.zap:3:9: warning: HIGH\(\) of a BYTE .*; ě日\.zap 1: byte r = 5 *; ✅ ž\n.*",
         {"ě日.zap": "byte r = 5     ; ✅ ž\nproc main()\n    r = high(r)\nend\n".encode()}, code_page="cp1252"),
+    Cli("long-sums-in-time", ["{p.zap}", "-o", "{p.s}"], 0, r"", {"p.zap": LONG_SUMS.encode()}, ["p.s"], seconds=8),       # (about 1.5)
 ]
 
 
@@ -245,7 +251,7 @@ def check(cli: Cli, compiler, folder: Path) -> list[str]:
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_bytes(path(data.decode("utf-8", "surrogateescape")).encode("utf-8", "surrogateescape"))
     args = [path(arg) for arg in cli.args]
-    before = os.getcwd()
+    before, start = os.getcwd(), time.process_time()
     try:
         if cli.here:
             os.chdir(folder)
@@ -253,8 +259,11 @@ def check(cli: Cli, compiler, folder: Path) -> list[str]:
         second = runner.compile_case(compiler, args, cli.code_page) if cli.twice else first
     finally:
         os.chdir(before)
+    needed: float = time.process_time() - start
     status, output = first[0], first[1].replace(f"{folder}{os.sep}", "")
     problems = [] if status == cli.status else [f"exit status {status}, expected {cli.status}"]
+    if 0 < cli.seconds < needed:
+        problems.append(f"needed {needed:.1f} seconds, expected at most {cli.seconds}")
     if second != first:
         problems.append("the second call in the same process printed something else")
     if not re.fullmatch(cli.output, output):

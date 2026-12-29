@@ -4,11 +4,11 @@
 # We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 """Every kind of value in every place of a statement, the compiler against the reference interpreter (tests/zapref).
 
-    python3 tests/check_statements.py                    all programs (about 100000, 5 minutes)
-    python3 tests/check_statements.py loops places       only these groups: loops, places, assignments, operators
+    python3 tests/check_statements.py                    all programs (about 150000, 9 minutes)
+    python3 tests/check_statements.py loops places       only these groups: loops, places, assignments, operators, elements, effects
     python3 tests/check_statements.py --count 3000       some of them, chosen by --seed
 
-A program has one statement: both have to accept it, or to reject it in the same line, and the values of all variables have to be equal.
+A program has one statement (elements: some with the same elements): both have to accept it, or to reject it in the same line, and the values of all variables have to be equal.
 The seed also decides which of the four variants a program is compiled in, and where the result of an operator goes to.
 Such programs find what random programs do not: those contain only correct statements, and few pointers, strings and constants."""
 import argparse
@@ -99,6 +99,39 @@ GLOBALS = ("byte g[2] = {{{}, 1}}", "word g[2] = {{{}, 1}}", "const byte g[2] = 
            "const byte g = {}", "const long g = {}", "word g = {}", "byte ^g = {}", "byte ^g[1] = {{{}}}", "Pt g = {{1, {}}}", "const Pt g = {{{}, 1}}",
            "byte g[{}]", "byte g @ {}", "enum G\n    X = {}\nend")
 TYPES = ("byte", "word", "long", "byte ^", "word ^", "Pt", "Pt ^")
+# Elements for statements with several of them, and indices from 1 to 3, which no statement changes.
+ELEMENTS = f"""byte ba[8] = {{1, 200, 3, 40, 5, 60, 7, 80}}
+word xa[8] = {{1000, 2, 30000, 400, 50000, 6, 700, 80}}
+long la[8] = {{100000, 2, 3000, 40000000, 50, $FFFFFFFF, 7, 800000}}
+word big[140] = {{{", ".join(str(k * 397) for k in range(140))}}}
+Pt pts[8] = {{{", ".join(f"{{{k * 31}, {k * 7777}}}" for k in range(8))}}}
+byte ^qb = @ba[2]
+word ^qw = @xa[1]
+long ^ql = @la[3]
+Pt ^qp = @pts[1]
+const byte small[8] = {{1, 3, 2, 1, 3, 2, 1, 2}}
+word steps[4] = {{2, 1, 3, 2}}
+byte ^qs = @small[1]
+volatile byte vi = 3
+long sum
+"""
+PLACES = ("ba[{}]", "xa[{}]", "la[{}]", "big[{}]", "big[{} + 130]", "pts[{}].y", "qb[{}]", "qw[{}]", "ql[{}]", "qp[{}].x", "qp[{}].y")
+# Values with a call in them whose result is often known without it.
+COUNTED = """byte calls = 0
+func byte fc()
+    calls += 1
+    return 1
+end
+func long fd()
+    calls += 1
+    return 70001
+end
+"""
+SOURCES = ("fc()", "fd()", *(place.format("fc()") for place in PLACES), "ba[fc() + 1]", "peek(@ba[fc()])")
+KNOWN = ("{}", "{} >> 1", "{} >> 8", "{} >> 16", "{} & 0", "{} & 15", "{} | $FF", "{} | $FFFFFFFF", "{} * 0", "{} * 256", "{} / 1", "{} % 1", "{} << 8", "{} << 32", "0 * {}",
+         "low({})", "high({})", "low({}) >> 8", "!{}", "{} == 70000", "{} & 0 | b", "({} >> 8) + (vi - 3)")
+LIMITS = ("0", "1", "255", "256", "65535", "65536", "$FFFFFFFF")
+INDICES = ("i", "i + 1", "i * 3", "3 - i", "w", "w & 3", "w + i", "vi - 1", "fb()", "fb() - i", "small[i]", "steps[w]", "qs[i + 1]", "low(l)")
 
 
 # A whole program.
@@ -146,7 +179,29 @@ def operators(turn: int) -> Iterator[str]:
         yield program(RESULTS[(k + turn) % len(RESULTS)].format(f"{left} {op} {right}"))
 
 
-GROUPS = {"loops": loops, "places": places, "assignments": assignments, "operators": operators}
+# Every pair of elements with every pair of indices, and a third one.
+def elements(turn: int) -> Iterator[str]:
+    """What is computed for one index must not change the register or the temporary in which another one waits."""
+    places_ = [place.format(index) for place in PLACES for index in INDICES]
+    for k, (target, source) in enumerate((target, source) for target in places_ for source in places_):
+        third = places_[(k * 37 + turn) % len(places_)]
+        yield program(f"{target} = {source}\n    {target} += {third}\n    sum = {target} - {source}\n    {target} = {third} ^ {source}\n"
+                      f"    if {source} < {target}\n        r = 1\n    end", ELEMENTS)
+
+
+# Values that are known, or decide nothing, although a call is a part of them.
+def effects(turn: int) -> Iterator[str]:
+    """The call has to run once in every place (`calls` is one of the variables that are compared).  The seed chooses a quarter of the pairs."""
+    uses = [f"{head} ({{}}) {op} {limit}{body}" for head, body in (("if", "\n        r = 1\n    end"), ("while", "\n        r = 1\n        break\n    end"))
+            for op in ("==", "!=", "<", ">", "<=", ">=") for limit in LIMITS]
+    uses += [*(statement for statement in STATEMENTS if not any(part in statement for part in ("({})^", "[{}]", "poke({}"))),
+             *(f"{target} {op}= {{}}" for target in ("b", "w", "l", "arr[i]", "p^") for op in ("", *COMPUTING)), "ba[({}) & 1] = 7", "l = xa[({}) & 1]"]
+    for k, (source, value) in enumerate((source, value.format(source)) for source in SOURCES for value in KNOWN):
+        for use in uses[(k + turn) % 4::4]:
+            yield program(use.format(value), ELEMENTS + COUNTED)
+
+
+GROUPS = {"loops": loops, "places": places, "assignments": assignments, "operators": operators, "elements": elements, "effects": effects}
 
 
 # Compare one program.
@@ -161,7 +216,7 @@ def examine(text: str, title: str, variant: str, folder: Path, headers: Path) ->
 # The statement of a program in one line.
 def shown(text: str) -> str:
     """With the declaration in front of main when there is one."""
-    declaration, body = text[len(DECLARATIONS):].split("proc main()\n")
+    declaration, body = text[len(DECLARATIONS):].replace(ELEMENTS, "").replace(COUNTED, "").split("proc main()\n")
     return " / ".join(line.strip() for line in (declaration + body[len(START):]).splitlines()[:-1])
 
 

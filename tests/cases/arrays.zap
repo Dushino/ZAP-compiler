@@ -716,7 +716,7 @@ end
 ;; expect r = {111, 0, 111, 0}
 
 ;; case element-and-field-plus-a-constant-as-an-index  rule: ARR-8
-; a small distance is added in the index register
+; the assembler adds the distance to the address
 struct Pos
     byte x
     byte y
@@ -733,11 +733,13 @@ proc main()
     r[3] = a[v - 3]
 end
 ;; expect r = {64, 100, 100, 36}
-;; code main >=1 \bIN[XY]$
-;; code main >=1 \bDE[XY]$
+;; code main =2 LDA _A\+1,[XY]$
+;; code main =1 LDA _A-2,[XY]$
+;; code main =1 LDA _A-3,[XY]$
+;; code main =0 \b(IN|DE)[XY]$
 
 ;; case element-and-variable-plus-four-as-an-index  rule: ARR-8
-; from a distance of 4 on, the sum in A is shorter and faster than INY or DEY for every step
+; a larger distance as well
 byte a[20] = {0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121, 144, 169, 196, 225, 0, 0, 0, 0}
 byte n[4] = {3, 5, 7, 11}
 volatile byte v = 9
@@ -747,8 +749,8 @@ proc main()
     r[1] = a[v - 4]
 end
 ;; expect r = {121, 25}
-;; code main =0 \bIN[XY]$
-;; code main =0 \bDE[XY]$
+;; code main =0 \b(ADC|SBC) #
+;; code main =0 \b(IN|DE)[XY]$
 
 ;; case two-indices-in-a-large-array-outside-of-loops  rule: ARR-11
 ; the second element needs its own address, also when a row has 8 bytes
@@ -1352,3 +1354,312 @@ proc main()
     x = la[4]
 end
 ;; expect r = 900, x = 300000
+
+;; case constants-in-an-index-are-a-part-of-the-address  rule: ARR-8, EXPR-5
+; The assembler adds them, wherever they stand in the index.  Only i - j + 3 needs an addition: 7 - 9 is below 0.
+byte a[100]
+byte n[3] = {0, 14, 200}
+byte i = 7, j = 9, k = 200
+byte r[10]
+func byte get()
+    return i
+end
+proc fill()
+    for i = 0 to 100
+        a[i] = i + 100
+    end
+    i = 7
+end
+proc main()
+    fill()
+    r[0] = a[(i - 1) * 10 + j]
+    r[1] = a[(i + 1) << 2]
+    r[2] = a[get() + 3]
+    r[3] = a[i - j + 3]
+    r[4] = a[i + j - 16]
+    r[5] = a[k - 195]
+    r[6] = a[i * 10 + j - 11]
+    r[7] = a[3 + n[i - 6] - 4]
+    r[8] = a[5 - (3 - i)]
+    a[n[i - 5] - 190] = 77
+    r[9] = a[10]
+end
+;; expect r = {169, 132, 110, 101, 100, 105, 168, 113, 109, 77}
+;; code main =1 \b(ADC|SBC) #
+;; code main =0 \b(IN|DE)[XY]$
+
+;; case constants-in-indices-of-wider-elements  rule: ARR-7, ARR-8, ARR-11
+struct Pt
+    byte n
+    byte i
+    word k
+end
+word wa[20]
+long la[10]
+Pt ps[10]
+byte g[10][10]
+word gw[6][9]
+byte p = 4, q = 5
+Pt s = {0, 3, 0}
+volatile byte v = 6
+byte rb[3]
+word rw[5]
+long rl[2]
+proc change()
+    wa[p - 1] = 500
+    wa[p + 1] = wa[p - 1] + 1
+    wa[v - 1] += 100
+    la[s.i + 1] = $12345678
+    la[s.i - 1] = la[s.i + 1]
+    ps[v - 1].k = 7000
+    ps[s.i + 2].k += 1
+    g[p - 1][q] = 11
+    g[p][q + 1] = 22
+    g[p - 4][q - 5] = g[p - 1][q] + g[p][q + 1]
+    gw[p + 1][q + 3] = 3333
+    gw[p - 4][q - 4] = gw[p + 1][8] + 1
+end
+proc main()
+    change()
+    rw[0] = wa[3]
+    rw[1] = wa[5]
+    rw[2] = ps[5].k
+    rw[3] = gw[5][8]
+    rw[4] = gw[0][1]
+    rl[0] = la[4]
+    rl[1] = la[2]
+    rb[0] = g[3][5]
+    rb[1] = g[4][6]
+    rb[2] = g[0][0]
+end
+;; expect rw = {500, 601, 7001, 3333, 3334}
+;; expect rl = {$12345678, $12345678}
+;; expect rb = {11, 22, 33}
+;; code change =0 \bDE[XY]$
+;; code change =0 _TMP0
+
+;; case index-that-is-never-above-255  rule: ARR-7, ARR-8
+; Its value is known to fit into an index register, although it is a word or the array is larger than 256 bytes: no address is computed.
+byte a[600]
+word big[300]
+long l[100]
+word w = $0123
+byte i = 77, r[4]
+word x
+long y
+proc fill()
+    word k
+    for k = 0 to 300
+        a[k] = low(k)
+        a[k + 300] = low(k) + 1
+        big[k] = k * 3
+    end
+    l[35] = 35000
+end
+proc main()
+    fill()
+    r[0] = a[w & 15]
+    r[1] = a[w >> 8]
+    r[2] = a[(w & 7) + 400]
+    r[3] = a[i % 10 * 20 + 300]
+    x = big[(i & 63) + 1] + big[(i & 31) * 2 + 200]
+    y = l[(i & 3) + 34]
+end
+;; expect r = {3, 1, 104, 141}
+;; expect x = 720
+;; expect y = 35000
+;; code main =0 _TMP0
+
+;; case index-with-a-constant-that-passes-65536  rule: ARR-8, EXPR-5
+; An index has 16 bits: 65533 + 6 is 3, (21845 + 1) * 3 is 2.
+byte a[100]
+word big[300]
+word w = 65533, third = 21845, small = 10
+byte b = 190, r[6]
+word x
+proc fill()
+    word k
+    for k = 0 to 300
+        big[k] = k + 1000
+    end
+    for k = 0 to 100
+        a[k] = low(k) + 100
+    end
+end
+proc main()
+    fill()
+    r[0] = a[w + 6]
+    r[1] = a[(third + 1) * 3]
+    r[2] = a[small + 65530]
+    r[3] = a[b * 2 - 300]
+    r[4] = a[w - 65530]
+    r[5] = a[300 - b - 90]
+    x = big[w + 259]
+end
+;; expect r = {103, 102, 104, 180, 103, 120}
+;; expect x = 1256
+
+;; case index-that-passes-65536-inside-of-a-product  rule: ARR-8, EXPR-5
+; 164 * 200 * 2 is 65600 and 300 * 219 is 65700: what is above 16 bits is lost.
+byte a[200]
+word w = 300
+byte b = 164, c = 250, i, r[3]
+proc main()
+    for i = 0 to 200
+        a[i] = i
+    end
+    r[0] = a[b * 200 * 2 - 65500]
+    r[1] = a[w * 219 - 64]
+    r[2] = a[(c - 200) * (b - 161)]
+end
+;; expect r = {100, 100, 150}
+
+;; case sum-of-an-index-and-a-constant-that-passes-65536  rule: ARR-8, EXPR-5
+; 13 * 71 * 71 is 65533, + 5 is 2; 255 * 255 is 65025, + 600 is 89 and + 511 is 0.  An element of t is the sum of the bytes of its index.
+byte b = 13, c = 71, d = 71, e = 3, f = 4, z = 0, k = 255, r[7]
+byte a[200], t[700], g[9][20]
+word i
+proc main()
+    for i = 0 to 200
+        a[i] = i
+    end
+    for i = 0 to 700
+        t[i] = low(i) + high(i)
+    end
+    for i = 0 to 20
+        g[0][i] = i + 50
+        g[1][i] = i + 100
+    end
+    r[0] = a[b * c * d + 5]
+    r[1] = t[k * k + 600]
+    r[2] = t[k * k + 511]
+    r[3] = g[z * c * d][e - f + 1]
+    r[4] = a[e * f * f]
+    r[5] = t[5 + (k + 250)]             ; 510
+    r[6] = t[(e & 3) + (k + 2)]         ; 260
+end
+;; expect r = {2, 89, 0, 50, 48, 255, 5}
+
+;; case distance-in-an-array-with-more-than-28000-elements  rule: ARR-8, EXPR-5
+; 0 - $8FFF - 3 is 28670 in 16 bits: the low byte of the index alone says nothing.
+byte huge[28671], b = 0, r
+word w = $8FFF
+proc main()
+    huge[28670] = 7
+    huge[254] = 9
+    r = huge[b - (w & $8FFF) - 3]
+end
+;; expect r = 7
+
+;; case greatest-index-of-an-expression  rule: ARR-8, EXPR-5
+; It decides whether 8 bits are enough.  An element of t is the sum of the bytes of its index, one of x is its index.
+byte b = 200, c = 200, d = 140, e = 1, f = 2, z = 0, r[9]
+byte t[700]
+word w = 300, u = 513, i, x[300], s[5]
+proc main()
+    for i = 0 to 700
+        t[i] = low(i) + high(i)
+    end
+    for i = 0 to 300
+        x[i] = i
+    end
+    r[0] = t[w & 256]
+    r[1] = t[w & (e - f)]               ; 300 & 65535
+    r[2] = t[u % 257]                   ; 256
+    r[3] = t[(w & 511) / (z | 1)]       ; 300 / 1
+    r[4] = t[(d & 31) << 3]             ; 12 * 8
+    r[5] = t[w / 3]
+    r[6] = t[u % 255]                   ; 3
+    r[7] = t[w & ~$FFF0]                ; 300 & 15
+    r[8] = t[(e | f) + 254]             ; 257
+    s[0] = x[(b + c) / 2]               ; 400 / 2
+    s[1] = x[d * 2]
+    s[2] = x[w - 1]
+    s[3] = x[(d & 127) * 2]             ; 12 * 2
+    s[4] = x[d & 15]
+end
+;; expect r = {1, 45, 1, 45, 96, 100, 3, 12, 2}
+;; expect s = {200, 280, 299, 24, 12}
+
+;; case index-computed-by-subtracting-from-0  rule: ARR-8, EXPR-5
+; The index has 16 bits, its low byte alone is another element: -65240 is 296, -(233 * 28 * 10) as well, -65025 - 256 is 255, -65025 is 511.
+byte a[300], c[512], t[8], r[5], b = 233, d = 28, e = 10, x = 255, y = 255, z = 0
+word w1 = 65240, w2 = 2
+proc main()
+    a[296] = 11
+    a[40] = 99
+    a[255] = 12
+    c[511] = 13
+    c[255] = 98
+    t[3] = 9
+    r[0] = a[-w1]
+    r[1] = a[-(b * d * e)]
+    r[2] = a[z - x * y - 256]
+    r[3] = c[-(x * y)]
+    r[4] = t[5 - w2]
+end
+;; expect r = {11, 11, 12, 13, 9}
+;; code MAIN =1 SBC _W2\+1
+
+;; case computed-index-of-a-large-array-of-words  rule: ARR-8, EXPR-5
+; The low byte of 256 is 0; 200 + 100 has more than 8 bits, the third of it not.
+word big[300], w = 256, s, u
+byte b = 200, c = 100
+proc main()
+    big[256] = 1234
+    big[0] = 77
+    big[100] = 4321
+    big[14] = 99
+    s = big[w & 256] * 3
+    u = big[(b + c) / 3] * 3
+end
+;; expect s = 3702, u = 12963
+
+;; case greatest-value-of-an-index-with-a-product-or-a-quotient  rule: ARR-8, EXPR-5
+; 150 / 3 * 2, 20 - 2 * i and 17 - i * j are below 256, the high byte of 7 - 9 is 255, 255 + 1 is not.
+word wa[200], s
+byte ba[300], b = 150, c = 7, d = 9, f = 255, one = 1, i, j, r[4] = {0, 0, 0, 0}
+proc main()
+    wa[50] = 500
+    ba[255] = 9
+    ba[256] = 8
+    ba[11] = 10
+    ba[13] = 20
+    ba[14] = 1
+    ba[15] = 30
+    ba[16] = 2
+    ba[18] = 3
+    s = wa[b / 3]
+    r[0] = ba[(c - d) >> 8]
+    r[1] = ba[f + (one & 1)]
+    for i = 1 to 3
+        r[2] += ba[20 + i * -2]
+    end
+    for i = 1 to 3
+        for j = 1 to 3
+            r[3] += ba[17 + i * (j - 4)]
+        end
+    end
+end
+; r[2] = ba[18] + ba[16], r[3] = ba[14] + ba[15] + ba[11] + ba[13]
+;; expect s = 500, r = {9, 8, 5, 61}
+
+;; case constants-of-an-index-that-need-16-bits-together  rule: ARR-8, EXPR-5, EXPR-8
+; 200 + 100 has more bits than each of them: 1 + 200 + 2 + 100 = 303, 201 - (2 - 200) = 399, 302, 2 + 400 = 402, 102 * 4 = 408, 409, 203, 203.
+; An element of t is the sum of the bytes of its index.
+byte t[420], i = 1, j = 2, r[8]
+word n
+proc main()
+    for n = 0 to 420
+        t[n] = low(n) + high(n)
+    end
+    r[0] = t[(i + 200) + (j + 100)]
+    r[1] = t[(i + 200) - (j - 200)]
+    r[2] = t[100 + (j + 200)]
+    r[3] = t[j + (i + 3) * 100]
+    r[4] = t[(j + 100) << 2]
+    r[5] = t[i + (j + 100) * 4]
+    r[6] = t[(j + 200) + (i & 3)]
+    r[7] = t[(i & 3) + (j + 200)]
+end
+;; expect r = {48, 144, 47, 147, 153, 154, 203, 203}

@@ -6,13 +6,15 @@ width, call, element, field, data behind a pointer).  All forms have the same va
 simple: the element with this number must be read or changed, its neighbours must not change.
 An index and the offset of a pointer must be BYTE or WORD (language reference, "Index type"): LONG
 values are written with LOWW().
-usage: indexcombo.py [filter-substring]      (filter on "n|place|use|index")
+usage: indexcombo.py [--constants] [filter-substring]      (filter on "n|place|use|index")
+--constants: other forms, with a constant that can be a part of the address
 """
 import collections, concurrent.futures as cf, os, re, subprocess, sys
 from combo import ROOT, OUT, run
 
 M = 0xFFFFFFFF
 SMALL, MID, LARGE = 13, 201, 299    # values of the index; MID: a BYTE index whose offset has a high byte
+CONSTANTS = '--constants' in sys.argv
 
 
 def variables(n):
@@ -25,11 +27,29 @@ def variables(n):
          'lg': ('long', n - 300 & M), 'lk': ('long', n - 45000 & M)}
     if n < 256:
         v.update(bi=('byte', n), bm=('byte', n - 1), bx=('byte', n + 1))
+    if CONSTANTS:
+        v.update(wq=('word', n + 3), wr=('word', n - 5), wd=('word', n // 2 - 1), vw3=('volatile word', n + 3), b3=('byte', 3))
+        if n < 256:
+            v.update(bq=('byte', n + 3), br=('byte', n - 5), bn=('byte', 255 - n), bd=('byte', n // 2 - 1), v3=('volatile byte', n + 3), v5=('volatile byte', n - 5))
     return v
+
+
+def constant_forms(n):
+    """The sum without its constants is negative, above 255 or above 65535, or it is a volatile variable, an element, a field, a call …"""
+    f = ['wq - 3', 'wr + 5', 'vw3 - 3', 'cw[k1] - 1 + b1', f'wa + {n + 5536}', f'b200 * b200 + {n + 25536}', f'b1 - b200 + {n + 199}', '(wd + 1) * 2 + b1',
+         '((wd + 3) << 1) - b3', 'fw(wq) - 3', 'rec.f - 3', 'rp^.f - 3', f'b200 + b100 + {n + 65236}', 'loww(lx) - 1']
+    if n < 256:
+        f += ['bq - 3', 'br + 5', 'v3 - 3', 'v5 + 5', 'cb[1] - 1 + b1', 'cb[k3] - 3', 'cb[3] - 3', 'fb(bq) - 3', 'low(wr) + 5', '(bd + 1) * 2 + b1', '((bd + 3) << 1) - b3',
+              '((bm >> 1) - 2) * 2 + 5', '255 - bn', '(bq - 1) - 2', 'b200 + bm - 199', '(b200 + bm) - 200 + b1', '(bi & 255) + b1 - 1', 'bd * 2 + b3', 'b3 + bd * 2 + b200 - 200']
+    else:
+        f += [f'b200 + {n - 200}', f'b1 + {n - 1}', 'b200 + b100 + b3 - 4', f'low(wa) + {n - 96}']
+    return f
 
 
 def forms(n):
     """Index expressions with the value n (modulo 65536)."""
+    if CONSTANTS:
+        return constant_forms(n)
     f = ['wi', 'wm + 1', 'wx - w1', 'wm + b1', 'fw(wi)', 'cw[k1]', 'loww(lh)',
          'li', 'lh', 'lm + 1', '1 + lm', 'lx - 1', 'lx - l1', 'lm + b1', 'b1 + lm', 'lm + w1', 'w1 + lm', 'wm + l1', 'lh - lhh', 'lm + 5 - 4',
          'l2 / 2', 'l2 >> 1', 'l2 >> b1', 'l2 / w2', 'lr % 1000', 'lh & 1023', 'lo | lp', 'ly ^ lz', '-ln', '~lc', 'lt * 3 + le', 'li << 1 >> 1',
@@ -104,7 +124,7 @@ def program(cs):
          'struct H_T', '    byte ^pb', '    word ^pw', '    long ^pl', 'end']
     L += [f'{t} {x} = {v}' for x, (t, v) in variables(n).items()]
     L += ['byte sb[20]', 'word sw[20]', 'long sl[20]', 'byte gb[600]', 'word gw[310]', 'long gl[310]', 'R_T gr[310]', 'R_T sr[20]', 'RA rec', 'RA ^rp',
-          'H_T h[2]', 'R_T ^rq', 'byte ^qb', 'word ^qw', 'long ^ql', 'byte ^pp[20]', 'byte m[4][20]', 'word mw[20][6]', 'byte cb[3]', 'word cw[3]',
+          'H_T h[2]', 'R_T ^rq', 'byte ^qb', 'word ^qw', 'long ^ql', 'byte ^pp[20]', 'byte m[4][20]', 'word mw[20][6]', 'byte cb[4]', 'word cw[3]',
           'long cl[3]', 'long ^pl', 'byte ^xb', 'word ^xw', 'long ^xl', 'byte k1 = 1', 'byte k3 = 3', 'byte vb = $44', 'word vw = $3344', 'long vl = $11223344', 'word junk = 7',
           f'long res[{len(cs)}] @40000', f'byte ok[{len(cs)}] @{40000 + 4 * len(cs)}']
     for t in 'bwl':
@@ -117,7 +137,7 @@ def program(cs):
             L += [f"    {x.replace('{k}', str(k))} = {VALUE[t](k)}" for x in arrays]
     L += ['    pp[%d] = @gb[%d]' % (n, n)] if n < 20 else []
     L += ['    qb = @gb', '    qw = @gw', '    ql = @gl', '    rq = @gr', '    rp = @rec', '    h[1].pb = @gb', '    h[1].pw = @gw', '    h[1].pl = @gl',
-          '    pl = @li', '    rec.l = li', '    cw[1] = wi', '    cl[1] = li', f'    cb[1] = {n & 0xFF}', f'    cb[2] = {n & 0xFF}', 'end']
+          '    pl = @li', '    rec.l = li', '    cw[1] = wi', '    cl[1] = li', f'    cb[1] = {n & 0xFF}', f'    cb[2] = {n & 0xFF}', f'    cb[3] = {n + 3 & 0xFF}', f'    rec.f = {n + 3}', 'end']
     lmap, main = {}, []
     for c, (_, place, use, index) in enumerate(cs):
         t, plain = P[place]
@@ -192,7 +212,7 @@ def build(args):
 
 def main():
     """Run everything matching the filter."""
-    flt = sys.argv[1] if len(sys.argv) > 1 else ''
+    flt = next((a for a in sys.argv[1:] if a != '--constants'), '')
     os.makedirs(OUT, exist_ok=True)
     cs = cases(flt)
     jobs = []

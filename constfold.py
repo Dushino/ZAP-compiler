@@ -18,8 +18,8 @@ from typing import Callable, NamedTuple
 from ast_nodes import BinaryExpr, BinOp, Expr, IntLiteral, UnaryExpr, UnOp
 from errors import SemanticError
 
-# x + 0, x - 0, x * 1 and x / 1 are x.  (Not x * 0 = 0: x may contain a call, and its type counts for the width of the expression.)
-_NEUTRAL: dict[BinOp, int] = {BinOp.ADD: 0, BinOp.SUB: 0, BinOp.MUL: 1, BinOp.DIV: 1}
+# x + 0, x - 0, x * 1, x / 1, x << 0 and x >> 0 are x.  (Not x * 0 = 0: x may contain a call, and its type counts for the width of the expression.)
+_NEUTRAL: dict[BinOp, int] = {BinOp.ADD: 0, BinOp.SUB: 0, BinOp.MUL: 1, BinOp.DIV: 1, BinOp.LSHIFT: 0, BinOp.RSHIFT: 0}
 
 
 # A constant that depends on the width of the expression around it.
@@ -48,7 +48,7 @@ def fold_expr(expr: Expr) -> Expr:
 
 # The same, and the value when the expression is constant.
 def _fold(expr: Expr) -> tuple[Expr, Constant | None]:
-    """An expression with a Pending value stays, it is computed at run time."""
+    """An expression with a Pending value stays: only the code generator knows the width."""
     if isinstance(expr, IntLiteral):
         return expr, expr
 
@@ -71,18 +71,16 @@ def _simplified(expr: BinaryExpr) -> Expr:
     """The type of the expression stays the same (the width of the constant): every count from 32 on gives 0 (EXPR-17), x / 8 is x >> 3
     and x % 8 is x & 7.  Not -5 / 1 and -5 % 8: they depend on the width (CONST-13), -5 and -5 & 7 do not."""
     left, right = expr.left, expr.right
-    if isinstance(left, IntLiteral) and left.value == 0 and expr.op == BinOp.ADD:       # (1 * x: the code generator exchanges them)
-        return right
     if not isinstance(right, IntLiteral):
         return expr
     n, width = right.value, const_width(right)
     power: bool = n > 0 and n.bit_count() == 1
+    if n == _NEUTRAL.get(expr.op) and not isinstance(left, IntLiteral):
+        return left
     if expr.op in _SHIFTS:
         return replace(expr, right=replace(right, value=min(n, 32), width=width))
     if isinstance(left, IntLiteral):
         return expr
-    if n == _NEUTRAL.get(expr.op):
-        return left
     if power and expr.op == BinOp.DIV:
         return replace(expr, op=BinOp.RSHIFT, right=IntLiteral(n.bit_length() - 1, width=width))
     if power and expr.op == BinOp.MOD:

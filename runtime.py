@@ -366,28 +366,6 @@ RSHIFT32_LOOP:
 RSHIFT32_EXIT:
     RTS
 """,
-    "NEG32": """
-; MATH0 = -MATH0: all bits exchanged, plus 1
-NEG32:
-    SEC
-    LDA MATH0
-    EOR #$FF
-    ADC #$00
-    STA MATH0
-    LDA MATH0+1
-    EOR #$FF
-    ADC #$00
-    STA MATH0+1
-    LDA MATH0+2
-    EOR #$FF
-    ADC #$00
-    STA MATH0+2
-    LDA MATH0+3
-    EOR #$FF
-    ADC #$00
-    STA MATH0+3
-    RTS
-""",
     "COPY_BYTES16": """
 ; Copy TMP4 bytes (16 bits) from TMP0 to TMP2: whole pages, then the rest counted in X
 COPY_BYTES16:

@@ -11,7 +11,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 Every program of the tests compiles in **four variants** (default 65C02, `-6502`, `-O1`, and `-6502 -O1`) to catch regressions across
 the full matrix of supported targets. There are two kinds:
 
-- the **cases** in `tests/cases/` (about 1600): many small programs in one file with the expected result next to the source, written from
+- the **cases** in `tests/cases/` (about 1700): many small programs in one file with the expected result next to the source, written from
   the numbered rules of `tests/RULES.md`, see [Cases](#cases);
 - the **programs** in `tests/programs/` (291): generated and long systematic programs without expected values in the file, judged by
   the reference interpreter, see [Measuring the tests](#measuring-the-tests).
@@ -102,7 +102,7 @@ cd tests; python3 -m zapref program.zap         # the variables at the end, or w
 python3 tests/check_reference.py                # every case and older test: the compiler against the interpreter
 python3 tests/check_reference.py cases --all    # also the programs that cannot be compared, with the reason
 python3 tests/check_reference.py --random 600   # random programs in all four variants, shortened when they differ
-python3 tests/check_reference.py --random 300 --profile switch   # profiles: loops, switch, flow, parts (more weight on these parts)
+python3 tests/check_reference.py --random 300 --profile switch   # profiles: loops, switch, flow, parts, algebra, bytes (more weight on these parts)
 python3 tests/check_reference.py --random 20000 --profile constants   # one constant expression in one place (about a minute)
 python3 tests/check_reference.py --matrix const  # the programs of a matrix of generated_tests/combo in all four variants
 python3 tests/check_reference.py programs       # only the programs of tests/programs (about 30 s)
@@ -156,15 +156,17 @@ lists them with the reason); `unconst` and `literals` keep only the constants an
 ## Every value in every place
 
 ```bash
-python3 tests/check_statements.py                    # about 111000 programs with one statement each (6 minutes)
-python3 tests/check_statements.py loops --count 2000 # one group (loops, places, assignments, operators), some of its programs
+python3 tests/check_statements.py                    # about 150000 programs with one statement each (9 minutes)
+python3 tests/check_statements.py loops --count 2000 # one group (loops, places, assignments, operators, elements, effects), some of its programs
 ```
 
 `check_statements.py` puts 60 kinds of values (numbers of every size, constants, enum members, variables, pointers, addresses, strings, structs, calls, …) into
 every place of a statement: the start, bound and step of a loop with every variable, conditions, labels, indices, arguments, lists, initial values, every target
 with every assignment operator, and every pair of them with every operator. The compiler and the interpreter have to accept the program, or to reject it in the same
 line, and to compute the same values. The seed decides which program is compiled in which variant and where the result of an operator goes to. Random programs do not
-replace it: they contain only correct statements.
+replace it: they contain only correct statements. The group `elements` has statements with two and three elements, every pair of places (small and large arrays, fields,
+behind pointers) with every pair of indices (sums, products, words, calls, volatile variables, other elements): the computation of one index must not change the register
+in which another one waits. The group `effects` has values that decide nothing although a call is a part of them (`ba[fc()] == 300`, `ba[fc()] >> 8`): the call has to run once.
 
 ## Damaged programs
 
