@@ -1,5 +1,22 @@
 # Progress Tracker
 
+## A macro in an asm block that makes the name of a routine (2026-12-29)
+
+- `.ident(.concat("_", name))` in a macro can lead a vector to a routine whose name no text of the program contains. The optimiser counts with that, the analysis of the loops did not:
+  `p[i]` in a large loop kept its hidden pointer although such a routine moved `p`. With a macro in the program (`asm_flow.has_macro()`) every routine with an `asm` block can call every
+  other one (`WriteAnalysis.writes`). The library, the examples and the benchmark have no macro, their code is the same.
+- 2 cases (`asm:pointer-moved-by-a-routine-that-a-macro-names`; without a macro the loop keeps its pointer). Planted faults of the new lines: all noticed.
+
+## Random programs with random routines, an internal error in initial values (2026-12-29)
+
+- `check_reference.py --random N --profile routines` (`tests/zapref/routine_programs.py`): 2 to 6 small routines with random parameters (every width, structs, default values), local and
+  `static` variables, pointers to variables and calls of each other or of themselves, over few variables: many values, results, calls and parameters that nobody uses. In the other random
+  programs the routines are always the same. `make certify` runs 500 of them, too.
+- They found an old internal error at once: `word late = h0 - r0(g0)`, a call beside a variable in the initial value of a global variable, ended with `KeyError: 'R0'`. `gen_start()`
+  ran before `cg.writes` was made (`compile_program()`).
+- And a gap of the reference: the initial value of a `static` variable is not computed when its routine is not in the program (STATIC-2, Dead Code Elimination); the compiler did so all the time.
+- 2 cases; 500 programs in 4 variants without a difference. The code of all other programs is the same.
+
 ## Values that nobody uses, step 4 of 6: global and static variables (2026-12-29)
 
 - `unused_values.py`: a global or `static` variable is needed at the end of a routine and at a call only when some routine reads a value that it did not set itself. The walks through the

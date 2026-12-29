@@ -829,12 +829,12 @@ def compile_program(program: Program, *, target_6502: bool, command_line: str, d
     everything = WriteAnalysis(routines, list(global_symtab))
     leave_out_unused_values(routines, global_symtab, everything, outside, wanted, cg)
     prune_unused_variables(routines, global_symtab, everything, outside | wanted)
+    cg.writes = WriteAnalysis(routines, list(global_symtab))
     cg.gen_file_header(command_line, left_out)
     cg.gen_start(program.constructors)
 
     # The target of `a[f()] += 1` is evaluated once; hidden variables of loops are declared below, so
     # that the liveness analysis can track all of them
-    cg.writes = WriteAnalysis(routines, list(global_symtab))
     evaluate_targets_once(routines, cg.writes)
     roots: set[str] = {"MAIN"} | {c for c in program.constructors}
     for sym in list(global_symtab) + [s for r in routines for s in r.locals if s.is_static]:

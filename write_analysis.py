@@ -15,7 +15,7 @@ loop changes it.  A variable is changed
   * through a pointer or by POKE: only when the program uses the address of the variable (@name);
   * in an ASM block: every variable when the block is among the statements; in a called routine the
     variables that it mentions, and what a routine changes whose address the program uses (@name):
-    an ASM block can call it (JMP (vector));
+    an ASM block can call it (JMP (vector)); with a macro in the program that is every routine;
   * by an interrupt handler (a procedure with #INTERRUPT, or a routine that ends with RTI or jumps
     to the operating system, and what it calls): such a global variable is never considered
     unchanged.
@@ -23,6 +23,7 @@ loop changes it.  A variable is changed
 
 import re
 
+from asm_flow import has_macro
 from ast_nodes import AsmBlock, AssignStmt, CallExpr, CallStmt, ForStmt, ReturnStmt
 from ast_walker import (
     BUILTIN_CALLS, address_taken_names, asm_names, called_names, initializer_statements, nodes, root_name, stmts_may_write, variable_names,
@@ -105,6 +106,7 @@ class WriteAnalysis:
         self.called_from_anywhere: set[str] = set()     # routines whose address is used, and what they call
         calls, handlers = self.calls, self.handlers
         addressed: set[str] = set(self.taken)
+        macro = False
         for r in routines:
             name = r.ast.name
             body = self._statements(r)
@@ -121,6 +123,7 @@ class WriteAnalysis:
                     self.called.add(node.name)
                 elif isinstance(node, AsmBlock):
                     self.with_asm.add(name)
+                    macro = macro or has_macro(node.text)
                     mentioned |= asm_names(node.text)
                     self.jsr[name].update(m.upper() for m in _JSR_RE.findall(node.text))
                     if is_handler(node.text) and name not in handlers:
@@ -148,7 +151,7 @@ class WriteAnalysis:
                 self.writes[name] |= direct[callee]
         # (a handler with #INTERRUPT has its own context)
         self.called_from_anywhere = {c for name in addressed & set(calls) - self.declared for c in {name} | calls[name]}
-        anywhere: set[str] = set().union(*(direct[name] for name in self.called_from_anywhere))
+        anywhere: set[str] = set().union(*(direct[name] for name in (direct if macro else self.called_from_anywhere)))
         self.with_asm |= {name for name, reached in calls.items() if not self.with_asm.isdisjoint(reached)}
         for name in self.with_asm:
             self.writes[name] |= anywhere

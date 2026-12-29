@@ -25,6 +25,7 @@ import random
 import shlex
 import sys
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 from pathlib import Path
@@ -35,6 +36,7 @@ import zapref
 from zapref.kinds import ArrayKind
 from zapref.memory import AddressByte
 from zapref.programs import LOCALS, PROFILES, STEPS, Generator, assemble, constant_program
+from zapref.routine_programs import routines_program
 
 TESTS = runner.ROOT / "tests"
 OUTSIDE = ("<cli>:", "Zero page", "Math stack overflow",       # errors that no rule of the language describes: options, limits of the compiler
@@ -279,15 +281,15 @@ def faults(text: str, variant: str, folder: Path, headers: Path, steps: int = ST
     return problems + [loss] * bool(loss), compared
 
 
-# Leave out statements as long as a difference remains.
-def shorten(statements: list[str], variant: str, folder: Path, headers: Path, choice: str) -> list[str]:
-    """Halves first, then single ones; choice: see choose_globals()."""
+# Leave out lines as long as a difference remains.
+def shorten(statements: list[str], program: Callable[[list[str]], str], variant: str, folder: Path, headers: Path, choice: str) -> list[str]:
+    """Halves first, then single ones; program: makes the source of the lines; choice: see choose_globals()."""
     size = len(statements) // 2
     while size:
         at = 0
         while at < len(statements):
             rest = statements[:at] + statements[at + size:]
-            if faults(assemble(rest), variant, folder, headers, choice=choice)[0]:
+            if faults(program(rest), variant, folder, headers, choice=choice)[0]:
                 statements = rest
             else:
                 at += size
@@ -298,9 +300,14 @@ def shorten(statements: list[str], variant: str, folder: Path, headers: Path, ch
 # One random program in all variants.
 def examine_random(seed: int, folder: Path, headers: Path, profile: str = "all") -> tuple[list[str], int, int]:
     """(differences, compared bytes, wrong statements that were tried); profile: see zapref.programs.PROFILES."""
-    if not PROFILES[profile]:
+    if profile == "constants":
         return examine_constant(constant_program(seed), folder, headers)
-    text, wrong = Generator(seed, profile).program(PROFILES[profile])
+    if profile == "routines":
+        text, wrong, program = routines_program(seed), [], "\n".join
+        lines = text.split("\n")
+    else:
+        (text, wrong), program = Generator(seed, profile).program(PROFILES[profile]), assemble
+        lines = [line.strip() for line in text[text.index("proc main()"):].splitlines()[1 + len(LOCALS):-1]]
     found, total = [], 0
     for k, variant in enumerate(runner.VARIANTS):
         # two of the variants with all variables, the other two with some of them
@@ -308,9 +315,9 @@ def examine_random(seed: int, folder: Path, headers: Path, profile: str = "all")
         problems, compared = faults(text, variant, folder, headers, choice=choice)
         total += compared
         if problems:
-            body = [line.strip() for line in text[text.index("proc main()"):].splitlines()[1 + len(LOCALS):-1]]
-            rest = shorten(body, variant, folder, headers, choice)
-            found.append("\n        ".join([f"[{variant}{', some variables' * bool(choice)}] {faults(assemble(rest), variant, folder, headers, choice=choice)[0][0]}", *rest]))
+            rest = shorten(lines, program, variant, folder, headers, choice)
+            problems = faults(program(rest), variant, folder, headers, choice=choice)[0]
+            found.append("\n        ".join([f"[{variant}{', some variables' * bool(choice)}] {problems[0]}", *rest]))
             break
     for source, rule in wrong:
         case = runner.Case("wrong", Path("wrong.zap"), 1, files={"wrong.zap": source.splitlines()})

@@ -106,6 +106,7 @@ python3 tests/check_reference.py cases --all    # also the programs that cannot 
 python3 tests/check_reference.py --random 600   # random programs in all four variants, shortened when they differ
 python3 tests/check_reference.py --random 300 --profile switch   # profiles: loops, switch, flow, parts, algebra, bytes (more weight on these parts)
 python3 tests/check_reference.py --random 20000 --profile constants   # one constant expression in one place (about a minute)
+python3 tests/check_reference.py --random 500 --profile routines   # small random routines that call each other (half a minute)
 python3 tests/check_reference.py --matrix const  # the programs of a matrix of generated_tests/combo in all four variants
 python3 tests/check_reference.py programs       # only the programs of tests/programs (about 30 s)
 python3 tests/check_reference.py programs --some 1   # the same, but the compiler is told to keep only some of the variables (another number: others)
@@ -117,7 +118,9 @@ of all arrays and of about a third of the other variables only, and only those a
 line. A random program contains only statements whose result is defined: expressions, assignments, calls, `if`, `switch` and loops with
 `break` and `continue` in one line each, and local variables without a value; its statements that break a rule are tried alone, and the
 compiler has to reject them as well. The profile `constants` makes another kind of program: a constant expression with many negative numbers in one
-of 26 places (declaration, list, size, label, argument, index, condition, loop …), which both have to reject in the same line or compute alike. A difference is a mistake in one of the two: the reference decides, or it has to be corrected.
+of 26 places (declaration, list, size, label, argument, index, condition, loop …), which both have to reject in the same line or compute alike. The profile `routines` makes 2 to 6 random
+routines with random parameters, local and `static` variables that call each other, over few variables, so that nobody uses many of the values, results, calls and parameters
+(`zapref/routine_programs.py`). A difference is a mistake in one of the two: the reference decides, or it has to be corrected.
 
 The older tests were written for a simulator that starts with zeros in the memory, and some of them read global variables that have
 no value. For them both start with zeros (only global variables and memory with numbers, not local ones, which share their memory);

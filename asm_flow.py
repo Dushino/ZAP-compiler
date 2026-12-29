@@ -255,6 +255,13 @@ class Code:
         self._add('barrier', _DATA, len(lines))
 
 
+# True when assembler text has a line whose effect is not known: a macro, `.include` …
+def has_macro(text: str) -> bool:
+    """It can use every variable and make the name of every routine (`.ident(.concat("_", name))`)."""
+    lines = [ASM_BEGIN, *text.splitlines(), ASM_END]
+    return ("barrier", _MACRO) in Code([*lines], Resolver(lines, set())).full
+
+
 class Return:
     """Who gets the control from an RTS."""
     __slots__ = ('needed', 'calls', 'gives_long')

@@ -90,7 +90,8 @@ documentation only (never copy or import anything of the compiler); `python3 tes
 (cases, the programs of `tests/programs`, `--random N` programs; `--profile loops|switch|flow|parts|algebra|bytes` gives loops over
 large arrays, large switch statements, deep branches with calls, `low()` … `highw()` as operands, several constants in one expression or values made of bytes (`w >> 8`,
 `b << 8 | c`, unions) more weight; `--profile constants` puts one constant expression into one place,
-20000 programs a minute: run it after changing `constfold.py`, `constants.py` or a check of constants). Run it after changing the language, the checks or the code generation. `TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
+20000 programs a minute: run it after changing `constfold.py`, `constants.py` or a check of constants; `--profile routines` makes small random routines that call each other, with
+many values, results and parameters that nobody uses, 20 programs a second: run it after changing `unused_values.py` or `write_analysis.py`). Run it after changing the language, the checks or the code generation. `TEST_PLAN.md` is the plan for the new test base. After adding a case: `python3 tests/run_cases.py --accept FILE` (size and speed).
 `python3 tests/check_invariance.py [--change NAME] [CASES]` (~2 min) changes every case that runs in ways that must not change its
 values (other names, also those of the compiler; another zero page; dead code; main in a procedure; the declarations in an included
 file, a module or in reverse order; constants and numbers as variables) and runs it in all 4 variants; run it after changing names,

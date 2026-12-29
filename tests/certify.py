@@ -126,6 +126,8 @@ def all_checks() -> list[Check]:
                 quick=25, count=250) for profile in ("all", "loops", "switch", "flow", "parts", "algebra", "bytes")),
         Check("random-constants", "condition5", [[PY, "tests/check_reference.py", "--random", "{count}", "--seed", "{seed}", "--profile", "constants"]],
               quick=2000, count=20000),
+        Check("random-routines", "condition5", [[PY, "tests/check_reference.py", "--random", "{count}", "--seed", "{seed}", "--profile", "routines"]],
+              quick=100, count=500),
         Check("statements", "condition5", [[PY, "tests/check_statements.py", "--count", "{count}", "--seed", "{seed}"]], quick=1000, count=0),
         Check("damage", "condition6", [[PY, "tests/check_damage.py", "--count", "{count}", "--seed", "{seed}"]], quick=2, count=8),
         Check("invariance", "condition6", [[PY, "tests/check_invariance.py"]], quick=0),

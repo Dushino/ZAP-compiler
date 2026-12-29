@@ -409,6 +409,36 @@ proc main()
 end
 ;; expect r1 = 12, r2 = 13
 
+;; case static-of-a-routine-that-is-not-in-the-program  rule: STATIC-2
+; Nothing calls nobody() or uses its address: next(1) does not happen.  The others are called, have #KEEP, or their address is used.
+;; expect sum = 1110
+word sum = 0
+byte last
+func byte next(word n)
+    sum += n
+    return 1
+end
+proc nobody()
+    static byte t = next(1)
+    last = t
+end
+proc called()
+    static byte t = next(10)
+    last = t
+end
+proc kept() #keep
+    static byte t = next(100)
+    last = t
+end
+proc handler()
+    static byte t = next(1000)
+    last = t
+end
+proc main()
+    word address = @handler #keep
+    called()
+end
+
 ;; case static-reads-a-parameter  rule: STATIC-7
 ; The initializer runs once, before main: the parameter has no value there (as in C).
 byte r

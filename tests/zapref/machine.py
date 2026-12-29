@@ -71,7 +71,8 @@ class Machine:
         variables = [info for info in self.checker.names.values() if isinstance(info, VariableInfo)]
         routines = [info for info in self.checker.names.values() if isinstance(info, RoutineInfo)]
         local = [info for r in routines for info in r.names.values()]
-        statics = [info for info in local if not self.is_automatic(info)]
+        reached = self.reached()
+        statics = [info for r in routines for info in r.names.values() if not self.is_automatic(info) and (info.is_const or r.key in reached)]
         for info in variables + local:
             if not info.is_value:
                 block = self.blocks[info] = FIXED if info.address is not None else Block(self.title(info), info.kind.size)
@@ -89,6 +90,20 @@ class Machine:
         assert isinstance(main, RoutineInfo)
         self.call(main, [], Place("", 0, 0))
         self.fixed = dict(FIXED.cells)                          # (the next machine begins with an empty one)
+
+    # Routines that are in the program.
+    def reached(self) -> set[str]:
+        """STATIC-2: main(), the constructors, those with #KEEP and what they or the initial values of global variables call or use the address of.
+        (A call in a branch with a constant condition counts here, not for the compiler.)"""
+        names, found = self.checker.names, set[str]()
+        waiting = ["", "MAIN", *(info.key for info in self.checker.constructors)]
+        waiting += [info.key for info in names.values() if isinstance(info, RoutineInfo) and "KEEP" in info.node.modifiers]
+        while waiting:
+            name = waiting.pop()
+            if name not in found:
+                found.add(name)
+                waiting += self.checker.calls_of.get(name, set()) | self.checker.addresses_of.get(name, set())
+        return found
 
     # True for parameters and local variables that live only while their routine runs.
     @staticmethod

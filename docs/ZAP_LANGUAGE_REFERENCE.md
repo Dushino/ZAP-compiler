@@ -4168,7 +4168,8 @@ proc dce_example()
 end
 ```
 
-Procedures, functions and variables that nothing uses are removed, too. `#KEEP` prevents it.
+Procedures, functions and variables that nothing uses are removed, too, a routine together with its `static` variables: their initial values are not computed either
+(`static byte t = next()` calls `next()` only when the routine is in the program). `#KEEP` prevents it.
 
 The same holds for **values that nobody reads**: an assignment to a variable is left out, with the computation of its value, when no statement that can run
 behind it reads the variable before it gets another value. A call, a read of `volatile` data and `peek()` in the value happen all the same.

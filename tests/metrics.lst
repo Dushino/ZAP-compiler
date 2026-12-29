@@ -108,6 +108,8 @@ asm:one-byte-of-the-intermediate-results-in-a-block          26/42 26/42 23/36 2
 asm:optimiser-keeps-an-assembler-body                        17/34 17/34 15/25 16/25
 asm:parameter-that-an-argument-writes-in-its-block           58/101 58/101 44/84 44/84
 asm:places-of-intermediate-results-in-a-block                26/42 26/42 23/36 23/36
+asm:pointer-in-a-loop-beside-an-asm-block-without-a-macro    95/14818 101/14825 86/11813 94/11823
+asm:pointer-moved-by-a-routine-that-a-macro-names            106/25595 112/26199 106/24697 108/25297
 asm:procedure-behind-a-pushed-address                        144/451 148/455 121/397 124/399
 asm:procedure-called-through-names-of-the-assembler          132/299 136/303 132/299 134/301
 asm:procedure-in-assembler                                   21/41 23/43 19/32 22/34
@@ -279,6 +281,7 @@ declarations:routine-called-through-its-address-keeps-its-variables-apart 41/68 
 declarations:size-of-variables-in-constants                  15/25 15/25 13/23 13/23
 declarations:static-is-initialized-behind-the-globals        37/81 37/81 34/76 34/76
 declarations:static-keeps-its-value                          25/81 27/83 25/81 27/83
+declarations:static-of-a-routine-that-is-not-in-the-program  69/184 71/186 56/155 58/157
 declarations:things-used-before-their-declaration            62/100 62/100 46/78 46/78
 declarations:two-devices                                     25/40 25/40 25/40 25/40
 declarations:unused-local-initialized-from-a-volatile-variable 15/26 15/26 13/23 13/23
@@ -490,6 +493,7 @@ expressions:word-comparison-behind-a-loop-with-one           78/265 81/267 75/24
 expressions:word-shifted-out-as-a-condition                  50/67 50/67 40/60 40/60
 initializers:addresses-with-an-offset-in-constant-data       142/262 145/262 142/262 145/262
 initializers:arguments-that-depend-on-the-width-of-the-parameter 166/302 170/306 137/262 139/264
+initializers:call-beside-a-variable-in-the-initial-value-of-a-global-variable 268/1136 276/1162 242/1047 247/1055
 initializers:call-in-a-nested-list-of-a-local-initializer    62/95 62/95 22/41 22/41
 initializers:constant-array-with-a-constant-that-a-local-hides 32/42 32/42 28/36 28/36
 initializers:constant-data-that-depends-on-the-width-of-its-place 198/247 200/249 189/229 191/231

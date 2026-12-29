@@ -124,7 +124,7 @@ The sign behind the number says what the tests have to show:
 ### [static](../docs/ZAP_LANGUAGE_REFERENCE.md#static---static-local-variables)
 
 - **STATIC-1** (+) A `static` variable keeps its value between the calls of its routine.
-- **STATIC-2** (+) Its initializer is evaluated once, at the start of the program, behind those of the global variables.
+- **STATIC-2** (+) Its initializer is evaluated once, at the start of the program, behind those of the global variables; not when the routine is not in the program, because nothing calls it or uses its address.
 - **STATIC-3** (-) `static` is only for local variables.
 - **STATIC-4** (-) `static` needs an initializer.
 - **STATIC-5** (-) `static` and `const` cannot be combined.

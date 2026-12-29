@@ -121,7 +121,8 @@ ARITHMETIC = ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>"]
 LOCALS = ["byte lb", "word lw", "long ll"]          # without a value: a statement that reads them first breaks DECL-11
 STEPS = 6_000                                       # statements of the interpreter: a longer program does not end (and needs too many cycles)
 COMPARISONS = ["==", "!=", "<", ">", "<=", ">="]
-PROFILES = {"all": 40, "loops": 12, "switch": 20, "flow": 30, "parts": 60, "algebra": 60, "bytes": 60, "constants": 0}     # profile → statements of main(); 0: see constant_program()
+PROFILES = {"all": 40, "loops": 12, "switch": 20, "flow": 30, "parts": 60, "algebra": 60, "bytes": 60,
+            "constants": 0, "routines": 0}          # profile → statements of main(); 0: see constant_program() and routine_programs.py
 
 
 class Generator:

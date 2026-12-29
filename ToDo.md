@@ -204,11 +204,13 @@ Proposal, in this order (every step is useful alone):
       written: they need a way to say which variables somebody looks at behind the end of the program
   - [x] (DONE 2026-12-29: error, 4 checks in `check_cli.py`) (found 2026-12-29 with step 4) `--keep-globals=RESLUT`: a name that is not in the program was ignored without a word
   - [x] (DONE 2026-12-29: `#KEEP` and a sentence) (found 2026-12-29 with step 4) the first program with a variable in GETTING_STARTED (`message_code = 65`) was empty: nobody reads the variable
-  - [ ] (bug, older than step 4, found 2026-12-29 while solving step 4) a macro in an `asm` block can make the name of a routine (`.ident(.concat("_", name))`) and lead a vector to it: the
+  - [x] (DONE 2026-12-29: `has_macro()`, `asm:pointer-moved-by-a-routine-that-a-macro-names`) (bug, older than step 4, found 2026-12-29 while solving step 4) a macro in an `asm` block can make the name of a routine (`.ident(.concat("_", name))`) and lead a vector to it: the
         analysis of the loops does not know that this routine is called and keeps the hidden pointer of `p[i]`, although it moves `p` (`WriteAnalysis.writes`); the optimiser counts with
         everything in this case (`asm_flow.py`)
-  - [ ] (bug, older than step 4, found 2026-12-29 by the new random programs with random routines) `word late = h0 - r0(g0)`: a call beside a variable in the initial value of a global
+  - [x] (DONE 2026-12-29: `compile_program()`, `initializers:call-beside-a-variable-in-the-initial-value-of-a-global-variable`) (bug, older than step 4, found 2026-12-29 by the new random programs with random routines) `word late = h0 - r0(g0)`: a call beside a variable in the initial value of a global
         variable is an internal error (`KeyError: 'R0'`): `gen_start()` runs before the analysis of the writes is made
+  - [x] (DONE 2026-12-29: reference, STATIC-2, `declarations:static-of-a-routine-that-is-not-in-the-program`) (gap, found 2026-12-29 by the same programs) the reference does not say that the initial value
+        of a `static` variable is not computed when nothing calls its routine
   - [ ] (idea, 2026-12-29) a global variable that every routine sets before it reads it (`Symbol.is_transient`) could share its place with others, like a local variable
 - [ ] (approved by the user, 2026-12-29) Step 5: a call whose result is not used and whose routine has no effect goes; a parameter that is never read is not loaded by the callers (not
       for routines with a taken address or with an exported name)

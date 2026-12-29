@@ -1910,3 +1910,79 @@ proc main()
     n[1] = g
     g = 0
 end
+
+;; case pointer-moved-by-a-routine-that-a-macro-names  rule: BLOCK-4, BLOCK-7, PTR-7
+; The vector leads to change(), whose name only ca65 puts together: from the second pass on p points into b
+;; expect first = 1, second = 0, last = 44
+byte a[300], b[300]
+byte first, second, last
+byte ^p
+word vector
+
+proc change() #keep
+    p = @b
+end
+
+proc install()
+    asm
+        .macro set_vector name
+        lda #<.ident(.concat("_", name))
+        sta _VECTOR
+        lda #>.ident(.concat("_", name))
+        sta _VECTOR+1
+        .endmacro
+        set_vector "CHANGE"
+    end
+end
+
+proc call_vector()
+    asm
+        jmp (_VECTOR)
+    end
+end
+
+proc main()
+    word i
+    install()
+    p = @a
+    a[1] = 0
+    for i = 0 to 300
+        p[i] = low(i) + 1
+        call_vector()
+    end
+    first = a[0]
+    second = a[1]
+    last = b[299]
+end
+
+;; case pointer-in-a-loop-beside-an-asm-block-without-a-macro  rule: BLOCK-7, PTR-7
+; The block can only change what it names and call what it names: change() does not run in the loop, so the address of p[i] is not computed in every pass
+;; expect first = 1, last = 44, passes = 44, second = 9
+;; code main =1 \bSTA \(_MAIN\$_FOR_PTR_
+byte a[300], b[2]
+byte first, second, last, passes = 0
+byte ^p
+
+proc change()
+    p = @b
+end
+
+proc count()
+    asm
+        inc _PASSES
+    end
+end
+
+proc main()
+    word i
+    p = @a
+    for i = 0 to 300
+        p[i] = low(i) + 1
+        count()
+    end
+    first = a[0]
+    last = a[299]
+    change()
+    p^ = 9
+    second = b[0]
+end

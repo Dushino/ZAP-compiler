@@ -972,3 +972,22 @@ end
 ;; expect r = {98, 97, 6, 11, 4, 97, 12, 5, 11, 97}
 ;; code * =1 \.word \$FFFF&\(_S\+1\), \$FFFF&\(_T\+3\), \$FFFF&\(_MANY\+5\)
 ;; code * =1 \.word \$FFFF&\(_S\+1\), \$0001, \$FFFF&\(_MANY\+9\), \$0002
+
+;; case call-beside-a-variable-in-the-initial-value-of-a-global-variable  rule: DECL-8, EXPR-23
+;; expect less = 290, more = 310, product = 2990, long_less = 99990, smaller = 1
+byte a = 5
+byte t[2] = {1, 2}
+word w = 300
+long l = 100000
+word less = w - twice(a)
+word more = twice(a) + w
+word product = (w - 1) * twice(a)
+long long_less = l - twice(a)
+byte smaller = t[0] < twice(a)
+
+func word twice(byte n)
+    return n * 2
+end
+
+proc main()
+end

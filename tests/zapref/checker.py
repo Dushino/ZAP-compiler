@@ -112,6 +112,7 @@ class Checker:
         self.leaving: list[str] = []                        # loop or switch around the statement: what break and continue leave
         self.labels: dict[t.Expr, int] = {}                 # values of the labels of switch statements
         self.calls_of: dict[str, set[str]] = {}             # routine → the routines that it calls ("": initial values)
+        self.addresses_of: dict[str, set[str]] = {}         # the same for the routines whose address it uses
         self.problems: list[Rejected] = []
         self.unknown = ""                                   # a statement that is not checked yet
 
@@ -1076,6 +1077,7 @@ class Checker:
         if isinstance(e, t.Name):
             info = self.look_up(e)
             if isinstance(info, RoutineInfo):
+                self.addresses_of.setdefault(self.routine.key if self.routine else "", set()).add(info.key)
                 return WORD
         if not isinstance(e, (t.Name, t.Index, t.Field, t.Deref)):
             raise Rejected("ADDR-2", e.place, "a computed value has no address")
