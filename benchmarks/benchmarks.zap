@@ -60,7 +60,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/a.act
 ; Action!:     522      = 10.44s
-; Zap! $012C = 300 / 50 =  6.00s
+; Zap! $012B = 299 / 50 =  5.98s
 proc test_a()
   word I
 
@@ -74,10 +74,10 @@ end
 
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/b.act
-; Action!: 5 = 0.1s
-; Zap! $0001 = 1 / 50 = 0.02s
+; Action!: 5 = 0.10s
+; Zap! $0002 = 2 / 50 = 0.01s
 proc test_b()
-    word I,X
+    word I,X #KEEP
 
     start()
     FOR I=1 TO 3001 
@@ -89,10 +89,10 @@ end
 
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/c.act
-; Action!: 5 = 0.1s
-; Zap! $0001 = 1 / 50 = 0.02s
+; Action!: 5 = 0.10s
+; Zap! $0002 = 2 / 50 = 0.02s
 proc test_c()
-    word I,X = 0
+    word I,X = 0 #KEEP
 
     start()
     FOR I=1 TO 3001
@@ -107,7 +107,7 @@ end
 ; Action!: 167 = 3.34s; 
 ; Zap! $000D =  13 / 50 = 0.26s
 proc test_d()
-    word A,B,X,C 
+    word A,B,X,C #KEEP
 
     start()
     FOR A=1 TO 16
@@ -126,14 +126,14 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/e.act
 ; Action!: 76 = 1.52s
-; Zap! $0022 =  34 / 50 = 0.68s
+; Zap! $0023 =  35 / 50 = 0.70s
 ; 1899 prime numbers calculated - correct! (interval is 1 - 16384)
 ; https://pocitat.cz/prvocisla-kalkulacka/
 proc test_e()
     const word max = 8192
     byte flags[max]
-    word count = 0
-    word i, prime, k
+    word count = 0 #KEEP
+    word i, prime, k #KEEP
     
     start()
     SDMCTL = 0
@@ -163,7 +163,7 @@ end
 ; ---------------------------------------------------
 ; https://github.com/pedromagician/Atari800-benchmarks/blob/main/f.act
 ; Action!: 26 = 0.52s
-; Zap! $0006 =   6 / 50 = 0.12s
+; Zap! $0006 =   5 / 50 = 0.10s
 proc test_f()
     byte i,j
     word scrstart @88
