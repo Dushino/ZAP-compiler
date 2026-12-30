@@ -11,7 +11,7 @@ We believe in a world where international borders are respected and human rights
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 **Complete Guide to the ZAP! Programming Language**  
-**Version**: 1.0.0  
+**Version**: 1.1.0  
 **Date**: December 2026  
 **Target Platforms**: Atari 8-bit, 6502-based systems
 
@@ -370,6 +370,7 @@ The `static` modifier creates local variables that retain their value between pr
 proc counter()
     static byte count = 0       ; Initialized once at startup, retains value
     count = count + 1
+    poke(710, count)            ; without a use the compiler would leave count out
 end
 
 proc main()
@@ -1072,6 +1073,7 @@ variable that must keep its value is declared [`static`](#static---static-local-
 proc counter_increment()
     static byte count = 0   ; Persists between calls
     count = count + 1
+    poke(710, count)
 end
 
 proc main()
@@ -4265,6 +4267,7 @@ end
 - `x = STATUS` is the way to read a port without using its value: there is no warning when the value reads a port or another `volatile` variable. The result of a function needs no variable: write `f()`
   instead of `x = f()`.
 - Arrays, structs whose fields get values one by one, parameters and global variables are not reported.
+- Some examples of this document store a value only to show it: they give this warning, too.
 
 ### Control Flow Quirks
 
@@ -4601,6 +4604,7 @@ end
 | ------ | ---------- | --------- |
 | Jan 2026 | 0.9 | Initial comprehensive reference |
 | Dec 2026 | 1.0.0 | Checked against the compiler: every example compiles; describes the release 1.0.0 |
+| Dec 2026 | 1.1.0 | Every rule of the language has a number and test cases; values, calls and arguments that nobody needs; constants computed at compile time |
 
 ---
 

@@ -4,10 +4,10 @@ The author of this software stands in solidarity with 🇺🇦 Ukraine.
 We believe in a world where international borders are respected and human rights are upheld.
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
-**Current version**: 1.0.0 (2026-12-15)
+**Current version**: 1.1.0 (2026-12-30)
 **Test suite**: 1927 cases for 350 numbered rules of the language · 291 programs compared with a reference interpreter · all passing in 4 variants
 (65C02, 6502, each with and without `-O1`)
-**Benchmark**: 6 tests against Action! — ZAP! 7.10 s vs Action! 16.02 s, **2.26x** as fast in total (1.74x to 12.85x per
+**Benchmark**: 6 tests against Action! — ZAP! 7.12 s vs Action! 16.02 s, **2.25x** as fast in total (1.75x to 12.85x per
 test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 
 ---
@@ -28,6 +28,9 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 | `#RD` / `#WR` modifiers for read/write-only ports | Done |
 | `#KEEP` — prevent dead-stripping | Done |
 | `#NOEXPORT` / `#EXPORT` — module visibility control | Done |
+| `#ZP` / `#BSS` — place of a variable | Done |
+| `#INTERRUPT` — interrupt handlers in ZAP!, `#COPY` — own copies of routines for them | Done |
+| `#ASM` — procedures and functions written completely in assembler | Done |
 | One-dimensional arrays with explicit or inferred size | Done |
 | Multi-dimensional arrays (2D, 3D, …) | Done |
 | Array `ListInit` initializer `{v0, v1, …}` | Done |
@@ -38,7 +41,8 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 | `port struct` / field `#rd` / `#wr` modifiers | Done |
 | Unions | Done |
 | Struct copy: const → var, var → var, function-return → var | Done |
-| Enum declarations with `EnumName.Member` qualified access | Done |
+| Struct literals `{x, y}` and comparison of structs | Done |
+| Enum declarations with `EnumName.Member` qualified access, the name of an enum as a type | Done |
 | `proc` declarations with default parameters | Done |
 | `func` declarations with return types and default parameters | Done |
 | Function return type validation (scalar, pointer, struct) | Done |
@@ -96,6 +100,12 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 | Optimizer (`-O1`): value and liveness tracking of registers, flags and memory | Done |
 | Dead code elimination within proc/func bodies | Done |
 | Unused proc/func/global pruning | Done |
+| Values that nobody reads, calls without an effect and arguments that nobody needs are left out | Done |
+| Constants of expressions, comparisons and indices computed at compile time | Done |
+| Hidden pointers for arrays in loops | Done |
+| `switch` with jump tables and tests of ranges | Done |
+| Registers across calls, branches and `asm` blocks (`-O1`) | Done |
+| Own temporaries for code that runs in interrupts | Done |
 | Zero page priority allocation for hot locals | Done |
 | Liveness-based variable slot sharing (reduces BSS/ZP usage) | Done |
 | Jump threading | Done |
@@ -110,7 +120,7 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 | Feature | Status |
 | --- | --- |
 | `.module` file compilation | Done |
-| Exported / unexported symbols per module | Done |
+| Exported / unexported symbols per module, private names are separate names | Done |
 | Module constructors (`proc Constructor()`) | Done |
 | Struct and enum propagation across module boundaries | Done |
 | Files that include each other (types are not shared across the cycle) | Done |
@@ -120,10 +130,13 @@ test, see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md))
 | Feature | Status |
 | --- | --- |
 | Error messages with `file:line:col: error: message` format | Done |
+| Warnings for values that nobody uses, loops that never end or never run, recursion | Done |
 | VS Code extension (syntax highlighting, build task) | Done |
 | VS Code AI inline completions (Anthropic Claude / OpenAI) | Done |
 | `ca65` / `ld65` toolchain integration | Done |
 | Test suite with 4 variants per test (65C02, 65C02+O1, 6502, 6502+O1) | Done |
+| Reference interpreter, random programs and planted faults (`make certify`) | Done |
+| Tests on Linux and Windows after every push, `zapc.exe` built and tried (GitHub Actions) | Done |
 
 ---
 

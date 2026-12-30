@@ -7,11 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-30
+
+**Shorter and faster programs, and a compiler that is checked against its own reference.** Highlights:
+
+- what nobody needs is not in the program: values that nobody reads, calls whose result nobody uses, arguments for parameters that the routine never reads;
+- constants are computed by the compiler wherever they stand: in expressions, comparisons, shifts and in the address of an element;
+- more than 100 bugs are fixed, many of them wrong code; every rule of the language has a number and test cases, and a second implementation (an interpreter written from the
+  documentation only) checks the results;
+- names marked `#noexport` are really private, texts can be rows and fields of arrays, struct literals can be assigned everywhere;
+- `zapc.exe` is built and tested on Windows after every change.
+
+The same 291 test programs, compiled with 1.0.0 and with 1.1.0:
+
+| | Size | Run time |
+| --- | ---: | ---: |
+| 65C02 | −14 % | −10 % |
+| 6502 | −17 % | −10 % |
+| 65C02, `-O1` | −7 % | −9 % |
+| 6502, `-O1` | −7 % | −9 % |
+
+### What programs may have to change
+
+These change what a program does, without a message (besides the wrong results that are fixed, see below):
+
+- **A variable that is read only outside of the program** (separately assembled code, a debugger, an emulator) needs `#KEEP`, also one with the result of a computation that you want to measure.
+- **An empty procedure as a delay** needs `#KEEP`.
+- **The name of an array of pointers plus a number** (`table + 1`) moves by pointers (2 bytes), as in C; it moved by the size of the data behind them.
+- **Shifts use all bits of the count**: `a << n` with `n` = 256 is 0, it was `a`.
+
+These are errors now, with a message at the place:
+
+- the pointer form `^byte p` (accepted for local variables and struct fields): write `byte ^p`;
+- constants that do not fit into their place (`b = 300`) and addresses in a `byte` (`b = @w`, `b = "A"`): use `low()` / `high()`, `'A'` for a character;
+- a type and a variable, constant or routine with the same global name (`struct S` and a global `S s`);
+- assignments to the name of an array (`a = 5`), a struct as a number (`b = here`), `~p` of a pointer;
+- a union initialized with a value for every field;
+- assignments to `const` parameters, parameters of `main()`, a `for` loop with the step 0, wrong forms of directives (`.define X 5`, a second `.else`).
+
+The complete list is below.
+
 ### Added
 
 - **Names marked `#noexport` are separate names**: two modules can both have a private `state` (enum, struct, union,
   variable, constant, procedure or function), and every module sees its own one.
-
 - `.incbin` outside of procedures, as documented; it was rejected as an unknown directive.
 - The value of an enum member can use the members above it: `BOTH = Flags.READ | Flags.WRITE`.
 - `byte a[][3] = {{1,2,3},{4,5,6}}`: the size of the first dimension is taken from the initializer.
@@ -30,7 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Values that nobody reads are not computed**, with and without `-O1`: an assignment to a variable that gets another value, or whose routine ends, before anybody reads it, is left out with
-  the computation. Calls, `peek()` and reads of `volatile` data in it happen all the same. The examples are a quarter shorter (with `-O1` 8 %). A program that measures the speed of a computation
+  the computation. Calls, `peek()` and reads of `volatile` data in it happen all the same. A program that measures the speed of a computation
   has to use the result, or put `#KEEP` behind the variable.
 - **The same for global and `static` variables**: one that the program only sets has no place and no code, one that every routine sets before it reads it has only the stores that it needs. A
   variable that is read outside of the program (separately assembled code, a debugger, an emulator) needs `#KEEP` or `#EXPORT`.
@@ -38,7 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parameter. Calls of routines with a loop, an `asm` block, `peek()`, `poke()`, `volatile` data or `#KEEP` stay. An empty
   procedure that is called to wait a few cycles needs `#KEEP`.
 - A `for` loop whose variable nobody reads behind it does not compute the last value of the variable, and can count down also when it has a `break`.
-- `-O1`: local variables that are only in registers need no memory in zero page (or BSS); the examples use 186 instead of 224 bytes of it.
+- `-O1`: local variables that are only in registers need no memory in zero page (or BSS).
 - `-O1`: the read of a `volatile` variable or a port, an element behind a pointer in an array of pointers and an `asm` block no longer keep the values of all other variables, only those
   that can be read there.
 - **Constants are computed by the compiler wherever they stand.** The programs of the test suite, which are full of such expressions,
@@ -115,7 +154,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   structs.
 - The reference says what was implemented: an index has 16 bits like the offset of a pointer, the name of an array is its address,
   `~5 * 5` is -30, the address of a variable can stand behind its initializer, the symbols `6502` and `65C02`.
-
 - The reference says what is defined about the order of evaluation: as in C, only `&&` and `||`, the call behind its arguments and the order of
   the statements. The compiler has not changed.
 - Wrong forms of directives are errors: a second `.else`, `.elseif`, text behind `.else`, `.endif`, `.include "file"` and
@@ -814,7 +852,7 @@ Many code-generation bugs found by the new matrix and regression tests. Among th
 - TMP2 round-trip elimination for struct field stores
 - ZP budget calculation: `zp_start + temps` instead of `max(zp_start, temps)`
 
-## [0.9.0] - earlier
+## 0.9.0 - earlier (not published)
 
 ### Added
 
@@ -825,8 +863,8 @@ Many code-generation bugs found by the new matrix and regression tests. Among th
 - `-ZPSTART` and `-cfg` CLI flags for zero-page budget control
 - ZP overflow detection at compile time
 
-[Unreleased]: https://github.com/Dushino/ZAP-compiler/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/Dushino/ZAP-compiler/compare/v0.9.5...v1.0.0
+[Unreleased]: https://github.com/Dushino/ZAP-compiler/compare/1.1.0...HEAD
+[1.1.0]: https://github.com/Dushino/ZAP-compiler/compare/1.0.0...1.1.0
+[1.0.0]: https://github.com/Dushino/ZAP-compiler/compare/v0.9.5...1.0.0
 [0.9.5]: https://github.com/Dushino/ZAP-compiler/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/Dushino/ZAP-compiler/releases/tag/v0.9.4
-[0.9.0]: https://github.com/Dushino/ZAP-compiler/releases/tag/v0.9.0

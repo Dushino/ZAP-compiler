@@ -1,5 +1,13 @@
 # Progress Tracker
 
+## Version 1.1.0 (2026-12-30)
+
+- `version.py`, the extension (new `zap-language-1.1.0.vsix`: the old package was older than its sources), README, SECURITY.md and the documentation have the number 1.1.0.
+- CHANGELOG: section 1.1.0 with the highlights, a comparison with 1.0.0 (the 291 programs of `tests/programs`: 14 to 17 % shorter and 10 % faster, with `-O1` 7 % and 9 %) and a list of what
+  programs may have to change, each point tried with both versions. The links lead to the tags that exist (`1.0.0` without `v`).
+- ADVANCED_TOPICS: how to measure the time of code so that it is not left out, what a debugger does not show (`#KEEP`, `--keep-globals`). The counters with `static` in the guides do something.
+- BENCHMARKS.md: the times of the user of 2026-12-29 (7.12 s, 2.25x).
+
 ## Certification after the unused values, the Windows job passes (2026-12-29)
 
 - The whole `make certify` with the tree of `02cda8b6` (137 minutes): 68 of 68 checks passed, the six conditions of chapter 2 of TEST_PLAN.md hold.

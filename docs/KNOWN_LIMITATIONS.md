@@ -10,7 +10,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 **A quick-reference guide to what ZAP! intentionally does not support and how to work around each constraint.**
 
-**Version**: 1.0.0  
+**Version**: 1.1.0  
 **Date**: December 2026  
 
 ---

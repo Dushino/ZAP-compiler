@@ -10,7 +10,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 **Beginner's Guide to Programming in ZAP!**
 
-**Version**: 1.0.0  
+**Version**: 1.1.0  
 **Date**: December 2026  
 
 ---
@@ -122,12 +122,12 @@ This creates a standalone `zapc` executable in the `dist/` directory. Copy it to
 
 Syntax highlighting and snippets are available for VS Code / Antigravity.
 
-The extension is the file `zap-language-1.0.0.vsix` (the number is its version). It is attached to every
+The extension is the file `zap-language-1.1.0.vsix` (the number is its version). It is attached to every
 [release](https://github.com/Dushino/ZAP-compiler/releases) and lies in `IDE_Integration/dushino.zap-language/`
 of the repository. Install it from the command line:
 
 ```bash
-code --install-extension zap-language-1.0.0.vsix
+code --install-extension zap-language-1.1.0.vsix
 ```
 
 or in the editor: *Extensions* view → `…` menu → *Install from VSIX…*. This also works in editors based on VS Code.
@@ -316,6 +316,7 @@ The compiler checks all code paths to ensure variables are initialized before us
 
 The other way round, the compiler gives a warning for a local variable that gets a value which nothing uses, like `y` in `safe_example()`: such a value is not even computed. Put
 `#KEEP` behind the declaration when you want it all the same, for example to look at the generated code. A global variable that nothing reads is left out, too, but without a warning.
+Some examples of this guide store a value only to show it, and give this warning, too.
 
 ### Global vs Local Variables
 
@@ -351,6 +352,7 @@ end
 proc counter()
     static byte count = 0   ; Initialized once at program start
     count = count + 1
+    poke(710, count)        ; Use it: another colour of the screen after every call
 end
 
 proc main()
@@ -961,6 +963,10 @@ end
 - Reduce array sizes
 - Check for memory-mapped I/O conflicts
 - Use fixed addresses for arrays to optimize placement
+
+**A variable is missing, or has an old value in the debugger?**
+
+- The compiler leaves out what the program itself never reads. Put `#KEEP` behind the declaration of the variable, or compile with `--keep-globals` to look at all global variables
 
 ---
 

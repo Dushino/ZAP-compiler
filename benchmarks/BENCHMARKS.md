@@ -10,17 +10,21 @@ in its comments.
 
 | Test | What | Action! | ZAP! | ZAP! is faster |
 | --- | --- | ---: | ---: | ---: |
-| A | `puts` 500× | 10.44 s (522) | 6.00 s (300) | 1.74x |
-| B | assignment | 0.10 s (5) | 0.02 s (1) | 5.00x * |
-| C | increment | 0.10 s (5) | 0.02 s (1) | 5.00x * |
+| A | `puts` 500× | 10.44 s (522) | 5.98 s (299) | 1.75x |
+| B | assignment | 0.10 s (5) | 0.04 s (2) | 2.50x * |
+| C | increment | 0.10 s (5) | 0.04 s (2) | 2.50x * |
 | D | arithmetic | 3.34 s (167) | 0.26 s (13) | 12.85x |
-| E | sieve of Eratosthenes | 1.52 s (76) | 0.68 s (34) | 2.24x |
-| F | screen fill | 0.52 s (26) | 0.12 s (6) | 4.33x |
-| **Total** | | **16.02 s (801)** | **7.10 s (355)** | **2.26x** |
+| E | sieve of Eratosthenes | 1.52 s (76) | 0.70 s (35) | 2.17x |
+| F | screen fill | 0.52 s (26) | 0.10 s (5) | 5.20x |
+| **Total** | | **16.02 s (801)** | **7.12 s (356)** | **2.25x** |
 
-In parentheses: jiffies. "2.26x" means that the Action! program needs 2.26 times as long as the
+In parentheses: jiffies. "2.25x" means that the Action! program needs 2.25 times as long as the
 ZAP! program (time of Action! divided by time of ZAP!). Test A writes 500 lines and scrolls the screen
 for almost every one of them; it became faster with `memcpy` / `memset` of lib/string.zap (6.72 s → 6.00 s).
+
+The variables of the tests B, C, D and E are marked `#KEEP`: since version 1.1.0 the compiler leaves out values that nobody
+reads, and without it these tests would measure empty loops. With `#KEEP` every value is computed and stands in
+memory, also the loop counter in every pass, which costs the jiffy that B, C and E need more than with version 1.0.0.
 
 \* Tests B and C take only a few jiffies, below what the measurement can resolve: 1 jiffy can be
 anything up to 2. Their factor is only a rough value.
@@ -39,4 +43,5 @@ The time of ZAP! over the development of the compiler:
 | before the peephole optimisations (screen on) | 1.88 s |
 | peephole optimisations, 2026-03-25 | 1.204 s |
 | 2026-03-30 | 0.830 s |
-| 2026-12 | 0.68 s |
+| 1.0.0, 2026-12-15 | 0.68 s |
+| 1.1.0, 2026-12-29, all variables with `#KEEP` | 0.70 s |

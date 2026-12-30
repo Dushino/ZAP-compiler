@@ -1,7 +1,7 @@
 # ZAP! — A High-Level Language for 6502 / Atari 8-bit
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](version.py)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](version.py)
 [![Tests](https://github.com/Dushino/ZAP-compiler/actions/workflows/test.yml/badge.svg)](https://github.com/Dushino/ZAP-compiler/actions/workflows/test.yml)
 [![Docs](https://img.shields.io/badge/docs-dushino.github.io-blue.svg)](https://dushino.github.io/ZAP-compiler/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
@@ -14,7 +14,7 @@ We encourage all users of this software to contribute to humanitarian efforts in
 
 **ZAP!** is a modern high-level language that compiles to **6502 / 65C02 assembly**, targeting **Atari 8-bit** computers. It combines high-level constructs (structs, enums, functions, loops) with low-level control (pointers, hardware registers, inline assembly) and produces tight, optimized 6502 code.
 
-In benchmark comparisons, ZAP! generates code that runs **about 2x as fast as Action!** on the Atari 8-bit platform (1.74x to 12.85x per test) — see [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md).
+In benchmark comparisons, ZAP! generates code that runs **about 2x as fast as Action!** on the Atari 8-bit platform (1.75x to 12.85x per test) — see [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md).
 
 ## A Note from the Author
 

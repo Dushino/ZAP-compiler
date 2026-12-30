@@ -9,7 +9,7 @@ We believe in a world where international borders are respected and human rights
 We encourage all users of this software to contribute to humanitarian efforts in 🇺🇦 Ukraine.
 
 **Advanced Concepts and Techniques for Expert ZAP! Programmers**  
-**Version**: 1.0.0  
+**Version**: 1.1.0  
 **Date**: December 2026  
 
 ---
@@ -1378,7 +1378,8 @@ end
 
 Values that nobody reads are not computed, also those of global variables, see [Dead Code Elimination](ZAP_LANGUAGE_REFERENCE.md#dead-code-elimination) in the reference: put `#KEEP`
 behind the variable with the result of a computation that you want to measure or to see in an emulator. A call of a routine that only computes goes, too, when nobody uses its result, and
-so do arguments for parameters that nobody reads. The compiler gives a warning for a local variable whose values nobody uses.
+so do arguments for parameters that nobody reads. The compiler gives a warning for a local variable whose values nobody uses (some examples of this chapter store a value
+only to show it, and give it, too).
 
 ### Loop Unrolling for Small Loops
 
@@ -1723,20 +1724,31 @@ Look for:
 
 ### Timing Critical Sections
 
-Count assembly instructions:
+Count the instructions in the generated code, or measure: read the clock of the system in front of the code and behind it. The clock of the
+Atari counts the frames of the picture (50 per second with PAL, 60 with NTSC), so repeat short code many times:
 
 ```zap
+volatile byte clock @20         ; the lowest byte of RTCLOK
 byte data[200]
+byte frames #KEEP
 
-proc critical_inner_loop()
-    byte i, sum = 0
-    
-    ; This loop is critical - minimize instructions
-    for i = 0 to 200
-        sum = sum + data[i]
+proc measure()
+    byte i, pass, start
+    byte sum = 0 #KEEP          ; without #KEEP the sum would not be computed: nobody reads it
+
+    start = clock
+    for pass = 0 to 100
+        for i = 0 to 200
+            sum = sum + data[i]
+        end
     end
+    frames = clock - start
 end
 ```
+
+**The result of the measured code has to be used, or its variable needs `#KEEP`.** Otherwise the compiler leaves the computation out, and what you
+measure is an empty loop. The warning "The value of 'SUM' is never used" says so. `#KEEP` belongs to every name of a declaration: with
+`byte i, sum #KEEP` the loop variable is stored in every pass, too, so give the result a declaration of its own.
 
 ### Memory Usage
 
@@ -1929,6 +1941,8 @@ JMP _LOOP        ; Jump (no return)
 _MY_VAR:  .res 1        ; _MY_VAR at some ZP address
 _MY_PTR:  .res 2        ; _MY_PTR at ZP address
 ```
+
+A variable that is not there was left out, because nothing in the program reads it: see [Variables in a Debugger](#variables-in-a-debugger).
 
 ---
 
@@ -2778,6 +2792,21 @@ Load it in the debugger of your emulator; see its documentation for the command.
 - **Compiler-generated labels**: `__ZAP_...`, `__TMP0`, `__MATH0`
 
 All names are in upper case.
+
+### Variables in a Debugger
+
+The compiler only counts with readers inside of the program. What a debugger or an emulator shows can therefore differ from the source:
+
+- a variable that nobody reads has no place and no label;
+- a value that is overwritten before somebody reads it is not stored, and a global variable has its last value at the end of the program only when the program reads it somewhere;
+- with `-O1` a local variable can be in a register all the time. It has no label then.
+
+Put `#KEEP` behind the variables that you want to look at. `--keep-globals` does it for all global and `static` variables at the end of the program, without a change of the source, and
+`--keep-globals=SCORE,PLAYER.LIVES` for some of them (`static` variables as `ROUTINE.NAME`):
+
+```bash
+zapc -6502 --keep-globals program.zap -o program.s
+```
 
 ### Label file not generated
 

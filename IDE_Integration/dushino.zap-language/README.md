@@ -212,8 +212,8 @@ Inline assembler: `ASM … END` (embedded ca65 syntax highlighting)
 
 ## Installation
 
-Download `zap-language-1.0.0.vsix` from the [releases](https://github.com/Dushino/ZAP-compiler/releases) and install it with
-`code --install-extension zap-language-1.0.0.vsix` or *Extensions* view → `…` → *Install from VSIX…*. The compiler itself:
+Download `zap-language-1.1.0.vsix` from the [releases](https://github.com/Dushino/ZAP-compiler/releases) and install it with
+`code --install-extension zap-language-1.1.0.vsix` or *Extensions* view → `…` → *Install from VSIX…*. The compiler itself:
 see the [Getting Started Guide](https://github.com/Dushino/ZAP-compiler/blob/main/docs/GETTING_STARTED.md).
 
 ---

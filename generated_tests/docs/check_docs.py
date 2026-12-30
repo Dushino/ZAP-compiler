@@ -10,7 +10,7 @@ usage: check_docs.py [-v] [file.md ...]      -v prints the completed source of f
 """
 import concurrent.futures as cf, glob, os, re, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OPTIONS = {'-6502': 0, '-O1': 0, '--module': 0, '--version': 0, '-o': 1, '-D': 1, '-I': 1, '-cfg': 1, '-ZPSTART': 1, '-SEGZ': 1, '-SEGB': 1, '-SEGC': 1}
+OPTIONS = {'-6502': 0, '-O1': 0, '--module': 0, '--version': 0, '--keep-globals': 0, '-o': 1, '-D': 1, '-I': 1, '-cfg': 1, '-ZPSTART': 1, '-SEGZ': 1, '-SEGB': 1, '-SEGC': 1}
 TOP = re.compile(r'^\s*(proc|func|struct|union|enum|constructor)\b', re.I)
 OPEN = re.compile(r'^\s*(proc|func|struct|union|enum|constructor|if|while|for|switch|asm)\b', re.I)
 DECL = re.compile(r'^\s*((const|static|volatile|port)\s+)*(byte|word|long|[A-Z][A-Za-z0-9_]*)\s*\^*\s*[A-Za-z_]\w*\s*(\[|=|@|;|,|#|$)', re.I)
@@ -229,9 +229,9 @@ def command_lines(path):
             args, k = m.group(1).split(), 0
             while k < len(args):
                 a = args[k].rstrip('.,)')
-                if a.startswith('-') and a not in OPTIONS:
+                if a.startswith('-') and a.split('=')[0] not in OPTIONS:
                     out.append((i, f"unknown option {a}: {ln.strip()[:100]}"))
-                k += 1 + OPTIONS.get(a, 0)
+                k += 1 + OPTIONS.get(a.split('=')[0], 0)
     return out
 
 
